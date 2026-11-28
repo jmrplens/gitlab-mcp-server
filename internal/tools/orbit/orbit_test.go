@@ -760,6 +760,18 @@ func TestOrbit_HTTPErrorHints_ReturnExpectedGuidance(t *testing.T) {
 			return err
 		}, want: "rate-limited"},
 		{name: "graph status unavailable", path: graphQLPath, status: http.StatusServiceUnavailable, call: callGraphStatus, want: "temporarily unavailable"},
+		{name: "query credits exhausted", path: "/api/v4/orbit/query", status: http.StatusPaymentRequired, call: func(ctx context.Context, client *gitlabclient.Client) error {
+			_, err := Query(ctx, client, QueryInput{Query: projectByIDGQL})
+			return err
+		}, want: "credits are exhausted"},
+		{name: "query bad gateway", path: "/api/v4/orbit/query", status: http.StatusBadGateway, call: func(ctx context.Context, client *gitlabclient.Client) error {
+			_, err := Query(ctx, client, QueryInput{Query: projectByIDGQL})
+			return err
+		}, want: "did not answer in time"},
+		{name: "query gateway timeout", path: "/api/v4/orbit/query", status: http.StatusGatewayTimeout, call: func(ctx context.Context, client *gitlabclient.Client) error {
+			_, err := Query(ctx, client, QueryInput{Query: projectByIDGQL})
+			return err
+		}, want: "did not answer in time"},
 		{name: "tools teapot", path: mcpEndpoint, status: http.StatusTeapot, call: func(ctx context.Context, client *gitlabclient.Client) error {
 			_, err := Tools(ctx, client, ToolsInput{})
 			return err
@@ -777,6 +789,79 @@ func TestOrbit_HTTPErrorHints_ReturnExpectedGuidance(t *testing.T) {
 				t.Fatalf("error = %v, want substring %q", err, tt.want)
 			}
 		})
+	}
+}
+
+// TestQuery_Refusal_CarriesMessageAndQueryHint verifies that a query GitLab
+// refused on its Rails route carries both GitLab's own account of the fault and
+// the query hint: a 400 invalid_request or compile_error, and a 422
+// validation_error (a query fault, not the billing-group refusal), each render
+// GitLab's message in the wrapped error and point at the query rather than at
+// the billing hint.
+func TestQuery_Refusal_CarriesMessageAndQueryHint(t *testing.T) {
+	tests := []struct {
+		name    string
+		status  int
+		body    string
+		message string
+	}{
+		{
+			name:    "400 invalid_request",
+			status:  http.StatusBadRequest,
+			body:    `{"code":"invalid_request","message":"query must not be blank"}`,
+			message: "query must not be blank",
+		},
+		{
+			name:    "400 compile_error",
+			status:  http.StatusBadRequest,
+			body:    `{"code":"compile_error","message":"unknown property p.nope"}`,
+			message: "unknown property p.nope",
+		},
+		{
+			name:    "422 validation_error",
+			status:  http.StatusUnprocessableEntity,
+			body:    `{"code":"validation_error","message":"LIMIT must be between 1 and 1000"}`,
+			message: "LIMIT must be between 1 and 1000",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				testutil.AssertRequestPath(t, r, "/api/v4/orbit/query")
+				testutil.RespondJSON(w, tt.status, tt.body)
+			}))
+			_, err := Query(context.Background(), client, QueryInput{Query: projectByIDGQL})
+			if err == nil {
+				t.Fatal("Query() error = nil, want GitLab's refusal")
+			}
+			if !strings.Contains(err.Error(), tt.message) {
+				t.Fatalf("Query() error = %v, want GitLab's message %q carried, not withheld", err, tt.message)
+			}
+			if !strings.Contains(err.Error(), queryRefusedHint) {
+				t.Fatalf("Query() error = %v, want the query hint", err)
+			}
+			if strings.Contains(err.Error(), billingNamespaceHint) {
+				t.Fatalf("Query() error = %v, want the query hint, not the billing hint", err)
+			}
+		})
+	}
+}
+
+// TestQuery_BillingRefusal_KeepsTheBillingHint verifies that a 422 that is the
+// billing-group refusal, not a validation_error, is still answered by the
+// billing hint rather than read as a query refusal.
+func TestQuery_BillingRefusal_KeepsTheBillingHint(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		testutil.AssertRequestPath(t, r, "/api/v4/orbit/query")
+		testutil.RespondJSON(w, http.StatusUnprocessableEntity,
+			`{"code":"`+billingNamespaceCode+`","message":"choose a billing group","deep_link":"https://gitlab.com/groups/g/-/settings","candidates":[{"full_path":"g"}]}`)
+	}))
+	_, err := Query(context.Background(), client, QueryInput{Query: projectByIDGQL})
+	if err == nil {
+		t.Fatal("Query() error = nil, want GitLab's 422")
+	}
+	if !strings.Contains(err.Error(), billingNamespaceHint) {
+		t.Fatalf("Query() error = %v, want the billing hint kept for a billing 422", err)
 	}
 }
 

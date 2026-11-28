@@ -682,19 +682,43 @@ const queryObjectRefusedHint = "GitLab.com reads a query as GQL text, not as a J
 // too, and would be told to send GQL when it was GQL.
 const queryObjectRefusal = "Orbit query syntax"
 
-// wrapQueryErr classifies a failed [Query]. A 400 is a query GitLab refused
-// to run: one written as a JSON object and refused for its language is
-// answered by [queryObjectRefusedHint], and any other by [queryRefusedHint].
-// Anything else is classified the way every Orbit failure is, by
-// [wrapOrbitErr].
+// queryRefusalCodes are the codes POST /orbit/query refuses a request itself
+// with (doc/api/orbit.md), since the route moved from Workhorse to Rails: the
+// query did not compile or validate, or the request was otherwise invalid.
+// GitLab answers each as {"code":"...","message":"..."}, which GitLab's own
+// error shape ({message}) is not, so the message is read by [queryRefusal]
+// here or it is withheld.
+var queryRefusalCodes = map[string]bool{"invalid_request": true, "compile_error": true, "validation_error": true}
+
+// queryRefusal renders GitLab's {code, message} refusal of a query, bounded,
+// or "" when err is not one. It shares [orbitCodeMessageRefusal] with the
+// named query's refusal, which answers the same shape.
+func queryRefusal(err error) string {
+	return orbitCodeMessageRefusal(err, queryRefusalCodes)
+}
+
+// wrapQueryErr classifies a failed [Query] on POST /orbit/query, the Rails
+// route the query moved to. A 400 is a query GitLab refused to run: one written
+// as a JSON object and refused for its language is answered by
+// [queryObjectRefusedHint], and any other by [queryRefusedHint]; GitLab's own
+// account of the fault reaches the caller in the wrapped error either way,
+// since its {code, message} body is rendered there. A 422 whose body is a
+// validation_error is a query fault too, not the billing-group refusal, so it
+// is pointed at the query rather than at [wrapUnprocessable]'s billing hint.
+// Every other status, 402, 502 and 504 among them, is classified the way every
+// Orbit failure is, by [wrapOrbitErr].
 func wrapQueryErr(err error, query string) error {
-	if !toolutil.IsHTTPStatus(err, http.StatusBadRequest) {
+	switch {
+	case toolutil.IsHTTPStatus(err, http.StatusBadRequest):
+		if writtenAsObject(query) && toolutil.ContainsAny(err, queryObjectRefusal) {
+			return toolutil.WrapErrWithHint(orbitQueryOp, err, queryObjectRefusedHint)
+		}
+		return toolutil.WrapErrWithHint(orbitQueryOp, err, queryRefusedHint)
+	case toolutil.IsHTTPStatus(err, http.StatusUnprocessableEntity) && queryRefusal(err) != "":
+		return toolutil.WrapErrWithHint(orbitQueryOp, err, queryRefusedHint)
+	default:
 		return wrapOrbitErr(orbitQueryOp, err)
 	}
-	if writtenAsObject(query) && toolutil.ContainsAny(err, queryObjectRefusal) {
-		return toolutil.WrapErrWithHint(orbitQueryOp, err, queryObjectRefusedHint)
-	}
-	return toolutil.WrapErrWithHint(orbitQueryOp, err, queryRefusedHint)
 }
 
 // writtenAsObject reports whether a query is text that opens a JSON object,
@@ -776,12 +800,18 @@ const orbitUnavailableHint = "Orbit is served on GitLab.com only, to a token tha
 // Orbit's general availability). The hint names an access gate, so the
 // refusal is read with [toolutil.IsPermissionRefusal] rather than by its
 // status: a 403 refusing the account itself, as a blocked user's is, says
-// nothing about Orbit. 400 hints at the query/format/scope parameters; a 422
-// asks for the group Orbit bills ([wrapUnprocessable]); 429 and 503 hint at
-// backoff; everything else uses the generic wrap.
+// nothing about Orbit. 402 names exhausted billing credits; 400 hints at the
+// query/format/scope parameters; a 422 asks for the group Orbit bills
+// ([wrapUnprocessable]); 429 and 503 hint at backoff; 502 and 504, which the
+// query route began to answer when it moved from Workhorse to Rails, hint that
+// Orbit did not answer in time; everything else uses the generic wrap.
 func wrapOrbitErr(op string, err error) error {
 	if toolutil.IsHTTPStatus(err, http.StatusNotFound) || toolutil.IsPermissionRefusal(err) {
 		return toolutil.WrapErrWithHint(op, err, orbitUnavailableHint)
+	}
+	if toolutil.IsHTTPStatus(err, http.StatusPaymentRequired) {
+		return toolutil.WrapErrWithHint(op, err,
+			"Orbit billing credits are exhausted for the namespace; top up the group's Orbit credits or wait for the trial to renew")
 	}
 	if toolutil.IsHTTPStatus(err, http.StatusBadRequest) {
 		return toolutil.WrapErrWithHint(op, err,
@@ -798,7 +828,38 @@ func wrapOrbitErr(op string, err error) error {
 		return toolutil.WrapErrWithHint(op, err,
 			"Orbit service is temporarily unavailable; retry later")
 	}
+	if toolutil.IsHTTPStatus(err, http.StatusBadGateway) || toolutil.IsHTTPStatus(err, http.StatusGatewayTimeout) {
+		return toolutil.WrapErrWithHint(op, err,
+			"Orbit did not answer in time; retry later, with a smaller query if the statement was large")
+	}
 	return toolutil.WrapErr(op, err)
+}
+
+// orbitCodeMessageRefusal renders GitLab's {code, message} refusal of a POST
+// Orbit route, bounded, or "" when err is not one or the code is not in codes.
+// internal/toolutil reflects only GitLab's own {message} error shape, so this
+// two-key {code, message} shape, which the query and the named-query routes
+// answer a refused request with, is read here or the message is withheld. It
+// is read only in exactly that shape: the two keys, a string code the caller
+// named as refusable, and a string message, GitLab's account of what to fix.
+func orbitCodeMessageRefusal(err error, codes map[string]bool) string {
+	var glErr *gl.ErrorResponse
+	if !errors.As(err, &glErr) || len(glErr.Body) == 0 {
+		return ""
+	}
+	var body map[string]json.RawMessage
+	if json.Unmarshal(glErr.Body, &body) != nil || len(body) != 2 {
+		return ""
+	}
+	var code string
+	var message *string
+	if json.Unmarshal(body["code"], &code) != nil || json.Unmarshal(body["message"], &message) != nil {
+		return ""
+	}
+	if !codes[code] || message == nil {
+		return ""
+	}
+	return toolutil.BoundedGitLabMessage(code + ": " + *message)
 }
 
 // convertQuery projects a GitLab SDK [gl.OrbitQueryResult] into the
