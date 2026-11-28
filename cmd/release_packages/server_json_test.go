@@ -31,6 +31,8 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -41,6 +43,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 )
 
@@ -153,8 +156,19 @@ type standIn struct {
 // route of its original URL, and a 404 when there is none.
 func (s *standIn) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	original := "https://" + strings.TrimPrefix(r.RequestURI, "/")
+	got := sentRequest{Method: r.Method, URL: original, Authorization: r.Header.Get("Authorization"), Accept: r.Header.Get("Accept")}
 	s.mu.Lock()
-	s.sent = append(s.sent, sentRequest{Method: r.Method, URL: original, Authorization: r.Header.Get("Authorization"), Accept: r.Header.Get("Accept")})
+	// A retried request reaches the handler a second time with the same
+	// method, URL and headers, immediately after the first: the fetcher's own
+	// retry of a failed request, or the HTTP transport's transparent retry of
+	// an idempotent one whose connection dropped after the server had read it.
+	// The check sends its requests one at a time, so an identical repeat is a
+	// retry, not a second distinct request, and is recorded once. Without this
+	// a transient connection fault under a loaded runner adds a request the
+	// scenario's recorded list does not hold (#1889).
+	if n := len(s.sent); n == 0 || s.sent[n-1] != got {
+		s.sent = append(s.sent, got)
+	}
 	s.mu.Unlock()
 	answer, ok := s.routes[r.Method+" "+original]
 	if !ok {
@@ -321,6 +335,72 @@ func TestServerJSONCheck_ServerJSONRecord_SaysAndAsksWhatTheScriptDid(t *testing
 				t.Errorf("the run left %d downloads behind, want none", left)
 			}
 		})
+	}
+}
+
+// failOnceTransport forwards every request to inner, but discards the first
+// successful answer and returns a connection error in its place, as a
+// transient network fault does once the server has already read and handled
+// the request. The handler therefore records the request, the fetcher sees a
+// failure and retries it, and the retry reaches the handler a second time:
+// the shape a loaded runner produced in #1889, where the stand-in counted one
+// request more than the scenario declared.
+type failOnceTransport struct {
+	inner  http.RoundTripper
+	failed atomic.Bool
+}
+
+// RoundTrip forwards the request and, the first time it is answered, closes
+// the answer and reports a connection reset in its place.
+func (t *failOnceTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	resp, err := t.inner.RoundTrip(req)
+	if err != nil {
+		return resp, err
+	}
+	if t.failed.CompareAndSwap(false, true) {
+		_ = resp.Body.Close()
+		return nil, &net.OpError{Op: "read", Net: "tcp", Err: errors.New("connection reset by peer")}
+	}
+	return resp, nil
+}
+
+// TestServerJSONCheck_ATransientConnectionFailure_IsNotCountedAsAnExtraRequest
+// holds the recorded-request comparison deterministic when a request reaches
+// the handler, its answer is lost to a transient fault, and the fetcher
+// retries it. The retry reaches the handler again, so the stand-in records
+// the repeat once rather than twice (#1889).
+func TestServerJSONCheck_ATransientConnectionFailure_IsNotCountedAsAnExtraRequest(t *testing.T) {
+	t.Parallel()
+
+	stand := &standIn{routes: map[string]route{
+		"GET https://example.test/first":  {Body: "one"},
+		"GET https://example.test/second": {Body: "two"},
+	}}
+	server := httptest.NewServer(stand)
+	t.Cleanup(server.Close)
+	target, err := url.Parse(server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fetch := &fetcher{
+		client:      &http.Client{Transport: &failOnceTransport{inner: rewritingTransport{target: target}}},
+		diagnostics: &bytes.Buffer{},
+		spoolDir:    t.TempDir(),
+	}
+
+	if _, getErr := fetch.get("https://example.test/first", true, nil); getErr != nil {
+		t.Fatalf("the first request, retried past one transient failure, should pass: %v", getErr)
+	}
+	if _, getErr := fetch.get("https://example.test/second", true, nil); getErr != nil {
+		t.Fatalf("the second request should pass: %v", getErr)
+	}
+
+	want := []sentRequest{
+		{Method: "GET", URL: "https://example.test/first", Accept: "*/*"},
+		{Method: "GET", URL: "https://example.test/second", Accept: "*/*"},
+	}
+	if !slices.Equal(stand.sent, want) {
+		t.Errorf("recorded requests\n%+v\nwant\n%+v", stand.sent, want)
 	}
 }
 
