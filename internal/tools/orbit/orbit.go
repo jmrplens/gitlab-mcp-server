@@ -278,6 +278,15 @@ type SchemaProperty struct {
 	Nullable bool `json:"nullable"`
 	// EnumValues are the values an enum property takes, empty otherwise.
 	EnumValues []string `json:"enum_values,omitempty"`
+	// TextSearchable reports whether the property is indexed for full-text
+	// search, GitLab's OrbitSchemaProperty.textSearchable. It is a pointer
+	// because GitLab sends null when it does not say, which is not the same
+	// as false.
+	TextSearchable *bool `json:"text_searchable,omitempty"`
+	// DefaultColumn reports whether the property is returned by default when
+	// a query returns the whole node, GitLab's OrbitSchemaProperty.defaultColumn.
+	// It is a pointer for the same reason as TextSearchable.
+	DefaultColumn *bool `json:"default_column,omitempty"`
 }
 
 // SchemaNode is one node kind of the Orbit graph schema.

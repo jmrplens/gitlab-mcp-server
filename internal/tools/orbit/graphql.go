@@ -162,6 +162,8 @@ query OrbitSchema($nodesAfter: String, $edgesAfter: String, $withProperties: Boo
               data_type: dataType
               nullable
               enum_values: enumValues
+              text_searchable: textSearchable
+              default_column: defaultColumn
             }
           }
         }

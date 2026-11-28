@@ -216,8 +216,8 @@ func schemaPageAnswer(withProperties bool) string {
 	properties := ""
 	if withProperties {
 		properties = `,"properties":{"pageInfo":{"hasNextPage":false},"nodes":[` +
-			`{"name":"id","data_type":"Int","nullable":false,"enum_values":[]},` +
-			`{"name":"visibility_level","data_type":"Enum","nullable":true,"enum_values":["private","public"]}]}`
+			`{"name":"id","data_type":"Int","nullable":false,"enum_values":[],"text_searchable":false,"default_column":true},` +
+			`{"name":"visibility_level","data_type":"Enum","nullable":true,"enum_values":["private","public"],"text_searchable":null,"default_column":null}]}`
 	}
 	return `{"orbit":{"schema":{` +
 		`"nodes":{"pageInfo":{"hasNextPage":false,"endCursor":"Mg"},"nodes":[` +
@@ -291,8 +291,9 @@ func TestSchema_Expand_KeepsTheNamedNodesProperties(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Schema() error: %v", err)
 			}
+			falseFlag, trueFlag := false, true
 			wantProject := []SchemaProperty{
-				{Name: "id", DataType: "Int", EnumValues: []string{}},
+				{Name: "id", DataType: "Int", EnumValues: []string{}, TextSearchable: &falseFlag, DefaultColumn: &trueFlag},
 				{Name: "visibility_level", DataType: "Enum", Nullable: true, EnumValues: []string{"private", "public"}},
 			}
 			if !reflect.DeepEqual(out.Nodes[0].Properties, wantProject) {
