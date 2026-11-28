@@ -2719,6 +2719,15 @@ func (sh *serverShell) registerToolSurface(ctx context.Context) ([]string, error
 	metaSchemaRoutes := surfaceRegistration.metaSchemaRoutes
 	surfaceCatalog := surfaceRegistration.surfaceCatalog
 
+	// A test seam, nil in production: it runs after the raw tool surface is
+	// registered and before the read-only and safe-mode filters remove or wrap
+	// its write handlers, which is the window a stdio tier re-registration's swap
+	// lock closes ([readinessGate.beginSwap]). A test sets it to hold that window
+	// open and prove no tools/call resolves a raw write handler, and no tools/list
+	// reads the half-built surface, while it is open (issue 1822).
+	if beforeToolVisibilityApply != nil {
+		beforeToolVisibilityApply()
+	}
 	// The pass over the tools registered outside the catalog, shared with the
 	// surface evaluator so a narrowed session there is what a client of this
 	// binary sees.
@@ -5335,6 +5344,15 @@ func serveStdio(ctx context.Context, server *mcp.Server) error {
 // real session took that branch on some runs and not on others, so whether it
 // ran said nothing about the code.
 var runStdioServer = (*mcp.Server).Run
+
+// beforeToolVisibilityApply, when non-nil, runs inside [serverShell.registerToolSurface]
+// after the raw tool surface is registered and before [toolvisibility.Apply]
+// removes the write handlers under read-only or wraps them under safe mode. It is
+// nil in production. A test sets it to hold that window open and prove the stdio
+// tier re-registration's swap lock ([readinessGate.beginSwap]) keeps a tools/call
+// from resolving a raw write handler, and a tools/list from reading the half-built
+// surface, while it is open (issue 1822).
+var beforeToolVisibilityApply func()
 
 // MCP inspection hooks are replaceable in tests so error paths from in-memory
 // server/client setup can be exercised without mutating production behavior.

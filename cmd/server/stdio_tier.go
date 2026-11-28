@@ -164,7 +164,24 @@ func moveStdioTier(ctx context.Context, client *gitlabclient.Client, shell *serv
 // SDK coalesces the adds and removals into one tools/list_changed and one
 // resources/list_changed (the manifest's), each sent to the client, which is how
 // it learns to list the surface again.
+//
+// The whole rebuild runs under the readiness gate's swap lock
+// ([readinessGate.beginSwap]): a concurrent tools/call must not resolve a handler,
+// and a tools/list or a gitlab://tools read must not observe a surface, that this
+// has half-replaced. go-sdk resolves a tool handler under its own lock and then
+// runs it unlocked (its callTool) and adds each tool in its own critical
+// section, so without this an individual-surface re-registration could expose a
+// write handler raw, before [toolvisibility.Apply] removed it under read-only or
+// wrapped it under safe mode, and a listing could read the half-built surface.
+// Holding the lock across the rebuild makes the swap atomic to those methods. The
+// re-added tools carry finalized input schemas by construction: the catalog
+// projection locks each schema down and bounds its pagination when it is
+// assembled, so a rebuild from that catalog never serves a raw schema, and the
+// swap lock means no listing reads a tool before its schema is in place (register
+// row AUT-010, issue 1822).
 func (sh *serverShell) reregister(ctx context.Context) error {
+	endSwap := sh.gate.beginSwap()
+	defer endSwap()
 	previous, err := listRegisteredToolsForInspection(sh.server, "tier re-registration")
 	if err != nil {
 		return err
