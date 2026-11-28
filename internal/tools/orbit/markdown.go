@@ -749,7 +749,9 @@ func FormatQueryMarkdown(out QueryOutput) string {
 	}
 
 	c.Field("Query type", out.QueryType)
-	c.Count("Row count", out.RowCount)
+	// Int, not Count: GitLab answers row_count on every query, and a zero
+	// is the count of a query that matched nothing, not "GitLab did not say".
+	c.Int("Row count", out.RowCount)
 	if len(out.RawQueryStrings) > 0 {
 		section := c.Section("Raw Query Strings")
 		for _, raw := range out.RawQueryStrings {

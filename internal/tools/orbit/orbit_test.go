@@ -252,6 +252,83 @@ func TestQuery_EveryQueryShape_InGQL_ReachesTheWire(t *testing.T) {
 	}
 }
 
+// TestQuery_RawResult_IsCarriedThroughInEveryShape verifies that [Query]
+// carries GitLab's raw result through in whatever shape it came: a result is
+// not always a JSON array. GitLab answers a traversal as a list of row
+// objects, but it answers an object (as CALL db.schema() does for the
+// ontology) and a bare string too, and the handler decodes each into the Go
+// value that round-trips it, assuming no shape. The query type is echoed as
+// GitLab inferred it, including the shape db.schema answers under, which is a
+// fifth beside the four query types.
+func TestQuery_RawResult_IsCarriedThroughInEveryShape(t *testing.T) {
+	tests := []struct {
+		name       string
+		body       string
+		wantResult any
+		wantType   string
+	}{
+		{
+			name:       "array of rows",
+			body:       `{"result":[{"_id":"1"}],"query_type":"traversal","row_count":1}`,
+			wantResult: []any{map[string]any{"_id": "1"}},
+			wantType:   "traversal",
+		},
+		{
+			name:       "object",
+			body:       `{"result":{"nodes":["Project"],"edges":["IN_PROJECT"]},"query_type":"schema","row_count":0}`,
+			wantResult: map[string]any{"nodes": []any{"Project"}, "edges": []any{"IN_PROJECT"}},
+			wantType:   "schema",
+		},
+		{
+			name:       "string",
+			body:       `{"result":"no rows matched","query_type":"traversal","row_count":0}`,
+			wantResult: "no rows matched",
+			wantType:   "traversal",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, http.StatusOK, tt.body)
+			}))
+			out, err := Query(context.Background(), client, QueryInput{Query: projectByIDGQL})
+			if err != nil {
+				t.Fatalf("Query() error: %v", err)
+			}
+			if !reflect.DeepEqual(out.Result, tt.wantResult) {
+				t.Fatalf("Query() result = %#v, want %#v", out.Result, tt.wantResult)
+			}
+			if out.QueryType != tt.wantType {
+				t.Fatalf("Query() query type = %q, want %q echoed through", out.QueryType, tt.wantType)
+			}
+		})
+	}
+}
+
+// TestQuery_ZeroRowCount_IsPublished verifies that a query matching nothing
+// carries row_count 0 through to both the structured output and the markdown,
+// rather than dropping the key: an absent row_count would read as "GitLab did
+// not say" when GitLab said zero.
+func TestQuery_ZeroRowCount_IsPublished(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, `{"result":[],"query_type":"traversal","row_count":0}`)
+	}))
+	out, err := Query(context.Background(), client, QueryInput{Query: projectByIDGQL})
+	if err != nil {
+		t.Fatalf("Query() error: %v", err)
+	}
+	encoded, err := json.Marshal(out)
+	if err != nil {
+		t.Fatalf("marshal QueryOutput: %v", err)
+	}
+	if !strings.Contains(string(encoded), `"row_count":0`) {
+		t.Fatalf("QueryOutput JSON = %s, want it to carry row_count 0", encoded)
+	}
+	if md := FormatQueryMarkdown(out); !strings.Contains(md, "**Row count**: 0") {
+		t.Fatalf("FormatQueryMarkdown() =\n%s\nwant it to show a row count of 0", md)
+	}
+}
+
 // TestQuery_LLMResponseFormat_UsesRawResponse verifies that [Query] uses the
 // raw Orbit API path for LLM/text responses instead of JSON decoding, sending
 // the query as it was written. The llm answer carries no query type of its

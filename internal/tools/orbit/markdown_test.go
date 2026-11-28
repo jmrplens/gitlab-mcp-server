@@ -349,7 +349,8 @@ func TestFormatQueryMarkdown_BacktickRuns_WidenEveryFence(t *testing.T) {
 	}
 
 	want := "## Orbit Query Result\n\n" +
-		"- **Query type**: traversal\n\n" +
+		"- **Query type**: traversal\n" +
+		"- **Row count**: 0\n\n" +
 		"### Raw Query Strings\n\n" +
 		"````text\nMATCH (n) RETURN ```\n````\n\n" +
 		"### Result\n\n" +

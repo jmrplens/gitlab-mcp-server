@@ -351,20 +351,28 @@ type QueryOutput struct {
 	// caller selected the "llm" response format, or the graph pattern
 	// table of the "gql" one.
 	FormattedText string `json:"formatted_text,omitempty"`
-	// Result is the decoded result envelope returned for the
-	// "raw" response format. Its shape depends on the
-	// query_type: traversal returns a list of row objects,
-	// aggregation returns aggregation rows, neighbors returns the
-	// neighbor expansion, and path_finding returns the matching paths.
+	// Result is the decoded result envelope returned for the "raw"
+	// response format, carried through as GitLab answered it. Its shape
+	// depends on the statement: a traversal answers a list of row objects,
+	// an aggregation a list of aggregation rows, a neighbors query the
+	// neighbor expansion, and a path_finding query the matching paths. A
+	// result is not always a JSON array: GitLab answers an object or a
+	// string too, and CALL db.schema() answers the ontology, a fifth shape
+	// beside the four query types. The field holds any of them, since
+	// [decodeRaw] parses whatever GitLab sent without assuming a shape.
 	Result any `json:"result,omitempty"`
 	// QueryType echoes the query_type that produced this result
-	// (traversal, aggregation, neighbors, or path_finding).
+	// (traversal, aggregation, neighbors, or path_finding), carried through
+	// as GitLab inferred it from the statement.
 	QueryType string `json:"query_type,omitempty"`
 	// RawQueryStrings are the SQL strings the server executed for
 	// the request; useful for debugging slow or unexpected queries.
 	RawQueryStrings []string `json:"raw_query_strings,omitempty"`
-	// RowCount is the number of rows in the result envelope.
-	RowCount int64 `json:"row_count,omitempty"`
+	// RowCount is the number of rows in the result envelope. GitLab answers
+	// it on every query, and a zero count is the answer to a query that
+	// matched nothing, so it is published rather than omitted: an absent
+	// row_count would read as "GitLab did not say" when it said zero.
+	RowCount int64 `json:"row_count"`
 }
 
 // GraphStatusProjects describes the indexing progress of the projects in the
