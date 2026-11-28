@@ -99,6 +99,12 @@ type stubGitLab struct {
 	// branchMisses is how many branch reads answer 404 before the branch
 	// appears, which is how a stub says "not yet".
 	branchMisses int
+	// branchAppearsAfterCommit makes a commit to a project's commits endpoint
+	// clear branchMisses, the way a commit to an empty repository creates the
+	// branch on a real GitLab. A test of the default-branch recovery sets it
+	// so the branch its wait never saw from the README job appears once the
+	// recovery has committed.
+	branchAppearsAfterCommit bool
 	// branchReads records the method of every branch read, since GitLab
 	// answers a HEAD and a GET of a branch from different sources.
 	branchReads []string
@@ -762,6 +768,9 @@ func (s *stubGitLab) scriptedRoute(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.requests = append(s.requests, recorded)
+	if s.branchAppearsAfterCommit && recorded.Method == http.MethodPost && strings.HasSuffix(recorded.Path, "/repository/commits") {
+		s.branchMisses = 0
+	}
 
 	key := r.Method + " " + r.URL.Path
 	scripted, known := s.scripted[key]
@@ -1071,6 +1080,24 @@ var builderFatalCases = map[string]func(t *testing.T){
 		stub.answers(http.MethodPost, "/api/v4/projects/2/merge_requests", branchMissingRefusal("source_branch"))
 		NewMergeRequest(e, Project{ID: 2}, "feature", "main", "t")
 	},
+	"default branch commit refused": func(t *testing.T) {
+		t.Helper()
+		stub, e := detachedStub(t)
+		stub.addProject(2, "proj", "user/proj")
+		stub.configure(func() { stub.branchMisses = 1 << 20 })
+		stub.answers(http.MethodPost, "/api/v4/projects/2/repository/commits", fatalRefusal())
+		ensureDefaultBranch(e, Project{ID: 2, Name: "proj", Path: "user/proj", DefaultBranch: "main"}, 200*time.Millisecond)
+	},
+	"default branch never settles": func(t *testing.T) {
+		t.Helper()
+		stub, e := detachedStub(t)
+		stub.addProject(2, "proj", "user/proj")
+		// The commit is accepted but the branch is never readable, so the
+		// re-read after creating it runs out of its wait.
+		stub.configure(func() { stub.branchMisses = 1 << 20 })
+		stub.answers(http.MethodPost, "/api/v4/projects/2/repository/commits", stubCreated(map[string]any{"id": "x", "short_id": "x"}))
+		ensureDefaultBranch(e, Project{ID: 2, Name: "proj", Path: "user/proj", DefaultBranch: "main"}, 200*time.Millisecond)
+	},
 }
 
 // TestBuilders_Refused_FailTheirTestNamingWhatTheyWereMaking checks the
@@ -1116,6 +1143,12 @@ func TestBuilders_Refused_FailTheirTestNamingWhatTheyWereMaking(t *testing.T) {
 			`creating a merge request "feature" -> "main" in project 2: create merge request failed after 1 attempt(s): `,
 			"source_branch: [does not exist]",
 			`HEAD of branch "feature" in project 2: HTTP 404`,
+		}},
+		{name: "default branch commit refused", want: []string{
+			`creating the default branch "main" of project 2 from a commit: `, "403",
+		}},
+		{name: "default branch never settles", want: []string{
+			`waiting for branch "main" of project 2 after creating it from a commit: `,
 		}},
 	}
 	for _, testCase := range cases {

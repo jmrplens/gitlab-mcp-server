@@ -207,9 +207,80 @@ func waitForDefaultBranch(e *harness.Env, project Project) {
 	e.T.Helper()
 
 	DrainSidekiq(e.Ctx, e.Client())
-	if err := waitForBranch(e.Ctx, e.Client(), project.ID, project.DefaultBranch, budget(e, branchWait, enterpriseBranchWait)); err != nil {
-		e.T.Fatalf("waiting for branch %q of project %d: %v", project.DefaultBranch, project.ID, err)
+	ensureDefaultBranch(e, project, budget(e, branchWait, enterpriseBranchWait))
+}
+
+// ensureDefaultBranch holds the test until the project's default branch is
+// readable, waiting wait for the background README job and, when it does not
+// appear in time, recording why and writing the branch from a commit.
+//
+// The README job runs asynchronously, so under the load of a release run
+// (scores of projects created at once) it can still be queued when the wait
+// ends, leaving the branch every later step needs missing although nothing is
+// wrong (#1901). Rather than fail on a bare 404, the wait says what state the
+// repository and the Sidekiq backlog were in, then creates the branch itself,
+// which an empty repository takes and a README job landing afterwards is a
+// no-op against, so the project is usable whether or not that job ever ran.
+func ensureDefaultBranch(e *harness.Env, project Project, wait time.Duration) {
+	e.T.Helper()
+
+	if err := waitForBranch(e.Ctx, e.Client(), project.ID, project.DefaultBranch, wait); err == nil {
+		return
 	}
+	e.T.Logf("default branch %q of project %d not ready after %s (%s); creating it from a commit",
+		project.DefaultBranch, project.ID, wait, defaultBranchState(e.Ctx, e.Client(), project.ID))
+	createDefaultBranch(e, project, wait)
+}
+
+// createDefaultBranch writes the project's default branch from a commit and
+// holds the test until it is readable. A commit refused because the branch or
+// its first file is already there (the background README job landing at the
+// same moment) leaves the branch readable just the same, so the branch is
+// re-read either way and only one still missing after that fails the test.
+func createDefaultBranch(e *harness.Env, project Project, wait time.Duration) {
+	e.T.Helper()
+
+	_, _, err := e.Client().GL().Commits.CreateCommit(project.ID, &gl.CreateCommitOptions{
+		Branch:        new(project.DefaultBranch),
+		CommitMessage: new("Initialize repository"),
+		Actions: []*gl.CommitActionOptions{{
+			Action:   new(gl.FileCreate),
+			FilePath: new("README.md"),
+			Content:  new("# " + project.Name + "\n"),
+		}},
+	}, gl.WithContext(e.Ctx))
+	if err != nil && !branchInitRaceLost(err) {
+		e.T.Fatalf("creating the default branch %q of project %d from a commit: %v", project.DefaultBranch, project.ID, err)
+	}
+	if waitErr := waitForBranch(e.Ctx, e.Client(), project.ID, project.DefaultBranch, wait); waitErr != nil {
+		e.T.Fatalf("waiting for branch %q of project %d after creating it from a commit: %v", project.DefaultBranch, project.ID, waitErr)
+	}
+}
+
+// branchInitRaceLost reports whether a commit meant to initialize the default
+// branch was refused because the branch or its first file is already there,
+// which is the background README job landing between the wait and the commit.
+// The branch is readable all the same, so the recovery treats it as a success.
+func branchInitRaceLost(err error) bool {
+	return toolutil.ContainsAny(err, "already exists")
+}
+
+// defaultBranchState describes why the default branch might still be missing:
+// the project's repository state and the Sidekiq backlog, so a failure says
+// more than "HTTP 404" (#1901). It is best effort, and a read that fails is
+// reported in place rather than hidden.
+func defaultBranchState(ctx context.Context, client *gitlabclient.Client, projectID int64) string {
+	var repo string
+	if project, _, err := client.GL().Projects.GetProject(projectID, nil, gl.WithContext(ctx)); err == nil {
+		repo = fmt.Sprintf("import_status=%q empty_repo=%t default_branch=%q", project.ImportStatus, project.EmptyRepo, project.DefaultBranch)
+	} else {
+		repo = "project unreadable: " + err.Error()
+	}
+	queue := "sidekiq unreadable"
+	if stats, _, err := client.GL().Sidekiq.GetJobStats(gl.WithContext(ctx)); err == nil && stats != nil {
+		queue = fmt.Sprintf("sidekiq_enqueued=%d", stats.Jobs.Enqueued)
+	}
+	return repo + " " + queue
 }
 
 // The waits a branch may take to become readable.
