@@ -424,6 +424,8 @@ func TestProblems_EachDefect_IsNamed(t *testing.T) {
 		{name: "below verbatim", edit: func(d *Document) { d.Calls[0].Response.Keys[1].Verbatim = true }, want: `records "system.components" below "system", which is verbatim`},
 		{name: "no kind", edit: func(d *Document) { d.Calls[0].Response.Keys[4].Kinds = nil }, want: `records "system.components[].name" with no kind`},
 		{name: "not a kind", edit: func(d *Document) { d.Calls[0].Response.Keys[4].Kinds = []string{"integer"} }, want: `as "integer", which is not a kind`},
+		{name: "a freeze with no reason", edit: func(d *Document) { d.Freeze = &Freeze{Issue: 1589} }, want: "the record's freeze names no reason"},
+		{name: "a freeze with no issue", edit: func(d *Document) { d.Freeze = &Freeze{Reason: "Orbit cannot be reached"} }, want: "the record's freeze names no tracking issue"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -434,6 +436,16 @@ func TestProblems_EachDefect_IsNamed(t *testing.T) {
 				t.Errorf("Problems() = %q, want one saying %q", problems, tc.want)
 			}
 		})
+	}
+}
+
+// TestProblems_AWellFormedFreeze_HasNone verifies that a freeze naming both a
+// reason and a tracking issue adds no problem: a frozen record is whole.
+func TestProblems_AWellFormedFreeze_HasNone(t *testing.T) {
+	doc := wholeRecord()
+	doc.Freeze = &Freeze{Reason: "Orbit cannot be reached to re-record", Issue: 1589}
+	if problems := Problems(doc, judgedOn); len(problems) != 0 {
+		t.Errorf("Problems() = %q, want none for a well-formed freeze", problems)
 	}
 }
 
