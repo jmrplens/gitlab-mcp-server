@@ -20,9 +20,9 @@
 
 | Metric                                                |  Value |
 | ----------------------------------------------------- | -----: |
-| Total test functions                                  | 24,460 |
+| Total test functions                                  | 24,459 |
 | Unit test functions                                   | 22,640 |
-| E2E test functions                                    |  1,820 |
+| E2E test functions                                    |  1,819 |
 | cmd test functions                                    |  6,240 |
 | Test files (internal/)                                |    789 |
 | Test files (cmd/)                                     |    528 |
@@ -37,7 +37,7 @@
 
 | Pattern                                |  Count |     % |
 | -------------------------------------- | -----: | ----: |
-| `TestFunc_Scenario` (2-part)           | 13,870 | 56.7% |
+| `TestFunc_Scenario` (2-part)           | 13,869 | 56.7% |
 | `TestFunc` (no underscore)             |    899 |  3.7% |
 | `TestFunc_Scenario_Expected` (3+ part) |  9,691 | 39.6% |
 
@@ -50,9 +50,9 @@
 | Core packages           |          4,398 |        274 | shared runtime packages such as config, GitLab client, OAuth, resources, prompts, and utilities |
 | Tools orchestration     |            459 |         17 | registration, meta-tool dispatch, safe mode, validation, markdown, and routing tests            |
 | Tool sub-packages (182) |         11,543 |        498 | domain-specific GitLab tool handlers                                                            |
-| E2E integration         |          1,820 |        457 | build-tagged; only test/e2e/gitlab and test/e2e/orbit need a real instance                      |
+| E2E integration         |          1,819 |        457 | build-tagged; only test/e2e/gitlab and test/e2e/orbit need a real instance                      |
 | cmd packages            |          6,240 |        528 | server entry point and developer command utilities                                              |
-| **Total**               |     **24,460** |  **1,774** |                                                                                                 |
+| **Total**               |     **24,459** |  **1,774** |                                                                                                 |
 
 ### Core Packages
 

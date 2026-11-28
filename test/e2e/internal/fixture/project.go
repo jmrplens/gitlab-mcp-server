@@ -17,6 +17,7 @@ package fixture
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -196,7 +197,9 @@ func projectOf(p *gl.Project) Project {
 }
 
 // waitForDefaultBranch holds the test until the project's default branch is
-// readable, failing it when the branch never appears.
+// readable, writing it from a commit when the background README job has not
+// produced it in time, and failing the test only when the branch stays
+// unreadable afterwards or the read itself fails.
 //
 // GitLab initializes the README in a background job, so the project exists
 // before its branch does. Under parallel load (around sixty projects at once)
@@ -221,11 +224,20 @@ func waitForDefaultBranch(e *harness.Env, project Project) {
 // repository and the Sidekiq backlog were in, then creates the branch itself,
 // which an empty repository takes and a README job landing afterwards is a
 // no-op against, so the project is usable whether or not that job ever ran.
+//
+// Only a spent budget triggers that recovery: a wait that ends on any other
+// error is the read itself failing (a 403, a cancelled context), which no
+// commit would cure, so it fails the test with its cause rather than mutating
+// the project behind a "not ready after ..." message that would misreport it.
 func ensureDefaultBranch(e *harness.Env, project Project, wait time.Duration) {
 	e.T.Helper()
 
-	if err := waitForBranch(e.Ctx, e.Client(), project.ID, project.DefaultBranch, wait); err == nil {
+	err := waitForBranch(e.Ctx, e.Client(), project.ID, project.DefaultBranch, wait)
+	if err == nil {
 		return
+	}
+	if !errors.Is(err, harness.ErrPollTimeout) {
+		e.T.Fatalf("waiting for default branch %q of project %d: %v", project.DefaultBranch, project.ID, err)
 	}
 	e.T.Logf("default branch %q of project %d not ready after %s (%s); creating it from a commit",
 		project.DefaultBranch, project.ID, wait, defaultBranchState(e.Ctx, e.Client(), project.ID))
@@ -233,14 +245,20 @@ func ensureDefaultBranch(e *harness.Env, project Project, wait time.Duration) {
 }
 
 // createDefaultBranch writes the project's default branch from a commit and
-// holds the test until it is readable. A commit refused because the branch or
-// its first file is already there (the background README job landing at the
-// same moment) leaves the branch readable just the same, so the branch is
-// re-read either way and only one still missing after that fails the test.
+// holds the test until it is readable.
+//
+// The commit and the background README job race: either can write the branch,
+// and either can make the other's write fail (an "already exists" refusal when
+// the job wrote the first file first, a ref-update conflict when both reached
+// the ref at once). A commit error is therefore not a failure on its own; what
+// decides is whether the branch became readable. So the branch is re-read
+// whatever the commit answered, and only one still missing after that fails
+// the test. The commit error, when there was one, is the likeliest cause of a
+// branch that never appeared and is reported alongside the wait that gave up.
 func createDefaultBranch(e *harness.Env, project Project, wait time.Duration) {
 	e.T.Helper()
 
-	_, _, err := e.Client().GL().Commits.CreateCommit(project.ID, &gl.CreateCommitOptions{
+	_, _, commitErr := e.Client().GL().Commits.CreateCommit(project.ID, &gl.CreateCommitOptions{
 		Branch:        new(project.DefaultBranch),
 		CommitMessage: new("Initialize repository"),
 		Actions: []*gl.CommitActionOptions{{
@@ -249,20 +267,15 @@ func createDefaultBranch(e *harness.Env, project Project, wait time.Duration) {
 			Content:  new("# " + project.Name + "\n"),
 		}},
 	}, gl.WithContext(e.Ctx))
-	if err != nil && !branchInitRaceLost(err) {
-		e.T.Fatalf("creating the default branch %q of project %d from a commit: %v", project.DefaultBranch, project.ID, err)
+	waitErr := waitForBranch(e.Ctx, e.Client(), project.ID, project.DefaultBranch, wait)
+	if waitErr == nil {
+		return
 	}
-	if waitErr := waitForBranch(e.Ctx, e.Client(), project.ID, project.DefaultBranch, wait); waitErr != nil {
-		e.T.Fatalf("waiting for branch %q of project %d after creating it from a commit: %v", project.DefaultBranch, project.ID, waitErr)
+	if commitErr != nil {
+		e.T.Fatalf("creating the default branch %q of project %d from a commit: %v (branch still unreadable: %v)",
+			project.DefaultBranch, project.ID, commitErr, waitErr)
 	}
-}
-
-// branchInitRaceLost reports whether a commit meant to initialize the default
-// branch was refused because the branch or its first file is already there,
-// which is the background README job landing between the wait and the commit.
-// The branch is readable all the same, so the recovery treats it as a success.
-func branchInitRaceLost(err error) bool {
-	return toolutil.ContainsAny(err, "already exists")
+	e.T.Fatalf("waiting for branch %q of project %d after creating it from a commit: %v", project.DefaultBranch, project.ID, waitErr)
 }
 
 // defaultBranchState describes why the default branch might still be missing:

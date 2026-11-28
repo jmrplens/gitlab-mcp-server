@@ -1098,6 +1098,18 @@ var builderFatalCases = map[string]func(t *testing.T){
 		stub.answers(http.MethodPost, "/api/v4/projects/2/repository/commits", stubCreated(map[string]any{"id": "x", "short_id": "x"}))
 		ensureDefaultBranch(e, Project{ID: 2, Name: "proj", Path: "user/proj", DefaultBranch: "main"}, 200*time.Millisecond)
 	},
+	"default branch read refused": func(t *testing.T) {
+		t.Helper()
+		stub, e := detachedStub(t)
+		stub.addProject(2, "proj", "user/proj")
+		// The branch read itself is refused with a 403, which is not a status
+		// the wait polls through and no commit would cure, so the wait fails
+		// with that error and no commit is attempted.
+		stub.configure(func() {
+			stub.refusals = map[string]int{"/api/v4/projects/2/repository/branches/main": http.StatusForbidden}
+		})
+		ensureDefaultBranch(e, Project{ID: 2, Name: "proj", Path: "user/proj", DefaultBranch: "main"}, 200*time.Millisecond)
+	},
 }
 
 // TestBuilders_Refused_FailTheirTestNamingWhatTheyWereMaking checks the
@@ -1149,6 +1161,9 @@ func TestBuilders_Refused_FailTheirTestNamingWhatTheyWereMaking(t *testing.T) {
 		}},
 		{name: "default branch never settles", want: []string{
 			`waiting for branch "main" of project 2 after creating it from a commit: `,
+		}},
+		{name: "default branch read refused", want: []string{
+			`waiting for default branch "main" of project 2: `, "403",
 		}},
 	}
 	for _, testCase := range cases {

@@ -381,40 +381,32 @@ func TestEnsureDefaultBranch_BranchNeverWrittenByTheJob_CreatesItFromACommit(t *
 	}
 }
 
-// TestCreateDefaultBranch_BranchAlreadyExists_IsTreatedAsSuccess checks the
-// race the recovery tolerates: the README job lands between the wait and the
-// commit, so the commit is refused because the branch is already there, and
-// the branch is readable all the same.
-func TestCreateDefaultBranch_BranchAlreadyExists_IsTreatedAsSuccess(t *testing.T) {
-	stub, e := detachedStub(t)
-	stub.addProject(28, "proj", "user/proj")
-	stub.answers(http.MethodPost, "/api/v4/projects/28/repository/commits",
-		stubRefusal(http.StatusBadRequest, "A file with this name already exists"))
-
-	// Reaching the end without the fatal createDefaultBranch would raise on an
-	// unexpected error is the assertion: the "already exists" refusal is read
-	// as the job having won the race, and the readable branch is accepted.
-	createDefaultBranch(e, Project{ID: 28, Name: "proj", Path: "user/proj", DefaultBranch: "main"}, 5*time.Second)
-}
-
-// TestBranchInitRaceLost_NamesTheAlreadyThereRefusal pins which commit
-// refusals mean the branch is already there (the README job having won the
-// race) and which are a genuine failure.
-func TestBranchInitRaceLost_NamesTheAlreadyThereRefusal(t *testing.T) {
+// TestCreateDefaultBranch_CommitErrorButBranchReadable_IsTreatedAsSuccess
+// checks the race the recovery tolerates: the README job lands between the wait
+// and the commit, so the commit is refused, and the branch is readable all the
+// same. Any commit error means this, not just an "already exists" one: GitLab
+// reports the ref-update conflict of two writers reaching main at once as
+// "Could not update refs/heads/main", and the branch is there regardless, so
+// the readable branch is accepted whatever the commit answered.
+func TestCreateDefaultBranch_CommitErrorButBranchReadable_IsTreatedAsSuccess(t *testing.T) {
 	cases := []struct {
-		name string
-		err  error
-		want bool
+		name    string
+		message string
 	}{
-		{name: "the first file is already there", err: statusError(http.StatusBadRequest, "A file with this name already exists"), want: true},
-		{name: "the branch is already there", err: statusError(http.StatusBadRequest, "Branch already exists"), want: true},
-		{name: "a plain refusal", err: statusError(http.StatusForbidden, "403 Forbidden"), want: false},
+		{name: "the first file is already there", message: "A file with this name already exists"},
+		{name: "a ref-update conflict", message: "Could not update refs/heads/main. Please refresh and try again."},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
-			if got := branchInitRaceLost(testCase.err); got != testCase.want {
-				t.Errorf("branchInitRaceLost(%v) = %t, want %t", testCase.err, got, testCase.want)
-			}
+			stub, e := detachedStub(t)
+			stub.addProject(28, "proj", "user/proj")
+			stub.answers(http.MethodPost, "/api/v4/projects/28/repository/commits",
+				stubRefusal(http.StatusBadRequest, testCase.message))
+
+			// Reaching the end without the fatal createDefaultBranch would
+			// raise is the assertion: the commit error is set aside because the
+			// branch (default branchMisses of 0) reads back fine.
+			createDefaultBranch(e, Project{ID: 28, Name: "proj", Path: "user/proj", DefaultBranch: "main"}, 5*time.Second)
 		})
 	}
 }
