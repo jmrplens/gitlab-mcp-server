@@ -338,6 +338,27 @@ func TestWaitForBranch_NeverVisible_ReportsTheTimeoutWithTheLastState(t *testing
 	}
 }
 
+// TestWaitForBranch_ParentCanceled_IsNotTreatedAsABudgetTimeout checks the
+// line the in-flight-deadline recovery must not cross: a cancellation of the
+// caller's own context is a genuine stop, not this wait's budget running out,
+// so it comes back as the cancellation it is and never as a poll timeout the
+// caller would recover from.
+func TestWaitForBranch_ParentCanceled_IsNotTreatedAsABudgetTimeout(t *testing.T) {
+	stub, client := newStubGitLab(t)
+	stub.addProject(1, "p", "user/p")
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	err := waitForBranch(ctx, client, 1, "main", 5*time.Second)
+	if err == nil {
+		t.Fatal("waitForBranch() = nil, want a cancellation error")
+	}
+	if errors.Is(err, harness.ErrPollTimeout) {
+		t.Errorf("waitForBranch() error = %v, want a cancellation, not a budget timeout", err)
+	}
+}
+
 // TestEnsureDefaultBranch_BranchReady_ReturnsWithoutCreatingIt checks the
 // common path: the README job has written the branch, so the wait returns and
 // no commit is made.
@@ -378,6 +399,42 @@ func TestEnsureDefaultBranch_BranchNeverWrittenByTheJob_CreatesItFromACommit(t *
 	}
 	if !committed {
 		t.Error("ensureDefaultBranch did not create the branch from a commit when the job never wrote it")
+	}
+}
+
+// TestEnsureDefaultBranch_SlowReadInFlightAtDeadline_Recovers checks the
+// recovery still happens when the wait's budget runs out while a branch read is
+// in flight rather than between two of them. The poll context cancels the
+// request mid-flight, so the read comes back with that context's
+// DeadlineExceeded and Poll hands it on as a read error rather than its own
+// timer firing; waitForBranch reports it as the budget expiring it is, and
+// ensureDefaultBranch creates the branch from a commit instead of failing the
+// setup with a context error no commit would cure.
+func TestEnsureDefaultBranch_SlowReadInFlightAtDeadline_Recovers(t *testing.T) {
+	stub, e := detachedStub(t)
+	stub.addProject(28, "proj", "user/proj")
+	stub.configure(func() {
+		// The first read blocks well past the 200ms budget, so the poll
+		// context cancels it in flight; later reads (after the recovery commit)
+		// answer at once.
+		stub.branchSlowReads = 1
+		stub.branchReadDelay = 2 * time.Second
+		stub.branchAppearsAfterCommit = true
+		stub.enqueued = 7
+	})
+	stub.answers(http.MethodPost, "/api/v4/projects/28/repository/commits",
+		stubCreated(map[string]any{"id": "def456", "short_id": "def456"}))
+
+	ensureDefaultBranch(e, Project{ID: 28, Name: "proj", Path: "user/proj", DefaultBranch: "main"}, 200*time.Millisecond)
+
+	committed := false
+	for _, req := range stub.recordedRequests() {
+		if req.Method == http.MethodPost && req.Path == "/api/v4/projects/28/repository/commits" {
+			committed = true
+		}
+	}
+	if !committed {
+		t.Error("ensureDefaultBranch did not create the branch from a commit when the budget expired during an in-flight read")
 	}
 }
 

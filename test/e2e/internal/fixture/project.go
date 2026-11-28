@@ -306,11 +306,21 @@ const (
 // waitForBranch polls until the branch is readable or the budget is spent. A
 // 404, a 429 and every 5xx keep it polling, because each is what GitLab
 // answers while it converges; any other answer is a failure of its own.
+//
+// A read still in flight when the budget expires is the budget expiring all
+// the same, not a failure of its own: the poll context cancels the request
+// before Poll's own timer fires, so the read comes back with that context's
+// DeadlineExceeded and Poll hands it on as a read error instead of a timeout.
+// When it was this wait's own budget that ran out (the caller's context is
+// still alive), that is reported as [harness.ErrPollTimeout] so the caller
+// recovers as it does for a timer-driven timeout. A DeadlineExceeded the
+// caller's own context carried in, and a cancellation, pass through unchanged,
+// because neither is this wait's budget to recover from.
 func waitForBranch(ctx context.Context, client *gitlabclient.Client, projectID int64, branch string, wait time.Duration) error {
 	pollCtx, cancel := context.WithTimeout(ctx, wait)
 	defer cancel()
 
-	return harness.Poll(pollCtx, branchPollInterval, wait, func() (bool, string, error) {
+	err := harness.Poll(pollCtx, branchPollInterval, wait, func() (bool, string, error) {
 		_, resp, err := client.GL().Branches.GetBranch(projectID, branch, gl.WithContext(pollCtx))
 		if err == nil {
 			return true, fmt.Sprintf("branch %q readable in project %d", branch, projectID), nil
@@ -327,6 +337,10 @@ func waitForBranch(ctx context.Context, client *gitlabclient.Client, projectID i
 		}
 		return false, state, nil
 	})
+	if err != nil && ctx.Err() == nil && errors.Is(err, context.DeadlineExceeded) {
+		return fmt.Errorf("%w after %s (last state: %w)", harness.ErrPollTimeout, wait, err)
+	}
+	return err
 }
 
 // convergingStatus reports whether an HTTP status is one GitLab answers while

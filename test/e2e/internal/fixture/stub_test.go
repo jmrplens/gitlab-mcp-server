@@ -108,6 +108,13 @@ type stubGitLab struct {
 	// branchReads records the method of every branch read, since GitLab
 	// answers a HEAD and a GET of a branch from different sources.
 	branchReads []string
+	// branchSlowReads is how many branch reads block for branchReadDelay
+	// before answering, decremented per slow read. It stands in for a read
+	// still in flight when a wait's budget runs out: the poll context cancels
+	// the request mid-flight, so the read returns that context's error rather
+	// than letting the poll's own timer fire.
+	branchSlowReads int
+	branchReadDelay time.Duration
 	// mergeStatuses and pipelineStatuses are answered one per read, the
 	// last repeating.
 	mergeStatuses    []string
@@ -595,10 +602,31 @@ func (s *stubGitLab) listRunners(w http.ResponseWriter, r *http.Request) {
 
 // branch answers the refusal a test asked for on the branch's path, or 404
 // until the configured misses are spent, then the branch.
+//
+// A read a test marked slow blocks for branchReadDelay first, outside the
+// lock, so the request's own context (the poll's, cancelled when the wait's
+// budget ends) can end it: a budget that expires while this read is in flight
+// is exactly what [TestEnsureDefaultBranch_SlowReadInFlightAtDeadline_Recovers]
+// drives.
 func (s *stubGitLab) branch(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	s.branchReads = append(s.branchReads, r.Method)
+	delay := time.Duration(0)
+	if s.branchSlowReads > 0 {
+		s.branchSlowReads--
+		delay = s.branchReadDelay
+	}
+	s.mu.Unlock()
+	if delay > 0 {
+		select {
+		case <-time.After(delay):
+		case <-r.Context().Done():
+			return
+		}
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	if s.refuse(w, r) {
 		return
 	}
