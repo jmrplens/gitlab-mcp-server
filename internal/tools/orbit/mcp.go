@@ -107,20 +107,33 @@ func mcpErrorf(method string, code int, message string) error {
 // genuinely absent answers 404 with, carries no error object and is left to the
 // status classifier.
 func mcpProtocolError(method string, capture *gitlabclient.ResponseCapture) error {
-	if answer, ok := decodedMCPError(capture); ok {
-		return mcpErrorf(method, answer.Error.Code, answer.Error.Message)
+	if code, message, ok := decodedMCPError(capture); ok {
+		return mcpErrorf(method, code, message)
 	}
 	return nil
 }
 
 // decodedMCPError reads a JSON-RPC error object out of the captured response,
-// reporting false when the capture is absent, is not JSON, or carries no error
-// object. It is a bool predicate like servesNoSkills so the caller's fallthrough
-// returns a nil error rather than returning nil from a decode-error branch.
-func decodedMCPError(capture *gitlabclient.ResponseCapture) (mcpResponse, bool) {
-	var answer mcpResponse
-	ok := capture != nil && capture.Decode(&answer) == nil && answer.Error != nil
-	return answer, ok
+// returning its code and message, and reporting false when the capture is
+// absent, is not JSON, or carries no error object. The body is decoded into a
+// map rather than into [mcpResponse], the way [servesNoSkills] reads its 404:
+// POST /orbit/mcp is a route client-go has no method for, so its answer pairs
+// with no SDK response, and decoding it into an own struct would read to the
+// 1:1 capture audit as an unpaired capture. It is a bool predicate like
+// servesNoSkills so the caller's fallthrough returns a nil error rather than
+// returning nil from a decode-error branch.
+func decodedMCPError(capture *gitlabclient.ResponseCapture) (code int, message string, ok bool) {
+	var body map[string]any
+	if capture == nil || capture.Decode(&body) != nil {
+		return 0, "", false
+	}
+	object, hasError := body["error"].(map[string]any)
+	if !hasError {
+		return 0, "", false
+	}
+	number, _ := object["code"].(float64)
+	message, _ = object["message"].(string)
+	return int(number), message, true
 }
 
 // mcpToolResult is the result of tools/call: the text the tool answered, and

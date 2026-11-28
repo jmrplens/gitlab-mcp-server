@@ -13163,7 +13163,7 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 <details><summary>named_query</summary>
 
 ```json
-{"additionalProperties":false,"properties":{"formatted_text":{"type":"string"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"query_type":{"type":"string"},"raw_query_strings":{"items":{"type":"string"},"type":["null","array"]},"result":true,"row_count":{"type":"integer"}},"type":"object"}
+{"additionalProperties":false,"properties":{"formatted_text":{"type":"string"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"query_type":{"type":"string"},"raw_query_strings":{"items":{"type":"string"},"type":["null","array"]},"result":true,"row_count":{"type":"integer"}},"required":["row_count"],"type":"object"}
 ```
 
 </details>
@@ -13171,7 +13171,7 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 <details><summary>query</summary>
 
 ```json
-{"additionalProperties":false,"properties":{"formatted_text":{"type":"string"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"query_type":{"type":"string"},"raw_query_strings":{"items":{"type":"string"},"type":["null","array"]},"result":true,"row_count":{"type":"integer"}},"type":"object"}
+{"additionalProperties":false,"properties":{"formatted_text":{"type":"string"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"query_type":{"type":"string"},"raw_query_strings":{"items":{"type":"string"},"type":["null","array"]},"result":true,"row_count":{"type":"integer"}},"required":["row_count"],"type":"object"}
 ```
 
 </details>
@@ -13195,7 +13195,7 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 <details><summary>schema</summary>
 
 ```json
-{"additionalProperties":false,"properties":{"domains":{"items":{"additionalProperties":false,"properties":{"name":{"type":"string"},"node_names":{"items":{"type":"string"},"type":["null","array"]}},"type":"object"},"type":["null","array"]},"edges":{"items":{"additionalProperties":false,"properties":{"description":{"type":"string"},"name":{"type":"string"},"variants":{"items":{"additionalProperties":false,"properties":{"source_type":{"type":"string"},"target_type":{"type":"string"}},"type":"object"},"type":["null","array"]}},"type":"object"},"type":["null","array"]},"formatted_text":{"type":"string"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"nodes":{"items":{"additionalProperties":false,"properties":{"description":{"type":"string"},"display":{"additionalProperties":false,"properties":{"color":{"type":"string"},"size":{"type":"integer"}},"type":["null","object"]},"domain":{"type":"string"},"label_field":{"type":"string"},"name":{"type":"string"},"primary_key":{"type":"string"},"properties":{"items":{"additionalProperties":false,"properties":{"data_type":{"type":"string"},"enum_values":{"items":{"type":"string"},"type":["null","array"]},"name":{"type":"string"},"nullable":{"type":"boolean"}},"required":["name","nullable"],"type":"object"},"type":["null","array"]}},"required":["name"],"type":"object"},"type":["null","array"]}},"type":"object"}
+{"additionalProperties":false,"properties":{"domains":{"items":{"additionalProperties":false,"properties":{"name":{"type":"string"},"node_names":{"items":{"type":"string"},"type":["null","array"]}},"type":"object"},"type":["null","array"]},"edges":{"items":{"additionalProperties":false,"properties":{"description":{"type":"string"},"name":{"type":"string"},"variants":{"items":{"additionalProperties":false,"properties":{"source_type":{"type":"string"},"target_type":{"type":"string"}},"type":"object"},"type":["null","array"]}},"type":"object"},"type":["null","array"]},"formatted_text":{"type":"string"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"nodes":{"items":{"additionalProperties":false,"properties":{"description":{"type":"string"},"display":{"additionalProperties":false,"properties":{"color":{"type":"string"},"size":{"type":"integer"}},"type":["null","object"]},"domain":{"type":"string"},"label_field":{"type":"string"},"name":{"type":"string"},"primary_key":{"type":"string"},"properties":{"items":{"additionalProperties":false,"properties":{"data_type":{"type":"string"},"default_column":{"type":["null","boolean"]},"enum_values":{"items":{"type":"string"},"type":["null","array"]},"name":{"type":"string"},"nullable":{"type":"boolean"},"text_searchable":{"type":["null","boolean"]}},"required":["name","nullable"],"type":"object"},"type":["null","array"]}},"required":["name"],"type":"object"},"type":["null","array"]}},"type":"object"}
 ```
 
 </details>
