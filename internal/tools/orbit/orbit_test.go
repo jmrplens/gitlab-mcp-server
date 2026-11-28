@@ -156,7 +156,7 @@ func TestQuery_GQLText_IsSentAsTheBodysQueryString(t *testing.T) {
 		Result:          []any{map[string]any{"_id": "1", "_type": "Project"}},
 		QueryType:       "traversal",
 		RawQueryStrings: []string{"SELECT ..."},
-		RowCount:        1,
+		RowCount:        new(int64(1)),
 	}
 	if !reflect.DeepEqual(out, want) {
 		t.Fatalf("Query() = %+v, want %+v", out, want)
@@ -188,9 +188,32 @@ func TestQuery_NoResponseFormat_DefaultsToRaw(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Query() error: %v", err)
 	}
-	want := QueryOutput{Result: []any{map[string]any{"_id": "1"}}, QueryType: "traversal", RowCount: 1}
+	want := QueryOutput{Result: []any{map[string]any{"_id": "1"}}, QueryType: "traversal", RowCount: new(int64(1))}
 	if !reflect.DeepEqual(out, want) {
 		t.Fatalf("Query() = %+v, want the decoded envelope %+v", out, want)
+	}
+}
+
+// TestQueryOutput_RowCount_AbsentForFormattedTextZeroForRaw checks the two
+// serialized forms: a formatted (llm or gql) answer carries only
+// formatted_text and no row_count, so a client never reads a fabricated zero
+// where GitLab supplied no count, while a raw answer that matched no row
+// publishes "row_count":0, which omitting would read as "GitLab did not say".
+func TestQueryOutput_RowCount_AbsentForFormattedTextZeroForRaw(t *testing.T) {
+	formatted, err := json.Marshal(QueryOutput{FormattedText: "@header\nProject(name: gitlab)"})
+	if err != nil {
+		t.Fatalf("marshal the formatted answer: %v", err)
+	}
+	if strings.Contains(string(formatted), "row_count") {
+		t.Errorf("formatted answer = %s, want no row_count when GitLab answered only text", formatted)
+	}
+
+	raw, err := json.Marshal(QueryOutput{QueryType: "traversal", RowCount: new(int64(0))})
+	if err != nil {
+		t.Fatalf("marshal the raw answer: %v", err)
+	}
+	if !strings.Contains(string(raw), `"row_count":0`) {
+		t.Errorf("raw answer = %s, want an explicit row_count of zero", raw)
 	}
 }
 

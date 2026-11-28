@@ -105,7 +105,7 @@ func NamedQuery(ctx context.Context, client *gitlabclient.Client, input NamedQue
 		Result:          decodeRaw(answer.Result),
 		QueryType:       answer.QueryType,
 		RawQueryStrings: answer.RawQueryStrings,
-		RowCount:        answer.RowCount,
+		RowCount:        new(answer.RowCount),
 	}, nil
 }
 

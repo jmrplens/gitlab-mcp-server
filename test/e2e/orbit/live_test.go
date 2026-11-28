@@ -292,7 +292,17 @@ func queryRun(client *gitlabclient.Client, query string) func(context.Context) (
 
 // rowSummary is the one-line summary a query subtest logs.
 func rowSummary(out orbit.QueryOutput) string {
-	return fmt.Sprintf("query_type=%s row_count=%d", out.QueryType, out.RowCount)
+	return fmt.Sprintf("query_type=%s row_count=%d", out.QueryType, rowCount(out))
+}
+
+// rowCount is the query's row count, or -1 when the answer carries none. A raw
+// query, the only kind this suite sends, answers a count on every call, so -1
+// marks an unexpected shape in a log line or a comparison.
+func rowCount(out orbit.QueryOutput) int64 {
+	if out.RowCount == nil {
+		return -1
+	}
+	return *out.RowCount
 }
 
 // errNoRow is what [provisionedRun] wraps an answer with no row in.
@@ -311,7 +321,7 @@ func provisionedRun(client *gitlabclient.Client, query string) func(context.Cont
 		if err != nil {
 			return nil, err
 		}
-		if out.RowCount == 0 {
+		if rowCount(out) <= 0 {
 			return nil, fmt.Errorf("%w: %s", errNoRow, query)
 		}
 		return rowSummary(out), nil
@@ -335,8 +345,8 @@ func skipLimitProblem(out orbit.QueryOutput, ids []string) string {
 	})
 	result, _ := out.Result.(map[string]any)
 	nodes, _ := result["nodes"].([]any)
-	if out.RowCount != 1 || len(nodes) != 1 {
-		return fmt.Sprintf("SKIP 1 LIMIT 1 answered row_count=%d with nodes=%d, and the page is one row", out.RowCount, len(nodes))
+	if rowCount(out) != 1 || len(nodes) != 1 {
+		return fmt.Sprintf("SKIP 1 LIMIT 1 answered row_count=%d with nodes=%d, and the page is one row", rowCount(out), len(nodes))
 	}
 	node, _ := nodes[0].(map[string]any)
 	if got := fmt.Sprint(node["id"]); got != sorted[1] {
@@ -1244,7 +1254,7 @@ func TestOrbitLiveGitLabCom_ReadAPIToken_PassesTheQueryScopeCheck(t *testing.T) 
 		t.Logf("the scope check passed and the route answered otherwise: %v", err)
 		return
 	}
-	t.Logf("a read_api token queried the graph: query_type=%s row_count=%d", out.QueryType, out.RowCount)
+	t.Logf("a read_api token queried the graph: query_type=%s row_count=%d", out.QueryType, rowCount(out))
 }
 
 // readAPIQuery is the query the read_api measurement sends: the id of the

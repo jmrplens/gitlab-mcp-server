@@ -646,15 +646,28 @@ func writeSchemaNode(c *toolutil.Card, node SchemaNode) {
 	section.Field("Description", node.Description)
 	section.Field("Primary key", node.PrimaryKey)
 	section.Field("Label field", node.LabelField)
-	table := section.Table("Properties", "Property", "Type", "Nullable", "Values")
+	table := section.Table("Properties", "Property", "Type", "Nullable", "Values", "Text search", "Default column")
 	for _, property := range node.Properties {
 		table.Row(
 			toolutil.EscapeMdTableCell(property.Name),
 			toolutil.EscapeMdTableCell(property.DataType),
 			toolutil.BoolEmoji(property.Nullable),
 			toolutil.EscapeMdTableCell(strings.Join(property.EnumValues, ", ")),
+			schemaFlagEmoji(property.TextSearchable),
+			schemaFlagEmoji(property.DefaultColumn),
 		)
 	}
+}
+
+// schemaFlagEmoji renders one of a property's nullable flags (text_searchable,
+// default_column) so a Markdown-only client reads it: a tick or a cross when
+// GitLab said, and a question mark when it did not, which keeps an unknown
+// value apart from an explicit false.
+func schemaFlagEmoji(v *bool) string {
+	if v == nil {
+		return toolutil.EmojiQuestion
+	}
+	return toolutil.BoolEmoji(*v)
 }
 
 // edgeVariants renders the source and target pairs an edge type joins.
@@ -749,9 +762,13 @@ func FormatQueryMarkdown(out QueryOutput) string {
 	}
 
 	c.Field("Query type", out.QueryType)
-	// Int, not Count: GitLab answers row_count on every query, and a zero
+	// Int, not Count: a raw query answers row_count on every call, and a zero
 	// is the count of a query that matched nothing, not "GitLab did not say".
-	c.Int("Row count", out.RowCount)
+	// A formatted answer carries no count and returns above, so the pointer is
+	// non-nil here; the guard keeps a fabricated zero out should it ever be.
+	if out.RowCount != nil {
+		c.Int("Row count", *out.RowCount)
+	}
 	if len(out.RawQueryStrings) > 0 {
 		section := c.Section("Raw Query Strings")
 		for _, raw := range out.RawQueryStrings {

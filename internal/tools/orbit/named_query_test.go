@@ -48,7 +48,7 @@ func TestNamedQuery_RawAnswer_IsTheQueryEnvelope(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NamedQuery() error: %v", err)
 	}
-	if out.QueryType != "traversal" || out.RowCount != 2 || out.FormattedText != "" {
+	if out.QueryType != "traversal" || out.RowCount == nil || *out.RowCount != 2 || out.FormattedText != "" {
 		t.Fatalf("NamedQuery() = %+v, want the traversal envelope with two rows", out)
 	}
 	result, _ := out.Result.(map[string]any)

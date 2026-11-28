@@ -377,11 +377,15 @@ type QueryOutput struct {
 	// RawQueryStrings are the SQL strings the server executed for
 	// the request; useful for debugging slow or unexpected queries.
 	RawQueryStrings []string `json:"raw_query_strings,omitempty"`
-	// RowCount is the number of rows in the result envelope. GitLab answers
-	// it on every query, and a zero count is the answer to a query that
-	// matched nothing, so it is published rather than omitted: an absent
-	// row_count would read as "GitLab did not say" when it said zero.
-	RowCount int64 `json:"row_count"`
+	// RowCount is the number of rows in the result envelope. A raw query
+	// answers it on every call, and a zero count is the answer to a query
+	// that matched nothing, so a raw answer publishes it even at zero: an
+	// absent row_count there would read as "GitLab did not say" when it said
+	// zero. The llm and gql formats answer only [FormattedText] and carry no
+	// count at all, so RowCount is a pointer: nil for a formatted answer,
+	// which omitempty leaves out rather than publishing a fabricated zero,
+	// and set (including to zero) for a raw one.
+	RowCount *int64 `json:"row_count,omitempty"`
 }
 
 // GraphStatusProjects describes the indexing progress of the projects in the
@@ -873,7 +877,10 @@ func convertQuery(result *gl.OrbitQueryResult) QueryOutput {
 		Result:          decodeRaw(result.Result),
 		QueryType:       result.QueryType,
 		RawQueryStrings: result.RawQueryStrings,
-		RowCount:        result.RowCount,
+		// A raw query's count is published through a pointer, zero included,
+		// while a formatted answer that carries no count leaves RowCount nil,
+		// which omitempty omits rather than publishing a fabricated zero.
+		RowCount: new(result.RowCount),
 	}
 }
 

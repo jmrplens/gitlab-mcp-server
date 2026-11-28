@@ -281,7 +281,7 @@ func TestIndexedAnswer_RefusesOnlyTheCountingAnswersOfAnUnindexedNamespace(t *te
 		output  any
 		refused bool
 	}{
-		{name: "a query with rows", id: raw("orbit.query"), output: orbit.QueryOutput{RowCount: 1}},
+		{name: "a query with rows", id: raw("orbit.query"), output: orbit.QueryOutput{RowCount: new(int64(1))}},
 		{name: "a query with no row", id: raw("orbit.query"), output: orbit.QueryOutput{}, refused: true},
 		{name: "the llm query, which counts nothing", id: orbitrecord.CallID{Action: "orbit.query", Variant: "llm"}, output: orbit.QueryOutput{}},
 		{name: "an indexed namespace", id: byPath, output: orbit.GraphStatusOutput{Projects: &orbit.GraphStatusProjects{Indexed: 2}}},

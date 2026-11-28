@@ -13163,7 +13163,7 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 <details><summary>named_query</summary>
 
 ```json
-{"additionalProperties":false,"properties":{"formatted_text":{"type":"string"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"query_type":{"type":"string"},"raw_query_strings":{"items":{"type":"string"},"type":["null","array"]},"result":true,"row_count":{"type":"integer"}},"required":["row_count"],"type":"object"}
+{"additionalProperties":false,"properties":{"formatted_text":{"type":"string"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"query_type":{"type":"string"},"raw_query_strings":{"items":{"type":"string"},"type":["null","array"]},"result":true,"row_count":{"type":["null","integer"]}},"type":"object"}
 ```
 
 </details>
@@ -13171,7 +13171,7 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 <details><summary>query</summary>
 
 ```json
-{"additionalProperties":false,"properties":{"formatted_text":{"type":"string"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"query_type":{"type":"string"},"raw_query_strings":{"items":{"type":"string"},"type":["null","array"]},"result":true,"row_count":{"type":"integer"}},"required":["row_count"],"type":"object"}
+{"additionalProperties":false,"properties":{"formatted_text":{"type":"string"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"query_type":{"type":"string"},"raw_query_strings":{"items":{"type":"string"},"type":["null","array"]},"result":true,"row_count":{"type":["null","integer"]}},"type":"object"}
 ```
 
 </details>

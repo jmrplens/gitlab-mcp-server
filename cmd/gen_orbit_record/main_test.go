@@ -644,6 +644,34 @@ func TestCarryOrSkip_CarriesOnlyTheSameRequest(t *testing.T) {
 	}
 }
 
+// TestCarryOrSkip_CarriesTheFreezeMarkerOfTheRecordItCarriesFrom verifies that
+// a carried answer brings the previous record's freeze marker with it: the new
+// record built from refused calls would otherwise drop the reason and the
+// tracking issue, so a reader would lose the marker that says the answers are
+// carried and cannot be refreshed. A record that carries nothing keeps no
+// freeze.
+func TestCarryOrSkip_CarriesTheFreezeMarkerOfTheRecordItCarriesFrom(t *testing.T) {
+	id := orbitrecord.CallID{Action: orbitrecord.QueryAction, Variant: "raw"}
+	request := orbitrecord.Call{Action: id.Action, Variant: id.Variant, Request: orbitrecord.Request{Method: "POST", Path: "/orbit/query", Body: []string{"query"}}}
+	refused := &refusal{id: id, request: request, reason: "POST /orbit/query answered 403"}
+	freeze := &orbitrecord.Freeze{Reason: "Orbit cannot be reached to re-record", Issue: 1589}
+	previous := &orbitrecord.Document{Source: orbitrecord.Source{RetrievedAt: "2026-10-29"}, Freeze: freeze, Calls: []orbitrecord.Call{request}}
+
+	var doc orbitrecord.Document
+	carryOrSkip(&doc, previous, refused, recordedOn)
+	if doc.Freeze != freeze {
+		t.Errorf("freeze = %+v, want the carried-from record's marker %+v", doc.Freeze, freeze)
+	}
+
+	var skipped orbitrecord.Document
+	other := request
+	other.Request.Path = "/orbit/query/name"
+	carryOrSkip(&skipped, &orbitrecord.Document{Freeze: freeze, Calls: []orbitrecord.Call{other}}, refused, recordedOn)
+	if skipped.Freeze != nil {
+		t.Errorf("freeze = %+v, want none when nothing was carried", skipped.Freeze)
+	}
+}
+
 // TestRecord_ADeadlineThatPasses_FailsAndWritesNothing verifies the run's
 // timeout: a GitLab.com that does not answer ends the recording at the
 // deadline, as a failure, with no record written.

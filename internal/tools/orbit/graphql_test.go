@@ -269,6 +269,19 @@ func TestSchema_Structured_ProjectsTheGraphQLSchema(t *testing.T) {
 // TestSchema_Expand_KeepsTheNamedNodesProperties verifies expand: it asks for
 // the properties and keeps them on the named node kinds alone, matched without
 // regard to case, under both input names of the format.
+// TestQuerySchema_SelectsTheNullableFlagProperties holds the GraphQL document
+// to selecting text_searchable and default_column. The expand test mocks a
+// server that returns both unconditionally, so it cannot catch the selection
+// being dropped from querySchema; this asserts the document itself asks for
+// them, which is what makes a schema answer able to carry them.
+func TestQuerySchema_SelectsTheNullableFlagProperties(t *testing.T) {
+	for _, selection := range []string{"text_searchable: textSearchable", "default_column: defaultColumn"} {
+		if !strings.Contains(querySchema, selection) {
+			t.Errorf("querySchema does not select %q, so a schema answer cannot carry the flag", selection)
+		}
+	}
+}
+
 func TestSchema_Expand_KeepsTheNamedNodesProperties(t *testing.T) {
 	inputs := []struct {
 		name  string
