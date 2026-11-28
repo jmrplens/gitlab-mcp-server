@@ -276,9 +276,11 @@ func TestSchema_Structured_ProjectsTheGraphQLSchema(t *testing.T) {
 // them, which is what makes a schema answer able to carry them.
 func TestQuerySchema_SelectsTheNullableFlagProperties(t *testing.T) {
 	for _, selection := range []string{"text_searchable: textSearchable", "default_column: defaultColumn"} {
-		if !strings.Contains(querySchema, selection) {
-			t.Errorf("querySchema does not select %q, so a schema answer cannot carry the flag", selection)
-		}
+		t.Run(selection, func(t *testing.T) {
+			if !strings.Contains(querySchema, selection) {
+				t.Errorf("querySchema does not select %q, so a schema answer cannot carry the flag", selection)
+			}
+		})
 	}
 }
 
