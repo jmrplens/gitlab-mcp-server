@@ -77,7 +77,7 @@ func callMCP(ctx context.Context, client *gitlabclient.Client, path, method stri
 	}
 	var answer mcpResponse
 	if _, err = client.GL().Do(req, &answer); err != nil {
-		if protocol := mcpProtocolError(method, capture); protocol != nil {
+		if protocol := mcpProtocolError(method, err, capture); protocol != nil {
 			return nil, protocol
 		}
 		return nil, err
@@ -94,23 +94,50 @@ func mcpErrorf(method string, code int, message string) error {
 	return fmt.Errorf("orbit MCP %s answered error %d: %s", method, code, message)
 }
 
+// mcpProtocolStatuses are the HTTP statuses GitLab's Orbit MCP endpoint answers
+// a JSON-RPC protocol error with: a malformed request (400), an unknown tool
+// (404) and an unprocessable one (422). Every other HTTP error is Orbit's own
+// refusal, which [wrapOrbitErr] classifies by status for a billing (402),
+// availability (403) or backoff (429/503) hint, so a JSON-RPC body is read as a
+// protocol error only on these three and every other status falls through to
+// the classifier with its hint intact.
+var mcpProtocolStatuses = []int{http.StatusBadRequest, http.StatusNotFound, http.StatusUnprocessableEntity}
+
 // mcpProtocolError reads a JSON-RPC error out of the response the Orbit MCP
-// endpoint answered an HTTP error with, or returns nil when the body is not
-// one. GitLab answers a protocol error, an unknown tool or a malformed request,
-// with HTTP 400, 404 or 422 carrying the JSON-RPC error object; read as the
-// status alone it would be classified as Orbit being unavailable or as a
-// billing refusal ([wrapOrbitErr]), so the object is read here and returned as
-// a plain error the status classifier does not touch. The body is read off the
-// captured response rather than the error, because client-go answers every 404
-// with a sentinel that carries no body (the same reason wrapSkillErr reads the
-// capture). A body that is GitLab's own error shape, as a route that is
-// genuinely absent answers 404 with, carries no error object and is left to the
-// status classifier.
-func mcpProtocolError(method string, capture *gitlabclient.ResponseCapture) error {
+// endpoint answered an HTTP error with, or returns nil when the status is not
+// one a protocol error travels on or the body is not one. GitLab answers a
+// protocol error, an unknown tool or a malformed request, with HTTP 400, 404 or
+// 422 carrying the JSON-RPC error object; read as the status alone it would be
+// classified as Orbit being unavailable or as a billing refusal
+// ([wrapOrbitErr]), so the object is read here and returned as a plain error the
+// status classifier does not touch. The gate is the status, not the body shape
+// alone: a 402, 403, 429 or 503 may carry a JSON-RPC error body too, and reading
+// that as a protocol error would drop [wrapOrbitErr]'s status-specific hint, so
+// only [mcpProtocolStatuses] are read here and every other status is left to the
+// classifier. The body is read off the captured response rather than the error,
+// because client-go answers every 404 with a sentinel that carries no body (the
+// same reason wrapSkillErr reads the capture). A body that is GitLab's own error
+// shape, as a route that is genuinely absent answers 404 with, carries no error
+// object and is left to the status classifier.
+func mcpProtocolError(method string, err error, capture *gitlabclient.ResponseCapture) error {
+	if !isMCPProtocolStatus(err) {
+		return nil
+	}
 	if code, message, ok := decodedMCPError(capture); ok {
 		return mcpErrorf(method, code, message)
 	}
 	return nil
+}
+
+// isMCPProtocolStatus reports whether err is an HTTP error on one of the
+// statuses GitLab answers an Orbit MCP protocol error with.
+func isMCPProtocolStatus(err error) bool {
+	for _, status := range mcpProtocolStatuses {
+		if toolutil.IsHTTPStatus(err, status) {
+			return true
+		}
+	}
+	return false
 }
 
 // decodedMCPError reads a JSON-RPC error object out of the captured response,

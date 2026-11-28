@@ -523,3 +523,40 @@ func TestTools_GenuineNotFound_KeepsTheAvailabilityHint(t *testing.T) {
 		t.Fatalf("Tools() error = %v, want the availability hint for a genuine 404", err)
 	}
 }
+
+// TestTools_NonProtocolStatus_WithJSONRPCBody_KeepsTheStatusHint verifies that
+// a status that is not a protocol status (402, 403, 429, 503) keeps
+// [wrapOrbitErr]'s status-specific hint even when GitLab's body happens to carry
+// a JSON-RPC error object: the protocol-error decode is gated on the status, so
+// it does not swallow the billing, availability or backoff hint those statuses
+// otherwise carry.
+func TestTools_NonProtocolStatus_WithJSONRPCBody_KeepsTheStatusHint(t *testing.T) {
+	cases := []struct {
+		name   string
+		status int
+		want   string
+	}{
+		{name: "PaymentRequired", status: http.StatusPaymentRequired, want: "Orbit billing credits are exhausted"},
+		{name: "Forbidden", status: http.StatusForbidden, want: orbitUnavailableHint},
+		{name: "TooManyRequests", status: http.StatusTooManyRequests, want: "rate-limited"},
+		{name: "ServiceUnavailable", status: http.StatusServiceUnavailable, want: "temporarily unavailable"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				testutil.AssertRequestPath(t, r, mcpEndpoint)
+				testutil.RespondJSON(w, tc.status, `{"jsonrpc":"2.0","id":1,"error":{"code":-32000,"message":"server error"}}`)
+			}))
+			_, err := Tools(context.Background(), client, ToolsInput{})
+			if err == nil {
+				t.Fatalf("Tools() error = nil, want the %d refusal", tc.status)
+			}
+			if !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("Tools() error = %v, want the status-specific hint %q", err, tc.want)
+			}
+			if strings.Contains(err.Error(), "answered error -32000") {
+				t.Fatalf("Tools() error = %v, want the status hint, not the JSON-RPC body read as a protocol error", err)
+			}
+		})
+	}
+}
