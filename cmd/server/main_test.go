@@ -5175,15 +5175,16 @@ func TestPrepareStdioCatalog_APinnedTier_SurvivesADegradedStart(t *testing.T) {
 
 // stdioProvisionalTierMessage opens the line a stdio start writes when the
 // tier it detected is provisional.
-const stdioProvisionalTierMessage = "the stdio process serves this provisional licensing tier until it ends"
+const stdioProvisionalTierMessage = "the stdio process serves this provisional licensing tier and asks it again"
 
 // TestPrepareStdioCatalog_AProvisionalTier_IsServedAndWarnedAboutOnce covers
 // what a stdio start does with the tier probe's verdict (issue 1782). A step
 // GitLab did not answer, here the license read answering 502, leaves the tier
 // provisional: the catalog is built for the best tier known so far, the
 // namespaces' plan when they name one, and one WARN tells the operator the
-// process keeps it until it ends, that restarting the MCP client asks again
-// and that GITLAB_MCP_TIER pins it, with the tier and the step left unread. A
+// process asks the tier again until a probe resolves it, moving the catalog in
+// place, and that GITLAB_MCP_TIER pins it, with the tier and the step left
+// unread (issue 1822 removed the restart advice). A
 // tier every step answered, refused or not, is served without that warning,
 // so the warning is the probe's verdict and not the tier's value: the two
 // Premium cases differ only in whether the license was answered.
@@ -5455,18 +5456,22 @@ func jsonLogRecordsWithPrefix(t *testing.T, logs, prefix string) []map[string]an
 }
 
 // assertStdioProvisionalTierWarning holds the stdio warning to what it must
-// tell the operator: WARN, what restarting the client and GITLAB_MCP_TIER do,
-// the tier served and the license as the step left unread.
+// tell the operator: WARN, that the tier is asked again and GITLAB_MCP_TIER
+// pins it, the tier served and the license as the step left unread. It no
+// longer tells the operator to restart the client (issue 1822).
 func assertStdioProvisionalTierWarning(t *testing.T, warning map[string]any, wantTier edition.Tier) {
 	t.Helper()
 	if warning["level"] != slog.LevelWarn.String() {
 		t.Errorf("level = %v, want %s", warning["level"], slog.LevelWarn)
 	}
 	msg, _ := warning["msg"].(string)
-	for _, want := range []string{"restarting the MCP client", "GITLAB_MCP_TIER"} {
+	for _, want := range []string{"asks it again", "GITLAB_MCP_TIER"} {
 		if !strings.Contains(msg, want) {
 			t.Errorf("the warning %q does not name %q", msg, want)
 		}
+	}
+	if strings.Contains(msg, "restart") {
+		t.Errorf("the warning %q still tells the operator to restart the client", msg)
 	}
 	if warning["tier"] != wantTier.String() {
 		t.Errorf("tier = %v, want %s", warning["tier"], wantTier)

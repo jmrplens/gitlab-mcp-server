@@ -1856,6 +1856,7 @@ func prepareStdioCatalog(
 	// namespace steps share the detection bound; the membership step runs on
 	// its own clock measured from the process context, so neither a slow
 	// license or namespace step nor the bound can spend it.
+	var tierResolution gitlabclient.TierResolution
 	switch {
 	case cfg.TierExplicit:
 		client.PinTier(cfg.Tier)
@@ -1864,9 +1865,9 @@ func prepareStdioCatalog(
 		client.SetTier(cfg.Tier)
 		serverCfg.Tier = cfg.Tier
 	default:
-		resolution := detectStdioTier(client, detectCtx, ctx)
-		warnStdioProvisionalTier(ctx, resolution)
-		serverCfg.Tier = resolution.Tier
+		tierResolution = detectStdioTier(client, detectCtx, ctx)
+		warnStdioProvisionalTier(ctx, tierResolution)
+		serverCfg.Tier = tierResolution.Tier
 	}
 
 	// Narrow the surface by the scopes detected above the way the HTTP pool
@@ -1909,22 +1910,33 @@ func prepareStdioCatalog(
 	// alike, and a zero stops the re-reads in both. Stdio used to parse the
 	// setting and then re-read at its default whatever it said (issue 1171).
 	go refreshStdioAuthority(ctx, client, facts, cfg.RevalidateInterval, recovered, stdioBelowMinimumRefuser(ctx, shell.gate))
+	// Ask a provisional tier again on the pool's schedule and move the catalog
+	// in place when a probe resolves another (issue 1822, register row
+	// AUT-010). Under GITLAB_MCP_TIER nothing is asked, and a tier GitLab
+	// answered whole is not provisional, so the loop starts only where the start
+	// detected the tier and a step went unread. It keeps ctx, the process
+	// context, so the tier's membership step runs on its own clock measured from
+	// it, as the start's did.
+	if !cfg.TierExplicit && tierResolution.Provisional {
+		go refreshStdioTier(ctx, client, shell, serverCfg, tierResolution.Unresolved)
+	}
 	return nil
 }
 
 // warnStdioProvisionalTier tells the operator what a provisional tier means on
 // stdio, beside the warning [gitlabclient.Client.DetectTier] writes for it on
-// either transport: the process registers its catalog once and never asks the
-// tier again, unlike a pool entry (register row AUT-010), so the tier detected
-// so far is served until the process ends. A restart of the MCP client starts
-// a new process, which asks again, and GITLAB_MCP_TIER settles it for good
-// (issue 1782). A tier GitLab answered whole is not warned about here.
+// either transport: the process serves the tier detected so far and asks it
+// again on the pool's schedule ([refreshStdioTier], register row AUT-010),
+// moving the catalog in place when a probe resolves a higher one, so the
+// operator need not restart the client. GITLAB_MCP_TIER settles it for good and
+// asks nothing (issue 1782, issue 1822). A tier GitLab answered whole is not
+// warned about here.
 func warnStdioProvisionalTier(ctx context.Context, resolution gitlabclient.TierResolution) {
 	if !resolution.Provisional {
 		return
 	}
-	slog.WarnContext(ctx, "the stdio process serves this provisional licensing tier until it ends: "+
-		"restarting the MCP client detects it again, and GITLAB_MCP_TIER pins it",
+	slog.WarnContext(ctx, "the stdio process serves this provisional licensing tier and asks it again until a probe "+
+		"resolves it, moving the catalog in place; GITLAB_MCP_TIER pins it",
 		"tier", resolution.Tier.String(), "unresolved", resolution.Unresolved)
 }
 
@@ -2673,7 +2685,28 @@ func (sh *serverShell) defaultCredentialState() *credentialState {
 // reason the shell exists. It does not open the readiness gate: [createServer]
 // does that for every caller that wants a finished server, and runStdio does it
 // once the probes running alongside this have finished too.
+//
+// It is split into the tier-dependent surface and the tier-independent
+// capabilities so that the stdio tier re-ask can re-register the first in place
+// without touching the second ([serverShell.reregister], register row AUT-010).
 func (sh *serverShell) register(ctx context.Context) error {
+	excludedActions, err := sh.registerToolSurface(ctx)
+	if err != nil {
+		return err
+	}
+	sh.registerCapabilities(excludedActions)
+	return nil
+}
+
+// registerToolSurface registers the parts that vary with the licensing tier: the
+// tool surface, the fine-grained tool-actions record, the gitlab://tools
+// manifest and the call identifier. It returns the actions --exclude-tools
+// removed, which the capabilities take the same narrowing from.
+//
+// [serverShell.reregister] calls it a second time, after removing the tools the
+// previous tier registered, so a tier a stdio re-ask resolved re-registers in
+// place with no stale tool left in the manifest or the tool-actions record.
+func (sh *serverShell) registerToolSurface(ctx context.Context) ([]string, error) {
 	server, client, cfg := sh.server, sh.client, sh.cfg
 
 	if sh.toolSurface != config.ToolSurfaceIndividual {
@@ -2681,7 +2714,7 @@ func (sh *serverShell) register(ctx context.Context) error {
 	}
 	surfaceRegistration, err := registerConfiguredToolSurface(server, client, cfg, sh.toolSurface)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	metaSchemaRoutes := surfaceRegistration.metaSchemaRoutes
 	surfaceCatalog := surfaceRegistration.surfaceCatalog
@@ -2720,24 +2753,6 @@ func (sh *serverShell) register(ctx context.Context) error {
 	sh.toolActions.Store(toolActions)
 	logRegisteredToolSurface(sh.toolSurface, len(registeredTools), metaSchemaRoutes)
 
-	// The meta routes are not filtered against the tools left registered:
-	// every filter that can remove a meta dispatcher (read-only, token scope,
-	// tier, --exclude-tools) removes its group from the catalog before
-	// registration, and every group left is registered, so such a pass found
-	// nothing to drop on any configuration. What it protected is held by
-	// TestCreateServer_MetaManifest_NamesOnlyRegisteredTools instead.
-	servedPrompts := registerConfiguredCapabilities(server, client, sh.capabilitySurface, surfaceRegistration.excludedActions)
-	// Published unconditionally, the empty list included: a completion naming
-	// a prompt this server does not serve is refused, and on the minimal
-	// surface that is every prompt, which is the honest answer where
-	// prompts/list and prompts/get already say the same.
-	sh.completions.PublishPrompts(servedPrompts)
-	// The same list resources and prompts take, for the same reason: a
-	// completion is a fourth request path to the same GitLab data with the
-	// same credential, and it was the last one an operator could not narrow.
-	sh.completions.PublishExcludedActions(surfaceRegistration.excludedActions)
-	publishSubscriptionIndex(sh.subs, client, surfaceRegistration.excludedActions)
-
 	if listErr == nil {
 		manifestOpts := resources.ToolSurfaceResourceOptions{
 			Surface:           sh.toolSurface,
@@ -2754,13 +2769,40 @@ func (sh *serverShell) register(ctx context.Context) error {
 		resources.RegisterToolSurfaceResources(server, manifestOpts)
 	}
 
-	// Last, because until it is set a tools/call is unidentified in a trace,
-	// and until the gate opens no tools/call can reach the middleware that
-	// reads it. The served variant, because on meta and individual the
-	// standalone tools are registered beside a catalog that does not carry
-	// them, and a resolver of that catalog alone names none of their calls.
+	// Last of the surface, because until it is set a tools/call is unidentified
+	// in a trace, and until the gate opens no tools/call can reach the
+	// middleware that reads it. The served variant, because on meta and
+	// individual the standalone tools are registered beside a catalog that does
+	// not carry them, and a resolver of that catalog alone names none of their
+	// calls.
 	sh.identifier.set(gitlabtools.NewServedCallIdentifier(surfaceCatalog, sh.toolSurface))
-	return nil
+	return surfaceRegistration.excludedActions, nil
+}
+
+// registerCapabilities registers the parts that do not vary with the licensing
+// tier: the resources, the prompts, the completion surface and the subscription
+// index, each narrowed by the same --exclude-tools list the tool surface
+// applied. The stdio tier re-ask does not re-run it, since none of it changes
+// with the tier (register row AUT-010).
+func (sh *serverShell) registerCapabilities(excludedActions []string) {
+	server, client := sh.server, sh.client
+	// The meta routes are not filtered against the tools left registered:
+	// every filter that can remove a meta dispatcher (read-only, token scope,
+	// tier, --exclude-tools) removes its group from the catalog before
+	// registration, and every group left is registered, so such a pass found
+	// nothing to drop on any configuration. What it protected is held by
+	// TestCreateServer_MetaManifest_NamesOnlyRegisteredTools instead.
+	servedPrompts := registerConfiguredCapabilities(server, client, sh.capabilitySurface, excludedActions)
+	// Published unconditionally, the empty list included: a completion naming
+	// a prompt this server does not serve is refused, and on the minimal
+	// surface that is every prompt, which is the honest answer where
+	// prompts/list and prompts/get already say the same.
+	sh.completions.PublishPrompts(servedPrompts)
+	// The same list resources and prompts take, for the same reason: a
+	// completion is a fourth request path to the same GitLab data with the
+	// same credential, and it was the last one an operator could not narrow.
+	sh.completions.PublishExcludedActions(excludedActions)
+	publishSubscriptionIndex(sh.subs, client, excludedActions)
 }
 
 // manifestShareKey names the gitlab://tools manifest one configuration
