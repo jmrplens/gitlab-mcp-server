@@ -17,6 +17,7 @@ package fixture
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -196,7 +197,9 @@ func projectOf(p *gl.Project) Project {
 }
 
 // waitForDefaultBranch holds the test until the project's default branch is
-// readable, failing it when the branch never appears.
+// readable, writing it from a commit when the background README job has not
+// produced it in time, and failing the test only when the branch stays
+// unreadable afterwards or the read itself fails.
 //
 // GitLab initializes the README in a background job, so the project exists
 // before its branch does. Under parallel load (around sixty projects at once)
@@ -207,9 +210,90 @@ func waitForDefaultBranch(e *harness.Env, project Project) {
 	e.T.Helper()
 
 	DrainSidekiq(e.Ctx, e.Client())
-	if err := waitForBranch(e.Ctx, e.Client(), project.ID, project.DefaultBranch, budget(e, branchWait, enterpriseBranchWait)); err != nil {
-		e.T.Fatalf("waiting for branch %q of project %d: %v", project.DefaultBranch, project.ID, err)
+	ensureDefaultBranch(e, project, budget(e, branchWait, enterpriseBranchWait))
+}
+
+// ensureDefaultBranch holds the test until the project's default branch is
+// readable, waiting wait for the background README job and, when it does not
+// appear in time, recording why and writing the branch from a commit.
+//
+// The README job runs asynchronously, so under the load of a release run
+// (scores of projects created at once) it can still be queued when the wait
+// ends, leaving the branch every later step needs missing although nothing is
+// wrong (#1901). Rather than fail on a bare 404, the wait says what state the
+// repository and the Sidekiq backlog were in, then creates the branch itself,
+// which an empty repository takes and a README job landing afterwards is a
+// no-op against, so the project is usable whether or not that job ever ran.
+//
+// Only a spent budget triggers that recovery: a wait that ends on any other
+// error is the read itself failing (a 403, a cancelled context), which no
+// commit would cure, so it fails the test with its cause rather than mutating
+// the project behind a "not ready after ..." message that would misreport it.
+func ensureDefaultBranch(e *harness.Env, project Project, wait time.Duration) {
+	e.T.Helper()
+
+	err := waitForBranch(e.Ctx, e.Client(), project.ID, project.DefaultBranch, wait)
+	if err == nil {
+		return
 	}
+	if !errors.Is(err, harness.ErrPollTimeout) {
+		e.T.Fatalf("waiting for default branch %q of project %d: %v", project.DefaultBranch, project.ID, err)
+	}
+	e.T.Logf("default branch %q of project %d not ready after %s (%s); creating it from a commit",
+		project.DefaultBranch, project.ID, wait, defaultBranchState(e.Ctx, e.Client(), project.ID))
+	createDefaultBranch(e, project, wait)
+}
+
+// createDefaultBranch writes the project's default branch from a commit and
+// holds the test until it is readable.
+//
+// The commit and the background README job race: either can write the branch,
+// and either can make the other's write fail (an "already exists" refusal when
+// the job wrote the first file first, a ref-update conflict when both reached
+// the ref at once). A commit error is therefore not a failure on its own; what
+// decides is whether the branch became readable. So the branch is re-read
+// whatever the commit answered, and only one still missing after that fails
+// the test. The commit error, when there was one, is the likeliest cause of a
+// branch that never appeared and is reported alongside the wait that gave up.
+func createDefaultBranch(e *harness.Env, project Project, wait time.Duration) {
+	e.T.Helper()
+
+	_, _, commitErr := e.Client().GL().Commits.CreateCommit(project.ID, &gl.CreateCommitOptions{
+		Branch:        new(project.DefaultBranch),
+		CommitMessage: new("Initialize repository"),
+		Actions: []*gl.CommitActionOptions{{
+			Action:   new(gl.FileCreate),
+			FilePath: new("README.md"),
+			Content:  new("# " + project.Name + "\n"),
+		}},
+	}, gl.WithContext(e.Ctx))
+	waitErr := waitForBranch(e.Ctx, e.Client(), project.ID, project.DefaultBranch, wait)
+	if waitErr == nil {
+		return
+	}
+	if commitErr != nil {
+		e.T.Fatalf("creating the default branch %q of project %d from a commit: %v (branch still unreadable: %v)",
+			project.DefaultBranch, project.ID, commitErr, waitErr)
+	}
+	e.T.Fatalf("waiting for branch %q of project %d after creating it from a commit: %v", project.DefaultBranch, project.ID, waitErr)
+}
+
+// defaultBranchState describes why the default branch might still be missing:
+// the project's repository state and the Sidekiq backlog, so a failure says
+// more than "HTTP 404" (#1901). It is best effort, and a read that fails is
+// reported in place rather than hidden.
+func defaultBranchState(ctx context.Context, client *gitlabclient.Client, projectID int64) string {
+	var repo string
+	if project, _, err := client.GL().Projects.GetProject(projectID, nil, gl.WithContext(ctx)); err == nil {
+		repo = fmt.Sprintf("import_status=%q empty_repo=%t default_branch=%q", project.ImportStatus, project.EmptyRepo, project.DefaultBranch)
+	} else {
+		repo = "project unreadable: " + err.Error()
+	}
+	queue := "sidekiq unreadable"
+	if stats, _, err := client.GL().Sidekiq.GetJobStats(gl.WithContext(ctx)); err == nil && stats != nil {
+		queue = fmt.Sprintf("sidekiq_enqueued=%d", stats.Jobs.Enqueued)
+	}
+	return repo + " " + queue
 }
 
 // The waits a branch may take to become readable.
@@ -222,11 +306,23 @@ const (
 // waitForBranch polls until the branch is readable or the budget is spent. A
 // 404, a 429 and every 5xx keep it polling, because each is what GitLab
 // answers while it converges; any other answer is a failure of its own.
+//
+// A read still in flight when the budget expires is the budget expiring all
+// the same, not a failure of its own: the poll context cancels the request
+// before Poll's own timer fires, so the read comes back with that context's
+// DeadlineExceeded and Poll hands it on as a read error instead of a timeout.
+// When it was this wait's own budget that ran out (the poll context is done
+// while the caller's context is still alive), that is reported as
+// [harness.ErrPollTimeout] so the caller recovers as it does for a timer-driven
+// timeout. A DeadlineExceeded the caller's own context carried in, a
+// cancellation, and a DeadlineExceeded from anything other than this budget (a
+// per-request client timeout, say, while the budget is still alive) all pass
+// through unchanged, because none is this wait's budget to recover from.
 func waitForBranch(ctx context.Context, client *gitlabclient.Client, projectID int64, branch string, wait time.Duration) error {
 	pollCtx, cancel := context.WithTimeout(ctx, wait)
 	defer cancel()
 
-	return harness.Poll(pollCtx, branchPollInterval, wait, func() (bool, string, error) {
+	err := harness.Poll(pollCtx, branchPollInterval, wait, func() (bool, string, error) {
 		_, resp, err := client.GL().Branches.GetBranch(projectID, branch, gl.WithContext(pollCtx))
 		if err == nil {
 			return true, fmt.Sprintf("branch %q readable in project %d", branch, projectID), nil
@@ -243,6 +339,10 @@ func waitForBranch(ctx context.Context, client *gitlabclient.Client, projectID i
 		}
 		return false, state, nil
 	})
+	if err != nil && ctx.Err() == nil && pollCtx.Err() != nil && errors.Is(err, context.DeadlineExceeded) {
+		return fmt.Errorf("%w after %s (last state: %w)", harness.ErrPollTimeout, wait, err)
+	}
+	return err
 }
 
 // convergingStatus reports whether an HTTP status is one GitLab answers while
