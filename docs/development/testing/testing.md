@@ -20,8 +20,8 @@
 
 | Metric                                                |  Value |
 | ----------------------------------------------------- | -----: |
-| Total test functions                                  | 24,464 |
-| Unit test functions                                   | 22,649 |
+| Total test functions                                  | 24,465 |
+| Unit test functions                                   | 22,650 |
 | E2E test functions                                    |  1,815 |
 | cmd test functions                                    |  6,241 |
 | Test files (internal/)                                |    789 |
@@ -39,7 +39,7 @@
 | -------------------------------------- | -----: | ----: |
 | `TestFunc_Scenario` (2-part)           | 13,870 | 56.7% |
 | `TestFunc` (no underscore)             |    899 |  3.7% |
-| `TestFunc_Scenario_Expected` (3+ part) |  9,695 | 39.6% |
+| `TestFunc_Scenario_Expected` (3+ part) |  9,696 | 39.6% |
 
 ## Test Distribution
 
@@ -49,10 +49,10 @@
 | ----------------------- | -------------: | ---------: | ----------------------------------------------------------------------------------------------- |
 | Core packages           |          4,398 |        274 | shared runtime packages such as config, GitLab client, OAuth, resources, prompts, and utilities |
 | Tools orchestration     |            459 |         17 | registration, meta-tool dispatch, safe mode, validation, markdown, and routing tests            |
-| Tool sub-packages (182) |         11,551 |        498 | domain-specific GitLab tool handlers                                                            |
+| Tool sub-packages (182) |         11,552 |        498 | domain-specific GitLab tool handlers                                                            |
 | E2E integration         |          1,815 |        457 | build-tagged; only test/e2e/gitlab and test/e2e/orbit need a real instance                      |
 | cmd packages            |          6,241 |        528 | server entry point and developer command utilities                                              |
-| **Total**               |     **24,464** |  **1,774** |                                                                                                 |
+| **Total**               |     **24,465** |  **1,774** |                                                                                                 |
 
 ### Core Packages
 
@@ -109,7 +109,7 @@
 | jobs              |   185 |   100.0% |    17 |
 | packages          |   179 |   100.0% |    10 |
 | search            |   171 |   100.0% |    10 |
-| orbit             |   161 |   100.0% |    15 |
+| orbit             |   162 |    99.9% |    15 |
 | commits           |   154 |   100.0% |    13 |
 | pipelines         |   151 |   100.0% |    12 |
 | workitems         |   147 |   100.0% |     6 |
@@ -254,7 +254,7 @@
 | mrnotes                 |         52 |          4 |   100.0% |         5 |
 | namespaces              |         52 |          2 |   100.0% |         4 |
 | notifications           |         41 |          2 |   100.0% |         6 |
-| orbit                   |        161 |         12 |   100.0% |        15 |
+| orbit                   |        162 |         12 |    99.9% |        15 |
 | packages                |        179 |          6 |   100.0% |        10 |
 | pages                   |         67 |          2 |   100.0% |         9 |
 | pipelines               |        151 |          5 |   100.0% |        12 |
@@ -315,7 +315,7 @@
 | wikis                   |         74 |          2 |   100.0% |         6 |
 | workitems               |        147 |          6 |   100.0% |         6 |
 | workitemsavedviews      |         63 |          4 |   100.0% |         7 |
-| **Total**               | **11,551** |    **498** |          | **1,207** |
+| **Total**               | **11,552** |    **498** |          | **1,207** |
 
 </details>
 
@@ -600,7 +600,7 @@
 | mrnotes                 |   100.0% |
 | namespaces              |   100.0% |
 | notifications           |   100.0% |
-| orbit                   |   100.0% |
+| orbit                   |    99.9% |
 | packages                |   100.0% |
 | pages                   |   100.0% |
 | pipelines               |   100.0% |
