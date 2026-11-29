@@ -311,11 +311,13 @@ const (
 // the same, not a failure of its own: the poll context cancels the request
 // before Poll's own timer fires, so the read comes back with that context's
 // DeadlineExceeded and Poll hands it on as a read error instead of a timeout.
-// When it was this wait's own budget that ran out (the caller's context is
-// still alive), that is reported as [harness.ErrPollTimeout] so the caller
-// recovers as it does for a timer-driven timeout. A DeadlineExceeded the
-// caller's own context carried in, and a cancellation, pass through unchanged,
-// because neither is this wait's budget to recover from.
+// When it was this wait's own budget that ran out (the poll context is done
+// while the caller's context is still alive), that is reported as
+// [harness.ErrPollTimeout] so the caller recovers as it does for a timer-driven
+// timeout. A DeadlineExceeded the caller's own context carried in, a
+// cancellation, and a DeadlineExceeded from anything other than this budget (a
+// per-request client timeout, say, while the budget is still alive) all pass
+// through unchanged, because none is this wait's budget to recover from.
 func waitForBranch(ctx context.Context, client *gitlabclient.Client, projectID int64, branch string, wait time.Duration) error {
 	pollCtx, cancel := context.WithTimeout(ctx, wait)
 	defer cancel()
@@ -337,7 +339,7 @@ func waitForBranch(ctx context.Context, client *gitlabclient.Client, projectID i
 		}
 		return false, state, nil
 	})
-	if err != nil && ctx.Err() == nil && errors.Is(err, context.DeadlineExceeded) {
+	if err != nil && ctx.Err() == nil && pollCtx.Err() != nil && errors.Is(err, context.DeadlineExceeded) {
 		return fmt.Errorf("%w after %s (last state: %w)", harness.ErrPollTimeout, wait, err)
 	}
 	return err
