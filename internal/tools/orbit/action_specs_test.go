@@ -29,8 +29,9 @@ import (
 //
 // The first alias on every spec is the individual tool name
 // (gitlab_orbit_<name>); the spec may carry additional natural-language
-// aliases for the dynamic find tool. Every spec is read-only,
-// GitLab.com-only, Premium/Ultimate-gated, and marked OpenWorld.
+// aliases for the dynamic find tool. The fifteen reads are read-only and the
+// six mutations are not; every spec is GitLab.com-only, Premium/Ultimate-gated,
+// and marked OpenWorld.
 func TestActionSpecs_OrderAndCount(t *testing.T) {
 	client, err := gitlabclient.NewClientWithToken("https://gitlab.example.com", "tok", false)
 	if err != nil {
@@ -41,33 +42,53 @@ func TestActionSpecs_OrderAndCount(t *testing.T) {
 		"status", "schema", "tools", "dsl", "query", "graph_status",
 		"query_templates", "response_format", "command_list", "skill_list", "skill_get", "skill_file",
 		"named_query", "context", "grep",
+		"update", "start_trial", "instance_start_trial", "exclude_group", "unexclude_group", "update_settings",
+	}
+	// mutations are the specs that are not read-only, and destructiveMutations
+	// the subset the surface dispatchers confirm before running.
+	mutations := map[string]bool{
+		"update": true, "start_trial": true, "instance_start_trial": true,
+		"exclude_group": true, "unexclude_group": true, "update_settings": true,
+	}
+	destructiveMutations := map[string]bool{
+		"update": true, "start_trial": true, "instance_start_trial": true, "exclude_group": true,
 	}
 	if len(specs) != len(wantNames) {
 		t.Fatalf("ActionSpecs() len = %d, want %d", len(specs), len(wantNames))
 	}
 	for i, want := range wantNames {
 		t.Run(want, func(t *testing.T) {
-			if specs[i].Name != want {
-				t.Fatalf("ActionSpecs()[%d].Name = %q, want %q", i, specs[i].Name, want)
-			}
-			if len(specs[i].Aliases) == 0 {
-				t.Fatalf("ActionSpecs()[%d].Aliases = %v, want first alias gitlab_orbit_%s", i, specs[i].Aliases, want)
-			}
-			if specs[i].Aliases[0] != "gitlab_orbit_"+want {
-				t.Fatalf("ActionSpecs()[%d].Aliases[0] = %q, want gitlab_orbit_%s (full list: %v)",
-					i, specs[i].Aliases[0], want, specs[i].Aliases)
-			}
-			if specs[i].OwnerPackage != "orbit" {
-				t.Fatalf("ActionSpecs()[%d].OwnerPackage = %q, want orbit", i, specs[i].OwnerPackage)
-			}
-			if !specs[i].GitLabDotComOnly || specs[i].Edition != "premium" {
-				t.Fatalf("ActionSpecs()[%d] gating = dotcom:%t edition:%q, want GitLab.com premium", i, specs[i].GitLabDotComOnly, specs[i].Edition)
-			}
-			if !specs[i].OpenWorld || !specs[i].ReadOnly || specs[i].Destructive {
-				t.Fatalf("ActionSpecs()[%d] open_world:%t read_only:%t destructive:%t, want an open-world read-only action",
-					i, specs[i].OpenWorld, specs[i].ReadOnly, specs[i].Destructive)
-			}
+			assertOrbitActionSpec(t, i, specs[i], want, !mutations[want], destructiveMutations[want])
 		})
+	}
+}
+
+// assertOrbitActionSpec holds one spec to the invariants
+// [TestActionSpecs_OrderAndCount] checks: its name and canonical alias, its
+// owner package and GitLab.com Premium gating, and its open-world, read-only
+// and destructive flags.
+func assertOrbitActionSpec(t *testing.T, i int, spec toolutil.ActionSpec, want string, wantReadOnly, wantDestructive bool) {
+	t.Helper()
+	if spec.Name != want {
+		t.Fatalf("ActionSpecs()[%d].Name = %q, want %q", i, spec.Name, want)
+	}
+	if len(spec.Aliases) == 0 || spec.Aliases[0] != "gitlab_orbit_"+want {
+		t.Fatalf("ActionSpecs()[%d].Aliases = %v, want first alias gitlab_orbit_%s", i, spec.Aliases, want)
+	}
+	if spec.OwnerPackage != "orbit" {
+		t.Fatalf("ActionSpecs()[%d].OwnerPackage = %q, want orbit", i, spec.OwnerPackage)
+	}
+	if !spec.GitLabDotComOnly || spec.Edition != "premium" {
+		t.Fatalf("ActionSpecs()[%d] gating = dotcom:%t edition:%q, want GitLab.com premium", i, spec.GitLabDotComOnly, spec.Edition)
+	}
+	if !spec.OpenWorld {
+		t.Fatalf("ActionSpecs()[%d] open_world:%t, want an open-world action", i, spec.OpenWorld)
+	}
+	if spec.ReadOnly != wantReadOnly {
+		t.Fatalf("ActionSpecs()[%d] read_only:%t, want %t", i, spec.ReadOnly, wantReadOnly)
+	}
+	if spec.Destructive != wantDestructive {
+		t.Fatalf("ActionSpecs()[%d] destructive:%t, want %t", i, spec.Destructive, wantDestructive)
 	}
 }
 
@@ -91,8 +112,8 @@ func TestActionSpecs_AliasesAndRelatedActions(t *testing.T) {
 		t.Fatalf("NewClientWithToken() error: %v", err)
 	}
 	specs := ActionSpecs(client)
-	if len(specs) != 15 {
-		t.Fatalf("ActionSpecs() len = %d, want 15", len(specs))
+	if len(specs) != 21 {
+		t.Fatalf("ActionSpecs() len = %d, want 21", len(specs))
 	}
 	for i, spec := range specs {
 		hasKGAlias := false

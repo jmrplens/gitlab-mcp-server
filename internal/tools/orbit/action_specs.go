@@ -32,6 +32,13 @@ const (
 	orbitActionNamedQuery     = "orbit.named_query"
 	orbitActionContext        = "orbit.context"
 	orbitActionGrep           = "orbit.grep"
+
+	orbitActionUpdate             = "orbit.update"
+	orbitActionStartTrial         = "orbit.start_trial"
+	orbitActionInstanceStartTrial = "orbit.instance_start_trial"
+	orbitActionExcludeGroup       = "orbit.exclude_group"
+	orbitActionUnexcludeGroup     = "orbit.unexclude_group"
+	orbitActionUpdateSettings     = "orbit.update_settings"
 )
 
 // ActionSpecs returns the canonical ActionSpec definitions for all GitLab.com Orbit MCP tools.
@@ -116,7 +123,67 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 				"by namespace_id, project_id or full_path. Every hit but a file carries its token, which orbit.context reads for a work item, merge request, commit or branch, a note also the token of what it is on, and most carry the id orbit.query filters on.",
 			[]string{orbitActionContext, orbitActionQuery},
 			[]string{"orbit.search", "kg.search", "knowledge_graph.search", "kg.grep"}, grepInput()),
+		orbitMutateSpec("update", toolutil.RouteAction(client, Update), "gitlab_orbit_update",
+			"Turn GitLab Orbit (Knowledge Graph) on or off for a top-level group by group_path. Turning it on begins indexing the whole group and draws on its Orbit credits, so it is confirmed first. "+
+				"orbit.graph_status reports the group's Orbit access, trial and indexing.",
+			[]string{orbitActionGraphStatus, orbitActionStartTrial},
+			[]string{"kg.update", "knowledge_graph.update", "orbit.enable", "orbit.toggle"}, true, true),
+		orbitMutateSpec("start_trial", toolutil.RouteAction(client, StartTrial), "gitlab_orbit_start_trial",
+			"Start the GitLab Orbit (Knowledge Graph) trial of a top-level group by group_path. The trial is metered in Orbit credits, so it is confirmed first. "+
+				"orbit.graph_status reports whether the group is eligible and its trial state.",
+			[]string{orbitActionGraphStatus, orbitActionUpdate},
+			[]string{"kg.start_trial", "knowledge_graph.start_trial", "orbit.trial"}, true, false),
+		orbitMutateSpec("instance_start_trial", toolutil.RouteAction(client, InstanceStartTrial), "gitlab_orbit_instance_start_trial",
+			"Start the instance's GitLab Orbit (Knowledge Graph) trial on a self-managed or Dedicated instance. It takes no parameters, is metered in Orbit credits, and is confirmed first. "+
+				"It needs an administrator; GitLab.com is SaaS, where a group starts its own trial with orbit.start_trial.",
+			[]string{orbitActionStartTrial, orbitActionGraphStatus},
+			[]string{"kg.instance_start_trial", "knowledge_graph.instance_start_trial", "orbit.instance_trial"}, true, false),
+		orbitMutateSpec("exclude_group", toolutil.RouteAction(client, ExcludeGroup), "gitlab_orbit_exclude_group",
+			"Exclude a top-level group from GitLab Orbit (Knowledge Graph) automatic indexing by group_path. It stops Orbit indexing the whole group, so it is confirmed first, and needs an administrator. "+
+				"orbit.unexclude_group lifts the exclusion.",
+			[]string{orbitActionUnexcludeGroup, orbitActionGraphStatus},
+			[]string{"kg.exclude_group", "knowledge_graph.exclude_group", "orbit.exclude"}, true, true),
+		orbitMutateSpec("unexclude_group", toolutil.RouteAction(client, UnexcludeGroup), "gitlab_orbit_unexclude_group",
+			"Lift a top-level group's exclusion from GitLab Orbit (Knowledge Graph) automatic indexing by group_path, restoring indexing. It needs an administrator. "+
+				"orbit.exclude_group excludes a group, and orbit.graph_status reports its indexing.",
+			[]string{orbitActionExcludeGroup, orbitActionGraphStatus},
+			[]string{"kg.unexclude_group", "knowledge_graph.unexclude_group", "orbit.unexclude"}, false, true),
+		orbitMutateSpec("update_settings", toolutil.RouteAction(client, UpdateSettings), "gitlab_orbit_update_settings",
+			"Set the token user's GitLab Orbit (Knowledge Graph) agent settings: whether Orbit, its agent, agentic chat, other foundational agents and custom agents are enabled. "+
+				"Only the settings given are changed, and the answer is the settings after the change.",
+			[]string{orbitActionStatus, orbitActionGraphStatus},
+			[]string{"kg.update_settings", "knowledge_graph.update_settings", "orbit.settings", "orbit.agent_settings"}, false, true),
 	}
+}
+
+// orbitMutateSpec constructs an ActionSpec for a mutating Orbit endpoint, built
+// over GitLab's GraphQL API and projected onto every surface like the reads.
+//
+// destructive marks the writes that spend Orbit credits or stop indexing a
+// whole group, which the surface dispatchers confirm before running (the
+// YOLO/AUTOPILOT switch passes the confirmation as it does for every other
+// mutation). idempotent reports whether resending the same request leaves the
+// same result: turning Orbit on or off and setting a preference are idempotent;
+// starting a trial is not. The spec is tagged "orbit" and "knowledge_graph",
+// gated to GitLab.com Premium/Ultimate, and carries the discovery metadata
+// (aliases, usage, related actions) the reads do.
+func orbitMutateSpec(name string, route toolutil.ActionRoute, individualTool, usage string, relatedActions, extraAliases []string, destructive, idempotent bool) toolutil.ActionSpec {
+	aliases := make([]string, 0, 1+len(extraAliases))
+	aliases = append(aliases, individualTool)
+	aliases = append(aliases, extraAliases...)
+	return toolutil.NewActionSpec(name, route, toolutil.ActionSpecOptions{
+		Aliases:          aliases,
+		Tags:             []string{"orbit", "knowledge_graph"},
+		Usage:            usage,
+		RelatedActions:   relatedActions,
+		Destructive:      destructive,
+		Idempotent:       idempotent,
+		OpenWorld:        true,
+		Edition:          "premium",
+		GitLabDotComOnly: true,
+		OwnerPackage:     "orbit",
+		IndividualTool:   toolutil.IndividualToolSpec{Name: individualTool, Title: toolutil.TitleFromName(individualTool)},
+	})
 }
 
 // orbitInput is what an Orbit action says about its parameters beyond what

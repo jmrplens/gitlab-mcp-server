@@ -1535,11 +1535,21 @@ var knownNonKeywordDestructive = map[string]struct{}{
 	// environment it reaches. See environmentStopStaleSpec in
 	// internal/tools/environments/action_specs.go.
 	"stop_stale": {},
+	// start_trial and instance_start_trial begin an Orbit trial GitLab meters
+	// in credits, and exclude_group stops Orbit indexing a whole top-level
+	// group, so each is confirmed though its verb is neither delete nor revoke.
+	// See orbitMutateSpec in internal/tools/orbit/action_specs.go.
+	"start_trial": {}, "instance_start_trial": {}, "exclude_group": {},
 }
 
 var knownRouteDestructiveExceptions = map[string]struct{}{
 	"security_attribute.bulk_update":    {},
 	"security_attribute.project_update": {},
+	// orbit.update turns Orbit on or off for a whole top-level group: turning it
+	// on begins indexing the group and draws on its Orbit credits, so it is
+	// confirmed though its verb is update. See orbitMutateSpec in
+	// internal/tools/orbit/action_specs.go.
+	"orbit.update": {},
 }
 
 // isExactMatchException reports whether an action name is too generic for the
