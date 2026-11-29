@@ -80,6 +80,15 @@ type Document struct {
 	SchemaVersion int    `json:"schema_version"`
 	Note          string `json:"note"`
 	Source        Source `json:"source"`
+	// Freeze, when set, says the record is held as it is and names the issue
+	// that blocks a refresh. It is for the span where Orbit cannot be reached
+	// to re-record (the open source group reads TRIAL_NOT_ELIGIBLE on
+	// GitLab.com and the end-to-end license is refused self-managed), so the
+	// only evidence is the last recording: the marker says so in the file
+	// rather than leaving a reader to infer it. It changes no date, so the
+	// provenance window still counts down and the gate still fails when the
+	// window closes, with the reason already written here.
+	Freeze *Freeze `json:"freeze,omitempty"`
 	// Calls are the recorded calls, sorted by action and variant.
 	Calls []Call `json:"calls"`
 	// Unrecorded are the expected calls the recording could not make and had
@@ -88,6 +97,17 @@ type Document struct {
 	// might refuse the account (gen_orbit_record -allow-unanswered) and GitLab
 	// refused it or answered it with null.
 	Unrecorded []Unrecorded `json:"unrecorded,omitempty"`
+}
+
+// Freeze marks a record held as it is because it cannot be refreshed, and
+// names the issue that tracks the block.
+type Freeze struct {
+	// Reason says why the record cannot be refreshed, in the words a reader
+	// needs to judge whether the block still holds.
+	Reason string `json:"reason"`
+	// Issue is this repository's issue that tracks the block, the one a reader
+	// follows for when a refresh becomes possible again.
+	Issue int `json:"issue"`
 }
 
 // Unrecorded is one expected call a recording could not make.
@@ -481,6 +501,7 @@ func Problems(doc Document, now time.Time) []string {
 		problems = append(problems, "the record names no fixture namespace: the indexing status and the query were asked about something nobody can find again")
 	}
 	problems = append(problems, provenance.Problems(subject, doc.Source.RetrievedAt, now)...)
+	problems = append(problems, freezeProblems(doc.Freeze)...)
 	problems = append(problems, callSetProblems(doc.Calls, doc.Unrecorded)...)
 	for _, call := range doc.Calls {
 		problems = append(problems, callProblems(call)...)
@@ -506,6 +527,24 @@ func carriedProblems(call Call, recordDay string, now time.Time) []string {
 	var problems []string
 	for _, problem := range provenance.Problems(subject, call.RetrievedAt, now) {
 		problems = append(problems, call.ID().String()+", carried: "+problem)
+	}
+	return problems
+}
+
+// freezeProblems reports a freeze marker that names no reason or no tracking
+// issue: a freeze that does not say why it is held, or does not name the issue a
+// reader follows for when a refresh becomes possible, excuses nothing. An
+// absent marker is no problem; a record is frozen only when it says so.
+func freezeProblems(freeze *Freeze) []string {
+	if freeze == nil {
+		return nil
+	}
+	var problems []string
+	if strings.TrimSpace(freeze.Reason) == "" {
+		problems = append(problems, "the record's freeze names no reason: a freeze says why the record cannot be refreshed, or it excuses nothing")
+	}
+	if freeze.Issue <= 0 {
+		problems = append(problems, "the record's freeze names no tracking issue: a freeze names this repository's issue a reader follows for when a refresh becomes possible")
 	}
 	return problems
 }

@@ -330,6 +330,13 @@ func carryOrSkip(doc, previous *orbitrecord.Document, refused *refusal, now time
 				call.RetrievedAt = previous.Source.RetrievedAt
 			}
 			doc.Calls = append(doc.Calls, call)
+			// A carried call is the previous record's evidence, so the reason
+			// that record was frozen still holds: keep its freeze marker rather
+			// than writing the carried answer without the reason or the issue a
+			// reader follows. Setting it on each carry is idempotent.
+			if previous.Freeze != nil {
+				doc.Freeze = previous.Freeze
+			}
 			return
 		}
 	}
@@ -358,7 +365,7 @@ func indexedAnswer(id orbitrecord.CallID, output any) error {
 	}
 	switch typed := output.(type) {
 	case orbit.QueryOutput:
-		if typed.RowCount == 0 {
+		if typed.RowCount == nil || *typed.RowCount == 0 {
 			return fmt.Errorf("%s found no row for the fixture project: %w", id, errUnindexed)
 		}
 	case orbit.GraphStatusOutput:

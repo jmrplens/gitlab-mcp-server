@@ -138,6 +138,7 @@ func TestFormatSchemaMarkdown_RendersTheWholeCard(t *testing.T) {
 // (issue 1311). The node that was not expanded gets no section, and a row
 // GitLab sent no value for is left out.
 func TestFormatSchemaMarkdown_ExpandedNode_ListsItsProperties(t *testing.T) {
+	trueFlag, falseFlag := true, false
 	out := SchemaOutput{
 		Nodes: []SchemaNode{
 			{Name: "User", Domain: "core"},
@@ -145,7 +146,7 @@ func TestFormatSchemaMarkdown_ExpandedNode_ListsItsProperties(t *testing.T) {
 				Name: "Project", Domain: "core", Description: "A GitLab project", PrimaryKey: "id", LabelField: "full_path",
 				Properties: []SchemaProperty{
 					{Name: "full_path", DataType: "String"},
-					{Name: "visibility", DataType: "Enum", Nullable: true, EnumValues: []string{"private", "public"}},
+					{Name: "visibility", DataType: "Enum", Nullable: true, EnumValues: []string{"private", "public"}, TextSearchable: &trueFlag, DefaultColumn: &falseFlag},
 				},
 			},
 			{Name: "Issue", Properties: []SchemaProperty{{Name: "iid", DataType: "Int"}}},
@@ -162,13 +163,13 @@ func TestFormatSchemaMarkdown_ExpandedNode_ListsItsProperties(t *testing.T) {
 		"- **Primary key**: id\n" +
 		"- **Label field**: full_path\n\n" +
 		"#### Properties\n\n" +
-		"| Property | Type | Nullable | Values |\n| --- | --- | --- | --- |\n" +
-		"| full_path | String | ❌ |  |\n" +
-		"| visibility | Enum | ✅ | private, public |\n\n" +
+		"| Property | Type | Nullable | Values | Text search | Default column |\n| --- | --- | --- | --- | --- | --- |\n" +
+		"| full_path | String | ❌ |  | ❓ | ❓ |\n" +
+		"| visibility | Enum | ✅ | private, public | ✅ | ❌ |\n\n" +
 		"### Node Issue\n\n" +
 		"#### Properties\n\n" +
-		"| Property | Type | Nullable | Values |\n| --- | --- | --- | --- |\n" +
-		"| iid | Int | ❌ |  |\n" +
+		"| Property | Type | Nullable | Values | Text search | Default column |\n| --- | --- | --- | --- | --- | --- |\n" +
+		"| iid | Int | ❌ |  | ❓ | ❓ |\n" +
 		schemaHints
 
 	if got := FormatSchemaMarkdown(out); got != want {
@@ -313,7 +314,7 @@ func TestFormatDSLMarkdown_NoQueryCommand_PointsAtTheSchema(t *testing.T) {
 func TestFormatQueryMarkdown_StructuredResult_RendersRowsThenFences(t *testing.T) {
 	out := QueryOutput{
 		QueryType: "traversal",
-		RowCount:  1,
+		RowCount:  new(int64(1)),
 		Result:    []any{map[string]any{"name": "alpha"}},
 	}
 
@@ -344,12 +345,14 @@ func TestFormatQueryMarkdown_FormattedText_RendersOneFence(t *testing.T) {
 func TestFormatQueryMarkdown_BacktickRuns_WidenEveryFence(t *testing.T) {
 	out := QueryOutput{
 		QueryType:       "traversal",
+		RowCount:        new(int64(0)),
 		RawQueryStrings: []string{"MATCH (n) RETURN ```"},
 		Result:          map[string]any{"text": "contains ``` fenced text"},
 	}
 
 	want := "## Orbit Query Result\n\n" +
-		"- **Query type**: traversal\n\n" +
+		"- **Query type**: traversal\n" +
+		"- **Row count**: 0\n\n" +
 		"### Raw Query Strings\n\n" +
 		"````text\nMATCH (n) RETURN ```\n````\n\n" +
 		"### Result\n\n" +

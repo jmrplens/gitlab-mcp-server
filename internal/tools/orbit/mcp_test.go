@@ -475,3 +475,88 @@ func TestCallMCPTool_IsError_WrapsErrToolRefused(t *testing.T) {
 		t.Fatalf("callMCPTool() error = %v, want errToolRefused", err)
 	}
 }
+
+// TestTools_MCPProtocolError_IsNotReadAsUnavailable verifies that an HTTP 400,
+// 404 or 422 from the Orbit MCP endpoint that carries a JSON-RPC error object
+// is read as that protocol error, not as Orbit being unavailable or as a
+// billing refusal: GitLab answers an unknown tool or a malformed request with
+// such a status, and the hints those statuses otherwise carry would be wrong.
+func TestTools_MCPProtocolError_IsNotReadAsUnavailable(t *testing.T) {
+	statuses := []int{http.StatusBadRequest, http.StatusNotFound, http.StatusUnprocessableEntity}
+	for _, status := range statuses {
+		t.Run(http.StatusText(status), func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				testutil.AssertRequestPath(t, r, mcpEndpoint)
+				testutil.RespondJSON(w, status, `{"jsonrpc":"2.0","id":1,"error":{"code":-32601,"message":"Method not found"}}`)
+			}))
+			_, err := Tools(context.Background(), client, ToolsInput{})
+			if err == nil {
+				t.Fatal("Tools() error = nil, want the protocol error")
+			}
+			if !strings.Contains(err.Error(), "answered error -32601") || !strings.Contains(err.Error(), "Method not found") {
+				t.Fatalf("Tools() error = %v, want the JSON-RPC error named", err)
+			}
+			if strings.Contains(err.Error(), orbitUnavailableHint) {
+				t.Fatalf("Tools() error = %v, want no availability hint for a protocol error", err)
+			}
+			if strings.Contains(err.Error(), billingNamespaceHint) {
+				t.Fatalf("Tools() error = %v, want no billing hint for a protocol error", err)
+			}
+		})
+	}
+}
+
+// TestTools_GenuineNotFound_KeepsTheAvailabilityHint verifies that a 404 whose
+// body is GitLab's own error shape, as a route that is genuinely absent
+// answers, keeps the availability hint: only a JSON-RPC error object is read as
+// a protocol error.
+func TestTools_GenuineNotFound_KeepsTheAvailabilityHint(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		testutil.AssertRequestPath(t, r, mcpEndpoint)
+		testutil.RespondJSON(w, http.StatusNotFound, `{"message":"404 Not Found"}`)
+	}))
+	_, err := Tools(context.Background(), client, ToolsInput{})
+	if err == nil {
+		t.Fatal("Tools() error = nil, want the 404")
+	}
+	if !strings.Contains(err.Error(), orbitUnavailableHint) {
+		t.Fatalf("Tools() error = %v, want the availability hint for a genuine 404", err)
+	}
+}
+
+// TestTools_NonProtocolStatus_WithJSONRPCBody_KeepsTheStatusHint verifies that
+// a status that is not a protocol status (402, 403, 429, 503) keeps
+// [wrapOrbitErr]'s status-specific hint even when GitLab's body happens to carry
+// a JSON-RPC error object: the protocol-error decode is gated on the status, so
+// it does not swallow the billing, availability or backoff hint those statuses
+// otherwise carry.
+func TestTools_NonProtocolStatus_WithJSONRPCBody_KeepsTheStatusHint(t *testing.T) {
+	cases := []struct {
+		name   string
+		status int
+		want   string
+	}{
+		{name: "PaymentRequired", status: http.StatusPaymentRequired, want: "Orbit billing credits are exhausted"},
+		{name: "Forbidden", status: http.StatusForbidden, want: orbitUnavailableHint},
+		{name: "TooManyRequests", status: http.StatusTooManyRequests, want: "rate-limited"},
+		{name: "ServiceUnavailable", status: http.StatusServiceUnavailable, want: "temporarily unavailable"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				testutil.AssertRequestPath(t, r, mcpEndpoint)
+				testutil.RespondJSON(w, tc.status, `{"jsonrpc":"2.0","id":1,"error":{"code":-32000,"message":"server error"}}`)
+			}))
+			_, err := Tools(context.Background(), client, ToolsInput{})
+			if err == nil {
+				t.Fatalf("Tools() error = nil, want the %d refusal", tc.status)
+			}
+			if !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("Tools() error = %v, want the status-specific hint %q", err, tc.want)
+			}
+			if strings.Contains(err.Error(), "answered error -32000") {
+				t.Fatalf("Tools() error = %v, want the status hint, not the JSON-RPC body read as a protocol error", err)
+			}
+		})
+	}
+}

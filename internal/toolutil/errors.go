@@ -979,15 +979,19 @@ const unparsedBodyPrefix = "failed to parse unknown error format:"
 // beside it.
 var gitLabErrorBodyKeys = map[string]bool{"message": true, "error": true, "error_description": true}
 
-// workhorseQueryRefusalCodes are the codes Workhorse writes beside a message
-// when it refuses an Orbit query for a fault in the query itself: the query
-// did not compile against the DSL or the ontology, or a value in it was not
-// one the route takes (gkgErrorToHTTPStatus in
-// workhorse/internal/orbit/sendquery.go answers both with 400). The other
-// codes it writes, execution_error, internal_error, timeout and
-// quota_exhausted, describe the service rather than the query, and their
-// messages are not reflected.
-var workhorseQueryRefusalCodes = map[string]bool{"compile_error": true, "validation_error": true}
+// workhorseQueryRefusalCodes are the codes POST /orbit/query writes beside a
+// message when it refuses a query for a fault in the query or the request
+// itself: the query did not compile against the DSL or the ontology, a value in
+// it was not one the route takes, or the request was otherwise invalid. These
+// are the codes a caller can correct, so their messages are reflected; the
+// others the route writes, which describe the service rather than the request
+// (execution_error, internal_error, timeout, quota_exhausted), are not.
+//
+// The route moved from Workhorse to Rails (ee/lib/api/orbit/data.rb), which
+// answers invalid_request beside the compile_error and validation_error
+// Workhorse wrote in the same {code, message} shape; the name is kept because
+// the shape and the match are unchanged.
+var workhorseQueryRefusalCodes = map[string]bool{"compile_error": true, "validation_error": true, "invalid_request": true}
 
 // orbitQueryPath is the path of the Orbit query, POST /api/v4/orbit/query,
 // the one route whose answer is reflected here in [isWorkhorseQueryRefusal]'s

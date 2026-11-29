@@ -8,6 +8,10 @@
     "namespace": "jmrp-oss/orbit-fixtures",
     "retrieved_at": "2026-10-29"
   },
+  "freeze": {
+    "reason": "Orbit cannot be reached to re-record: the open source group reads TRIAL_NOT_ELIGIBLE on GitLab.com and the end-to-end license is refused self-managed, so this recording of 2026-10-29 is the only observed evidence. The date is left unchanged, so the provenance window still counts down and make check-orbit-record fails from 2027-04-24, with the reason here.",
+    "issue": 1589
+  },
   "calls": [
     {
       "action": "orbit.dsl",

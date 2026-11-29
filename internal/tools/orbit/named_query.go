@@ -105,7 +105,7 @@ func NamedQuery(ctx context.Context, client *gitlabclient.Client, input NamedQue
 		Result:          decodeRaw(answer.Result),
 		QueryType:       answer.QueryType,
 		RawQueryStrings: answer.RawQueryStrings,
-		RowCount:        answer.RowCount,
+		RowCount:        new(answer.RowCount),
 	}, nil
 }
 
@@ -216,23 +216,7 @@ func wrapNamedQueryErr(err error) error {
 // request as the fault ([namedQueryRefusalCodes]), and a string message, which
 // is GitLab's account of what to correct.
 func namedQueryRefusal(err error) string {
-	var glErr *gl.ErrorResponse
-	if !errors.As(err, &glErr) || len(glErr.Body) == 0 {
-		return ""
-	}
-	var body map[string]json.RawMessage
-	if json.Unmarshal(glErr.Body, &body) != nil || len(body) != 2 {
-		return ""
-	}
-	var code string
-	var message *string
-	if json.Unmarshal(body["code"], &code) != nil || json.Unmarshal(body["message"], &message) != nil {
-		return ""
-	}
-	if !namedQueryRefusalCodes[code] || message == nil {
-		return ""
-	}
-	return toolutil.BoundedGitLabMessage(code + ": " + *message)
+	return orbitCodeMessageRefusal(err, namedQueryRefusalCodes)
 }
 
 // namedQueryExample is the named query orbit.named_query offers as its

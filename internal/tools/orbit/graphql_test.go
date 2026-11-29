@@ -216,8 +216,8 @@ func schemaPageAnswer(withProperties bool) string {
 	properties := ""
 	if withProperties {
 		properties = `,"properties":{"pageInfo":{"hasNextPage":false},"nodes":[` +
-			`{"name":"id","data_type":"Int","nullable":false,"enum_values":[]},` +
-			`{"name":"visibility_level","data_type":"Enum","nullable":true,"enum_values":["private","public"]}]}`
+			`{"name":"id","data_type":"Int","nullable":false,"enum_values":[],"text_searchable":false,"default_column":true},` +
+			`{"name":"visibility_level","data_type":"Enum","nullable":true,"enum_values":["private","public"],"text_searchable":null,"default_column":null}]}`
 	}
 	return `{"orbit":{"schema":{` +
 		`"nodes":{"pageInfo":{"hasNextPage":false,"endCursor":"Mg"},"nodes":[` +
@@ -269,6 +269,21 @@ func TestSchema_Structured_ProjectsTheGraphQLSchema(t *testing.T) {
 // TestSchema_Expand_KeepsTheNamedNodesProperties verifies expand: it asks for
 // the properties and keeps them on the named node kinds alone, matched without
 // regard to case, under both input names of the format.
+// TestQuerySchema_SelectsTheNullableFlagProperties holds the GraphQL document
+// to selecting text_searchable and default_column. The expand test mocks a
+// server that returns both unconditionally, so it cannot catch the selection
+// being dropped from querySchema; this asserts the document itself asks for
+// them, which is what makes a schema answer able to carry them.
+func TestQuerySchema_SelectsTheNullableFlagProperties(t *testing.T) {
+	for _, selection := range []string{"text_searchable: textSearchable", "default_column: defaultColumn"} {
+		t.Run(selection, func(t *testing.T) {
+			if !strings.Contains(querySchema, selection) {
+				t.Errorf("querySchema does not select %q, so a schema answer cannot carry the flag", selection)
+			}
+		})
+	}
+}
+
 func TestSchema_Expand_KeepsTheNamedNodesProperties(t *testing.T) {
 	inputs := []struct {
 		name  string
@@ -291,8 +306,9 @@ func TestSchema_Expand_KeepsTheNamedNodesProperties(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Schema() error: %v", err)
 			}
+			falseFlag, trueFlag := false, true
 			wantProject := []SchemaProperty{
-				{Name: "id", DataType: "Int", EnumValues: []string{}},
+				{Name: "id", DataType: "Int", EnumValues: []string{}, TextSearchable: &falseFlag, DefaultColumn: &trueFlag},
 				{Name: "visibility_level", DataType: "Enum", Nullable: true, EnumValues: []string{"private", "public"}},
 			}
 			if !reflect.DeepEqual(out.Nodes[0].Properties, wantProject) {

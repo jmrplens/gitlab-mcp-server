@@ -156,7 +156,7 @@ func TestQuery_GQLText_IsSentAsTheBodysQueryString(t *testing.T) {
 		Result:          []any{map[string]any{"_id": "1", "_type": "Project"}},
 		QueryType:       "traversal",
 		RawQueryStrings: []string{"SELECT ..."},
-		RowCount:        1,
+		RowCount:        new(int64(1)),
 	}
 	if !reflect.DeepEqual(out, want) {
 		t.Fatalf("Query() = %+v, want %+v", out, want)
@@ -188,9 +188,32 @@ func TestQuery_NoResponseFormat_DefaultsToRaw(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Query() error: %v", err)
 	}
-	want := QueryOutput{Result: []any{map[string]any{"_id": "1"}}, QueryType: "traversal", RowCount: 1}
+	want := QueryOutput{Result: []any{map[string]any{"_id": "1"}}, QueryType: "traversal", RowCount: new(int64(1))}
 	if !reflect.DeepEqual(out, want) {
 		t.Fatalf("Query() = %+v, want the decoded envelope %+v", out, want)
+	}
+}
+
+// TestQueryOutput_RowCount_AbsentForFormattedTextZeroForRaw checks the two
+// serialized forms: a formatted (llm or gql) answer carries only
+// formatted_text and no row_count, so a client never reads a fabricated zero
+// where GitLab supplied no count, while a raw answer that matched no row
+// publishes "row_count":0, which omitting would read as "GitLab did not say".
+func TestQueryOutput_RowCount_AbsentForFormattedTextZeroForRaw(t *testing.T) {
+	formatted, err := json.Marshal(QueryOutput{FormattedText: "@header\nProject(name: gitlab)"})
+	if err != nil {
+		t.Fatalf("marshal the formatted answer: %v", err)
+	}
+	if strings.Contains(string(formatted), "row_count") {
+		t.Errorf("formatted answer = %s, want no row_count when GitLab answered only text", formatted)
+	}
+
+	raw, err := json.Marshal(QueryOutput{QueryType: "traversal", RowCount: new(int64(0))})
+	if err != nil {
+		t.Fatalf("marshal the raw answer: %v", err)
+	}
+	if !strings.Contains(string(raw), `"row_count":0`) {
+		t.Errorf("raw answer = %s, want an explicit row_count of zero", raw)
 	}
 }
 
@@ -249,6 +272,83 @@ func TestQuery_EveryQueryShape_InGQL_ReachesTheWire(t *testing.T) {
 				t.Fatalf("Query() query type = %q, want %q as GitLab inferred it", out.QueryType, tt.queryType)
 			}
 		})
+	}
+}
+
+// TestQuery_RawResult_IsCarriedThroughInEveryShape verifies that [Query]
+// carries GitLab's raw result through in whatever shape it came: a result is
+// not always a JSON array. GitLab answers a traversal as a list of row
+// objects, but it answers an object (as CALL db.schema() does for the
+// ontology) and a bare string too, and the handler decodes each into the Go
+// value that round-trips it, assuming no shape. The query type is echoed as
+// GitLab inferred it, including the shape db.schema answers under, which is a
+// fifth beside the four query types.
+func TestQuery_RawResult_IsCarriedThroughInEveryShape(t *testing.T) {
+	tests := []struct {
+		name       string
+		body       string
+		wantResult any
+		wantType   string
+	}{
+		{
+			name:       "array of rows",
+			body:       `{"result":[{"_id":"1"}],"query_type":"traversal","row_count":1}`,
+			wantResult: []any{map[string]any{"_id": "1"}},
+			wantType:   "traversal",
+		},
+		{
+			name:       "object",
+			body:       `{"result":{"nodes":["Project"],"edges":["IN_PROJECT"]},"query_type":"schema","row_count":0}`,
+			wantResult: map[string]any{"nodes": []any{"Project"}, "edges": []any{"IN_PROJECT"}},
+			wantType:   "schema",
+		},
+		{
+			name:       "string",
+			body:       `{"result":"no rows matched","query_type":"traversal","row_count":0}`,
+			wantResult: "no rows matched",
+			wantType:   "traversal",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, http.StatusOK, tt.body)
+			}))
+			out, err := Query(context.Background(), client, QueryInput{Query: projectByIDGQL})
+			if err != nil {
+				t.Fatalf("Query() error: %v", err)
+			}
+			if !reflect.DeepEqual(out.Result, tt.wantResult) {
+				t.Fatalf("Query() result = %#v, want %#v", out.Result, tt.wantResult)
+			}
+			if out.QueryType != tt.wantType {
+				t.Fatalf("Query() query type = %q, want %q echoed through", out.QueryType, tt.wantType)
+			}
+		})
+	}
+}
+
+// TestQuery_ZeroRowCount_IsPublished verifies that a query matching nothing
+// carries row_count 0 through to both the structured output and the markdown,
+// rather than dropping the key: an absent row_count would read as "GitLab did
+// not say" when GitLab said zero.
+func TestQuery_ZeroRowCount_IsPublished(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, `{"result":[],"query_type":"traversal","row_count":0}`)
+	}))
+	out, err := Query(context.Background(), client, QueryInput{Query: projectByIDGQL})
+	if err != nil {
+		t.Fatalf("Query() error: %v", err)
+	}
+	encoded, err := json.Marshal(out)
+	if err != nil {
+		t.Fatalf("marshal QueryOutput: %v", err)
+	}
+	if !strings.Contains(string(encoded), `"row_count":0`) {
+		t.Fatalf("QueryOutput JSON = %s, want it to carry row_count 0", encoded)
+	}
+	if md := FormatQueryMarkdown(out); !strings.Contains(md, "**Row count**: 0") {
+		t.Fatalf("FormatQueryMarkdown() =\n%s\nwant it to show a row count of 0", md)
 	}
 }
 
@@ -683,6 +783,18 @@ func TestOrbit_HTTPErrorHints_ReturnExpectedGuidance(t *testing.T) {
 			return err
 		}, want: "rate-limited"},
 		{name: "graph status unavailable", path: graphQLPath, status: http.StatusServiceUnavailable, call: callGraphStatus, want: "temporarily unavailable"},
+		{name: "query credits exhausted", path: "/api/v4/orbit/query", status: http.StatusPaymentRequired, call: func(ctx context.Context, client *gitlabclient.Client) error {
+			_, err := Query(ctx, client, QueryInput{Query: projectByIDGQL})
+			return err
+		}, want: "credits are exhausted"},
+		{name: "query bad gateway", path: "/api/v4/orbit/query", status: http.StatusBadGateway, call: func(ctx context.Context, client *gitlabclient.Client) error {
+			_, err := Query(ctx, client, QueryInput{Query: projectByIDGQL})
+			return err
+		}, want: "did not answer in time"},
+		{name: "query gateway timeout", path: "/api/v4/orbit/query", status: http.StatusGatewayTimeout, call: func(ctx context.Context, client *gitlabclient.Client) error {
+			_, err := Query(ctx, client, QueryInput{Query: projectByIDGQL})
+			return err
+		}, want: "did not answer in time"},
 		{name: "tools teapot", path: mcpEndpoint, status: http.StatusTeapot, call: func(ctx context.Context, client *gitlabclient.Client) error {
 			_, err := Tools(ctx, client, ToolsInput{})
 			return err
@@ -700,6 +812,79 @@ func TestOrbit_HTTPErrorHints_ReturnExpectedGuidance(t *testing.T) {
 				t.Fatalf("error = %v, want substring %q", err, tt.want)
 			}
 		})
+	}
+}
+
+// TestQuery_Refusal_CarriesMessageAndQueryHint verifies that a query GitLab
+// refused on its Rails route carries both GitLab's own account of the fault and
+// the query hint: a 400 invalid_request or compile_error, and a 422
+// validation_error (a query fault, not the billing-group refusal), each render
+// GitLab's message in the wrapped error and point at the query rather than at
+// the billing hint.
+func TestQuery_Refusal_CarriesMessageAndQueryHint(t *testing.T) {
+	tests := []struct {
+		name    string
+		status  int
+		body    string
+		message string
+	}{
+		{
+			name:    "400 invalid_request",
+			status:  http.StatusBadRequest,
+			body:    `{"code":"invalid_request","message":"query must not be blank"}`,
+			message: "query must not be blank",
+		},
+		{
+			name:    "400 compile_error",
+			status:  http.StatusBadRequest,
+			body:    `{"code":"compile_error","message":"unknown property p.nope"}`,
+			message: "unknown property p.nope",
+		},
+		{
+			name:    "422 validation_error",
+			status:  http.StatusUnprocessableEntity,
+			body:    `{"code":"validation_error","message":"LIMIT must be between 1 and 1000"}`,
+			message: "LIMIT must be between 1 and 1000",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				testutil.AssertRequestPath(t, r, "/api/v4/orbit/query")
+				testutil.RespondJSON(w, tt.status, tt.body)
+			}))
+			_, err := Query(context.Background(), client, QueryInput{Query: projectByIDGQL})
+			if err == nil {
+				t.Fatal("Query() error = nil, want GitLab's refusal")
+			}
+			if !strings.Contains(err.Error(), tt.message) {
+				t.Fatalf("Query() error = %v, want GitLab's message %q carried, not withheld", err, tt.message)
+			}
+			if !strings.Contains(err.Error(), queryRefusedHint) {
+				t.Fatalf("Query() error = %v, want the query hint", err)
+			}
+			if strings.Contains(err.Error(), billingNamespaceHint) {
+				t.Fatalf("Query() error = %v, want the query hint, not the billing hint", err)
+			}
+		})
+	}
+}
+
+// TestQuery_BillingRefusal_KeepsTheBillingHint verifies that a 422 that is the
+// billing-group refusal, not a validation_error, is still answered by the
+// billing hint rather than read as a query refusal.
+func TestQuery_BillingRefusal_KeepsTheBillingHint(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		testutil.AssertRequestPath(t, r, "/api/v4/orbit/query")
+		testutil.RespondJSON(w, http.StatusUnprocessableEntity,
+			`{"code":"`+billingNamespaceCode+`","message":"choose a billing group","deep_link":"https://gitlab.com/groups/g/-/settings","candidates":[{"full_path":"g"}]}`)
+	}))
+	_, err := Query(context.Background(), client, QueryInput{Query: projectByIDGQL})
+	if err == nil {
+		t.Fatal("Query() error = nil, want GitLab's 422")
+	}
+	if !strings.Contains(err.Error(), billingNamespaceHint) {
+		t.Fatalf("Query() error = %v, want the billing hint kept for a billing 422", err)
 	}
 }
 
