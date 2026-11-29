@@ -61,6 +61,15 @@ type readinessGate struct {
 	// then on ([readinessGate.markRefused]): the process's token is one GitLab
 	// accepts below the admission minimum, so there is nothing to serve it.
 	refusal atomic.Pointer[jsonrpc.Error]
+	// swap serializes a surface-dependent request against an in-place
+	// re-registration of the tool surface ([serverShell.reregister], register
+	// row AUT-010). A swap-guarded method takes it for reading around the
+	// handler; [readinessGate.beginSwap] takes it for writing across the whole
+	// rebuild. The two are mutually exclusive, so a stdio tier re-registration
+	// cannot run while a tools/call is resolving a handler or a tools/list is
+	// reading the surface, and neither can run while the rebuild has the surface
+	// half-replaced (issue 1822).
+	swap sync.RWMutex
 }
 
 // newReadinessGate builds a closed gate bound to the server's lifetime.
@@ -119,6 +128,53 @@ var refusedMethods = []string{
 	"resources/list", "resources/templates/list", "resources/read", "resources/subscribe",
 	"prompts/list", "prompts/get",
 	"completion/complete", "subscriptions/listen",
+}
+
+// swapGuardedMethods are the methods a tool-surface re-registration must appear
+// atomic to: those whose answer depends on the tool surface and that complete in
+// bounded time. A tools/call must not resolve a handler, and a tools/list or a
+// resource read of the gitlab://tools manifest must not read a surface, that the
+// rebuild has half-replaced; the read-lock they take holds the write-lock
+// [readinessGate.beginSwap] takes until no such request is in flight.
+//
+// subscriptions/listen is deliberately absent, although it is a catalog method:
+// it carries list-changed notifications for the lifetime of an open stream, so
+// guarding it would hold a re-registration back for as long as a client listened,
+// and it reads no tool schema the rebuild could corrupt. resources/subscribe is
+// absent for the same reason it is not surface-dependent here: the subscription
+// index is tier-independent and not rebuilt by a tier move.
+var swapGuardedMethods = map[string]struct{}{
+	"tools/list":               {},
+	"tools/call":               {},
+	"resources/list":           {},
+	"resources/templates/list": {},
+	"resources/read":           {},
+	"prompts/list":             {},
+	"prompts/get":              {},
+	"completion/complete":      {},
+}
+
+// swapGuarded reports whether method must appear atomic to a surface
+// re-registration.
+func swapGuarded(method string) bool {
+	_, ok := swapGuardedMethods[method]
+	return ok
+}
+
+// beginSwap holds every swap-guarded catalog method back until the returned
+// function is called, after waiting for the ones already in flight to finish. It
+// lets an in-place tool-surface re-registration ([serverShell.reregister])
+// rebuild the surface without a tools/call resolving a handler, or a tools/list
+// or manifest read observing a surface, that the rebuild has half-replaced
+// (register row AUT-010, issue 1822).
+//
+// The server's own inspection listings during the rebuild are not held: they
+// travel connections [withReadinessGate] never marked, so the middleware passes
+// them through without taking the read-lock, and the write-lock this holds would
+// otherwise deadlock the rebuild against its own listings.
+func (g *readinessGate) beginSwap() func() {
+	g.swap.Lock()
+	return g.swap.Unlock
 }
 
 // stdioBelowMinimumMessage is the whole answer a stdio process gives every
@@ -262,6 +318,15 @@ func (g *readinessGate) middleware() mcp.Middleware {
 			}
 			if refusal := g.refusal.Load(); refusal != nil && slices.Contains(refusedMethods, method) {
 				return nil, refusal
+			}
+			// Hold a surface-dependent method against an in-place
+			// re-registration, so none resolves a handler or reads a surface the
+			// rebuild has half-replaced ([readinessGate.beginSwap], issue 1822).
+			// The read-lock spans the handler, so a re-registration waits for the
+			// calls in flight to finish and the next ones wait for it.
+			if swapGuarded(method) {
+				g.swap.RLock()
+				defer g.swap.RUnlock()
 			}
 			return next(ctx, method, req)
 		}
