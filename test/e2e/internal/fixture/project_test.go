@@ -338,6 +338,164 @@ func TestWaitForBranch_NeverVisible_ReportsTheTimeoutWithTheLastState(t *testing
 	}
 }
 
+// TestWaitForBranch_ParentCanceled_IsNotTreatedAsABudgetTimeout checks the
+// line the in-flight-deadline recovery must not cross: a cancellation of the
+// caller's own context is a genuine stop, not this wait's budget running out,
+// so it comes back as the cancellation it is and never as a poll timeout the
+// caller would recover from.
+func TestWaitForBranch_ParentCanceled_IsNotTreatedAsABudgetTimeout(t *testing.T) {
+	stub, client := newStubGitLab(t)
+	stub.addProject(1, "p", "user/p")
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	err := waitForBranch(ctx, client, 1, "main", 5*time.Second)
+	if err == nil {
+		t.Fatal("waitForBranch() = nil, want a cancellation error")
+	}
+	if errors.Is(err, harness.ErrPollTimeout) {
+		t.Errorf("waitForBranch() error = %v, want a cancellation, not a budget timeout", err)
+	}
+}
+
+// TestEnsureDefaultBranch_BranchReady_ReturnsWithoutCreatingIt checks the
+// common path: the README job has written the branch, so the wait returns and
+// no commit is made.
+func TestEnsureDefaultBranch_BranchReady_ReturnsWithoutCreatingIt(t *testing.T) {
+	stub, e := detachedStub(t)
+	stub.addProject(28, "proj", "user/proj")
+
+	ensureDefaultBranch(e, Project{ID: 28, Name: "proj", Path: "user/proj", DefaultBranch: "main"}, 5*time.Second)
+
+	if reqs := stub.recordedRequests(); len(reqs) != 0 {
+		t.Errorf("a ready default branch should need no commit, got requests %+v", reqs)
+	}
+}
+
+// TestEnsureDefaultBranch_BranchNeverWrittenByTheJob_CreatesItFromACommit
+// checks the recovery #1901 asks for: when the background README job has not
+// written the branch by the time the wait ends, the branch is created from a
+// commit and the project becomes usable, rather than the test failing on a
+// bare 404.
+func TestEnsureDefaultBranch_BranchNeverWrittenByTheJob_CreatesItFromACommit(t *testing.T) {
+	stub, e := detachedStub(t)
+	stub.addProject(28, "proj", "user/proj")
+	stub.configure(func() {
+		stub.branchMisses = 1 << 20
+		stub.branchAppearsAfterCommit = true
+		stub.enqueued = 7
+	})
+	stub.answers(http.MethodPost, "/api/v4/projects/28/repository/commits",
+		stubCreated(map[string]any{"id": "def456", "short_id": "def456"}))
+
+	ensureDefaultBranch(e, Project{ID: 28, Name: "proj", Path: "user/proj", DefaultBranch: "main"}, 200*time.Millisecond)
+
+	committed := false
+	for _, req := range stub.recordedRequests() {
+		if req.Method == http.MethodPost && req.Path == "/api/v4/projects/28/repository/commits" {
+			committed = true
+		}
+	}
+	if !committed {
+		t.Error("ensureDefaultBranch did not create the branch from a commit when the job never wrote it")
+	}
+}
+
+// TestEnsureDefaultBranch_SlowReadInFlightAtDeadline_Recovers checks the
+// recovery still happens when the wait's budget runs out while a branch read is
+// in flight rather than between two of them. The poll context cancels the
+// request mid-flight, so the read comes back with that context's
+// DeadlineExceeded and Poll hands it on as a read error rather than its own
+// timer firing; waitForBranch reports it as the budget expiring it is, and
+// ensureDefaultBranch creates the branch from a commit instead of failing the
+// setup with a context error no commit would cure.
+func TestEnsureDefaultBranch_SlowReadInFlightAtDeadline_Recovers(t *testing.T) {
+	stub, e := detachedStub(t)
+	stub.addProject(28, "proj", "user/proj")
+	stub.configure(func() {
+		// The first read blocks well past the 200ms budget, so the poll
+		// context cancels it in flight; later reads (after the recovery commit)
+		// answer at once.
+		stub.branchSlowReads = 1
+		stub.branchReadDelay = 2 * time.Second
+		stub.branchAppearsAfterCommit = true
+		stub.enqueued = 7
+	})
+	stub.answers(http.MethodPost, "/api/v4/projects/28/repository/commits",
+		stubCreated(map[string]any{"id": "def456", "short_id": "def456"}))
+
+	ensureDefaultBranch(e, Project{ID: 28, Name: "proj", Path: "user/proj", DefaultBranch: "main"}, 200*time.Millisecond)
+
+	committed := false
+	for _, req := range stub.recordedRequests() {
+		if req.Method == http.MethodPost && req.Path == "/api/v4/projects/28/repository/commits" {
+			committed = true
+		}
+	}
+	if !committed {
+		t.Error("ensureDefaultBranch did not create the branch from a commit when the budget expired during an in-flight read")
+	}
+}
+
+// TestCreateDefaultBranch_CommitErrorButBranchReadable_IsTreatedAsSuccess
+// checks the race the recovery tolerates: the README job lands between the wait
+// and the commit, so the commit is refused, and the branch is readable all the
+// same. Any commit error means this, not just an "already exists" one: GitLab
+// reports the ref-update conflict of two writers reaching main at once as
+// "Could not update refs/heads/main", and the branch is there regardless, so
+// the readable branch is accepted whatever the commit answered.
+func TestCreateDefaultBranch_CommitErrorButBranchReadable_IsTreatedAsSuccess(t *testing.T) {
+	cases := []struct {
+		name    string
+		message string
+	}{
+		{name: "the first file is already there", message: "A file with this name already exists"},
+		{name: "a ref-update conflict", message: "Could not update refs/heads/main. Please refresh and try again."},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			stub, e := detachedStub(t)
+			stub.addProject(28, "proj", "user/proj")
+			stub.answers(http.MethodPost, "/api/v4/projects/28/repository/commits",
+				stubRefusal(http.StatusBadRequest, testCase.message))
+
+			// Reaching the end without the fatal createDefaultBranch would
+			// raise is the assertion: the commit error is set aside because the
+			// branch (default branchMisses of 0) reads back fine.
+			createDefaultBranch(e, Project{ID: 28, Name: "proj", Path: "user/proj", DefaultBranch: "main"}, 5*time.Second)
+		})
+	}
+}
+
+// TestDefaultBranchState_ReportsWhatEachReadFound checks the diagnostic #1901
+// asks for: the repository state and the Sidekiq backlog when both read, and a
+// read that fails named in place rather than hidden.
+func TestDefaultBranchState_ReportsWhatEachReadFound(t *testing.T) {
+	t.Run("both readable", func(t *testing.T) {
+		stub, client := newStubGitLab(t)
+		stub.addProject(28, "proj", "user/proj")
+		stub.configure(func() { stub.enqueued = 9 })
+
+		got := defaultBranchState(context.Background(), client, 28)
+		// sequential: substrings one rendered line must all carry, not cases
+		for _, want := range []string{`default_branch="main"`, "empty_repo=", "import_status=", "sidekiq_enqueued=9"} {
+			if !strings.Contains(got, want) {
+				t.Errorf("defaultBranchState = %q, want it to carry %q", got, want)
+			}
+		}
+	})
+	t.Run("neither readable", func(t *testing.T) {
+		stub, client := newStubGitLab(t)
+		stub.configure(func() { stub.sidekiqRefused = true })
+
+		got := defaultBranchState(context.Background(), client, 999)
+		if !strings.Contains(got, "project unreadable") || !strings.Contains(got, "sidekiq unreadable") {
+			t.Errorf("defaultBranchState = %q, want it to name both reads that failed", got)
+		}
+	})
+}
+
 // TestConvergingStatus_Codes_NamesWhatIsWaitedThrough pins which answers a
 // readiness wait polls through and which end it.
 func TestConvergingStatus_Codes_NamesWhatIsWaitedThrough(t *testing.T) {
