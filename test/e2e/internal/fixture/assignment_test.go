@@ -22,6 +22,7 @@ import (
 	"time"
 
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
+	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/harness"
 )
 
 // assignTarget is one of the three kinds of update an assignment helper
@@ -128,6 +129,48 @@ func TestKeepUsers_Refused_StopsWithoutRetrying(t *testing.T) {
 			}
 			if n := len(stub.recordedRequests()); n != 1 {
 				t.Errorf("updating the %s sent %d requests, want 1", target.name, n)
+			}
+		})
+	}
+}
+
+// TestAssignmentWrappers_Kept_ReturnWithoutFailing drives the three exported
+// helpers against the stub, the half that turns an Env into the arguments the
+// pure updates take: each sends one update the stub answers keeping the user,
+// so the helper returns rather than failing its test.
+func TestAssignmentWrappers_Kept_ReturnWithoutFailing(t *testing.T) {
+	cases := []struct {
+		name string
+		path string
+		kept string
+		run  func(e *harness.Env, project Project)
+	}{
+		{
+			name: "merge request assignee", path: "/api/v4/projects/1/merge_requests/2", kept: "assignees",
+			run: func(e *harness.Env, project Project) { AssignMergeRequest(e, project, 2, User{ID: 7, Username: "u7"}) },
+		},
+		{
+			name: "merge request reviewer", path: "/api/v4/projects/1/merge_requests/2", kept: "reviewers",
+			run: func(e *harness.Env, project Project) { ReviewMergeRequest(e, project, 2, 7) },
+		},
+		{
+			name: "issue assignee", path: "/api/v4/projects/1/issues/2", kept: "assignees",
+			run: func(e *harness.Env, project Project) { AssignIssue(e, project, 2, User{ID: 7, Username: "u7"}) },
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			stub, e := detachedStub(t)
+			stub.answers(http.MethodPut, tc.path, keptAnswer(tc.kept, 7))
+
+			tc.run(e, Project{ID: 1})
+
+			requests := stub.recordedRequests()
+			if len(requests) != 1 {
+				t.Fatalf("the %s wrapper sent %d requests, want 1", tc.name, len(requests))
+			}
+			if requests[0].Method != http.MethodPut || requests[0].Path != tc.path {
+				t.Errorf("the %s wrapper updated with %s %s, want PUT of %s", tc.name, requests[0].Method, requests[0].Path, tc.path)
 			}
 		})
 	}

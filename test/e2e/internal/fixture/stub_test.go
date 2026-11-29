@@ -1138,6 +1138,48 @@ var builderFatalCases = map[string]func(t *testing.T){
 		})
 		ensureDefaultBranch(e, Project{ID: 2, Name: "proj", Path: "user/proj", DefaultBranch: "main"}, 200*time.Millisecond)
 	},
+	"project access token": func(t *testing.T) {
+		t.Helper()
+		stub, e := detachedStub(t)
+		stub.answers(http.MethodPost, "/api/v4/projects/2/access_tokens", fatalRefusal())
+		NewProjectAccessToken(e, Project{ID: 2})
+	},
+	"project badge": func(t *testing.T) {
+		t.Helper()
+		stub, e := detachedStub(t)
+		stub.answers(http.MethodPost, "/api/v4/projects/2/badges", fatalRefusal())
+		NewProjectBadge(e, Project{ID: 2})
+	},
+	"deploy key": func(t *testing.T) {
+		t.Helper()
+		stub, e := detachedStub(t)
+		stub.answers(http.MethodPost, "/api/v4/projects/2/deploy_keys", fatalRefusal())
+		NewDeployKey(e, Project{ID: 2})
+	},
+	"project deploy token": func(t *testing.T) {
+		t.Helper()
+		stub, e := detachedStub(t)
+		stub.answers(http.MethodPost, "/api/v4/projects/2/deploy_tokens", fatalRefusal())
+		NewProjectDeployToken(e, Project{ID: 2})
+	},
+	"assign merge request": func(t *testing.T) {
+		t.Helper()
+		stub, e := detachedStub(t)
+		stub.answers(http.MethodPut, "/api/v4/projects/2/merge_requests/3", fatalRefusal())
+		AssignMergeRequest(e, Project{ID: 2}, 3, User{ID: 7, Username: "u7"})
+	},
+	"review merge request": func(t *testing.T) {
+		t.Helper()
+		stub, e := detachedStub(t)
+		stub.answers(http.MethodPut, "/api/v4/projects/2/merge_requests/3", fatalRefusal())
+		ReviewMergeRequest(e, Project{ID: 2}, 3, 7)
+	},
+	"assign issue": func(t *testing.T) {
+		t.Helper()
+		stub, e := detachedStub(t)
+		stub.answers(http.MethodPut, "/api/v4/projects/2/issues/3", fatalRefusal())
+		AssignIssue(e, Project{ID: 2}, 3, User{ID: 7, Username: "u7"})
+	},
 }
 
 // TestBuilders_Refused_FailTheirTestNamingWhatTheyWereMaking checks the
@@ -1193,6 +1235,13 @@ func TestBuilders_Refused_FailTheirTestNamingWhatTheyWereMaking(t *testing.T) {
 		{name: "default branch read refused", want: []string{
 			`waiting for default branch "main" of project 2: `, "403",
 		}},
+		{name: "project access token", want: []string{`creating project access token "pat-`, "in project 2: ", "403"}},
+		{name: "project badge", want: []string{`creating badge "badge-`, "in project 2: ", "403"}},
+		{name: "deploy key", want: []string{`adding deploy key "deploykey-`, "to project 2: ", "403"}},
+		{name: "project deploy token", want: []string{`creating deploy token "deploytoken-`, "in project 2: ", "403"}},
+		{name: "assign merge request", want: []string{"assigning merge request !3 to u7: ", "403"}},
+		{name: "review merge request", want: []string{"asking [7] to review merge request !3: ", "403"}},
+		{name: "assign issue", want: []string{"assigning issue #3 to u7: ", "403"}},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
