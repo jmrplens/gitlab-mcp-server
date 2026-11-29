@@ -897,6 +897,9 @@ const (
 	expectedEnterpriseDynamicCatalogActions = 1100
 	// expectedGitLabComEnterpriseCatalogActions identifies the expected GitLab com enterprise catalog actions constant used by this package.
 	// 1115 = 1114 + orbit.grep (GitLab.com Premium, issue 1586). The
+	// 1121 was 1115 + orbit.update, orbit.start_trial,
+	// orbit.instance_start_trial, orbit.exclude_group, orbit.unexclude_group and
+	// orbit.update_settings (GitLab.com Premium mutations, issue 1590). The
 	// 1114 was 1113 + orbit.context (GitLab.com Premium, issue 1587). The
 	// 1113 was 1112 + orbit.named_query (GitLab.com Premium, issue 1209). The
 	// 1112 was 1106 + orbit.query_templates, orbit.response_format,
@@ -914,7 +917,7 @@ const (
 	// + 12 achievement actions (Free, client-go v2.64.0), and the 1083 was
 	// 1075 + 7 work item saved view actions (Free, client-go v2.62.0)
 	// + 1 Dependency Firewall package evaluation (Premium).
-	expectedGitLabComEnterpriseCatalogActions = 1115
+	expectedGitLabComEnterpriseCatalogActions = 1121
 )
 
 // TestActionCatalog_BaselineCountsDoNotRegress covers ActionCatalog with table-driven subtests for baseline counts do not regress.

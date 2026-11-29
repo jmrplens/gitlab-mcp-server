@@ -20371,6 +20371,36 @@
       ]
     },
     {
+      "id": "orbit.exclude_group",
+      "handlers": [
+        "orbit.ExcludeGroup"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "mutation orbitExcludedGroupCreate (mutationOrbitExcludedGroupCreate)",
+          "root_fields": [
+            "orbitExcludedGroupCreate"
+          ],
+          "positions": [
+            "orbitExcludedGroupCreate",
+            "orbitExcludedGroupCreate.group"
+          ],
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "orbit.ExcludeGroup"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "orbit.graph_status",
       "handlers": [
         "orbit.func literal",
@@ -20499,6 +20529,36 @@
           "classic": "read_api",
           "sites": [
             "orbit.restResponse"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "orbit.instance_start_trial",
+      "handlers": [
+        "orbit.InstanceStartTrial"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "mutation orbitInstanceStartTrial (mutationOrbitInstanceStartTrial)",
+          "root_fields": [
+            "orbitInstanceStartTrial"
+          ],
+          "positions": [
+            "orbitInstanceStartTrial",
+            "orbitInstanceStartTrial.access"
+          ],
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "orbit.InstanceStartTrial"
           ]
         }
       ],
@@ -20770,6 +20830,36 @@
       ]
     },
     {
+      "id": "orbit.start_trial",
+      "handlers": [
+        "orbit.StartTrial"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "mutation orbitStartTrial (mutationOrbitStartTrial)",
+          "root_fields": [
+            "orbitStartTrial"
+          ],
+          "positions": [
+            "orbitStartTrial",
+            "orbitStartTrial.group"
+          ],
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "orbit.StartTrial"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "orbit.status",
       "handlers": [
         "orbit.func literal",
@@ -20820,6 +20910,96 @@
           ],
           "directives": [
             "optional: a later tools/list page is asked only when GitLab names a cursor, which it did not on 2026-10-29"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "orbit.unexclude_group",
+      "handlers": [
+        "orbit.UnexcludeGroup"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "mutation orbitExcludedGroupDestroy (mutationOrbitExcludedGroupDestroy)",
+          "root_fields": [
+            "orbitExcludedGroupDestroy"
+          ],
+          "positions": [
+            "orbitExcludedGroupDestroy",
+            "orbitExcludedGroupDestroy.group"
+          ],
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "orbit.UnexcludeGroup"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "orbit.update",
+      "handlers": [
+        "orbit.Update"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "mutation orbitUpdate (mutationOrbitUpdate)",
+          "root_fields": [
+            "orbitUpdate"
+          ],
+          "positions": [
+            "orbitUpdate",
+            "orbitUpdate.group"
+          ],
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "orbit.Update"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "orbit.update_settings",
+      "handlers": [
+        "orbit.UpdateSettings"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "mutation userPreferencesUpdate (mutationUserPreferencesUpdate)",
+          "root_fields": [
+            "userPreferencesUpdate"
+          ],
+          "positions": [
+            "userPreferencesUpdate",
+            "userPreferencesUpdate.userPreferences"
+          ],
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "orbit.UpdateSettings"
           ]
         }
       ],

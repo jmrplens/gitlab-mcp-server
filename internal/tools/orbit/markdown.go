@@ -51,6 +51,12 @@ func init() {
 	toolutil.RegisterMarkdown[SkillFileOutput](FormatSkillFileMarkdown)
 	toolutil.RegisterMarkdown[EntityContextOutput](FormatEntityContextMarkdown)
 	toolutil.RegisterMarkdown[GrepOutput](FormatGrepMarkdown)
+	toolutil.RegisterMarkdown[UpdateOutput](FormatUpdateMarkdown)
+	toolutil.RegisterMarkdown[StartTrialOutput](FormatStartTrialMarkdown)
+	toolutil.RegisterMarkdown[InstanceStartTrialOutput](FormatInstanceStartTrialMarkdown)
+	toolutil.RegisterMarkdown[ExcludeGroupOutput](FormatExcludeGroupMarkdown)
+	toolutil.RegisterMarkdown[UnexcludeGroupOutput](FormatUnexcludeGroupMarkdown)
+	toolutil.RegisterMarkdown[UpdateSettingsOutput](FormatUpdateSettingsMarkdown)
 }
 
 // FormatGrepMarkdown renders what a search found as the card of one object:
@@ -934,4 +940,91 @@ func prettyAny(value any) string {
 		return fmt.Sprint(value)
 	}
 	return string(buf)
+}
+
+// FormatUpdateMarkdown renders the group orbit.update turned Orbit on or off
+// for, with the state it set, and a next step to read the group's indexing.
+func FormatUpdateMarkdown(out UpdateOutput) string {
+	var b strings.Builder
+	c := toolutil.NewCard(&b, "Orbit Update")
+	c.Bool("Enabled", out.Enabled)
+	writeMutationGroup(c, out.Group)
+	c.End(toolutil.HintAction(orbitActionGraphStatus, hintGraphStatus))
+	return b.String()
+}
+
+// FormatStartTrialMarkdown renders the group orbit.start_trial started an Orbit
+// trial for, with a next step to read the group's access and trial.
+func FormatStartTrialMarkdown(out StartTrialOutput) string {
+	var b strings.Builder
+	c := toolutil.NewCard(&b, "Orbit Start Trial")
+	writeMutationGroup(c, out.Group)
+	c.End(toolutil.HintAction(orbitActionGraphStatus, hintGraphStatus))
+	return b.String()
+}
+
+// FormatInstanceStartTrialMarkdown renders the instance Orbit access after the
+// trial started: its state, reason and the reason turning Orbit on was denied.
+func FormatInstanceStartTrialMarkdown(out InstanceStartTrialOutput) string {
+	var b strings.Builder
+	c := toolutil.NewCard(&b, "Orbit Instance Start Trial")
+	if out.Access != nil {
+		c.Field("Access state", out.Access.State)
+		c.Field("Reason", out.Access.Reason)
+		c.Field("Turn-on denial reason", out.Access.TurnOnDenialReason)
+	}
+	c.End(toolutil.HintAction(orbitActionGraphStatus, hintGraphStatus))
+	return b.String()
+}
+
+// FormatExcludeGroupMarkdown renders the group orbit.exclude_group excluded
+// from Orbit automatic indexing.
+func FormatExcludeGroupMarkdown(out ExcludeGroupOutput) string {
+	var b strings.Builder
+	c := toolutil.NewCard(&b, "Orbit Exclude Group")
+	writeMutationGroup(c, out.Group)
+	c.End(toolutil.HintAction(orbitActionGraphStatus, hintGraphStatus))
+	return b.String()
+}
+
+// FormatUnexcludeGroupMarkdown renders the group orbit.unexclude_group restored
+// to Orbit automatic indexing.
+func FormatUnexcludeGroupMarkdown(out UnexcludeGroupOutput) string {
+	var b strings.Builder
+	c := toolutil.NewCard(&b, "Orbit Unexclude Group")
+	writeMutationGroup(c, out.Group)
+	c.End(toolutil.HintAction(orbitActionGraphStatus, hintGraphStatus))
+	return b.String()
+}
+
+// FormatUpdateSettingsMarkdown renders the user's Orbit agent settings after
+// orbit.update_settings changed them.
+func FormatUpdateSettingsMarkdown(out UpdateSettingsOutput) string {
+	var b strings.Builder
+	c := toolutil.NewCard(&b, "Orbit Settings")
+	if s := out.Settings; s != nil {
+		c.BoolPtr("Enabled", s.Enabled)
+		c.BoolPtr("Agent enabled", s.OrbitAgentEnabled)
+		c.BoolPtr("Agentic chat enabled", s.OrbitAgenticChatEnabled)
+		c.BoolPtr("Other foundational agents enabled", s.OrbitOtherFoundationalAgentsEnabled)
+		c.BoolPtr("Custom agents enabled", s.OrbitCustomAgentsEnabled)
+	} else {
+		c.Note("GitLab answered no Orbit settings.")
+	}
+	c.End()
+	return b.String()
+}
+
+// writeMutationGroup writes the group a group-scoped Orbit mutation returned,
+// its full path linked to its page. Card.Link escapes both halves.
+func writeMutationGroup(c *toolutil.Card, group *MutationGroup) {
+	if group == nil {
+		return
+	}
+	if group.WebURL != "" {
+		c.Link("Group", group.FullPath, group.WebURL)
+	} else {
+		c.Field("Group", group.FullPath)
+	}
+	c.Field("Name", group.Name)
 }

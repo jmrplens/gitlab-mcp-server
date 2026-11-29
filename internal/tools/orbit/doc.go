@@ -4,8 +4,8 @@
 // Package orbit implements MCP tools for the GitLab Orbit Knowledge Graph on
 // GitLab.com.
 //
-// Fifteen read-only handlers are exposed as individual tools (gitlab_orbit_*)
-// and a consolidated meta-tool (gitlab_orbit). GitLab.com removed five of the
+// Fifteen read-only handlers and six mutations are exposed as individual tools
+// (gitlab_orbit_*) and a consolidated meta-tool (gitlab_orbit). GitLab.com removed five of the
 // six REST routes the first six read on 2026-10-27 and -28
 // (gitlab-org/gitlab!265633, !264745, !265998 and !266009), so each reads the
 // source GitLab offers in their place, a documented API where there is one:

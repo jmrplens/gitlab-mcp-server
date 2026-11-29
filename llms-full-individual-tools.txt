@@ -1,10 +1,10 @@
 # gitlab-mcp-server. Individual Tools Reference
 
-> Version 3.8.0 | up to 1111 tools | 34 base meta-tools; 51 self-managed enterprise meta-tools; 52 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
+> Version 3.8.0 | up to 1117 tools | 34 base meta-tools; 51 self-managed enterprise meta-tools; 52 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
 
 ## Individual Tools
 
-When `GITLAB_MCP_TOOL_SURFACE=individual`, up to 1111 individual tools are registered on GitLab.com Enterprise/Premium; self-managed Enterprise/Premium registers 1096.
+When `GITLAB_MCP_TOOL_SURFACE=individual`, up to 1117 individual tools are registered on GitLab.com Enterprise/Premium; self-managed Enterprise/Premium registers 1096.
 Grouped by domain:
 
 ### access (8 tools)
@@ -10423,7 +10423,7 @@ Update the authenticated user's notification settings for a project. Returns: th
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
-### orbit (15 tools)
+### orbit (21 tools)
 
 #### gitlab_orbit_command_list
 
@@ -10458,6 +10458,17 @@ Read the GitLab Orbit (Knowledge Graph) query language GitLab.com compiles queri
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
+#### gitlab_orbit_exclude_group
+
+Exclude a top-level group from GitLab Orbit (Knowledge Graph) automatic indexing by group_path. It stops Orbit indexing the whole group, so it is confirmed first, and needs an administrator. orbit.unexclude_group lifts the exclusion.
+
+**Parameters:**
+
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `group_path` (string) (required): Full path of the top-level group to exclude from Orbit automatic indexing, for example gitlab-org
+
+Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
 #### gitlab_orbit_graph_status
 
 Inspect GitLab Orbit (Knowledge Graph) indexing status for one group or project, by namespace_id, project_id or full_path: whether Orbit is on, the indexing state of each area, the project counts and the indexed items of each domain, and for a top-level group its Orbit access and trial, which decide whether GitLab.com serves the index at all.
@@ -10487,6 +10498,16 @@ Search what one group or project holds through GitLab Orbit (Knowledge Graph): w
 - `search` (string) (required): What to search for, 2 to 256 bytes once trimmed
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_orbit_instance_start_trial
+
+Start a self-managed or Dedicated instance's GitLab Orbit (Knowledge Graph) trial. GitLab serves this mutation from GitLab.com's API, so it is offered only against GitLab.com, not a self-managed instance's own API. Beyond the destructive-action confirmation it takes no parameters, is metered in Orbit credits, and needs an administrator; on GitLab.com a group starts its own trial with orbit.start_trial.
+
+**Parameters:**
+
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+
+Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
 
 #### gitlab_orbit_named_query
 
@@ -10566,6 +10587,17 @@ List the GitLab Orbit (Knowledge Graph) skills GitLab.com has deployed: the name
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
+#### gitlab_orbit_start_trial
+
+Start the GitLab Orbit (Knowledge Graph) trial of a top-level group by group_path. The trial is metered in Orbit credits, so it is confirmed first. orbit.graph_status reports whether the group is eligible and its trial state.
+
+**Parameters:**
+
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `group_path` (string) (required): Full path of the top-level group to start the Orbit trial for, for example gitlab-org
+
+Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
+
 #### gitlab_orbit_status
 
 Inspect the health of the GitLab Orbit (Knowledge Graph) service on GitLab.com: its state, version and the state of each component.
@@ -10581,6 +10613,43 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 List the tools GitLab's Orbit (Knowledge Graph) MCP endpoint serves and the input schema of each: list_commands and invoke_command, whose commands orbit.command_list describes with the action of this server that runs each.
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_orbit_unexclude_group
+
+Lift a top-level group's exclusion from GitLab Orbit (Knowledge Graph) automatic indexing by group_path. It resumes Orbit indexing of the whole group, which draws its Orbit credits, so it is confirmed first, and needs an administrator. orbit.exclude_group excludes a group, and orbit.graph_status reports its indexing.
+
+**Parameters:**
+
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `group_path` (string) (required): Full path of the top-level group to lift the Orbit exclusion from, for example gitlab-org
+
+Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
+#### gitlab_orbit_update
+
+Turn GitLab Orbit (Knowledge Graph) on or off for a top-level group by group_path. Turning it on begins indexing the whole group and draws on its Orbit credits, so it is confirmed first. orbit.graph_status reports the group's Orbit access, trial and indexing.
+
+**Parameters:**
+
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `enabled` (boolean) (required): Whether to turn Orbit on (true) or off (false) for the group
+- `group_path` (string) (required): Full path of the top-level group to turn Orbit on or off for, for example gitlab-org
+
+Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
+#### gitlab_orbit_update_settings
+
+Set the token user's GitLab Orbit (Knowledge Graph) agent settings: whether Orbit, its agent, agentic chat, other foundational agents and custom agents are enabled. Only the settings given are changed, and the answer is the settings after the change.
+
+**Parameters:**
+
+- `enabled` (boolean): Whether Orbit is enabled for the user.
+- `orbit_agent_enabled` (boolean): Whether the Orbit agent is enabled.
+- `orbit_agentic_chat_enabled` (boolean): Whether Orbit agentic chat is enabled.
+- `orbit_custom_agents_enabled` (boolean): Whether Orbit custom agents are enabled.
+- `orbit_other_foundational_agents_enabled` (boolean): Whether Orbit's other foundational agents are enabled.
+
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
 ### package (9 tools)
 

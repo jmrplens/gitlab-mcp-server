@@ -1,6 +1,6 @@
 # gitlab-mcp-server. Meta-Tools Reference
 
-> Version 3.8.0 | up to 1111 tools | 34 base meta-tools; 51 self-managed enterprise meta-tools; 52 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
+> Version 3.8.0 | up to 1117 tools | 34 base meta-tools; 51 self-managed enterprise meta-tools; 52 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
 
 ## Dynamic Toolset
 
@@ -13086,14 +13086,16 @@ Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
 
 **Orbit**
 
-Use {"action":"command_list","params":{...}}. The only top-level keys are action and params.
-Action params schema: gitlab://tools/gitlab_orbit.<action>. A domain.action ID below is the action after the dot on the gitlab_<domain> tool, or that tool itself where it takes no action, so orbit.command_list is {"action":"command_list"} on this one.
+Use {"action":"update","params":{...}}. The only top-level keys are action and params.
+Action params schema: gitlab://tools/gitlab_orbit.<action>. A domain.action ID below is the action after the dot on the gitlab_<domain> tool, or that tool itself where it takes no action, so orbit.update is {"action":"update"} on this one.
 Action guidance:
 - command_list: List the commands GitLab's Orbit (Knowledge Graph) MCP endpoint runs, with the description and input schema of each and the action of this server that runs it: query_graph is orbit.query, get_graph_schema is orbit.schema and get_response_format is orbit.response_format.
 - context: Resolve one reference to a work item, merge request, job, pipeline, branch or commit through GitLab Orbit (Knowledge Graph) and read its summary, discussions, changed files and failed jobs' logs, and with expand the graph neighborhood of one of the first three, one billable query. A reference it cannot resolve is found false with the reason, not_found also for an object the user or token may not read: a fine-grained token needs, beside read_orbit, permission to read on the object's own project or group. Summary parts it may not read are left out, and a failed expansion carries its reason.
 - dsl: Read the GitLab Orbit (Knowledge Graph) query language GitLab.com compiles queries in, GQL, as Orbit's query command describes it: its grammar and the JSON Schema of its input, or the same as compact text.
+- exclude_group: Exclude a top-level group from GitLab Orbit (Knowledge Graph) automatic indexing by group_path. It stops Orbit indexing the whole group, so it is confirmed first, and needs an administrator. orbit.unexclude_group lifts the exclusion.
 - graph_status: Inspect GitLab Orbit (Knowledge Graph) indexing status for one group or project, by namespace_id, project_id or full_path: whether Orbit is on, the indexing state of each area, the project counts and the indexed items of each domain, and for a top-level group its Orbit access and trial, which decide whether GitLab.com serves the index at all.
 - grep: Search what one group or project holds through GitLab Orbit (Knowledge Graph): work items, merge requests, code, commits, notes, milestones, users, projects, groups and branches, by namespace_id, project_id or full_path. Every hit but a file carries its token, which orbit.context reads for a work item, merge request, commit or branch, a note also the token of what it is on, and most carry the id orbit.query filters on.
+- instance_start_trial: Start a self-managed or Dedicated instance's GitLab Orbit (Knowledge Graph) trial. GitLab serves this mutation from GitLab.com's API, so it is offered only against GitLab.com, not a self-managed instance's own API. Beyond the destructive-action confirmation it takes no parameters, is metered in Orbit credits, and needs an administrator; on GitLab.com a group starts its own trial with orbit.start_trial.
 - named_query: Run one of GitLab Orbit's (Knowledge Graph) named queries by name: a template orbit.query_templates lists, which takes no parameters, or one of the queries that take node ids, an entity, a file path or search text, which the description of parameters lists with what each takes. The answer is the envelope orbit.query returns.
 - query: Execute a read-only GitLab Orbit (Knowledge Graph) query in GQL, the language orbit.dsl describes, naming what orbit.schema lists. A query is one MATCH ... RETURN statement sent as text, with at least one node bounded by its id or a literal property, and a refused query is corrected from the message GitLab answers with.
 - query_templates: List the GitLab Orbit (Knowledge Graph) query templates GitLab.com renders for the token's user: the name, description and GQL text of each. The text binds the user's own id where a template asks about the user, so it is that user's alone. The named queries that take parameters are not listed.
@@ -13102,8 +13104,12 @@ Action guidance:
 - skill_file: Read one file of a deployed GitLab Orbit (Knowledge Graph) skill, by skill name and the file's path relative to the skill root, as GitLab.com serves it.
 - skill_get: Inspect one deployed GitLab Orbit (Knowledge Graph) skill by name: its version, compatibility and the files it holds, with the path, digest and size of each. File content is read one file at a time.
 - skill_list: List the GitLab Orbit (Knowledge Graph) skills GitLab.com has deployed: the name, version, compatibility and description of each.
+- start_trial: Start the GitLab Orbit (Knowledge Graph) trial of a top-level group by group_path. The trial is metered in Orbit credits, so it is confirmed first. orbit.graph_status reports whether the group is eligible and its trial state.
 - status: Inspect the health of the GitLab Orbit (Knowledge Graph) service on GitLab.com: its state, version and the state of each component.
 - tools: List the tools GitLab's Orbit (Knowledge Graph) MCP endpoint serves and the input schema of each: list_commands and invoke_command, whose commands orbit.command_list describes with the action of this server that runs each.
+- unexclude_group: Lift a top-level group's exclusion from GitLab Orbit (Knowledge Graph) automatic indexing by group_path. It resumes Orbit indexing of the whole group, which draws its Orbit credits, so it is confirmed first, and needs an administrator. orbit.exclude_group excludes a group, and orbit.graph_status reports its indexing.
+- update: Turn GitLab Orbit (Knowledge Graph) on or off for a top-level group by group_path. Turning it on begins indexing the whole group and draws on its Orbit credits, so it is confirmed first. orbit.graph_status reports the group's Orbit access, trial and indexing.
+- update_settings: Set the token user's GitLab Orbit (Knowledge Graph) agent settings: whether Orbit, its agent, agentic chat, other foundational agents and custom agents are enabled. Only the settings given are changed, and the answer is the settings after the change.
 Parameter guidance:
 - graph_status.namespace_id: scope_namespace. Source: Namespace ID (numeric) of the target group or user namespace.
 - graph_status.project_id: scope_project. Source: Numeric project ID. This action does not take a URL-encoded path, so read the ID with project.get first.
@@ -13116,7 +13122,7 @@ Parameter guidance:
 
 GitLab orbit actions.
 
-Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
 
 **Action Output Schemas:**
 
@@ -13144,6 +13150,14 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 </details>
 
+<details><summary>exclude_group</summary>
+
+```json
+{"additionalProperties":false,"properties":{"group":{"additionalProperties":false,"properties":{"full_path":{"type":"string"},"name":{"type":"string"},"web_url":{"type":"string"}},"type":["null","object"]},"next_steps":{"items":{"type":"string"},"type":["null","array"]}},"type":"object"}
+```
+
+</details>
+
 <details><summary>graph_status</summary>
 
 ```json
@@ -13156,6 +13170,14 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 ```json
 {"additionalProperties":false,"properties":{"formatted_text":{"type":"string"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"request":{"additionalProperties":false,"properties":{"limit":{"type":"integer"},"per_scope":{"type":"integer"},"search":{"type":"string"}},"required":["search","limit","per_scope"],"type":["null","object"]},"response_format":{"type":"string"},"result_count":{"type":"integer"},"results":{"items":{"additionalProperties":false,"properties":{"id":true,"matches":{"items":{"additionalProperties":false,"properties":{"end_line":{"type":"integer"},"start_line":{"type":"integer"},"text":{"type":"string"}},"required":["start_line","end_line","text"],"type":"object"},"type":["null","array"]},"reference":{"additionalProperties":false,"properties":{"branch":{"type":"string"},"commit_sha":{"type":["null","string"]},"id":{"type":"integer"},"iid":{"type":"integer"},"name":{"type":"string"},"namespace_path":{"type":"string"},"noteable":{"type":"string"},"noteable_reference":{"type":"string"},"path":{"type":"string"},"project_id":{"type":"integer"},"project_path":{"type":"string"},"sha":{"type":"string"}},"type":"object"},"scope":{"type":"string"},"state":{"type":"string"},"text":{"type":"string"},"token":{"type":["null","string"]},"type":{"type":"string"}},"required":["scope","type","id","token","reference"],"type":"object"},"type":["null","array"]},"scopes":{"items":{"additionalProperties":false,"properties":{"backend":{"type":"string"},"name":{"type":"string"},"pagination":{"additionalProperties":false,"properties":{"has_more":{"type":"boolean"}},"required":["has_more"],"type":["null","object"]},"reason":{"additionalProperties":false,"properties":{"code":{"type":"string"}},"required":["code"],"type":["null","object"]},"result_count":{"type":"integer"},"status":{"type":"string"}},"required":["name","status"],"type":"object"},"type":["null","array"]},"target":{"additionalProperties":false,"properties":{"full_path":{"type":"string"},"id":{"type":"integer"},"token":{"type":"string"},"type":{"type":"string"}},"required":["type","id"],"type":["null","object"]},"truncated":{"type":"boolean"},"version":{"type":"string"}},"type":"object"}
+```
+
+</details>
+
+<details><summary>instance_start_trial</summary>
+
+```json
+{"additionalProperties":false,"properties":{"access":{"additionalProperties":false,"properties":{"reason":{"type":"string"},"state":{"type":"string"},"turn_on_denial_reason":{"type":"string"}},"required":["state"],"type":["null","object"]},"next_steps":{"items":{"type":"string"},"type":["null","array"]}},"type":"object"}
 ```
 
 </details>
@@ -13224,6 +13246,14 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 </details>
 
+<details><summary>start_trial</summary>
+
+```json
+{"additionalProperties":false,"properties":{"group":{"additionalProperties":false,"properties":{"full_path":{"type":"string"},"name":{"type":"string"},"web_url":{"type":"string"}},"type":["null","object"]},"next_steps":{"items":{"type":"string"},"type":["null","array"]}},"type":"object"}
+```
+
+</details>
+
 <details><summary>status</summary>
 
 ```json
@@ -13236,6 +13266,30 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 ```json
 {"additionalProperties":false,"properties":{"next_steps":{"items":{"type":"string"},"type":["null","array"]},"tools":{"items":{"additionalProperties":false,"properties":{"description":{"type":"string"},"name":{"type":"string"},"parameters":true,"trusted":{"type":["null","boolean"]}},"type":"object"},"type":["null","array"]}},"type":"object"}
+```
+
+</details>
+
+<details><summary>unexclude_group</summary>
+
+```json
+{"additionalProperties":false,"properties":{"group":{"additionalProperties":false,"properties":{"full_path":{"type":"string"},"name":{"type":"string"},"web_url":{"type":"string"}},"type":["null","object"]},"next_steps":{"items":{"type":"string"},"type":["null","array"]}},"type":"object"}
+```
+
+</details>
+
+<details><summary>update</summary>
+
+```json
+{"additionalProperties":false,"properties":{"enabled":{"type":"boolean"},"group":{"additionalProperties":false,"properties":{"full_path":{"type":"string"},"name":{"type":"string"},"web_url":{"type":"string"}},"type":["null","object"]},"next_steps":{"items":{"type":"string"},"type":["null","array"]}},"required":["enabled"],"type":"object"}
+```
+
+</details>
+
+<details><summary>update_settings</summary>
+
+```json
+{"additionalProperties":false,"properties":{"next_steps":{"items":{"type":"string"},"type":["null","array"]},"settings":{"additionalProperties":false,"properties":{"enabled":{"type":["null","boolean"]},"orbit_agent_enabled":{"type":["null","boolean"]},"orbit_agentic_chat_enabled":{"type":["null","boolean"]},"orbit_custom_agents_enabled":{"type":["null","boolean"]},"orbit_other_foundational_agents_enabled":{"type":["null","boolean"]}},"type":["null","object"]}},"type":"object"}
 ```
 
 </details>
