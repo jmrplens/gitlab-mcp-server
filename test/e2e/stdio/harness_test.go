@@ -674,6 +674,12 @@ type fakeGitLab struct {
 	// subscription; empty leaves the listing unanswered. Set it before the
 	// server starts.
 	namespacePlan string
+	// licenseUnread, when set, answers GET /api/v4/license with 502, which the
+	// tier probe reads as a step GitLab did not answer, so the detected tier is
+	// provisional and the stdio process asks it again (issue 1822). Unset, the
+	// endpoint answers 404 as a CE instance's does, which the probe reads as a
+	// whole answer. Set it before the server starts.
+	licenseUnread atomic.Bool
 	// version is the version the version endpoint reports; empty reports
 	// 17.0.0, a release no fine-grained table records. Set it before the
 	// server starts.
@@ -723,6 +729,16 @@ func startFakeGitLab(t *testing.T) *fakeGitLab {
 			return
 		}
 		writeJSON(w, `[{"id":1,"full_path":"paid-group","plan":"`+fake.namespacePlan+`"}]`)
+	})
+	mux.HandleFunc("/api/v4/license", func(w http.ResponseWriter, _ *http.Request) {
+		// A 502 is a step GitLab did not answer, which leaves the tier
+		// provisional; a 404 is a CE instance's whole answer. The default is
+		// the 404 the catch-all handler gave before this route existed.
+		if fake.licenseUnread.Load() {
+			w.WriteHeader(http.StatusBadGateway)
+			return
+		}
+		w.WriteHeader(http.StatusNotFound)
 	})
 	mux.HandleFunc("/api/v4/user", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, `{"id":7,"username":"someone","name":"Some One"}`)

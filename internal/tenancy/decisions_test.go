@@ -1841,7 +1841,7 @@ func rowPins() map[string]rowPin {
 			// access token (ADM-004's pin).
 			refusalPin{methods: "tools/call", channel: Withheld, answer: AskOperator},
 		)},
-		"AUT-010": {Authorize, Lifetime, ClassE, Valued, KeyEntry, KeyNone, KeyNone, KeyNone, []refusalPin{
+		"AUT-010": {Authorize, Lifetime, ClassE, Valued, KeyEntry, KeyProcess, KeyNone, KeyNone, []refusalPin{
 			pinListenEnd("credential_reset", StartOver),
 		}},
 		"POL-007": {Authorize, Rule, ClassC, Ruled, KeyEntry, KeyProcess, KeyNone, KeyNone, nil},

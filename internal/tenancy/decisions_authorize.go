@@ -123,8 +123,9 @@ func authorizeDecisions() []Decision {
 			// whole is kept while the entry lives (POL-007), as a namespace
 			// plan always was, so a plan or a membership that changes reaches
 			// a caller when the entry is next built, after it goes unused
-			// (POL-004) or is evicted. A stdio process keeps what it detected
-			// at start, a provisional tier included, and warns about it.
+			// (POL-004) or is evicted. A stdio process asks its own provisional
+			// tier again on the same schedule and moves the catalog in place
+			// when a probe resolves another (AUT-010, issue 1822).
 			ID: "AUT-003", Question: Authorize, Kind: Rule, Class: ClassE, Disposition: Valued,
 			Resource: "the licensing tier, and the namespace and top-level group pages read to detect it",
 			Key:      KeyEntry, StdioKey: KeyProcess,
@@ -464,23 +465,31 @@ func authorizeDecisions() []Decision {
 			// provisional answer no higher than the entry's keeps it, so an
 			// entry changes at most twice. An instance that keeps failing the
 			// probe costs GitLab at most one probe per provisional entry per
-			// wait, and the pool bounds the entries. Stdio warns at start and
-			// keeps its tier for the process (AUT-003), so the row has no
-			// stdio key.
+			// wait, and the pool bounds the entries. Stdio asks its own
+			// provisional tier again on the same schedule (issue 1822): the
+			// process serves one credential, so the key on stdio is the process,
+			// and [refreshStdioTier] moves the catalog in place when a probe
+			// resolves another tier, re-registering the tier-dependent surface
+			// ([serverShell.reregister]) and telling the client through the
+			// list-changed notifications the server already declares, rather than
+			// replacing an entry no stdio session has. The same rule holds: a
+			// provisional answer no higher is kept and asked again, a tier
+			// answered whole is kept and not asked again, and under
+			// GITLAB_MCP_TIER nothing is asked.
 			ID: "AUT-010", Question: Authorize, Kind: Lifetime, Class: ClassE, Disposition: Valued,
-			Resource: "how long a pool entry serves a provisional tier before it is asked again",
-			Key:      KeyEntry, StdioKey: KeyNone,
+			Resource: "how long a provisional tier is served before it is asked again",
+			Key:      KeyEntry, StdioKey: KeyProcess,
 			Values: []string{"TierProvisionalRetry", "TierProvisionalRetryMax"},
 			Source: OptionOnly, Zero: ZeroSelectsDefault,
-			Fixed: "the operator's lever is the tier itself, --tier, and these bound what an instance that keeps " +
-				"failing the probe costs it rather than what a caller is served; only the tests set the pool's " +
-				"option, and no operator reaches it",
+			Fixed: "the operator's lever is the tier itself, --tier or GITLAB_MCP_TIER, and these bound what an " +
+				"instance that keeps failing the probe costs it rather than what a caller is served; only the tests " +
+				"set the pool's option or the stdio var, and no operator reaches either",
 			// A zero reaches the value only as an option a test passes, which
 			// selects the default rather than asking on every tick: off would
 			// leave a provisional tier served for the entry's life, which is
 			// what the row exists to end.
 			ZeroBy:  "issue 1782",
-			Decided: []string{"issue 1782"},
+			Decided: []string{"issue 1782", "issue 1822"},
 			Refusals: []Refusal{
 				listenEnd("credential_reset", StartOver, refuse(pkgServer, "endOfCredentialReset")),
 			},
@@ -494,6 +503,12 @@ func authorizeDecisions() []Decision {
 				enforce(pkgPool, "ServerPool.settleTier"),
 				enforce(pkgPool, "ServerPool.replaceTier"),
 				enforce(pkgServer, "watchEndForCause"),
+				alias(pkgServer, "stdioTierRetry", "TierProvisionalRetry"),
+				enforce(pkgServer, "stdioTierRedetectDelay"),
+				enforce(pkgServer, "refreshStdioTier"),
+				enforce(pkgServer, "settleStdioTier"),
+				enforce(pkgServer, "moveStdioTier"),
+				enforce(pkgServer, "serverShell.reregister"),
 			},
 		},
 		{
