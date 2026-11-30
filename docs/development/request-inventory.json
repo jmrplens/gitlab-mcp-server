@@ -14624,6 +14624,64 @@
       "kind": "graphql",
       "method": "POST",
       "path": "/graphql",
+      "operation": "mutation OrbitExcludedGroupCreate orbitExcludedGroupCreate",
+      "variables": [
+        "groupPath"
+      ]
+    },
+    {
+      "package": "internal/tools/orbit",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
+      "operation": "mutation OrbitExcludedGroupDestroy orbitExcludedGroupDestroy",
+      "variables": [
+        "groupPath"
+      ]
+    },
+    {
+      "package": "internal/tools/orbit",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
+      "operation": "mutation OrbitInstanceStartTrial orbitInstanceStartTrial"
+    },
+    {
+      "package": "internal/tools/orbit",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
+      "operation": "mutation OrbitStartTrial orbitStartTrial",
+      "variables": [
+        "groupPath"
+      ]
+    },
+    {
+      "package": "internal/tools/orbit",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
+      "operation": "mutation OrbitUpdate orbitUpdate",
+      "variables": [
+        "enabled",
+        "groupPath"
+      ]
+    },
+    {
+      "package": "internal/tools/orbit",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
+      "operation": "mutation OrbitUpdateSettings userPreferencesUpdate",
+      "variables": [
+        "orbitSettings"
+      ]
+    },
+    {
+      "package": "internal/tools/orbit",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
       "operation": "query OrbitGraphStatusByGroupID groups",
       "variables": [
         "ids"

@@ -711,3 +711,44 @@ func TestFormatSkillMarkdown_ListSkillAndFile(t *testing.T) {
 		t.Errorf("skillFileLanguage() = %q, want python,text", got)
 	}
 }
+
+// TestFormatMutationMarkdown_RendersEachCard verifies the six Orbit mutation
+// cards render their heading, the group or settings they returned, and the
+// next step that reads the result.
+func TestFormatMutationMarkdown_RendersEachCard(t *testing.T) {
+	group := &MutationGroup{FullPath: "jmrp-oss", Name: "jmrp-oss", WebURL: "https://gitlab.com/groups/jmrp-oss"}
+
+	update := FormatUpdateMarkdown(UpdateOutput{Group: group, Enabled: true})
+	if lacks := missingFrom(update, "## Orbit Update", "- **Enabled**: ✅", "[jmrp-oss](https://gitlab.com/groups/jmrp-oss)", "orbit.graph_status"); len(lacks) > 0 {
+		t.Errorf("update card lacks %q:\n%s", lacks, update)
+	}
+
+	trial := FormatStartTrialMarkdown(StartTrialOutput{Group: group})
+	if lacks := missingFrom(trial, "## Orbit Start Trial", "[jmrp-oss]"); len(lacks) > 0 {
+		t.Errorf("start trial card lacks %q:\n%s", lacks, trial)
+	}
+
+	instance := FormatInstanceStartTrialMarkdown(InstanceStartTrialOutput{Access: &GraphStatusAccess{State: "TRIAL_ACTIVE"}})
+	if lacks := missingFrom(instance, "## Orbit Instance Start Trial", "TRIAL_ACTIVE"); len(lacks) > 0 {
+		t.Errorf("instance start trial card lacks %q:\n%s", lacks, instance)
+	}
+
+	exclude := FormatExcludeGroupMarkdown(ExcludeGroupOutput{Group: group})
+	if lacks := missingFrom(exclude, "## Orbit Exclude Group", "[jmrp-oss]"); len(lacks) > 0 {
+		t.Errorf("exclude card lacks %q:\n%s", lacks, exclude)
+	}
+
+	unexclude := FormatUnexcludeGroupMarkdown(UnexcludeGroupOutput{Group: group})
+	if lacks := missingFrom(unexclude, "## Orbit Unexclude Group", "[jmrp-oss]"); len(lacks) > 0 {
+		t.Errorf("unexclude card lacks %q:\n%s", lacks, unexclude)
+	}
+
+	enabled := true
+	settings := FormatUpdateSettingsMarkdown(UpdateSettingsOutput{Settings: &AgentSettings{Enabled: &enabled}})
+	if lacks := missingFrom(settings, "## Orbit Settings", "- **Enabled**: ✅"); len(lacks) > 0 {
+		t.Errorf("settings card lacks %q:\n%s", lacks, settings)
+	}
+	if empty := FormatUpdateSettingsMarkdown(UpdateSettingsOutput{}); !strings.Contains(empty, "no Orbit settings") {
+		t.Errorf("empty settings card = %q, want the no-settings note", empty)
+	}
+}

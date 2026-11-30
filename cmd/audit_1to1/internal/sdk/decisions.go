@@ -212,7 +212,19 @@ var graphqlDecisions = map[string]decision{
 	// gitlab-org/gitlab!265633 removed GET /orbit/query/templates on
 	// 2026-10-27, a route client-go never had a method for either.
 	"orbit.QueryTemplates": {Decision: decisionKeep, Reason: "GitLab.com serves the Orbit query templates as Query.orbit.queryTemplates since gitlab-org/gitlab!265633 removed GET /orbit/query/templates (2026-10-27); client-go's Orbit service had no method for that route and has none for the field"},
+	// KEEP: the Orbit mutations GitLab serves through GraphQL alone. client-go's
+	// Orbit service has no method for any of them, and neither did the REST API.
+	"orbit.Update":             {Decision: decisionKeep, Reason: orbitMutationsGraphQLOnly},
+	"orbit.StartTrial":         {Decision: decisionKeep, Reason: orbitMutationsGraphQLOnly},
+	"orbit.InstanceStartTrial": {Decision: decisionKeep, Reason: orbitMutationsGraphQLOnly},
+	"orbit.ExcludeGroup":       {Decision: decisionKeep, Reason: orbitMutationsGraphQLOnly},
+	"orbit.UnexcludeGroup":     {Decision: decisionKeep, Reason: orbitMutationsGraphQLOnly},
+	"orbit.UpdateSettings":     {Decision: decisionKeep, Reason: orbitMutationsGraphQLOnly},
 }
+
+// orbitMutationsGraphQLOnly is the shared reason behind the Orbit mutations,
+// which GitLab serves through GraphQL alone.
+const orbitMutationsGraphQLOnly = "GitLab serves the Orbit switch, trial and excluded-group writes and the user Orbit settings through GraphQL (Mutation.orbitUpdate, orbitStartTrial, orbitInstanceStartTrial, orbitExcludedGroupCreate, orbitExcludedGroupDestroy and userPreferencesUpdate); client-go's Orbit service has no method for any of them, and GitLab's REST API never had one"
 
 // orbitRoutesRemoved is the shared reason behind the Orbit GraphQL operations.
 const orbitRoutesRemoved = "client-go's Orbit.GetStatus, GetSchema and GetGraphStatus send GET /orbit/status, /orbit/schema and /orbit/graph_status, which GitLab.com answers 404 since gitlab-org/gitlab!265633 and !264745 removed them (2026-10-27 and -28); GitLab answers the same through GraphQL (Query.orbit.serviceStatus, Query.orbit.schema, Group.orbit and Project.orbit), which the service has no method for"

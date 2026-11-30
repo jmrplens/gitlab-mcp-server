@@ -765,23 +765,29 @@ This table judges fine-grained tokens alone. The scope a classic personal access
 
 ## `orbit`
 
-| Action                  | Needs                                                                                                                                                                             | Served empty |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
-| `orbit.command_list`    | Orbit: Read at user                                                                                                                                                               |              |
-| `orbit.context`         | Orbit: Read at user                                                                                                                                                               |              |
-| `orbit.dsl`             | Orbit: Read at user                                                                                                                                                               |              |
-| `orbit.graph_status`    | one of: Group: Read at group; Orbit: Read at user **or** Project: Read at project; Orbit: Read at user **or** Group: Read at group; Orbit: Read at user; Project: Read at project |              |
-| `orbit.grep`            | Orbit: Read, Global Search: Use at user                                                                                                                                           |              |
-| `orbit.named_query`     | Orbit: Read at user                                                                                                                                                               |              |
-| `orbit.query`           | Orbit: Read at user                                                                                                                                                               |              |
-| `orbit.query_templates` | Orbit: Read at user                                                                                                                                                               |              |
-| `orbit.response_format` | Orbit: Read at user                                                                                                                                                               |              |
-| `orbit.schema`          | Orbit: Read at user                                                                                                                                                               |              |
-| `orbit.skill_file`      | Orbit: Read at user                                                                                                                                                               |              |
-| `orbit.skill_get`       | Orbit: Read at user                                                                                                                                                               |              |
-| `orbit.skill_list`      | Orbit: Read at user                                                                                                                                                               |              |
-| `orbit.status`          | Orbit: Read at user                                                                                                                                                               |              |
-| `orbit.tools`           | Orbit: Read at user                                                                                                                                                               |              |
+| Action                       | Needs                                                                                                                                                                             | Served empty |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| `orbit.command_list`         | Orbit: Read at user                                                                                                                                                               |              |
+| `orbit.context`              | Orbit: Read at user                                                                                                                                                               |              |
+| `orbit.dsl`                  | Orbit: Read at user                                                                                                                                                               |              |
+| `orbit.exclude_group`        | Orbit Setting: Update at instance; Group: Read at group                                                                                                                           |              |
+| `orbit.graph_status`         | one of: Group: Read at group; Orbit: Read at user **or** Project: Read at project; Orbit: Read at user **or** Group: Read at group; Orbit: Read at user; Project: Read at project |              |
+| `orbit.grep`                 | Orbit: Read, Global Search: Use at user                                                                                                                                           |              |
+| `orbit.instance_start_trial` | Orbit Trial: Start at instance                                                                                                                                                    |              |
+| `orbit.named_query`          | Orbit: Read at user                                                                                                                                                               |              |
+| `orbit.query`                | Orbit: Read at user                                                                                                                                                               |              |
+| `orbit.query_templates`      | Orbit: Read at user                                                                                                                                                               |              |
+| `orbit.response_format`      | Orbit: Read at user                                                                                                                                                               |              |
+| `orbit.schema`               | Orbit: Read at user                                                                                                                                                               |              |
+| `orbit.skill_file`           | Orbit: Read at user                                                                                                                                                               |              |
+| `orbit.skill_get`            | Orbit: Read at user                                                                                                                                                               |              |
+| `orbit.skill_list`           | Orbit: Read at user                                                                                                                                                               |              |
+| `orbit.start_trial`          | Orbit Trial: Start at group; Group: Read at group                                                                                                                                 |              |
+| `orbit.status`               | Orbit: Read at user                                                                                                                                                               |              |
+| `orbit.tools`                | Orbit: Read at user                                                                                                                                                               |              |
+| `orbit.unexclude_group`      | Orbit Setting: Update at instance; Group: Read at group                                                                                                                           |              |
+| `orbit.update`               | Orbit Setting: Update at group; Group: Read at group                                                                                                                              |              |
+| `orbit.update_settings`      | Preference: Update at user; Preference: Read at user                                                                                                                              |              |
 
 ## `package`
 
