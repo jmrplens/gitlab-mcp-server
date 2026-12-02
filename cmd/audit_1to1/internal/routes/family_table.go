@@ -48,8 +48,6 @@ const (
 	issueJobRoutes = 1620
 	// issueRunnerRoutes tracks the runner routes no action reaches.
 	issueRunnerRoutes = 1621
-	// issueWikiRoutes tracks the wiki routes no action reaches.
-	issueWikiRoutes = 1622
 	// issueReleaseRoutes tracks the release routes no action reaches.
 	issueReleaseRoutes = 1624
 	// issueEnvironmentRoutes tracks the environment routes no action reaches.
@@ -783,9 +781,6 @@ var routeFamilies = []routeFamily{
 		"requests a job for a runner with its authentication token, which runner actions already send, so runner_token_auth excludes none of its routes"),
 	tracked(issueRunnerRoutes, 1, on(http.MethodGet), "/runners/*/projects",
 		"lists the projects a project runner is assigned to"),
-	// The wiki domain (issueWikiRoutes).
-	tracked(issueWikiRoutes, 5, on(), "/projects/*/wiki_pages/*/notes/**",
-		"lists, reads, creates, updates and deletes the comments on a project wiki page; wiki.* manage the pages"),
 	// The release domain (issueReleaseRoutes).
 	tracked(issueReleaseRoutes, 1, on(http.MethodGet), "/projects/*/releases/*/downloads/**",
 		"downloads a release asset by its direct asset path: a download is an action to implement, bounded by toolutil.MaxDownloadBytes"),

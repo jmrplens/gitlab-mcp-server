@@ -4,9 +4,10 @@
 //go:build e2e
 
 // wikis_test.go covers a project's wiki through the server: a page's
-// create, read, listing, update and delete, and an attachment uploaded to
-// the wiki's own repository. Every surface writes a page of its own in one
-// shared project, since the delete at the end consumes it.
+// create, read, listing, update and delete, the comments on a page, and an
+// attachment uploaded to the wiki's own repository. Every surface writes a
+// page of its own in one shared project, since the delete at the end
+// consumes it.
 
 package common
 
@@ -75,6 +76,69 @@ func TestWiki_Lifecycle_CreateGetListUpdateDelete(t *testing.T) {
 		harness.DoVoid(s, actionWikiDelete, pageParams)
 		refused := harness.Refused(s, actionWikiGet, pageParams, harness.FailureNotFound)
 		e.T.Logf("the read of the deleted page was refused: %s", firstLine(refused))
+	})
+}
+
+// TestWikiNotes_Lifecycle_CreateListGetUpdateDelete writes a page on every
+// surface and comments on it through the page's metadata ID, which the create
+// answers: the comment is created, found in the listing and in the listing
+// filtered to comments, read back, edited, and deleted, after which the
+// listing no longer holds it.
+func TestWikiNotes_Lifecycle_CreateListGetUpdateDelete(t *testing.T) {
+	e := harness.New(t)
+
+	harness.SurfacesWith(e, func(e *harness.Env) fixture.Project {
+		return fixture.NewProject(e, fixture.WithNamePrefix("wikinotes"))
+	}, func(e *harness.Env, surface harness.Surface, project fixture.Project) {
+		s := e.On(surface)
+		params := map[string]any{"project_id": project.IDParam()}
+
+		page := harness.Do[wikis.Output](s, actionWikiCreate, withParams(params, map[string]any{
+			"title": e.Name("page"), "content": "The page the comments are on.",
+		}))
+		if page.WikiPageMetaID == 0 {
+			page = harness.Do[wikis.Output](s, actionWikiGet, withParams(params, map[string]any{"slug": page.Slug}))
+		}
+		if page.WikiPageMetaID == 0 {
+			e.T.Fatalf("wiki create and get answered %+v, want the page's wiki_page_meta_id", page)
+		}
+		pageParams := withParams(params, map[string]any{"wiki_page_meta_id": page.WikiPageMetaID})
+		body := "comment from the " + string(surface) + " surface"
+
+		created, said := harness.DoAnswer[wikis.NoteOutput](s, actionWikiNoteCreate, withParams(pageParams, map[string]any{"body": body}))
+		if created.ID == 0 || created.Body != body {
+			e.T.Fatalf("note_create answered %+v, want the note %q with an ID", created, body)
+		}
+		assertMentions(e, "the wiki page note card", said, "Wiki Page Note")
+		if surface == harness.SurfaceDynamic {
+			assertMentions(e, "the wiki page note card's next steps", said, "wiki.note_update", "wiki.note_delete")
+		}
+		noteParams := withParams(pageParams, map[string]any{"note_id": created.ID})
+
+		listed := harness.Do[wikis.NoteListOutput](s, actionWikiNoteList, pageParams)
+		if !containsID(noteIDs(listed.Notes), created.ID) {
+			e.T.Errorf("the page's notes do not hold %d: %v", created.ID, noteIDs(listed.Notes))
+		}
+		comments := harness.Do[wikis.NoteListOutput](s, actionWikiNoteList, withParams(pageParams, map[string]any{"activity_filter": "only_comments"}))
+		if !containsID(noteIDs(comments.Notes), created.ID) {
+			e.T.Errorf("the page's comments do not hold %d: %v", created.ID, noteIDs(comments.Notes))
+		}
+
+		got := harness.Do[wikis.NoteOutput](s, actionWikiNoteGet, noteParams)
+		if got.ID != created.ID || got.Body != body {
+			e.T.Errorf("note_get answered %+v, want note %d with body %q", got, created.ID, body)
+		}
+
+		updated := harness.Do[wikis.NoteOutput](s, actionWikiNoteUpdate, withParams(noteParams, map[string]any{"body": body + " (edited)"}))
+		if updated.ID != created.ID || updated.Body != body+" (edited)" {
+			e.T.Errorf("note_update answered %+v, want note %d with the edited body", updated, created.ID)
+		}
+
+		harness.DoVoid(s, actionWikiNoteDelete, noteParams)
+		remaining := harness.Do[wikis.NoteListOutput](s, actionWikiNoteList, pageParams)
+		if containsID(noteIDs(remaining.Notes), created.ID) {
+			e.T.Errorf("note %d is still listed after its delete", created.ID)
+		}
 	})
 }
 

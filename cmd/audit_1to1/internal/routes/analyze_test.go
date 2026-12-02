@@ -1101,12 +1101,15 @@ var protocolDownloads = map[string]string{
 // through a request of its own, retiring the DORA metrics issue, and the
 // dependency list exports of a project and a group, which
 // dependency.project_export_create and dependency.group_export_create send,
-// retiring the dependency domain's issue, and the five snippet routes, the
+// retiring the dependency domain's issue, the five snippet routes, the
 // notes of a project snippet discussion, a project snippet's file at a ref
 // and both user agent details, which client-go does not model and
 // snippet.discussion_note_list, discussion_note_get, project_file_content,
 // user_agent_detail and project_user_agent_detail send through NewRequest,
-// retiring the snippet domain's issue.
+// retiring the snippet domain's issue, and the five routes of the comments
+// on a project wiki page, which client-go does not model and wiki.note_list,
+// wiki.note_get, wiki.note_create, wiki.note_update and wiki.note_delete send
+// through NewRequest, retiring the wiki domain's issue.
 // No route is left a finding: a REST route whose operation an
 // action does over GraphQL is covered-by-graphql, a package manager's or
 // MLflow's protocol is client-protocol, and the rest is tracked by the issue

@@ -214,6 +214,15 @@ const (
 	actionWikiUploadAttachment harness.ActionID = "wiki.upload_attachment"
 )
 
+// The comments on a project wiki page.
+const (
+	actionWikiNoteList   harness.ActionID = "wiki.note_list"
+	actionWikiNoteGet    harness.ActionID = "wiki.note_get"
+	actionWikiNoteCreate harness.ActionID = "wiki.note_create"
+	actionWikiNoteUpdate harness.ActionID = "wiki.note_update"
+	actionWikiNoteDelete harness.ActionID = "wiki.note_delete"
+)
+
 // The search scopes.
 const (
 	actionSearchCode          harness.ActionID = "search.code"

@@ -354,6 +354,19 @@ var upstreamWaits = []Entry{
 	},
 	{
 		Category: CategoryUpstream,
+		Sites:    []string{"wikis.ListNotes", "wikis.GetNote", "wikis.CreateNote", "wikis.UpdateNote", "wikis.DeleteNote"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "GET /projects/:/wiki_pages/:/notes"},
+			NoMethodFor{Route: "GET /projects/:/wiki_pages/:/notes/:"},
+			NoMethodFor{Route: "POST /projects/:/wiki_pages/:/notes"},
+			NoMethodFor{Route: "PUT /projects/:/wiki_pages/:/notes/:"},
+			NoMethodFor{Route: "DELETE /projects/:/wiki_pages/:/notes/:"},
+			LacksKey{Type: "ListOptions", Key: "activity_filter"},
+		},
+		Reason: "client-go's NotesService has no method for the notes of a project wiki page, GET, POST, PUT and DELETE /projects/:id/wiki_pages/:noteable_id/notes(/:note_id), so wiki.note_list, wiki.note_get, wiki.note_create, wiki.note_update and wiki.note_delete send their request through NewRequest and decode it into client-go's Note",
+	},
+	{
+		Category: CategoryUpstream,
 		Sites:    []string{"dependencies.postNamespaceExport"},
 		Predicates: []Predicate{
 			NoMethodFor{Route: "POST /projects/:/dependency_list_exports"},

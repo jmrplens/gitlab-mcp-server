@@ -5,6 +5,7 @@ package wikis
 
 import (
 	"fmt"
+	"maps"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
@@ -16,6 +17,12 @@ const (
 	actionWikiList   = "wiki.list"
 	actionWikiGet    = "wiki.get"
 	actionWikiUpdate = "wiki.update"
+
+	actionWikiNoteList   = "wiki.note_list"
+	actionWikiNoteGet    = "wiki.note_get"
+	actionWikiNoteCreate = "wiki.note_create"
+	actionWikiNoteUpdate = "wiki.note_update"
+	actionWikiNoteDelete = "wiki.note_delete"
 )
 
 // ActionSpecs returns canonical specs for project wiki actions.
@@ -34,6 +41,16 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		wikiDeleteSpec("delete", toolutil.DestructiveVoidAction(client, Delete), "gitlab_wiki_delete"),
 		// gitlab_wiki_upload_attachment — upload a file attachment to the project wiki.
 		wikiCreateSpec("upload_attachment", toolutil.RouteAction(client, UploadAttachment), "gitlab_wiki_upload_attachment"),
+		// gitlab_wiki_note_list — list the comments on a wiki page.
+		wikiReadSpec("note_list", toolutil.RouteAction(client, ListNotes), "gitlab_wiki_note_list"),
+		// gitlab_wiki_note_get — fetch one comment on a wiki page.
+		wikiReadSpec("note_get", toolutil.RouteAction(client, GetNote), "gitlab_wiki_note_get"),
+		// gitlab_wiki_note_create — comment on a wiki page.
+		wikiCreateSpec("note_create", toolutil.RouteAction(client, CreateNote), "gitlab_wiki_note_create"),
+		// gitlab_wiki_note_update — replace the body of a comment on a wiki page.
+		wikiUpdateSpec("note_update", toolutil.RouteAction(client, UpdateNote), "gitlab_wiki_note_update"),
+		// gitlab_wiki_note_delete — delete a comment on a wiki page (destructive).
+		wikiDeleteSpec("note_delete", toolutil.DestructiveVoidAction(client, DeleteNote), "gitlab_wiki_note_delete"),
 	}
 }
 
@@ -108,15 +125,76 @@ func decorateWikiMeta(options *toolutil.ActionSpecOptions, individualTool string
 	// No other source sets the overrides, and appending none to nil is nil,
 	// so the copy needs no guard: an entry without overrides leaves none.
 	options.InputSchemaOverrides = append([]toolutil.InputSchemaOverride(nil), meta.overrides...)
+	if meta.guidance != nil {
+		options.ParameterGuidance = meta.guidance()
+	}
 }
 
 // wikiActionMetaEntry is the discovery metadata for one wiki action.
+// guidance builds the parameter guidance of an action whose input names an
+// object by an ID a model has to read off another action first.
 type wikiActionMetaEntry struct {
 	usage       string
 	aliases     []string
 	related     []string
 	description string
 	overrides   []toolutil.InputSchemaOverride
+	guidance    func() map[string]toolutil.ParameterGuidance
+}
+
+// wikiPageMetaIDGuidance is the guidance for wiki_page_meta_id, the
+// identifier every route of a page's comments carries in its path.
+func wikiPageMetaIDGuidance() toolutil.ParameterGuidance {
+	return toolutil.ParameterGuidance{
+		SemanticRole:     "wiki_page_meta_id",
+		ValueSource:      "Numeric wiki_page_meta_id of the page, from a prior wiki.get, wiki.list or wiki.create result.",
+		ExampleBinding:   "params.wiki_page_meta_id:12",
+		CommonConfusions: []string{"wiki_page_meta_id is the page's metadata record ID, not its slug or title. GitLab answers a slug here with 404."},
+	}
+}
+
+// wikiNoteIDGuidance is the guidance for note_id on the routes of one
+// comment.
+func wikiNoteIDGuidance() toolutil.ParameterGuidance {
+	return toolutil.ParameterGuidance{
+		SemanticRole:     "note_id",
+		ValueSource:      "Numeric note ID from a prior wiki.note_list or wiki.note_create result.",
+		ExampleBinding:   "params.note_id:100",
+		CommonConfusions: []string{"note_id is the comment ID, not the wiki_page_meta_id. Obtain it from wiki.note_list."},
+	}
+}
+
+// wikiNoteGuidance builds the guidance of a page comment action: the page's
+// metadata ID always, the note ID when the action names one comment, and
+// any further entries the action adds.
+func wikiNoteGuidance(withNoteID bool, extra map[string]toolutil.ParameterGuidance) func() map[string]toolutil.ParameterGuidance {
+	return func() map[string]toolutil.ParameterGuidance {
+		guidance := map[string]toolutil.ParameterGuidance{"wiki_page_meta_id": wikiPageMetaIDGuidance()}
+		if withNoteID {
+			guidance["note_id"] = wikiNoteIDGuidance()
+		}
+		maps.Copy(guidance, extra)
+		return guidance
+	}
+}
+
+// wikiNoteBodyGuidance is the guidance for the body of a comment.
+func wikiNoteBodyGuidance(confusion string) toolutil.ParameterGuidance {
+	return toolutil.ParameterGuidance{
+		ValueSource:      "The comment text. Markdown is supported.",
+		ExampleBinding:   `params.body:"Looks good, thanks!"`,
+		CommonConfusions: []string{confusion},
+	}
+}
+
+// wikiNoteListOverrides constrains the list's three enumerated params to the
+// values GitLab accepts.
+func wikiNoteListOverrides() []toolutil.InputSchemaOverride {
+	return []toolutil.InputSchemaOverride{
+		toolutil.SchemaEnumOverride("activity_filter", noteActivityFilters...),
+		toolutil.SchemaEnumOverride("order_by", "created_at", "updated_at"),
+		toolutil.SchemaEnumOverride("sort", "asc", "desc"),
+	}
 }
 
 // wikiFormatValues is every page format the Wikis API accepts, taken from the
@@ -175,5 +253,55 @@ var wikiActionMeta = map[string]wikiActionMetaEntry{
 		aliases:     []string{"upload wiki attachment", "attach file to wiki", "add wiki attachment"},
 		related:     []string{actionWikiGet, actionWikiList, actionWikiUpdate},
 		description: "Upload an attachment to the project wiki repository. Returns: the attachment file name, file path, branch, URL, and ready-to-paste Markdown link. See also: gitlab_wiki_get, gitlab_wiki_update.",
+	},
+	"gitlab_wiki_note_list": {
+		usage:       "List the comments (notes) on a project wiki page, system notes included. Pass the page's wiki_page_meta_id, which wiki.get answers, never its slug. Filter with activity_filter, order with order_by and sort, and page with page and per_page.",
+		aliases:     []string{"list wiki page comments", "show wiki page notes", "read wiki page discussion"},
+		related:     []string{actionWikiNoteGet, actionWikiNoteCreate, actionWikiGet},
+		description: "List the notes (comments) on a project wiki page. Returns: notes with author, body, system flag, and pagination metadata. See also: gitlab_wiki_note_get, gitlab_wiki_note_create, gitlab_wiki_get.",
+		overrides:   wikiNoteListOverrides(),
+		guidance: wikiNoteGuidance(false, map[string]toolutil.ParameterGuidance{
+			"activity_filter": {
+				ValueSource:      "Which notes to list: all_notes, only_comments (what people wrote) or only_activity (system notes).",
+				ExampleBinding:   `params.activity_filter:"only_comments"`,
+				CommonConfusions: []string{"Leave it out to list every note."},
+			},
+		}),
+	},
+	"gitlab_wiki_note_get": {
+		usage:       "Get one comment on a project wiki page by params.note_id, with the page's wiki_page_meta_id. Use when the task references a specific comment on a wiki page.",
+		aliases:     []string{"get wiki page comment", "show wiki page note", "fetch wiki page note"},
+		related:     []string{actionWikiNoteList, actionWikiNoteUpdate, actionWikiNoteDelete},
+		description: "Get a single note on a project wiki page by its ID. Returns: the note with author, body, and timestamps. See also: gitlab_wiki_note_list, gitlab_wiki_note_update, gitlab_wiki_note_delete.",
+		guidance:    wikiNoteGuidance(true, nil),
+	},
+	"gitlab_wiki_note_create": {
+		usage:       "Add a comment (note) to a project wiki page. Pass the page's wiki_page_meta_id, which wiki.get and wiki.create answer, never its slug. Set internal to show the comment only to project members with at least the Reporter role.",
+		aliases:     []string{"comment on wiki page", "add wiki page comment", "post wiki page note"},
+		related:     []string{actionWikiGet, actionWikiNoteList, actionWikiNoteGet},
+		description: "Add a comment (note) to a project wiki page. Returns: the created note with id, author, body, and timestamps. See also: gitlab_wiki_note_list, gitlab_wiki_note_get, gitlab_wiki_get.",
+		guidance: wikiNoteGuidance(false, map[string]toolutil.ParameterGuidance{
+			"body": wikiNoteBodyGuidance("body is the comment, not the page content. Changing the page itself is wiki.update."),
+			"created_at": {
+				ValueSource:      "Optional RFC 3339 timestamp to backdate the note. Requires admin or owner permissions.",
+				CommonConfusions: []string{"created_at is ignored unless you have administrator or project/group owner permissions."},
+			},
+		}),
+	},
+	"gitlab_wiki_note_update": {
+		usage:       "Replace the body of a comment on a project wiki page. Only the note's author or a Maintainer or Owner can edit it, and system notes cannot be edited.",
+		aliases:     []string{"edit wiki page comment", "update wiki page note", "amend wiki page comment"},
+		related:     []string{actionWikiNoteGet, actionWikiNoteList, actionWikiNoteDelete},
+		description: "Update a wiki page note's body. Returns: the updated note with its new body and updated_at timestamp. See also: gitlab_wiki_note_get, gitlab_wiki_note_list, gitlab_wiki_note_delete.",
+		guidance: wikiNoteGuidance(true, map[string]toolutil.ParameterGuidance{
+			"body": wikiNoteBodyGuidance("This replaces the whole note body. It does not append to it."),
+		}),
+	},
+	"gitlab_wiki_note_delete": {
+		usage:       "Permanently delete a comment on a project wiki page. Destructive and irreversible. Only the note's author or a Maintainer or Owner can delete it, and system notes cannot be deleted. Requires explicit confirmation.",
+		aliases:     []string{"delete wiki page comment", "remove wiki page note", "delete wiki page note"},
+		related:     []string{actionWikiNoteGet, actionWikiNoteList, actionWikiGet},
+		description: "Delete a wiki page note permanently. Returns: a success confirmation. See also: gitlab_wiki_note_get, gitlab_wiki_note_list.",
+		guidance:    wikiNoteGuidance(true, nil),
 	},
 }

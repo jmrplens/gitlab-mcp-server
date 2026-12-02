@@ -1103,8 +1103,8 @@ func TestActionSpecs_Metadata(t *testing.T) {
 	specs := ActionSpecs(client)
 	byTool := wikiSpecsByTool(t, specs)
 
-	if len(specs) != 6 {
-		t.Fatalf("len(ActionSpecs) = %d, want 6", len(specs))
+	if len(specs) != 11 {
+		t.Fatalf("len(ActionSpecs) = %d, want 11", len(specs))
 	}
 	if len(byTool) != len(specs) {
 		t.Fatalf("unique individual tools = %d, want %d", len(byTool), len(specs))
@@ -1120,6 +1120,12 @@ func TestActionSpecs_Metadata(t *testing.T) {
 func TestActionSpecs_CallAllRoutes(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
+		case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/wiki_pages/7/notes"):
+			testutil.RespondJSON(w, http.StatusOK, `[{"id":1,"body":"n"}]`)
+		case r.Method == http.MethodDelete && strings.Contains(r.URL.Path, "/wiki_pages/"):
+			w.WriteHeader(http.StatusNoContent)
+		case strings.Contains(r.URL.Path, "/wiki_pages/"):
+			testutil.RespondJSON(w, http.StatusOK, `{"id":1,"body":"n"}`)
 		case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/wikis"):
 			testutil.RespondJSON(w, http.StatusOK, `[{"title":"Home","slug":"home","format":"markdown"}]`)
 		case r.Method == http.MethodGet && strings.Contains(r.URL.Path, "/wikis/"):
@@ -1148,6 +1154,11 @@ func TestActionSpecs_CallAllRoutes(t *testing.T) {
 		{"gitlab_wiki_update", map[string]any{"project_id": "42", "slug": "home", "title": "Up"}},
 		{"gitlab_wiki_delete", map[string]any{"project_id": "42", "slug": "home"}},
 		{"gitlab_wiki_upload_attachment", map[string]any{"project_id": "42", "filename": "f.png", "content_base64": "aGVsbG8="}},
+		{"gitlab_wiki_note_list", map[string]any{"project_id": "42", "wiki_page_meta_id": 7}},
+		{"gitlab_wiki_note_get", map[string]any{"project_id": "42", "wiki_page_meta_id": 7, "note_id": 1}},
+		{"gitlab_wiki_note_create", map[string]any{"project_id": "42", "wiki_page_meta_id": 7, "body": "n"}},
+		{"gitlab_wiki_note_update", map[string]any{"project_id": "42", "wiki_page_meta_id": 7, "note_id": 1, "body": "n"}},
+		{"gitlab_wiki_note_delete", map[string]any{"project_id": "42", "wiki_page_meta_id": 7, "note_id": 1}},
 	}
 
 	for _, tc := range tools {

@@ -128,9 +128,45 @@ func FormatAttachmentMarkdown(o AttachmentOutput) *mcp.CallToolResult {
 	return toolutil.ToolResultWithMarkdown(FormatAttachmentMarkdownString(o))
 }
 
+// FormatNoteMarkdown renders one comment on a wiki page as a card. Its next
+// steps name the canonical action IDs every surface resolves.
+func FormatNoteMarkdown(n NoteOutput) string {
+	return toolutil.FormatNoteMarkdown(toNoteMarkdown(n), toolutil.NoteMarkdownOptions{
+		Title:           "Wiki Page Note",
+		IncludeInternal: true,
+		Hints: []string{
+			toolutil.HintAction(actionWikiNoteUpdate, "edit this note, given its note_id"),
+			toolutil.HintAction(actionWikiNoteDelete, "remove this note, given its note_id"),
+		},
+	})
+}
+
+// FormatNoteListMarkdown renders a page of the comments on a wiki page as a
+// Markdown table.
+func FormatNoteListMarkdown(out NoteListOutput) string {
+	return toolutil.FormatNoteListMarkdown(toolutil.NoteMarkdowns(out.Notes, toNoteMarkdown), out.Pagination, toolutil.NoteListMarkdownOptions{
+		Title:           "Wiki Page Notes",
+		EmptyMessage:    "No wiki page notes found.\n",
+		IncludeInternal: true,
+		Hints: toolutil.ListHints(
+			toolutil.HintAction(actionWikiNoteGet, "read a specific note, given its note_id"),
+			toolutil.HintAction(actionWikiNoteCreate, "add a new note to this wiki page"),
+		),
+	})
+}
+
+// toNoteMarkdown is the part of a wiki page note the shared note renderers
+// read.
+func toNoteMarkdown(n NoteOutput) toolutil.NoteMarkdown {
+	flags := toolutil.NoteMarkdownFlags{System: n.System, Internal: n.Internal}
+	return toolutil.NewNoteMarkdown(n.ID, n.Body, toolutil.NoteOutput(n).AuthorUsername(), n.CreatedAt, flags, "")
+}
+
 func init() {
 	toolutil.RegisterMarkdownResult(formatWikiNotFound)
 	toolutil.RegisterMarkdown(FormatOutputMarkdownString)
 	toolutil.RegisterMarkdown(FormatListMarkdownString)
 	toolutil.RegisterMarkdown(FormatAttachmentMarkdownString)
+	toolutil.RegisterMarkdown(FormatNoteMarkdown)
+	toolutil.RegisterMarkdown(FormatNoteListMarkdown)
 }

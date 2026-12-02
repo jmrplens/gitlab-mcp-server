@@ -226,6 +226,11 @@ func TestActionSpecs_RichMetadata(t *testing.T) {
 		"gitlab_wiki_update",
 		"gitlab_wiki_delete",
 		"gitlab_wiki_upload_attachment",
+		"gitlab_wiki_note_list",
+		"gitlab_wiki_note_get",
+		"gitlab_wiki_note_create",
+		"gitlab_wiki_note_update",
+		"gitlab_wiki_note_delete",
 	}
 	for _, name := range wantTools {
 		t.Run(name, func(t *testing.T) {
