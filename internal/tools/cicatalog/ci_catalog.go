@@ -752,7 +752,8 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (GetO
 		if lookup == "" {
 			lookup = input.FullPath
 		}
-		return GetOutput{}, fmt.Errorf("get_catalog_resource: catalog resource %q not found. Suggestion: a project marked as a catalog resource stays in draft and is not queryable until it publishes its first release. Create a release and retry, or use ci_catalog.list to see published resources", lookup)
+		return GetOutput{}, fmt.Errorf("get_catalog_resource: catalog resource %q not found. Suggestion: a project marked as a catalog resource stays in draft and is not queryable until it publishes its first release. Create a release with %s, which publishes it on a catalog resource, or publish a release made before the project became one with %s, and retry, or use %s to see published resources",
+			lookup, actionReleaseCreate, actionCatalogPublish, actionCatalogList)
 	}
 
 	return GetOutput{Resource: nodeToResourceDetail(*resp.Data.CiCatalogResource)}, nil

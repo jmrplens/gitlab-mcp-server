@@ -16,6 +16,9 @@ func PublishedActionIDs() []string {
 	return []string{
 		actionCatalogList,
 		actionCatalogGet,
+		actionCatalogPublish,
 		actionTemplateLint,
+		actionReleaseCreate,
+		actionReleaseGet,
 	}
 }

@@ -1141,6 +1141,16 @@ func TestGet_NotFound(t *testing.T) {
 	if !strings.Contains(err.Error(), "first release") {
 		t.Errorf("error = %q, want draft-release guidance", err.Error())
 	}
+	// The two ways out of the draft are named by the actions that take them:
+	// a new release, and the publish of a release made before the project
+	// became a catalog resource.
+	for _, action := range []string{actionReleaseCreate, actionCatalogPublish} {
+		t.Run(action, func(t *testing.T) {
+			if !strings.Contains(err.Error(), action) {
+				t.Errorf("error = %q, want it to name %s", err.Error(), action)
+			}
+		})
+	}
 }
 
 // TestGet_NotFound_NamesWhateverTheCallerLookedItUpBy verifies that the
@@ -1732,6 +1742,12 @@ func TestMarkdownHints_Outputs(t *testing.T) {
 			t.Fatal("expected non-nil result from MarkdownForResult(GetOutput{})")
 		}
 	})
+	t.Run("PublishOutput", func(t *testing.T) {
+		md := toolutil.MarkdownForResult(PublishOutput{})
+		if md == nil {
+			t.Fatal("expected non-nil result from MarkdownForResult(PublishOutput{})")
+		}
+	})
 }
 
 // TestActionSpecs_Metadata verifies that each CI/CD Catalog individual tool
@@ -1749,7 +1765,7 @@ func TestActionSpecs_Metadata(t *testing.T) {
 		specByTool[spec.IndividualTool.Name] = spec
 	}
 
-	for _, name := range []string{"gitlab_list_catalog_resources", "gitlab_get_catalog_resource"} {
+	for _, name := range []string{"gitlab_list_catalog_resources", "gitlab_get_catalog_resource", "gitlab_ci_catalog_publish"} {
 		t.Run(name, func(t *testing.T) {
 			spec, ok := specByTool[name]
 			if !ok {
@@ -1911,6 +1927,7 @@ func TestActionSpecs_RelatedActionsAreTheCanonicalCatalogIDs(t *testing.T) {
 	}{
 		{"gitlab_list_catalog_resources", []string{actionCatalogGet, actionTemplateLint, "pipeline.create"}},
 		{"gitlab_get_catalog_resource", []string{actionCatalogList, actionTemplateLint, "project.get"}},
+		{"gitlab_ci_catalog_publish", []string{actionCatalogGet, actionReleaseCreate, actionReleaseGet}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -1963,6 +1980,15 @@ func TestActionSpecs_ListCarriesTheCatalogEnums(t *testing.T) {
 	t.Run("get publishes none", func(t *testing.T) {
 		if got := specByTool["gitlab_get_catalog_resource"].InputSchemaOverrides; len(got) != 0 {
 			t.Errorf("InputSchemaOverrides = %+v, want none", got)
+		}
+	})
+
+	t.Run("publish publishes the component types", func(t *testing.T) {
+		want := []toolutil.InputSchemaOverride{
+			toolutil.SchemaEnumOverride("metadata.components.component_type", "template"),
+		}
+		if got := specByTool["gitlab_ci_catalog_publish"].InputSchemaOverrides; !reflect.DeepEqual(got, want) {
+			t.Errorf("InputSchemaOverrides = %+v, want %+v", got, want)
 		}
 	})
 }

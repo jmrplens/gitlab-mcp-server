@@ -407,6 +407,12 @@ var upstreamWaits = []Entry{
 		Reason: "client-go has no method for GET and POST /admin_member_roles nor for DELETE /admin_member_roles/:member_role_id, the instance's admin roles, so member_role.list_admin, member_role.create_admin and member_role.delete_admin send their request through NewRequest and decode the answer into client-go's MemberRole",
 	},
 	{
+		Category:   CategoryUpstream,
+		Sites:      []string{"cicatalog.Publish"},
+		Predicates: []Predicate{NoMethodFor{Route: "POST /projects/:/catalog/publish"}},
+		Reason:     "client-go has no method for POST /projects/:id/catalog/publish, which GitLab mounts for the CLI tools that publish a component project's release and leaves out of doc/api, so ci_catalog.publish sends it through NewRequest",
+	},
+	{
 		Category: CategoryUpstream,
 		Sites:    []string{"dependencies.postNamespaceExport"},
 		Predicates: []Predicate{

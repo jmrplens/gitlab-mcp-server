@@ -15,22 +15,45 @@ import (
 // and the "cicatalog." the metadata spelled after the owner package resolved
 // to nothing on every surface.
 const (
-	actionCatalogList  = "ci_catalog.list"
-	actionCatalogGet   = "ci_catalog.get"
-	actionTemplateLint = "template.lint"
+	actionCatalogList    = "ci_catalog.list"
+	actionCatalogGet     = "ci_catalog.get"
+	actionCatalogPublish = "ci_catalog.publish"
+	actionTemplateLint   = "template.lint"
+	actionReleaseCreate  = "release.create"
+	actionReleaseGet     = "release.get"
 )
 
 // ActionSpecs returns canonical specs for CI/CD Catalog actions exposed as
-// MCP tools. Both routes are GraphQL-backed (CI/CD Catalog resources) and
-// projected into the dynamic, meta, and individual surfaces by the action
-// catalog (ADR-0004).
+// MCP tools. The two reads are GraphQL-backed (CI/CD Catalog resources) and
+// the publish is a REST write; all three are projected into the dynamic,
+// meta, and individual surfaces by the action catalog (ADR-0004).
 func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 	return []toolutil.ActionSpec{
 		// gitlab_list_catalog_resources — browse published CI/CD component projects in the catalog.
 		catalogSpec("list", toolutil.RouteAction(client, List), "gitlab_list_catalog_resources"),
 		// gitlab_get_catalog_resource — fetch one catalog resource with its components, inputs, and versions.
 		catalogSpec("get", toolutil.RouteAction(client, Get), "gitlab_get_catalog_resource"),
+		// gitlab_ci_catalog_publish: publish an existing release as a catalog version.
+		catalogPublishSpec("publish", toolutil.RouteAction(client, Publish), "gitlab_ci_catalog_publish"),
 	}
+}
+
+// catalogPublishSpec builds the [toolutil.ActionSpec] of the publish, a write
+// that is not idempotent: GitLab publishes a release once and refuses the
+// second call, so a retry of a call whose answer was lost reads as a failure
+// rather than as the same outcome. The route is REST, so it carries no
+// graphql tag, and the discovery metadata comes from [catalogActionMeta] as
+// the reads' does.
+func catalogPublishSpec(name string, route toolutil.ActionRoute, individualTool string) toolutil.ActionSpec {
+	options := toolutil.ActionSpecOptions{
+		Aliases: []string{individualTool}, Usage: "Use to execute cicatalog domain action.", Tags: []string{"ci_catalog", "component", "release"},
+		RelatedActions: []string{actionCatalogGet, actionReleaseCreate},
+		OpenWorld:      true,
+		OwnerPackage:   "cicatalog",
+		IndividualTool: toolutil.IndividualToolSpec{Name: individualTool, Title: toolutil.TitleFromName(individualTool)},
+	}
+	decorateCatalogMeta(&options, individualTool)
+	return toolutil.NewCreateActionSpec(name, route, options)
 }
 
 // catalogSpec builds a read-only [toolutil.ActionSpec] for a CI/CD Catalog
@@ -134,5 +157,17 @@ var catalogActionMeta = map[string]catalogActionMetaEntry{
 		aliases:     []string{"get catalog resource", "show cicd component details", "inspect catalog component inputs", "fetch component project versions"},
 		related:     []string{actionCatalogList, actionTemplateLint, "project.get"},
 		description: "Get a single CI/CD Catalog resource by GID or full path. Returns: the resource with description, the latest version's README as Markdown and as HTML, latest-version components with their 30-day usage and their typed inputs (default, options, regex and conditional rules), the last ten versions with author and commit, star count, starrers path, and web path. See also: gitlab_list_catalog_resources, gitlab_ci_lint, gitlab_project_get.",
+	},
+	"gitlab_ci_catalog_publish": {
+		usage: "Publish an existing release of a component project as a version of the CI/CD Catalog, by the release's tag (a semantic version such as 1.0.0). " +
+			"The project must already be a catalog resource with a description, a README.md and at least one component under templates/ at the release's commit, the caller must be the release's author with the Developer role, and a release is published once. " +
+			"A release created on a project that is already a catalog resource is published on creation, so this is for a release made before the project became one, or one an instance with the ci_release_cli_catalog_publish_option flag left unpublished. " +
+			"Omit metadata to have GitLab read the components from the repository, or pass metadata.components to publish the names, specs and types given instead.",
+		aliases:     []string{"publish catalog version", "publish component release to catalog", "release ci/cd component to catalog", "publish cicd catalog resource version"},
+		related:     []string{actionCatalogGet, actionReleaseCreate, actionReleaseGet},
+		description: "Publish an existing release of a component project as a version of the CI/CD Catalog. Returns: the catalog page URL of the published resource. See also: gitlab_get_catalog_resource, gitlab_release_create, gitlab_release_get.",
+		overrides: []toolutil.InputSchemaOverride{
+			toolutil.SchemaEnumOverride("metadata.components.component_type", componentTypes...),
+		},
 	},
 }

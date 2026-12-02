@@ -48,8 +48,6 @@ const (
 	issueJobRoutes = 1620
 	// issueRunnerRoutes tracks the runner routes no action reaches.
 	issueRunnerRoutes = 1621
-	// issueCICatalogRoutes tracks the CI/CD catalog routes no action reaches.
-	issueCICatalogRoutes = 1631
 	// issueEnterpriseUserRoutes tracks the enterprise user routes no action reaches.
 	issueEnterpriseUserRoutes = 1633
 	// issueModelRegistryRoutes tracks the model registry routes no action reaches.
@@ -771,9 +769,6 @@ var routeFamilies = []routeFamily{
 		"requests a job for a runner with its authentication token, which runner actions already send, so runner_token_auth excludes none of its routes"),
 	tracked(issueRunnerRoutes, 1, on(http.MethodGet), "/runners/*/projects",
 		"lists the projects a project runner is assigned to"),
-	// The CI/CD catalog domain (issueCICatalogRoutes).
-	tracked(issueCICatalogRoutes, 1, on(http.MethodPost), "/projects/*/catalog/publish",
-		"publishes a component project's release as a version of the CI/CD catalog, which ci_catalog.list and ci_catalog.get read"),
 	// The enterprise user domain (issueEnterpriseUserRoutes).
 	tracked(issueEnterpriseUserRoutes, 1, on(http.MethodPatch), "/groups/*/enterprise_users/*",
 		"updates an enterprise user's attributes; enterprise_user.* read and delete one and disable its two-factor authentication"),

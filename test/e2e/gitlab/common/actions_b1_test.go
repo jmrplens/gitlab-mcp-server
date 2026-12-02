@@ -244,10 +244,11 @@ const (
 	actionBranchRuleList harness.ActionID = "branch.rule_list"
 )
 
-// The CI/CD catalog reads.
+// The CI/CD catalog reads and the publish of a release as a catalog version.
 const (
-	actionCICatalogList harness.ActionID = "ci_catalog.list"
-	actionCICatalogGet  harness.ActionID = "ci_catalog.get"
+	actionCICatalogList    harness.ActionID = "ci_catalog.list"
+	actionCICatalogGet     harness.ActionID = "ci_catalog.get"
+	actionCICatalogPublish harness.ActionID = "ci_catalog.publish"
 )
 
 // The deployment reads and the API deployment create.

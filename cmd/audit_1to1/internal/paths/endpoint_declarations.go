@@ -194,6 +194,17 @@ var declaredUndocumentedEndpoints = []endpointDeclaration{
 			"member_role.list_admin, member_role.create_admin and member_role.delete_admin send them.",
 	},
 	{
+		Shape:    "/projects/*/catalog/publish",
+		Methods:  []string{"POST"},
+		Category: categoryDocumentedElsewhere,
+		Reason: "no page under doc/api spells the catalog publish route, on purpose: lib/api/ci/catalog.rb notes it is meant for the " +
+			"CLI tools that publish a component project's release with a job token and is not to be documented in the API docs. " +
+			"GitLab mounts it for any token with publish_catalog_version, the live record holds it, and " +
+			"doc/auth/tokens/fine_grained_access_tokens_rest.md and doc/ci/jobs/fine_grained_permissions.md list it as " +
+			"POST /projects/:id/catalog/publish. ci_catalog.publish sends it because it is the only way to publish a release " +
+			"made before its project became a catalog resource.",
+	},
+	{
 		Shape:    "/usage_data/track_events",
 		Category: categoryDocumentedInProse,
 		Reason: "usage_data.md documents it in a sentence and a curl example and never as an endpoint line, " +
