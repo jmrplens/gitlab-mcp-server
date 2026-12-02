@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
-    "postbuild": "node scripts/normalize-html.mjs && node scripts/add-sitemap-lastmod.mjs && node scripts/check-version-token.mjs --dist",
+    "postbuild": "node scripts/normalize-html.mjs && node scripts/write-meta-csp.mjs && node scripts/add-sitemap-lastmod.mjs && node scripts/check-version-token.mjs --dist",
     "preview": "astro preview",
     "check": "astro check",
     "contrast:check": "node scripts/check-contrast.mjs",
