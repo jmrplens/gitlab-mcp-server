@@ -174,6 +174,16 @@ var declaredUndocumentedEndpoints = []endpointDeclaration{
 			"because it is the only deployment frequency read that filters by an environment's name.",
 	},
 	{
+		Shape:    "/geo/node_proxy/*/graphql",
+		Methods:  []string{"POST"},
+		Category: categoryDocumentedElsewhere,
+		Reason: "no page under doc/api spells the Geo GraphQL proxy: geo_sites.md and geo_nodes.md document the site routes " +
+			"only. GitLab mounts it for its own Geo admin pages (ee/lib/ee/api/geo.rb, resource node_proxy, which " +
+			"ee/app/assets/javascripts/geo_shared/graphql/geo_client.js queries a secondary through), the live record holds " +
+			"it, and doc/auth/tokens/fine_grained_access_tokens_rest.md lists it as a read beside the Geo node routes under " +
+			"read_geo_node. geo.proxy_graphql sends it because it is the one way to read what only a secondary holds.",
+	},
+	{
 		Shape:    "/usage_data/track_events",
 		Category: categoryDocumentedInProse,
 		Reason: "usage_data.md documents it in a sentence and a curl example and never as an endpoint line, " +

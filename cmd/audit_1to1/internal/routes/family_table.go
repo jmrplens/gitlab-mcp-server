@@ -48,8 +48,6 @@ const (
 	issueJobRoutes = 1620
 	// issueRunnerRoutes tracks the runner routes no action reaches.
 	issueRunnerRoutes = 1621
-	// issueGeoRoutes tracks the Geo routes no action reaches.
-	issueGeoRoutes = 1628
 	// issueMemberRoleRoutes tracks the member role routes no action reaches.
 	issueMemberRoleRoutes = 1629
 	// issueCICatalogRoutes tracks the CI/CD catalog routes no action reaches.
@@ -775,9 +773,6 @@ var routeFamilies = []routeFamily{
 		"requests a job for a runner with its authentication token, which runner actions already send, so runner_token_auth excludes none of its routes"),
 	tracked(issueRunnerRoutes, 1, on(http.MethodGet), "/runners/*/projects",
 		"lists the projects a project runner is assigned to"),
-	// The Geo domain (issueGeoRoutes).
-	tracked(issueGeoRoutes, 1, on(http.MethodPost), "/geo/node_proxy/*/graphql",
-		"queries the GraphQL endpoint of another Geo site through this one"),
 	// The member role domain (issueMemberRoleRoutes).
 	tracked(issueMemberRoleRoutes, 3, on(), "/admin_member_roles/**",
 		"an administrator lists, creates and deletes the instance's admin roles; member_role.* manage the member roles"),

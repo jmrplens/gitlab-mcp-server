@@ -4,6 +4,7 @@
 package geo
 
 import (
+	"encoding/json"
 	"fmt"
 	"strconv"
 	"strings"
@@ -156,6 +157,71 @@ func FormatListStatusMarkdown(o ListStatusOutput) string {
 	return b.String()
 }
 
+// FormatProxyGraphQLMarkdown renders what a Geo site's GraphQL endpoint
+// answered: the errors it reported as a table and the data as the JSON it
+// was, since its shape is whatever the caller's query selected.
+//
+// Every value here was written by the other site, the messages and paths of
+// its errors included, so each cell goes through the cell escaper and the
+// data through a fence sized to its body.
+func FormatProxyGraphQLMarkdown(o ProxyGraphQLOutput) string {
+	var b strings.Builder
+	c := toolutil.NewCard(&b, "Geo Site GraphQL Answer")
+	c.Count("Site ID", o.siteID)
+	if len(o.Errors) > 0 {
+		t := c.Table("Errors", "Message", "Path", "Location")
+		for _, e := range o.Errors {
+			t.Row(
+				toolutil.EscapeMdTableCell(e.Message),
+				toolutil.EscapeMdTableCell(graphQLErrorPath(e.Path)),
+				toolutil.EscapeMdTableCell(graphQLErrorLocations(e.Locations)),
+			)
+		}
+	}
+	if o.Data != nil {
+		c.Fence("Data", "json", prettyJSON(o.Data))
+	} else if len(o.Errors) == 0 {
+		c.Note("The site answered with neither data nor errors.")
+	}
+	c.End(
+		toolutil.HintAction(actionGetStatus, "read the replication status this site reports"),
+		toolutil.HintAction(actionListSites, "find the ID of another Geo site to query"),
+	)
+	return b.String()
+}
+
+// graphQLErrorPath renders the path of a GraphQL error the way GraphQL names
+// a field in a response, its segments joined by dots: field names and list
+// indices alike.
+func graphQLErrorPath(path []any) string {
+	parts := make([]string, 0, len(path))
+	for _, segment := range path {
+		parts = append(parts, fmt.Sprint(segment))
+	}
+	return strings.Join(parts, ".")
+}
+
+// graphQLErrorLocations renders where in the document a GraphQL error points,
+// as line:column pairs.
+func graphQLErrorLocations(locations []ProxyGraphQLLocation) string {
+	parts := make([]string, 0, len(locations))
+	for _, location := range locations {
+		parts = append(parts, strconv.FormatInt(location.Line, 10)+":"+strconv.FormatInt(location.Column, 10))
+	}
+	return strings.Join(parts, ", ")
+}
+
+// prettyJSON renders a decoded JSON value indented, falling back to the Go
+// rendering for a value that does not encode back, which a value decoded
+// from GitLab's answer never is.
+func prettyJSON(value any) string {
+	encoded, err := json.MarshalIndent(value, "", "  ")
+	if err != nil {
+		return fmt.Sprint(value)
+	}
+	return string(encoded)
+}
+
 // secondsValue renders a duration GitLab counts in whole seconds.
 func secondsValue(seconds int64) string {
 	return strconv.FormatInt(seconds, 10) + "s"
@@ -185,8 +251,9 @@ func storageShardNames(shards []StorageShard) string {
 }
 
 func init() {
-	toolutil.RegisterMarkdown(FormatOutputMarkdown)     // Output
-	toolutil.RegisterMarkdown(FormatListMarkdown)       // ListOutput
-	toolutil.RegisterMarkdown(FormatStatusMarkdown)     // StatusOutput
-	toolutil.RegisterMarkdown(FormatListStatusMarkdown) // ListStatusOutput
+	toolutil.RegisterMarkdown(FormatOutputMarkdown)       // Output
+	toolutil.RegisterMarkdown(FormatListMarkdown)         // ListOutput
+	toolutil.RegisterMarkdown(FormatStatusMarkdown)       // StatusOutput
+	toolutil.RegisterMarkdown(FormatListStatusMarkdown)   // ListStatusOutput
+	toolutil.RegisterMarkdown(FormatProxyGraphQLMarkdown) // ProxyGraphQLOutput
 }

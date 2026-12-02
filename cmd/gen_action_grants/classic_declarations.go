@@ -138,6 +138,10 @@ var annotationDisagreements = []classicDeclaration{
 		Reason: "it posts to /projects/:id/dependency_firewall/evaluate, whose class grants no scope (ee/lib/api/security/dependency_firewall/evaluations.rb at v19.4.1-ee, its comment at :80 calling it a write path). Measured on 19.4.1-ee in each state of its flag and setting: a read_api token is refused 403",
 	},
 	{
+		Action: "geo.proxy_graphql", Category: categoryRequiresAPIForARead,
+		Reason: "it posts a read-only GraphQL query to /geo/node_proxy/:id/graphql, and lib/api/api.rb grants read_api on a GET or a HEAD alone (allow_access_with_scope :read_api, if: request.get? || request.head?), while ee/lib/ee/api/geo.rb grants the node_proxy resource no scope of its own. GitLab lists the route as a read under read_geo_node for a fine-grained token, and the action refuses a mutation or a subscription before sending, so it stays a read that a classic token needs api for",
+	},
+	{
 		Action: "package.download", Category: categoryWritesOnlyLocally,
 		Reason: "it sends GitLab GETs only and writes the package file to output_path on the machine the server runs on",
 	},

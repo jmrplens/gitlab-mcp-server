@@ -7,7 +7,8 @@
 // deployment: a disabled secondary site can still be created, read, listed,
 // edited, repaired and deleted, and the status actions answer what a site
 // that never reported gives, an empty status list and a not-found for the
-// site's own status.
+// site's own status. The GraphQL proxy answers the same way: a query GitLab
+// has no running site to forward to.
 
 package ee
 
@@ -30,6 +31,14 @@ const geoSiteURL = "https://geo-secondary.example.com/"
 // geoRepositoryCapacity is the value the edit changes the site's backfill
 // capacity to, which is read back as the proof the edit happened.
 const geoRepositoryCapacity = int64(11)
+
+// geoProxyQuery is the read the proxy scenario sends: the name of the Geo
+// node the queried site runs as, the smallest query a secondary answers.
+const geoProxyQuery = "{ geoNode { name } }"
+
+// geoAbsentSiteOffset is added to a created site's ID to name a site that does
+// not exist, since the IDs are a sequence and the scenario creates one site.
+const geoAbsentSiteOffset = int64(1_000_000)
 
 // geoSiteIDs lists the IDs of a site listing.
 func geoSiteIDs(sites []geo.Output) []int64 {
@@ -104,5 +113,51 @@ func TestGeo_DisabledSecondarySite_Lifecycle(t *testing.T) {
 		if containsID(geoSiteIDs(gone.Sites), created.ID) {
 			e.T.Errorf("the listing still holds site %d after its delete", created.ID)
 		}
+	})
+}
+
+// TestGeo_ProxyGraphQL_AnswersWhatAnInstanceWithoutGeoCan drives
+// geo.proxy_graphql on every surface against what a Docker instance holds: a
+// disabled secondary site nothing listens for. GitLab has nowhere to forward
+// the query, so it answers the route's 500 and the action says what to check;
+// a site that does not exist is GitLab's 404, and a document that would write
+// is refused by the action before GitLab is asked. A Geo secondary that
+// answers is a deployment no Docker fixture provides, so the answer the
+// action passes back is held by the unit tests.
+func TestGeo_ProxyGraphQL_AnswersWhatAnInstanceWithoutGeoCan(t *testing.T) {
+	e := harness.New(t, harness.Needs(harness.NeedAdmin))
+
+	harness.EachSurface(e, func(e *harness.Env, surface harness.Surface) {
+		s := e.On(surface)
+		name := e.Name("geo-proxy")
+
+		created := harness.Do[geo.Output](s, actionGeoCreate, map[string]any{
+			"name": name, "url": geoSiteURL, "internal_url": geoSiteURL, "enabled": false,
+		})
+		if created.ID == 0 {
+			e.T.Fatalf("create answered %+v, want a site with an ID", created)
+		}
+		e.Defer("geo site "+name, func(ctx context.Context) error {
+			_, err := e.Client().GL().GeoSites.DeleteGeoSite(created.ID, gl.WithContext(ctx))
+			if err != nil && !fixture.IsStatus(err, http.StatusNotFound) {
+				return err
+			}
+			return nil
+		})
+
+		unforwarded := harness.Refused(s, actionGeoProxyGraphQL, map[string]any{
+			"id": created.ID, "query": geoProxyQuery,
+		}, harness.FailureToolError)
+		assertMentions(e, "a query GitLab could not forward", unforwarded, "500", "geo.get_status")
+
+		absent := harness.Refused(s, actionGeoProxyGraphQL, map[string]any{
+			"id": created.ID + geoAbsentSiteOffset, "query": geoProxyQuery,
+		}, harness.FailureNotFound)
+		assertMentions(e, "a query to a site that does not exist", absent, "geo.list")
+
+		writing := harness.Refused(s, actionGeoProxyGraphQL, map[string]any{
+			"id": created.ID, "query": "mutation { geoRegistriesUpdate(input: {}) { errors } }",
+		}, harness.FailureToolError)
+		assertMentions(e, "a document that would write", writing, "mutation", "queries only")
 	})
 }

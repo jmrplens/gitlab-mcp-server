@@ -2247,6 +2247,7 @@ var notADateInput = map[string]string{
 	"repository.compare from":            "a branch, tag or commit SHA to compare from",
 	"repository.changelog_add from":      "the commit SHA or tag the changelog range starts at",
 	"repository.changelog_generate from": "the commit SHA or tag the changelog range starts at",
+	"search.glql after":                  "the endCursor of the previous GLQL page, a cursor the query's limit sizes rather than a first or last",
 }
 
 // dateInputName matches the input names that carry a date or a timestamp

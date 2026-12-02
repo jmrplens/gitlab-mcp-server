@@ -391,6 +391,12 @@ var upstreamWaits = []Entry{
 		Reason: "client-go has no method for POST /glql, GET /glql/schema or GET /projects/:id/search/semantic, so search.glql posts its query through rawPost, and search.glql_schema and search.semantic_code send their GET through rawGet, each a NewRequest of the handler's own",
 	},
 	{
+		Category:   CategoryUpstream,
+		Sites:      []string{"geo.ProxyGraphQL"},
+		Predicates: []Predicate{NoMethodFor{Route: "POST /geo/node_proxy/:/graphql"}},
+		Reason:     "client-go has no method for POST /geo/node_proxy/:id/graphql, the GraphQL proxy GitLab's Geo admin pages query a secondary through, so geo.proxy_graphql sends it through NewRequest",
+	},
+	{
 		Category: CategoryUpstream,
 		Sites:    []string{"dependencies.postNamespaceExport"},
 		Predicates: []Predicate{

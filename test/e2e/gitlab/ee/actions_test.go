@@ -126,6 +126,9 @@ const (
 	actionGeoGetStatus  harness.ActionID = "geo.get_status"
 	actionGeoRepair     harness.ActionID = "geo.repair"
 	actionGeoDelete     harness.ActionID = "geo.delete"
+	// actionGeoProxyGraphQL queries a site's GraphQL endpoint through this
+	// one, which an instance with no Geo deployment refuses for any site.
+	actionGeoProxyGraphQL harness.ActionID = "geo.proxy_graphql"
 )
 
 // Group storage moves, the licensed half of the storage move family.
