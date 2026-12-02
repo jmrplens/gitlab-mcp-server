@@ -18,11 +18,38 @@ const (
 	actionPackageList       = "package.list"
 )
 
+// What the export actions tell a caller about the GitLab releases the server
+// serves, from 17.9 to the release the live record holds, written once so
+// that the usage, the individual description, the hints and the schema text
+// of every export action state the same facts. From GitLab's own routes:
+//
+//   - 17.9 answers GET /dependency_list_exports/:id with 202 and no export
+//     until the export has finished, and a failed export never finishes, so
+//     neither the status nor the failure can be seen there. 17.10 presents the
+//     export whatever its state, with its status, and answers a failed one
+//     with 200.
+//   - A project's export_type reaches the creation service on every one of
+//     them: 17.9 passes it through undeclared and 17.10 declares
+//     dependency_list and csv. cyclonedx_1_6_json is declared from 17.11, and
+//     17.9 and 17.10 refuse it.
+//   - A group's export_type is overwritten with json_array by 17.9 and
+//     declared as json_array or csv from 17.10.
+//   - send_email is declared on both routes from 17.9.
+const (
+	exportPollGuidance = "poll dependency.export_get until has_finished is true, and stop and report the failure if its status is failed. " +
+		"On GitLab 17.9 the read answers an unfinished export without its status and a failed export never finishes, " +
+		"so bound the poll there and report the outcome as unknown once the bound passes."
+	projectExportTypeGuidance = "export_type cyclonedx_1_6_json needs GitLab 17.11."
+	groupExportTypeGuidance   = "export_type csv needs GitLab 17.10, and 17.9 exports a JSON array whatever export_type says."
+)
+
 // ActionSpecs returns canonical specs for dependency list and export actions.
 func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 	return []toolutil.ActionSpec{
 		dependencyReadSpec("list", toolutil.RouteAction(client, ListDeps), "gitlab_list_project_dependencies"),
 		dependencyCreateSpec("export_create", toolutil.RouteAction(client, CreateExport), "gitlab_create_dependency_list_export"),
+		dependencyCreateSpec("project_export_create", toolutil.RouteAction(client, CreateProjectExport), "gitlab_dependency_project_export_create"),
+		dependencyCreateSpec("group_export_create", toolutil.RouteAction(client, CreateGroupExport), "gitlab_dependency_group_export_create"),
 		dependencyReadSpec("export_get", toolutil.RouteAction(client, GetExport), "gitlab_get_dependency_list_export"),
 		dependencyReadSpec("export_download", toolutil.RouteAction(client, DownloadExport), "gitlab_download_dependency_list_export"),
 	}
@@ -40,6 +67,7 @@ func dependencyOptions(actionName, individualTool string) toolutil.ActionSpecOpt
 	guidance := map[string]toolutil.ParameterGuidance{}
 	aliases := []string{}
 	usage := ""
+	description := ""
 	var overrides []toolutil.InputSchemaOverride
 	switch actionName {
 	case "list":
@@ -63,13 +91,39 @@ func dependencyOptions(actionName, individualTool string) toolutil.ActionSpecOpt
 			ValueSource:    "Pipeline numeric ID to export dependencies from.",
 			ExampleBinding: "params.pipeline_id:100",
 		}
+	case "project_export_create":
+		aliases = []string{"export project dependency list", "project sbom export", "project dependencies csv export"}
+		usage = "Export a project's dependency list as a JSON object, CSV or CycloneDX 1.6 SBOM. " + projectExportTypeGuidance + " Creation is async: " + exportPollGuidance
+		description = "Export a project's dependency list as a JSON object, CSV or CycloneDX 1.6 SBOM (Ultimate). " + projectExportTypeGuidance + " Creation is async: " + exportPollGuidance + " Returns: the export's ID, status, type and download URL. See also: gitlab_get_dependency_list_export, gitlab_download_dependency_list_export."
+		guidance["project_id"] = toolutil.ParameterGuidance{
+			SemanticRole:   "scope_project",
+			ValueSource:    "Project ID or path whose dependency list to export.",
+			ExampleBinding: `params.project_id:"group/project"`,
+		}
+		overrides = []toolutil.InputSchemaOverride{
+			toolutil.SchemaEnumOverride("export_type", "dependency_list", "csv", "cyclonedx_1_6_json"),
+		}
+	case "group_export_create":
+		aliases = []string{"export group dependency list", "group dependencies export", "group dependencies csv export"}
+		usage = "Export a group's dependency list, across its projects and subgroups, as a JSON array or CSV. " + groupExportTypeGuidance + " Creation is async: " + exportPollGuidance
+		description = "Export a group's dependency list, across its projects and subgroups, as a JSON array or CSV (Ultimate). " + groupExportTypeGuidance + " Creation is async: " + exportPollGuidance + " Returns: the export's ID, status, type and download URL. See also: gitlab_get_dependency_list_export, gitlab_download_dependency_list_export."
+		guidance["group_id"] = toolutil.ParameterGuidance{
+			SemanticRole:   "scope_group",
+			ValueSource:    "Group ID or path whose dependency list to export.",
+			ExampleBinding: `params.group_id:"my-group"`,
+		}
+		overrides = []toolutil.InputSchemaOverride{
+			toolutil.SchemaEnumOverride("export_type", "json_array", "csv"),
+		}
 	case "export_get", "export_download":
 		if actionName == "export_get" {
 			aliases = []string{"get dependency export", "dependency export status", "sbom export status"}
-			usage = "Get a dependency list export's status (created, running, finished or failed), its type and its expiry. Poll it until the status is finished before fetching the content."
+			usage = "Get a dependency list export's status (created, running, finished or failed), has_finished, its type and its expiry. Before fetching the content, " + exportPollGuidance
+			description = "Get a dependency list export's status (created, running, finished or failed), has_finished, its type and its expiry. Before fetching the content, " + exportPollGuidance + " Returns: the export's ID, status, has_finished, type and download URL. See also: gitlab_create_dependency_list_export, gitlab_download_dependency_list_export."
 		} else {
 			aliases = []string{"download dependency export", "download sbom export", "dependency export download"}
-			usage = "Download generated dependency list export content whole. An export over 32 MiB is refused with the GitLab route to fetch it directly, never cut short."
+			usage = "Download generated dependency list export content whole, in the format the export was created in: a CycloneDX SBOM, a JSON object or array, or CSV. An export over 32 MiB is refused with the GitLab route to fetch it directly, never cut short."
+			description = "Download a finished dependency list export whole, in the format it was created in: a CycloneDX SBOM, a JSON object or array, or CSV. Returns: the export's content. One over 32 MiB is refused with the GitLab route to fetch it directly. See also: gitlab_get_dependency_list_export, gitlab_create_dependency_list_export, gitlab_dependency_project_export_create."
 		}
 		guidance["export_id"] = toolutil.ParameterGuidance{
 			SemanticRole:   "dependency_export_id",
@@ -89,8 +143,9 @@ func dependencyOptions(actionName, individualTool string) toolutil.ActionSpecOpt
 		Edition:              "premium",
 		OwnerPackage:         "dependencies",
 		IndividualTool: toolutil.IndividualToolSpec{
-			Name:  individualTool,
-			Title: toolutil.TitleFromName(individualTool),
+			Name:        individualTool,
+			Title:       toolutil.TitleFromName(individualTool),
+			Description: description,
 		},
 	}
 }

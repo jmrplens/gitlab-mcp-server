@@ -1,6 +1,6 @@
 # gitlab-mcp-server. Full Reference
 
-> Version 3.8.0 | up to 1117 tools | 34 base meta-tools; 51 self-managed enterprise meta-tools; 52 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
+> Version 3.8.0 | up to 1122 tools | 34 base meta-tools; 51 self-managed enterprise meta-tools; 52 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
 
 ## Dynamic Toolset
 
@@ -2618,6 +2618,8 @@ Action guidance:
 - feature_flag_delete: Permanently delete a feature flag by name. Destructive and irreversible. Confirm project_id and name before calling. Requires Maintainer+ on a Premium/Ultimate project.
 - feature_flag_get: Get one feature flag by its name (case-sensitive). Use after a list result or when the prompt names a concrete flag to inspect its active state, scopes, and strategies.
 - feature_flag_list: List a project's feature flags. Use scope to filter enabled/disabled flags and order_by/sort plus offset pagination to page through large result sets. Requires GitLab Premium/Ultimate.
+- feature_flag_settings_get: Read a project's feature flag settings: the minimum role (no_one_allowed, developer, maintainer or owner) a member needs to create, update, toggle and delete its feature flags. GitLab enforces it only while its feature_flag_management_permissions flag is enabled, which it is not by default, though the setting reads the same either way. Served by GitLab 19.4 and later.
+- feature_flag_settings_update: Set the minimum role (no_one_allowed, developer, maintainer or owner) a project's members need to create, update, toggle and delete its feature flags. Requires the Maintainer role, and the Owner role to change it away from owner or no_one_allowed. GitLab saves it whatever the state of its feature_flag_management_permissions flag but enforces it only while that flag is enabled, which it is not by default, so a stricter role takes no effect until it is. Served by GitLab 19.4 and later.
 - feature_flag_update: Update a feature flag by name. Use to rename it, change description or active state, or replace activation strategies. Requires Developer+ on a Premium/Ultimate project.
 - ff_user_list_create: Create a named feature flag user list of user_xids in a project so feature flag strategies can roll a flag out to that explicit cohort of users.
 - ff_user_list_delete: Delete a feature flag user list by its user_list_iid. Only do this once no feature flag strategy references the cohort, since the user_xids it groups are removed permanently.
@@ -2629,6 +2631,8 @@ Parameter guidance:
 - feature_flag_delete.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - feature_flag_get.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - feature_flag_list.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
+- feature_flag_settings_get.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
+- feature_flag_settings_update.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - feature_flag_update.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - ff_user_list_create.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - ff_user_list_delete.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
@@ -2658,6 +2662,10 @@ Feature flags (feature_flag_*):
 - feature_flag_get / feature_flag_delete: project_id*, name*
 - feature_flag_create: project_id*, name*, version*, description, active (bool), strategies
 - feature_flag_update: project_id*, name*, description, active (bool), strategies
+
+Settings (feature_flag_settings_*), the minimum role a member needs to manage the project's feature flags, enforced only while GitLab's feature_flag_management_permissions flag is enabled:
+- feature_flag_settings_get: project_id*
+- feature_flag_settings_update: project_id*, minimum_role* (no_one_allowed/developer/maintainer/owner)
 
 User lists (ff_user_list_*), named sets of user IDs referenced by gitlabUserList strategies:
 - ff_user_list_list: project_id*, page, per_page
@@ -2699,6 +2707,22 @@ Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
 
 ```json
 {"additionalProperties":false,"properties":{"feature_flags":{"items":{"additionalProperties":false,"properties":{"active":{"type":"boolean"},"created_at":{"type":"string"},"description":{"type":"string"},"name":{"type":"string"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"scopes":{"items":{"additionalProperties":false,"properties":{"environment_scope":{"type":"string"},"id":{"type":"integer"}},"required":["id","environment_scope"],"type":"object"},"type":["null","array"]},"strategies":{"items":{"additionalProperties":false,"properties":{"id":{"type":"integer"},"name":{"type":"string"},"parameters":{"additionalProperties":false,"properties":{"group_id":{"type":"string"},"percentage":{"type":"string"},"rollout":{"type":"string"},"stickiness":{"type":"string"},"user_ids":{"type":"string"}},"type":["null","object"]},"scopes":{"items":{"additionalProperties":false,"properties":{"environment_scope":{"type":"string"},"id":{"type":"integer"}},"required":["id","environment_scope"],"type":"object"},"type":["null","array"]},"user_list":{"additionalProperties":false,"properties":{"created_at":{"type":"string"},"id":{"type":"integer"},"iid":{"type":"integer"},"name":{"type":"string"},"project_id":{"type":"integer"},"updated_at":{"type":"string"},"user_xids":{"type":"string"}},"required":["id","iid","project_id","name","user_xids"],"type":["null","object"]}},"required":["id","name"],"type":"object"},"type":["null","array"]},"updated_at":{"type":"string"},"version":{"type":"string"}},"required":["name","description","active","version"],"type":"object"},"type":["null","array"]},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"pagination":{"additionalProperties":false,"properties":{"has_more":{"type":"boolean"},"next_page":{"type":"integer"},"next_page_token":{"type":"string"},"page":{"type":"integer"},"per_page":{"type":"integer"},"prev_page":{"type":"integer"},"total_items":{"type":"integer"},"total_pages":{"type":"integer"}},"required":["page","per_page","total_items","total_pages","next_page","prev_page","has_more"],"type":"object"}},"required":["feature_flags","pagination"],"type":"object"}
+```
+
+</details>
+
+<details><summary>feature_flag_settings_get</summary>
+
+```json
+{"additionalProperties":false,"properties":{"minimum_role":{"type":"string"},"next_steps":{"items":{"type":"string"},"type":["null","array"]}},"required":["minimum_role"],"type":"object"}
+```
+
+</details>
+
+<details><summary>feature_flag_settings_update</summary>
+
+```json
+{"additionalProperties":false,"properties":{"minimum_role":{"type":"string"},"next_steps":{"items":{"type":"string"},"type":["null","array"]}},"required":["minimum_role"],"type":"object"}
 ```
 
 </details>
@@ -12489,22 +12513,28 @@ Use {"action":"list","params":{...}}. The only top-level keys are action and par
 Action params schema: gitlab://tools/gitlab_dependency.<action>. A domain.action ID below is the action after the dot on the gitlab_<domain> tool, or that tool itself where it takes no action, so dependency.list is {"action":"list"} on this one.
 Action guidance:
 - export_create: Create a dependency list export from a pipeline.
-- export_download: Download generated dependency list export content whole. An export over 32 MiB is refused with the GitLab route to fetch it directly, never cut short.
-- export_get: Get a dependency list export's status (created, running, finished or failed), its type and its expiry. Poll it until the status is finished before fetching the content.
+- export_download: Download generated dependency list export content whole, in the format the export was created in: a CycloneDX SBOM, a JSON object or array, or CSV. An export over 32 MiB is refused with the GitLab route to fetch it directly, never cut short.
+- export_get: Get a dependency list export's status (created, running, finished or failed), has_finished, its type and its expiry. Before fetching the content, poll dependency.export_get until has_finished is true, and stop and report the failure if its status is failed. On GitLab 17.9 the read answers an unfinished export without its status and a failed export never finishes, so bound the poll there and report the outcome as unknown once the bound passes.
+- group_export_create: Export a group's dependency list, across its projects and subgroups, as a JSON array or CSV. export_type csv needs GitLab 17.10, and 17.9 exports a JSON array whatever export_type says. Creation is async: poll dependency.export_get until has_finished is true, and stop and report the failure if its status is failed. On GitLab 17.9 the read answers an unfinished export without its status and a failed export never finishes, so bound the poll there and report the outcome as unknown once the bound passes.
 - list: List project dependency inventory.
+- project_export_create: Export a project's dependency list as a JSON object, CSV or CycloneDX 1.6 SBOM. export_type cyclonedx_1_6_json needs GitLab 17.11. Creation is async: poll dependency.export_get until has_finished is true, and stop and report the failure if its status is failed. On GitLab 17.9 the read answers an unfinished export without its status and a failed export never finishes, so bound the poll there and report the outcome as unknown once the bound passes.
 Parameter guidance:
 - export_create.pipeline_id: pipeline_id. Source: Pipeline numeric ID to export dependencies from.
 - export_download.export_id: dependency_export_id. Source: Export numeric ID returned by create/get export operations.
 - export_get.export_id: dependency_export_id. Source: Export numeric ID returned by create/get export operations.
+- group_export_create.group_id: scope_group. Source: Group ID or path whose dependency list to export.
 - list.project_id: scope_project. Source: Project ID or path containing dependencies.
+- project_export_create.project_id: scope_project. Source: Project ID or path whose dependency list to export.
 
-List project dependencies and create/download SBOM exports (CycloneDX).
-Returns: JSON with resource data. The list action includes pagination (page, per_page, total, next_page). export_create/export_get return export metadata, and export_download returns the CycloneDX payload. Errors: 404 not found, 403 forbidden, 400 invalid params, each with actionable hints.
+List project dependencies and export a pipeline's, a project's or a group's dependency list (CycloneDX SBOM, JSON or CSV).
+Returns: JSON with resource data. The list action includes pagination (page, per_page, total, next_page). The export_create actions and export_get return export metadata, and export_download returns the export's content in the format it was created in. Errors: 404 not found, 403 forbidden, 400 invalid params, each with actionable hints.
 
 - list: project_id*, package_manager, page, per_page
 - export_create: pipeline_id*, export_type (default: sbom)
+- project_export_create: project_id*, export_type (dependency_list/csv/cyclonedx_1_6_json), send_email
+- group_export_create: group_id*, export_type (json_array/csv), send_email
 - export_get: export_id*
-- export_download: export_id*. CycloneDX JSON, max 1MB.
+- export_download: export_id*. Whole content, max 32 MiB.
 
 See also: gitlab_project, gitlab_vulnerability
 
@@ -12536,6 +12566,14 @@ Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
 
 </details>
 
+<details><summary>group_export_create</summary>
+
+```json
+{"additionalProperties":false,"properties":{"download":{"type":"string"},"expires_at":{"type":"string"},"export_type":{"type":"string"},"has_finished":{"type":"boolean"},"id":{"type":"integer"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"self":{"type":"string"},"send_email":{"type":"boolean"},"status":{"type":"string"}},"required":["id","has_finished","send_email","self","download"],"type":"object"}
+```
+
+</details>
+
 <details><summary>list</summary>
 
 ```json
@@ -12544,32 +12582,51 @@ Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
 
 </details>
 
+<details><summary>project_export_create</summary>
+
+```json
+{"additionalProperties":false,"properties":{"download":{"type":"string"},"expires_at":{"type":"string"},"export_type":{"type":"string"},"has_finished":{"type":"boolean"},"id":{"type":"integer"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"self":{"type":"string"},"send_email":{"type":"boolean"},"status":{"type":"string"}},"required":["id","has_finished","send_email","self","download"],"type":"object"}
+```
+
+</details>
+
 ### gitlab_dora_metrics
 
 **Dora Metrics**
 
-Use {"action":"group","params":{...}}. The only top-level keys are action and params.
-Action params schema: gitlab://tools/gitlab_dora_metrics.<action>. A domain.action ID below is the action after the dot on the gitlab_<domain> tool, or that tool itself where it takes no action, so dora_metrics.group is {"action":"group"} on this one.
+Use {"action":"deployment_frequency","params":{...}}. The only top-level keys are action and params.
+Action params schema: gitlab://tools/gitlab_dora_metrics.<action>. A domain.action ID below is the action after the dot on the gitlab_<domain> tool, or that tool itself where it takes no action, so dora_metrics.deployment_frequency is {"action":"deployment_frequency"} on this one.
 Action guidance:
+- deployment_frequency: Counts the successful deployments to one environment of a project_id, by its name, in each bucket of a window from `from` (inclusive) to `to` (exclusive, now by default). interval is the bucket size (all, the default, monthly or daily). GitLab refuses a window longer than three months. For a prompt like `last 30 days`, compute from as a date or timestamp and leave to out. To filter by environment tier rather than name, use dora_metrics.project.
 - group: Retrieves one DORA metric (deployment_frequency, lead_time_for_changes, time_to_restore_service, or change_failure_rate) for a group_id over a date window. interval is the bucket size (daily, monthly, all). For a prompt like `last 30 days`, compute start_date and end_date as YYYY-MM-DD and pass them. There is no `days` or `days_back` parameter.
 - project: Retrieves one DORA metric (deployment_frequency, lead_time_for_changes, time_to_restore_service, or change_failure_rate) for a project_id over a date window. interval is the bucket size (daily, monthly, all). For a prompt like `last 30 days`, compute start_date and end_date as YYYY-MM-DD and pass them. There is no `days` or `days_back` parameter.
 Parameter guidance:
+- deployment_frequency.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - group.group_id: scope_group. Source: Group ID or URL-encoded path (e.g. "my-group" or "my-group/sub").
 - project.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 
-Get DORA metrics: deployment frequency, lead time, MTTR, change failure rate.
+Get DORA metrics: deployment frequency, lead time, MTTR, change failure rate, and a project's successful deployments to one named environment.
 	Returns: JSON with metric data. Errors: 404 not found, 403 forbidden, each with actionable hints.
 
-Common params: metric* (deployment_frequency/lead_time_for_changes/time_to_restore_service/change_failure_rate), start_date (YYYY-MM-DD), end_date, interval (daily/monthly/all), environment_tiers (array).
+Params of project and group: metric* (deployment_frequency/lead_time_for_changes/time_to_restore_service/change_failure_rate), start_date (YYYY-MM-DD), end_date, interval (daily/monthly/all), environment_tiers (array).
 
 - project: project_id*, metric*, start_date, end_date, interval, environment_tiers
 - group: group_id*, metric*, start_date, end_date, interval, environment_tiers
+- deployment_frequency: project_id*, environment*, from*, to, interval (all/monthly/daily)
 
 See also: gitlab_environment, gitlab_pipeline
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 **Action Output Schemas:**
+
+<details><summary>deployment_frequency</summary>
+
+```json
+{"additionalProperties":false,"properties":{"frequencies":{"items":{"additionalProperties":false,"properties":{"from":{"type":"string"},"to":{"type":"string"},"value":{"type":"integer"}},"required":["value","from","to"],"type":"object"},"type":["null","array"]},"next_steps":{"items":{"type":"string"},"type":["null","array"]}},"required":["frequencies"],"type":"object"}
+```
+
+</details>
 
 <details><summary>group</summary>
 
@@ -13659,7 +13716,7 @@ Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
 
 ## Individual Tools
 
-When `GITLAB_MCP_TOOL_SURFACE=individual`, up to 1117 individual tools are registered on GitLab.com Enterprise/Premium; self-managed Enterprise/Premium registers 1096.
+When `GITLAB_MCP_TOOL_SURFACE=individual`, up to 1122 individual tools are registered on GitLab.com Enterprise/Premium; self-managed Enterprise/Premium registers 1101.
 Grouped by domain:
 
 ### access (8 tools)
@@ -15990,6 +16047,32 @@ Delete a work item permanently by namespace path and IID. Returns: a success con
 
 Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
 
+### dependency (2 tools)
+
+#### gitlab_dependency_group_export_create
+
+Export a group's dependency list, across its projects and subgroups, as a JSON array or CSV (Ultimate).
+
+**Parameters:**
+
+- `export_type` (string): File format of the export: json_array (GitLab's default) or csv, which needs GitLab 17.10 (17.9 exports a JSON array whatever this says)
+- `group_id` (string or integer) (required): Group ID or URL-encoded path
+- `send_email` (boolean): Email the requesting user when the export completes (GitLab's default: false)
+
+Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
+
+#### gitlab_dependency_project_export_create
+
+Export a project's dependency list as a JSON object, CSV or CycloneDX 1.6 SBOM (Ultimate).
+
+**Parameters:**
+
+- `export_type` (string): File format of the export: dependency_list (GitLab's default, a JSON object), csv or cyclonedx_1_6_json, which needs GitLab 17.11
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+- `send_email` (boolean): Email the requesting user when the export completes (GitLab's default: false)
+
+Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
+
 ### deploy (18 tools)
 
 #### gitlab_deploy_key_add
@@ -16369,6 +16452,22 @@ Dismiss a vulnerability with a dismissal reason. Returns: the updated vulnerabil
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
+### dora (1 tool)
+
+#### gitlab_dora_metrics_deployment_frequency
+
+Count a project's successful deployments to one named environment over a window of up to three months. Returns: one bucket per interval (all, monthly or daily) with its from and to dates and the number of deployments that finished in it. See also: gitlab_get_project_dora_metrics.
+
+**Parameters:**
+
+- `environment` (string) (required): Name of the environment whose successful deployments are counted (e.g. production)
+- `from` (string) (required): Start of the window, inclusive: an ISO 8601 timestamp such as 2026-01-01T00:00:00Z or a date such as 2026-01-01 (read as midnight UTC)
+- `interval` (string): Bucket size: all (one bucket for the whole window, the default), monthly or daily
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+- `to` (string): End of the window, exclusive, in the same forms as from. GitLab defaults to now and refuses a window longer than three months (91 days)
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
 ### download (5 tools)
 
 #### gitlab_download_attestation
@@ -16384,7 +16483,7 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_download_dependency_list_export
 
-Download a completed dependency list export (CycloneDX SBOM JSON). Returns: raw SBOM content (limited to 1MB). See also: gitlab_create_dependency_list_export, gitlab_get_dependency_list_export.
+Download a finished dependency list export whole, in the format it was created in: a CycloneDX SBOM, a JSON object or array, or CSV. Returns: the export's content. One over 32 MiB is refused with the GitLab route to fetch it directly. See also: gitlab_get_dependency_list_export, gitlab_create_dependency_list_export, gitlab_dependency_project_export_create.
 
 **Parameters:**
 
@@ -16904,7 +17003,7 @@ Update an existing epic. Supports close/reopen via state_event. Returns: the upd
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
-### feature (5 tools)
+### feature (7 tools)
 
 #### gitlab_feature_flag_create
 
@@ -16958,6 +17057,27 @@ List feature flags in a project with optional scope filter, ordering, and pagina
 - `sort` (string): Sort direction (asc, desc)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_feature_flag_settings_get
+
+Read a project's feature flag settings. Returns: the minimum role required to manage the project's feature flags. See also: gitlab_feature_flag_settings_update, gitlab_feature_flag_list.
+
+**Parameters:**
+
+- `project_id` (string or integer) (required): Project ID or path
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_feature_flag_settings_update
+
+Set the minimum role required to manage a project's feature flags. Returns: the feature flag settings GitLab saved. See also: gitlab_feature_flag_settings_get, gitlab_feature_flag_list.
+
+**Parameters:**
+
+- `minimum_role` (string) (required): Minimum role required to create, update, toggle and delete the project's feature flags: no_one_allowed, developer, maintainer or owner. Changing it away from owner or no_one_allowed needs the Owner role
+- `project_id` (string or integer) (required): Project ID or path
+
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_feature_flag_update
 
@@ -17308,7 +17428,7 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_get_dependency_list_export
 
-Check the status of a dependency list export. Returns: export ID, completion status, and download URL when ready. See also: gitlab_create_dependency_list_export, gitlab_download_dependency_list_export.
+Get a dependency list export's status (created, running, finished or failed), has_finished, its type and its expiry.
 
 **Parameters:**
 

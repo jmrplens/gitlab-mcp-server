@@ -3183,6 +3183,8 @@
       "internal/tools/deploytokens | ListOutput | pagination",
       "internal/tools/dockerfiletemplates | ListOutput | pagination",
       "internal/tools/dockerfiletemplates | ListOutput | templates",
+      "internal/tools/dorametrics | DeploymentFrequencyListOutput | frequencies",
+      "internal/tools/dorametrics | Output | metrics",
       "internal/tools/dynamic | DescribeOutput | actions",
       "internal/tools/dynamic | DescribeOutput | count",
       "internal/tools/dynamic | FindOutput | count",

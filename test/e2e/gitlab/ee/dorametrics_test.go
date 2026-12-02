@@ -5,7 +5,8 @@
 
 // dorametrics_test.go covers the two DORA metric reads, a project's and a
 // group's, and the one refusal the project read makes on its own: an
-// environment tier filter the endpoint does not take.
+// environment tier filter the endpoint does not take; and the deployment
+// frequency of one named environment, with the window GitLab refuses.
 
 package ee
 
@@ -13,6 +14,8 @@ import (
 	"maps"
 	"testing"
 	"time"
+
+	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/edition"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/dorametrics"
@@ -65,6 +68,70 @@ func TestDORAMetrics_ProjectAndGroup_AnswerOverTheLastMonth(t *testing.T) {
 			"group_id": f.group.IDParam(), "metric": "lead_time_for_changes", "interval": "all",
 		}))
 		e.T.Logf("group %s lead time: %d metric rows", f.group.Path, len(group.Metrics))
+	})
+}
+
+// frequencyFixture is a project with one environment that a deployment
+// succeeded in.
+type frequencyFixture struct {
+	project     fixture.Project
+	environment fixture.Environment
+}
+
+// buildFrequencyFixture deploys a commit into a fresh environment and marks
+// the deployment successful, which stamps the finish time the deployment
+// frequency counts by. The update goes straight to GitLab: what this scenario
+// is about is the count, and the deployment actions have a scenario of their
+// own.
+func buildFrequencyFixture(e *harness.Env) frequencyFixture {
+	project := fixture.NewProject(e, fixture.WithNamePrefix("dorafreq"))
+	environment := fixture.NewEnvironment(e, project, "production")
+	commit := fixture.CommitFile(e, project, project.DefaultBranch, "deployed.txt", "deployed content\n", "feat: the commit to deploy")
+	deployment := fixture.NewDeployment(e, project, environment, commit.SHA)
+	if _, _, err := e.Client().GL().Deployments.UpdateProjectDeployment(project.ID, deployment.ID, &gl.UpdateProjectDeploymentOptions{
+		Status: new(gl.DeploymentStatusSuccess),
+	}, gl.WithContext(e.Ctx)); err != nil {
+		e.T.Fatalf("marking deployment %d of project %d successful: %v", deployment.ID, project.ID, err)
+	}
+	return frequencyFixture{project: project, environment: environment}
+}
+
+// TestDORAMetrics_DeploymentFrequency_CountsTheSuccessfulDeployment reads the
+// deployment frequency of an environment one deployment succeeded in, over the
+// last week, as one bucket and as daily buckets, on every surface, and shows
+// that a window longer than three months is refused with the hint that names
+// the limit.
+func TestDORAMetrics_DeploymentFrequency_CountsTheSuccessfulDeployment(t *testing.T) {
+	e := harness.New(t, harness.Needs(harness.Tier(edition.Ultimate)))
+	now := time.Now().UTC()
+	from := now.AddDate(0, 0, -7).Format(time.DateOnly)
+
+	harness.SurfacesWith(e, buildFrequencyFixture, func(e *harness.Env, surface harness.Surface, f frequencyFixture) {
+		s := e.On(surface)
+		params := map[string]any{"project_id": f.project.IDParam(), "environment": f.environment.Name, "from": from}
+
+		whole := harness.Do[dorametrics.DeploymentFrequencyListOutput](s, actionDORADeploymentFrequency, withParams(params, map[string]any{
+			"interval": "all",
+		}))
+		if len(whole.Frequencies) != 1 || whole.Frequencies[0].Value != 1 || whole.Frequencies[0].From == "" || whole.Frequencies[0].To == "" {
+			e.T.Errorf("interval=all answered %+v, want one dated bucket counting the one deployment", whole.Frequencies)
+		}
+
+		daily := harness.Do[dorametrics.DeploymentFrequencyListOutput](s, actionDORADeploymentFrequency, withParams(params, map[string]any{
+			"interval": "daily",
+		}))
+		var total int64
+		for _, bucket := range daily.Frequencies {
+			total += bucket.Value
+		}
+		if total != 1 {
+			e.T.Errorf("interval=daily answered %+v, want buckets counting one deployment in all", daily.Frequencies)
+		}
+
+		refused := harness.ExpectToolError(s, actionDORADeploymentFrequency, withParams(params, map[string]any{
+			"from": now.AddDate(0, -6, 0).Format(time.DateOnly), "to": now.Format(time.RFC3339),
+		}), "three months")
+		assertMentions(e, "the window refusal", refused, "91 days")
 	})
 }
 

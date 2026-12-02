@@ -25,24 +25,26 @@ The dependency list GitLab builds from a project's dependency scanning, filtered
 
 ## Availability
 
-How many of these actions an instance serves at each tier, out of a total of 4:
+How many of these actions an instance serves at each tier, out of a total of 6:
 
 - **Free**: 0
 - **Premium**: 0
-- **Ultimate**: 4
+- **Ultimate**: 6
 
-Read-only actions: 3 of 4, the ones a deployment in read-only mode keeps. A token with `read_api` and not `api` is served 3 of the 4.
+Read-only actions: 3 of 6, the ones a deployment in read-only mode keeps. A token with `read_api` and not `api` is served 3 of the 6.
 
 ## Actions
 
 The description of each action, and of each of its parameters, is the text the server serves for it on the default surface, quoted as served. The token lines say what GitLab 19.6.1 requires of a token for the requests each action sends; on an instance with Admin Mode turned on, an action only an administrator may run also needs `admin_mode`.
 
-| Action                                                     | Individual                               |
-| ---------------------------------------------------------- | ---------------------------------------- |
-| [`dependency.export_create`](#dependencyexport_create)     | `gitlab_create_dependency_list_export`   |
-| [`dependency.export_download`](#dependencyexport_download) | `gitlab_download_dependency_list_export` |
-| [`dependency.export_get`](#dependencyexport_get)           | `gitlab_get_dependency_list_export`      |
-| [`dependency.list`](#dependencylist)                       | `gitlab_list_project_dependencies`       |
+| Action                                                                 | Individual                                |
+| ---------------------------------------------------------------------- | ----------------------------------------- |
+| [`dependency.export_create`](#dependencyexport_create)                 | `gitlab_create_dependency_list_export`    |
+| [`dependency.export_download`](#dependencyexport_download)             | `gitlab_download_dependency_list_export`  |
+| [`dependency.export_get`](#dependencyexport_get)                       | `gitlab_get_dependency_list_export`       |
+| [`dependency.group_export_create`](#dependencygroup_export_create)     | `gitlab_dependency_group_export_create`   |
+| [`dependency.list`](#dependencylist)                                   | `gitlab_list_project_dependencies`        |
+| [`dependency.project_export_create`](#dependencyproject_export_create) | `gitlab_dependency_project_export_create` |
 
 ### `dependency.export_create`
 
@@ -62,7 +64,7 @@ The description of each action, and of each of its parameters, is the text the s
 
 ### `dependency.export_download`
 
-> Download generated dependency list export content whole. An export over 32 MiB is refused with the GitLab route to fetch it directly, never cut short.
+> Download a finished dependency list export whole, in the format it was created in: a CycloneDX SBOM, a JSON object or array, or CSV. Returns: the export's content. One over 32 MiB is refused with the GitLab route to fetch it directly. See also: [`dependency.export_get`](#dependencyexport_get), [`dependency.export_create`](#dependencyexport_create), [`dependency.project_export_create`](#dependencyproject_export_create).
 
 - **Meta-tool**: `gitlab_dependency`, action `export_download`
 - **Individual tool**: `gitlab_download_dependency_list_export`
@@ -77,7 +79,7 @@ The description of each action, and of each of its parameters, is the text the s
 
 ### `dependency.export_get`
 
-> Get a dependency list export's status (created, running, finished or failed), its type and its expiry. Poll it until the status is finished before fetching the content.
+> Get a dependency list export's status (created, running, finished or failed), has_finished, its type and its expiry. Before fetching the content, poll dependency.export_get until has_finished is true, and stop and report the failure if its status is failed. On GitLab 17.9 the read answers an unfinished export without its status and a failed export never finishes, so bound the poll there and report the outcome as unknown once the bound passes. Returns: the export's ID, status, has_finished, type and download URL. See also: [`dependency.export_create`](#dependencyexport_create), [`dependency.export_download`](#dependencyexport_download).
 
 - **Meta-tool**: `gitlab_dependency`, action `export_get`
 - **Individual tool**: `gitlab_get_dependency_list_export`
@@ -89,6 +91,23 @@ The description of each action, and of each of its parameters, is the text the s
 | Parameter   | Type      | Mandatory | Description               |
 | ----------- | --------- | --------- | ------------------------- |
 | `export_id` | `integer` | yes       | Dependency list export ID |
+
+### `dependency.group_export_create`
+
+> Export a group's dependency list, across its projects and subgroups, as a JSON array or CSV (Ultimate). export_type csv needs GitLab 17.10, and 17.9 exports a JSON array whatever export_type says. Creation is async: poll dependency.export_get until has_finished is true, and stop and report the failure if its status is failed. On GitLab 17.9 the read answers an unfinished export without its status and a failed export never finishes, so bound the poll there and report the outcome as unknown once the bound passes. Returns: the export's ID, status, type and download URL. See also: [`dependency.export_get`](#dependencyexport_get), [`dependency.export_download`](#dependencyexport_download).
+
+- **Meta-tool**: `gitlab_dependency`, action `group_export_create`
+- **Individual tool**: `gitlab_dependency_group_export_create`
+- **Tier**: Ultimate
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Dependency List Export: Create at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#dependency))
+- **Behavior**: writes, not idempotent
+
+| Parameter     | Type                           | Mandatory | Description                                                                                                                              |
+| ------------- | ------------------------------ | --------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `group_id`    | `string/integer`               | yes       | Group ID or URL-encoded path                                                                                                             |
+| `export_type` | `string` (`json_array`, `csv`) | no        | File format of the export: json_array (GitLab's default) or csv, which needs GitLab 17.10 (17.9 exports a JSON array whatever this says) |
+| `send_email`  | `boolean`                      | no        | Email the requesting user when the export completes (GitLab's default: false)                                                            |
 
 ### `dependency.list`
 
@@ -109,3 +128,20 @@ The description of each action, and of each of its parameters, is the text the s
 | `page`            | `integer`                                                                                                                                | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.         |
 | `per_page`        | `integer`                                                                                                                                | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.         |
 | `sort`            | `string` (`asc`, `desc`)                                                                                                                 | no        | Sort order: asc or desc                                                                                                       |
+
+### `dependency.project_export_create`
+
+> Export a project's dependency list as a JSON object, CSV or CycloneDX 1.6 SBOM (Ultimate). export_type cyclonedx_1_6_json needs GitLab 17.11. Creation is async: poll dependency.export_get until has_finished is true, and stop and report the failure if its status is failed. On GitLab 17.9 the read answers an unfinished export without its status and a failed export never finishes, so bound the poll there and report the outcome as unknown once the bound passes. Returns: the export's ID, status, type and download URL. See also: [`dependency.export_get`](#dependencyexport_get), [`dependency.export_download`](#dependencyexport_download).
+
+- **Meta-tool**: `gitlab_dependency`, action `project_export_create`
+- **Individual tool**: `gitlab_dependency_project_export_create`
+- **Tier**: Ultimate
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Dependency List Export: Create at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#dependency))
+- **Behavior**: writes, not idempotent
+
+| Parameter     | Type                                                      | Mandatory | Description                                                                                                                       |
+| ------------- | --------------------------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `project_id`  | `string/integer`                                          | yes       | Project ID or URL-encoded path                                                                                                    |
+| `export_type` | `string` (`dependency_list`, `csv`, `cyclonedx_1_6_json`) | no        | File format of the export: dependency_list (GitLab's default, a JSON object), csv or cyclonedx_1_6_json, which needs GitLab 17.11 |
+| `send_email`  | `boolean`                                                 | no        | Email the requesting user when the export completes (GitLab's default: false)                                                     |

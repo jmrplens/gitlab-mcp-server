@@ -17,4 +17,6 @@ var PublishedActionIDs = []string{
 	actionFeatureFlagUpdate,
 	actionFeatureFlagDelete,
 	actionFeatureFlagUserListGet,
+	actionFeatureFlagSettingsGet,
+	actionFeatureFlagSettingsUpdate,
 }

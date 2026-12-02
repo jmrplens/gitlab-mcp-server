@@ -164,6 +164,16 @@ var declaredUndocumentedEndpoints = []endpointDeclaration{
 		Reason:   "the same sentence in emoji_reactions.md, for one reaction on a snippet note.",
 	},
 	{
+		Shape:    "/projects/*/analytics/deployment_frequency",
+		Methods:  []string{"GET"},
+		Category: categoryDocumentedElsewhere,
+		Reason: "no page under doc/api spells the project deployment frequency route: doc/api/dora/metrics.md documents " +
+			"only /dora/metrics, the newer read. GitLab still mounts it (ee/lib/api/analytics/" +
+			"project_deployment_frequency.rb), the live record holds it, and doc/auth/tokens/fine_grained_access_tokens_rest.md " +
+			"lists it beside the two DORA metrics routes under read_dora_metric. dora_metrics.deployment_frequency sends it " +
+			"because it is the only deployment frequency read that filters by an environment's name.",
+	},
+	{
 		Shape:    "/usage_data/track_events",
 		Category: categoryDocumentedInProse,
 		Reason: "usage_data.md documents it in a sentence and a curl example and never as an endpoint line, " +

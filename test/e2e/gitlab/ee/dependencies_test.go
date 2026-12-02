@@ -3,10 +3,10 @@
 
 //go:build e2e
 
-// dependencies_test.go covers the dependency list of a project and the three
-// export actions, which on a project that never ran a dependency scan can
-// only be shown to route and to refuse an export that does not exist with
-// the hint that says where one comes from.
+// dependencies_test.go covers the dependency list of a project and the export
+// actions: the exports of a pipeline, a project and a group, read back, and
+// on a project that never ran a dependency scan the refusals of an export
+// that does not exist, with the hint that says where one comes from.
 
 package ee
 
@@ -74,6 +74,50 @@ func TestDependencies_ExportOfAPipeline_ReportsItsStatus(t *testing.T) {
 		read := harness.Do[dependencies.ExportOutput](s, actionDependencyExportGet, map[string]any{"export_id": created.ID})
 		if read.ID != created.ID || !exportStatuses[read.Status] || read.HasFinished != (read.Status == "finished") {
 			e.T.Errorf("the export read answered %+v, want export %d with a status that agrees with has_finished", read, created.ID)
+		}
+	})
+}
+
+// namespaceExportScope is what the project and group export scenario builds:
+// a project inside a group, so each export has its own scope.
+type namespaceExportScope struct {
+	group   fixture.Group
+	project fixture.Project
+}
+
+// TestDependencies_ExportOfAProjectAndAGroup_ReportsItsStatus creates a
+// dependency list export of a project and of a group on every surface, each
+// with a format and the email its route accepts, and reads each back. GitLab
+// exports a project's or a group's list without a pipeline, so both answer
+// with an export whose type is the one asked for, or GitLab's default for the
+// route when none is, and whose status is one GitLab names.
+func TestDependencies_ExportOfAProjectAndAGroup_ReportsItsStatus(t *testing.T) {
+	e := harness.New(t, harness.Needs(harness.Tier(edition.Ultimate)))
+
+	harness.SurfacesWith(e, func(e *harness.Env) namespaceExportScope {
+		group := fixture.NewGroup(e, fixture.WithGroupNamePrefix("depexport"))
+		project := fixture.NewProject(e, fixture.WithNamePrefix("depexport"), fixture.InGroup(group))
+		return namespaceExportScope{group: group, project: project}
+	}, func(e *harness.Env, surface harness.Surface, scope namespaceExportScope) {
+		s := e.On(surface)
+
+		project := harness.Do[dependencies.ExportOutput](s, actionDependencyProjectExport,
+			map[string]any{"project_id": scope.project.IDParam(), "export_type": "csv", "send_email": true})
+		if project.ID == 0 || !exportStatuses[project.Status] || project.ExportType != "csv" || !project.SendEmail {
+			e.T.Fatalf("the project export answered %+v, want a csv export that sends an email, with a status GitLab names", project)
+		}
+		read := harness.Do[dependencies.ExportOutput](s, actionDependencyExportGet, map[string]any{"export_id": project.ID})
+		if read.ID != project.ID || !exportStatuses[read.Status] || read.HasFinished != (read.Status == "finished") {
+			e.T.Errorf("the project export read answered %+v, want export %d with a status GitLab names that agrees with has_finished", read, project.ID)
+		}
+
+		group := harness.Do[dependencies.ExportOutput](s, actionDependencyGroupExport, map[string]any{"group_id": scope.group.IDParam()})
+		if group.ID == 0 || !exportStatuses[group.Status] || group.ExportType != "json_array" || group.SendEmail {
+			e.T.Fatalf("the group export answered %+v, want GitLab's default json_array without an email, with a status GitLab names", group)
+		}
+		read = harness.Do[dependencies.ExportOutput](s, actionDependencyExportGet, map[string]any{"export_id": group.ID})
+		if read.ID != group.ID || !exportStatuses[read.Status] || read.HasFinished != (read.Status == "finished") {
+			e.T.Errorf("the group export read answered %+v, want export %d with a status GitLab names that agrees with has_finished", read, group.ID)
 		}
 	})
 }

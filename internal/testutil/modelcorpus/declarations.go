@@ -110,6 +110,15 @@ happens to be the same two words.`,
 		Category: promptCategoryLiteralIsTheRequest,
 		Reason:   "the same request, for the hundred-release page.",
 	},
+	{
+		Case:     "MT-075",
+		Value:    "deployment_frequency",
+		Category: promptCategoryLiteralIsTheRequest,
+		Reason: `the case asks for one DORA metric, and "deployment frequency" is that metric's name in
+English and in GitLab's documentation. The key is dora_metrics.project with the metric authored,
+and dora_metrics.deployment_frequency, the sibling the two words also spell, needs an environment
+the prompt does not name, so the words point at the metric rather than hand over the action.`,
+	},
 }
 
 // key names one declaration in a report, which is how a stale one is reported.

@@ -8,12 +8,14 @@ package dependencies
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"reflect"
 	"strings"
 	"testing"
 
+	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
@@ -437,6 +439,32 @@ func TestGetExport(t *testing.T) {
 			},
 		},
 		{
+			name:  "reads GitLab 17.9's 202 without a body as an unfinished export",
+			input: GetExportInput{ExportID: 2},
+			handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.WriteHeader(http.StatusAccepted)
+			}),
+			validate: func(t *testing.T, out ExportOutput) {
+				t.Helper()
+				if !reflect.DeepEqual(out, ExportOutput{ID: 2}) {
+					t.Errorf("out = %+v, want export 2 unfinished with no status", out)
+				}
+			},
+		},
+		{
+			name:  "reads a 202 whose body is the status code as an unfinished export",
+			input: GetExportInput{ExportID: 2},
+			handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, http.StatusAccepted, `202`)
+			}),
+			validate: func(t *testing.T, out ExportOutput) {
+				t.Helper()
+				if !reflect.DeepEqual(out, ExportOutput{ID: 2}) {
+					t.Errorf("out = %+v, want export 2 unfinished with no status", out)
+				}
+			},
+		},
+		{
 			name:    "returns error when export_id is zero",
 			input:   GetExportInput{ExportID: 0},
 			wantErr: true,
@@ -803,7 +831,7 @@ func TestFormatExportMarkdown(t *testing.T) {
 	const (
 		heading = "## Dependency List Export\n\n"
 		hints   = "\n---\n💡 **Next steps:**\n" +
-			"- Use `dependency.export_download` once its status is finished\n"
+			"- Use `dependency.export_download` once it has finished. A failed export has nothing to download\n"
 	)
 	tests := []struct {
 		name  string
@@ -865,16 +893,28 @@ func TestFormatDownloadMarkdown(t *testing.T) {
 		want  string
 	}{
 		{
-			name:  "renders SBOM content in JSON code block",
+			name:  "a CycloneDX SBOM in a JSON code block",
 			input: DownloadOutput{Content: `{"bomFormat":"CycloneDX"}`},
-			want: "## Dependency List Export (CycloneDX SBOM)\n\n" +
+			want: "## Dependency List Export\n\n" +
 				"```json\n" + `{"bomFormat":"CycloneDX"}` + "\n```\n",
+		},
+		{
+			name:  "a group's json_array in a JSON code block, leading whitespace and all",
+			input: DownloadOutput{Content: "\n" + `[{"name":"rails"}]`},
+			want: "## Dependency List Export\n\n" +
+				"```json\n\n" + `[{"name":"rails"}]` + "\n```\n",
+		},
+		{
+			name:  "a CSV export in a CSV code block",
+			input: DownloadOutput{Content: "Name,Version\nrails,7.1.0\n"},
+			want: "## Dependency List Export\n\n" +
+				"```csv\nName,Version\nrails,7.1.0\n```\n",
 		},
 		{
 			name:  "an export with no content says so rather than opening an empty fence",
 			input: DownloadOutput{Content: ""},
-			want: "## Dependency List Export (CycloneDX SBOM)\n\n" +
-				"GitLab returned no SBOM content for this export.\n",
+			want: "## Dependency List Export\n\n" +
+				"GitLab returned no content for this export.\n",
 		},
 	}
 
@@ -971,4 +1011,237 @@ func TestListDeps_UnreadableCapturedMalware(t *testing.T) {
 			return err
 		}},
 	})
+}
+
+// namespaceExportJSON is a project export as API::Entities::DependencyListExport
+// renders it, all eight fields present.
+const namespaceExportJSON = `{"id":7,"status":"created","has_finished":false,"export_type":"csv","send_email":true,"expires_at":"2026-12-09T10:00:00Z","self":"https://gitlab.example.com/api/v4/dependency_list_exports/7","download":"https://gitlab.example.com/api/v4/dependency_list_exports/7/download"}`
+
+// requestBodyMap decodes a JSON request body into a map, an absent body into
+// an empty one. It reports a failure with t.Errorf, since it runs on the mock
+// server's goroutine.
+func requestBodyMap(t *testing.T, r *http.Request) map[string]any {
+	t.Helper()
+	body := map[string]any{}
+	raw, err := io.ReadAll(r.Body)
+	if err != nil {
+		t.Errorf("read request body: %v", err)
+		return body
+	}
+	if len(raw) > 0 {
+		if err = json.Unmarshal(raw, &body); err != nil {
+			t.Errorf("decode request body %q: %v", raw, err)
+		}
+	}
+	return body
+}
+
+// TestCreateNamespaceExport_SendsTheRouteAndBodyItWasAsked covers the project
+// and the group export: each posts to its own route with the scope escaped,
+// carries export_type and send_email exactly when the caller gave them, so
+// GitLab's own default applies otherwise, and publishes all eight fields of
+// the answer, the four client-go does not model included.
+func TestCreateNamespaceExport_SendsTheRouteAndBodyItWasAsked(t *testing.T) {
+	tests := []struct {
+		name     string
+		wantPath string
+		wantBody map[string]any
+		call     func(context.Context, *gitlabclient.Client) (ExportOutput, error)
+	}{
+		{
+			name:     "project with both parameters",
+			wantPath: "/api/v4/projects/group%2Fapp/dependency_list_exports",
+			wantBody: map[string]any{"export_type": "csv", "send_email": true},
+			call: func(ctx context.Context, c *gitlabclient.Client) (ExportOutput, error) {
+				return CreateProjectExport(ctx, c, CreateProjectExportInput{ProjectID: "group/app", ExportType: "csv", SendEmail: true})
+			},
+		},
+		{
+			name:     "project with neither leaves GitLab's defaults",
+			wantPath: "/api/v4/projects/42/dependency_list_exports",
+			wantBody: map[string]any{},
+			call: func(ctx context.Context, c *gitlabclient.Client) (ExportOutput, error) {
+				return CreateProjectExport(ctx, c, CreateProjectExportInput{ProjectID: "42"})
+			},
+		},
+		{
+			name:     "group with an export type",
+			wantPath: "/api/v4/groups/my-group/dependency_list_exports",
+			wantBody: map[string]any{"export_type": "json_array"},
+			call: func(ctx context.Context, c *gitlabclient.Client) (ExportOutput, error) {
+				return CreateGroupExport(ctx, c, CreateGroupExportInput{GroupID: "my-group", ExportType: "json_array"})
+			},
+		},
+		{
+			name:     "group with an email only",
+			wantPath: "/api/v4/groups/9/dependency_list_exports",
+			wantBody: map[string]any{"send_email": true},
+			call: func(ctx context.Context, c *gitlabclient.Client) (ExportOutput, error) {
+				return CreateGroupExport(ctx, c, CreateGroupExportInput{GroupID: "9", SendEmail: true})
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				testutil.AssertRequestMethod(t, r, http.MethodPost)
+				if r.URL.EscapedPath() != tt.wantPath {
+					t.Errorf("path = %q, want %q", r.URL.EscapedPath(), tt.wantPath)
+				}
+				if body := requestBodyMap(t, r); !reflect.DeepEqual(body, tt.wantBody) {
+					t.Errorf("body = %v, want %v", body, tt.wantBody)
+				}
+				testutil.RespondJSON(w, http.StatusCreated, namespaceExportJSON)
+			}))
+			out, err := tt.call(context.Background(), client)
+			if err != nil {
+				t.Fatalf("export error: %v", err)
+			}
+			want := ExportOutput{
+				ID: 7, Status: "created", HasFinished: false, ExportType: "csv", SendEmail: true,
+				ExpiresAt: "2026-12-09T10:00:00Z",
+				Self:      "https://gitlab.example.com/api/v4/dependency_list_exports/7",
+				Download:  "https://gitlab.example.com/api/v4/dependency_list_exports/7/download",
+			}
+			if !reflect.DeepEqual(out, want) {
+				t.Errorf("output = %+v, want %+v", out, want)
+			}
+		})
+	}
+}
+
+// TestCreateNamespaceExport_Refusals holds each refusal to the words that tell
+// the caller what to change: the missing scope by its parameter before any
+// request, a missing project or group by the action that lists them, a
+// permission refusal by the role and license, a 400 by the export types the
+// route accepts, and a 422 by GitLab's own message.
+func TestCreateNamespaceExport_Refusals(t *testing.T) {
+	tests := []struct {
+		name   string
+		status int
+		body   string
+		call   func(context.Context, *gitlabclient.Client) (ExportOutput, error)
+		want   []string
+	}{
+		{
+			name: "project without project_id",
+			call: func(ctx context.Context, c *gitlabclient.Client) (ExportOutput, error) {
+				return CreateProjectExport(ctx, c, CreateProjectExportInput{})
+			},
+			want: []string{"project_id"},
+		},
+		{
+			name: "group without group_id",
+			call: func(ctx context.Context, c *gitlabclient.Client) (ExportOutput, error) {
+				return CreateGroupExport(ctx, c, CreateGroupExportInput{})
+			},
+			want: []string{"group_id"},
+		},
+		{
+			name: "missing project", status: http.StatusNotFound, body: `{"message":"404 Project Not Found"}`,
+			call: func(ctx context.Context, c *gitlabclient.Client) (ExportOutput, error) {
+				return CreateProjectExport(ctx, c, CreateProjectExportInput{ProjectID: "42"})
+			},
+			want: []string{"project_id", "project.list", "Ultimate"},
+		},
+		{
+			name: "missing group", status: http.StatusNotFound, body: `{"message":"404 Group Not Found"}`,
+			call: func(ctx context.Context, c *gitlabclient.Client) (ExportOutput, error) {
+				return CreateGroupExport(ctx, c, CreateGroupExportInput{GroupID: "7"})
+			},
+			want: []string{"group_id", "group.list", "Ultimate"},
+		},
+		{
+			name: "forbidden", status: http.StatusForbidden, body: `{"message":"403 Forbidden"}`,
+			call: func(ctx context.Context, c *gitlabclient.Client) (ExportOutput, error) {
+				return CreateGroupExport(ctx, c, CreateGroupExportInput{GroupID: "7"})
+			},
+			want: []string{"read_dependency", "Developer", "Ultimate"},
+		},
+		{
+			name: "project export type refused", status: http.StatusBadRequest, body: `{"error":"export_type does not have a valid value"}`,
+			call: func(ctx context.Context, c *gitlabclient.Client) (ExportOutput, error) {
+				return CreateProjectExport(ctx, c, CreateProjectExportInput{ProjectID: "42", ExportType: "sbom"})
+			},
+			want: []string{"dependency_list, csv or cyclonedx_1_6_json", "dependency.export_get"},
+		},
+		{
+			name: "group export type refused", status: http.StatusBadRequest, body: `{"error":"export_type does not have a valid value"}`,
+			call: func(ctx context.Context, c *gitlabclient.Client) (ExportOutput, error) {
+				return CreateGroupExport(ctx, c, CreateGroupExportInput{GroupID: "7", ExportType: "sbom"})
+			},
+			want: []string{"json_array or csv"},
+		},
+		{
+			name: "unprocessable", status: http.StatusUnprocessableEntity, body: `{"message":"Export type is invalid"}`,
+			call: func(ctx context.Context, c *gitlabclient.Client) (ExportOutput, error) {
+				return CreateProjectExport(ctx, c, CreateProjectExportInput{ProjectID: "42"})
+			},
+			want: []string{"Export type is invalid"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			handler := testutil.ForbiddenHandler(t)
+			if tt.status != 0 {
+				handler = http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+					testutil.RespondJSON(w, tt.status, tt.body)
+				})
+			}
+			_, err := tt.call(context.Background(), testutil.NewTestClient(t, handler))
+			if err == nil {
+				t.Fatal("expected an error")
+			}
+			for _, want := range tt.want {
+				if !strings.Contains(err.Error(), want) {
+					t.Errorf("error %q does not mention %q", err, want)
+				}
+			}
+		})
+	}
+}
+
+// TestCreateNamespaceExport_UndecodableAnswer_IsAnError verifies a body GitLab
+// sends that does not decode into the export is reported rather than
+// published as an empty export.
+func TestCreateNamespaceExport_UndecodableAnswer_IsAnError(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusCreated, `{"id":"seven"}`)
+	}))
+	if _, err := CreateProjectExport(context.Background(), client, CreateProjectExportInput{ProjectID: "42"}); err == nil {
+		t.Fatal("expected an error for an export whose id is not a number")
+	}
+}
+
+// TestCreateNamespaceExport_PassesTheContext proves both exports send their
+// request with the handler's context: a cancelled caller ends the call as
+// context.Canceled, and one already cancelled sends nothing.
+func TestCreateNamespaceExport_PassesTheContext(t *testing.T) {
+	tests := []struct {
+		name string
+		call func(context.Context, *gitlabclient.Client) (ExportOutput, error)
+	}{
+		{"project", func(ctx context.Context, c *gitlabclient.Client) (ExportOutput, error) {
+			return CreateProjectExport(ctx, c, CreateProjectExportInput{ProjectID: "42"})
+		}},
+		{"group", func(ctx context.Context, c *gitlabclient.Client) (ExportOutput, error) {
+			return CreateGroupExport(ctx, c, CreateGroupExportInput{GroupID: "7"})
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name+" mid-flight", func(t *testing.T) {
+			ctx, client := testutil.CancelOnArrival(t, func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, http.StatusCreated, namespaceExportJSON)
+			})
+			if _, err := tt.call(ctx, client); !errors.Is(err, context.Canceled) {
+				t.Fatalf("error = %v after the context was cancelled mid-flight, want context.Canceled", err)
+			}
+		})
+		t.Run(tt.name+" already cancelled", func(t *testing.T) {
+			client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+			if _, err := tt.call(testutil.CancelledCtx(t), client); !errors.Is(err, context.Canceled) {
+				t.Fatalf("error = %v for a cancelled context, want context.Canceled", err)
+			}
+		})
+	}
 }
