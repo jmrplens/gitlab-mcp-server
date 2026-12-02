@@ -59,6 +59,10 @@ var classicRoutes = []join.ClassicDeclaration{
 		Reason: "lib/api/markdown.rb:7-8 at v19.4.1-ee grants read_api to the route, its comment calling the POST a read-only operation. Measured on 19.4.1 CE and EE: a read_api token is answered 201",
 	},
 	{
+		Route: "POST /glql", Category: categoryReadAPIEveryMethod, Scope: finegrained.ClassicReadAPI,
+		Reason: "lib/api/glql.rb:18 at 19.5.0-pre (f23a2b35383) grants read_api to every route of API::Glql, its comment calling the POST a read-only operation: the query only reads the work items, merge requests and the other sources it names. Not measured with a read_api token; listing the action leaves GitLab's own 403 to answer if it refuses",
+	},
+	{
 		Route: "DELETE /personal_access_tokens/self", Category: categoryEveryScope, Scope: finegrained.ClassicReadAPI,
 		Reason: "lib/api/personal_access_tokens/self_information.rb:16 at v19.4.1-ee grants every available scope, so a token may revoke itself whatever it carries, and :19-23 answers 400 to a token that is not a personal access token",
 	},

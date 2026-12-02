@@ -472,3 +472,9 @@ const (
 	actionAccessRequestListGroup harness.ActionID = "access.request_list_group"
 	actionAccessApproveGroup     harness.ActionID = "access.approve_group"
 )
+
+// The semantic code search, a search action GitLab serves on Premium and
+// Ultimate only.
+const (
+	actionSearchSemanticCode harness.ActionID = "search.semantic_code"
+)

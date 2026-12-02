@@ -129,4 +129,8 @@ var acceptedTierExceptions = map[string]tierException{
 	"issue.event_issue_iteration_get":  {tierPremium, "issue iterations = Premium"},
 	"issue.event_issue_iteration_list": {tierPremium, "issue iterations = Premium"},
 	"issue.event_issue_weight_list":    {tierPremium, "issue weight = Premium"},
+
+	// Semantic code search: search.md is page-Free but its 'Semantic search'
+	// section carries a Premium, Ultimate badge with a GitLab Duo add-on.
+	"search.semantic_code": {tierPremium, "search.md 'Semantic search' section = Premium override (GitLab Duo Core, Pro or Enterprise add-on)"},
 }

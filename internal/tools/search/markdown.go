@@ -5,6 +5,7 @@ package search
 
 import (
 	"cmp"
+	"encoding/json"
 	"fmt"
 	pathpkg "path"
 	"slices"
@@ -852,7 +853,306 @@ func truncateBody(s string, maxLen int) string {
 	return s
 }
 
+// maxGLQLCellRunes bounds one cell of a GLQL result table. A node's field can
+// be a description or a nested object of any size, and the whole value is in
+// the structured result, so the table shows the head of it.
+const maxGLQLCellRunes = 120
+
+// FormatGLQLMarkdown renders a GLQL answer as a table with one column per
+// field the query displays, labeled as GitLab labels it, and one row per
+// node. A title is linked to the item's webUrl when the node carries one.
+// When more items follow, the cursor of the next page closes the response.
+func FormatGLQLMarkdown(out GLQLOutput) string {
+	if len(out.Data.Nodes) == 0 {
+		if out.Data.Count > 0 {
+			return fmt.Sprintf("No GLQL results on this page, %d match the query.\n", out.Data.Count)
+		}
+		return toolutil.EmptyMessage("GLQL results")
+	}
+	columns := glqlColumns(out)
+	headers := make([]string, len(columns))
+	for i, column := range columns {
+		headers[i] = toolutil.EscapeMdTableCell(cmp.Or(column.Label, column.Key))
+	}
+	var b strings.Builder
+	toolutil.WriteListHeading(&b, "GLQL Results", len(out.Data.Nodes),
+		toolutil.PaginationOutput{TotalItems: out.Data.Count, HasMore: out.Data.PageInfo.HasNextPage})
+	b.WriteString(toolutil.MarkdownTableHeader(headers...))
+	linked := false
+	for _, item := range out.Data.Nodes {
+		node, _ := item.(map[string]any)
+		cells := make([]string, len(columns))
+		for i, column := range columns {
+			text := truncateBody(glqlCellText(node[column.Key]), maxGLQLCellRunes)
+			if url, ok := node["webUrl"].(string); ok && column.Key == "title" && url != "" {
+				cells[i] = toolutil.MdTitleLink(text, url)
+				linked = true
+				continue
+			}
+			cells[i] = toolutil.EscapeMdTableCell(text)
+		}
+		b.WriteString(toolutil.MarkdownTableRow(cells...))
+	}
+	hints := []string{toolutil.HintPreserveLinks}
+	if out.Data.PageInfo.HasNextPage && out.Data.PageInfo.EndCursor != "" {
+		fmt.Fprintf(&b, "\nMore results follow. Cursor of the next page: %s\n", toolutil.MdCodeSpan(out.Data.PageInfo.EndCursor))
+		hints = append(hints, toolutil.HintAction(actionSearchGLQL, "read the next page, with the same glql_yaml and after set to the cursor above"))
+	}
+	hints = append(hints, toolutil.HintAction(actionSearchGLQLSchema, "see the fields, operators and sources a query can use"))
+	toolutil.WriteListFooter(&b, toolutil.PaginationOutput{}, linked, hints...)
+	return b.String()
+}
+
+// glqlColumns returns the fields a GLQL table shows: the ones GitLab listed,
+// or when it listed none the keys of the first node, sorted.
+func glqlColumns(out GLQLOutput) []GLQLField {
+	if len(out.Fields) > 0 {
+		return out.Fields
+	}
+	first, _ := out.Data.Nodes[0].(map[string]any)
+	keys := make([]string, 0, len(first))
+	for key := range first {
+		keys = append(keys, key)
+	}
+	slices.Sort(keys)
+	columns := make([]GLQLField, len(keys))
+	for i, key := range keys {
+		columns[i] = GLQLField{Key: key}
+	}
+	return columns
+}
+
+// glqlLabelKeys are the keys a nested GLQL object is named by in a cell, in
+// the order they are tried: a user by its username, an item by its title, a
+// label or a milestone by its name, then the reference and the address.
+var glqlLabelKeys = []string{"username", "title", "name", "reference", "webUrl"}
+
+// glqlCellText renders one field of a GLQL node as the text of a cell. A
+// connection ({"nodes": [...]}) and a list are their items joined, a nested
+// object is the first of [glqlLabelKeys] it carries, with a username written
+// as @handle, and an object with none of them is its JSON.
+func glqlCellText(value any) string {
+	switch v := value.(type) {
+	case nil:
+		return ""
+	case string:
+		return v
+	case bool:
+		return strconv.FormatBool(v)
+	case float64:
+		return strconv.FormatFloat(v, 'f', -1, 64)
+	case []any:
+		parts := make([]string, 0, len(v))
+		for _, item := range v {
+			if text := glqlCellText(item); text != "" {
+				parts = append(parts, text)
+			}
+		}
+		return strings.Join(parts, ", ")
+	case map[string]any:
+		if nodes, ok := v["nodes"].([]any); ok {
+			return glqlCellText(nodes)
+		}
+		for _, key := range glqlLabelKeys {
+			if text, ok := v[key].(string); ok && text != "" {
+				if key == "username" {
+					return "@" + text
+				}
+				return text
+			}
+		}
+	}
+	encoded, err := json.Marshal(value)
+	if err != nil {
+		return fmt.Sprint(value)
+	}
+	return string(encoded)
+}
+
+// FormatGLQLSchemaMarkdown renders the GLQL schema: each data source with the
+// fields of each of its modes, then the operators, functions, value kinds,
+// reference types and display types of the language.
+func FormatGLQLSchemaMarkdown(out GLQLSchemaOutput) string {
+	var b strings.Builder
+	b.WriteString("## GLQL Schema")
+	if out.Version != "" {
+		b.WriteString(" (version " + toolutil.EscapeMdHeading(out.Version) + ")")
+	}
+	b.WriteString("\n")
+	for _, source := range out.Sources {
+		fmt.Fprintf(&b, "\n### %s", toolutil.EscapeMdHeading(source.Name))
+		if source.Label != "" {
+			fmt.Fprintf(&b, " (%s)", toolutil.EscapeMdHeading(source.Label))
+		}
+		b.WriteString("\n\n")
+		for _, item := range source.Modes {
+			mode, _ := item.(map[string]any)
+			writeGLQLMode(&b, mode)
+		}
+	}
+	if len(out.Operators) > 0 {
+		b.WriteString("\n### Operators\n\n")
+		b.WriteString(toolutil.MarkdownTableHeader("Symbol", "Name", "Meaning"))
+		for _, op := range out.Operators {
+			b.WriteString(toolutil.MarkdownTableRow(toolutil.MdCodeSpanCell(op.Symbol), toolutil.EscapeMdTableCell(op.Name), toolutil.EscapeMdTableCell(op.Label)))
+		}
+	}
+	if len(out.Functions) > 0 {
+		b.WriteString("\n### Functions\n\n")
+		b.WriteString(toolutil.MarkdownTableHeader("Function", "Kind", "Returns", "Description"))
+		for _, fn := range out.Functions {
+			b.WriteString(toolutil.MarkdownTableRow(toolutil.MdCodeSpanCell(glqlFunctionSignature(fn)), toolutil.EscapeMdTableCell(fn.Kind),
+				toolutil.EscapeMdTableCell(fn.Returns), toolutil.EscapeMdTableCell(fn.Description)))
+		}
+	}
+	if len(out.ValueKinds) > 0 {
+		b.WriteString("\n### Value kinds\n\n")
+		b.WriteString(toolutil.MarkdownTableHeader("Kind", "Description"))
+		for _, kind := range out.ValueKinds {
+			b.WriteString(toolutil.MarkdownTableRow(toolutil.EscapeMdTableCell(kind.Name), toolutil.EscapeMdTableCell(kind.Description)))
+		}
+	}
+	if len(out.ReferenceTypes) > 0 {
+		b.WriteString("\n### Reference types\n\n")
+		b.WriteString(toolutil.MarkdownTableHeader("Reference", "Symbol", "Example"))
+		for _, ref := range out.ReferenceTypes {
+			b.WriteString(toolutil.MarkdownTableRow(toolutil.EscapeMdTableCell(ref.Name), toolutil.MdCodeSpanCell(ref.Symbol), toolutil.MdCodeSpanCell(ref.Example)))
+		}
+	}
+	if len(out.DisplayTypes) > 0 {
+		b.WriteString("\n### Display types\n\n")
+		b.WriteString(toolutil.MarkdownTableHeader("Display", "Needs mode: analytics", "Description"))
+		for _, display := range out.DisplayTypes {
+			b.WriteString(toolutil.MarkdownTableRow(toolutil.MdCodeSpanCell(display.Name), toolutil.BoolEmoji(len(display.Selections) > 0),
+				toolutil.EscapeMdTableCell(display.Description)))
+		}
+	}
+	toolutil.WriteHints(&b, toolutil.HintAction(actionSearchGLQL, "run a query that reads these sources and fields"))
+	return b.String()
+}
+
+// glqlModeLists are the lists of a GLQL mode the schema Markdown names, each
+// with the label it is written under. A list of objects is named by each
+// object's name, the wildcard filters by their syntax.
+var glqlModeLists = []struct{ key, label string }{
+	{"allowed_scopes", "Scopes"},
+	{"filter_fields", "Filters"},
+	{"wildcard_filter_fields", "Wildcard filters"},
+	{"display_fields", "Display fields"},
+	{"dimensions", "Dimensions"},
+	{"metrics", "Metrics"},
+	{"sort_fields", "Sort fields"},
+}
+
+// writeGLQLMode writes one mode of a GLQL source as a bold mode name followed
+// by one line per list the mode carries.
+func writeGLQLMode(b *strings.Builder, mode map[string]any) {
+	name, _ := mode["mode"].(string)
+	fmt.Fprintf(b, "**%s mode**", toolutil.EscapeMdTableCell(cmp.Or(name, "Unnamed")))
+	if multi, ok := mode["multi_scope"].(bool); ok && multi {
+		b.WriteString(" (group and project accept a list of paths)")
+	}
+	b.WriteString("\n\n")
+	for _, list := range glqlModeLists {
+		names := glqlListNames(mode[list.key])
+		if len(names) == 0 {
+			continue
+		}
+		fmt.Fprintf(b, "- %s: %s\n", list.label, toolutil.EscapeMdTableCell(strings.Join(names, ", ")))
+	}
+	b.WriteString("\n")
+}
+
+// glqlListNames returns the names of a list of a GLQL mode: each string as it
+// is, and each object by its syntax or its name.
+func glqlListNames(value any) []string {
+	items, _ := value.([]any)
+	names := make([]string, 0, len(items))
+	for _, item := range items {
+		switch v := item.(type) {
+		case string:
+			names = append(names, v)
+		case map[string]any:
+			syntax, _ := v["syntax"].(string)
+			name, _ := v["name"].(string)
+			if label := cmp.Or(syntax, name); label != "" {
+				names = append(names, label)
+			}
+		}
+	}
+	return names
+}
+
+// glqlFunctionSignature writes a GLQL function as it is called, its
+// arguments by name: startOfDay(offset).
+func glqlFunctionSignature(fn GLQLSchemaFunction) string {
+	args := make([]string, 0, len(fn.Args))
+	for _, item := range fn.Args {
+		arg, _ := item.(map[string]any)
+		if name, ok := arg["name"].(string); ok {
+			args = append(args, name)
+		}
+	}
+	return fn.Name + "(" + strings.Join(args, ", ") + ")"
+}
+
+// maxSemanticRangeLines bounds the lines of one range a semantic search
+// result shows. GitLab merges the ranges it matched in a file, so one range
+// can run long, and the whole of it is in the structured result.
+const maxSemanticRangeLines = 30
+
+// FormatSemanticCodeMarkdown renders a semantic code search: a table of the
+// matching files with their relevance and line ranges, then each file's
+// ranges in fences.
+func FormatSemanticCodeMarkdown(out SemanticCodeOutput) string {
+	if len(out.Results) == 0 {
+		return toolutil.EmptyMessage("semantic code matches")
+	}
+	var b strings.Builder
+	toolutil.WriteListHeading(&b, "Semantic Code Search Results", len(out.Results), toolutil.PaginationOutput{})
+	if out.Confidence != "" {
+		fmt.Fprintf(&b, "Confidence: %s\n\n", toolutil.EscapeMdTableCell(out.Confidence))
+	}
+	b.WriteString(toolutil.MarkdownTableHeader("File", "Score", "Lines"))
+	for _, result := range out.Results {
+		ranges := make([]string, 0, len(result.SnippetRanges))
+		for _, r := range result.SnippetRanges {
+			ranges = append(ranges, fmt.Sprintf("%d-%d", r.StartLine, r.EndLine))
+		}
+		b.WriteString(toolutil.MarkdownTableRow(toolutil.MdTitleLink(result.Path, result.FileURL),
+			strconv.FormatFloat(result.Score, 'f', 2, 64), strings.Join(ranges, ", ")))
+	}
+	for _, result := range out.Results {
+		for _, r := range result.SnippetRanges {
+			fmt.Fprintf(&b, "\n### %s, lines %d-%d (score %s)\n\n", toolutil.EscapeMdHeading(result.Path), r.StartLine, r.EndLine,
+				strconv.FormatFloat(r.Score, 'f', 2, 64))
+			content, cut := headLines(r.Content, maxSemanticRangeLines)
+			b.WriteString(toolutil.MarkdownFencedBlock("", content))
+			if cut {
+				fmt.Fprintf(&b, "\nThe range is longer than %d lines and the rest is in the structured result.\n", maxSemanticRangeLines)
+			}
+		}
+	}
+	toolutil.WriteListFooter(&b, toolutil.PaginationOutput{}, true,
+		toolutil.HintPreserveLinks,
+		toolutil.HintAction("repository.file_get", "read a whole file, with its path"),
+		toolutil.HintAction(actionSearchCode, "find code by keyword or symbol instead"))
+	return b.String()
+}
+
+// headLines returns the first n lines of s, and whether lines were left out.
+func headLines(s string, n int) (string, bool) {
+	lines := strings.Split(strings.TrimRight(s, "\n"), "\n")
+	if len(lines) <= n {
+		return strings.Join(lines, "\n"), false
+	}
+	return strings.Join(lines[:n], "\n"), true
+}
+
 func init() {
+	toolutil.RegisterMarkdown(FormatGLQLMarkdown)
+	toolutil.RegisterMarkdown(FormatGLQLSchemaMarkdown)
+	toolutil.RegisterMarkdown(FormatSemanticCodeMarkdown)
 	toolutil.RegisterMarkdown(FormatCodeMarkdown)
 	toolutil.RegisterMarkdown(FormatMRsMarkdown)
 	toolutil.RegisterMarkdown(FormatIssuesMarkdown)

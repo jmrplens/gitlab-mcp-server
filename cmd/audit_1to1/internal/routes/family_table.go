@@ -48,8 +48,6 @@ const (
 	issueJobRoutes = 1620
 	// issueRunnerRoutes tracks the runner routes no action reaches.
 	issueRunnerRoutes = 1621
-	// issueSearchRoutes tracks the search routes no action reaches.
-	issueSearchRoutes = 1627
 	// issueGeoRoutes tracks the Geo routes no action reaches.
 	issueGeoRoutes = 1628
 	// issueMemberRoleRoutes tracks the member role routes no action reaches.
@@ -777,13 +775,6 @@ var routeFamilies = []routeFamily{
 		"requests a job for a runner with its authentication token, which runner actions already send, so runner_token_auth excludes none of its routes"),
 	tracked(issueRunnerRoutes, 1, on(http.MethodGet), "/runners/*/projects",
 		"lists the projects a project runner is assigned to"),
-	// The search domain (issueSearchRoutes).
-	tracked(issueSearchRoutes, 1, on(http.MethodPost), "/glql",
-		"runs a query in GLQL, the GitLab Query Language, for which a fine-grained token needs read_glql"),
-	publicEndpoint(issueSearchRoutes, 1, on(http.MethodGet), "/glql/schema",
-		"reads the schema of GLQL, the GitLab Query Language"),
-	tracked(issueSearchRoutes, 1, on(http.MethodGet), "/projects/*/search/semantic",
-		"searches a project's code in natural language"),
 	// The Geo domain (issueGeoRoutes).
 	tracked(issueGeoRoutes, 1, on(http.MethodPost), "/geo/node_proxy/*/graphql",
 		"queries the GraphQL endpoint of another Geo site through this one"),

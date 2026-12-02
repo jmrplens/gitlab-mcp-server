@@ -235,4 +235,6 @@ const (
 	actionSearchSnippets      harness.ActionID = "search.snippets"
 	actionSearchUsers         harness.ActionID = "search.users"
 	actionSearchWiki          harness.ActionID = "search.wiki"
+	actionSearchGLQL          harness.ActionID = "search.glql"
+	actionSearchGLQLSchema    harness.ActionID = "search.glql_schema"
 )

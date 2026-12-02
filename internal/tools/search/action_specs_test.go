@@ -153,6 +153,9 @@ func TestSearchActionIDs_AreTheSpecNamesUnderTheCatalogDomain(t *testing.T) {
 		specSnippets:      actionSearchSnippets,
 		specUsers:         actionSearchUsers,
 		specWiki:          actionSearchWiki,
+		specGLQL:          actionSearchGLQL,
+		specGLQLSchema:    actionSearchGLQLSchema,
+		specSemanticCode:  actionSearchSemanticCode,
 	}
 
 	registered := map[string]bool{}

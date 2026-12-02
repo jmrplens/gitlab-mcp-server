@@ -2091,8 +2091,10 @@ func TestActionSpecs_Metadata(t *testing.T) {
 	}))
 	byTool := searchSpecsByTool(t, ActionSpecs(client))
 
-	if len(byTool) != 10 {
-		t.Fatalf("len(ActionSpecs) = %d, want 10", len(byTool))
+	// The ten search scopes, the GLQL query and schema, and the semantic code
+	// search.
+	if len(byTool) != 13 {
+		t.Fatalf("len(ActionSpecs) = %d, want 13", len(byTool))
 	}
 	for _, spec := range byTool {
 		if spec.OwnerPackage != "search" {

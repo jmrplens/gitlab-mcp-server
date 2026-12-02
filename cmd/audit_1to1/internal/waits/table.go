@@ -382,6 +382,16 @@ var upstreamWaits = []Entry{
 	},
 	{
 		Category: CategoryUpstream,
+		Sites:    []string{"search.rawPost", "search.rawGet"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "POST /glql"},
+			NoMethodFor{Route: "GET /glql/schema"},
+			NoMethodFor{Route: "GET /projects/:/search/semantic"},
+		},
+		Reason: "client-go has no method for POST /glql, GET /glql/schema or GET /projects/:id/search/semantic, so search.glql posts its query through rawPost, and search.glql_schema and search.semantic_code send their GET through rawGet, each a NewRequest of the handler's own",
+	},
+	{
+		Category: CategoryUpstream,
 		Sites:    []string{"dependencies.postNamespaceExport"},
 		Predicates: []Predicate{
 			NoMethodFor{Route: "POST /projects/:/dependency_list_exports"},
