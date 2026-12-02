@@ -85,9 +85,9 @@ func assetDownloadSpec(route toolutil.ActionRoute) toolutil.ActionSpec {
 			},
 			"direct_asset_path": {
 				SemanticRole:     "release_asset_path",
-				ValueSource:      "direct_asset_path of a link from release.link_list.",
+				ValueSource:      "The part after /downloads of the direct_asset_url of a link from release.link_list.",
 				ExampleBinding:   `params.direct_asset_path:"/binaries/app.zip"`,
-				CommonConfusions: []string{"Pass the link's direct asset path, not its name or its URL."},
+				CommonConfusions: []string{"Pass the path that ends the link's direct_asset_url, after /downloads (/binaries/app.zip of .../-/releases/v1.2.0/downloads/binaries/app.zip), not the link's name, its url or the whole direct_asset_url."},
 			},
 		},
 		IndividualTool: toolutil.IndividualToolSpec{

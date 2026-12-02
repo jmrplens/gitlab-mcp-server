@@ -31,7 +31,7 @@ const errAssetTooLarge = "the asset is too large to return in one MCP response; 
 type AssetDownloadInput struct {
 	ProjectID       toolutil.StringOrInt `json:"project_id"        jsonschema:"Project ID or URL-encoded path,required"`
 	TagName         string               `json:"tag_name"          jsonschema:"Tag name of the release the asset belongs to,required"`
-	DirectAssetPath string               `json:"direct_asset_path" jsonschema:"Direct asset path of the release link, as it was set when the link was created (e.g. /binaries/app.zip). The leading slash is optional,required"`
+	DirectAssetPath string               `json:"direct_asset_path" jsonschema:"Direct asset path of the release link, the part of its direct_asset_url after /downloads (e.g. /binaries/app.zip). The leading slash is optional,required"`
 }
 
 // AssetDownloadOutput is a downloaded release asset: what it was asked by,
@@ -137,5 +137,5 @@ func assetDownloadError(err error) error {
 		return toolutil.WrapErrWithHint(opAssetDownload, err, errAssetTooLarge)
 	}
 	return toolutil.WrapErrWithStatusHint(opAssetDownload, err, http.StatusNotFound,
-		"verify tag_name with release.list and direct_asset_path with release.link_list: it is the path a link was given when it was created, not the link's name or URL")
+		"verify tag_name with release.list and direct_asset_path with release.link_list: it is the part of a link's direct_asset_url after /downloads, not the link's name or url")
 }
