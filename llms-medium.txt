@@ -329,7 +329,7 @@ Actions (2): get, update
 
 **Dependency**
 
-List project dependencies and create/download SBOM exports (CycloneDX).
+List project dependencies and export a pipeline's, a project's or a group's dependency list (CycloneDX SBOM, JSON or CSV).
 
 Actions (6): export_create, export_download, export_get, group_export_create, list, project_export_create
 
@@ -337,7 +337,7 @@ Actions (6): export_create, export_download, export_get, group_export_create, li
 
 **Dora Metrics**
 
-Get DORA metrics: deployment frequency, lead time, MTTR, change failure rate.
+Get DORA metrics: deployment frequency, lead time, MTTR, change failure rate, and a project's successful deployments to one named environment.
 
 Actions (3): deployment_frequency, group, project
 
@@ -616,7 +616,7 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1122 tools, one per operation
 - gitlab_delete_user_identity: Delete a user's external identity.
 - gitlab_delete_work_item: Delete a work item permanently by namespace path and IID.
 - gitlab_dependency_group_export_create: Export a group's dependency list, across its projects and subgroups, as a JSON array or CSV (Ultimate).
-- gitlab_dependency_project_export_create: Export a project's dependency list as a JSON list, CSV or CycloneDX 1.6 SBOM (Ultimate).
+- gitlab_dependency_project_export_create: Export a project's dependency list as a JSON object, CSV or CycloneDX 1.6 SBOM (Ultimate).
 - gitlab_deploy_key_add: Add a new SSH deploy key to a project.
 - gitlab_deploy_key_add_instance: Create an instance-level deploy key (admin only).
 - gitlab_deploy_key_delete: Delete a deploy key from a project (removes it from all projects where it is enabled).
@@ -648,7 +648,7 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1122 tools, one per operation
 - gitlab_dismiss_vulnerability: Dismiss a vulnerability with a dismissal reason.
 - gitlab_dora_metrics_deployment_frequency: Count a project's successful deployments to one named environment over a window of up to three months.
 - gitlab_download_attestation: Download the raw in-toto attestation bundle for one attestation by IID (Ultimate).
-- gitlab_download_dependency_list_export: Download a completed dependency list export (CycloneDX SBOM JSON).
+- gitlab_download_dependency_list_export: Download a finished dependency list export whole, in the format it was created in: a CycloneDX SBOM, a JSON object or array, or CSV.
 - gitlab_download_group_export: Download a group's finished export archive.
 - gitlab_download_ml_model_package: Download one artifact file from a project ML model registry package version by project, model version, path (empty for a file at the package root), and filename...
 - gitlab_download_project_export: Download a finished project export archive as base64.

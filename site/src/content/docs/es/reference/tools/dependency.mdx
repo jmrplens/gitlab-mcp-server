@@ -64,7 +64,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 
 ### `dependency.export_download`
 
-> Download generated dependency list export content whole. An export over 32 MiB is refused with the GitLab route to fetch it directly, never cut short.
+> Download a finished dependency list export whole, in the format it was created in: a CycloneDX SBOM, a JSON object or array, or CSV. Returns: the export's content. One over 32 MiB is refused with the GitLab route to fetch it directly. See also: [`dependency.export_get`](#dependencyexport_get), [`dependency.export_create`](#dependencyexport_create), [`dependency.project_export_create`](#dependencyproject_export_create).
 
 - **Meta-herramienta**: `gitlab_dependency`, acción `export_download`
 - **Herramienta individual**: `gitlab_download_dependency_list_export`
@@ -131,7 +131,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 
 ### `dependency.project_export_create`
 
-> Export a project's dependency list as a JSON list, CSV or CycloneDX 1.6 SBOM (Ultimate). Returns: the export's ID, status, type and download URL. Creation is async. See also: [`dependency.export_get`](#dependencyexport_get), [`dependency.export_download`](#dependencyexport_download).
+> Export a project's dependency list as a JSON object, CSV or CycloneDX 1.6 SBOM (Ultimate). Returns: the export's ID, status, type and download URL. Creation is async. See also: [`dependency.export_get`](#dependencyexport_get), [`dependency.export_download`](#dependencyexport_download).
 
 - **Meta-herramienta**: `gitlab_dependency`, acción `project_export_create`
 - **Herramienta individual**: `gitlab_dependency_project_export_create`
@@ -140,8 +140,8 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Token de grano fino**: Dependency List Export: Create en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#dependency))
 - **Comportamiento**: escribe, no idempotente
 
-| Parámetro     | Tipo                                                      | Requerido | Descripción                                                                                           |
-| ------------- | --------------------------------------------------------- | --------- | ----------------------------------------------------------------------------------------------------- |
-| `project_id`  | `string/integer`                                          | sí        | Project ID or URL-encoded path                                                                        |
-| `export_type` | `string` (`dependency_list`, `csv`, `cyclonedx_1_6_json`) | no        | File format of the export: dependency_list (GitLab's default, a JSON list), csv or cyclonedx_1_6_json |
-| `send_email`  | `boolean`                                                 | no        | Email the requesting user when the export completes (GitLab's default: false)                         |
+| Parámetro     | Tipo                                                      | Requerido | Descripción                                                                                             |
+| ------------- | --------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------- |
+| `project_id`  | `string/integer`                                          | sí        | Project ID or URL-encoded path                                                                          |
+| `export_type` | `string` (`dependency_list`, `csv`, `cyclonedx_1_6_json`) | no        | File format of the export: dependency_list (GitLab's default, a JSON object), csv or cyclonedx_1_6_json |
+| `send_email`  | `boolean`                                                 | no        | Email the requesting user when the export completes (GitLab's default: false)                           |

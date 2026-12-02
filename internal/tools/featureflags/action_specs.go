@@ -45,9 +45,21 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		featureFlagCreateSpec("feature_flag_create", toolutil.RouteAction(client, CreateFeatureFlag), "gitlab_feature_flag_create"),
 		featureFlagUpdateSpec("feature_flag_update", toolutil.RouteAction(client, UpdateFeatureFlag), "gitlab_feature_flag_update"),
 		featureFlagDeleteSpec("feature_flag_delete", toolutil.DestructiveVoidAction(client, DeleteFeatureFlag), "gitlab_feature_flag_delete"),
-		featureFlagReadSpec("feature_flag_settings_get", toolutil.RouteAction(client, GetFeatureFlagSettings), "gitlab_feature_flag_settings_get"),
+		featureFlagReadSpec("feature_flag_settings_get", settingsGetRoute(client), "gitlab_feature_flag_settings_get"),
 		featureFlagUpdateSpec("feature_flag_settings_update", toolutil.RouteAction(client, UpdateFeatureFlagSettings), "gitlab_feature_flag_settings_update"),
 	}
+}
+
+// settingsGetRoute wraps the settings read so GitLab's 404 becomes an
+// informational result rather than an error. Two causes answer 404 there and
+// the result names both: a project the token cannot see, and an instance older
+// than 19.4, which mounts no settings route and so answers 404 for every
+// project, where a caller told only "not found" would go looking for another
+// project.
+func settingsGetRoute(client *gitlabclient.Client) toolutil.ActionRoute {
+	return toolutil.RouteAction(client, GetFeatureFlagSettings).WrapNotFound(func(params map[string]any) any {
+		return settingsNotFoundOutput{ProjectID: toolutil.ParamText(params["project_id"])}
+	})
 }
 
 func featureFlagReadSpec(name string, route toolutil.ActionRoute, individualTool string) toolutil.ActionSpec {
@@ -158,13 +170,13 @@ var featureFlagActionMeta = map[string]featureFlagActionMetaEntry{
 		description: "Delete a feature flag permanently. Returns: a success confirmation naming the flag. See also: gitlab_feature_flag_get, gitlab_feature_flag_list.",
 	},
 	"gitlab_feature_flag_settings_get": {
-		usage:       "Read a project's feature flag settings: the minimum role (no_one_allowed, developer, maintainer or owner) a member needs to create, update, toggle and delete its feature flags. Served by GitLab 19.4 and later.",
+		usage:       "Read a project's feature flag settings: the minimum role (no_one_allowed, developer, maintainer or owner) a member needs to create, update, toggle and delete its feature flags. GitLab enforces it only while its feature_flag_management_permissions flag is enabled, which it is not by default, though the setting reads the same either way. Served by GitLab 19.4 and later.",
 		aliases:     []string{"get feature flag settings", "who can manage feature flags", "feature flag minimum role"},
 		related:     []string{actionFeatureFlagSettingsUpdate, actionFeatureFlagList},
 		description: "Read a project's feature flag settings. Returns: the minimum role required to manage the project's feature flags. See also: gitlab_feature_flag_settings_update, gitlab_feature_flag_list.",
 	},
 	"gitlab_feature_flag_settings_update": {
-		usage:       "Set the minimum role (no_one_allowed, developer, maintainer or owner) a project's members need to create, update, toggle and delete its feature flags. Requires the Maintainer role, and the Owner role to change it away from owner or no_one_allowed. Served by GitLab 19.4 and later.",
+		usage:       "Set the minimum role (no_one_allowed, developer, maintainer or owner) a project's members need to create, update, toggle and delete its feature flags. Requires the Maintainer role, and the Owner role to change it away from owner or no_one_allowed. GitLab saves it whatever the state of its feature_flag_management_permissions flag but enforces it only while that flag is enabled, which it is not by default, so a stricter role takes no effect until it is. Served by GitLab 19.4 and later.",
 		aliases:     []string{"update feature flag settings", "restrict who can manage feature flags", "set feature flag minimum role"},
 		related:     []string{actionFeatureFlagSettingsGet, actionFeatureFlagList},
 		description: "Set the minimum role required to manage a project's feature flags. Returns: the feature flag settings GitLab saved. See also: gitlab_feature_flag_settings_get, gitlab_feature_flag_list.",

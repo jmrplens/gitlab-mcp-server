@@ -35,7 +35,7 @@ type CreateExportInput struct {
 // rather than from one pipeline.
 type CreateProjectExportInput struct {
 	ProjectID  toolutil.StringOrInt `json:"project_id"            jsonschema:"Project ID or URL-encoded path,required"`
-	ExportType string               `json:"export_type,omitempty" jsonschema:"File format of the export: dependency_list (GitLab's default, a JSON list), csv or cyclonedx_1_6_json"`
+	ExportType string               `json:"export_type,omitempty" jsonschema:"File format of the export: dependency_list (GitLab's default, a JSON object), csv or cyclonedx_1_6_json"`
 	SendEmail  bool                 `json:"send_email,omitempty"  jsonschema:"Email the requesting user when the export completes (GitLab's default: false)"`
 }
 
@@ -110,7 +110,8 @@ type ExportOutput struct {
 	Download    string `json:"download"`
 }
 
-// DownloadOutput holds the raw content of a downloaded SBOM export.
+// DownloadOutput holds the raw content of a downloaded export, in the format
+// the export was created in.
 type DownloadOutput struct {
 	toolutil.HintableOutput
 	Content string `json:"content"`
@@ -360,7 +361,8 @@ func GetExport(ctx context.Context, client *gitlabclient.Client, input GetExport
 	return toExportOutput("dependencyGetExport", e, captured)
 }
 
-// DownloadExport downloads the content of a dependency list export (SBOM).
+// DownloadExport downloads the content of a dependency list export: a
+// CycloneDX SBOM, a JSON object or array, or CSV, as the export was created.
 func DownloadExport(ctx context.Context, client *gitlabclient.Client, input DownloadExportInput) (DownloadOutput, error) {
 	if err := ctx.Err(); err != nil {
 		return DownloadOutput{}, err
@@ -371,12 +373,12 @@ func DownloadExport(ctx context.Context, client *gitlabclient.Client, input Down
 	rc, _, err := client.GL().DependencyListExport.DownloadDependencyListExport(input.ExportID, gl.WithContext(ctx))
 	if err != nil {
 		return DownloadOutput{}, toolutil.WrapErrWithStatusHint("dependencyDownloadExport", err, http.StatusNotFound,
-			"verify export_id; the export must have status finished (poll with dependency.export_get); content is a CycloneDX SBOM")
+			"verify export_id; the export must have status finished (poll with dependency.export_get)")
 	}
 	defer rc.Close()
 
-	// The export is read whole or refused: a prefix of a CycloneDX document is
-	// not valid JSON, and it used to be returned as the complete export,
+	// The export is read whole or refused: a prefix of a JSON document is not
+	// valid JSON, nor a prefix of a CSV the whole list, and it used to be returned as the complete export,
 	// missing every component past the first MiB. client-go hands the body
 	// back unread, so the client-wide response ceiling, too, stops it here,
 	// where ReadDownload answers it with the same way out.
@@ -387,6 +389,6 @@ func DownloadExport(ctx context.Context, client *gitlabclient.Client, input Down
 	return DownloadOutput{Content: string(data)}, nil
 }
 
-// errExportTooLarge is the way out for an SBOM this action will not carry,
+// errExportTooLarge is the way out for an export this action will not carry,
 // whichever ceiling stopped it.
 const errExportTooLarge = "the export is too large to return in one MCP response; download it from GitLab directly (GET /dependency_list_exports/:id/download)"

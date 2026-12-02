@@ -2618,8 +2618,8 @@ Action guidance:
 - feature_flag_delete: Permanently delete a feature flag by name. Destructive and irreversible. Confirm project_id and name before calling. Requires Maintainer+ on a Premium/Ultimate project.
 - feature_flag_get: Get one feature flag by its name (case-sensitive). Use after a list result or when the prompt names a concrete flag to inspect its active state, scopes, and strategies.
 - feature_flag_list: List a project's feature flags. Use scope to filter enabled/disabled flags and order_by/sort plus offset pagination to page through large result sets. Requires GitLab Premium/Ultimate.
-- feature_flag_settings_get: Read a project's feature flag settings: the minimum role (no_one_allowed, developer, maintainer or owner) a member needs to create, update, toggle and delete its feature flags. Served by GitLab 19.4 and later.
-- feature_flag_settings_update: Set the minimum role (no_one_allowed, developer, maintainer or owner) a project's members need to create, update, toggle and delete its feature flags. Requires the Maintainer role, and the Owner role to change it away from owner or no_one_allowed. Served by GitLab 19.4 and later.
+- feature_flag_settings_get: Read a project's feature flag settings: the minimum role (no_one_allowed, developer, maintainer or owner) a member needs to create, update, toggle and delete its feature flags. GitLab enforces it only while its feature_flag_management_permissions flag is enabled, which it is not by default, though the setting reads the same either way. Served by GitLab 19.4 and later.
+- feature_flag_settings_update: Set the minimum role (no_one_allowed, developer, maintainer or owner) a project's members need to create, update, toggle and delete its feature flags. Requires the Maintainer role, and the Owner role to change it away from owner or no_one_allowed. GitLab saves it whatever the state of its feature_flag_management_permissions flag but enforces it only while that flag is enabled, which it is not by default, so a stricter role takes no effect until it is. Served by GitLab 19.4 and later.
 - feature_flag_update: Update a feature flag by name. Use to rename it, change description or active state, or replace activation strategies. Requires Developer+ on a Premium/Ultimate project.
 - ff_user_list_create: Create a named feature flag user list of user_xids in a project so feature flag strategies can roll a flag out to that explicit cohort of users.
 - ff_user_list_delete: Delete a feature flag user list by its user_list_iid. Only do this once no feature flag strategy references the cohort, since the user_xids it groups are removed permanently.
@@ -2662,6 +2662,10 @@ Feature flags (feature_flag_*):
 - feature_flag_get / feature_flag_delete: project_id*, name*
 - feature_flag_create: project_id*, name*, version*, description, active (bool), strategies
 - feature_flag_update: project_id*, name*, description, active (bool), strategies
+
+Settings (feature_flag_settings_*), the minimum role a member needs to manage the project's feature flags, enforced only while GitLab's feature_flag_management_permissions flag is enabled:
+- feature_flag_settings_get: project_id*
+- feature_flag_settings_update: project_id*, minimum_role* (no_one_allowed/developer/maintainer/owner)
 
 User lists (ff_user_list_*), named sets of user IDs referenced by gitlabUserList strategies:
 - ff_user_list_list: project_id*, page, per_page
@@ -12509,11 +12513,11 @@ Use {"action":"list","params":{...}}. The only top-level keys are action and par
 Action params schema: gitlab://tools/gitlab_dependency.<action>. A domain.action ID below is the action after the dot on the gitlab_<domain> tool, or that tool itself where it takes no action, so dependency.list is {"action":"list"} on this one.
 Action guidance:
 - export_create: Create a dependency list export from a pipeline.
-- export_download: Download generated dependency list export content whole. An export over 32 MiB is refused with the GitLab route to fetch it directly, never cut short.
+- export_download: Download generated dependency list export content whole, in the format the export was created in: a CycloneDX SBOM, a JSON object or array, or CSV. An export over 32 MiB is refused with the GitLab route to fetch it directly, never cut short.
 - export_get: Get a dependency list export's status (created, running, finished or failed), its type and its expiry. Poll it until the status is finished before fetching the content.
 - group_export_create: Export a group's dependency list, across its projects and subgroups, as a JSON array or CSV. Creation is async: poll dependency.export_get until its status is finished.
 - list: List project dependency inventory.
-- project_export_create: Export a project's dependency list as a JSON list, CSV or CycloneDX 1.6 SBOM. Creation is async: poll dependency.export_get until its status is finished.
+- project_export_create: Export a project's dependency list as a JSON object, CSV or CycloneDX 1.6 SBOM. Creation is async: poll dependency.export_get until its status is finished.
 Parameter guidance:
 - export_create.pipeline_id: pipeline_id. Source: Pipeline numeric ID to export dependencies from.
 - export_download.export_id: dependency_export_id. Source: Export numeric ID returned by create/get export operations.
@@ -12522,13 +12526,15 @@ Parameter guidance:
 - list.project_id: scope_project. Source: Project ID or path containing dependencies.
 - project_export_create.project_id: scope_project. Source: Project ID or path whose dependency list to export.
 
-List project dependencies and create/download SBOM exports (CycloneDX).
-Returns: JSON with resource data. The list action includes pagination (page, per_page, total, next_page). export_create/export_get return export metadata, and export_download returns the CycloneDX payload. Errors: 404 not found, 403 forbidden, 400 invalid params, each with actionable hints.
+List project dependencies and export a pipeline's, a project's or a group's dependency list (CycloneDX SBOM, JSON or CSV).
+Returns: JSON with resource data. The list action includes pagination (page, per_page, total, next_page). The export_create actions and export_get return export metadata, and export_download returns the export's content in the format it was created in. Errors: 404 not found, 403 forbidden, 400 invalid params, each with actionable hints.
 
 - list: project_id*, package_manager, page, per_page
 - export_create: pipeline_id*, export_type (default: sbom)
+- project_export_create: project_id*, export_type (dependency_list/csv/cyclonedx_1_6_json), send_email
+- group_export_create: group_id*, export_type (json_array/csv), send_email
 - export_get: export_id*
-- export_download: export_id*. CycloneDX JSON, max 1MB.
+- export_download: export_id*. Whole content, max 32 MiB.
 
 See also: gitlab_project, gitlab_vulnerability
 
@@ -12599,13 +12605,14 @@ Parameter guidance:
 - group.group_id: scope_group. Source: Group ID or URL-encoded path (e.g. "my-group" or "my-group/sub").
 - project.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 
-Get DORA metrics: deployment frequency, lead time, MTTR, change failure rate.
+Get DORA metrics: deployment frequency, lead time, MTTR, change failure rate, and a project's successful deployments to one named environment.
 	Returns: JSON with metric data. Errors: 404 not found, 403 forbidden, each with actionable hints.
 
-Common params: metric* (deployment_frequency/lead_time_for_changes/time_to_restore_service/change_failure_rate), start_date (YYYY-MM-DD), end_date, interval (daily/monthly/all), environment_tiers (array).
+Params of project and group: metric* (deployment_frequency/lead_time_for_changes/time_to_restore_service/change_failure_rate), start_date (YYYY-MM-DD), end_date, interval (daily/monthly/all), environment_tiers (array).
 
 - project: project_id*, metric*, start_date, end_date, interval, environment_tiers
 - group: group_id*, metric*, start_date, end_date, interval, environment_tiers
+- deployment_frequency: project_id*, environment*, from*, to, interval (all/monthly/daily)
 
 See also: gitlab_environment, gitlab_pipeline
 

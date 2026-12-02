@@ -68,8 +68,8 @@ func dependencyOptions(actionName, individualTool string) toolutil.ActionSpecOpt
 		}
 	case "project_export_create":
 		aliases = []string{"export project dependency list", "project sbom export", "project dependencies csv export"}
-		usage = "Export a project's dependency list as a JSON list, CSV or CycloneDX 1.6 SBOM. Creation is async: poll dependency.export_get until its status is finished."
-		description = "Export a project's dependency list as a JSON list, CSV or CycloneDX 1.6 SBOM (Ultimate). Returns: the export's ID, status, type and download URL. Creation is async. See also: gitlab_get_dependency_list_export, gitlab_download_dependency_list_export."
+		usage = "Export a project's dependency list as a JSON object, CSV or CycloneDX 1.6 SBOM. Creation is async: poll dependency.export_get until its status is finished."
+		description = "Export a project's dependency list as a JSON object, CSV or CycloneDX 1.6 SBOM (Ultimate). Returns: the export's ID, status, type and download URL. Creation is async. See also: gitlab_get_dependency_list_export, gitlab_download_dependency_list_export."
 		guidance["project_id"] = toolutil.ParameterGuidance{
 			SemanticRole:   "scope_project",
 			ValueSource:    "Project ID or path whose dependency list to export.",
@@ -96,7 +96,8 @@ func dependencyOptions(actionName, individualTool string) toolutil.ActionSpecOpt
 			usage = "Get a dependency list export's status (created, running, finished or failed), its type and its expiry. Poll it until the status is finished before fetching the content."
 		} else {
 			aliases = []string{"download dependency export", "download sbom export", "dependency export download"}
-			usage = "Download generated dependency list export content whole. An export over 32 MiB is refused with the GitLab route to fetch it directly, never cut short."
+			usage = "Download generated dependency list export content whole, in the format the export was created in: a CycloneDX SBOM, a JSON object or array, or CSV. An export over 32 MiB is refused with the GitLab route to fetch it directly, never cut short."
+			description = "Download a finished dependency list export whole, in the format it was created in: a CycloneDX SBOM, a JSON object or array, or CSV. Returns: the export's content. One over 32 MiB is refused with the GitLab route to fetch it directly. See also: gitlab_get_dependency_list_export, gitlab_create_dependency_list_export, gitlab_dependency_project_export_create."
 		}
 		guidance["export_id"] = toolutil.ParameterGuidance{
 			SemanticRole:   "dependency_export_id",

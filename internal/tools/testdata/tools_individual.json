@@ -25154,12 +25154,12 @@
   },
   {
     "name": "gitlab_dependency_project_export_create",
-    "description": "Export a project's dependency list as a JSON list, CSV or CycloneDX 1.6 SBOM (Ultimate). Returns: the export's ID, status, type and download URL. Creation is async. See also: gitlab_get_dependency_list_export, gitlab_download_dependency_list_export.",
+    "description": "Export a project's dependency list as a JSON object, CSV or CycloneDX 1.6 SBOM (Ultimate). Returns: the export's ID, status, type and download URL. Creation is async. See also: gitlab_get_dependency_list_export, gitlab_download_dependency_list_export.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
         "export_type": {
-          "description": "File format of the export: dependency_list (GitLab's default, a JSON list), csv or cyclonedx_1_6_json",
+          "description": "File format of the export: dependency_list (GitLab's default, a JSON object), csv or cyclonedx_1_6_json",
           "enum": [
             "dependency_list",
             "csv",
@@ -31285,7 +31285,7 @@
   },
   {
     "name": "gitlab_download_dependency_list_export",
-    "description": "Download a completed dependency list export (CycloneDX SBOM JSON). Returns: raw SBOM content (limited to 1MB). See also: gitlab_create_dependency_list_export, gitlab_get_dependency_list_export.",
+    "description": "Download a finished dependency list export whole, in the format it was created in: a CycloneDX SBOM, a JSON object or array, or CSV. Returns: the export's content. One over 32 MiB is refused with the GitLab route to fetch it directly. See also: gitlab_get_dependency_list_export, gitlab_create_dependency_list_export, gitlab_dependency_project_export_create.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {

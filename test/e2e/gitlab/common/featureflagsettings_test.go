@@ -22,9 +22,11 @@ var featureFlagMinimumRoles = []string{"no_one_allowed", "developer", "maintaine
 
 // TestFeatureFlagSettings_UpdateMinimumRole_ReadBack reads the feature flag
 // settings of a project of each surface's own, sets the minimum role to one
-// it does not hold, and reads the settings back holding it.
+// it does not hold, and reads the settings back holding it. GitLab mounts the
+// settings route from 19.4 on, so an older instance skips the scenario rather
+// than failing it at the first read.
 func TestFeatureFlagSettings_UpdateMinimumRole_ReadBack(t *testing.T) {
-	e := harness.New(t)
+	e := harness.New(t, harness.Needs(harness.GitLabAtLeast(19, 4)))
 
 	harness.EachSurface(e, func(e *harness.Env, surface harness.Surface) {
 		s := e.On(surface)

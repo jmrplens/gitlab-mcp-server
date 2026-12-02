@@ -867,16 +867,28 @@ func TestFormatDownloadMarkdown(t *testing.T) {
 		want  string
 	}{
 		{
-			name:  "renders SBOM content in JSON code block",
+			name:  "a CycloneDX SBOM in a JSON code block",
 			input: DownloadOutput{Content: `{"bomFormat":"CycloneDX"}`},
-			want: "## Dependency List Export (CycloneDX SBOM)\n\n" +
+			want: "## Dependency List Export\n\n" +
 				"```json\n" + `{"bomFormat":"CycloneDX"}` + "\n```\n",
+		},
+		{
+			name:  "a group's json_array in a JSON code block, leading whitespace and all",
+			input: DownloadOutput{Content: "\n" + `[{"name":"rails"}]`},
+			want: "## Dependency List Export\n\n" +
+				"```json\n\n" + `[{"name":"rails"}]` + "\n```\n",
+		},
+		{
+			name:  "a CSV export in a CSV code block",
+			input: DownloadOutput{Content: "Name,Version\nrails,7.1.0\n"},
+			want: "## Dependency List Export\n\n" +
+				"```csv\nName,Version\nrails,7.1.0\n```\n",
 		},
 		{
 			name:  "an export with no content says so rather than opening an empty fence",
 			input: DownloadOutput{Content: ""},
-			want: "## Dependency List Export (CycloneDX SBOM)\n\n" +
-				"GitLab returned no SBOM content for this export.\n",
+			want: "## Dependency List Export\n\n" +
+				"GitLab returned no content for this export.\n",
 		},
 	}
 

@@ -7978,6 +7978,7 @@
     {
       "id": "feature_flags.feature_flag_settings_get",
       "handlers": [
+        "featureflags.func literal",
         "featureflags.GetFeatureFlagSettings"
       ],
       "classic": "read_api",

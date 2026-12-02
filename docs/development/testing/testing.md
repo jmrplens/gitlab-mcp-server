@@ -20,8 +20,8 @@
 
 | Metric                                                |  Value |
 | ----------------------------------------------------- | -----: |
-| Total test functions                                  | 24,529 |
-| Unit test functions                                   | 22,704 |
+| Total test functions                                  | 24,530 |
+| Unit test functions                                   | 22,705 |
 | E2E test functions                                    |  1,825 |
 | cmd test functions                                    |  6,258 |
 | Test files (internal/)                                |    792 |
@@ -39,7 +39,7 @@
 | -------------------------------------- | -----: | ----: |
 | `TestFunc_Scenario` (2-part)           | 13,894 | 56.6% |
 | `TestFunc` (no underscore)             |    901 |  3.7% |
-| `TestFunc_Scenario_Expected` (3+ part) |  9,734 | 39.7% |
+| `TestFunc_Scenario_Expected` (3+ part) |  9,735 | 39.7% |
 
 ## Test Distribution
 
@@ -49,10 +49,10 @@
 | ----------------------- | -------------: | ---------: | ----------------------------------------------------------------------------------------------- |
 | Core packages           |          4,398 |        274 | shared runtime packages such as config, GitLab client, OAuth, resources, prompts, and utilities |
 | Tools orchestration     |            459 |         17 | registration, meta-tool dispatch, safe mode, validation, markdown, and routing tests            |
-| Tool sub-packages (182) |         11,589 |        501 | domain-specific GitLab tool handlers                                                            |
+| Tool sub-packages (182) |         11,590 |        501 | domain-specific GitLab tool handlers                                                            |
 | E2E integration         |          1,825 |        459 | build-tagged; only test/e2e/gitlab and test/e2e/orbit need a real instance                      |
 | cmd packages            |          6,258 |        529 | server entry point and developer command utilities                                              |
-| **Total**               |     **24,529** |  **1,780** |                                                                                                 |
+| **Total**               |     **24,530** |  **1,780** |                                                                                                 |
 
 ### Core Packages
 
@@ -188,7 +188,7 @@
 | errortracking           |         23 |          2 |   100.0% |         5 |
 | events                  |         67 |          2 |   100.0% |         2 |
 | externalstatuschecks    |         68 |          3 |   100.0% |         8 |
-| featureflags            |         61 |          6 |   100.0% |         7 |
+| featureflags            |         62 |          6 |   100.0% |         7 |
 | features                |         22 |          2 |   100.0% |         4 |
 | ffuserlists             |         34 |          3 |   100.0% |         5 |
 | files                   |        101 |          2 |   100.0% |         8 |
@@ -315,7 +315,7 @@
 | wikis                   |         74 |          2 |   100.0% |         6 |
 | workitems               |        147 |          6 |   100.0% |         6 |
 | workitemsavedviews      |         63 |          4 |   100.0% |         7 |
-| **Total**               | **11,589** |    **501** |          | **1,218** |
+| **Total**               | **11,590** |    **501** |          | **1,218** |
 
 </details>
 

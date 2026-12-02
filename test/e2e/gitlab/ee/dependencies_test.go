@@ -107,8 +107,8 @@ func TestDependencies_ExportOfAProjectAndAGroup_ReportsItsStatus(t *testing.T) {
 			e.T.Fatalf("the project export answered %+v, want a csv export that sends an email, with a status GitLab names", project)
 		}
 		read := harness.Do[dependencies.ExportOutput](s, actionDependencyExportGet, map[string]any{"export_id": project.ID})
-		if read.ID != project.ID || read.HasFinished != (read.Status == "finished") {
-			e.T.Errorf("the project export read answered %+v, want export %d with a status that agrees with has_finished", read, project.ID)
+		if read.ID != project.ID || !exportStatuses[read.Status] || read.HasFinished != (read.Status == "finished") {
+			e.T.Errorf("the project export read answered %+v, want export %d with a status GitLab names that agrees with has_finished", read, project.ID)
 		}
 
 		group := harness.Do[dependencies.ExportOutput](s, actionDependencyGroupExport, map[string]any{"group_id": scope.group.IDParam()})
@@ -116,8 +116,8 @@ func TestDependencies_ExportOfAProjectAndAGroup_ReportsItsStatus(t *testing.T) {
 			e.T.Fatalf("the group export answered %+v, want GitLab's default json_array without an email, with a status GitLab names", group)
 		}
 		read = harness.Do[dependencies.ExportOutput](s, actionDependencyExportGet, map[string]any{"export_id": group.ID})
-		if read.ID != group.ID || read.HasFinished != (read.Status == "finished") {
-			e.T.Errorf("the group export read answered %+v, want export %d with a status that agrees with has_finished", read, group.ID)
+		if read.ID != group.ID || !exportStatuses[read.Status] || read.HasFinished != (read.Status == "finished") {
+			e.T.Errorf("the group export read answered %+v, want export %d with a status GitLab names that agrees with has_finished", read, group.ID)
 		}
 	})
 }
