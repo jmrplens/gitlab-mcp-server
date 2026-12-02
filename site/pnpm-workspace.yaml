@@ -83,8 +83,11 @@ overrides:
   # its matching to minimatch 11, the only line with the fix for the globParts
   # amplification (GHSA-g3hv-75wg-m249), which only glob reached here, through
   # the optimizationLevel 2 it sets. The advisory lists every minimatch from
-  # 7.0.0 on as well, and the 10.x line is pinned below.
-  "glob@>=9.0.0 <14.0.2": 14.0.3
+  # 7.0.0 on as well, and the 10.x line is pinned below. 14.0.3 then became
+  # vulnerable itself (GHSA-qxr8-q827-836c, moderate), fixed in 14.0.6 and in
+  # no earlier 14.x release, so the pin moves to 14.0.6 and the range widens to
+  # catch 14.0.3 through 14.0.5.
+  "glob@>=9.0.0 <14.0.6": 14.0.6
   # minimatch's globParts amplification (GHSA-g3hv-75wg-m249), fixed in 11.0.1
   # and in no 10.x release. eslint and @eslint/config-array already ask for
   # ^11.0.5; @typescript-eslint/typescript-estree 8.72.2, the newest stable
@@ -96,6 +99,11 @@ overrides:
   # describes), keeps its own major. Remove the pin once a stable
   # typescript-estree asks for 11.
   "minimatch@>=7.0.0 <11.0.1": 11.0.8
+  # cross-spawn regular-expression denial of service (GHSA-ghv9-86vm-4v8m,
+  # critical), fixed in 7.1.0 and in no earlier 7.0.x release. Reached through
+  # eslint in the dev tooling; dev deps only. Pins the 7.x line, the only major
+  # present. 6.x is unaffected and keeps its own major.
+  "cross-spawn@>=7.0.0 <7.1.0": 7.1.0
 
 auditConfig:
   ignoreGhsas:
