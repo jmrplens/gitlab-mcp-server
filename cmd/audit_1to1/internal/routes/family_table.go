@@ -62,8 +62,6 @@ const (
 	issueGeoRoutes = 1628
 	// issueMemberRoleRoutes tracks the member role routes no action reaches.
 	issueMemberRoleRoutes = 1629
-	// issueDORAMetricsRoutes tracks the DORA metrics routes no action reaches.
-	issueDORAMetricsRoutes = 1630
 	// issueCICatalogRoutes tracks the CI/CD catalog routes no action reaches.
 	issueCICatalogRoutes = 1631
 	// issueDependencyRoutes tracks the dependency routes no action reaches.
@@ -822,9 +820,6 @@ var routeFamilies = []routeFamily{
 	// The member role domain (issueMemberRoleRoutes).
 	tracked(issueMemberRoleRoutes, 3, on(), "/admin_member_roles/**",
 		"an administrator lists, creates and deletes the instance's admin roles; member_role.* manage the member roles"),
-	// The DORA metrics domain (issueDORAMetricsRoutes).
-	tracked(issueDORAMetricsRoutes, 1, on(http.MethodGet), "/projects/*/analytics/deployment_frequency",
-		"lists a project's deployment frequencies; dora_metrics.project reads its DORA metrics"),
 	// The CI/CD catalog domain (issueCICatalogRoutes).
 	tracked(issueCICatalogRoutes, 1, on(http.MethodPost), "/projects/*/catalog/publish",
 		"publishes a component project's release as a version of the CI/CD catalog, which ci_catalog.list and ci_catalog.get read"),

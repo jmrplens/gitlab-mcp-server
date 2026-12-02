@@ -53,6 +53,9 @@ const (
 const (
 	actionDORAMetricsProject harness.ActionID = "dora_metrics.project"
 	actionDORAMetricsGroup   harness.ActionID = "dora_metrics.group"
+	// actionDORADeploymentFrequency counts one named environment's successful
+	// deployments.
+	actionDORADeploymentFrequency harness.ActionID = "dora_metrics.deployment_frequency"
 )
 
 // Dependencies and their exports.

@@ -883,7 +883,8 @@ const (
 	// Premium/Ultimate). See cmd/audit_edition_tier.
 	expectedBaseDynamicCatalogActions = 881
 	// expectedEnterpriseDynamicCatalogActions identifies the expected enterprise dynamic catalog actions constant used by this package.
-	// 1102 = 1100 + feature_flags.feature_flag_settings_get and
+	// 1103 = 1102 + dora_metrics.deployment_frequency (Ultimate, issue 1630).
+	// The 1102 was 1100 + feature_flags.feature_flag_settings_get and
 	// feature_flags.feature_flag_settings_update (Free, GitLab 19.4, issue
 	// 1626). The 1100 was 1099 + environment.stop_stale (Free, client-go
 	// v3.45.0). The 1099 was 1097 + group.group_upload and group.shared_project_delete (Free,
@@ -899,9 +900,10 @@ const (
 	// 1069 + 7 work item saved view actions (get/list/create/update/
 	// delete/subscribe/unsubscribe, Free, client-go v2.62.0)
 	// + 1 Dependency Firewall package evaluation (Premium).
-	expectedEnterpriseDynamicCatalogActions = 1102
+	expectedEnterpriseDynamicCatalogActions = 1103
 	// expectedGitLabComEnterpriseCatalogActions identifies the expected GitLab com enterprise catalog actions constant used by this package.
-	// 1123 = 1121 + feature_flags.feature_flag_settings_get and
+	// 1124 = 1123 + dora_metrics.deployment_frequency (Ultimate, issue 1630).
+	// The 1123 was 1121 + feature_flags.feature_flag_settings_get and
 	// feature_flags.feature_flag_settings_update (Free, GitLab 19.4, issue
 	// 1626). The 1115 was 1114 + orbit.grep (GitLab.com Premium, issue 1586).
 	// The 1121 was 1115 + orbit.update, orbit.start_trial,
@@ -924,7 +926,7 @@ const (
 	// + 12 achievement actions (Free, client-go v2.64.0), and the 1083 was
 	// 1075 + 7 work item saved view actions (Free, client-go v2.62.0)
 	// + 1 Dependency Firewall package evaluation (Premium).
-	expectedGitLabComEnterpriseCatalogActions = 1123
+	expectedGitLabComEnterpriseCatalogActions = 1124
 )
 
 // TestActionCatalog_BaselineCountsDoNotRegress covers ActionCatalog with table-driven subtests for baseline counts do not regress.

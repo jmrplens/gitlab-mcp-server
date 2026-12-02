@@ -322,12 +322,13 @@ func TestGitHubToken_TheWorkflowsTokenFirst(t *testing.T) {
 // the repository's own routes and sdk reports against a stand-in GitHub that
 // answers every issue open, and holds it to asking about each issue the
 // tracked rows name, once: the domain issues of R-ROUTE's family rows
-// (#1209, and #1604 to #1634 but #1626, whose feature flag settings routes
-// feature_flags.feature_flag_settings_get and _update now send). The
-// identifier issue of the sdk scope (#1602)
-// left the list when the three user inputs it tracked were widened, which
-// retired the last of its rows. A report field the check reads under another
-// name would leave those rows unasked, which is what this catches. A change
+// (#1209, and #1604 to #1634 but #1626 and #1630). The identifier issue of
+// the sdk scope (#1602) left the list when the three user inputs it tracked
+// were widened, which retired the last of its rows, the feature flag issue
+// (#1626) when feature_flags.feature_flag_settings_get and _update reached
+// its settings routes, and the DORA metrics issue (#1630) when
+// dora_metrics.deployment_frequency reached its one route. A report field
+// the check reads under another name would leave those rows unasked, which is what this catches. A change
 // that tracks a row under a new issue, or retires the last row of one,
 // changes the list here.
 func TestCheckTrackedIssues_TheTree_AsksAboutEveryTrackedIssue(t *testing.T) {
@@ -342,9 +343,11 @@ func TestCheckTrackedIssues_TheTree_AsksAboutEveryTrackedIssue(t *testing.T) {
 	}
 	want := []int{1209}
 	for number := 1604; number <= 1634; number++ {
-		if number != 1626 {
-			want = append(want, number)
+		switch number {
+		case 1626, 1630:
+			continue
 		}
+		want = append(want, number)
 	}
 	asked, _ := github.requests()
 	slices.Sort(asked)

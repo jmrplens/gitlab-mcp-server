@@ -130,6 +130,12 @@ var upstreamWaits = []Entry{
 		Reason:     "DownloadMachineLearningModelPackage always sends the file's path segment, so a file at the package root is fetched through a GET of the handler's own",
 	},
 	{
+		Category:   CategoryUpstream,
+		Sites:      []string{"dorametrics.rawDeploymentFrequency"},
+		Predicates: []Predicate{NoMethodFor{Route: "GET /projects/:/analytics/deployment_frequency"}},
+		Reason:     "client-go has no method for GET /projects/:id/analytics/deployment_frequency, the deployment frequency of one named environment, so dora_metrics.deployment_frequency sends it through a GET of the handler's own",
+	},
+	{
 		Category: CategoryUpstream,
 		Sites:    []string{"toolutil.ApplyWorkItemWidgets"},
 		Predicates: []Predicate{

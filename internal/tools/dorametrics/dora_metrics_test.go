@@ -702,19 +702,24 @@ func TestFormatMarkdown(t *testing.T) {
 }
 
 // TestActionSpecs_Metadata asserts that the package publishes exactly the two
-// scopes GitLab serves DORA metrics at, and that each spec carries the
-// metadata every surface reads off it: the owning package, an individual tool
-// name, the premium edition that gates it, and the prose a model is served:
-// a usage line, a related action and a description. Holding all three prose
-// fields non-empty is what stops a scope added without its case in the switch
-// from shipping a tool that explains nothing.
+// scopes GitLab serves DORA metrics at and the deployment frequency read, and
+// that each spec carries the metadata every surface reads off it: the owning
+// package, an individual tool name, the edition it declares, and the prose a
+// model is served: a usage line, a related action and a description. Holding
+// all three prose fields non-empty is what stops a scope added without its
+// case in the switch from shipping a tool that explains nothing.
+//
+// The catalog tags every action of the package Ultimate whatever it declares
+// (editionTaggedSpecs), which is the tier GitLab licenses dora4_analytics at;
+// the deployment frequency read declares that tier itself.
 func TestActionSpecs_Metadata(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		testutil.RespondJSON(w, http.StatusOK, `[]`)
 	}))
 	specs := ActionSpecs(client)
-	if len(specs) != 2 {
-		t.Fatalf("len(ActionSpecs) = %d, want 2", len(specs))
+	wantEdition := map[string]string{"project": "premium", "group": "premium", "deployment_frequency": "ultimate"}
+	if len(specs) != len(wantEdition) {
+		t.Fatalf("len(ActionSpecs) = %d, want %d", len(specs), len(wantEdition))
 	}
 	for _, spec := range specs {
 		t.Run(spec.Name, func(t *testing.T) {
@@ -724,8 +729,8 @@ func TestActionSpecs_Metadata(t *testing.T) {
 			if spec.IndividualTool.Name == "" {
 				t.Error("individual tool name is empty")
 			}
-			if spec.Edition != "premium" {
-				t.Errorf("edition = %q, want premium", spec.Edition)
+			if want, ok := wantEdition[spec.Name]; !ok || spec.Edition != want {
+				t.Errorf("edition = %q, want %q", spec.Edition, want)
 			}
 			if spec.Usage == "" {
 				t.Error("usage is empty")
