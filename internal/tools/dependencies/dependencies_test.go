@@ -805,7 +805,7 @@ func TestFormatExportMarkdown(t *testing.T) {
 	const (
 		heading = "## Dependency List Export\n\n"
 		hints   = "\n---\n💡 **Next steps:**\n" +
-			"- Use `dependency.export_download` once its status is finished\n"
+			"- Use `dependency.export_download` once it has finished. A failed export has nothing to download\n"
 	)
 	tests := []struct {
 		name  string

@@ -68,7 +68,7 @@ func FormatExportMarkdown(e ExportOutput) string {
 	c.Time("Expires", e.ExpiresAt)
 	c.Field("Self", e.Self)
 	c.Field("Download", e.Download)
-	c.End("Use `dependency.export_download` once its status is finished")
+	c.End("Use `dependency.export_download` once it has finished. A failed export has nothing to download")
 	return sb.String()
 }
 

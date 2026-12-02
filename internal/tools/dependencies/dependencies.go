@@ -35,16 +35,16 @@ type CreateExportInput struct {
 // rather than from one pipeline.
 type CreateProjectExportInput struct {
 	ProjectID  toolutil.StringOrInt `json:"project_id"            jsonschema:"Project ID or URL-encoded path,required"`
-	ExportType string               `json:"export_type,omitempty" jsonschema:"File format of the export: dependency_list (GitLab's default, a JSON object), csv or cyclonedx_1_6_json"`
-	SendEmail  bool                 `json:"send_email,omitempty"  jsonschema:"Email the requesting user when the export completes (GitLab's default: false)"`
+	ExportType string               `json:"export_type,omitempty" jsonschema:"File format of the export: dependency_list (GitLab's default, a JSON object), csv or cyclonedx_1_6_json. GitLab honors it from 17.10 (cyclonedx_1_6_json from 17.11), and an older release ignores it and exports its default"`
+	SendEmail  bool                 `json:"send_email,omitempty"  jsonschema:"Email the requesting user when the export completes (GitLab's default: false). GitLab honors it from 17.9, and an older release ignores it"`
 }
 
 // CreateGroupExportInput defines parameters for exporting a group's
 // dependency list, which covers the projects of the group and its subgroups.
 type CreateGroupExportInput struct {
 	GroupID    toolutil.StringOrInt `json:"group_id"              jsonschema:"Group ID or URL-encoded path,required"`
-	ExportType string               `json:"export_type,omitempty" jsonschema:"File format of the export: json_array (GitLab's default) or csv"`
-	SendEmail  bool                 `json:"send_email,omitempty"  jsonschema:"Email the requesting user when the export completes (GitLab's default: false)"`
+	ExportType string               `json:"export_type,omitempty" jsonschema:"File format of the export: json_array (GitLab's default) or csv. GitLab honors it from 17.10, and an older release ignores it and exports a JSON array"`
+	SendEmail  bool                 `json:"send_email,omitempty"  jsonschema:"Email the requesting user when the export completes (GitLab's default: false). GitLab honors it from 17.9, and an older release ignores it"`
 }
 
 // GetExportInput defines parameters for checking a dependency list export status.
@@ -253,7 +253,7 @@ func createNamespaceExport(ctx context.Context, client *gitlabclient.Client, arg
 			"exporting a dependency list needs the read_dependency permission (Developer role or higher) and an Ultimate license")
 	}
 	return ExportOutput{}, toolutil.WrapErrWithStatusHint(args.operation, err, http.StatusBadRequest,
-		"export_type takes "+args.exportTypes+"; creation is async. Poll with dependency.export_get until its status is finished")
+		"export_type takes "+args.exportTypes+"; creation is async. Poll with dependency.export_get until has_finished is true, and stop if its status is failed")
 }
 
 // CreateProjectExport creates a dependency list export of a project.

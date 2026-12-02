@@ -6701,7 +6701,7 @@
       "method": "GET",
       "path": "/projects/:project_id/feature_flags_settings",
       "identifiers": {
-        ":project_id": 3
+        ":project_id": 5
       }
     },
     {

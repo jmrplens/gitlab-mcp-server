@@ -22,16 +22,28 @@ var featureFlagMinimumRoles = []string{"no_one_allowed", "developer", "maintaine
 
 // TestFeatureFlagSettings_UpdateMinimumRole_ReadBack reads the feature flag
 // settings of a project of each surface's own, sets the minimum role to one
-// it does not hold, and reads the settings back holding it. GitLab mounts the
-// settings route from 19.4 on, so an older instance skips the scenario rather
-// than failing it at the first read.
+// it does not hold, and reads the settings back holding it.
+//
+// GitLab mounts the settings route from 19.4 on, and an older instance answers
+// 404 for every project, which both actions name with that release. That
+// answer is asserted there instead of skipping: the release is the
+// instance's, and a skip would leave a complete run pinned to an older image
+// with a skip no declaration answers.
 func TestFeatureFlagSettings_UpdateMinimumRole_ReadBack(t *testing.T) {
-	e := harness.New(t, harness.Needs(harness.GitLabAtLeast(19, 4)))
+	e := harness.New(t)
 
 	harness.EachSurface(e, func(e *harness.Env, surface harness.Surface) {
 		s := e.On(surface)
 		project := fixture.NewProject(e, fixture.WithNamePrefix("flag-settings"))
 		scope := map[string]any{"project_id": project.IDParam()}
+
+		if !e.GitLabAtLeast(19, 4) {
+			harness.ExpectToolError(s, actionFeatureFlagSettingsGet, scope, "release 19.4")
+			harness.ExpectToolError(s, actionFeatureFlagSettingsUpdate, withParams(scope, map[string]any{
+				"minimum_role": "maintainer",
+			}), "release 19.4")
+			return
+		}
 
 		before := harness.Do[featureflags.SettingsOutput](s, actionFeatureFlagSettingsGet, scope)
 		if !slices.Contains(featureFlagMinimumRoles, before.MinimumRole) {
