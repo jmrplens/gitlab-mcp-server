@@ -137,6 +137,31 @@ var declaredUndocumentedEndpoints = []endpointDeclaration{
 			"segments would be a shape of its own.",
 	},
 	{
+		Shape:    "/projects/*/releases/*/downloads/...",
+		Methods:  []string{"GET"},
+		Category: categoryPlaceholderTakesASlash,
+		Reason: "releases/_index.md documents GET /projects/:id/releases/:tag_name/downloads/:direct_asset_path, and " +
+			"lib/api/releases.rb mounts it as downloads/*direct_asset_path, so an asset path such as /bin/app.zip is " +
+			"sent as the segments release.asset_download escapes one by one and GitLab reads as one path. The " +
+			"recordings are the nested paths the handler's tests send, each a shape of its own to the comparison.",
+	},
+	{
+		Shape:    "/projects/*/snippets/*/discussions/*/notes",
+		Methods:  []string{"GET"},
+		Category: categoryUndocumentedMethod,
+		Reason: "discussions.md documents the POST of a project snippet discussion's notes and the PUT and DELETE of " +
+			"one note, and not their GET. lib/api/discussions.rb mounts the GET of the notes and of one note for every " +
+			"noteable, the live record holds both for snippets, and snippet.discussion_note_list and " +
+			"snippet.discussion_note_get send them.",
+	},
+	{
+		Shape:    "/projects/*/snippets/*/discussions/*/notes/*",
+		Methods:  []string{"GET"},
+		Category: categoryUndocumentedMethod,
+		Reason: "the GET of one note of a project snippet discussion, which discussions.md leaves out for the reason " +
+			"the declaration of the notes route above gives; snippet.discussion_note_get sends it.",
+	},
+	{
 		Shape:    "/projects/*/terraform/state/...",
 		Category: categoryDocumentedElsewhere,
 		Reason: "the Terraform state backend is documented under doc/administration/terraform_state and " +

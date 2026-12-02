@@ -86,9 +86,11 @@ func TestCreateAdmin_Success_SendsOnlyWhatTheCallerGave(t *testing.T) {
 		t.Errorf("body = %v, want exactly %v", body, want)
 	}
 	for key, value := range want {
-		if body[key] != value {
-			t.Errorf("body[%q] = %v, want %v", key, body[key], value)
-		}
+		t.Run(key, func(t *testing.T) {
+			if body[key] != value {
+				t.Errorf("body[%q] = %v, want %v", key, body[key], value)
+			}
+		})
 	}
 	if out.ID != 7 || out.ReadAdminUsers == nil || !*out.ReadAdminUsers {
 		t.Errorf("output = %+v, want admin role 7 granting read_admin_users", out)
@@ -294,14 +296,18 @@ func TestFormatAdminOutputMarkdown_NamesTheRoleAndItsPermissions(t *testing.T) {
 		ReadAdminUsers: new(true), ReadAdminGroups: new(false),
 	})
 	for _, want := range []string{"Admin Role #7", "Reads users", "Read Admin Users", actionMRListAdmin} {
-		if !strings.Contains(md, want) {
-			t.Errorf("card lacks %q:\n%s", want, md)
-		}
+		t.Run("holds "+want, func(t *testing.T) {
+			if !strings.Contains(md, want) {
+				t.Errorf("card lacks %q:\n%s", want, md)
+			}
+		})
 	}
 	for _, unwanted := range []string{"Base Access Level", "Read Admin Groups"} {
-		if strings.Contains(md, unwanted) {
-			t.Errorf("card holds %q:\n%s", unwanted, md)
-		}
+		t.Run("leaves out "+unwanted, func(t *testing.T) {
+			if strings.Contains(md, unwanted) {
+				t.Errorf("card holds %q:\n%s", unwanted, md)
+			}
+		})
 	}
 	if FormatAdminOutputMarkdown(AdminOutput{}) != "" {
 		t.Error("an admin role with no ID rendered a card")
@@ -320,9 +326,11 @@ func TestFormatAdminListMarkdown_ListsEachRoleWithItsPermissions(t *testing.T) {
 	for _, want := range []string{
 		"Admin Roles", "Support &#124; Auditor", "Read Admin CI/CD, Read Admin Users", "| 8 | Empty | - |", actionMRCreateAdmin,
 	} {
-		if !strings.Contains(md, want) {
-			t.Errorf("list lacks %q:\n%s", want, md)
-		}
+		t.Run(want, func(t *testing.T) {
+			if !strings.Contains(md, want) {
+				t.Errorf("list lacks %q:\n%s", want, md)
+			}
+		})
 	}
 	if empty := FormatAdminListMarkdown(AdminListOutput{}); !strings.Contains(empty, "admin roles") {
 		t.Errorf("empty list = %q, want the empty message naming admin roles", empty)

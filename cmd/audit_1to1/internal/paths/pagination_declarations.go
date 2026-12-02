@@ -157,6 +157,15 @@ var declaredUnpaginatedCollections = []paginationDeclaration{
 			"discussions, the thread list snippet.discussion_list reads, which GitLab does paginate.",
 	},
 	{
+		Package:  toolsDir + "/wikis",
+		Action:   "wiki.list",
+		Category: categoryEndpointNotPaginated,
+		Reason: "a project's wiki pages come from GET /projects/:id/wikis, which the record holds with with_content and " +
+			"no page and no per_page: GitLab answers every page of the wiki in one response. What put this on the " +
+			"list is GET /projects/:id/wiki_pages/:noteable_id/notes, the comments of a page wiki.note_list reads, " +
+			"which GitLab does paginate.",
+	},
+	{
 		Package:  toolsDir + "/runners",
 		Action:   "runner.list_managers",
 		Category: categoryEndpointNotPaginated,

@@ -87,6 +87,7 @@ func declaredRequiredness() map[declarationKey]declaration {
 		{action: "issue.note_update", field: "body"}:                        {DirectionGitLabOptional, categorySoleAttribute, reasonNoteBody},
 		{action: "mr_review.note_update", field: "body"}:                    {DirectionGitLabOptional, categorySoleAttribute, reasonNoteBody},
 		{action: "snippet.note_update", field: "body"}:                      {DirectionGitLabOptional, categorySoleAttribute, reasonNoteBody},
+		{action: "wiki.note_update", field: "body"}:                         {DirectionGitLabOptional, categorySoleAttribute, reasonNoteBody},
 		{action: "issue.discussion_update_note", field: "body"}:             {DirectionGitLabOptional, categoryOneAlternative, reasonDiscussionNoteBody},
 		{action: "repository.commit_discussion_update_note", field: "body"}: {DirectionGitLabOptional, categoryOneAlternative, reasonDiscussionNoteBody},
 		{action: "snippet.discussion_update_note", field: "body"}:           {DirectionGitLabOptional, categoryOneAlternative, reasonDiscussionNoteBody},
@@ -135,6 +136,12 @@ func declaredRequiredness() map[declarationKey]declaration {
 		{action: "repository.read_submodule_file", field: "ref"}: {DirectionGitLabRequires, categoryHandlerDefault, reasonSubmoduleRef},
 		{action: "project.label_update", field: "name"}:          {DirectionGitLabRequires, categoryHandlerDefault, reasonLabelSelector},
 		{action: "project.label_delete", field: "name"}:          {DirectionGitLabRequires, categoryHandlerDefault, reasonLabelSelector},
+		{action: "ci_catalog.publish", field: "metadata"}: {
+			DirectionGitLabRequires, categoryHandlerDefault,
+			"lib/api/ci/catalog.rb requires metadata on POST /projects/:id/catalog/publish even when it holds nothing; " +
+				"the handler sends it as an empty object when the caller gives none, which has GitLab read the " +
+				"components from the repository at the release's commit, as the schema says",
+		},
 
 		// The lock info, of which GitLab keeps the ID alone (issue 1597).
 		{action: actionTerraformStateLock, field: "operation"}: {DirectionGitLabRequires, categoryHandlerDefault, reasonLockInfo},
