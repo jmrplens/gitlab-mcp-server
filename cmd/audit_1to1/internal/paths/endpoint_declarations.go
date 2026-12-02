@@ -205,6 +205,17 @@ var declaredUndocumentedEndpoints = []endpointDeclaration{
 			"made before its project became a catalog resource.",
 	},
 	{
+		Shape:    "/projects/*/ml/mlflow/api/2.0/mlflow-artifacts/artifacts/...",
+		Methods:  []string{"GET"},
+		Category: categoryDocumentedElsewhere,
+		Reason: "the MLflow API GitLab serves to the MLflow client is documented under " +
+			"doc/user/project/ml/experiment_tracking/mlflow_client.md, which names the tracking URI the client " +
+			"appends its own routes to, and never as an API reference page. GitLab mounts the artifact file read " +
+			"(lib/api/ml/mlflow_artifacts/artifacts.rb), the live record holds it, and " +
+			"doc/auth/tokens/fine_grained_access_tokens_rest.md lists it under read_ml_flow_artifact. " +
+			"model_registry.mlflow_artifact_download sends it, its file path spanning as many segments as the artifact's.",
+	},
+	{
 		Shape:    "/usage_data/track_events",
 		Category: categoryDocumentedInProse,
 		Reason: "usage_data.md documents it in a sentence and a curl example and never as an endpoint line, " +

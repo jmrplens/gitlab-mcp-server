@@ -48,8 +48,6 @@ const (
 	issueJobRoutes = 1620
 	// issueRunnerRoutes tracks the runner routes no action reaches.
 	issueRunnerRoutes = 1621
-	// issueModelRegistryRoutes tracks the model registry routes no action reaches.
-	issueModelRegistryRoutes = 1634
 )
 
 // on lists the verbs a row answers, every verb when it lists none.
@@ -670,13 +668,13 @@ var routeFamilies = []routeFamily{
 		"lists, reads, creates, updates and deletes a project's Debian distributions and reads one's signing key, the API that configures the repository apt reads"),
 	tracked(issuePackageRoutes, 6, on(), "/groups/*/-/debian_distributions/**",
 		"lists, reads, creates, updates and deletes a group's Debian distributions and reads one's signing key, the API that configures the repository apt reads"),
-	// The model registry domain (issueModelRegistryRoutes).
+	// The model registry domain: what the MLflow client speaks. The one
+	// artifact file download, GET .../mlflow-artifacts/artifacts/:model_version/*file_path,
+	// is reached by model_registry.mlflow_artifact_download.
 	protocol("MLflow", 28, on(), "/projects/*/ml/mlflow/api/2.0/mlflow/**",
 		"the tracking and model registry API: experiments, runs and their metrics, parameters and tags, registered models, their versions and aliases"),
 	protocol("MLflow", 1, on(http.MethodGet), "/projects/*/ml/mlflow/api/2.0/mlflow-artifacts/artifacts",
 		"the list of a model version's artifacts"),
-	download(issueModelRegistryRoutes, 1, "/projects/*/ml/mlflow/api/2.0/mlflow-artifacts/artifacts/*/*",
-		"downloads a model version's artifact file through the MLflow artifacts API; model_registry.download downloads a model package's files"),
 	// The virtual registry domain (issueVirtualRegistryRoutes).
 	tracked(issueVirtualRegistryRoutes, 16, on(), "/virtual_registries/container/**",
 		"manages the container virtual registries: a registry, its upstreams and their place in it, their caches and cache entries, and a test of an upstream's connection"),

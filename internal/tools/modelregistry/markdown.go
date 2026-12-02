@@ -39,6 +39,33 @@ func downloadHeading(filename string) string {
 	return "ML Model Package: " + filename
 }
 
+// FormatMLflowArtifactDownloadMarkdown renders a file downloaded through the
+// MLflow artifacts API as the card of one object: the project, the model
+// version or candidate run, the file's path and its size, with the note that
+// the bytes travel in the structured output.
+func FormatMLflowArtifactDownloadMarkdown(o MLflowArtifactDownloadOutput) string {
+	var sb strings.Builder
+	// Every one of these is echoed from the caller's own arguments.
+	c := toolutil.NewCard(&sb, mlflowArtifactHeading(o.FilePath))
+	c.Field("Project", o.ProjectID)
+	c.Field("Model Version", o.ModelVersion)
+	c.Field("File Path", o.FilePath)
+	c.Field("Size", fmt.Sprintf("%d bytes", o.SizeBytes))
+	c.Note("_Content is base64-encoded in the structured JSON output._")
+	c.End("Use `model_registry.download` to download a file of the model version's package by its directory and file name")
+	return sb.String()
+}
+
+// mlflowArtifactHeading names the card after the file's path, and after the
+// resource alone when there is none.
+func mlflowArtifactHeading(filePath string) string {
+	if strings.TrimSpace(filePath) == "" {
+		return "MLflow Artifact"
+	}
+	return "MLflow Artifact: " + filePath
+}
+
 func init() {
-	toolutil.RegisterMarkdown(FormatDownloadMarkdown) // DownloadOutput
+	toolutil.RegisterMarkdown(FormatDownloadMarkdown)               // DownloadOutput
+	toolutil.RegisterMarkdown(FormatMLflowArtifactDownloadMarkdown) // MLflowArtifactDownloadOutput
 }

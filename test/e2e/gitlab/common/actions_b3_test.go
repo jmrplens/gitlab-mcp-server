@@ -265,9 +265,12 @@ const (
 	actionSavedViewDelete      harness.ActionID = "issue.work_item_saved_view_delete"
 )
 
-// The model registry download, the one action of its tool the old suite
-// drove.
-const actionModelRegistryDownload harness.ActionID = "model_registry.download"
+// The model registry's two downloads: a model package's file by its
+// directory and name, and an artifact file through the MLflow artifacts API.
+const (
+	actionModelRegistryDownload               harness.ActionID = "model_registry.download"
+	actionModelRegistryMLflowArtifactDownload harness.ActionID = "model_registry.mlflow_artifact_download"
+)
 
 // A project's cluster agents and their tokens, on the admin tool.
 const (
