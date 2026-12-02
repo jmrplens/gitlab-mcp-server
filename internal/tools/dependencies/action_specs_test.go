@@ -27,8 +27,8 @@ func TestActionSpecs_Metadata(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	}))
 	specs := ActionSpecs(client)
-	if len(specs) != 4 {
-		t.Fatalf("len(ActionSpecs) = %d, want 4", len(specs))
+	if len(specs) != 6 {
+		t.Fatalf("len(ActionSpecs) = %d, want 6", len(specs))
 	}
 	for _, spec := range specs {
 		if spec.OwnerPackage != "dependencies" || spec.IndividualTool.Name == "" {
@@ -50,6 +50,50 @@ func TestActionSpecs_Metadata(t *testing.T) {
 	}
 	if byTool["gitlab_download_dependency_list_export"].ParameterGuidance["export_id"].SemanticRole == "" {
 		t.Fatal("gitlab_download_dependency_list_export should define export_id parameter guidance")
+	}
+	if byTool["gitlab_dependency_project_export_create"].ParameterGuidance["project_id"].SemanticRole == "" {
+		t.Fatal("gitlab_dependency_project_export_create should define project_id parameter guidance")
+	}
+	if byTool["gitlab_dependency_group_export_create"].ParameterGuidance["group_id"].SemanticRole == "" {
+		t.Fatal("gitlab_dependency_group_export_create should define group_id parameter guidance")
+	}
+}
+
+// TestActionSpecs_NamespaceExports_OfferTheFormatsTheirRouteAccepts holds the
+// export_type enum of the project and group exports to the values GitLab's
+// route declares for each: a project takes dependency_list, csv and
+// cyclonedx_1_6_json, a group json_array and csv, and neither takes the
+// pipeline's sbom. Offering the other route's values would have GitLab refuse
+// the call with 400.
+func TestActionSpecs_NamespaceExports_OfferTheFormatsTheirRouteAccepts(t *testing.T) {
+	tests := []struct {
+		name   string
+		action string
+		want   []string
+	}{
+		{name: "project", action: "project_export_create", want: []string{"dependency_list", "csv", "cyclonedx_1_6_json"}},
+		{name: "group", action: "group_export_create", want: []string{"json_array", "csv"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			opts := dependencyOptions(tt.action, "gitlab_tool")
+			if len(opts.InputSchemaOverrides) != 1 {
+				t.Fatalf("InputSchemaOverrides = %d, want one enum on export_type", len(opts.InputSchemaOverrides))
+			}
+			override := opts.InputSchemaOverrides[0]
+			if override.PropertyPath != "export_type" {
+				t.Fatalf("override names %q, want export_type", override.PropertyPath)
+			}
+			got, ok := override.Values["enum"].([]any)
+			if !ok || len(got) != len(tt.want) {
+				t.Fatalf("export_type enum = %v, want %v", override.Values["enum"], tt.want)
+			}
+			for i, v := range tt.want {
+				if got[i] != v {
+					t.Errorf("export_type enum[%d] = %v, want %q", i, got[i], v)
+				}
+			}
+		})
 	}
 }
 
@@ -177,6 +221,8 @@ func TestActionSpecs_CallRoutes(t *testing.T) {
 	}{
 		{"gitlab_list_project_dependencies", map[string]any{"project_id": "42"}},
 		{"gitlab_create_dependency_list_export", map[string]any{"pipeline_id": 100}},
+		{"gitlab_dependency_project_export_create", map[string]any{"project_id": "42"}},
+		{"gitlab_dependency_group_export_create", map[string]any{"group_id": "7"}},
 		{"gitlab_get_dependency_list_export", map[string]any{"export_id": 1}},
 		{"gitlab_download_dependency_list_export", map[string]any{"export_id": 1}},
 	}

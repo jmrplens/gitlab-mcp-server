@@ -23,6 +23,8 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 	return []toolutil.ActionSpec{
 		dependencyReadSpec("list", toolutil.RouteAction(client, ListDeps), "gitlab_list_project_dependencies"),
 		dependencyCreateSpec("export_create", toolutil.RouteAction(client, CreateExport), "gitlab_create_dependency_list_export"),
+		dependencyCreateSpec("project_export_create", toolutil.RouteAction(client, CreateProjectExport), "gitlab_dependency_project_export_create"),
+		dependencyCreateSpec("group_export_create", toolutil.RouteAction(client, CreateGroupExport), "gitlab_dependency_group_export_create"),
 		dependencyReadSpec("export_get", toolutil.RouteAction(client, GetExport), "gitlab_get_dependency_list_export"),
 		dependencyReadSpec("export_download", toolutil.RouteAction(client, DownloadExport), "gitlab_download_dependency_list_export"),
 	}
@@ -40,6 +42,7 @@ func dependencyOptions(actionName, individualTool string) toolutil.ActionSpecOpt
 	guidance := map[string]toolutil.ParameterGuidance{}
 	aliases := []string{}
 	usage := ""
+	description := ""
 	var overrides []toolutil.InputSchemaOverride
 	switch actionName {
 	case "list":
@@ -62,6 +65,30 @@ func dependencyOptions(actionName, individualTool string) toolutil.ActionSpecOpt
 			SemanticRole:   "pipeline_id",
 			ValueSource:    "Pipeline numeric ID to export dependencies from.",
 			ExampleBinding: "params.pipeline_id:100",
+		}
+	case "project_export_create":
+		aliases = []string{"export project dependency list", "project sbom export", "project dependencies csv export"}
+		usage = "Export a project's dependency list as a JSON list, CSV or CycloneDX 1.6 SBOM. Creation is async: poll dependency.export_get until its status is finished."
+		description = "Export a project's dependency list as a JSON list, CSV or CycloneDX 1.6 SBOM (Ultimate). Returns: the export's ID, status, type and download URL. Creation is async. See also: gitlab_get_dependency_list_export, gitlab_download_dependency_list_export."
+		guidance["project_id"] = toolutil.ParameterGuidance{
+			SemanticRole:   "scope_project",
+			ValueSource:    "Project ID or path whose dependency list to export.",
+			ExampleBinding: `params.project_id:"group/project"`,
+		}
+		overrides = []toolutil.InputSchemaOverride{
+			toolutil.SchemaEnumOverride("export_type", "dependency_list", "csv", "cyclonedx_1_6_json"),
+		}
+	case "group_export_create":
+		aliases = []string{"export group dependency list", "group dependencies export", "group dependencies csv export"}
+		usage = "Export a group's dependency list, across its projects and subgroups, as a JSON array or CSV. Creation is async: poll dependency.export_get until its status is finished."
+		description = "Export a group's dependency list, across its projects and subgroups, as a JSON array or CSV (Ultimate). Returns: the export's ID, status, type and download URL. Creation is async. See also: gitlab_get_dependency_list_export, gitlab_download_dependency_list_export."
+		guidance["group_id"] = toolutil.ParameterGuidance{
+			SemanticRole:   "scope_group",
+			ValueSource:    "Group ID or path whose dependency list to export.",
+			ExampleBinding: `params.group_id:"my-group"`,
+		}
+		overrides = []toolutil.InputSchemaOverride{
+			toolutil.SchemaEnumOverride("export_type", "json_array", "csv"),
 		}
 	case "export_get", "export_download":
 		if actionName == "export_get" {
@@ -89,8 +116,9 @@ func dependencyOptions(actionName, individualTool string) toolutil.ActionSpecOpt
 		Edition:              "premium",
 		OwnerPackage:         "dependencies",
 		IndividualTool: toolutil.IndividualToolSpec{
-			Name:  individualTool,
-			Title: toolutil.TitleFromName(individualTool),
+			Name:        individualTool,
+			Title:       toolutil.TitleFromName(individualTool),
+			Description: description,
 		},
 	}
 }

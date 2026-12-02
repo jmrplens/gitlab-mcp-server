@@ -62,6 +62,8 @@ const (
 const (
 	actionDependencyList           harness.ActionID = "dependency.list"
 	actionDependencyExportCreate   harness.ActionID = "dependency.export_create"
+	actionDependencyProjectExport  harness.ActionID = "dependency.project_export_create"
+	actionDependencyGroupExport    harness.ActionID = "dependency.group_export_create"
 	actionDependencyExportGet      harness.ActionID = "dependency.export_get"
 	actionDependencyExportDownload harness.ActionID = "dependency.export_download"
 )

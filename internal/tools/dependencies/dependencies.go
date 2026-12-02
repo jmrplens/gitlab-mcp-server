@@ -5,6 +5,7 @@ package dependencies
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"time"
 
@@ -27,6 +28,23 @@ type ListInput struct {
 type CreateExportInput struct {
 	PipelineID int64  `json:"pipeline_id" jsonschema:"Pipeline ID to export dependencies from,required"`
 	ExportType string `json:"export_type,omitempty" jsonschema:"Export type (default: sbom)"`
+}
+
+// CreateProjectExportInput defines parameters for exporting a project's
+// dependency list, which GitLab builds from the project's default branch
+// rather than from one pipeline.
+type CreateProjectExportInput struct {
+	ProjectID  toolutil.StringOrInt `json:"project_id"            jsonschema:"Project ID or URL-encoded path,required"`
+	ExportType string               `json:"export_type,omitempty" jsonschema:"File format of the export: dependency_list (GitLab's default, a JSON list), csv or cyclonedx_1_6_json"`
+	SendEmail  bool                 `json:"send_email,omitempty"  jsonschema:"Email the requesting user when the export completes (GitLab's default: false)"`
+}
+
+// CreateGroupExportInput defines parameters for exporting a group's
+// dependency list, which covers the projects of the group and its subgroups.
+type CreateGroupExportInput struct {
+	GroupID    toolutil.StringOrInt `json:"group_id"              jsonschema:"Group ID or URL-encoded path,required"`
+	ExportType string               `json:"export_type,omitempty" jsonschema:"File format of the export: json_array (GitLab's default) or csv"`
+	SendEmail  bool                 `json:"send_email,omitempty"  jsonschema:"Email the requesting user when the export completes (GitLab's default: false)"`
 }
 
 // GetExportInput defines parameters for checking a dependency list export status.
@@ -143,6 +161,12 @@ func toExportOutput(op string, e *gl.DependencyListExport, captured *gitlabclien
 	if err := captured.Decode(&extra); err != nil {
 		return ExportOutput{}, toolutil.WrapErr(op, err)
 	}
+	return exportOutputFrom(e, extra), nil
+}
+
+// exportOutputFrom joins the four fields client-go models and the four it
+// does not into the export's output.
+func exportOutputFrom(e *gl.DependencyListExport, extra exportExtra) ExportOutput {
 	return ExportOutput{
 		ID:          e.ID,
 		Status:      extra.Status,
@@ -152,7 +176,109 @@ func toExportOutput(op string, e *gl.DependencyListExport, captured *gitlabclien
 		ExpiresAt:   toolutil.RFC3339Ptr(extra.ExpiresAt),
 		Self:        e.Self,
 		Download:    e.Download,
-	}, nil
+	}
+}
+
+// exportRequest is the POST body of a project's or a group's export: the two
+// parameters both routes declare, each sent only when the caller gave it, so
+// GitLab applies its own default otherwise.
+type exportRequest struct {
+	ExportType string `json:"export_type,omitempty"`
+	SendEmail  bool   `json:"send_email,omitempty"`
+}
+
+// exportAPI is the whole of API::Entities::DependencyListExport, decoded in
+// one pass from the answer of a request this package sends itself.
+type exportAPI struct {
+	gl.DependencyListExport
+	exportExtra
+}
+
+// projectExportsPath and groupExportsPath spell the two export routes
+// client-go has no method for.
+func projectExportsPath(escapedID string) string {
+	return fmt.Sprintf("projects/%s/dependency_list_exports", escapedID)
+}
+
+func groupExportsPath(escapedID string) string {
+	return fmt.Sprintf("groups/%s/dependency_list_exports", escapedID)
+}
+
+// postNamespaceExport sends the export POST of a project or a group and
+// decodes the export GitLab answers with. client-go models only the
+// pipeline's export route, so the request is built here.
+func postNamespaceExport(ctx context.Context, client *gitlabclient.Client, path string, body exportRequest) (ExportOutput, error) {
+	req, err := client.GL().NewRequest(http.MethodPost, path, body, []gl.RequestOptionFunc{gl.WithContext(ctx)})
+	if err != nil {
+		return ExportOutput{}, err
+	}
+	var e exportAPI
+	if _, err = client.GL().Do(req, &e); err != nil {
+		return ExportOutput{}, err
+	}
+	return exportOutputFrom(&e.DependencyListExport, e.exportExtra), nil
+}
+
+// namespaceExportArgs carries what tells the project export from the group
+// export apart.
+type namespaceExportArgs struct {
+	scopeID       toolutil.StringOrInt
+	operation     string
+	requiredField string
+	path          func(string) string
+	body          exportRequest
+	notFoundHint  string
+	exportTypes   string
+}
+
+// createNamespaceExport validates the scope, sends the export and words the
+// refusals.
+func createNamespaceExport(ctx context.Context, client *gitlabclient.Client, args namespaceExportArgs) (ExportOutput, error) {
+	if err := ctx.Err(); err != nil {
+		return ExportOutput{}, err
+	}
+	if args.scopeID == "" {
+		return ExportOutput{}, toolutil.WrapErrWithMessage(args.operation, toolutil.ErrFieldRequired(args.requiredField))
+	}
+	out, err := postNamespaceExport(ctx, client, args.path(gl.PathEscape(string(args.scopeID))), args.body)
+	if err == nil {
+		return out, nil
+	}
+	if toolutil.IsHTTPStatus(err, http.StatusNotFound) {
+		return ExportOutput{}, toolutil.WrapErrWithHint(args.operation, err, args.notFoundHint)
+	}
+	if toolutil.IsPermissionRefusal(err) {
+		return ExportOutput{}, toolutil.WrapErrWithHint(args.operation, err,
+			"exporting a dependency list needs the read_dependency permission (Developer role or higher) and an Ultimate license")
+	}
+	return ExportOutput{}, toolutil.WrapErrWithStatusHint(args.operation, err, http.StatusBadRequest,
+		"export_type takes "+args.exportTypes+"; creation is async. Poll with dependency.export_get until its status is finished")
+}
+
+// CreateProjectExport creates a dependency list export of a project.
+func CreateProjectExport(ctx context.Context, client *gitlabclient.Client, input CreateProjectExportInput) (ExportOutput, error) {
+	return createNamespaceExport(ctx, client, namespaceExportArgs{
+		scopeID:       input.ProjectID,
+		operation:     "dependencyCreateProjectExport",
+		requiredField: "project_id",
+		path:          projectExportsPath,
+		body:          exportRequest{ExportType: input.ExportType, SendEmail: input.SendEmail},
+		notFoundHint:  "verify project_id with project.list; dependency list exports need an Ultimate license",
+		exportTypes:   "dependency_list, csv or cyclonedx_1_6_json",
+	})
+}
+
+// CreateGroupExport creates a dependency list export of a group.
+func CreateGroupExport(ctx context.Context, client *gitlabclient.Client, input CreateGroupExportInput) (ExportOutput, error) {
+	return createNamespaceExport(ctx, client, namespaceExportArgs{
+		scopeID:       input.GroupID,
+		operation:     "dependencyCreateGroupExport",
+		requiredField: "group_id",
+		path:          groupExportsPath,
+		body:          exportRequest{ExportType: input.ExportType, SendEmail: input.SendEmail},
+		notFoundHint:  "verify group_id with group.list; dependency list exports need an Ultimate license",
+		exportTypes:   "json_array or csv",
+	})
 }
 
 // ListDeps lists dependencies for a project.

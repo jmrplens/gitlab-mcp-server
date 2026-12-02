@@ -64,8 +64,6 @@ const (
 	issueMemberRoleRoutes = 1629
 	// issueCICatalogRoutes tracks the CI/CD catalog routes no action reaches.
 	issueCICatalogRoutes = 1631
-	// issueDependencyRoutes tracks the dependency routes no action reaches.
-	issueDependencyRoutes = 1632
 	// issueEnterpriseUserRoutes tracks the enterprise user routes no action reaches.
 	issueEnterpriseUserRoutes = 1633
 	// issueModelRegistryRoutes tracks the model registry routes no action reaches.
@@ -823,9 +821,6 @@ var routeFamilies = []routeFamily{
 	// The CI/CD catalog domain (issueCICatalogRoutes).
 	tracked(issueCICatalogRoutes, 1, on(http.MethodPost), "/projects/*/catalog/publish",
 		"publishes a component project's release as a version of the CI/CD catalog, which ci_catalog.list and ci_catalog.get read"),
-	// The dependency domain (issueDependencyRoutes).
-	tracked(issueDependencyRoutes, 2, on(http.MethodPost), "/*/*/dependency_list_exports",
-		"exports a group's or a project's dependency list; dependency.export_create exports a pipeline's"),
 	// The enterprise user domain (issueEnterpriseUserRoutes).
 	tracked(issueEnterpriseUserRoutes, 1, on(http.MethodPatch), "/groups/*/enterprise_users/*",
 		"updates an enterprise user's attributes; enterprise_user.* read and delete one and disable its two-factor authentication"),

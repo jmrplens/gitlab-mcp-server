@@ -358,7 +358,9 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 		if err != nil {
 			t.Fatalf(fmtListToolsErr, err)
 		}
-		// 1099 = 1098 + dora_metrics.deployment_frequency (Ultimate, issue
+		// 1101 = 1099 + dependency.project_export_create and
+		// dependency.group_export_create (Ultimate, issue 1632). The 1099
+		// was 1098 + dora_metrics.deployment_frequency (Ultimate, issue
 		// 1630). The 1098 was 1096 + feature_flags.feature_flag_settings_get
 		// and feature_flags.feature_flag_settings_update (Free, GitLab 19.4,
 		// issue 1626). The 1096 was 1095 + environment.stop_stale (Free,
@@ -376,7 +378,7 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 		// 1073 was 1065 + 7 work item saved view actions (get/list/create/
 		// update/delete/subscribe/unsubscribe, Free, client-go v2.62.0)
 		// + 1 Dependency Firewall package evaluation (Premium).
-		const expectedTools = 1099
+		const expectedTools = 1101
 		if len(result.Tools) != expectedTools {
 			t.Errorf("tool count = %d, want %d", len(result.Tools), expectedTools)
 			for _, tool := range result.Tools {

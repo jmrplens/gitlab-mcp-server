@@ -329,6 +329,19 @@ var upstreamWaits = []Entry{
 		Reason: "client-go has no method for GET and PUT /projects/:id/feature_flags_settings, which GitLab 19.4 added, so feature_flags.feature_flag_settings_get and feature_flags.feature_flag_settings_update send their request through NewRequest",
 	},
 	{
+		Category: CategoryUpstream,
+		Sites:    []string{"dependencies.postNamespaceExport"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "POST /projects/:/dependency_list_exports"},
+			NoMethodFor{Route: "POST /groups/:/dependency_list_exports"},
+			LacksKey{Type: "DependencyListExport", Key: "status"},
+			LacksKey{Type: "DependencyListExport", Key: "export_type"},
+			LacksKey{Type: "DependencyListExport", Key: "send_email"},
+			LacksKey{Type: "DependencyListExport", Key: "expires_at"},
+		},
+		Reason: "client-go models only the pipeline's dependency list export, and its DependencyListExport none of status, export_type, send_email and expires_at, so dependency.project_export_create and dependency.group_export_create post a project's and a group's export through NewRequest and decode the whole export entity themselves",
+	},
+	{
 		Category:   CategoryUpstream,
 		Sites:      []string{"fixture.listGroupHookEvents"},
 		Predicates: []Predicate{NoMethodFor{Route: "GET /groups/:/hooks/:/events"}},

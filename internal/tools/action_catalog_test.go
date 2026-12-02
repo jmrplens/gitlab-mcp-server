@@ -883,7 +883,9 @@ const (
 	// Premium/Ultimate). See cmd/audit_edition_tier.
 	expectedBaseDynamicCatalogActions = 881
 	// expectedEnterpriseDynamicCatalogActions identifies the expected enterprise dynamic catalog actions constant used by this package.
-	// 1103 = 1102 + dora_metrics.deployment_frequency (Ultimate, issue 1630).
+	// 1105 = 1103 + dependency.project_export_create and
+	// dependency.group_export_create (Ultimate, issue 1632). The 1103 was
+	// 1102 + dora_metrics.deployment_frequency (Ultimate, issue 1630).
 	// The 1102 was 1100 + feature_flags.feature_flag_settings_get and
 	// feature_flags.feature_flag_settings_update (Free, GitLab 19.4, issue
 	// 1626). The 1100 was 1099 + environment.stop_stale (Free, client-go
@@ -900,9 +902,11 @@ const (
 	// 1069 + 7 work item saved view actions (get/list/create/update/
 	// delete/subscribe/unsubscribe, Free, client-go v2.62.0)
 	// + 1 Dependency Firewall package evaluation (Premium).
-	expectedEnterpriseDynamicCatalogActions = 1103
+	expectedEnterpriseDynamicCatalogActions = 1105
 	// expectedGitLabComEnterpriseCatalogActions identifies the expected GitLab com enterprise catalog actions constant used by this package.
-	// 1124 = 1123 + dora_metrics.deployment_frequency (Ultimate, issue 1630).
+	// 1126 = 1124 + dependency.project_export_create and
+	// dependency.group_export_create (Ultimate, issue 1632). The 1124 was
+	// 1123 + dora_metrics.deployment_frequency (Ultimate, issue 1630).
 	// The 1123 was 1121 + feature_flags.feature_flag_settings_get and
 	// feature_flags.feature_flag_settings_update (Free, GitLab 19.4, issue
 	// 1626). The 1115 was 1114 + orbit.grep (GitLab.com Premium, issue 1586).
@@ -926,7 +930,7 @@ const (
 	// + 12 achievement actions (Free, client-go v2.64.0), and the 1083 was
 	// 1075 + 7 work item saved view actions (Free, client-go v2.62.0)
 	// + 1 Dependency Firewall package evaluation (Premium).
-	expectedGitLabComEnterpriseCatalogActions = 1124
+	expectedGitLabComEnterpriseCatalogActions = 1126
 )
 
 // TestActionCatalog_BaselineCountsDoNotRegress covers ActionCatalog with table-driven subtests for baseline counts do not regress.
