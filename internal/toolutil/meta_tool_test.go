@@ -3535,6 +3535,51 @@ func TestCompactParamsSchema_PropertyWithEnum(t *testing.T) {
 	}
 }
 
+// TestCompactParamsSchema_ObjectProperty_KeepsItsKeysAccepted asserts that
+// the compact entry of an object-typed property says which keys it accepts,
+// and that the schema lockdown leaves that answer alone: a map stays open and
+// keeps a simple value type, a struct whose properties the entry drops stays
+// open, and only an object the full schema closes without naming a key stays
+// closed. Before, every one of them reached the lockdown without
+// additionalProperties and was closed with no properties, so the compact
+// schema refused every key a caller could send.
+func TestCompactParamsSchema_ObjectProperty_KeepsItsKeysAccepted(t *testing.T) {
+	cases := []struct {
+		name string
+		prop map[string]any
+		want any
+	}{
+		{name: "open map", prop: map[string]any{"type": "object", "additionalProperties": true, "properties": map[string]any{}}, want: true},
+		{name: "map of strings", prop: map[string]any{"type": "object", "additionalProperties": map[string]any{"type": "string", "description": "x"}}, want: map[string]any{"type": "string"}},
+		{name: "map of alternatives", prop: map[string]any{"type": "object", "additionalProperties": map[string]any{"oneOf": []any{map[string]any{"type": "string"}}}}, want: true},
+		{
+			name: "closed struct with properties",
+			prop: map[string]any{"type": "object", "additionalProperties": false, "properties": map[string]any{"url": map[string]any{"type": "string"}}},
+			want: true,
+		},
+		{name: "closed with no keys", prop: map[string]any{"type": "object", "additionalProperties": false}, want: false},
+		{name: "nothing declared", prop: map[string]any{"type": "object"}, want: true},
+		{name: "nullable object", prop: map[string]any{"type": []any{"null", "object"}}, want: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := compactParamsSchema(map[string]any{"type": "object", "properties": map[string]any{"p": tc.prop}})
+			lockdownSchemaNode(got)
+			entry, _ := got["properties"].(map[string]any)["p"].(map[string]any)
+			if !reflect.DeepEqual(entry["additionalProperties"], tc.want) {
+				t.Errorf("additionalProperties = %#v after lockdown, want %#v", entry["additionalProperties"], tc.want)
+			}
+		})
+	}
+	t.Run("scalar", func(t *testing.T) {
+		got := compactParamsSchema(map[string]any{"type": "object", "properties": map[string]any{"p": map[string]any{"type": "string"}}})
+		entry, _ := got["properties"].(map[string]any)["p"].(map[string]any)
+		if _, has := entry["additionalProperties"]; has {
+			t.Errorf("a string property carries additionalProperties: %v", entry)
+		}
+	})
+}
+
 // TestCompactParamsSchema_ResolvesTopLevelRef inlines a $ref before
 // compacting so the final schema reflects the referenced definition.
 func TestCompactParamsSchema_ResolvesTopLevelRef(t *testing.T) {

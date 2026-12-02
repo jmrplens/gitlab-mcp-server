@@ -3219,6 +3219,9 @@ func compactParamsSchema(s map[string]any) map[string]any {
 		if e, has := pm["enum"]; has {
 			entry["enum"] = e
 		}
+		if declaresObjectType(pm) {
+			entry["additionalProperties"] = compactAdditionalProperties(pm)
+		}
 		compact[k] = entry
 	}
 	return map[string]any{
@@ -3226,6 +3229,44 @@ func compactParamsSchema(s map[string]any) map[string]any {
 		"properties":           compact,
 		"additionalProperties": true,
 	}
+}
+
+// declaresObjectType reports whether a property schema's type is object, on
+// its own or as one of a list of types such as ["object", "null"].
+func declaresObjectType(pm map[string]any) bool {
+	switch t := pm["type"].(type) {
+	case string:
+		return t == "object"
+	case []any:
+		for _, item := range t {
+			if item == "object" {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// compactAdditionalProperties is what the compact entry of an object-typed
+// property says about the keys it accepts. The entry drops the property's
+// own properties, and the schema lockdown closes every object that does not
+// declare additionalProperties, so an entry that said nothing would refuse
+// every key: a map such as a GraphQL document's variables, and a struct such
+// as a bulk import's configuration, whose url and access_token the compact
+// schema no longer lists. The entry is therefore open, keeping the value type
+// of a map whose values declare one, and closed only for an object the full
+// schema closes without naming a single key, which accepts none either way.
+func compactAdditionalProperties(pm map[string]any) any {
+	switch additional := pm["additionalProperties"].(type) {
+	case bool:
+		props, _ := pm["properties"].(map[string]any)
+		return additional || len(props) > 0
+	case map[string]any:
+		if t, has := additional["type"]; has {
+			return map[string]any{"type": t}
+		}
+	}
+	return true
 }
 
 // resolveTopLevelRef returns the schema with a top-level "$ref" replaced by
