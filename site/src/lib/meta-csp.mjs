@@ -55,11 +55,28 @@ const EXECUTABLE_TYPES = new Set([
 // the element too.
 const SCRIPT =
 	/<script(?=[\s/>])((?:"[^"]*"|'[^']*'|[^"'>])*)>([\s\S]*?)<\/script(?=[\s/>])[^>]*>/gi;
+const ATTRIBUTE =
+	/([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'<>]+)))?/g;
 const CHARSET = /<meta\s+charset=["']?utf-8["']?\s*\/?>/i;
 const META_CSP =
 	/<meta\s+http-equiv=["']?content-security-policy["']?\s+content="([^"]*)"\s*\/?>/i;
 const ANY_META_CSP = /http-equiv=["']?content-security-policy/i;
 const REDIRECT_STUB = /<meta\s+http-equiv=["']?refresh\b/i;
+/**
+ * The attributes of a start tag, by lower-case name. Text inside a quoted value
+ * is never read as an attribute.
+ * @param {string} attrs
+ * @returns {Map<string, string>}
+ */
+function attributesOf(attrs) {
+	const found = new Map();
+	for (const [, name, double, single, bare] of attrs.matchAll(ATTRIBUTE)) {
+		const key = name.toLowerCase();
+		if (!found.has(key)) found.set(key, double ?? single ?? bare ?? "");
+	}
+	return found;
+}
+
 /**
  * The hash source of every inline script the browser would run, hashed as it
  * sits between the tags: a script element is raw text.
@@ -69,8 +86,9 @@ const REDIRECT_STUB = /<meta\s+http-equiv=["']?refresh\b/i;
 export function inlineScriptHashes(html) {
 	const hashes = new Set();
 	for (const [, attrs, body] of html.matchAll(SCRIPT)) {
-		if (/\ssrc\s*=/i.test(attrs)) continue;
-		const type = (/\stype\s*=\s*["']?([^"'\s>]*)/i.exec(attrs)?.[1] ?? "")
+		const attributes = attributesOf(attrs);
+		if (attributes.has("src")) continue;
+		const type = (attributes.get("type") ?? "")
 			.split(";")[0]
 			.trim()
 			.toLowerCase();
@@ -92,7 +110,9 @@ export function policyFor(html, base = "") {
 	const rest = base
 		.split(";")
 		.map((directive) => directive.trim())
-		.filter((directive) => directive && !/^script-src\s/i.test(directive));
+		.filter(
+			(directive) => directive && !/^script-src(?:\s|$)/i.test(directive),
+		);
 	return [...rest, script.join(" ")].join("; ");
 }
 

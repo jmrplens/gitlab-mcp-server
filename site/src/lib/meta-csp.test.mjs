@@ -74,3 +74,21 @@ test("writing the policy twice changes nothing", () => {
 	const once = withPolicy(page("<script>a()</script>"), "p");
 	assert.equal(withPolicy(once, "p"), once);
 });
+
+test("text inside a quoted value is not an attribute", () => {
+	assert.deepEqual(
+		inlineScriptHashes(
+			page(
+				`<script title="a src=x type='application/json'">a()</script><script TYPE='application/json' title=">">{}</script>`,
+			),
+		),
+		[sha("a()")],
+	);
+});
+
+test("an empty script-src does not outrank the hashes", () => {
+	assert.equal(
+		policyFor("<script>a()</script>", "script-src; img-src 'self'"),
+		`img-src 'self'; script-src 'self' 'wasm-unsafe-eval' ${sha("a()")}`,
+	);
+});
