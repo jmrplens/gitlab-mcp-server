@@ -174,6 +174,7 @@ const (
 	actionEnterpriseUserGet        harness.ActionID = "enterprise_user.get"
 	actionEnterpriseUserDisable2FA harness.ActionID = "enterprise_user.disable_2fa"
 	actionEnterpriseUserDelete     harness.ActionID = "enterprise_user.delete"
+	actionEnterpriseUserUpdate     harness.ActionID = "enterprise_user.update"
 )
 
 // The licensed reads and writes of the group tool that stand on a group

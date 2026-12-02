@@ -5,6 +5,8 @@ package enterpriseusers
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"net/http"
 	"time"
 
@@ -49,6 +51,32 @@ type DeleteInput struct {
 	UserID     int64                `json:"user_id"     jsonschema:"User ID,required"`
 	HardDelete *bool                `json:"hard_delete,omitempty" jsonschema:"Permanently delete user instead of soft delete"`
 }
+
+// UpdateInput holds parameters for updating an enterprise user. Every field
+// but the two identifiers is optional, and only the ones given are sent, since
+// GitLab's Users::UpdateService changes only the attributes the request names.
+type UpdateInput struct {
+	GroupID        toolutil.StringOrInt `json:"group_id"                   jsonschema:"Top-level group ID or URL-encoded path,required"`
+	UserID         int64                `json:"user_id"                    jsonschema:"User ID,required"`
+	Name           *string              `json:"name,omitempty"             jsonschema:"New name of the user account"`
+	Email          *string              `json:"email,omitempty"            jsonschema:"New email address of the user account. Must belong to one of the group's verified domains"`
+	ProjectsLimit  *int64               `json:"projects_limit,omitempty"   jsonschema:"Maximum number of projects the user can create (0 or more)"`
+	CanCreateGroup *bool                `json:"can_create_group,omitempty" jsonschema:"Whether the user can create groups"`
+}
+
+// updateRequest is the body of PATCH /groups/:id/enterprise_users/:user_id,
+// which NewRequest encodes as JSON. A nil field is left out, so GitLab keeps
+// the attribute it would otherwise have reset.
+type updateRequest struct {
+	Name           *string `json:"name,omitempty"`
+	Email          *string `json:"email,omitempty"`
+	ProjectsLimit  *int64  `json:"projects_limit,omitempty"`
+	CanCreateGroup *bool   `json:"can_create_group,omitempty"`
+}
+
+// updatePathFormat is the route the update sends, with the group's escaped ID
+// or path and the user's ID.
+const updatePathFormat = "groups/%s/enterprise_users/%d"
 
 // Output is a user as the group_enterprise_users endpoints answer with it.
 // ee/lib/api/group_enterprise_users.rb presents every one of them with
@@ -344,6 +372,60 @@ func Get(ctx context.Context, client *gitlabclient.Client, in GetInput) (Output,
 		return Output{}, toolutil.WrapErr("get enterprise user", err)
 	}
 	return toOutput(u, extra), nil
+}
+
+// Update changes an enterprise user's name, email, project limit or group
+// creation flag, and answers the user as GitLab saved it. client-go has no
+// method for the route, so the request is built here; the response is the
+// UserPublic entity the read answers with, decoded into client-go's User, and
+// the keys that struct does not model are read from the captured response
+// (ADR-0021).
+func Update(ctx context.Context, client *gitlabclient.Client, in UpdateInput) (Output, error) {
+	const op = "update enterprise user"
+	if err := ctx.Err(); err != nil {
+		return Output{}, err
+	}
+	if in.GroupID.String() == "" {
+		return Output{}, toolutil.ErrFieldRequired("group_id")
+	}
+	if in.UserID == 0 {
+		return Output{}, toolutil.ErrFieldRequired("user_id")
+	}
+	if in.Name == nil && in.Email == nil && in.ProjectsLimit == nil && in.CanCreateGroup == nil {
+		return Output{}, errors.New(op + ": provide at least one of name, email, projects_limit or can_create_group")
+	}
+	if in.ProjectsLimit != nil && *in.ProjectsLimit < 0 {
+		return Output{}, fmt.Errorf("%s: projects_limit must be 0 or more, got %d", op, *in.ProjectsLimit)
+	}
+	body := updateRequest{
+		Name:           in.Name,
+		Email:          in.Email,
+		ProjectsLimit:  in.ProjectsLimit,
+		CanCreateGroup: in.CanCreateGroup,
+	}
+	path := fmt.Sprintf(updatePathFormat, gl.PathEscape(in.GroupID.String()), in.UserID)
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
+	req, err := client.GL().NewRequest(http.MethodPatch, path, body, []gl.RequestOptionFunc{gl.WithContext(ctx)})
+	if err != nil {
+		return Output{}, toolutil.WrapErrWithMessage(op, err)
+	}
+	var u gl.User
+	if _, err = client.GL().Do(req, &u); err != nil {
+		switch {
+		case toolutil.IsPermissionRefusal(err):
+			return Output{}, toolutil.WrapErrWithHint(op, err,
+				"updating an enterprise user requires the Owner role in the top-level group that manages the user")
+		case toolutil.IsHTTPStatus(err, http.StatusBadRequest):
+			return Output{}, toolutil.WrapErrWithHint(op, err,
+				"group_id must name a top-level group, email must belong to one of the group's verified domains and not be taken by another account, and projects_limit must be 0 or more")
+		}
+		return Output{}, toolutil.WrapErrWithHint(op, err, hintVerifyEnterpriseUser)
+	}
+	extra, err := toolutil.CapturedUser(captured)
+	if err != nil {
+		return Output{}, toolutil.WrapErr(op, err)
+	}
+	return toOutput(&u, extra), nil
 }
 
 // Disable2FA disables two-factor authentication for an enterprise user.

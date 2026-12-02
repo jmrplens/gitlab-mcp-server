@@ -413,6 +413,12 @@ var upstreamWaits = []Entry{
 		Reason:     "client-go has no method for POST /projects/:id/catalog/publish, which GitLab mounts for the CLI tools that publish a component project's release and leaves out of doc/api, so ci_catalog.publish sends it through NewRequest",
 	},
 	{
+		Category:   CategoryUpstream,
+		Sites:      []string{"enterpriseusers.Update"},
+		Predicates: []Predicate{NoMethodFor{Route: "PATCH /groups/:/enterprise_users/:"}},
+		Reason:     "client-go's EnterpriseUsersService lists, reads, deletes and disables two-factor authentication for an enterprise user but has no method for PATCH /groups/:id/enterprise_users/:user_id, so enterprise_user.update sends its request through NewRequest and decodes the UserPublic entity into client-go's User",
+	},
+	{
 		Category: CategoryUpstream,
 		Sites:    []string{"dependencies.postNamespaceExport"},
 		Predicates: []Predicate{
