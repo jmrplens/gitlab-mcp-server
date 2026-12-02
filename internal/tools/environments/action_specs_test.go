@@ -139,6 +139,37 @@ func TestFormatMarkdownString_HintsNameActionsTheCatalogHolds(t *testing.T) {
 	}
 }
 
+// TestActionSpecs_DeleteReviewApps_IsDestructiveAndNotIdempotent asserts that
+// the review app deletion is confirmed like a delete but never advertised as
+// safe to repeat: GitLab takes at most limit review apps not yet scheduled, so
+// a second call with more of them left schedules the next batch. A stop of
+// stale environments, which a repeat with the same time leaves as it was,
+// stays idempotent.
+func TestActionSpecs_DeleteReviewApps_IsDestructiveAndNotIdempotent(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		t.Error("building the specs should reach no GitLab")
+	}))
+	want := map[string]bool{actionNameDeleteReviewApps: false, actionNameStopStale: true}
+	for _, spec := range ActionSpecs(client) {
+		idempotent, judged := want[spec.Name]
+		if !judged {
+			continue
+		}
+		t.Run(spec.Name, func(t *testing.T) {
+			if !spec.Destructive {
+				t.Error("the action is not destructive, so it would run without a confirmation")
+			}
+			if spec.Idempotent != idempotent {
+				t.Errorf("Idempotent = %v, want %v", spec.Idempotent, idempotent)
+			}
+		})
+		delete(want, spec.Name)
+	}
+	if len(want) != 0 {
+		t.Errorf("no spec is registered for %v", want)
+	}
+}
+
 // TestCanonicalIDs_AreTheSpecNamesUnderTheCatalogDomain asserts that the ID
 // constants and the names the specs are registered under are one source.
 //

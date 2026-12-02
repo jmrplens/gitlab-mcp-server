@@ -124,10 +124,15 @@ func environmentStopStaleSpec(client *gitlabclient.Client) toolutil.ActionSpec {
 
 // environmentDeleteReviewAppsSpec schedules a project's stopped review apps
 // for deletion. GitLab runs it as a dry run unless dry_run is false, but the
-// call can delete, so it is confirmed like any other delete.
+// call can delete, so it is confirmed like any other delete. Unlike a delete
+// it is not idempotent: GitLab takes at most limit review apps that are not
+// yet scheduled, so with more of them than limit a repeated call schedules the
+// next batch, and a retry after a lost answer would delete more than the
+// caller approved. Only the destructive bit is added to the additive spec.
 func environmentDeleteReviewAppsSpec(client *gitlabclient.Client) toolutil.ActionSpec {
 	options := environmentOptionsForAction(actionNameDeleteReviewApps, "gitlab_environment_delete_review_apps")
-	return toolutil.NewDeleteActionSpec(actionNameDeleteReviewApps, toolutil.DestructiveAction(client, DeleteReviewApps), options)
+	options.Destructive = true
+	return toolutil.NewAdditiveActionSpec(actionNameDeleteReviewApps, toolutil.DestructiveAction(client, DeleteReviewApps), options)
 }
 
 func environmentOptionsForAction(actionName, individualTool string) toolutil.ActionSpecOptions {
