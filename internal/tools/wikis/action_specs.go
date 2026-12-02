@@ -41,15 +41,15 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		wikiDeleteSpec("delete", toolutil.DestructiveVoidAction(client, Delete), "gitlab_wiki_delete"),
 		// gitlab_wiki_upload_attachment — upload a file attachment to the project wiki.
 		wikiCreateSpec("upload_attachment", toolutil.RouteAction(client, UploadAttachment), "gitlab_wiki_upload_attachment"),
-		// gitlab_wiki_note_list — list the comments on a wiki page.
+		// gitlab_wiki_note_list: list the comments on a wiki page.
 		wikiReadSpec("note_list", toolutil.RouteAction(client, ListNotes), "gitlab_wiki_note_list"),
-		// gitlab_wiki_note_get — fetch one comment on a wiki page.
+		// gitlab_wiki_note_get: fetch one comment on a wiki page.
 		wikiReadSpec("note_get", toolutil.RouteAction(client, GetNote), "gitlab_wiki_note_get"),
-		// gitlab_wiki_note_create — comment on a wiki page.
+		// gitlab_wiki_note_create: comment on a wiki page.
 		wikiCreateSpec("note_create", toolutil.RouteAction(client, CreateNote), "gitlab_wiki_note_create"),
-		// gitlab_wiki_note_update — replace the body of a comment on a wiki page.
+		// gitlab_wiki_note_update: replace the body of a comment on a wiki page.
 		wikiUpdateSpec("note_update", toolutil.RouteAction(client, UpdateNote), "gitlab_wiki_note_update"),
-		// gitlab_wiki_note_delete — delete a comment on a wiki page (destructive).
+		// gitlab_wiki_note_delete: delete a comment on a wiki page (destructive).
 		wikiDeleteSpec("note_delete", toolutil.DestructiveVoidAction(client, DeleteNote), "gitlab_wiki_note_delete"),
 	}
 }
