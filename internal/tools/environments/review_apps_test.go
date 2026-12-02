@@ -6,6 +6,7 @@ package environments
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"strings"
@@ -204,6 +205,85 @@ func TestDeleteReviewApps_Refusals_CarryTheirHint(t *testing.T) {
 			for _, absent := range tc.absent {
 				if strings.Contains(err.Error(), absent) {
 					t.Errorf("error %q names %q, which belongs to another refusal", err, absent)
+				}
+			}
+		})
+	}
+}
+
+// TestDeleteReviewApps_BadRequest_NamesTheUnprocessableReviewApps asserts
+// that GitLab's 400 names, after the operation, the review apps it lists
+// under message.unprocessable_entries as ones the token may not delete, each
+// flattened onto one line and at most twenty with a count of the rest, and
+// keeps the hint about what GitLab schedules; a 400 that lists none, or whose
+// body is not that shape, carries the hint alone.
+func TestDeleteReviewApps_BadRequest_NamesTheUnprocessableReviewApps(t *testing.T) {
+	const (
+		noneHint  = "review/ folder"
+		refused   = "the token may not delete these review apps"
+		gitlabMsg = "No environments found for scheduled deletion."
+	)
+	entries := make([]string, 0, 22)
+	for i := range 22 {
+		entries = append(entries, fmt.Sprintf(`{"id":%d,"name":"review/app-%02d","slug":"review-app-%02d"}`, i+1, i, i))
+	}
+	cases := []struct {
+		name   string
+		body   string
+		want   []string
+		absent []string
+	}{
+		{
+			name:   "two protected review apps",
+			body:   `{"message":{"scheduled_entries":[],"unprocessable_entries":[{"id":3,"name":"review/fix","slug":"review-fix"},{"id":4,"name":"review/line\nbreak","slug":"review-line"}],"message":"` + gitlabMsg + `"}}`,
+			want:   []string{refused + ": review/fix, review/line break;", noneHint},
+			absent: []string{"more"},
+		},
+		{
+			name:   "more than twenty",
+			body:   `{"message":{"scheduled_entries":[],"unprocessable_entries":[` + strings.Join(entries, ",") + `],"message":"` + gitlabMsg + `"}}`,
+			want:   []string{"review/app-00", "review/app-19 and 2 more", noneHint},
+			absent: []string{"review/app-20", "review/app-21"},
+		},
+		{
+			name:   "only nameless entries",
+			body:   `{"message":{"scheduled_entries":[],"unprocessable_entries":[{"id":5,"name":"","slug":""}],"message":"` + gitlabMsg + `"}}`,
+			want:   []string{noneHint},
+			absent: []string{refused},
+		},
+		{
+			name:   "none listed",
+			body:   `{"message":{"scheduled_entries":[],"unprocessable_entries":[],"message":"` + gitlabMsg + `"}}`,
+			want:   []string{noneHint},
+			absent: []string{refused},
+		},
+		{
+			name:   "not the route's shape",
+			body:   `{"message":"limit does not have a valid value"}`,
+			want:   []string{noneHint},
+			absent: []string{refused},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, http.StatusBadRequest, tc.body)
+			}))
+			_, err := DeleteReviewApps(context.Background(), client, DeleteReviewAppsInput{ProjectID: "42"})
+			if err == nil {
+				t.Fatal(errExpectedAPI)
+			}
+			if !strings.HasPrefix(err.Error(), "environmentDeleteReviewApps: ") {
+				t.Errorf("error %q does not open by naming the operation", err)
+			}
+			for _, want := range tc.want {
+				if !strings.Contains(err.Error(), want) {
+					t.Errorf("error %q does not carry %q", err, want)
+				}
+			}
+			for _, absent := range tc.absent {
+				if strings.Contains(err.Error(), absent) {
+					t.Errorf("error %q carries %q", err, absent)
 				}
 			}
 		})

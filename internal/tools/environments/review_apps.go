@@ -5,9 +5,11 @@ package environments
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
@@ -90,6 +92,47 @@ type reviewAppsResponse struct {
 const reviewAppsNoneHint = "GitLab schedules only stopped environments of the review/ folder created before before (30 days ago when omitted), refuses the whole request when one of them is protected from the token, and takes a limit between 1 and 1000; " +
 	"stop a review app first with environment.stop, or pass a later before"
 
+// maxUnprocessableNamed caps how many of the review apps GitLab refused are
+// named in the error: a request takes up to 1000, and the first few are
+// enough for a caller to see which ones and whose permission they need.
+const maxUnprocessableNamed = 20
+
+// reviewAppsRefusal decodes GitLab's 400: render_api_error! wraps the answer
+// of the success path in a message object, so the review apps the token may
+// not delete arrive under message.unprocessable_entries.
+type reviewAppsRefusal struct {
+	Message struct {
+		UnprocessableEntries []reviewAppResponse `json:"unprocessable_entries"`
+	} `json:"message"`
+}
+
+// unprocessableReviewApps names the review apps GitLab's 400 lists as ones
+// the token may not delete, "" when err is not GitLab's answer or lists none.
+// The names are GitLab-authored, so each is rendered the way every reflected
+// message is, and the list is capped at [maxUnprocessableNamed].
+func unprocessableReviewApps(err error) string {
+	var glErr *gl.ErrorResponse
+	var refusal reviewAppsRefusal
+	if !errors.As(err, &glErr) || json.Unmarshal(glErr.Body, &refusal) != nil {
+		return ""
+	}
+	entries := refusal.Message.UnprocessableEntries
+	names := make([]string, 0, min(len(entries), maxUnprocessableNamed))
+	for _, e := range entries[:min(len(entries), maxUnprocessableNamed)] {
+		if name := toolutil.BoundedGitLabMessage(e.Name); name != "" {
+			names = append(names, name)
+		}
+	}
+	if len(names) == 0 {
+		return ""
+	}
+	list := strings.Join(names, ", ")
+	if rest := len(entries) - maxUnprocessableNamed; rest > 0 {
+		list += fmt.Sprintf(" and %d more", rest)
+	}
+	return "the token may not delete these review apps: " + list
+}
+
 // reviewAppsPermissionHint is the hint of a permission refusal: GitLab
 // answers 401 when the caller may not delete the project's environments.
 const reviewAppsPermissionHint = "scheduling review apps for deletion requires the Developer role on the project"
@@ -122,7 +165,11 @@ func DeleteReviewApps(ctx context.Context, client *gitlabclient.Client, input De
 	if _, err = client.GL().Do(req, &answer); err != nil {
 		switch {
 		case toolutil.IsHTTPStatus(err, http.StatusBadRequest):
-			return DeleteReviewAppsOutput{}, toolutil.WrapErrWithHint(op, err, reviewAppsNoneHint)
+			hint := reviewAppsNoneHint
+			if refused := unprocessableReviewApps(err); refused != "" {
+				hint = refused + "; " + hint
+			}
+			return DeleteReviewAppsOutput{}, toolutil.WrapErrWithHint(op, err, hint)
 		case toolutil.IsPermissionRefusal(err):
 			return DeleteReviewAppsOutput{}, toolutil.WrapErrWithHint(op, err, reviewAppsPermissionHint)
 		}

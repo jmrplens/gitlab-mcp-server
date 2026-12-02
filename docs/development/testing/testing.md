@@ -20,8 +20,8 @@
 
 | Metric                                                |  Value |
 | ----------------------------------------------------- | -----: |
-| Total test functions                                  | 24,679 |
-| Unit test functions                                   | 22,841 |
+| Total test functions                                  | 24,680 |
+| Unit test functions                                   | 22,842 |
 | E2E test functions                                    |  1,838 |
 | cmd test functions                                    |  6,258 |
 | Test files (internal/)                                |    804 |
@@ -39,7 +39,7 @@
 | -------------------------------------- | -----: | ----: |
 | `TestFunc_Scenario` (2-part)           | 13,941 | 56.5% |
 | `TestFunc` (no underscore)             |    912 |  3.7% |
-| `TestFunc_Scenario_Expected` (3+ part) |  9,826 | 39.8% |
+| `TestFunc_Scenario_Expected` (3+ part) |  9,827 | 39.8% |
 
 ## Test Distribution
 
@@ -49,10 +49,10 @@
 | ----------------------- | -------------: | ---------: | ----------------------------------------------------------------------------------------------- |
 | Core packages           |          4,398 |        274 | shared runtime packages such as config, GitLab client, OAuth, resources, prompts, and utilities |
 | Tools orchestration     |            459 |         17 | registration, meta-tool dispatch, safe mode, validation, markdown, and routing tests            |
-| Tool sub-packages (182) |         11,726 |        513 | domain-specific GitLab tool handlers                                                            |
+| Tool sub-packages (182) |         11,727 |        513 | domain-specific GitLab tool handlers                                                            |
 | E2E integration         |          1,838 |        463 | build-tagged; only test/e2e/gitlab and test/e2e/orbit need a real instance                      |
 | cmd packages            |          6,258 |        529 | server entry point and developer command utilities                                              |
-| **Total**               |     **24,679** |  **1,796** |                                                                                                 |
+| **Total**               |     **24,680** |  **1,796** |                                                                                                 |
 
 ### Core Packages
 
@@ -179,7 +179,7 @@
 | dynamiccatalog          |         14 |          1 |   100.0% |         0 |
 | elicitationtools        |         75 |          2 |   100.0% |         4 |
 | enterpriseusers         |         48 |          3 |   100.0% |         5 |
-| environments            |         91 |          3 |   100.0% |         8 |
+| environments            |         92 |          3 |   100.0% |         8 |
 | epicdiscussions         |         37 |          2 |   100.0% |         6 |
 | epicissues              |         27 |          2 |   100.0% |         4 |
 | epicnotes               |         28 |          2 |   100.0% |         5 |
@@ -315,7 +315,7 @@
 | wikis                   |         91 |          3 |   100.0% |        11 |
 | workitems               |        147 |          6 |   100.0% |         6 |
 | workitemsavedviews      |         63 |          4 |   100.0% |         7 |
-| **Total**               | **11,726** |    **513** |          | **1,241** |
+| **Total**               | **11,727** |    **513** |          | **1,241** |
 
 </details>
 
