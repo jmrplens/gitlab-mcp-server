@@ -216,10 +216,11 @@ Esta tabla juzga solo los tokens de grano fino. El scope que necesita para cada 
 
 ## `ci_catalog`
 
-| Acción            | Necesita                                                                                                                                | Se sirve vacío |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
-| `ci_catalog.get`  | No alcanzable en esta versión: GitLab no declara ningún permiso de grano fino para `CiCatalogResource`, del que está hecha la respuesta |                |
-| `ci_catalog.list` | No alcanzable en esta versión: GitLab no declara ningún permiso de grano fino para `CiCatalogResource`, del que está hecha la respuesta |                |
+| Acción               | Necesita                                                                                                                                | Se sirve vacío |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| `ci_catalog.get`     | No alcanzable en esta versión: GitLab no declara ningún permiso de grano fino para `CiCatalogResource`, del que está hecha la respuesta |                |
+| `ci_catalog.list`    | No alcanzable en esta versión: GitLab no declara ningún permiso de grano fino para `CiCatalogResource`, del que está hecha la respuesta |                |
+| `ci_catalog.publish` | Catalog Version: Publish en proyecto                                                                                                    |                |
 
 ## `ci_variable`
 
@@ -289,6 +290,7 @@ Esta tabla juzga solo los tokens de grano fino. El scope que necesita para cada 
 | `enterprise_user.disable_2fa` | Enterprise User: Disable Two Factor en grupo |                |
 | `enterprise_user.get`         | Enterprise User: Read en grupo               |                |
 | `enterprise_user.list`        | Enterprise User: Read en grupo               |                |
+| `enterprise_user.update`      | Enterprise User: Update en grupo             |                |
 
 ## `environment`
 
@@ -296,6 +298,7 @@ Esta tabla juzga solo los tokens de grano fino. El scope que necesita para cada 
 | ------------------------------------------ | -------------------------------------------------------------------------------------------------- | -------------- |
 | `environment.create`                       | Environment: Create en proyecto                                                                    |                |
 | `environment.delete`                       | Environment: Delete en proyecto                                                                    |                |
+| `environment.delete_review_apps`           | Environment: Delete en proyecto                                                                    |                |
 | `environment.deployment_approve_or_reject` | Deployment: Approve en proyecto                                                                    |                |
 | `environment.deployment_create`            | Deployment: Create en proyecto                                                                     |                |
 | `environment.deployment_delete`            | Deployment: Delete en proyecto                                                                     |                |
@@ -351,16 +354,17 @@ Esta tabla juzga solo los tokens de grano fino. El scope que necesita para cada 
 
 ## `geo`
 
-| Acción            | Necesita                      | Se sirve vacío |
-| ----------------- | ----------------------------- | -------------- |
-| `geo.create`      | Geo Site: Create en instancia |                |
-| `geo.delete`      | Geo Site: Delete en instancia |                |
-| `geo.edit`        | Geo Site: Update en instancia |                |
-| `geo.get`         | Geo Site: Read en instancia   |                |
-| `geo.get_status`  | Geo Site: Read en instancia   |                |
-| `geo.list`        | Geo Site: Read en instancia   |                |
-| `geo.list_status` | Geo Site: Read en instancia   |                |
-| `geo.repair`      | Geo Site: Repair en instancia |                |
+| Acción              | Necesita                      | Se sirve vacío |
+| ------------------- | ----------------------------- | -------------- |
+| `geo.create`        | Geo Site: Create en instancia |                |
+| `geo.delete`        | Geo Site: Delete en instancia |                |
+| `geo.edit`          | Geo Site: Update en instancia |                |
+| `geo.get`           | Geo Site: Read en instancia   |                |
+| `geo.get_status`    | Geo Site: Read en instancia   |                |
+| `geo.list`          | Geo Site: Read en instancia   |                |
+| `geo.list_status`   | Geo Site: Read en instancia   |                |
+| `geo.proxy_graphql` | Geo Node: Read en instancia   |                |
+| `geo.repair`        | Geo Site: Repair en instancia |                |
 
 ## `group`
 
@@ -653,14 +657,17 @@ Esta tabla juzga solo los tokens de grano fino. El scope que necesita para cada 
 
 ## `member_role`
 
-| Acción                        | Necesita                         | Se sirve vacío |
-| ----------------------------- | -------------------------------- | -------------- |
-| `member_role.create_group`    | Member Role: Create en grupo     |                |
-| `member_role.create_instance` | Member Role: Create en instancia |                |
-| `member_role.delete_group`    | Member Role: Delete en grupo     |                |
-| `member_role.delete_instance` | Member Role: Delete en instancia |                |
-| `member_role.list_group`      | Member Role: Read en grupo       |                |
-| `member_role.list_instance`   | Member Role: Read en instancia   |                |
+| Acción                        | Necesita                               | Se sirve vacío |
+| ----------------------------- | -------------------------------------- | -------------- |
+| `member_role.create_admin`    | Admin Member Role: Create en instancia |                |
+| `member_role.create_group`    | Member Role: Create en grupo           |                |
+| `member_role.create_instance` | Member Role: Create en instancia       |                |
+| `member_role.delete_admin`    | Admin Member Role: Delete en instancia |                |
+| `member_role.delete_group`    | Member Role: Delete en grupo           |                |
+| `member_role.delete_instance` | Member Role: Delete en instancia       |                |
+| `member_role.list_admin`      | Admin Member Role: Read en instancia   |                |
+| `member_role.list_group`      | Member Role: Read en grupo             |                |
+| `member_role.list_instance`   | Member Role: Read en instancia         |                |
 
 ## `merge_request`
 
@@ -736,9 +743,10 @@ Esta tabla juzga solo los tokens de grano fino. El scope que necesita para cada 
 
 ## `model_registry`
 
-| Acción                    | Necesita                        | Se sirve vacío |
-| ------------------------- | ------------------------------- | -------------- |
-| `model_registry.download` | Model Version: Read en proyecto |                |
+| Acción                                    | Necesita                          | Se sirve vacío |
+| ----------------------------------------- | --------------------------------- | -------------- |
+| `model_registry.download`                 | Model Version: Read en proyecto   |                |
+| `model_registry.mlflow_artifact_download` | MLflow Artifact: Read en proyecto |                |
 
 ## `mr_review`
 
@@ -1032,8 +1040,10 @@ Esta tabla juzga solo los tokens de grano fino. El scope que necesita para cada 
 
 | Acción                      | Necesita                         | Se sirve vacío |
 | --------------------------- | -------------------------------- | -------------- |
+| `release.asset_download`    | Release: Read en proyecto        |                |
 | `release.create`            | Release: Create en proyecto      |                |
 | `release.delete`            | Release: Delete en proyecto      |                |
+| `release.evidence_create`   | Release: Create en proyecto      |                |
 | `release.get`               | Release: Read en proyecto        |                |
 | `release.get_latest`        | Release: Read en proyecto        |                |
 | `release.link_create`       | Release Link: Create en proyecto |                |
@@ -1138,11 +1148,14 @@ Esta tabla juzga solo los tokens de grano fino. El scope que necesita para cada 
 | ----------------------- | ------------------------------------------------------------------------------------------------------------ | -------------- |
 | `search.code`           | una de: Global Search: Use en proyecto **o** Global Search: Use en grupo **o** Global Search: Use en usuario |                |
 | `search.commits`        | una de: Global Search: Use en proyecto **o** Global Search: Use en grupo **o** Global Search: Use en usuario |                |
+| `search.glql`           | GLQL: Read en usuario                                                                                        |                |
+| `search.glql_schema`    | una petición que GitLab no juzga por la concesión                                                            |                |
 | `search.issues`         | una de: Global Search: Use en proyecto **o** Global Search: Use en grupo **o** Global Search: Use en usuario |                |
 | `search.merge_requests` | una de: Global Search: Use en proyecto **o** Global Search: Use en grupo **o** Global Search: Use en usuario |                |
 | `search.milestones`     | una de: Global Search: Use en proyecto **o** Global Search: Use en grupo **o** Global Search: Use en usuario |                |
 | `search.notes`          | Global Search: Use en proyecto                                                                               |                |
 | `search.projects`       | una de: Global Search: Use en grupo **o** Global Search: Use en usuario                                      |                |
+| `search.semantic_code`  | Code: Read en proyecto                                                                                       |                |
 | `search.snippets`       | Global Search: Use en usuario                                                                                |                |
 | `search.users`          | una de: Global Search: Use en proyecto **o** Global Search: Use en grupo **o** Global Search: Use en usuario |                |
 | `search.wiki`           | una de: Global Search: Use en proyecto **o** Global Search: Use en grupo **o** Global Search: Use en usuario |                |
@@ -1198,6 +1211,8 @@ Esta tabla juzga solo los tokens de grano fino. El scope que necesita para cada 
 | `snippet.discussion_delete_note`    | Work Item: Delete en proyecto |                |
 | `snippet.discussion_get`            | Work Item: Read en proyecto   |                |
 | `snippet.discussion_list`           | Work Item: Read en proyecto   |                |
+| `snippet.discussion_note_get`       | Work Item: Read en proyecto   |                |
+| `snippet.discussion_note_list`      | Work Item: Read en proyecto   |                |
 | `snippet.discussion_update_note`    | Work Item: Update en proyecto |                |
 | `snippet.emoji_snippet_create`      | Work Item: Create en proyecto |                |
 | `snippet.emoji_snippet_delete`      | Work Item: Delete en proyecto |                |
@@ -1220,10 +1235,13 @@ Esta tabla juzga solo los tokens de grano fino. El scope que necesita para cada 
 | `snippet.project_content`           | Snippet: Read en proyecto     |                |
 | `snippet.project_create`            | Snippet: Create en proyecto   |                |
 | `snippet.project_delete`            | Snippet: Delete en proyecto   |                |
+| `snippet.project_file_content`      | Snippet: Read en proyecto     |                |
 | `snippet.project_get`               | Snippet: Read en proyecto     |                |
 | `snippet.project_list`              | Snippet: Read en proyecto     |                |
 | `snippet.project_update`            | Snippet: Update en proyecto   |                |
+| `snippet.project_user_agent_detail` | Snippet: Read en instancia    |                |
 | `snippet.update`                    | Snippet: Update en usuario    |                |
+| `snippet.user_agent_detail`         | Snippet: Read en instancia    |                |
 
 ## `storage_move`
 
@@ -1375,11 +1393,16 @@ Esta tabla juzga solo los tokens de grano fino. El scope que necesita para cada 
 
 ## `wiki`
 
-| Acción                   | Necesita                 | Se sirve vacío |
-| ------------------------ | ------------------------ | -------------- |
-| `wiki.create`            | Wiki: Create en proyecto |                |
-| `wiki.delete`            | Wiki: Delete en proyecto |                |
-| `wiki.get`               | Wiki: Read en proyecto   |                |
-| `wiki.list`              | Wiki: Read en proyecto   |                |
-| `wiki.update`            | Wiki: Update en proyecto |                |
-| `wiki.upload_attachment` | Wiki: Update en proyecto |                |
+| Acción                   | Necesita                      | Se sirve vacío |
+| ------------------------ | ----------------------------- | -------------- |
+| `wiki.create`            | Wiki: Create en proyecto      |                |
+| `wiki.delete`            | Wiki: Delete en proyecto      |                |
+| `wiki.get`               | Wiki: Read en proyecto        |                |
+| `wiki.list`              | Wiki: Read en proyecto        |                |
+| `wiki.note_create`       | Work Item: Create en proyecto |                |
+| `wiki.note_delete`       | Work Item: Delete en proyecto |                |
+| `wiki.note_get`          | Work Item: Read en proyecto   |                |
+| `wiki.note_list`         | Work Item: Read en proyecto   |                |
+| `wiki.note_update`       | Work Item: Update en proyecto |                |
+| `wiki.update`            | Wiki: Update en proyecto      |                |
+| `wiki.upload_attachment` | Wiki: Update en proyecto      |                |

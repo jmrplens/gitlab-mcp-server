@@ -3782,6 +3782,19 @@
       ]
     },
     {
+      "package": "internal/tools/cicatalog",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/projects/:project_id/catalog/publish",
+      "body": [
+        "metadata",
+        "version"
+      ],
+      "identifiers": {
+        ":project_id": 2
+      }
+    },
+    {
       "package": "internal/tools/cilint",
       "kind": "rest",
       "method": "GET",
@@ -5897,6 +5910,22 @@
       "package": "internal/tools/enterpriseusers",
       "kind": "rest",
       "method": "PATCH",
+      "path": "/groups/:group_id/enterprise_users/:enterprise_user_id",
+      "body": [
+        "can_create_group",
+        "email",
+        "name",
+        "projects_limit"
+      ],
+      "identifiers": {
+        ":enterprise_user_id": 2,
+        ":group_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/enterpriseusers",
+      "kind": "rest",
+      "method": "PATCH",
       "path": "/groups/:group_id/enterprise_users/:enterprise_user_id/disable_two_factor",
       "identifiers": {
         ":enterprise_user_id": 2,
@@ -5990,6 +6019,20 @@
       ],
       "identifiers": {
         ":environment_id": 2,
+        ":project_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/environments",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/projects/:project_id/environments/review_apps",
+      "query": [
+        "before",
+        "dry_run",
+        "limit"
+      ],
+      "identifiers": {
         ":project_id": 2
       }
     },
@@ -7442,6 +7485,20 @@
       "identifiers": {
         ":freeze_period_id": 1,
         ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/geo",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/geo/node_proxy/:node_proxy_id/graphql",
+      "body": [
+        "operationName",
+        "query",
+        "variables"
+      ],
+      "identifiers": {
+        ":node_proxy_id": 4
       }
     },
     {
@@ -12846,6 +12903,37 @@
       "package": "internal/tools/memberroles",
       "kind": "rest",
       "method": "GET",
+      "path": "/admin_member_roles"
+    },
+    {
+      "package": "internal/tools/memberroles",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/admin_member_roles",
+      "body": [
+        "description",
+        "name",
+        "read_admin_cicd",
+        "read_admin_groups",
+        "read_admin_monitoring",
+        "read_admin_projects",
+        "read_admin_subscription",
+        "read_admin_users"
+      ]
+    },
+    {
+      "package": "internal/tools/memberroles",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/admin_member_roles/:admin_member_role_id",
+      "identifiers": {
+        ":admin_member_role_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/memberroles",
+      "kind": "rest",
+      "method": "GET",
       "path": "/groups/:group_id/member_roles",
       "identifiers": {
         ":group_id": 3
@@ -13774,6 +13862,55 @@
       "path": "/projects/:project_id/milestones/:milestone_id/promote",
       "identifiers": {
         ":milestone_id": 2,
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/modelregistry",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/ml/mlflow/api/2.0/mlflow-artifacts/artifacts/:artifact_id/MLmodel",
+      "identifiers": {
+        ":artifact_id": 1,
+        ":project_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/modelregistry",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/ml/mlflow/api/2.0/mlflow-artifacts/artifacts/:artifact_id/model.safetensors",
+      "identifiers": {
+        ":artifact_id": 1,
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/modelregistry",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/ml/mlflow/api/2.0/mlflow-artifacts/artifacts/:artifact_id/model/model.pkl",
+      "identifiers": {
+        ":artifact_id": 1,
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/modelregistry",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/ml/mlflow/api/2.0/mlflow-artifacts/artifacts/:artifact_id/my%20dir/mod%C3%A8le.bin",
+      "identifiers": {
+        ":artifact_id": 1,
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/modelregistry",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/ml/mlflow/api/2.0/mlflow-artifacts/artifacts/candidate:5/MLmodel",
+      "identifiers": {
         ":project_id": 1
       }
     },
@@ -17880,6 +18017,96 @@
       "package": "internal/tools/releases",
       "kind": "rest",
       "method": "GET",
+      "path": "/projects/:project_id/releases/:tag_name/downloads/a",
+      "identifiers": {
+        ":project_id": 1,
+        ":tag_name": 1
+      }
+    },
+    {
+      "package": "internal/tools/releases",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/releases/:tag_name/downloads/a.zip",
+      "identifiers": {
+        ":project_id": 1,
+        ":tag_name": 1
+      }
+    },
+    {
+      "package": "internal/tools/releases",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/releases/:tag_name/downloads/app.bin",
+      "identifiers": {
+        ":project_id": 1,
+        ":tag_name": 1
+      }
+    },
+    {
+      "package": "internal/tools/releases",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/releases/:tag_name/downloads/big.bin",
+      "identifiers": {
+        ":project_id": 1,
+        ":tag_name": 1
+      }
+    },
+    {
+      "package": "internal/tools/releases",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/releases/:tag_name/downloads/bin/app.zip",
+      "identifiers": {
+        ":project_id": 1,
+        ":tag_name": 2
+      }
+    },
+    {
+      "package": "internal/tools/releases",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/releases/:tag_name/downloads/dist/50%25%20off.txt",
+      "identifiers": {
+        ":project_id": 1,
+        ":tag_name": 1
+      }
+    },
+    {
+      "package": "internal/tools/releases",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/releases/:tag_name/downloads/dist/app%3Fv=1%23x.zip",
+      "identifiers": {
+        ":project_id": 1,
+        ":tag_name": 1
+      }
+    },
+    {
+      "package": "internal/tools/releases",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/releases/:tag_name/downloads/missing.zip",
+      "identifiers": {
+        ":project_id": 1,
+        ":tag_name": 1
+      }
+    },
+    {
+      "package": "internal/tools/releases",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/projects/:project_id/releases/:tag_name/evidence",
+      "identifiers": {
+        ":project_id": 1,
+        ":tag_name": 3
+      }
+    },
+    {
+      "package": "internal/tools/releases",
+      "kind": "rest",
+      "method": "GET",
       "path": "/projects/:project_id/releases/permalink/latest",
       "identifiers": {
         ":project_id": 1
@@ -18838,6 +19065,22 @@
     {
       "package": "internal/tools/search",
       "kind": "rest",
+      "method": "POST",
+      "path": "/glql",
+      "body": [
+        "after",
+        "glql_yaml"
+      ]
+    },
+    {
+      "package": "internal/tools/search",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/glql/schema"
+    },
+    {
+      "package": "internal/tools/search",
+      "kind": "rest",
       "method": "GET",
       "path": "/groups/:group_id/-/search",
       "query": [
@@ -18865,6 +19108,21 @@
       ],
       "identifiers": {
         ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/search",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/search/semantic",
+      "query": [
+        "directory_path",
+        "knn",
+        "limit",
+        "q"
+      ],
+      "identifiers": {
+        ":project_id": 2
       }
     },
     {
@@ -19201,6 +19459,17 @@
     {
       "package": "internal/tools/snippetdiscussions",
       "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/snippets/:snippet_id/discussions/:discussion_id/notes",
+      "identifiers": {
+        ":discussion_id": 1,
+        ":project_id": 1,
+        ":snippet_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/snippetdiscussions",
+      "kind": "rest",
       "method": "DELETE",
       "path": "/projects/:project_id/snippets/:snippet_id/discussions/abc123/notes/:note_id",
       "identifiers": {
@@ -19217,6 +19486,16 @@
       "identifiers": {
         ":project_id": 2,
         ":snippet_id": 3
+      }
+    },
+    {
+      "package": "internal/tools/snippetdiscussions",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/snippets/:snippet_id/discussions/d1/notes",
+      "identifiers": {
+        ":project_id": 2,
+        ":snippet_id": 1
       }
     },
     {
@@ -19241,6 +19520,17 @@
       "identifiers": {
         ":note_id": 2,
         ":project_id": 1,
+        ":snippet_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/snippetdiscussions",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/snippets/:snippet_id/discussions/d1/notes/:note_id",
+      "identifiers": {
+        ":note_id": 2,
+        ":project_id": 2,
         ":snippet_id": 1
       }
     },
@@ -19432,9 +19722,51 @@
       "package": "internal/tools/snippets",
       "kind": "rest",
       "method": "GET",
+      "path": "/projects/:project_id/snippets/:snippet_id/files/:file_id/:id/raw",
+      "identifiers": {
+        ":file_id": 1,
+        ":id": 1,
+        ":project_id": 1,
+        ":snippet_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/snippets",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/snippets/:snippet_id/files/main/a.txt/raw",
+      "identifiers": {
+        ":project_id": 1,
+        ":snippet_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/snippets",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/snippets/:snippet_id/files/main/f/raw",
+      "identifiers": {
+        ":project_id": 1,
+        ":snippet_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/snippets",
+      "kind": "rest",
+      "method": "GET",
       "path": "/projects/:project_id/snippets/:snippet_id/raw",
       "identifiers": {
         ":project_id": 2,
+        ":snippet_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/snippets",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/snippets/:snippet_id/user_agent_detail",
+      "identifiers": {
+        ":project_id": 3,
         ":snippet_id": 2
       }
     },
@@ -19540,6 +19872,15 @@
       "kind": "rest",
       "method": "GET",
       "path": "/snippets/:snippet_id/raw",
+      "identifiers": {
+        ":snippet_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/snippets",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/snippets/:snippet_id/user_agent_detail",
       "identifiers": {
         ":snippet_id": 2
       }
@@ -21047,6 +21388,74 @@
       "kind": "rest",
       "method": "GET",
       "path": "/version"
+    },
+    {
+      "package": "internal/tools/wikis",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/wiki_pages/:wiki_page_id/notes",
+      "query": [
+        "activity_filter",
+        "order_by",
+        "page",
+        "per_page",
+        "sort"
+      ],
+      "identifiers": {
+        ":project_id": 1,
+        ":wiki_page_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/wikis",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/projects/:project_id/wiki_pages/:wiki_page_id/notes",
+      "body": [
+        "body",
+        "created_at",
+        "internal"
+      ],
+      "identifiers": {
+        ":project_id": 1,
+        ":wiki_page_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/wikis",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/projects/:project_id/wiki_pages/:wiki_page_id/notes/:note_id",
+      "identifiers": {
+        ":note_id": 2,
+        ":project_id": 1,
+        ":wiki_page_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/wikis",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/wiki_pages/:wiki_page_id/notes/:note_id",
+      "identifiers": {
+        ":note_id": 2,
+        ":project_id": 2,
+        ":wiki_page_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/wikis",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/projects/:project_id/wiki_pages/:wiki_page_id/notes/:note_id",
+      "body": [
+        "body"
+      ],
+      "identifiers": {
+        ":note_id": 2,
+        ":project_id": 1,
+        ":wiki_page_id": 1
+      }
     },
     {
       "package": "internal/tools/wikis",

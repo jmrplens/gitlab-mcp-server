@@ -28,13 +28,13 @@ Parar un entorno ejecuta sus jobs de parada, y `force` se los salta; parar y bor
 
 ## Disponibilidad
 
-Cuántas de estas acciones sirve una instancia en cada nivel, de un total de 24:
+Cuántas de estas acciones sirve una instancia en cada nivel, de un total de 25:
 
-- **Free**: 19
-- **Premium**: 24
-- **Ultimate**: 24
+- **Free**: 20
+- **Premium**: 25
+- **Ultimate**: 25
 
-Acciones de solo lectura: 9 de 24, las que conserva un despliegue en modo de solo lectura. A un token con `read_api` y sin `api` se le sirven 9 de las 24.
+Acciones de solo lectura: 9 de 25, las que conserva un despliegue en modo de solo lectura. A un token con `read_api` y sin `api` se le sirven 9 de las 25.
 
 ## Acciones
 
@@ -44,6 +44,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 | -------------------------------------------------------------------------------------- | ------- | ---------------------------------------- |
 | [`environment.create`](#environmentcreate)                                             | Free    | `gitlab_environment_create`              |
 | [`environment.delete`](#environmentdelete)                                             | Free    | `gitlab_environment_delete`              |
+| [`environment.delete_review_apps`](#environmentdelete_review_apps)                     | Free    | `gitlab_environment_delete_review_apps`  |
 | [`environment.deployment_approve_or_reject`](#environmentdeployment_approve_or_reject) | Free    | `gitlab_deployment_approve_or_reject`    |
 | [`environment.deployment_create`](#environmentdeployment_create)                       | Free    | `gitlab_deployment_create`               |
 | [`environment.deployment_delete`](#environmentdeployment_delete)                       | Free    | `gitlab_deployment_delete`               |
@@ -105,6 +106,24 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 | ---------------- | ---------------- | --------- | ------------------------------ |
 | `environment_id` | `integer`        | sí        | Environment ID                 |
 | `project_id`     | `string/integer` | sí        | Project ID or URL-encoded path |
+
+### `environment.delete_review_apps`
+
+> Schedule a project's stopped review apps for deletion a week later, or with dry_run unset or true only report the ones it would schedule. Returns: the review apps scheduled and the ones the token may not delete. See also: [`environment.list`](#environmentlist), [`environment.stop`](#environmentstop), [`environment.delete`](#environmentdelete).
+
+- **Meta-herramienta**: `gitlab_environment`, acción `delete_review_apps`
+- **Herramienta individual**: `gitlab_environment_delete_review_apps`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Environment: Delete en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#environment))
+- **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
+
+| Parámetro    | Tipo             | Requerido | Descripción                                                                                                                              |
+| ------------ | ---------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `project_id` | `string/integer` | sí        | Project ID or URL-encoded path                                                                                                           |
+| `before`     | `string`         | no        | Only review apps created before this time are scheduled (ISO 8601 format). GitLab takes 30 days ago when omitted                         |
+| `dry_run`    | `boolean`        | no        | When true or omitted, GitLab only reports the review apps it would schedule and schedules none. Pass false to schedule them for deletion |
+| `limit`      | `integer`        | no        | Maximum number of review apps to schedule, between 1 and 1000. GitLab takes 100 when omitted                                             |
 
 ### `environment.deployment_approve_or_reject`
 

@@ -20,13 +20,13 @@
 
 | Metric                                                |  Value |
 | ----------------------------------------------------- | -----: |
-| Total test functions                                  | 24,530 |
-| Unit test functions                                   | 22,705 |
-| E2E test functions                                    |  1,825 |
+| Total test functions                                  | 24,679 |
+| Unit test functions                                   | 22,841 |
+| E2E test functions                                    |  1,838 |
 | cmd test functions                                    |  6,258 |
-| Test files (internal/)                                |    792 |
+| Test files (internal/)                                |    804 |
 | Test files (cmd/)                                     |    529 |
-| Test files (test/e2e/)                                |    459 |
+| Test files (test/e2e/)                                |    463 |
 | Tool sub-packages tested                              |    182 |
 | Core packages tested                                  |     36 |
 | Overall coverage (`go test ./internal/... ./cmd/...`) |  99.8% |
@@ -37,9 +37,9 @@
 
 | Pattern                                |  Count |     % |
 | -------------------------------------- | -----: | ----: |
-| `TestFunc_Scenario` (2-part)           | 13,894 | 56.6% |
-| `TestFunc` (no underscore)             |    901 |  3.7% |
-| `TestFunc_Scenario_Expected` (3+ part) |  9,735 | 39.7% |
+| `TestFunc_Scenario` (2-part)           | 13,941 | 56.5% |
+| `TestFunc` (no underscore)             |    912 |  3.7% |
+| `TestFunc_Scenario_Expected` (3+ part) |  9,826 | 39.8% |
 
 ## Test Distribution
 
@@ -49,10 +49,10 @@
 | ----------------------- | -------------: | ---------: | ----------------------------------------------------------------------------------------------- |
 | Core packages           |          4,398 |        274 | shared runtime packages such as config, GitLab client, OAuth, resources, prompts, and utilities |
 | Tools orchestration     |            459 |         17 | registration, meta-tool dispatch, safe mode, validation, markdown, and routing tests            |
-| Tool sub-packages (182) |         11,590 |        501 | domain-specific GitLab tool handlers                                                            |
-| E2E integration         |          1,825 |        459 | build-tagged; only test/e2e/gitlab and test/e2e/orbit need a real instance                      |
+| Tool sub-packages (182) |         11,726 |        513 | domain-specific GitLab tool handlers                                                            |
+| E2E integration         |          1,838 |        463 | build-tagged; only test/e2e/gitlab and test/e2e/orbit need a real instance                      |
 | cmd packages            |          6,258 |        529 | server entry point and developer command utilities                                              |
-| **Total**               |     **24,530** |  **1,780** |                                                                                                 |
+| **Total**               |     **24,679** |  **1,796** |                                                                                                 |
 
 ### Core Packages
 
@@ -106,25 +106,25 @@
 | dynamic           |   328 |   100.0% |     2 |
 | issues            |   307 |   100.0% |    21 |
 | users             |   286 |   100.0% |    38 |
+| search            |   197 |   100.0% |    13 |
 | jobs              |   185 |   100.0% |    17 |
 | packages          |   179 |   100.0% |    10 |
 | orbit             |   176 |    99.9% |    21 |
-| search            |   171 |   100.0% |    10 |
 | commits           |   154 |   100.0% |    13 |
 | pipelines         |   151 |   100.0% |    12 |
 | workitems         |   147 |   100.0% |     6 |
 | runners           |   144 |   100.0% |    21 |
 | resourceevents    |   131 |   100.0% |    17 |
 | awardemoji        |   130 |   100.0% |    24 |
+| snippets          |   127 |   100.0% |    18 |
 | containerregistry |   124 |   100.0% |    16 |
-| snippets          |   118 |   100.0% |    15 |
 | branches          |   114 |   100.0% |    10 |
 | accesstokens      |   112 |   100.0% |    18 |
 | groupmilestones   |   111 |   100.0% |     8 |
 | pipelineschedules |   111 |   100.0% |    11 |
 | mrapprovals       |   110 |   100.0% |     7 |
 | groupmembers      |   108 |   100.0% |    10 |
-| files             |   101 |   100.0% |     8 |
+| releases          |   108 |   100.0% |     8 |
 
 ### Complete Tool Sub-Package Test Counts
 
@@ -154,7 +154,7 @@
 | branchrules             |         35 |          1 |   100.0% |         1 |
 | broadcastmessages       |         39 |          1 |   100.0% |         5 |
 | bulkimports             |         27 |          1 |   100.0% |         7 |
-| cicatalog               |         49 |          3 |   100.0% |         2 |
+| cicatalog               |         58 |          4 |   100.0% |         3 |
 | cilint                  |         33 |          1 |   100.0% |         2 |
 | civariables             |         55 |          2 |   100.0% |         5 |
 | ciyamltemplates         |         26 |          1 |   100.0% |         2 |
@@ -178,8 +178,8 @@
 | dynamic                 |        328 |          9 |   100.0% |         2 |
 | dynamiccatalog          |         14 |          1 |   100.0% |         0 |
 | elicitationtools        |         75 |          2 |   100.0% |         4 |
-| enterpriseusers         |         41 |          3 |   100.0% |         4 |
-| environments            |         85 |          2 |   100.0% |         7 |
+| enterpriseusers         |         48 |          3 |   100.0% |         5 |
+| environments            |         91 |          3 |   100.0% |         8 |
 | epicdiscussions         |         37 |          2 |   100.0% |         6 |
 | epicissues              |         27 |          2 |   100.0% |         4 |
 | epicnotes               |         28 |          2 |   100.0% |         5 |
@@ -193,7 +193,7 @@
 | ffuserlists             |         34 |          3 |   100.0% |         5 |
 | files                   |        101 |          2 |   100.0% |         8 |
 | freezeperiods           |         45 |          3 |   100.0% |         5 |
-| geo                     |         64 |          3 |   100.0% |         8 |
+| geo                     |         77 |          4 |   100.0% |         9 |
 | gitignoretemplates      |         24 |          2 |   100.0% |         2 |
 | groupanalytics          |         13 |          2 |   100.0% |         3 |
 | groupboards             |         83 |          2 |   100.0% |        10 |
@@ -238,13 +238,13 @@
 | license                 |         24 |          1 |   100.0% |         3 |
 | licensetemplates        |         33 |          2 |   100.0% |         2 |
 | markdown                |         10 |          1 |   100.0% |         1 |
-| memberroles             |         58 |          4 |   100.0% |         6 |
+| memberroles             |         70 |          5 |   100.0% |         9 |
 | members                 |         77 |          3 |   100.0% |         6 |
 | mergerequests           |        353 |          6 |   100.0% |        30 |
 | mergetrains             |         27 |          2 |   100.0% |         4 |
 | metadata                |         11 |          1 |   100.0% |         1 |
 | milestones              |        100 |          2 |   100.0% |         9 |
-| modelregistry           |         16 |          3 |   100.0% |         1 |
+| modelregistry           |         26 |          4 |   100.0% |         2 |
 | mrapprovals             |        110 |          3 |   100.0% |         7 |
 | mrapprovalsettings      |         14 |          4 |   100.0% |         4 |
 | mrchanges               |         48 |          2 |   100.0% |         4 |
@@ -275,7 +275,7 @@
 | protectedenvs           |         55 |          2 |   100.0% |         5 |
 | protectedpackages       |         45 |          2 |   100.0% |         4 |
 | releaselinks            |         72 |          2 |   100.0% |         6 |
-| releases                |         90 |          2 |   100.0% |         6 |
+| releases                |        108 |          4 |   100.0% |         8 |
 | repository              |         92 |          2 |   100.0% |         9 |
 | repositorysubmodules    |         86 |          5 |   100.0% |         3 |
 | resourceevents          |        131 |          5 |   100.0% |        17 |
@@ -284,7 +284,7 @@
 | runnercontrollerscopes  |         40 |          2 |   100.0% |         5 |
 | runnercontrollertokens  |         48 |          2 |   100.0% |         5 |
 | runners                 |        144 |          2 |   100.0% |        21 |
-| search                  |        171 |          5 |   100.0% |        10 |
+| search                  |        197 |          7 |   100.0% |        13 |
 | securefiles             |         33 |          1 |   100.0% |         4 |
 | securityattributes      |         42 |          1 |   100.0% |         5 |
 | securitycategories      |         31 |          1 |   100.0% |         3 |
@@ -293,9 +293,9 @@
 | securitysettings        |         43 |          3 |   100.0% |         3 |
 | settings                |         41 |          1 |   100.0% |         2 |
 | sidekiq                 |         18 |          1 |   100.0% |         4 |
-| snippetdiscussions      |         42 |          2 |   100.0% |         6 |
+| snippetdiscussions      |         51 |          3 |   100.0% |         8 |
 | snippetnotes            |         56 |          2 |   100.0% |         5 |
-| snippets                |        118 |          3 |   100.0% |        15 |
+| snippets                |        127 |          4 |   100.0% |        18 |
 | snippetstoragemoves     |         47 |          2 |   100.0% |         6 |
 | surfaces                |         21 |          1 |   100.0% |         0 |
 | systemhooks             |         53 |          3 |   100.0% |         8 |
@@ -312,10 +312,10 @@
 | users                   |        286 |          8 |   100.0% |        38 |
 | vulnerabilities         |         97 |          3 |   100.0% |         8 |
 | waitpoll                |         45 |          3 |   100.0% |         0 |
-| wikis                   |         74 |          2 |   100.0% |         6 |
+| wikis                   |         91 |          3 |   100.0% |        11 |
 | workitems               |        147 |          6 |   100.0% |         6 |
 | workitemsavedviews      |         63 |          4 |   100.0% |         7 |
-| **Total**               | **11,590** |    **501** |          | **1,218** |
+| **Total**               | **11,726** |    **513** |          | **1,241** |
 
 </details>
 

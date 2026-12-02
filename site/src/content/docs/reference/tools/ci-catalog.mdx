@@ -27,16 +27,17 @@ The CI/CD Catalog lists the projects that publish reusable CI/CD components, the
 
 Every tier serves the whole group, on self-managed instances and on GitLab.com alike.
 
-Read-only actions: 2 of 2, the ones a deployment in read-only mode keeps. A token with `read_api` and not `api` is served 2 of the 2.
+Read-only actions: 2 of 3, the ones a deployment in read-only mode keeps. A token with `read_api` and not `api` is served 2 of the 3.
 
 ## Actions
 
 The description of each action, and of each of its parameters, is the text the server serves for it on the default surface, quoted as served. The token lines say what GitLab 19.6.1 requires of a token for the requests each action sends; on an instance with Admin Mode turned on, an action only an administrator may run also needs `admin_mode`.
 
-| Action                               | Individual                      |
-| ------------------------------------ | ------------------------------- |
-| [`ci_catalog.get`](#ci_catalogget)   | `gitlab_get_catalog_resource`   |
-| [`ci_catalog.list`](#ci_cataloglist) | `gitlab_list_catalog_resources` |
+| Action                                     | Individual                      |
+| ------------------------------------------ | ------------------------------- |
+| [`ci_catalog.get`](#ci_catalogget)         | `gitlab_get_catalog_resource`   |
+| [`ci_catalog.list`](#ci_cataloglist)       | `gitlab_list_catalog_resources` |
+| [`ci_catalog.publish`](#ci_catalogpublish) | `gitlab_ci_catalog_publish`     |
 
 ### `ci_catalog.get`
 
@@ -74,3 +75,20 @@ The description of each action, and of each of its parameters, is the text the s
 | `scope`   | `string` (`ALL`, `NAMESPACES`)                                                                                                                                                                     | no        | Filter scope: ALL (default) or NAMESPACES                                                                                                                                                 |
 | `search`  | `string`                                                                                                                                                                                           | no        | Search resources by name or description                                                                                                                                                   |
 | `sort`    | `string` (`NAME_ASC`, `NAME_DESC`, `LATEST_RELEASED_AT_ASC`, `LATEST_RELEASED_AT_DESC`, `STAR_COUNT_ASC`, `STAR_COUNT_DESC`, `CREATED_ASC`, `CREATED_DESC`, `USAGE_COUNT_ASC`, `USAGE_COUNT_DESC`) | no        | Sort order: NAME_ASC (default), NAME_DESC, LATEST_RELEASED_AT_ASC, LATEST_RELEASED_AT_DESC, STAR_COUNT_ASC, STAR_COUNT_DESC, CREATED_ASC, CREATED_DESC, USAGE_COUNT_ASC, USAGE_COUNT_DESC |
+
+### `ci_catalog.publish`
+
+> Publish an existing release of a component project as a version of the CI/CD Catalog. Returns: the catalog page URL of the published resource. See also: [`ci_catalog.get`](#ci_catalogget), [`release.create`](/gitlab-mcp-server/reference/tools/release/#releasecreate), [`release.get`](/gitlab-mcp-server/reference/tools/release/#releaseget).
+
+- **Meta-tool**: `gitlab_ci_catalog`, action `publish`
+- **Individual tool**: `gitlab_ci_catalog_publish`
+- **Tier**: Free
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Catalog Version: Publish at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#ci_catalog))
+- **Behavior**: writes, not idempotent
+
+| Parameter    | Type             | Mandatory | Description                                                                                                            |
+| ------------ | ---------------- | --------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `project_id` | `string/integer` | yes       | Project ID or path of the component project, which must already be a CI/CD Catalog resource                            |
+| `version`    | `string`         | yes       | Tag of the existing release to publish, which becomes the catalog version and must be a semantic version such as 1.0.0 |
+| `metadata`   | `object`         | no        | Metadata for the release. Omit it, or leave out its components, to have GitLab read the components from the repository |

@@ -25,15 +25,15 @@ Los usuarios empresariales son las cuentas que posee un grupo de nivel superior,
 
 ## Disponibilidad
 
-Cuántas de estas acciones sirve una instancia en cada nivel, de un total de 4:
+Cuántas de estas acciones sirve una instancia en cada nivel, de un total de 5:
 
 - **Free**: 0
-- **Premium**: 4
-- **Ultimate**: 4
+- **Premium**: 5
+- **Ultimate**: 5
 
 Solo se lista para un token que tenga `admin_mode`: el servidor quita el grupo de todas las superficies a un token cuyos ámbitos conoce y que no lo tiene.
 
-Acciones de solo lectura: 2 de 4, las que conserva un despliegue en modo de solo lectura. A un token con `read_api` y sin `api` se le sirven 2 de las 4.
+Acciones de solo lectura: 2 de 5, las que conserva un despliegue en modo de solo lectura. A un token con `read_api` y sin `api` se le sirven 2 de las 5.
 
 ## Acciones
 
@@ -45,6 +45,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 | [`enterprise_user.disable_2fa`](#enterprise_userdisable_2fa) | `gitlab_disable_2fa_enterprise_user` |
 | [`enterprise_user.get`](#enterprise_userget)                 | `gitlab_get_enterprise_user`         |
 | [`enterprise_user.list`](#enterprise_userlist)               | `gitlab_list_enterprise_users`       |
+| [`enterprise_user.update`](#enterprise_userupdate)           | `gitlab_enterprise_user_update`      |
 
 ### `enterprise_user.delete`
 
@@ -120,3 +121,25 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 | `sort`           | `string` (`asc`, `desc`)         | no        | Sort order: asc or desc                                                                                               |
 | `two_factor`     | `string` (`enabled`, `disabled`) | no        | Filter by 2FA status: enabled or disabled                                                                             |
 | `username`       | `string`                         | no        | Filter by exact username                                                                                              |
+
+### `enterprise_user.update`
+
+> Update an enterprise user's name, email, project limit or group creation permission. Returns: the updated user profile. See also: [`enterprise_user.get`](#enterprise_userget), [`enterprise_user.list`](#enterprise_userlist).
+
+- **Meta-herramienta**: `gitlab_enterprise_user`, acción `update`
+- **Herramienta individual**: `gitlab_enterprise_user_update`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Enterprise User: Update en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#enterprise_user))
+- **Comportamiento**: escribe, idempotente
+
+| Parámetro          | Tipo             | Requerido | Descripción                                                                               |
+| ------------------ | ---------------- | --------- | ----------------------------------------------------------------------------------------- |
+| `group_id`         | `string/integer` | sí        | Top-level group ID or URL-encoded path                                                    |
+| `user_id`          | `integer`        | sí        | User ID                                                                                   |
+| `can_create_group` | `boolean`        | no        | Whether the user can create groups                                                        |
+| `email`            | `string`         | no        | New email address of the user account. Must belong to one of the group's verified domains |
+| `name`             | `string`         | no        | New name of the user account                                                              |
+| `projects_limit`   | `integer`        | no        | Maximum number of projects the user can create (0 or more)                                |
+
+Además necesita al menos uno de estos: `name`; `email`; `projects_limit`; `can_create_group`.

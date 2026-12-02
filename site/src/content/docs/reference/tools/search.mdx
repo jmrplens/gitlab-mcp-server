@@ -25,26 +25,33 @@ Full-text search, one action per kind of result: code, merge requests, issues, c
 
 ## Availability
 
-Every tier serves the whole group, on self-managed instances and on GitLab.com alike.
+How many of these actions an instance serves at each tier, out of a total of 13:
 
-Read-only actions: 10 of 10, the ones a deployment in read-only mode keeps. A token with `read_api` and not `api` is served 10 of the 10.
+- **Free**: 12
+- **Premium**: 13
+- **Ultimate**: 13
+
+Read-only actions: 13 of 13, the ones a deployment in read-only mode keeps. A token with `read_api` and not `api` is served 13 of the 13.
 
 ## Actions
 
 The description of each action, and of each of its parameters, is the text the server serves for it on the default surface, quoted as served. The token lines say what GitLab 19.6.1 requires of a token for the requests each action sends; on an instance with Admin Mode turned on, an action only an administrator may run also needs `admin_mode`.
 
-| Action                                           | Individual                     |
-| ------------------------------------------------ | ------------------------------ |
-| [`search.code`](#searchcode)                     | `gitlab_search_code`           |
-| [`search.commits`](#searchcommits)               | `gitlab_search_commits`        |
-| [`search.issues`](#searchissues)                 | `gitlab_search_issues`         |
-| [`search.merge_requests`](#searchmerge_requests) | `gitlab_search_merge_requests` |
-| [`search.milestones`](#searchmilestones)         | `gitlab_search_milestones`     |
-| [`search.notes`](#searchnotes)                   | `gitlab_search_notes`          |
-| [`search.projects`](#searchprojects)             | `gitlab_search_projects`       |
-| [`search.snippets`](#searchsnippets)             | `gitlab_search_snippets`       |
-| [`search.users`](#searchusers)                   | `gitlab_search_users`          |
-| [`search.wiki`](#searchwiki)                     | `gitlab_search_wiki`           |
+| Action                                           | Tier    | Individual                     |
+| ------------------------------------------------ | ------- | ------------------------------ |
+| [`search.code`](#searchcode)                     | Free    | `gitlab_search_code`           |
+| [`search.commits`](#searchcommits)               | Free    | `gitlab_search_commits`        |
+| [`search.glql`](#searchglql)                     | Free    | `gitlab_search_glql`           |
+| [`search.glql_schema`](#searchglql_schema)       | Free    | `gitlab_search_glql_schema`    |
+| [`search.issues`](#searchissues)                 | Free    | `gitlab_search_issues`         |
+| [`search.merge_requests`](#searchmerge_requests) | Free    | `gitlab_search_merge_requests` |
+| [`search.milestones`](#searchmilestones)         | Free    | `gitlab_search_milestones`     |
+| [`search.notes`](#searchnotes)                   | Free    | `gitlab_search_notes`          |
+| [`search.projects`](#searchprojects)             | Free    | `gitlab_search_projects`       |
+| [`search.semantic_code`](#searchsemantic_code)   | Premium | `gitlab_search_semantic_code`  |
+| [`search.snippets`](#searchsnippets)             | Free    | `gitlab_search_snippets`       |
+| [`search.users`](#searchusers)                   | Free    | `gitlab_search_users`          |
+| [`search.wiki`](#searchwiki)                     | Free    | `gitlab_search_wiki`           |
 
 ### `search.code`
 
@@ -89,6 +96,35 @@ The description of each action, and of each of its parameters, is the text the s
 | `project_id`  | `string`                                | no        | Project ID or URL-encoded path (optional)                                                                                                                                                                                   |
 | `ref`         | `string`                                | no        | Branch or tag whose commits a project search reads (default: the default branch). Group and instance searches do not take it                                                                                                |
 | `search_type` | `string` (`basic`, `advanced`, `zoekt`) | no        | Search backend to request. Use 'basic' for GitLab's default search, 'advanced' for Elasticsearch/OpenSearch-backed search, or 'zoekt' for Zoekt-based search. The requested backend must be enabled on the GitLab instance. |
+
+### `search.glql`
+
+> Run a GLQL (GitLab Query Language) query across a project or group. Returns: the matching nodes with the fields the query asks for, the field definitions, the total count and the cursor of the next page. See also: [`search.glql_schema`](#searchglql_schema), [`search.issues`](#searchissues), [`search.merge_requests`](#searchmerge_requests).
+
+- **Meta-tool**: `gitlab_search`, action `glql`
+- **Individual tool**: `gitlab_search_glql`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: GLQL: Read at user ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#search))
+- **Behavior**: read-only, idempotent
+
+| Parameter   | Type     | Mandatory | Description                                                                                                                                                                                                                                             |
+| ----------- | -------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `glql_yaml` | `string` | yes       | The GLQL query, either the bare query (for example: project = "group/project" AND type = Issue AND state = opened) or YAML with a query key and optional fields, group, project, limit (1 to 100, default 100), sort and mode keys. At most 10000 bytes |
+| `after`     | `string` | no        | Cursor of the next page: the data.pageInfo.endCursor of the previous answer to the same glql_yaml. Only forward pagination exists                                                                                                                       |
+
+### `search.glql_schema`
+
+> Read the GLQL (GitLab Query Language) schema. Returns: the data sources with the filter, display and sort fields of each query mode, and the operators, value kinds, reference types, functions and display types a query can use. See also: [`search.glql`](#searchglql).
+
+- **Meta-tool**: `gitlab_search`, action `glql_schema`
+- **Individual tool**: `gitlab_search_glql_schema`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: a request GitLab does not judge by the grant ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#search))
+- **Behavior**: read-only, idempotent
+
+No parameters.
 
 ### `search.issues`
 
@@ -187,6 +223,25 @@ The description of each action, and of each of its parameters, is the text the s
 | `page`        | `integer`                               | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.                                                                                                       |
 | `per_page`    | `integer`                               | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.                                                                                                       |
 | `search_type` | `string` (`basic`, `advanced`, `zoekt`) | no        | Search backend to request. Use 'basic' for GitLab's default search, 'advanced' for Elasticsearch/OpenSearch-backed search, or 'zoekt' for Zoekt-based search. The requested backend must be enabled on the GitLab instance. |
+
+### `search.semantic_code`
+
+> Search a project's code by meaning, in natural language. Returns: the matching files with their path, blob ID, URL, relevance score and merged line ranges with content, and the overall confidence. See also: [`search.code`](#searchcode), [`repository.file_get`](/gitlab-mcp-server/reference/tools/repository/#repositoryfile_get).
+
+- **Meta-tool**: `gitlab_search`, action `semantic_code`
+- **Individual tool**: `gitlab_search_semantic_code`
+- **Tier**: Premium
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Code: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#search))
+- **Behavior**: read-only, idempotent
+
+| Parameter        | Type             | Mandatory | Description                                                                                                                                          |
+| ---------------- | ---------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `project_id`     | `string/integer` | yes       | Project ID or URL-encoded path                                                                                                                       |
+| `query`          | `string`         | yes       | What to look for, in natural language (for example: authentication middleware or rate limiting logic), at most 1000 characters. Sent as q            |
+| `directory_path` | `string`         | no        | Search only files under this directory, a relative path with no leading slash and no .. segment (for example: app/services/), at most 100 characters |
+| `knn`            | `integer`        | no        | Nearest neighbors GitLab retrieves before grouping, 1 to 100 (GitLab defaults to 64). More improves recall and costs latency                         |
+| `limit`          | `integer`        | no        | Most results to answer, 1 to 100 (GitLab defaults to 20)                                                                                             |
 
 ### `search.snippets`
 

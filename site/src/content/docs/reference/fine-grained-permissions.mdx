@@ -216,10 +216,11 @@ This table judges fine-grained tokens alone. The scope a classic personal access
 
 ## `ci_catalog`
 
-| Action            | Needs                                                                                                                          | Served empty |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------ |
-| `ci_catalog.get`  | Not reachable at this release: GitLab declares no fine-grained permission for `CiCatalogResource`, which the answer is made of |              |
-| `ci_catalog.list` | Not reachable at this release: GitLab declares no fine-grained permission for `CiCatalogResource`, which the answer is made of |              |
+| Action               | Needs                                                                                                                          | Served empty |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------ |
+| `ci_catalog.get`     | Not reachable at this release: GitLab declares no fine-grained permission for `CiCatalogResource`, which the answer is made of |              |
+| `ci_catalog.list`    | Not reachable at this release: GitLab declares no fine-grained permission for `CiCatalogResource`, which the answer is made of |              |
+| `ci_catalog.publish` | Catalog Version: Publish at project                                                                                            |              |
 
 ## `ci_variable`
 
@@ -289,6 +290,7 @@ This table judges fine-grained tokens alone. The scope a classic personal access
 | `enterprise_user.disable_2fa` | Enterprise User: Disable Two Factor at group |              |
 | `enterprise_user.get`         | Enterprise User: Read at group               |              |
 | `enterprise_user.list`        | Enterprise User: Read at group               |              |
+| `enterprise_user.update`      | Enterprise User: Update at group             |              |
 
 ## `environment`
 
@@ -296,6 +298,7 @@ This table judges fine-grained tokens alone. The scope a classic personal access
 | ------------------------------------------ | ---------------------------------------------------------------------------------- | ------------ |
 | `environment.create`                       | Environment: Create at project                                                     |              |
 | `environment.delete`                       | Environment: Delete at project                                                     |              |
+| `environment.delete_review_apps`           | Environment: Delete at project                                                     |              |
 | `environment.deployment_approve_or_reject` | Deployment: Approve at project                                                     |              |
 | `environment.deployment_create`            | Deployment: Create at project                                                      |              |
 | `environment.deployment_delete`            | Deployment: Delete at project                                                      |              |
@@ -351,16 +354,17 @@ This table judges fine-grained tokens alone. The scope a classic personal access
 
 ## `geo`
 
-| Action            | Needs                        | Served empty |
-| ----------------- | ---------------------------- | ------------ |
-| `geo.create`      | Geo Site: Create at instance |              |
-| `geo.delete`      | Geo Site: Delete at instance |              |
-| `geo.edit`        | Geo Site: Update at instance |              |
-| `geo.get`         | Geo Site: Read at instance   |              |
-| `geo.get_status`  | Geo Site: Read at instance   |              |
-| `geo.list`        | Geo Site: Read at instance   |              |
-| `geo.list_status` | Geo Site: Read at instance   |              |
-| `geo.repair`      | Geo Site: Repair at instance |              |
+| Action              | Needs                        | Served empty |
+| ------------------- | ---------------------------- | ------------ |
+| `geo.create`        | Geo Site: Create at instance |              |
+| `geo.delete`        | Geo Site: Delete at instance |              |
+| `geo.edit`          | Geo Site: Update at instance |              |
+| `geo.get`           | Geo Site: Read at instance   |              |
+| `geo.get_status`    | Geo Site: Read at instance   |              |
+| `geo.list`          | Geo Site: Read at instance   |              |
+| `geo.list_status`   | Geo Site: Read at instance   |              |
+| `geo.proxy_graphql` | Geo Node: Read at instance   |              |
+| `geo.repair`        | Geo Site: Repair at instance |              |
 
 ## `group`
 
@@ -653,14 +657,17 @@ This table judges fine-grained tokens alone. The scope a classic personal access
 
 ## `member_role`
 
-| Action                        | Needs                           | Served empty |
-| ----------------------------- | ------------------------------- | ------------ |
-| `member_role.create_group`    | Member Role: Create at group    |              |
-| `member_role.create_instance` | Member Role: Create at instance |              |
-| `member_role.delete_group`    | Member Role: Delete at group    |              |
-| `member_role.delete_instance` | Member Role: Delete at instance |              |
-| `member_role.list_group`      | Member Role: Read at group      |              |
-| `member_role.list_instance`   | Member Role: Read at instance   |              |
+| Action                        | Needs                                 | Served empty |
+| ----------------------------- | ------------------------------------- | ------------ |
+| `member_role.create_admin`    | Admin Member Role: Create at instance |              |
+| `member_role.create_group`    | Member Role: Create at group          |              |
+| `member_role.create_instance` | Member Role: Create at instance       |              |
+| `member_role.delete_admin`    | Admin Member Role: Delete at instance |              |
+| `member_role.delete_group`    | Member Role: Delete at group          |              |
+| `member_role.delete_instance` | Member Role: Delete at instance       |              |
+| `member_role.list_admin`      | Admin Member Role: Read at instance   |              |
+| `member_role.list_group`      | Member Role: Read at group            |              |
+| `member_role.list_instance`   | Member Role: Read at instance         |              |
 
 ## `merge_request`
 
@@ -736,9 +743,10 @@ This table judges fine-grained tokens alone. The scope a classic personal access
 
 ## `model_registry`
 
-| Action                    | Needs                          | Served empty |
-| ------------------------- | ------------------------------ | ------------ |
-| `model_registry.download` | Model Version: Read at project |              |
+| Action                                    | Needs                            | Served empty |
+| ----------------------------------------- | -------------------------------- | ------------ |
+| `model_registry.download`                 | Model Version: Read at project   |              |
+| `model_registry.mlflow_artifact_download` | MLflow Artifact: Read at project |              |
 
 ## `mr_review`
 
@@ -1032,8 +1040,10 @@ This table judges fine-grained tokens alone. The scope a classic personal access
 
 | Action                      | Needs                           | Served empty |
 | --------------------------- | ------------------------------- | ------------ |
+| `release.asset_download`    | Release: Read at project        |              |
 | `release.create`            | Release: Create at project      |              |
 | `release.delete`            | Release: Delete at project      |              |
+| `release.evidence_create`   | Release: Create at project      |              |
 | `release.get`               | Release: Read at project        |              |
 | `release.get_latest`        | Release: Read at project        |              |
 | `release.link_create`       | Release Link: Create at project |              |
@@ -1138,11 +1148,14 @@ This table judges fine-grained tokens alone. The scope a classic personal access
 | ----------------------- | ---------------------------------------------------------------------------------------------------------- | ------------ |
 | `search.code`           | one of: Global Search: Use at project **or** Global Search: Use at group **or** Global Search: Use at user |              |
 | `search.commits`        | one of: Global Search: Use at project **or** Global Search: Use at group **or** Global Search: Use at user |              |
+| `search.glql`           | GLQL: Read at user                                                                                         |              |
+| `search.glql_schema`    | a request GitLab does not judge by the grant                                                               |              |
 | `search.issues`         | one of: Global Search: Use at project **or** Global Search: Use at group **or** Global Search: Use at user |              |
 | `search.merge_requests` | one of: Global Search: Use at project **or** Global Search: Use at group **or** Global Search: Use at user |              |
 | `search.milestones`     | one of: Global Search: Use at project **or** Global Search: Use at group **or** Global Search: Use at user |              |
 | `search.notes`          | Global Search: Use at project                                                                              |              |
 | `search.projects`       | one of: Global Search: Use at group **or** Global Search: Use at user                                      |              |
+| `search.semantic_code`  | Code: Read at project                                                                                      |              |
 | `search.snippets`       | Global Search: Use at user                                                                                 |              |
 | `search.users`          | one of: Global Search: Use at project **or** Global Search: Use at group **or** Global Search: Use at user |              |
 | `search.wiki`           | one of: Global Search: Use at project **or** Global Search: Use at group **or** Global Search: Use at user |              |
@@ -1198,6 +1211,8 @@ This table judges fine-grained tokens alone. The scope a classic personal access
 | `snippet.discussion_delete_note`    | Work Item: Delete at project |              |
 | `snippet.discussion_get`            | Work Item: Read at project   |              |
 | `snippet.discussion_list`           | Work Item: Read at project   |              |
+| `snippet.discussion_note_get`       | Work Item: Read at project   |              |
+| `snippet.discussion_note_list`      | Work Item: Read at project   |              |
 | `snippet.discussion_update_note`    | Work Item: Update at project |              |
 | `snippet.emoji_snippet_create`      | Work Item: Create at project |              |
 | `snippet.emoji_snippet_delete`      | Work Item: Delete at project |              |
@@ -1220,10 +1235,13 @@ This table judges fine-grained tokens alone. The scope a classic personal access
 | `snippet.project_content`           | Snippet: Read at project     |              |
 | `snippet.project_create`            | Snippet: Create at project   |              |
 | `snippet.project_delete`            | Snippet: Delete at project   |              |
+| `snippet.project_file_content`      | Snippet: Read at project     |              |
 | `snippet.project_get`               | Snippet: Read at project     |              |
 | `snippet.project_list`              | Snippet: Read at project     |              |
 | `snippet.project_update`            | Snippet: Update at project   |              |
+| `snippet.project_user_agent_detail` | Snippet: Read at instance    |              |
 | `snippet.update`                    | Snippet: Update at user      |              |
+| `snippet.user_agent_detail`         | Snippet: Read at instance    |              |
 
 ## `storage_move`
 
@@ -1375,11 +1393,16 @@ This table judges fine-grained tokens alone. The scope a classic personal access
 
 ## `wiki`
 
-| Action                   | Needs                   | Served empty |
-| ------------------------ | ----------------------- | ------------ |
-| `wiki.create`            | Wiki: Create at project |              |
-| `wiki.delete`            | Wiki: Delete at project |              |
-| `wiki.get`               | Wiki: Read at project   |              |
-| `wiki.list`              | Wiki: Read at project   |              |
-| `wiki.update`            | Wiki: Update at project |              |
-| `wiki.upload_attachment` | Wiki: Update at project |              |
+| Action                   | Needs                        | Served empty |
+| ------------------------ | ---------------------------- | ------------ |
+| `wiki.create`            | Wiki: Create at project      |              |
+| `wiki.delete`            | Wiki: Delete at project      |              |
+| `wiki.get`               | Wiki: Read at project        |              |
+| `wiki.list`              | Wiki: Read at project        |              |
+| `wiki.note_create`       | Work Item: Create at project |              |
+| `wiki.note_delete`       | Work Item: Delete at project |              |
+| `wiki.note_get`          | Work Item: Read at project   |              |
+| `wiki.note_list`         | Work Item: Read at project   |              |
+| `wiki.note_update`       | Work Item: Update at project |              |
+| `wiki.update`            | Wiki: Update at project      |              |
+| `wiki.upload_attachment` | Wiki: Update at project      |              |

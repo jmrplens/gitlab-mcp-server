@@ -25,7 +25,7 @@ which is the ground the boundary test sanctions it on.
 | ---------------------- | ----------: |
 | Cases                  |         258 |
 | Steps declared         |         464 |
-| Catalog actions named  | 313 of 1100 |
+| Catalog actions named  | 313 of 1123 |
 | Catalog domains named  |    42 of 46 |
 | Standalone tools named |           5 |
 | Worlds asked for       |    74 of 74 |
@@ -39,43 +39,43 @@ which is the ground the boundary test sanctions it on.
 | attestation           |             2 |                      2 |
 | audit_event           |             3 |                      6 |
 | branch                |             7 |                     11 |
-| ci_catalog            |             1 |                      2 |
+| ci_catalog            |             1 |                      3 |
 | ci_variable           |            10 |                     15 |
 | compliance_policy     |             2 |                      2 |
 | custom_emoji          |             2 |                      3 |
 | dependency            |             3 |                      6 |
 | dora_metrics          |             2 |                      3 |
-| enterprise_user       |             3 |                      4 |
-| environment           |            10 |                     24 |
+| enterprise_user       |             3 |                      5 |
+| environment           |            10 |                     25 |
 | external_status_check |             4 |                      8 |
 | feature_flags         |            10 |                     12 |
-| geo                   |             4 |                      8 |
+| geo                   |             4 |                      9 |
 | group                 |            61 |                    160 |
 | group_scim            |             3 |                      4 |
 | issue                 |            19 |                     71 |
 | job                   |             8 |                     25 |
-| member_role           |             4 |                      6 |
+| member_role           |             4 |                      9 |
 | merge_request         |            11 |                     58 |
 | merge_train           |             3 |                      4 |
-| model_registry        |             1 |                      1 |
+| model_registry        |             1 |                      2 |
 | mr_review             |             9 |                     23 |
 | package               |             4 |                     30 |
 | pipeline              |            16 |                     34 |
 | project               |            37 |                    146 |
 | project_alias         |             4 |                      4 |
-| release               |            10 |                     12 |
+| release               |            10 |                     14 |
 | repository            |             6 |                     41 |
 | runner                |             4 |                     36 |
-| search                |             2 |                     10 |
+| search                |             2 |                     13 |
 | security_finding      |             1 |                      1 |
 | server                |             1 |                      2 |
-| snippet               |             6 |                     34 |
+| snippet               |             6 |                     39 |
 | storage_move          |             5 |                     18 |
 | tag                   |             3 |                      9 |
 | template              |             1 |                     12 |
 | user                  |             5 |                     76 |
 | vulnerability         |             5 |                      8 |
-| wiki                  |             5 |                      6 |
+| wiki                  |             5 |                     11 |
 
 ## Actions the corpus names
 

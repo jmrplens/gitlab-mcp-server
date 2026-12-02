@@ -27,7 +27,7 @@ A project's wiki: list its pages, read one, create, update and delete one, and u
 
 Every tier serves the whole group, on self-managed instances and on GitLab.com alike.
 
-Read-only actions: 2 of 6, the ones a deployment in read-only mode keeps. A token with `read_api` and not `api` is served 2 of the 6.
+Read-only actions: 4 of 11, the ones a deployment in read-only mode keeps. A token with `read_api` and not `api` is served 4 of the 11.
 
 ## Actions
 
@@ -39,6 +39,11 @@ The description of each action, and of each of its parameters, is the text the s
 | [`wiki.delete`](#wikidelete)                       | `gitlab_wiki_delete`            |
 | [`wiki.get`](#wikiget)                             | `gitlab_wiki_get`               |
 | [`wiki.list`](#wikilist)                           | `gitlab_wiki_list`              |
+| [`wiki.note_create`](#wikinote_create)             | `gitlab_wiki_note_create`       |
+| [`wiki.note_delete`](#wikinote_delete)             | `gitlab_wiki_note_delete`       |
+| [`wiki.note_get`](#wikinote_get)                   | `gitlab_wiki_note_get`          |
+| [`wiki.note_list`](#wikinote_list)                 | `gitlab_wiki_note_list`         |
+| [`wiki.note_update`](#wikinote_update)             | `gitlab_wiki_note_update`       |
 | [`wiki.update`](#wikiupdate)                       | `gitlab_wiki_update`            |
 | [`wiki.upload_attachment`](#wikiupload_attachment) | `gitlab_wiki_upload_attachment` |
 
@@ -109,6 +114,98 @@ The description of each action, and of each of its parameters, is the text the s
 | -------------- | ---------------- | --------- | ------------------------------------ |
 | `project_id`   | `string/integer` | yes       | Project ID or URL-encoded path       |
 | `with_content` | `boolean`        | no        | Include page content in the response |
+
+### `wiki.note_create`
+
+> Add a comment (note) to a project wiki page. Returns: the created note with id, author, body, and timestamps. See also: [`wiki.note_list`](#wikinote_list), [`wiki.note_get`](#wikinote_get), [`wiki.get`](#wikiget).
+
+- **Meta-tool**: `gitlab_wiki`, action `note_create`
+- **Individual tool**: `gitlab_wiki_note_create`
+- **Tier**: Free
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Work Item: Create at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#wiki))
+- **Behavior**: writes, not idempotent
+
+| Parameter           | Type             | Mandatory | Description                                                                                                                                             |
+| ------------------- | ---------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `body`              | `string`         | yes       | Note body (Markdown supported)                                                                                                                          |
+| `project_id`        | `string/integer` | yes       | Project ID or URL-encoded path                                                                                                                          |
+| `wiki_page_meta_id` | `integer`        | yes       | ID of the wiki page's metadata record, the wiki_page_meta_id wiki.get answers. Not the page slug                                                        |
+| `created_at`        | `string`         | no        | Backdate the note to this RFC 3339 timestamp (e.g. 2026-01-15T10:00:00Z). Requires administrator or project/group owner permissions. Ignored otherwise. |
+| `internal`          | `boolean`        | no        | Mark the note as internal, visible only to project members with at least the Reporter role                                                              |
+
+### `wiki.note_delete`
+
+> Delete a wiki page note permanently. Returns: a success confirmation. See also: [`wiki.note_get`](#wikinote_get), [`wiki.note_list`](#wikinote_list).
+
+- **Meta-tool**: `gitlab_wiki`, action `note_delete`
+- **Individual tool**: `gitlab_wiki_note_delete`
+- **Tier**: Free
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Work Item: Delete at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#wiki))
+- **Behavior**: writes, destructive (needs confirmation), idempotent
+
+| Parameter           | Type             | Mandatory | Description                                                                                      |
+| ------------------- | ---------------- | --------- | ------------------------------------------------------------------------------------------------ |
+| `note_id`           | `integer`        | yes       | ID of the note to delete                                                                         |
+| `project_id`        | `string/integer` | yes       | Project ID or URL-encoded path                                                                   |
+| `wiki_page_meta_id` | `integer`        | yes       | ID of the wiki page's metadata record, the wiki_page_meta_id wiki.get answers. Not the page slug |
+
+### `wiki.note_get`
+
+> Get a single note on a project wiki page by its ID. Returns: the note with author, body, and timestamps. See also: [`wiki.note_list`](#wikinote_list), [`wiki.note_update`](#wikinote_update), [`wiki.note_delete`](#wikinote_delete).
+
+- **Meta-tool**: `gitlab_wiki`, action `note_get`
+- **Individual tool**: `gitlab_wiki_note_get`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Work Item: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#wiki))
+- **Behavior**: read-only, idempotent
+
+| Parameter           | Type             | Mandatory | Description                                                                                      |
+| ------------------- | ---------------- | --------- | ------------------------------------------------------------------------------------------------ |
+| `note_id`           | `integer`        | yes       | ID of the note to retrieve                                                                       |
+| `project_id`        | `string/integer` | yes       | Project ID or URL-encoded path                                                                   |
+| `wiki_page_meta_id` | `integer`        | yes       | ID of the wiki page's metadata record, the wiki_page_meta_id wiki.get answers. Not the page slug |
+
+### `wiki.note_list`
+
+> List the notes (comments) on a project wiki page. Returns: notes with author, body, system flag, and pagination metadata. See also: [`wiki.note_get`](#wikinote_get), [`wiki.note_create`](#wikinote_create), [`wiki.get`](#wikiget).
+
+- **Meta-tool**: `gitlab_wiki`, action `note_list`
+- **Individual tool**: `gitlab_wiki_note_list`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Work Item: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#wiki))
+- **Behavior**: read-only, idempotent
+
+| Parameter           | Type                                                     | Mandatory | Description                                                                                                           |
+| ------------------- | -------------------------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `project_id`        | `string/integer`                                         | yes       | Project ID or URL-encoded path                                                                                        |
+| `wiki_page_meta_id` | `integer`                                                | yes       | ID of the wiki page's metadata record, the wiki_page_meta_id wiki.get answers. Not the page slug                      |
+| `activity_filter`   | `string` (`all_notes`, `only_comments`, `only_activity`) | no        | Which notes to list: all_notes (default), only_comments or only_activity                                              |
+| `order_by`          | `string` (`created_at`, `updated_at`)                    | no        | Order by field (created_at, updated_at)                                                                               |
+| `page`              | `integer`                                                | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page`          | `integer`                                                | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
+| `sort`              | `string` (`asc`, `desc`)                                 | no        | Sort direction (asc, desc)                                                                                            |
+
+### `wiki.note_update`
+
+> Update a wiki page note's body. Returns: the updated note with its new body and updated_at timestamp. See also: [`wiki.note_get`](#wikinote_get), [`wiki.note_list`](#wikinote_list), [`wiki.note_delete`](#wikinote_delete).
+
+- **Meta-tool**: `gitlab_wiki`, action `note_update`
+- **Individual tool**: `gitlab_wiki_note_update`
+- **Tier**: Free
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Work Item: Update at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#wiki))
+- **Behavior**: writes, idempotent
+
+| Parameter           | Type             | Mandatory | Description                                                                                      |
+| ------------------- | ---------------- | --------- | ------------------------------------------------------------------------------------------------ |
+| `body`              | `string`         | yes       | Updated note body (Markdown supported)                                                           |
+| `note_id`           | `integer`        | yes       | ID of the note to update                                                                         |
+| `project_id`        | `string/integer` | yes       | Project ID or URL-encoded path                                                                   |
+| `wiki_page_meta_id` | `integer`        | yes       | ID of the wiki page's metadata record, the wiki_page_meta_id wiki.get answers. Not the page slug |
 
 ### `wiki.update`
 

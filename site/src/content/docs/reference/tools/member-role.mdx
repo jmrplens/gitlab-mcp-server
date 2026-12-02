@@ -19,19 +19,19 @@ A custom member role adds chosen permissions to one of GitLab's base access leve
 
 ## How to call it
 
-- **Dynamic**, the default surface: call `gitlab_execute_action` with `action` set to the action's ID, such as `member_role.create_group`, and its parameters in `params`. `gitlab_find_action` finds an ID from a description of the task.
-- **Meta** (`GITLAB_MCP_TOOL_SURFACE=meta`): call `gitlab_member_role` with `action` set to the action's name, such as `create_group`, and its parameters in `params`.
-- **Individual** (`GITLAB_MCP_TOOL_SURFACE=individual`): call the action's own tool, such as `gitlab_create_group_member_role`, with its parameters as the arguments.
+- **Dynamic**, the default surface: call `gitlab_execute_action` with `action` set to the action's ID, such as `member_role.create_admin`, and its parameters in `params`. `gitlab_find_action` finds an ID from a description of the task.
+- **Meta** (`GITLAB_MCP_TOOL_SURFACE=meta`): call `gitlab_member_role` with `action` set to the action's name, such as `create_admin`, and its parameters in `params`.
+- **Individual** (`GITLAB_MCP_TOOL_SURFACE=individual`): call the action's own tool, such as `gitlab_member_role_create_admin`, with its parameters as the arguments.
 
 ## Availability
 
-How many of these actions an instance serves at each tier, out of a total of 6:
+How many of these actions an instance serves at each tier, out of a total of 9:
 
 - **Free**: 0
 - **Premium**: 0
-- **Ultimate**: 6
+- **Ultimate**: 9
 
-Read-only actions: 2 of 6, the ones a deployment in read-only mode keeps. A token with `read_api` and not `api` is served 2 of the 6.
+Read-only actions: 3 of 9, the ones a deployment in read-only mode keeps. A token with `read_api` and not `api` is served 3 of the 9.
 
 ## Actions
 
@@ -39,12 +39,37 @@ The description of each action, and of each of its parameters, is the text the s
 
 | Action                                                       | Individual                           |
 | ------------------------------------------------------------ | ------------------------------------ |
+| [`member_role.create_admin`](#member_rolecreate_admin)       | `gitlab_member_role_create_admin`    |
 | [`member_role.create_group`](#member_rolecreate_group)       | `gitlab_create_group_member_role`    |
 | [`member_role.create_instance`](#member_rolecreate_instance) | `gitlab_create_instance_member_role` |
+| [`member_role.delete_admin`](#member_roledelete_admin)       | `gitlab_member_role_delete_admin`    |
 | [`member_role.delete_group`](#member_roledelete_group)       | `gitlab_delete_group_member_role`    |
 | [`member_role.delete_instance`](#member_roledelete_instance) | `gitlab_delete_instance_member_role` |
+| [`member_role.list_admin`](#member_rolelist_admin)           | `gitlab_member_role_list_admin`      |
 | [`member_role.list_group`](#member_rolelist_group)           | `gitlab_list_group_member_roles`     |
 | [`member_role.list_instance`](#member_rolelist_instance)     | `gitlab_list_instance_member_roles`  |
+
+### `member_role.create_admin`
+
+> Create an admin role on the instance. Returns: the created role with id, name, description, and the Admin area permissions it grants. See also: [`member_role.list_admin`](#member_rolelist_admin), [`member_role.delete_admin`](#member_roledelete_admin), [`member_role.create_instance`](#member_rolecreate_instance).
+
+- **Meta-tool**: `gitlab_member_role`, action `create_admin`
+- **Individual tool**: `gitlab_member_role_create_admin`
+- **Tier**: Ultimate
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Admin Member Role: Create at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#member_role))
+- **Behavior**: writes, not idempotent
+
+| Parameter                 | Type      | Mandatory | Description                                                                                       |
+| ------------------------- | --------- | --------- | ------------------------------------------------------------------------------------------------- |
+| `description`             | `string`  | no        | Description of the admin role                                                                     |
+| `name`                    | `string`  | no        | Name of the admin role. GitLab names a role created without one Admin role - custom               |
+| `read_admin_cicd`         | `boolean` | no        | Read CI/CD details for runners and jobs in the Admin area                                         |
+| `read_admin_groups`       | `boolean` | no        | Read group details in the Admin area                                                              |
+| `read_admin_monitoring`   | `boolean` | no        | Read system information such as background migrations, health checks and Gitaly in the Admin area |
+| `read_admin_projects`     | `boolean` | no        | Read project details in the Admin area                                                            |
+| `read_admin_subscription` | `boolean` | no        | Read subscription details in the Admin area                                                       |
+| `read_admin_users`        | `boolean` | no        | Read the user list and user details in the Admin area                                             |
 
 ### `member_role.create_group`
 
@@ -121,6 +146,21 @@ The description of each action, and of each of its parameters, is the text the s
 | `remove_group`                  | `boolean`                                      | no        | Allow remove group                                                                                                                            |
 | `remove_project`                | `boolean`                                      | no        | Allow remove project                                                                                                                          |
 
+### `member_role.delete_admin`
+
+> Delete an admin role. Returns: a success confirmation naming the deleted role. See also: [`member_role.list_admin`](#member_rolelist_admin), [`member_role.create_admin`](#member_rolecreate_admin).
+
+- **Meta-tool**: `gitlab_member_role`, action `delete_admin`
+- **Individual tool**: `gitlab_member_role_delete_admin`
+- **Tier**: Ultimate
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Admin Member Role: Delete at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#member_role))
+- **Behavior**: writes, destructive (needs confirmation), idempotent
+
+| Parameter        | Type      | Mandatory | Description                    |
+| ---------------- | --------- | --------- | ------------------------------ |
+| `member_role_id` | `integer` | yes       | ID of the admin role to delete |
+
 ### `member_role.delete_group`
 
 > Delete a group-level custom member role. Returns: a success confirmation naming the deleted role and group. See also: [`member_role.list_group`](#member_rolelist_group), [`member_role.create_group`](#member_rolecreate_group).
@@ -151,6 +191,19 @@ The description of each action, and of each of its parameters, is the text the s
 | Parameter        | Type      | Mandatory | Description              |
 | ---------------- | --------- | --------- | ------------------------ |
 | `member_role_id` | `integer` | yes       | Member role ID to delete |
+
+### `member_role.list_admin`
+
+> List the instance's admin roles. Returns: each role with id, name, description, and the Admin area permissions it grants. See also: [`member_role.create_admin`](#member_rolecreate_admin), [`member_role.delete_admin`](#member_roledelete_admin), [`member_role.list_instance`](#member_rolelist_instance).
+
+- **Meta-tool**: `gitlab_member_role`, action `list_admin`
+- **Individual tool**: `gitlab_member_role_list_admin`
+- **Tier**: Ultimate
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Admin Member Role: Read at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#member_role))
+- **Behavior**: read-only, idempotent
+
+No parameters.
 
 ### `member_role.list_group`
 

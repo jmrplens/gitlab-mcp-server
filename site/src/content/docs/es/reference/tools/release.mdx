@@ -19,34 +19,57 @@ Una release envuelve un tag con sus notas, hitos y recursos descargables. Estas 
 
 ## Cómo llamarlo
 
-- **Dinámica**, la superficie predeterminada: llama a `gitlab_execute_action` con `action` igual al ID de la acción, como `release.create`, y sus parámetros en `params`. `gitlab_find_action` encuentra un ID a partir de una descripción de la tarea.
-- **Meta** (`GITLAB_MCP_TOOL_SURFACE=meta`): llama a `gitlab_release` con `action` igual al nombre de la acción, como `create`, y sus parámetros en `params`.
-- **Individual** (`GITLAB_MCP_TOOL_SURFACE=individual`): llama a la herramienta propia de la acción, como `gitlab_release_create`, pasándole directamente sus parámetros.
+- **Dinámica**, la superficie predeterminada: llama a `gitlab_execute_action` con `action` igual al ID de la acción, como `release.asset_download`, y sus parámetros en `params`. `gitlab_find_action` encuentra un ID a partir de una descripción de la tarea.
+- **Meta** (`GITLAB_MCP_TOOL_SURFACE=meta`): llama a `gitlab_release` con `action` igual al nombre de la acción, como `asset_download`, y sus parámetros en `params`.
+- **Individual** (`GITLAB_MCP_TOOL_SURFACE=individual`): llama a la herramienta propia de la acción, como `gitlab_release_asset_download`, pasándole directamente sus parámetros.
 
 ## Disponibilidad
 
-Todos los niveles sirven el grupo completo, tanto en instancias autogestionadas como en GitLab.com.
+Cuántas de estas acciones sirve una instancia en cada nivel, de un total de 14:
 
-Acciones de solo lectura: 5 de 12, las que conserva un despliegue en modo de solo lectura. A un token con `read_api` y sin `api` se le sirven 5 de las 12.
+- **Free**: 13
+- **Premium**: 14
+- **Ultimate**: 14
+
+Acciones de solo lectura: 6 de 14, las que conserva un despliegue en modo de solo lectura. A un token con `read_api` y sin `api` se le sirven 6 de las 14.
 
 ## Acciones
 
 La descripción de cada acción, y la de cada uno de sus parámetros, es el texto que sirve el servidor para ella en la superficie predeterminada, citado tal cual; por eso está en inglés. Las líneas de token dicen lo que exige GitLab 19.6.1 a un token para las peticiones que envía cada acción; en una instancia con Admin Mode activado, una acción que solo puede ejecutar un administrador necesita además `admin_mode`. Una acción destructiva solo se ejecuta una vez confirmada, salvo que `GITLAB_MCP_YOLO_MODE` (o `AUTOPILOT`) se salte ese paso: la superficie dinámica necesita `confirm: true` en `gitlab_execute_action`, y las otras dos aceptan un parámetro `confirm` o la pregunta del cliente ([Acciones destructivas](/gitlab-mcp-server/es/operations/security/#acciones-destructivas)).
 
-| Acción                                                   | Individual                         |
-| -------------------------------------------------------- | ---------------------------------- |
-| [`release.create`](#releasecreate)                       | `gitlab_release_create`            |
-| [`release.delete`](#releasedelete)                       | `gitlab_release_delete`            |
-| [`release.get`](#releaseget)                             | `gitlab_release_get`               |
-| [`release.get_latest`](#releaseget_latest)               | `gitlab_release_latest`            |
-| [`release.link_create`](#releaselink_create)             | `gitlab_release_link_create`       |
-| [`release.link_create_batch`](#releaselink_create_batch) | `gitlab_release_link_create_batch` |
-| [`release.link_delete`](#releaselink_delete)             | `gitlab_release_link_delete`       |
-| [`release.link_get`](#releaselink_get)                   | `gitlab_release_link_get`          |
-| [`release.link_list`](#releaselink_list)                 | `gitlab_release_link_list`         |
-| [`release.link_update`](#releaselink_update)             | `gitlab_release_link_update`       |
-| [`release.list`](#releaselist)                           | `gitlab_release_list`              |
-| [`release.update`](#releaseupdate)                       | `gitlab_release_update`            |
+| Acción                                                   | Nivel   | Individual                         |
+| -------------------------------------------------------- | ------- | ---------------------------------- |
+| [`release.asset_download`](#releaseasset_download)       | Free    | `gitlab_release_asset_download`    |
+| [`release.create`](#releasecreate)                       | Free    | `gitlab_release_create`            |
+| [`release.delete`](#releasedelete)                       | Free    | `gitlab_release_delete`            |
+| [`release.evidence_create`](#releaseevidence_create)     | Premium | `gitlab_release_evidence_create`   |
+| [`release.get`](#releaseget)                             | Free    | `gitlab_release_get`               |
+| [`release.get_latest`](#releaseget_latest)               | Free    | `gitlab_release_latest`            |
+| [`release.link_create`](#releaselink_create)             | Free    | `gitlab_release_link_create`       |
+| [`release.link_create_batch`](#releaselink_create_batch) | Free    | `gitlab_release_link_create_batch` |
+| [`release.link_delete`](#releaselink_delete)             | Free    | `gitlab_release_link_delete`       |
+| [`release.link_get`](#releaselink_get)                   | Free    | `gitlab_release_link_get`          |
+| [`release.link_list`](#releaselink_list)                 | Free    | `gitlab_release_link_list`         |
+| [`release.link_update`](#releaselink_update)             | Free    | `gitlab_release_link_update`       |
+| [`release.list`](#releaselist)                           | Free    | `gitlab_release_list`              |
+| [`release.update`](#releaseupdate)                       | Free    | `gitlab_release_update`            |
+
+### `release.asset_download`
+
+> Download a release asset by its direct asset path, following GitLab's redirect to the link's URL. Returns: the file base64-encoded with its media type and size, up to 32 MiB. See also: [`release.link_list`](#releaselink_list), [`release.get`](#releaseget).
+
+- **Meta-herramienta**: `gitlab_release`, acción `asset_download`
+- **Herramienta individual**: `gitlab_release_asset_download`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token de grano fino**: Release: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#release))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro           | Tipo             | Requerido | Descripción                                                                                                                            |
+| ------------------- | ---------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `direct_asset_path` | `string`         | sí        | Direct asset path of the release link, as it was set when the link was created (e.g. /binaries/app.zip). The leading slash is optional |
+| `project_id`        | `string/integer` | sí        | Project ID or URL-encoded path                                                                                                         |
+| `tag_name`          | `string`         | sí        | Tag name of the release the asset belongs to                                                                                           |
 
 ### `release.create`
 
@@ -86,6 +109,22 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 | ------------ | ---------------- | --------- | --------------------------------- |
 | `project_id` | `string/integer` | sí        | Project ID or URL-encoded path    |
 | `tag_name`   | `string`         | sí        | Tag name of the release to delete |
+
+### `release.evidence_create`
+
+> Collect a new evidence for an existing release, a snapshot of its data GitLab stores for audits. Returns: a confirmation that the collection was queued. See also: [`release.get`](#releaseget).
+
+- **Meta-herramienta**: `gitlab_release`, acción `evidence_create`
+- **Herramienta individual**: `gitlab_release_evidence_create`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Release: Create en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#release))
+- **Comportamiento**: escribe, no idempotente
+
+| Parámetro    | Tipo             | Requerido | Descripción                                     |
+| ------------ | ---------------- | --------- | ----------------------------------------------- |
+| `project_id` | `string/integer` | sí        | Project ID or URL-encoded path                  |
+| `tag_name`   | `string`         | sí        | Tag name of the release to collect evidence for |
 
 ### `release.get`
 
