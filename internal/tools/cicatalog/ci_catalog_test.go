@@ -1983,9 +1983,10 @@ func TestActionSpecs_ListCarriesTheCatalogEnums(t *testing.T) {
 		}
 	})
 
-	t.Run("publish publishes the component types", func(t *testing.T) {
+	t.Run("publish publishes the component types and the version's form", func(t *testing.T) {
 		want := []toolutil.InputSchemaOverride{
 			toolutil.SchemaEnumOverride("metadata.components.component_type", "template"),
+			toolutil.SchemaPatternOverride("version", `(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)`),
 		}
 		if got := specByTool["gitlab_ci_catalog_publish"].InputSchemaOverrides; !reflect.DeepEqual(got, want) {
 			t.Errorf("InputSchemaOverrides = %+v, want %+v", got, want)

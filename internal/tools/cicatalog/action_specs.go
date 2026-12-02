@@ -168,6 +168,15 @@ var catalogActionMeta = map[string]catalogActionMetaEntry{
 		description: "Publish an existing release of a component project as a version of the CI/CD Catalog. Returns: the catalog page URL of the published resource. See also: gitlab_get_catalog_resource, gitlab_release_create, gitlab_release_get.",
 		overrides: []toolutil.InputSchemaOverride{
 			toolutil.SchemaEnumOverride("metadata.components.component_type", componentTypes...),
+			toolutil.SchemaPatternOverride("version", publishVersionPattern),
 		},
 	},
 }
+
+// publishVersionPattern is the form the publish holds its version to: the
+// tag of the release, which a catalog version takes as a semantic version, so
+// it has to hold a MAJOR.MINOR.PATCH whose numbers carry no leading zero. The
+// pattern is that core alone, unanchored, as the changelog's version is
+// declared, so a prerelease or build suffix is left for GitLab to judge, and
+// find's example fills a version GitLab can take rather than "value".
+const publishVersionPattern = `(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)`
