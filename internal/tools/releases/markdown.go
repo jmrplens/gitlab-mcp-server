@@ -4,6 +4,7 @@
 package releases
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -165,8 +166,31 @@ func FormatListMarkdown(out ListOutput) string {
 	return b.String()
 }
 
+// FormatAssetDownloadMarkdown renders a downloaded release asset as the card
+// of one object: the release and the direct asset path it was asked by, the
+// media type and the size, with the note that the bytes themselves travel in
+// the structured output. The project, the tag and the path are the caller's
+// own arguments, and the media type is what the answering host declared, so
+// every one goes through the card's escaping.
+func FormatAssetDownloadMarkdown(out AssetDownloadOutput) string {
+	var b strings.Builder
+	c := toolutil.NewCard(&b, "Release Asset: "+out.DirectAssetPath)
+	c.Field("Project", out.ProjectID)
+	c.Field("Tag", out.TagName)
+	c.Field("Direct Asset Path", out.DirectAssetPath)
+	c.Field("Content Type", out.ContentType)
+	c.Field("Size", fmt.Sprintf("%d bytes", out.SizeBytes))
+	c.Note("_Content is base64-encoded in the structured JSON output._")
+	c.End(
+		toolutil.HintAction(actionReleaseLinkList, "see the other assets linked to this release"),
+		toolutil.HintAction(actionReleaseGet, "see the release the asset belongs to"),
+	)
+	return b.String()
+}
+
 func init() {
 	toolutil.RegisterMarkdownResult(formatReleaseNotFound)
 	toolutil.RegisterMarkdown(FormatMarkdown)
 	toolutil.RegisterMarkdown(FormatListMarkdown)
+	toolutil.RegisterMarkdown(FormatAssetDownloadMarkdown)
 }

@@ -114,6 +114,10 @@ var acceptedTierExceptions = map[string]tierException{
 	// Project milestone burndown events, the same split on milestones.md: the
 	// page is Free and the burndown chart events section is Premium, Ultimate.
 	"project.milestone_burndown": {tierPremium, "milestones.md 'burndown chart events' section = Premium override"},
+	// Release evidence collection, the same split on releases/_index.md: the
+	// page is Free and the 'Collect release evidence' section is Premium,
+	// Ultimate, the route GitLab mounts only from ee/lib/ee/api/releases.rb.
+	"release.evidence_create": {tierPremium, "releases/_index.md 'Collect release evidence' section = Premium override"},
 
 	// Epic resource label events — owned via resourceevents (resource_label_events.md
 	// = Free) but epic-scoped events are Premium (epics are Premium).

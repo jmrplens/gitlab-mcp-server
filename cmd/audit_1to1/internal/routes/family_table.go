@@ -48,8 +48,6 @@ const (
 	issueJobRoutes = 1620
 	// issueRunnerRoutes tracks the runner routes no action reaches.
 	issueRunnerRoutes = 1621
-	// issueReleaseRoutes tracks the release routes no action reaches.
-	issueReleaseRoutes = 1624
 	// issueEnvironmentRoutes tracks the environment routes no action reaches.
 	issueEnvironmentRoutes = 1625
 	// issueSearchRoutes tracks the search routes no action reaches.
@@ -781,11 +779,6 @@ var routeFamilies = []routeFamily{
 		"requests a job for a runner with its authentication token, which runner actions already send, so runner_token_auth excludes none of its routes"),
 	tracked(issueRunnerRoutes, 1, on(http.MethodGet), "/runners/*/projects",
 		"lists the projects a project runner is assigned to"),
-	// The release domain (issueReleaseRoutes).
-	tracked(issueReleaseRoutes, 1, on(http.MethodGet), "/projects/*/releases/*/downloads/**",
-		"downloads a release asset by its direct asset path: a download is an action to implement, bounded by toolutil.MaxDownloadBytes"),
-	tracked(issueReleaseRoutes, 1, on(http.MethodPost), "/projects/*/releases/*/evidence",
-		"collects a release's evidence"),
 	// The environment domain (issueEnvironmentRoutes).
 	tracked(issueEnvironmentRoutes, 1, on(http.MethodDelete), "/projects/*/environments/review_apps",
 		"schedules a project's stopped review apps for deletion"),

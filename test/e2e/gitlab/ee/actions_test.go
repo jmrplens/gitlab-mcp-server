@@ -58,6 +58,12 @@ const (
 	actionDORADeploymentFrequency harness.ActionID = "dora_metrics.deployment_frequency"
 )
 
+// A release's evidence, which GitLab collects on request for Premium and
+// Ultimate.
+const (
+	actionReleaseEvidenceCreate harness.ActionID = "release.evidence_create"
+)
+
 // Dependencies and their exports.
 const (
 	actionDependencyList           harness.ActionID = "dependency.list"

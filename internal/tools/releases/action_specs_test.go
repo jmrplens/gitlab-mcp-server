@@ -109,6 +109,9 @@ func renderedReleaseMarkdown() []struct{ name, markdown string } {
 		{"FormatListMarkdown", releases.FormatListMarkdown(releases.ListOutput{
 			Releases: []releases.Output{one},
 		})},
+		{"FormatAssetDownloadMarkdown", releases.FormatAssetDownloadMarkdown(releases.AssetDownloadOutput{
+			ProjectID: "42", TagName: "v1.2.0", DirectAssetPath: "/bin/app.zip", SizeBytes: 1,
+		})},
 	}
 }
 

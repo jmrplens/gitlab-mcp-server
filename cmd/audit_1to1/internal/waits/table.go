@@ -367,6 +367,15 @@ var upstreamWaits = []Entry{
 	},
 	{
 		Category: CategoryUpstream,
+		Sites:    []string{"releases.rawAssetDownload", "releases.rawEvidenceCreate"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "GET /projects/:/releases/:/downloads/:"},
+			NoMethodFor{Route: "POST /projects/:/releases/:/evidence"},
+		},
+		Reason: "client-go has no method for GET /projects/:id/releases/:tag_name/downloads/*direct_asset_path nor for POST /projects/:id/releases/:tag_name/evidence, so release.asset_download and release.evidence_create send their request through NewRequest",
+	},
+	{
+		Category: CategoryUpstream,
 		Sites:    []string{"dependencies.postNamespaceExport"},
 		Predicates: []Predicate{
 			NoMethodFor{Route: "POST /projects/:/dependency_list_exports"},

@@ -46,7 +46,92 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		releaseReadSpec("list", toolutil.RouteAction(client, List), "gitlab_release_list"),
 		releaseUpdateSpec("update", toolutil.RouteAction(client, Update), "gitlab_release_update"),
 		releaseDeleteSpec("delete", toolutil.DestructiveAction(client, Delete), "gitlab_release_delete"),
+		assetDownloadSpec(toolutil.RouteAction(client, DownloadAsset)),
+		evidenceCreateSpec(toolutil.RouteAction(client, CreateEvidence)),
 	}
+}
+
+// The individual tools of the asset download and the evidence collection,
+// named domain first as every new action is.
+const (
+	assetDownloadTool  = "gitlab_release_asset_download"
+	evidenceCreateTool = "gitlab_release_evidence_create"
+)
+
+// assetDownloadSpec is the read of GET
+// /projects/:id/releases/:tag_name/downloads/*direct_asset_path: the file a
+// release link points at, addressed by the link's direct asset path.
+func assetDownloadSpec(route toolutil.ActionRoute) toolutil.ActionSpec {
+	return toolutil.NewReadActionSpec("asset_download", route, toolutil.ActionSpecOptions{
+		Usage: "Downloads the file a release link points at, by project_id, tag_name and the link's direct_asset_path " +
+			"(the path the link was created with, such as /binaries/app.zip, listed by release.link_list). " +
+			"GitLab redirects to the link's URL and the file comes back base64-encoded, up to 32 MiB.",
+		Aliases: []string{
+			assetDownloadTool,
+			"download release asset",
+			"download release binary",
+			"fetch release asset file",
+			"release asset permalink",
+		},
+		Tags:           []string{"release", "asset", "download"},
+		RelatedActions: []string{actionReleaseLinkList, actionReleaseGet},
+		OpenWorld:      true,
+		OwnerPackage:   "releases",
+		ParameterGuidance: map[string]toolutil.ParameterGuidance{
+			paramTagName: {
+				SemanticRole:   roleGitTag,
+				ValueSource:    hintReleaseTagName,
+				ExampleBinding: `params.tag_name:"v1.2.0"`,
+			},
+			"direct_asset_path": {
+				SemanticRole:     "release_asset_path",
+				ValueSource:      "direct_asset_path of a link from release.link_list.",
+				ExampleBinding:   `params.direct_asset_path:"/binaries/app.zip"`,
+				CommonConfusions: []string{"Pass the link's direct asset path, not its name or its URL."},
+			},
+		},
+		IndividualTool: toolutil.IndividualToolSpec{
+			Name:  assetDownloadTool,
+			Title: toolutil.TitleFromName(assetDownloadTool),
+			Description: "Download a release asset by its direct asset path, following GitLab's redirect to the link's URL. " +
+				"Returns: the file base64-encoded with its media type and size, up to 32 MiB. See also: gitlab_release_link_list, gitlab_release_get.",
+		},
+	})
+}
+
+// evidenceCreateSpec is the write of POST
+// /projects/:id/releases/:tag_name/evidence, which queues the collection of a
+// new evidence for a release. GitLab documents it for Premium and Ultimate and
+// mounts it only in its Enterprise Edition.
+func evidenceCreateSpec(route toolutil.ActionRoute) toolutil.ActionSpec {
+	return toolutil.NewCreateActionSpec("evidence_create", route, toolutil.ActionSpecOptions{
+		Usage: "Queues the collection of a new evidence for an existing release, by project_id and tag_name. " +
+			"GitLab collects it in the background, and it then appears among the evidences release.get returns.",
+		Aliases: []string{
+			evidenceCreateTool,
+			"collect release evidence",
+			"generate release evidence",
+			"create release evidence",
+		},
+		Tags:           []string{"release", "evidence", "compliance"},
+		RelatedActions: []string{actionReleaseGet, actionReleaseList},
+		OpenWorld:      true,
+		Edition:        "premium",
+		OwnerPackage:   "releases",
+		ParameterGuidance: map[string]toolutil.ParameterGuidance{
+			paramTagName: {
+				SemanticRole:   roleGitTag,
+				ValueSource:    hintReleaseTagName,
+				ExampleBinding: `params.tag_name:"v1.2.0"`,
+			},
+		},
+		IndividualTool: toolutil.IndividualToolSpec{
+			Name:  evidenceCreateTool,
+			Title: toolutil.TitleFromName(evidenceCreateTool),
+			Description: "Collect a new evidence for an existing release, a snapshot of its data GitLab stores for audits. " +
+				"Returns: a confirmation that the collection was queued. See also: gitlab_release_get.",
+		},
+	})
 }
 
 func releaseGetRoute(client *gitlabclient.Client) toolutil.ActionRoute {

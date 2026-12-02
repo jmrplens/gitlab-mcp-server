@@ -218,6 +218,7 @@ const (
 	actionReleaseLinkGet         harness.ActionID = "release.link_get"
 	actionReleaseLinkUpdate      harness.ActionID = "release.link_update"
 	actionReleaseLinkDelete      harness.ActionID = "release.link_delete"
+	actionReleaseAssetDownload   harness.ActionID = "release.asset_download"
 )
 
 // The generic package registry, its protection rules, the container
