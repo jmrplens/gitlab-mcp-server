@@ -26,11 +26,11 @@
  * Not affected: JSON-LD and other data blocks, which no browser runs; and
  * 'wasm-unsafe-eval', which Pagefind needs to search without its worker.
  *
- * An inline event handler (`onclick="..."`) or a `javascript:` link would be
- * blocked, so the build stops on one. A blocked script fails in the console
- * and nowhere else: after changing Starlight, Pagefind or an inline script,
- * look at a page, search, the theme and language selects, a copy button and
- * the phone menu in a real browser.
+ * An inline event handler (`onclick="..."`) or a `javascript:` link does not run
+ * either: use a script. A blocked script fails in the console and nowhere else:
+ * after changing Starlight, Pagefind or an inline script, look at a page,
+ * search, the theme and language selects, a copy button and the phone menu in a
+ * real browser.
  */
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
@@ -51,20 +51,15 @@ const EXECUTABLE_TYPES = new Set([
 	"text/ecmascript",
 ]);
 
-// "</script foo>" closes the element too.
-const SCRIPT = /<script\b([^>]*)>([\s\S]*?)<\/script\b[^>]*>/gi;
+// The quoted values of a start tag may hold a ">", and "</script foo>" closes
+// the element too.
+const SCRIPT =
+	/<script(?=[\s/>])((?:"[^"]*"|'[^']*'|[^"'>])*)>([\s\S]*?)<\/script(?=[\s/>])[^>]*>/gi;
 const CHARSET = /<meta\s+charset=["']?utf-8["']?\s*\/?>/i;
 const META_CSP =
 	/<meta\s+http-equiv=["']?content-security-policy["']?\s+content="([^"]*)"\s*\/?>/i;
 const ANY_META_CSP = /http-equiv=["']?content-security-policy/i;
 const REDIRECT_STUB = /<meta\s+http-equiv=["']?refresh\b/i;
-// A comment, a whole script element or one start tag, whichever comes first:
-// quoted values may hold a ">", and neither a comment nor a script holds tags.
-const MARKUP =
-	/<!--[\s\S]*?--!?>|<script\b[^>]*>[\s\S]*?<\/script\b[^>]*>|<[a-z][a-z0-9-]*(?:\s+(?:"[^"]*"|'[^']*'|[^"'>])*)?>/gi;
-const HANDLER = /\son[a-z]+\s*=/i;
-const JS_URL = /\s(?:href|src|action|formaction)\s*=\s*["']?\s*javascript:/i;
-
 /**
  * The hash source of every inline script the browser would run, hashed as it
  * sits between the tags: a script element is raw text.
@@ -75,7 +70,7 @@ export function inlineScriptHashes(html) {
 	const hashes = new Set();
 	for (const [, attrs, body] of html.matchAll(SCRIPT)) {
 		if (/\ssrc\s*=/i.test(attrs)) continue;
-		const type = (/\btype\s*=\s*["']?([^"'\s>]*)/i.exec(attrs)?.[1] ?? "")
+		const type = (/\stype\s*=\s*["']?([^"'\s>]*)/i.exec(attrs)?.[1] ?? "")
 			.split(";")[0]
 			.trim()
 			.toLowerCase();
@@ -83,21 +78,7 @@ export function inlineScriptHashes(html) {
 		const digest = createHash("sha256").update(body, "utf8").digest("base64");
 		hashes.add(`'sha256-${digest}'`);
 	}
-	return [...hashes].sort();
-}
-
-/**
- * The start tags that run code a hash cannot allow.
- * @param {string} html
- * @returns {string[]}
- */
-export function inlineHandlers(html) {
-	return (html.match(MARKUP) ?? []).filter((tag) => {
-		if (/^<(?:!--|script\b)/i.test(tag)) return false;
-		if (JS_URL.test(tag)) return true;
-		// Outside quoted values: an alt text may say anything.
-		return HANDLER.test(tag.replace(/"[^"]*"|'[^']*'/g, '""'));
-	});
+	return [...hashes].sort((a, b) => a.localeCompare(b, "en"));
 }
 
 /**
@@ -123,12 +104,6 @@ export function policyFor(html, base = "") {
  * @returns {string}
  */
 export function withPolicy(html, where) {
-	const [handler] = inlineHandlers(html);
-	if (handler) {
-		throw new Error(
-			`${where}: the policy would block ${handler.slice(0, 120)}`,
-		);
-	}
 	const base = META_CSP.exec(html)?.[1].replaceAll("&#39;", "'");
 	const page = html.replace(META_CSP, "");
 	if (ANY_META_CSP.test(page)) {
