@@ -715,7 +715,7 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1122 tools, one per operation
 - gitlab_get_commit_discussion: Get a single commit discussion thread by its discussion id.
 - gitlab_get_compliance_policy_settings: Get the instance compliance policy settings.
 - gitlab_get_custom_attribute: Get a custom attribute by key.
-- gitlab_get_dependency_list_export: Check the status of a dependency list export.
+- gitlab_get_dependency_list_export: Get a dependency list export's status (created, running, finished or failed), has_finished, its type and its expiry.
 - gitlab_get_dockerfile_template: Get a single Dockerfile template by key.
 - gitlab_get_email: Get one email address from the authenticated user's account by ID.
 - gitlab_get_enterprise_user: Get a single enterprise user by group_id and user_id.

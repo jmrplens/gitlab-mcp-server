@@ -35,16 +35,16 @@ type CreateExportInput struct {
 // rather than from one pipeline.
 type CreateProjectExportInput struct {
 	ProjectID  toolutil.StringOrInt `json:"project_id"            jsonschema:"Project ID or URL-encoded path,required"`
-	ExportType string               `json:"export_type,omitempty" jsonschema:"File format of the export: dependency_list (GitLab's default, a JSON object), csv or cyclonedx_1_6_json. GitLab honors it from 17.10, which refuses cyclonedx_1_6_json until 17.11, and a release before 17.10 ignores it and exports its default"`
-	SendEmail  bool                 `json:"send_email,omitempty"  jsonschema:"Email the requesting user when the export completes (GitLab's default: false). GitLab honors it from 17.9, and an older release ignores it"`
+	ExportType string               `json:"export_type,omitempty" jsonschema:"File format of the export: dependency_list (GitLab's default, a JSON object), csv or cyclonedx_1_6_json, which needs GitLab 17.11"`
+	SendEmail  bool                 `json:"send_email,omitempty"  jsonschema:"Email the requesting user when the export completes (GitLab's default: false)"`
 }
 
 // CreateGroupExportInput defines parameters for exporting a group's
 // dependency list, which covers the projects of the group and its subgroups.
 type CreateGroupExportInput struct {
 	GroupID    toolutil.StringOrInt `json:"group_id"              jsonschema:"Group ID or URL-encoded path,required"`
-	ExportType string               `json:"export_type,omitempty" jsonschema:"File format of the export: json_array (GitLab's default) or csv. GitLab honors it from 17.10, and an older release ignores it and exports a JSON array"`
-	SendEmail  bool                 `json:"send_email,omitempty"  jsonschema:"Email the requesting user when the export completes (GitLab's default: false). GitLab honors it from 17.9, and an older release ignores it"`
+	ExportType string               `json:"export_type,omitempty" jsonschema:"File format of the export: json_array (GitLab's default) or csv, which needs GitLab 17.10 (17.9 exports a JSON array whatever this says)"`
+	SendEmail  bool                 `json:"send_email,omitempty"  jsonschema:"Email the requesting user when the export completes (GitLab's default: false)"`
 }
 
 // GetExportInput defines parameters for checking a dependency list export status.
@@ -253,7 +253,7 @@ func createNamespaceExport(ctx context.Context, client *gitlabclient.Client, arg
 			"exporting a dependency list needs the read_dependency permission (Developer role or higher) and an Ultimate license")
 	}
 	return ExportOutput{}, toolutil.WrapErrWithStatusHint(args.operation, err, http.StatusBadRequest,
-		"export_type takes "+args.exportTypes+"; creation is async. "+pollExportHint)
+		"export_type takes "+args.exportTypes+"; "+pollExportHint)
 }
 
 // CreateProjectExport creates a dependency list export of a project.
@@ -265,15 +265,13 @@ func CreateProjectExport(ctx context.Context, client *gitlabclient.Client, input
 		path:          projectExportsPath,
 		body:          exportRequest{ExportType: input.ExportType, SendEmail: input.SendEmail},
 		notFoundHint:  "verify project_id with project.list; dependency list exports need an Ultimate license",
-		exportTypes:   "dependency_list, csv or cyclonedx_1_6_json (cyclonedx_1_6_json from GitLab 17.11)",
+		exportTypes:   "dependency_list, csv or cyclonedx_1_6_json, which needs GitLab 17.11",
 	})
 }
 
-// pollExportHint is the polling advice every export creation ends with: wait
-// on has_finished, which every release sends, stop on a failed status, and
-// bound the wait on a release before 17.10, which answers a failed export with
-// the same 202 and no body as a running one, so the failure is never seen.
-const pollExportHint = "Poll with dependency.export_get until has_finished is true, and stop if its status is failed. Before GitLab 17.10 a failed export answers like a running one, so bound the poll there and report the outcome as unknown"
+// pollExportHint is the polling advice every export creation's refusal ends
+// with, the same words the export actions' usage carries.
+const pollExportHint = "creation is async, so " + exportPollGuidance
 
 // CreateGroupExport creates a dependency list export of a group.
 func CreateGroupExport(ctx context.Context, client *gitlabclient.Client, input CreateGroupExportInput) (ExportOutput, error) {
@@ -345,12 +343,17 @@ func CreateExport(ctx context.Context, client *gitlabclient.Client, input Create
 				"verify pipeline_id with pipeline.latest or pipeline.list; dependency list exports require an existing pipeline with dependency scanning or SBOM data and an Ultimate license")
 		}
 		return ExportOutput{}, toolutil.WrapErrWithStatusHint("dependencyCreateExport", err, http.StatusBadRequest,
-			"requires Developer + Ultimate; export_type defaults to sbom; the pipeline must contain dependency scanning or SBOM data; creation is async. "+pollExportHint)
+			"requires Developer + Ultimate; export_type defaults to sbom; the pipeline must contain dependency scanning or SBOM data; "+pollExportHint)
 	}
 	return toExportOutput("dependencyCreateExport", e, captured)
 }
 
 // GetExport checks the status of a dependency list export.
+//
+// GitLab 17.9 answers an export that has not finished with 202 and no export,
+// a body client-go cannot decode, so that answer is read as what it means: the
+// export named, not finished, with no status. 17.10 and later present the
+// export with its status whatever its state, and decode as any other answer.
 func GetExport(ctx context.Context, client *gitlabclient.Client, input GetExportInput) (ExportOutput, error) {
 	if err := ctx.Err(); err != nil {
 		return ExportOutput{}, err
@@ -359,7 +362,10 @@ func GetExport(ctx context.Context, client *gitlabclient.Client, input GetExport
 		return ExportOutput{}, toolutil.ErrRequiredInt64("dependencyGetExport", "export_id")
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	e, _, err := client.GL().DependencyListExport.GetDependencyListExport(input.ExportID, gl.WithContext(ctx))
+	e, resp, err := client.GL().DependencyListExport.GetDependencyListExport(input.ExportID, gl.WithContext(ctx))
+	if err != nil && resp != nil && resp.StatusCode == http.StatusAccepted {
+		return ExportOutput{ID: input.ExportID}, nil
+	}
 	if err != nil {
 		return ExportOutput{}, toolutil.WrapErrWithStatusHint("dependencyGetExport", err, http.StatusNotFound,
 			"verify export_id with the response from dependency.export_create; the status field reads created, running, finished or failed, and only a finished export can be downloaded")

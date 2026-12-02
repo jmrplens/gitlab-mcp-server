@@ -2339,25 +2339,25 @@ Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
 
 #### gitlab_dependency_group_export_create
 
-Export a group's dependency list, across its projects and subgroups, as a JSON array or CSV (Ultimate). Returns: the export's ID, status, type and download URL. Creation is async. See also: gitlab_get_dependency_list_export, gitlab_download_dependency_list_export.
+Export a group's dependency list, across its projects and subgroups, as a JSON array or CSV (Ultimate).
 
 **Parameters:**
 
-- `export_type` (string): File format of the export: json_array (GitLab's default) or csv. GitLab honors it from 17.10, and an older release ignores it and exports a JSON array
+- `export_type` (string): File format of the export: json_array (GitLab's default) or csv, which needs GitLab 17.10 (17.9 exports a JSON array whatever this says)
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
-- `send_email` (boolean): Email the requesting user when the export completes (GitLab's default: false). GitLab honors it from 17.9, and an older release ignores it
+- `send_email` (boolean): Email the requesting user when the export completes (GitLab's default: false)
 
 Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
 
 #### gitlab_dependency_project_export_create
 
-Export a project's dependency list as a JSON object, CSV or CycloneDX 1.6 SBOM (Ultimate). Returns: the export's ID, status, type and download URL. Creation is async. See also: gitlab_get_dependency_list_export, gitlab_download_dependency_list_export.
+Export a project's dependency list as a JSON object, CSV or CycloneDX 1.6 SBOM (Ultimate).
 
 **Parameters:**
 
-- `export_type` (string): File format of the export: dependency_list (GitLab's default, a JSON object), csv or cyclonedx_1_6_json. GitLab honors it from 17.10, which refuses cyclonedx_1_6_json until 17.11, and a release before 17.10 ignores it and exports its default
+- `export_type` (string): File format of the export: dependency_list (GitLab's default, a JSON object), csv or cyclonedx_1_6_json, which needs GitLab 17.11
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `send_email` (boolean): Email the requesting user when the export completes (GitLab's default: false). GitLab honors it from 17.9, and an older release ignores it
+- `send_email` (boolean): Email the requesting user when the export completes (GitLab's default: false)
 
 Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
 
@@ -3716,7 +3716,7 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_get_dependency_list_export
 
-Check the status of a dependency list export. Returns: export ID, completion status, and download URL when ready. See also: gitlab_create_dependency_list_export, gitlab_download_dependency_list_export.
+Get a dependency list export's status (created, running, finished or failed), has_finished, its type and its expiry.
 
 **Parameters:**
 

@@ -439,6 +439,32 @@ func TestGetExport(t *testing.T) {
 			},
 		},
 		{
+			name:  "reads GitLab 17.9's 202 without a body as an unfinished export",
+			input: GetExportInput{ExportID: 2},
+			handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.WriteHeader(http.StatusAccepted)
+			}),
+			validate: func(t *testing.T, out ExportOutput) {
+				t.Helper()
+				if !reflect.DeepEqual(out, ExportOutput{ID: 2}) {
+					t.Errorf("out = %+v, want export 2 unfinished with no status", out)
+				}
+			},
+		},
+		{
+			name:  "reads a 202 whose body is the status code as an unfinished export",
+			input: GetExportInput{ExportID: 2},
+			handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, http.StatusAccepted, `202`)
+			}),
+			validate: func(t *testing.T, out ExportOutput) {
+				t.Helper()
+				if !reflect.DeepEqual(out, ExportOutput{ID: 2}) {
+					t.Errorf("out = %+v, want export 2 unfinished with no status", out)
+				}
+			},
+		},
+		{
 			name:    "returns error when export_id is zero",
 			input:   GetExportInput{ExportID: 0},
 			wantErr: true,

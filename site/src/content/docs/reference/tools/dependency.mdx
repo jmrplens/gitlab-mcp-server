@@ -79,7 +79,7 @@ The description of each action, and of each of its parameters, is the text the s
 
 ### `dependency.export_get`
 
-> Get a dependency list export's status (created, running, finished or failed), has_finished, its type and its expiry. Poll it until has_finished is true before fetching the content, and stop and report the failure if the status is failed. GitLab reports the status from 17.10 and has_finished on every release. Before 17.10 it answers a failed export like a running one, so bound the poll there and report the outcome as unknown once the bound passes.
+> Get a dependency list export's status (created, running, finished or failed), has_finished, its type and its expiry. Before fetching the content, poll dependency.export_get until has_finished is true, and stop and report the failure if its status is failed. On GitLab 17.9 the read answers an unfinished export without its status and a failed export never finishes, so bound the poll there and report the outcome as unknown once the bound passes. Returns: the export's ID, status, has_finished, type and download URL. See also: [`dependency.export_create`](#dependencyexport_create), [`dependency.export_download`](#dependencyexport_download).
 
 - **Meta-tool**: `gitlab_dependency`, action `export_get`
 - **Individual tool**: `gitlab_get_dependency_list_export`
@@ -94,7 +94,7 @@ The description of each action, and of each of its parameters, is the text the s
 
 ### `dependency.group_export_create`
 
-> Export a group's dependency list, across its projects and subgroups, as a JSON array or CSV (Ultimate). Returns: the export's ID, status, type and download URL. Creation is async. See also: [`dependency.export_get`](#dependencyexport_get), [`dependency.export_download`](#dependencyexport_download).
+> Export a group's dependency list, across its projects and subgroups, as a JSON array or CSV (Ultimate). export_type csv needs GitLab 17.10, and 17.9 exports a JSON array whatever export_type says. Creation is async: poll dependency.export_get until has_finished is true, and stop and report the failure if its status is failed. On GitLab 17.9 the read answers an unfinished export without its status and a failed export never finishes, so bound the poll there and report the outcome as unknown once the bound passes. Returns: the export's ID, status, type and download URL. See also: [`dependency.export_get`](#dependencyexport_get), [`dependency.export_download`](#dependencyexport_download).
 
 - **Meta-tool**: `gitlab_dependency`, action `group_export_create`
 - **Individual tool**: `gitlab_dependency_group_export_create`
@@ -103,11 +103,11 @@ The description of each action, and of each of its parameters, is the text the s
 - **Fine-grained token**: Dependency List Export: Create at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#dependency))
 - **Behavior**: writes, not idempotent
 
-| Parameter     | Type                           | Mandatory | Description                                                                                                                                            |
-| ------------- | ------------------------------ | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `group_id`    | `string/integer`               | yes       | Group ID or URL-encoded path                                                                                                                           |
-| `export_type` | `string` (`json_array`, `csv`) | no        | File format of the export: json_array (GitLab's default) or csv. GitLab honors it from 17.10, and an older release ignores it and exports a JSON array |
-| `send_email`  | `boolean`                      | no        | Email the requesting user when the export completes (GitLab's default: false). GitLab honors it from 17.9, and an older release ignores it             |
+| Parameter     | Type                           | Mandatory | Description                                                                                                                              |
+| ------------- | ------------------------------ | --------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `group_id`    | `string/integer`               | yes       | Group ID or URL-encoded path                                                                                                             |
+| `export_type` | `string` (`json_array`, `csv`) | no        | File format of the export: json_array (GitLab's default) or csv, which needs GitLab 17.10 (17.9 exports a JSON array whatever this says) |
+| `send_email`  | `boolean`                      | no        | Email the requesting user when the export completes (GitLab's default: false)                                                            |
 
 ### `dependency.list`
 
@@ -131,7 +131,7 @@ The description of each action, and of each of its parameters, is the text the s
 
 ### `dependency.project_export_create`
 
-> Export a project's dependency list as a JSON object, CSV or CycloneDX 1.6 SBOM (Ultimate). Returns: the export's ID, status, type and download URL. Creation is async. See also: [`dependency.export_get`](#dependencyexport_get), [`dependency.export_download`](#dependencyexport_download).
+> Export a project's dependency list as a JSON object, CSV or CycloneDX 1.6 SBOM (Ultimate). export_type cyclonedx_1_6_json needs GitLab 17.11. Creation is async: poll dependency.export_get until has_finished is true, and stop and report the failure if its status is failed. On GitLab 17.9 the read answers an unfinished export without its status and a failed export never finishes, so bound the poll there and report the outcome as unknown once the bound passes. Returns: the export's ID, status, type and download URL. See also: [`dependency.export_get`](#dependencyexport_get), [`dependency.export_download`](#dependencyexport_download).
 
 - **Meta-tool**: `gitlab_dependency`, action `project_export_create`
 - **Individual tool**: `gitlab_dependency_project_export_create`
@@ -140,8 +140,8 @@ The description of each action, and of each of its parameters, is the text the s
 - **Fine-grained token**: Dependency List Export: Create at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#dependency))
 - **Behavior**: writes, not idempotent
 
-| Parameter     | Type                                                      | Mandatory | Description                                                                                                                                                                                                                                       |
-| ------------- | --------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `project_id`  | `string/integer`                                          | yes       | Project ID or URL-encoded path                                                                                                                                                                                                                    |
-| `export_type` | `string` (`dependency_list`, `csv`, `cyclonedx_1_6_json`) | no        | File format of the export: dependency_list (GitLab's default, a JSON object), csv or cyclonedx_1_6_json. GitLab honors it from 17.10, which refuses cyclonedx_1_6_json until 17.11, and a release before 17.10 ignores it and exports its default |
-| `send_email`  | `boolean`                                                 | no        | Email the requesting user when the export completes (GitLab's default: false). GitLab honors it from 17.9, and an older release ignores it                                                                                                        |
+| Parameter     | Type                                                      | Mandatory | Description                                                                                                                       |
+| ------------- | --------------------------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `project_id`  | `string/integer`                                          | yes       | Project ID or URL-encoded path                                                                                                    |
+| `export_type` | `string` (`dependency_list`, `csv`, `cyclonedx_1_6_json`) | no        | File format of the export: dependency_list (GitLab's default, a JSON object), csv or cyclonedx_1_6_json, which needs GitLab 17.11 |
+| `send_email`  | `boolean`                                                 | no        | Email the requesting user when the export completes (GitLab's default: false)                                                     |
