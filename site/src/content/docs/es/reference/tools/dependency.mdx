@@ -25,24 +25,26 @@ La lista de dependencias que GitLab construye a partir del análisis de dependen
 
 ## Disponibilidad
 
-Cuántas de estas acciones sirve una instancia en cada nivel, de un total de 4:
+Cuántas de estas acciones sirve una instancia en cada nivel, de un total de 6:
 
 - **Free**: 0
 - **Premium**: 0
-- **Ultimate**: 4
+- **Ultimate**: 6
 
-Acciones de solo lectura: 3 de 4, las que conserva un despliegue en modo de solo lectura. A un token con `read_api` y sin `api` se le sirven 3 de las 4.
+Acciones de solo lectura: 3 de 6, las que conserva un despliegue en modo de solo lectura. A un token con `read_api` y sin `api` se le sirven 3 de las 6.
 
 ## Acciones
 
 La descripción de cada acción, y la de cada uno de sus parámetros, es el texto que sirve el servidor para ella en la superficie predeterminada, citado tal cual; por eso está en inglés. Las líneas de token dicen lo que exige GitLab 19.6.1 a un token para las peticiones que envía cada acción; en una instancia con Admin Mode activado, una acción que solo puede ejecutar un administrador necesita además `admin_mode`.
 
-| Acción                                                     | Individual                               |
-| ---------------------------------------------------------- | ---------------------------------------- |
-| [`dependency.export_create`](#dependencyexport_create)     | `gitlab_create_dependency_list_export`   |
-| [`dependency.export_download`](#dependencyexport_download) | `gitlab_download_dependency_list_export` |
-| [`dependency.export_get`](#dependencyexport_get)           | `gitlab_get_dependency_list_export`      |
-| [`dependency.list`](#dependencylist)                       | `gitlab_list_project_dependencies`       |
+| Acción                                                                 | Individual                                |
+| ---------------------------------------------------------------------- | ----------------------------------------- |
+| [`dependency.export_create`](#dependencyexport_create)                 | `gitlab_create_dependency_list_export`    |
+| [`dependency.export_download`](#dependencyexport_download)             | `gitlab_download_dependency_list_export`  |
+| [`dependency.export_get`](#dependencyexport_get)                       | `gitlab_get_dependency_list_export`       |
+| [`dependency.group_export_create`](#dependencygroup_export_create)     | `gitlab_dependency_group_export_create`   |
+| [`dependency.list`](#dependencylist)                                   | `gitlab_list_project_dependencies`        |
+| [`dependency.project_export_create`](#dependencyproject_export_create) | `gitlab_dependency_project_export_create` |
 
 ### `dependency.export_create`
 
@@ -90,6 +92,23 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 | ----------- | --------- | --------- | ------------------------- |
 | `export_id` | `integer` | sí        | Dependency list export ID |
 
+### `dependency.group_export_create`
+
+> Export a group's dependency list, across its projects and subgroups, as a JSON array or CSV (Ultimate). Returns: the export's ID, status, type and download URL. Creation is async. See also: [`dependency.export_get`](#dependencyexport_get), [`dependency.export_download`](#dependencyexport_download).
+
+- **Meta-herramienta**: `gitlab_dependency`, acción `group_export_create`
+- **Herramienta individual**: `gitlab_dependency_group_export_create`
+- **Nivel**: Ultimate
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Dependency List Export: Create en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#dependency))
+- **Comportamiento**: escribe, no idempotente
+
+| Parámetro     | Tipo                           | Requerido | Descripción                                                                   |
+| ------------- | ------------------------------ | --------- | ----------------------------------------------------------------------------- |
+| `group_id`    | `string/integer`               | sí        | Group ID or URL-encoded path                                                  |
+| `export_type` | `string` (`json_array`, `csv`) | no        | File format of the export: json_array (GitLab's default) or csv               |
+| `send_email`  | `boolean`                      | no        | Email the requesting user when the export completes (GitLab's default: false) |
+
 ### `dependency.list`
 
 > List project dependency inventory.
@@ -109,3 +128,20 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 | `page`            | `integer`                                                                                                                                | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.         |
 | `per_page`        | `integer`                                                                                                                                | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.         |
 | `sort`            | `string` (`asc`, `desc`)                                                                                                                 | no        | Sort order: asc or desc                                                                                                       |
+
+### `dependency.project_export_create`
+
+> Export a project's dependency list as a JSON list, CSV or CycloneDX 1.6 SBOM (Ultimate). Returns: the export's ID, status, type and download URL. Creation is async. See also: [`dependency.export_get`](#dependencyexport_get), [`dependency.export_download`](#dependencyexport_download).
+
+- **Meta-herramienta**: `gitlab_dependency`, acción `project_export_create`
+- **Herramienta individual**: `gitlab_dependency_project_export_create`
+- **Nivel**: Ultimate
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Dependency List Export: Create en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#dependency))
+- **Comportamiento**: escribe, no idempotente
+
+| Parámetro     | Tipo                                                      | Requerido | Descripción                                                                                           |
+| ------------- | --------------------------------------------------------- | --------- | ----------------------------------------------------------------------------------------------------- |
+| `project_id`  | `string/integer`                                          | sí        | Project ID or URL-encoded path                                                                        |
+| `export_type` | `string` (`dependency_list`, `csv`, `cyclonedx_1_6_json`) | no        | File format of the export: dependency_list (GitLab's default, a JSON list), csv or cyclonedx_1_6_json |
+| `send_email`  | `boolean`                                                 | no        | Email the requesting user when the export completes (GitLab's default: false)                         |

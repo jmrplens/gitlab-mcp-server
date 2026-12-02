@@ -1,10 +1,10 @@
 {
   "version": "3.8.0",
   "tools": {
-    "free": 875,
-    "premium": 1030,
-    "ultimate_self_managed": 1096,
-    "gitlab_com": 1117
+    "free": 877,
+    "premium": 1032,
+    "ultimate_self_managed": 1101,
+    "gitlab_com": 1122
   },
   "meta": {
     "base": 34,
@@ -15,11 +15,11 @@
   },
   "dynamic": 2,
   "catalog_actions": {
-    "free": 879,
-    "premium": 1034,
-    "self_managed_enterprise": 1100,
-    "gitlab_com_premium": 1055,
-    "gitlab_com": 1121
+    "free": 881,
+    "premium": 1036,
+    "self_managed_enterprise": 1105,
+    "gitlab_com_premium": 1057,
+    "gitlab_com": 1126
   },
   "catalog_groups": {
     "free": 29,

@@ -1,10 +1,10 @@
 # gitlab-mcp-server. Individual Tools Reference
 
-> Version 3.8.0 | up to 1117 tools | 34 base meta-tools; 51 self-managed enterprise meta-tools; 52 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
+> Version 3.8.0 | up to 1122 tools | 34 base meta-tools; 51 self-managed enterprise meta-tools; 52 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
 
 ## Individual Tools
 
-When `GITLAB_MCP_TOOL_SURFACE=individual`, up to 1117 individual tools are registered on GitLab.com Enterprise/Premium; self-managed Enterprise/Premium registers 1096.
+When `GITLAB_MCP_TOOL_SURFACE=individual`, up to 1122 individual tools are registered on GitLab.com Enterprise/Premium; self-managed Enterprise/Premium registers 1101.
 Grouped by domain:
 
 ### access (8 tools)
@@ -2335,6 +2335,32 @@ Delete a work item permanently by namespace path and IID. Returns: a success con
 
 Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
 
+### dependency (2 tools)
+
+#### gitlab_dependency_group_export_create
+
+Export a group's dependency list, across its projects and subgroups, as a JSON array or CSV (Ultimate). Returns: the export's ID, status, type and download URL. Creation is async. See also: gitlab_get_dependency_list_export, gitlab_download_dependency_list_export.
+
+**Parameters:**
+
+- `export_type` (string): File format of the export: json_array (GitLab's default) or csv
+- `group_id` (string or integer) (required): Group ID or URL-encoded path
+- `send_email` (boolean): Email the requesting user when the export completes (GitLab's default: false)
+
+Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
+
+#### gitlab_dependency_project_export_create
+
+Export a project's dependency list as a JSON list, CSV or CycloneDX 1.6 SBOM (Ultimate). Returns: the export's ID, status, type and download URL. Creation is async. See also: gitlab_get_dependency_list_export, gitlab_download_dependency_list_export.
+
+**Parameters:**
+
+- `export_type` (string): File format of the export: dependency_list (GitLab's default, a JSON list), csv or cyclonedx_1_6_json
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+- `send_email` (boolean): Email the requesting user when the export completes (GitLab's default: false)
+
+Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
+
 ### deploy (18 tools)
 
 #### gitlab_deploy_key_add
@@ -2713,6 +2739,22 @@ Dismiss a vulnerability with a dismissal reason. Returns: the updated vulnerabil
 - `id` (string) (required): Vulnerability GID (e.g. gid://gitlab/Vulnerability/42)
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
+
+### dora (1 tool)
+
+#### gitlab_dora_metrics_deployment_frequency
+
+Count a project's successful deployments to one named environment over a window of up to three months. Returns: one bucket per interval (all, monthly or daily) with its from and to dates and the number of deployments that finished in it. See also: gitlab_get_project_dora_metrics.
+
+**Parameters:**
+
+- `environment` (string) (required): Name of the environment whose successful deployments are counted (e.g. production)
+- `from` (string) (required): Start of the window, inclusive: an ISO 8601 timestamp such as 2026-01-01T00:00:00Z or a date such as 2026-01-01 (read as midnight UTC)
+- `interval` (string): Bucket size: all (one bucket for the whole window, the default), monthly or daily
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+- `to` (string): End of the window, exclusive, in the same forms as from. GitLab defaults to now and refuses a window longer than three months (91 days)
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 ### download (5 tools)
 
@@ -3249,7 +3291,7 @@ Update an existing epic. Supports close/reopen via state_event. Returns: the upd
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
-### feature (5 tools)
+### feature (7 tools)
 
 #### gitlab_feature_flag_create
 
@@ -3303,6 +3345,27 @@ List feature flags in a project with optional scope filter, ordering, and pagina
 - `sort` (string): Sort direction (asc, desc)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_feature_flag_settings_get
+
+Read a project's feature flag settings. Returns: the minimum role required to manage the project's feature flags. See also: gitlab_feature_flag_settings_update, gitlab_feature_flag_list.
+
+**Parameters:**
+
+- `project_id` (string or integer) (required): Project ID or path
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_feature_flag_settings_update
+
+Set the minimum role required to manage a project's feature flags. Returns: the feature flag settings GitLab saved. See also: gitlab_feature_flag_settings_get, gitlab_feature_flag_list.
+
+**Parameters:**
+
+- `minimum_role` (string) (required): Minimum role required to create, update, toggle and delete the project's feature flags: no_one_allowed, developer, maintainer or owner. Changing it away from owner or no_one_allowed needs the Owner role
+- `project_id` (string or integer) (required): Project ID or path
+
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_feature_flag_update
 

@@ -6582,6 +6582,30 @@
       ]
     },
     {
+      "id": "dependency.group_export_create",
+      "handlers": [
+        "dependencies.CreateGroupExport"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /groups/:id/dependency_list_exports",
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "dependencies.postNamespaceExport"
+          ],
+          "declaration": "path-function-value"
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "dependency.list",
       "handlers": [
         "dependencies.ListDeps"
@@ -6611,6 +6635,30 @@
       ]
     },
     {
+      "id": "dependency.project_export_create",
+      "handlers": [
+        "dependencies.CreateProjectExport"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /projects/:id/dependency_list_exports",
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "dependencies.postNamespaceExport"
+          ],
+          "declaration": "path-function-value"
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "discover_project.resolve",
       "handlers": [
         "projectdiscovery.Resolve"
@@ -6630,6 +6678,32 @@
           ],
           "sdk_methods": [
             "Projects.GetProject"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "dora_metrics.deployment_frequency",
+      "handlers": [
+        "dorametrics.GetDeploymentFrequency"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/analytics/deployment_frequency",
+          "placeholders": {
+            "id": "project_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "dorametrics.rawDeploymentFrequency"
           ]
         }
       ],
@@ -7892,6 +7966,58 @@
           ],
           "sdk_methods": [
             "ProjectFeatureFlag.ListProjectFeatureFlags"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "feature_flags.feature_flag_settings_get",
+      "handlers": [
+        "featureflags.GetFeatureFlagSettings"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/feature_flags_settings",
+          "placeholders": {
+            "id": "project_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "featureflags.GetFeatureFlagSettings"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "feature_flags.feature_flag_settings_update",
+      "handlers": [
+        "featureflags.UpdateFeatureFlagSettings"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PUT /projects/:id/feature_flags_settings",
+          "placeholders": {
+            "id": "project_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "featureflags.UpdateFeatureFlagSettings"
           ]
         }
       ],

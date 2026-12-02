@@ -25069,6 +25069,175 @@
     }
   },
   {
+    "name": "gitlab_dependency_group_export_create",
+    "description": "Export a group's dependency list, across its projects and subgroups, as a JSON array or CSV (Ultimate). Returns: the export's ID, status, type and download URL. Creation is async. See also: gitlab_get_dependency_list_export, gitlab_download_dependency_list_export.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "export_type": {
+          "description": "File format of the export: json_array (GitLab's default) or csv",
+          "enum": [
+            "json_array",
+            "csv"
+          ],
+          "type": "string"
+        },
+        "group_id": {
+          "description": "Group ID or URL-encoded path",
+          "type": [
+            "string",
+            "integer"
+          ]
+        },
+        "send_email": {
+          "description": "Email the requesting user when the export completes (GitLab's default: false)",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "group_id"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "download": {
+          "type": "string"
+        },
+        "expires_at": {
+          "type": "string"
+        },
+        "export_type": {
+          "type": "string"
+        },
+        "has_finished": {
+          "type": "boolean"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "next_steps": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "self": {
+          "type": "string"
+        },
+        "send_email": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "has_finished",
+        "send_email",
+        "self",
+        "download"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    }
+  },
+  {
+    "name": "gitlab_dependency_project_export_create",
+    "description": "Export a project's dependency list as a JSON list, CSV or CycloneDX 1.6 SBOM (Ultimate). Returns: the export's ID, status, type and download URL. Creation is async. See also: gitlab_get_dependency_list_export, gitlab_download_dependency_list_export.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "export_type": {
+          "description": "File format of the export: dependency_list (GitLab's default, a JSON list), csv or cyclonedx_1_6_json",
+          "enum": [
+            "dependency_list",
+            "csv",
+            "cyclonedx_1_6_json"
+          ],
+          "type": "string"
+        },
+        "project_id": {
+          "description": "Project ID or URL-encoded path",
+          "type": [
+            "string",
+            "integer"
+          ]
+        },
+        "send_email": {
+          "description": "Email the requesting user when the export completes (GitLab's default: false)",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "project_id"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "download": {
+          "type": "string"
+        },
+        "expires_at": {
+          "type": "string"
+        },
+        "export_type": {
+          "type": "string"
+        },
+        "has_finished": {
+          "type": "boolean"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "next_steps": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "self": {
+          "type": "string"
+        },
+        "send_email": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "has_finished",
+        "send_email",
+        "self",
+        "download"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    }
+  },
+  {
     "name": "gitlab_deploy_key_add",
     "description": "Add a new SSH deploy key to a project. Requires confirmation. Returns: the created deploy key with id, title, fingerprint, can_push, and expiry. See also: gitlab_deploy_key_get, gitlab_deploy_key_list_project, gitlab_deploy_key_enable.",
     "inputSchema": {
@@ -30959,6 +31128,99 @@
       "idempotentHint": true,
       "openWorldHint": true,
       "readOnlyHint": false
+    }
+  },
+  {
+    "name": "gitlab_dora_metrics_deployment_frequency",
+    "description": "Count a project's successful deployments to one named environment over a window of up to three months. Returns: one bucket per interval (all, monthly or daily) with its from and to dates and the number of deployments that finished in it. See also: gitlab_get_project_dora_metrics.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "environment": {
+          "description": "Name of the environment whose successful deployments are counted (e.g. production)",
+          "type": "string"
+        },
+        "from": {
+          "description": "Start of the window, inclusive: an ISO 8601 timestamp such as 2026-01-01T00:00:00Z or a date such as 2026-01-01 (read as midnight UTC)",
+          "type": "string"
+        },
+        "interval": {
+          "description": "Bucket size: all (one bucket for the whole window, the default), monthly or daily",
+          "enum": [
+            "all",
+            "monthly",
+            "daily"
+          ],
+          "type": "string"
+        },
+        "project_id": {
+          "description": "Project ID or URL-encoded path",
+          "type": [
+            "string",
+            "integer"
+          ]
+        },
+        "to": {
+          "description": "End of the window, exclusive, in the same forms as from. GitLab defaults to now and refuses a window longer than three months (91 days)",
+          "type": "string"
+        }
+      },
+      "required": [
+        "environment",
+        "from",
+        "project_id"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "frequencies": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "from": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              },
+              "value": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "value",
+              "from",
+              "to"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "next_steps": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        }
+      },
+      "required": [
+        "frequencies"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true
     }
   },
   {
@@ -40524,6 +40786,111 @@
       "idempotentHint": true,
       "openWorldHint": true,
       "readOnlyHint": true
+    }
+  },
+  {
+    "name": "gitlab_feature_flag_settings_get",
+    "description": "Read a project's feature flag settings. Returns: the minimum role required to manage the project's feature flags. See also: gitlab_feature_flag_settings_update, gitlab_feature_flag_list.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "project_id": {
+          "description": "Project ID or path",
+          "type": [
+            "string",
+            "integer"
+          ]
+        }
+      },
+      "required": [
+        "project_id"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "minimum_role": {
+          "type": "string"
+        },
+        "next_steps": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        }
+      },
+      "required": [
+        "minimum_role"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "gitlab_feature_flag_settings_update",
+    "description": "Set the minimum role required to manage a project's feature flags. Returns: the feature flag settings GitLab saved. See also: gitlab_feature_flag_settings_get, gitlab_feature_flag_list.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "minimum_role": {
+          "description": "Minimum role required to create, update, toggle and delete the project's feature flags: no_one_allowed, developer, maintainer or owner. Changing it away from owner or no_one_allowed needs the Owner role",
+          "enum": [
+            "no_one_allowed",
+            "developer",
+            "maintainer",
+            "owner"
+          ],
+          "type": "string"
+        },
+        "project_id": {
+          "description": "Project ID or path",
+          "type": [
+            "string",
+            "integer"
+          ]
+        }
+      },
+      "required": [
+        "minimum_role",
+        "project_id"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "minimum_role": {
+          "type": "string"
+        },
+        "next_steps": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        }
+      },
+      "required": [
+        "minimum_role"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
     }
   },
   {

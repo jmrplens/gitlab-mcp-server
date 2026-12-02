@@ -5228,6 +5228,28 @@
       "package": "internal/tools/dependencies",
       "kind": "rest",
       "method": "POST",
+      "path": "/groups/:group_id/dependency_list_exports",
+      "body": [
+        "export_type",
+        "send_email"
+      ],
+      "identifiers": {
+        ":group_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/dependencies",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/groups/my-group/dependency_list_exports",
+      "body": [
+        "export_type"
+      ]
+    },
+    {
+      "package": "internal/tools/dependencies",
+      "kind": "rest",
+      "method": "POST",
       "path": "/pipelines/:pipeline_id/dependency_list_exports",
       "body": [
         "export_type"
@@ -5247,6 +5269,19 @@
         "page",
         "per_page",
         "sort"
+      ],
+      "identifiers": {
+        ":project_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/dependencies",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/projects/:project_id/dependency_list_exports",
+      "body": [
+        "export_type",
+        "send_email"
       ],
       "identifiers": {
         ":project_id": 2
@@ -5694,6 +5729,21 @@
       ],
       "identifiers": {
         ":group_id": 5
+      }
+    },
+    {
+      "package": "internal/tools/dorametrics",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/analytics/deployment_frequency",
+      "query": [
+        "environment",
+        "from",
+        "interval",
+        "to"
+      ],
+      "identifiers": {
+        ":project_id": 2
       }
     },
     {
@@ -6643,6 +6693,27 @@
       "path": "/projects/:project_id/feature_flags/x",
       "identifiers": {
         ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/featureflags",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/feature_flags_settings",
+      "identifiers": {
+        ":project_id": 3
+      }
+    },
+    {
+      "package": "internal/tools/featureflags",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/projects/:project_id/feature_flags_settings",
+      "body": [
+        "minimum_role"
+      ],
+      "identifiers": {
+        ":project_id": 2
       }
     },
     {
