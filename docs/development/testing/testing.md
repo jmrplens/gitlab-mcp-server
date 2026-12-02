@@ -20,13 +20,13 @@
 
 | Metric                                                |  Value |
 | ----------------------------------------------------- | -----: |
-| Total test functions                                  | 24,503 |
-| Unit test functions                                   | 22,681 |
-| E2E test functions                                    |  1,822 |
+| Total test functions                                  | 24,530 |
+| Unit test functions                                   | 22,705 |
+| E2E test functions                                    |  1,825 |
 | cmd test functions                                    |  6,258 |
-| Test files (internal/)                                |    790 |
+| Test files (internal/)                                |    792 |
 | Test files (cmd/)                                     |    529 |
-| Test files (test/e2e/)                                |    458 |
+| Test files (test/e2e/)                                |    459 |
 | Tool sub-packages tested                              |    182 |
 | Core packages tested                                  |     36 |
 | Overall coverage (`go test ./internal/... ./cmd/...`) |  99.8% |
@@ -37,9 +37,9 @@
 
 | Pattern                                |  Count |     % |
 | -------------------------------------- | -----: | ----: |
-| `TestFunc_Scenario` (2-part)           | 13,887 | 56.7% |
-| `TestFunc` (no underscore)             |    899 |  3.7% |
-| `TestFunc_Scenario_Expected` (3+ part) |  9,717 | 39.7% |
+| `TestFunc_Scenario` (2-part)           | 13,894 | 56.6% |
+| `TestFunc` (no underscore)             |    901 |  3.7% |
+| `TestFunc_Scenario_Expected` (3+ part) |  9,735 | 39.7% |
 
 ## Test Distribution
 
@@ -49,10 +49,10 @@
 | ----------------------- | -------------: | ---------: | ----------------------------------------------------------------------------------------------- |
 | Core packages           |          4,398 |        274 | shared runtime packages such as config, GitLab client, OAuth, resources, prompts, and utilities |
 | Tools orchestration     |            459 |         17 | registration, meta-tool dispatch, safe mode, validation, markdown, and routing tests            |
-| Tool sub-packages (182) |         11,566 |        499 | domain-specific GitLab tool handlers                                                            |
-| E2E integration         |          1,822 |        458 | build-tagged; only test/e2e/gitlab and test/e2e/orbit need a real instance                      |
+| Tool sub-packages (182) |         11,590 |        501 | domain-specific GitLab tool handlers                                                            |
+| E2E integration         |          1,825 |        459 | build-tagged; only test/e2e/gitlab and test/e2e/orbit need a real instance                      |
 | cmd packages            |          6,258 |        529 | server entry point and developer command utilities                                              |
-| **Total**               |     **24,503** |  **1,777** |                                                                                                 |
+| **Total**               |     **24,530** |  **1,780** |                                                                                                 |
 
 ### Core Packages
 
@@ -166,7 +166,7 @@
 | customattributes        |         46 |          2 |   100.0% |         4 |
 | customemoji             |         39 |          3 |   100.0% |         3 |
 | dbmigrations            |          7 |          1 |   100.0% |         1 |
-| dependencies            |         26 |          4 |   100.0% |         4 |
+| dependencies            |         31 |          4 |   100.0% |         6 |
 | dependencyfirewall      |         23 |          3 |   100.0% |         1 |
 | dependencyproxy         |          4 |          1 |   100.0% |         1 |
 | deploykeys              |         80 |          3 |   100.0% |         9 |
@@ -174,7 +174,7 @@
 | deployments             |         87 |          4 |   100.0% |         6 |
 | deploytokens            |         71 |          2 |   100.0% |         9 |
 | dockerfiletemplates     |         25 |          3 |   100.0% |         2 |
-| dorametrics             |         17 |          2 |   100.0% |         2 |
+| dorametrics             |         27 |          3 |   100.0% |         3 |
 | dynamic                 |        328 |          9 |   100.0% |         2 |
 | dynamiccatalog          |         14 |          1 |   100.0% |         0 |
 | elicitationtools        |         75 |          2 |   100.0% |         4 |
@@ -188,7 +188,7 @@
 | errortracking           |         23 |          2 |   100.0% |         5 |
 | events                  |         67 |          2 |   100.0% |         2 |
 | externalstatuschecks    |         68 |          3 |   100.0% |         8 |
-| featureflags            |         53 |          5 |   100.0% |         5 |
+| featureflags            |         62 |          6 |   100.0% |         7 |
 | features                |         22 |          2 |   100.0% |         4 |
 | ffuserlists             |         34 |          3 |   100.0% |         5 |
 | files                   |        101 |          2 |   100.0% |         8 |
@@ -315,7 +315,7 @@
 | wikis                   |         74 |          2 |   100.0% |         6 |
 | workitems               |        147 |          6 |   100.0% |         6 |
 | workitemsavedviews      |         63 |          4 |   100.0% |         7 |
-| **Total**               | **11,566** |    **499** |          | **1,213** |
+| **Total**               | **11,590** |    **501** |          | **1,218** |
 
 </details>
 

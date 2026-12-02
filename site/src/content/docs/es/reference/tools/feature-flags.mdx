@@ -27,24 +27,26 @@ Feature flags que lee la aplicación de un proyecto para activar una función de
 
 Todos los niveles sirven el grupo completo, tanto en instancias autogestionadas como en GitLab.com.
 
-Acciones de solo lectura: 4 de 10, las que conserva un despliegue en modo de solo lectura. A un token con `read_api` y sin `api` se le sirven 4 de las 10.
+Acciones de solo lectura: 5 de 12, las que conserva un despliegue en modo de solo lectura. A un token con `read_api` y sin `api` se le sirven 5 de las 12.
 
 ## Acciones
 
 La descripción de cada acción, y la de cada uno de sus parámetros, es el texto que sirve el servidor para ella en la superficie predeterminada, citado tal cual; por eso está en inglés. Las líneas de token dicen lo que exige GitLab 19.6.1 a un token para las peticiones que envía cada acción; en una instancia con Admin Mode activado, una acción que solo puede ejecutar un administrador necesita además `admin_mode`. Una acción destructiva solo se ejecuta una vez confirmada, salvo que `GITLAB_MCP_YOLO_MODE` (o `AUTOPILOT`) se salte ese paso: la superficie dinámica necesita `confirm: true` en `gitlab_execute_action`, y las otras dos aceptan un parámetro `confirm` o la pregunta del cliente ([Acciones destructivas](/gitlab-mcp-server/es/operations/security/#acciones-destructivas)).
 
-| Acción                                                                   | Individual                   |
-| ------------------------------------------------------------------------ | ---------------------------- |
-| [`feature_flags.feature_flag_create`](#feature_flagsfeature_flag_create) | `gitlab_feature_flag_create` |
-| [`feature_flags.feature_flag_delete`](#feature_flagsfeature_flag_delete) | `gitlab_feature_flag_delete` |
-| [`feature_flags.feature_flag_get`](#feature_flagsfeature_flag_get)       | `gitlab_feature_flag_get`    |
-| [`feature_flags.feature_flag_list`](#feature_flagsfeature_flag_list)     | `gitlab_feature_flag_list`   |
-| [`feature_flags.feature_flag_update`](#feature_flagsfeature_flag_update) | `gitlab_feature_flag_update` |
-| [`feature_flags.ff_user_list_create`](#feature_flagsff_user_list_create) | `gitlab_ff_user_list_create` |
-| [`feature_flags.ff_user_list_delete`](#feature_flagsff_user_list_delete) | `gitlab_ff_user_list_delete` |
-| [`feature_flags.ff_user_list_get`](#feature_flagsff_user_list_get)       | `gitlab_ff_user_list_get`    |
-| [`feature_flags.ff_user_list_list`](#feature_flagsff_user_list_list)     | `gitlab_ff_user_list_list`   |
-| [`feature_flags.ff_user_list_update`](#feature_flagsff_user_list_update) | `gitlab_ff_user_list_update` |
+| Acción                                                                                     | Individual                            |
+| ------------------------------------------------------------------------------------------ | ------------------------------------- |
+| [`feature_flags.feature_flag_create`](#feature_flagsfeature_flag_create)                   | `gitlab_feature_flag_create`          |
+| [`feature_flags.feature_flag_delete`](#feature_flagsfeature_flag_delete)                   | `gitlab_feature_flag_delete`          |
+| [`feature_flags.feature_flag_get`](#feature_flagsfeature_flag_get)                         | `gitlab_feature_flag_get`             |
+| [`feature_flags.feature_flag_list`](#feature_flagsfeature_flag_list)                       | `gitlab_feature_flag_list`            |
+| [`feature_flags.feature_flag_settings_get`](#feature_flagsfeature_flag_settings_get)       | `gitlab_feature_flag_settings_get`    |
+| [`feature_flags.feature_flag_settings_update`](#feature_flagsfeature_flag_settings_update) | `gitlab_feature_flag_settings_update` |
+| [`feature_flags.feature_flag_update`](#feature_flagsfeature_flag_update)                   | `gitlab_feature_flag_update`          |
+| [`feature_flags.ff_user_list_create`](#feature_flagsff_user_list_create)                   | `gitlab_ff_user_list_create`          |
+| [`feature_flags.ff_user_list_delete`](#feature_flagsff_user_list_delete)                   | `gitlab_ff_user_list_delete`          |
+| [`feature_flags.ff_user_list_get`](#feature_flagsff_user_list_get)                         | `gitlab_ff_user_list_get`             |
+| [`feature_flags.ff_user_list_list`](#feature_flagsff_user_list_list)                       | `gitlab_ff_user_list_list`            |
+| [`feature_flags.ff_user_list_update`](#feature_flagsff_user_list_update)                   | `gitlab_ff_user_list_update`          |
 
 ### `feature_flags.feature_flag_create`
 
@@ -117,6 +119,37 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 | `per_page`   | `integer`                        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
 | `scope`      | `string` (`enabled`, `disabled`) | no        | Filter by scope (enabled or disabled)                                                                                 |
 | `sort`       | `string` (`asc`, `desc`)         | no        | Sort direction (asc, desc)                                                                                            |
+
+### `feature_flags.feature_flag_settings_get`
+
+> Read a project's feature flag settings. Returns: the minimum role required to manage the project's feature flags. See also: [`feature_flags.feature_flag_settings_update`](#feature_flagsfeature_flag_settings_update), [`feature_flags.feature_flag_list`](#feature_flagsfeature_flag_list).
+
+- **Meta-herramienta**: `gitlab_feature_flags`, acción `feature_flag_settings_get`
+- **Herramienta individual**: `gitlab_feature_flag_settings_get`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token de grano fino**: Feature Flag: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#feature_flags))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro    | Tipo             | Requerido | Descripción        |
+| ------------ | ---------------- | --------- | ------------------ |
+| `project_id` | `string/integer` | sí        | Project ID or path |
+
+### `feature_flags.feature_flag_settings_update`
+
+> Set the minimum role required to manage a project's feature flags. Returns: the feature flag settings GitLab saved. See also: [`feature_flags.feature_flag_settings_get`](#feature_flagsfeature_flag_settings_get), [`feature_flags.feature_flag_list`](#feature_flagsfeature_flag_list).
+
+- **Meta-herramienta**: `gitlab_feature_flags`, acción `feature_flag_settings_update`
+- **Herramienta individual**: `gitlab_feature_flag_settings_update`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Feature Flag Settings: Update en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#feature_flags))
+- **Comportamiento**: escribe, idempotente
+
+| Parámetro      | Tipo                                                            | Requerido | Descripción                                                                                                                                                                                                |
+| -------------- | --------------------------------------------------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `minimum_role` | `string` (`no_one_allowed`, `developer`, `maintainer`, `owner`) | sí        | Minimum role required to create, update, toggle and delete the project's feature flags: no_one_allowed, developer, maintainer or owner. Changing it away from owner or no_one_allowed needs the Owner role |
+| `project_id`   | `string/integer`                                                | sí        | Project ID or path                                                                                                                                                                                         |
 
 ### `feature_flags.feature_flag_update`
 

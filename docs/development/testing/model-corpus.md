@@ -25,7 +25,7 @@ which is the ground the boundary test sanctions it on.
 | ---------------------- | ----------: |
 | Cases                  |         258 |
 | Steps declared         |         464 |
-| Catalog actions named  | 313 of 1095 |
+| Catalog actions named  | 313 of 1100 |
 | Catalog domains named  |    42 of 46 |
 | Standalone tools named |           5 |
 | Worlds asked for       |    74 of 74 |
@@ -43,12 +43,12 @@ which is the ground the boundary test sanctions it on.
 | ci_variable           |            10 |                     15 |
 | compliance_policy     |             2 |                      2 |
 | custom_emoji          |             2 |                      3 |
-| dependency            |             3 |                      4 |
-| dora_metrics          |             2 |                      2 |
+| dependency            |             3 |                      6 |
+| dora_metrics          |             2 |                      3 |
 | enterprise_user       |             3 |                      4 |
 | environment           |            10 |                     24 |
 | external_status_check |             4 |                      8 |
-| feature_flags         |            10 |                     10 |
+| feature_flags         |            10 |                     12 |
 | geo                   |             4 |                      8 |
 | group                 |            61 |                    160 |
 | group_scim            |             3 |                      4 |

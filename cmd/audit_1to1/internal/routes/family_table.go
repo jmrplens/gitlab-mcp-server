@@ -56,20 +56,14 @@ const (
 	issueReleaseRoutes = 1624
 	// issueEnvironmentRoutes tracks the environment routes no action reaches.
 	issueEnvironmentRoutes = 1625
-	// issueFeatureFlagsRoutes tracks the feature flag routes no action reaches.
-	issueFeatureFlagsRoutes = 1626
 	// issueSearchRoutes tracks the search routes no action reaches.
 	issueSearchRoutes = 1627
 	// issueGeoRoutes tracks the Geo routes no action reaches.
 	issueGeoRoutes = 1628
 	// issueMemberRoleRoutes tracks the member role routes no action reaches.
 	issueMemberRoleRoutes = 1629
-	// issueDORAMetricsRoutes tracks the DORA metrics routes no action reaches.
-	issueDORAMetricsRoutes = 1630
 	// issueCICatalogRoutes tracks the CI/CD catalog routes no action reaches.
 	issueCICatalogRoutes = 1631
-	// issueDependencyRoutes tracks the dependency routes no action reaches.
-	issueDependencyRoutes = 1632
 	// issueEnterpriseUserRoutes tracks the enterprise user routes no action reaches.
 	issueEnterpriseUserRoutes = 1633
 	// issueModelRegistryRoutes tracks the model registry routes no action reaches.
@@ -811,9 +805,6 @@ var routeFamilies = []routeFamily{
 	// The environment domain (issueEnvironmentRoutes).
 	tracked(issueEnvironmentRoutes, 1, on(http.MethodDelete), "/projects/*/environments/review_apps",
 		"schedules a project's stopped review apps for deletion"),
-	// The feature flag domain (issueFeatureFlagsRoutes).
-	tracked(issueFeatureFlagsRoutes, 2, on(), "/projects/*/feature_flags_settings",
-		"reads and updates a project's feature flag settings"),
 	// The search domain (issueSearchRoutes).
 	tracked(issueSearchRoutes, 1, on(http.MethodPost), "/glql",
 		"runs a query in GLQL, the GitLab Query Language, for which a fine-grained token needs read_glql"),
@@ -827,15 +818,9 @@ var routeFamilies = []routeFamily{
 	// The member role domain (issueMemberRoleRoutes).
 	tracked(issueMemberRoleRoutes, 3, on(), "/admin_member_roles/**",
 		"an administrator lists, creates and deletes the instance's admin roles; member_role.* manage the member roles"),
-	// The DORA metrics domain (issueDORAMetricsRoutes).
-	tracked(issueDORAMetricsRoutes, 1, on(http.MethodGet), "/projects/*/analytics/deployment_frequency",
-		"lists a project's deployment frequencies; dora_metrics.project reads its DORA metrics"),
 	// The CI/CD catalog domain (issueCICatalogRoutes).
 	tracked(issueCICatalogRoutes, 1, on(http.MethodPost), "/projects/*/catalog/publish",
 		"publishes a component project's release as a version of the CI/CD catalog, which ci_catalog.list and ci_catalog.get read"),
-	// The dependency domain (issueDependencyRoutes).
-	tracked(issueDependencyRoutes, 2, on(http.MethodPost), "/*/*/dependency_list_exports",
-		"exports a group's or a project's dependency list; dependency.export_create exports a pipeline's"),
 	// The enterprise user domain (issueEnterpriseUserRoutes).
 	tracked(issueEnterpriseUserRoutes, 1, on(http.MethodPatch), "/groups/*/enterprise_users/*",
 		"updates an enterprise user's attributes; enterprise_user.* read and delete one and disable its two-factor authentication"),

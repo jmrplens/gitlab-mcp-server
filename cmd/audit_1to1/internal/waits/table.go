@@ -130,6 +130,12 @@ var upstreamWaits = []Entry{
 		Reason:     "DownloadMachineLearningModelPackage always sends the file's path segment, so a file at the package root is fetched through a GET of the handler's own",
 	},
 	{
+		Category:   CategoryUpstream,
+		Sites:      []string{"dorametrics.rawDeploymentFrequency"},
+		Predicates: []Predicate{NoMethodFor{Route: "GET /projects/:/analytics/deployment_frequency"}},
+		Reason:     "client-go has no method for GET /projects/:id/analytics/deployment_frequency, the deployment frequency of one named environment, so dora_metrics.deployment_frequency sends it through a GET of the handler's own",
+	},
+	{
 		Category: CategoryUpstream,
 		Sites:    []string{"toolutil.ApplyWorkItemWidgets"},
 		Predicates: []Predicate{
@@ -312,6 +318,28 @@ var upstreamWaits = []Entry{
 			NoMethodFor{Route: "GET /orbit/grep"},
 		},
 		Reason: "client-go has no method for the Orbit skill routes, GET /orbit/skills, /orbit/skills/:name and /orbit/skills/:name/*path, nor for POST /orbit/query/:name, POST /orbit/context and GET /orbit/grep, so orbit.skill_list, orbit.skill_get, orbit.skill_file, orbit.named_query, orbit.context and orbit.grep send their request through restResponse",
+	},
+	{
+		Category: CategoryUpstream,
+		Sites:    []string{"featureflags.GetFeatureFlagSettings", "featureflags.UpdateFeatureFlagSettings"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "GET /projects/:/feature_flags_settings"},
+			NoMethodFor{Route: "PUT /projects/:/feature_flags_settings"},
+		},
+		Reason: "client-go has no method for GET and PUT /projects/:id/feature_flags_settings, which GitLab 19.4 added, so feature_flags.feature_flag_settings_get and feature_flags.feature_flag_settings_update send their request through NewRequest",
+	},
+	{
+		Category: CategoryUpstream,
+		Sites:    []string{"dependencies.postNamespaceExport"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "POST /projects/:/dependency_list_exports"},
+			NoMethodFor{Route: "POST /groups/:/dependency_list_exports"},
+			LacksKey{Type: "DependencyListExport", Key: "status"},
+			LacksKey{Type: "DependencyListExport", Key: "export_type"},
+			LacksKey{Type: "DependencyListExport", Key: "send_email"},
+			LacksKey{Type: "DependencyListExport", Key: "expires_at"},
+		},
+		Reason: "client-go models only the pipeline's dependency list export, and its DependencyListExport none of status, export_type, send_email and expires_at, so dependency.project_export_create and dependency.group_export_create post a project's and a group's export through NewRequest and decode the whole export entity themselves",
 	},
 	{
 		Category:   CategoryUpstream,

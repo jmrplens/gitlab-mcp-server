@@ -125,6 +125,27 @@ func TestFormatListFeatureFlagsMarkdown(t *testing.T) {
 	})
 }
 
+// TestFormatFeatureFlagSettingsMarkdown verifies the settings card, which
+// both the read and the update answer with, and the dash it shows when GitLab
+// sends no minimum role.
+func TestFormatFeatureFlagSettingsMarkdown(t *testing.T) {
+	settingsHints := "\n---\n💡 **Next steps:**\n" +
+		"- Use action 'feature_flags.feature_flag_settings_update' to change the minimum role that may manage feature flags\n" +
+		"- Use action 'feature_flags.feature_flag_list' to list the project's feature flags\n"
+	t.Run("with a minimum role", func(t *testing.T) {
+		assertRendered(t, FormatFeatureFlagSettingsMarkdown(SettingsOutput{MinimumRole: "maintainer"}),
+			"## Feature Flag Settings\n\n"+
+				"- **Minimum role**: maintainer\n"+
+				settingsHints)
+	})
+	t.Run("without a minimum role", func(t *testing.T) {
+		assertRendered(t, FormatFeatureFlagSettingsMarkdown(SettingsOutput{}),
+			"## Feature Flag Settings\n\n"+
+				"- **Minimum role**: -\n"+
+				settingsHints)
+	})
+}
+
 // TestFeatureFlagFormattersAreRegistered verifies each output type resolves
 // through the shared Markdown registry, which is how a tool result reaches its
 // formatter at runtime.
@@ -138,6 +159,7 @@ func TestFeatureFlagFormattersAreRegistered(t *testing.T) {
 	}{
 		{name: "Output", output: flag, rendered: FormatFeatureFlagMarkdown(flag)},
 		{name: "ListOutput", output: list, rendered: FormatListFeatureFlagsMarkdown(list)},
+		{name: "SettingsOutput", output: SettingsOutput{MinimumRole: "owner"}, rendered: FormatFeatureFlagSettingsMarkdown(SettingsOutput{MinimumRole: "owner"})},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

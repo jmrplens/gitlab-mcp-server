@@ -9,6 +9,7 @@ import (
 	"context"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -191,5 +192,59 @@ func TestDecorateFeatureFlagMeta_EntryOmittingAField_KeepsTheGenericDefault(t *t
 				t.Errorf("Description = %q, want %q", options.IndividualTool.Description, wantDescription)
 			}
 		})
+	}
+}
+
+// TestActionSpecs_SettingsGetNotFound_IsAnInformationalResult holds the
+// settings read to the get-handler contract: GitLab's 404 reaches the caller
+// as a not-found result with a nil error, so it is logged at INFO, and the
+// result names the project as the caller wrote it, under its project_path
+// alias too, and both causes of the 404, the release that added the route
+// and a project the token cannot read. Any other refusal stays an error.
+func TestActionSpecs_SettingsGetNotFound_IsAnInformationalResult(t *testing.T) {
+	notFound := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusNotFound, `{"message":"404 Project Not Found"}`)
+	}))
+	spec := featureFlagSpecsByTool(t, ActionSpecs(notFound))["gitlab_feature_flag_settings_get"]
+	for _, tt := range []struct {
+		name  string
+		input map[string]any
+		want  string
+	}{
+		{name: "project path", input: map[string]any{"project_id": "group/app"}, want: "group/app"},
+		{name: "a JSON number", input: map[string]any{"project_id": float64(12345678)}, want: "12345678"},
+		{name: "project_path alias", input: map[string]any{"project_path": "group/app"}, want: "group/app"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			result, err := spec.Route.Handler(t.Context(), tt.input)
+			if err != nil {
+				t.Fatalf("Route.Handler() error = %v, want nil so the not-found result is returned", err)
+			}
+			out, ok := result.(settingsNotFoundOutput)
+			if !ok || out.ProjectID != tt.want {
+				t.Fatalf("result = %#v, want settingsNotFoundOutput naming %s", result, tt.want)
+			}
+			callResult := toolutil.MarkdownForResult(result)
+			if callResult == nil || !callResult.IsError || len(callResult.Content) != 1 {
+				t.Fatalf("MarkdownForResult() = %#v, want one informational error block", callResult)
+			}
+			text, isText := callResult.Content[0].(*mcp.TextContent)
+			if !isText {
+				t.Fatalf("content = %T, want *mcp.TextContent", callResult.Content[0])
+			}
+			for _, want := range []string{tt.want, "19.4", "project.get"} {
+				if !strings.Contains(text.Text, want) {
+					t.Errorf("not-found result is missing %q:\n%s", want, text.Text)
+				}
+			}
+		})
+	}
+
+	forbidden := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusForbidden, `{"message":"403 Forbidden"}`)
+	}))
+	refused := featureFlagSpecsByTool(t, ActionSpecs(forbidden))["gitlab_feature_flag_settings_get"]
+	if _, err := refused.Route.Handler(t.Context(), map[string]any{"project_id": "42"}); err == nil {
+		t.Fatal("Route.Handler() error = nil for a 403, want the refusal kept as an error")
 	}
 }

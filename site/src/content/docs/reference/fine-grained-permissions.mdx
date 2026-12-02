@@ -258,12 +258,14 @@ This table judges fine-grained tokens alone. The scope a classic personal access
 
 ## `dependency`
 
-| Action                       | Needs                                            | Served empty |
-| ---------------------------- | ------------------------------------------------ | ------------ |
-| `dependency.export_create`   | Dependency List Export: Create at project        |              |
-| `dependency.export_download` | Dependency List Export: Read at project or group |              |
-| `dependency.export_get`      | Dependency List Export: Read at project or group |              |
-| `dependency.list`            | Dependency: Read at project                      |              |
+| Action                             | Needs                                            | Served empty |
+| ---------------------------------- | ------------------------------------------------ | ------------ |
+| `dependency.export_create`         | Dependency List Export: Create at project        |              |
+| `dependency.export_download`       | Dependency List Export: Read at project or group |              |
+| `dependency.export_get`            | Dependency List Export: Read at project or group |              |
+| `dependency.group_export_create`   | Dependency List Export: Create at group          |              |
+| `dependency.list`                  | Dependency: Read at project                      |              |
+| `dependency.project_export_create` | Dependency List Export: Create at project        |              |
 
 ## `discover_project`
 
@@ -273,10 +275,11 @@ This table judges fine-grained tokens alone. The scope a classic personal access
 
 ## `dora_metrics`
 
-| Action                 | Needs                        | Served empty |
-| ---------------------- | ---------------------------- | ------------ |
-| `dora_metrics.group`   | Dora Metric: Read at group   |              |
-| `dora_metrics.project` | Dora Metric: Read at project |              |
+| Action                              | Needs                        | Served empty |
+| ----------------------------------- | ---------------------------- | ------------ |
+| `dora_metrics.deployment_frequency` | Dora Metric: Read at project |              |
+| `dora_metrics.group`                | Dora Metric: Read at group   |              |
+| `dora_metrics.project`              | Dora Metric: Read at project |              |
 
 ## `enterprise_user`
 
@@ -331,18 +334,20 @@ This table judges fine-grained tokens alone. The scope a classic personal access
 
 ## `feature_flags`
 
-| Action                              | Needs                                     | Served empty |
-| ----------------------------------- | ----------------------------------------- | ------------ |
-| `feature_flags.feature_flag_create` | Feature Flag: Create at project           |              |
-| `feature_flags.feature_flag_delete` | Feature Flag: Delete at project           |              |
-| `feature_flags.feature_flag_get`    | Feature Flag: Read at project             |              |
-| `feature_flags.feature_flag_list`   | Feature Flag: Read at project             |              |
-| `feature_flags.feature_flag_update` | Feature Flag: Update at project           |              |
-| `feature_flags.ff_user_list_create` | Feature Flag User List: Create at project |              |
-| `feature_flags.ff_user_list_delete` | Feature Flag User List: Delete at project |              |
-| `feature_flags.ff_user_list_get`    | Feature Flag User List: Read at project   |              |
-| `feature_flags.ff_user_list_list`   | Feature Flag User List: Read at project   |              |
-| `feature_flags.ff_user_list_update` | Feature Flag User List: Update at project |              |
+| Action                                       | Needs                                     | Served empty |
+| -------------------------------------------- | ----------------------------------------- | ------------ |
+| `feature_flags.feature_flag_create`          | Feature Flag: Create at project           |              |
+| `feature_flags.feature_flag_delete`          | Feature Flag: Delete at project           |              |
+| `feature_flags.feature_flag_get`             | Feature Flag: Read at project             |              |
+| `feature_flags.feature_flag_list`            | Feature Flag: Read at project             |              |
+| `feature_flags.feature_flag_settings_get`    | Feature Flag: Read at project             |              |
+| `feature_flags.feature_flag_settings_update` | Feature Flag Settings: Update at project  |              |
+| `feature_flags.feature_flag_update`          | Feature Flag: Update at project           |              |
+| `feature_flags.ff_user_list_create`          | Feature Flag User List: Create at project |              |
+| `feature_flags.ff_user_list_delete`          | Feature Flag User List: Delete at project |              |
+| `feature_flags.ff_user_list_get`             | Feature Flag User List: Read at project   |              |
+| `feature_flags.ff_user_list_list`            | Feature Flag User List: Read at project   |              |
+| `feature_flags.ff_user_list_update`          | Feature Flag User List: Update at project |              |
 
 ## `geo`
 

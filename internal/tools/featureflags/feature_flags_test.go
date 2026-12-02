@@ -713,8 +713,8 @@ func TestActionSpecs_Metadata(t *testing.T) {
 	specs := ActionSpecs(client)
 	byTool := featureFlagSpecsByTool(t, specs)
 
-	if len(specs) != 5 {
-		t.Fatalf("len(ActionSpecs) = %d, want 5", len(specs))
+	if len(specs) != 7 {
+		t.Fatalf("len(ActionSpecs) = %d, want 7", len(specs))
 	}
 	if len(byTool) != len(specs) {
 		t.Fatalf("unique individual tools = %d, want %d", len(byTool), len(specs))
@@ -749,6 +749,8 @@ func TestActionSpecs_CallAllRoutes(t *testing.T) {
 		{"create", "gitlab_feature_flag_create", map[string]any{"project_id": "1", "name": "new-flag"}},
 		{"update", "gitlab_feature_flag_update", map[string]any{"project_id": "1", "name": "cov-flag", "description": "upd"}},
 		{"delete", "gitlab_feature_flag_delete", map[string]any{"project_id": "1", "name": "cov-flag"}},
+		{"settings get", "gitlab_feature_flag_settings_get", map[string]any{"project_id": "1"}},
+		{"settings update", "gitlab_feature_flag_settings_update", map[string]any{"project_id": "1", "minimum_role": "maintainer"}},
 	}
 
 	for _, tt := range tools {
@@ -788,6 +790,12 @@ func covNewFeatureFlagSpecsByTool(t *testing.T) map[string]toolutil.ActionSpec {
 	})
 	handler.HandleFunc("DELETE /api/v4/projects/1/feature_flags/cov-flag", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
+	})
+	handler.HandleFunc("GET /api/v4/projects/1/feature_flags_settings", func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, `{"minimum_role":"developer"}`)
+	})
+	handler.HandleFunc("PUT /api/v4/projects/1/feature_flags_settings", func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, `{"minimum_role":"maintainer"}`)
 	})
 
 	client := testutil.NewTestClient(t, handler)
@@ -838,6 +846,8 @@ func TestFeatureFlagActionSpecs_Metadata(t *testing.T) {
 		"gitlab_feature_flag_create",
 		"gitlab_feature_flag_update",
 		"gitlab_feature_flag_delete",
+		"gitlab_feature_flag_settings_get",
+		"gitlab_feature_flag_settings_update",
 	}
 	for _, tool := range wantTools {
 		t.Run(tool, func(t *testing.T) {

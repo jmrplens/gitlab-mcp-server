@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
@@ -91,7 +93,39 @@ func FormatListFeatureFlagsMarkdown(out ListOutput) string {
 	return b.String()
 }
 
+// FormatFeatureFlagSettingsMarkdown renders a project's feature flag settings,
+// what both the read and the update answer, as the card of one object.
+func FormatFeatureFlagSettingsMarkdown(out SettingsOutput) string {
+	var b strings.Builder
+	c := toolutil.NewCard(&b, "Feature Flag Settings")
+	c.FieldOr("Minimum role", out.MinimumRole, "-")
+	c.End(
+		toolutil.HintAction(actionFeatureFlagSettingsUpdate, "change the minimum role that may manage feature flags"),
+		toolutil.HintAction(actionFeatureFlagList, "list the project's feature flags"),
+	)
+	return b.String()
+}
+
+// settingsNotFoundOutput is what the settings read answers in place of
+// GitLab's 404. ProjectID is the project as the caller wrote it.
+type settingsNotFoundOutput struct {
+	ProjectID string
+}
+
+// formatSettingsNotFound explains a 404 from the settings read, naming both
+// causes: an instance older than 19.4 answers it for every project, and a
+// project the token cannot read answers it too.
+func formatSettingsNotFound(out settingsNotFoundOutput) *mcp.CallToolResult {
+	return toolutil.NotFoundResult(
+		"Feature Flag Settings", "of project "+out.ProjectID,
+		"GitLab serves feature flag settings from release 19.4 on. An older instance answers 404 for every project, so check the instance version before trying another project",
+		"Verify the project with project.get. A project the token cannot read answers 404 here too",
+	)
+}
+
 func init() {
 	toolutil.RegisterMarkdown(FormatFeatureFlagMarkdown)
 	toolutil.RegisterMarkdown(FormatListFeatureFlagsMarkdown)
+	toolutil.RegisterMarkdown(FormatFeatureFlagSettingsMarkdown)
+	toolutil.RegisterMarkdownResult(formatSettingsNotFound)
 }

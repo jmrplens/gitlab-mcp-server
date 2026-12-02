@@ -1,6 +1,6 @@
 # gitlab-mcp-server. Medium Reference
 
-> Version 3.8.0 | up to 1117 tools | 34 base meta-tools; 51 self-managed enterprise meta-tools; 52 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
+> Version 3.8.0 | up to 1122 tools | 34 base meta-tools; 51 self-managed enterprise meta-tools; 52 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
 
 Every tool and action with its description, without the per-action JSON schemas.
 Fetch the exact schema for one action from `gitlab://tools/{id}`, or read llms-full.txt for the complete schemas.
@@ -117,7 +117,7 @@ Actions (24): create, delete, deployment_approve_or_reject, deployment_create, d
 
 Manage project feature flags and feature-flag user lists for gradual rollouts.
 
-Actions (10): feature_flag_create, feature_flag_delete, feature_flag_get, feature_flag_list, feature_flag_update, ff_user_list_create, ff_user_list_delete, ff_user_list_get, ff_user_list_list, ff_user_list_update
+Actions (12): feature_flag_create, feature_flag_delete, feature_flag_get, feature_flag_list, feature_flag_settings_get, feature_flag_settings_update, feature_flag_update, ff_user_list_create, ff_user_list_delete, ff_user_list_get, ff_user_list_list, ff_user_list_update
 
 ### gitlab_group
 
@@ -329,17 +329,17 @@ Actions (2): get, update
 
 **Dependency**
 
-List project dependencies and create/download SBOM exports (CycloneDX).
+List project dependencies and export a pipeline's, a project's or a group's dependency list (CycloneDX SBOM, JSON or CSV).
 
-Actions (4): export_create, export_download, export_get, list
+Actions (6): export_create, export_download, export_get, group_export_create, list, project_export_create
 
 ### gitlab_dora_metrics
 
 **Dora Metrics**
 
-Get DORA metrics: deployment frequency, lead time, MTTR, change failure rate.
+Get DORA metrics: deployment frequency, lead time, MTTR, change failure rate, and a project's successful deployments to one named environment.
 
-Actions (2): group, project
+Actions (3): deployment_frequency, group, project
 
 ### gitlab_enterprise_user
 
@@ -447,7 +447,7 @@ Actions (8): confirm, dismiss, get, list, pipeline_security_summary, resolve, re
 
 ## Individual Tools
 
-Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1117 tools, one per operation.
+Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1122 tools, one per operation.
 
 - gitlab_access_request_approve_group: Approve a pending group access request, granting the user membership at access_level, or Developer when it is left out.
 - gitlab_access_request_approve_project: Approve a pending project access request, granting the user membership at access_level, or Developer when it is left out.
@@ -615,6 +615,8 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1117 tools, one per operation
 - gitlab_delete_user: Delete a user account.
 - gitlab_delete_user_identity: Delete a user's external identity.
 - gitlab_delete_work_item: Delete a work item permanently by namespace path and IID.
+- gitlab_dependency_group_export_create: Export a group's dependency list, across its projects and subgroups, as a JSON array or CSV (Ultimate).
+- gitlab_dependency_project_export_create: Export a project's dependency list as a JSON object, CSV or CycloneDX 1.6 SBOM (Ultimate).
 - gitlab_deploy_key_add: Add a new SSH deploy key to a project.
 - gitlab_deploy_key_add_instance: Create an instance-level deploy key (admin only).
 - gitlab_deploy_key_delete: Delete a deploy key from a project (removes it from all projects where it is enabled).
@@ -644,8 +646,9 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1117 tools, one per operation
 - gitlab_disable_two_factor: Disable 2FA for a user.
 - gitlab_discover_project: Resolve a full git remote URL to a GitLab project and return its project_id and metadata.
 - gitlab_dismiss_vulnerability: Dismiss a vulnerability with a dismissal reason.
+- gitlab_dora_metrics_deployment_frequency: Count a project's successful deployments to one named environment over a window of up to three months.
 - gitlab_download_attestation: Download the raw in-toto attestation bundle for one attestation by IID (Ultimate).
-- gitlab_download_dependency_list_export: Download a completed dependency list export (CycloneDX SBOM JSON).
+- gitlab_download_dependency_list_export: Download a finished dependency list export whole, in the format it was created in: a CycloneDX SBOM, a JSON object or array, or CSV.
 - gitlab_download_group_export: Download a group's finished export archive.
 - gitlab_download_ml_model_package: Download one artifact file from a project ML model registry package version by project, model version, path (empty for a file at the package root), and filename...
 - gitlab_download_project_export: Download a finished project export archive as base64.
@@ -682,6 +685,8 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1117 tools, one per operation
 - gitlab_feature_flag_delete: Delete a feature flag permanently.
 - gitlab_feature_flag_get: Get a single feature flag by name.
 - gitlab_feature_flag_list: List feature flags in a project with optional scope filter, ordering, and pagination.
+- gitlab_feature_flag_settings_get: Read a project's feature flag settings.
+- gitlab_feature_flag_settings_update: Set the minimum role required to manage a project's feature flags.
 - gitlab_feature_flag_update: Update a feature flag's name, description, active state, or strategies.
 - gitlab_ff_user_list_create: Create a feature flag user list in a project.
 - gitlab_ff_user_list_delete: Delete a feature flag user list by its user_list_iid.
@@ -710,7 +715,7 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1117 tools, one per operation
 - gitlab_get_commit_discussion: Get a single commit discussion thread by its discussion id.
 - gitlab_get_compliance_policy_settings: Get the instance compliance policy settings.
 - gitlab_get_custom_attribute: Get a custom attribute by key.
-- gitlab_get_dependency_list_export: Check the status of a dependency list export.
+- gitlab_get_dependency_list_export: Get a dependency list export's status (created, running, finished or failed), has_finished, its type and its expiry.
 - gitlab_get_dockerfile_template: Get a single Dockerfile template by key.
 - gitlab_get_email: Get one email address from the authenticated user's account by ID.
 - gitlab_get_enterprise_user: Get a single enterprise user by group_id and user_id.

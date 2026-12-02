@@ -25069,6 +25069,175 @@
     }
   },
   {
+    "name": "gitlab_dependency_group_export_create",
+    "description": "Export a group's dependency list, across its projects and subgroups, as a JSON array or CSV (Ultimate). export_type csv needs GitLab 17.10, and 17.9 exports a JSON array whatever export_type says. Creation is async: poll dependency.export_get until has_finished is true, and stop and report the failure if its status is failed. On GitLab 17.9 the read answers an unfinished export without its status and a failed export never finishes, so bound the poll there and report the outcome as unknown once the bound passes. Returns: the export's ID, status, type and download URL. See also: gitlab_get_dependency_list_export, gitlab_download_dependency_list_export.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "export_type": {
+          "description": "File format of the export: json_array (GitLab's default) or csv, which needs GitLab 17.10 (17.9 exports a JSON array whatever this says)",
+          "enum": [
+            "json_array",
+            "csv"
+          ],
+          "type": "string"
+        },
+        "group_id": {
+          "description": "Group ID or URL-encoded path",
+          "type": [
+            "string",
+            "integer"
+          ]
+        },
+        "send_email": {
+          "description": "Email the requesting user when the export completes (GitLab's default: false)",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "group_id"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "download": {
+          "type": "string"
+        },
+        "expires_at": {
+          "type": "string"
+        },
+        "export_type": {
+          "type": "string"
+        },
+        "has_finished": {
+          "type": "boolean"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "next_steps": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "self": {
+          "type": "string"
+        },
+        "send_email": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "has_finished",
+        "send_email",
+        "self",
+        "download"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    }
+  },
+  {
+    "name": "gitlab_dependency_project_export_create",
+    "description": "Export a project's dependency list as a JSON object, CSV or CycloneDX 1.6 SBOM (Ultimate). export_type cyclonedx_1_6_json needs GitLab 17.11. Creation is async: poll dependency.export_get until has_finished is true, and stop and report the failure if its status is failed. On GitLab 17.9 the read answers an unfinished export without its status and a failed export never finishes, so bound the poll there and report the outcome as unknown once the bound passes. Returns: the export's ID, status, type and download URL. See also: gitlab_get_dependency_list_export, gitlab_download_dependency_list_export.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "export_type": {
+          "description": "File format of the export: dependency_list (GitLab's default, a JSON object), csv or cyclonedx_1_6_json, which needs GitLab 17.11",
+          "enum": [
+            "dependency_list",
+            "csv",
+            "cyclonedx_1_6_json"
+          ],
+          "type": "string"
+        },
+        "project_id": {
+          "description": "Project ID or URL-encoded path",
+          "type": [
+            "string",
+            "integer"
+          ]
+        },
+        "send_email": {
+          "description": "Email the requesting user when the export completes (GitLab's default: false)",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "project_id"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "download": {
+          "type": "string"
+        },
+        "expires_at": {
+          "type": "string"
+        },
+        "export_type": {
+          "type": "string"
+        },
+        "has_finished": {
+          "type": "boolean"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "next_steps": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "self": {
+          "type": "string"
+        },
+        "send_email": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "has_finished",
+        "send_email",
+        "self",
+        "download"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    }
+  },
+  {
     "name": "gitlab_deploy_key_add",
     "description": "Add a new SSH deploy key to a project. Requires confirmation. Returns: the created deploy key with id, title, fingerprint, can_push, and expiry. See also: gitlab_deploy_key_get, gitlab_deploy_key_list_project, gitlab_deploy_key_enable.",
     "inputSchema": {
@@ -30962,6 +31131,99 @@
     }
   },
   {
+    "name": "gitlab_dora_metrics_deployment_frequency",
+    "description": "Count a project's successful deployments to one named environment over a window of up to three months. Returns: one bucket per interval (all, monthly or daily) with its from and to dates and the number of deployments that finished in it. See also: gitlab_get_project_dora_metrics.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "environment": {
+          "description": "Name of the environment whose successful deployments are counted (e.g. production)",
+          "type": "string"
+        },
+        "from": {
+          "description": "Start of the window, inclusive: an ISO 8601 timestamp such as 2026-01-01T00:00:00Z or a date such as 2026-01-01 (read as midnight UTC)",
+          "type": "string"
+        },
+        "interval": {
+          "description": "Bucket size: all (one bucket for the whole window, the default), monthly or daily",
+          "enum": [
+            "all",
+            "monthly",
+            "daily"
+          ],
+          "type": "string"
+        },
+        "project_id": {
+          "description": "Project ID or URL-encoded path",
+          "type": [
+            "string",
+            "integer"
+          ]
+        },
+        "to": {
+          "description": "End of the window, exclusive, in the same forms as from. GitLab defaults to now and refuses a window longer than three months (91 days)",
+          "type": "string"
+        }
+      },
+      "required": [
+        "environment",
+        "from",
+        "project_id"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "frequencies": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "from": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              },
+              "value": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "value",
+              "from",
+              "to"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "next_steps": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        }
+      },
+      "required": [
+        "frequencies"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true
+    }
+  },
+  {
     "name": "gitlab_download_attestation",
     "description": "Download the raw in-toto attestation bundle for one attestation by IID (Ultimate). Returns: the attestation_iid, the bundle size in bytes, and the base64-encoded content_base64 bundle payload. See also: gitlab_list_attestations, gitlab_package_list, gitlab_project_get.",
     "inputSchema": {
@@ -31023,7 +31285,7 @@
   },
   {
     "name": "gitlab_download_dependency_list_export",
-    "description": "Download a completed dependency list export (CycloneDX SBOM JSON). Returns: raw SBOM content (limited to 1MB). See also: gitlab_create_dependency_list_export, gitlab_get_dependency_list_export.",
+    "description": "Download a finished dependency list export whole, in the format it was created in: a CycloneDX SBOM, a JSON object or array, or CSV. Returns: the export's content. One over 32 MiB is refused with the GitLab route to fetch it directly. See also: gitlab_get_dependency_list_export, gitlab_create_dependency_list_export, gitlab_dependency_project_export_create.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -40527,6 +40789,111 @@
     }
   },
   {
+    "name": "gitlab_feature_flag_settings_get",
+    "description": "Read a project's feature flag settings. Returns: the minimum role required to manage the project's feature flags. See also: gitlab_feature_flag_settings_update, gitlab_feature_flag_list.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "project_id": {
+          "description": "Project ID or path",
+          "type": [
+            "string",
+            "integer"
+          ]
+        }
+      },
+      "required": [
+        "project_id"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "minimum_role": {
+          "type": "string"
+        },
+        "next_steps": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        }
+      },
+      "required": [
+        "minimum_role"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "gitlab_feature_flag_settings_update",
+    "description": "Set the minimum role required to manage a project's feature flags. Returns: the feature flag settings GitLab saved. See also: gitlab_feature_flag_settings_get, gitlab_feature_flag_list.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "minimum_role": {
+          "description": "Minimum role required to create, update, toggle and delete the project's feature flags: no_one_allowed, developer, maintainer or owner. Changing it away from owner or no_one_allowed needs the Owner role",
+          "enum": [
+            "no_one_allowed",
+            "developer",
+            "maintainer",
+            "owner"
+          ],
+          "type": "string"
+        },
+        "project_id": {
+          "description": "Project ID or path",
+          "type": [
+            "string",
+            "integer"
+          ]
+        }
+      },
+      "required": [
+        "minimum_role",
+        "project_id"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "minimum_role": {
+          "type": "string"
+        },
+        "next_steps": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        }
+      },
+      "required": [
+        "minimum_role"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    }
+  },
+  {
     "name": "gitlab_feature_flag_update",
     "description": "Update a feature flag's name, description, active state, or strategies. Returns: the updated flag with active state, version, scopes, and strategies. See also: gitlab_feature_flag_get, gitlab_feature_flag_delete.",
     "inputSchema": {
@@ -43860,7 +44227,7 @@
   },
   {
     "name": "gitlab_get_dependency_list_export",
-    "description": "Check the status of a dependency list export. Returns: export ID, completion status, and download URL when ready. See also: gitlab_create_dependency_list_export, gitlab_download_dependency_list_export.",
+    "description": "Get a dependency list export's status (created, running, finished or failed), has_finished, its type and its expiry. Before fetching the content, poll dependency.export_get until has_finished is true, and stop and report the failure if its status is failed. On GitLab 17.9 the read answers an unfinished export without its status and a failed export never finishes, so bound the poll there and report the outcome as unknown once the bound passes. Returns: the export's ID, status, has_finished, type and download URL. See also: gitlab_create_dependency_list_export, gitlab_download_dependency_list_export.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {

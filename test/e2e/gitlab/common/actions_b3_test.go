@@ -289,3 +289,9 @@ const (
 	actionFeatureFlagUpdate harness.ActionID = "feature_flags.feature_flag_update"
 	actionFeatureFlagDelete harness.ActionID = "feature_flags.feature_flag_delete"
 )
+
+// A project's feature flag settings, read and changed.
+const (
+	actionFeatureFlagSettingsGet    harness.ActionID = "feature_flags.feature_flag_settings_get"
+	actionFeatureFlagSettingsUpdate harness.ActionID = "feature_flags.feature_flag_settings_update"
+)

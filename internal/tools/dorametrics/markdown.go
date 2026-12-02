@@ -65,6 +65,30 @@ func metricValue(v *float64) string {
 	return strconv.FormatFloat(*v, 'f', -1, 64)
 }
 
+// FormatDeploymentFrequencyMarkdown renders a project's deployment frequency
+// as a table of buckets, each with the dates GitLab bounds it by and the
+// successful deployments that finished in it.
+func FormatDeploymentFrequencyMarkdown(out DeploymentFrequencyListOutput) string {
+	if len(out.Frequencies) == 0 {
+		return toolutil.EmptyMessage("deployment frequency buckets")
+	}
+	var b strings.Builder
+	toolutil.WriteListHeading(&b, "Deployment Frequency", len(out.Frequencies), toolutil.PaginationOutput{})
+	b.WriteString(toolutil.MarkdownTableHeader("From", "To (exclusive)", "Deployments"))
+	for _, f := range out.Frequencies {
+		b.WriteString(toolutil.MarkdownTableRow(
+			toolutil.EscapeMdTableCell(f.From),
+			toolutil.EscapeMdTableCell(f.To),
+			strconv.FormatInt(f.Value, 10),
+		))
+	}
+	toolutil.WriteListFooter(&b, toolutil.PaginationOutput{}, false,
+		toolutil.HintAction(actionDeploymentList, "list the deployments these buckets count"),
+	)
+	return b.String()
+}
+
 func init() {
 	toolutil.RegisterMarkdown(func(v Output) string { return FormatMarkdown(v, "") })
+	toolutil.RegisterMarkdown(FormatDeploymentFrequencyMarkdown)
 }

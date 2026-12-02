@@ -68,24 +68,37 @@ func FormatExportMarkdown(e ExportOutput) string {
 	c.Time("Expires", e.ExpiresAt)
 	c.Field("Self", e.Self)
 	c.Field("Download", e.Download)
-	c.End("Use `dependency.export_download` once its status is finished")
+	c.End("Use `dependency.export_download` once it has finished. A failed export has nothing to download")
 	return sb.String()
 }
 
-// FormatDownloadMarkdown renders the downloaded SBOM content as Markdown.
+// FormatDownloadMarkdown renders the downloaded export content as Markdown.
+//
+// The content is in whichever format the export was created in: a CycloneDX
+// SBOM for a pipeline's export or a project's cyclonedx_1_6_json, a JSON
+// object for a project's dependency_list, a JSON array for a group's
+// json_array, or CSV for either namespace. The download answers with the bytes
+// alone, so the fence is labeled by what the content is: JSON when it opens as
+// a JSON object or array, CSV otherwise, since CSV is the one format of the
+// five that opens with neither.
 func FormatDownloadMarkdown(d DownloadOutput) string {
 	var sb strings.Builder
-	c := toolutil.NewCard(&sb, "Dependency List Export (CycloneDX SBOM)")
-	// The SBOM names every component of the project, and those names come out
-	// of the project's own dependency files. JSON escaping leaves a backtick
-	// alone, so a dependency named with a run of three would close a
-	// three-backtick fence and put the rest of the document at the top level of
-	// the response; the card sizes the fence to the body.
-	if strings.TrimSpace(d.Content) == "" {
-		c.Note("GitLab returned no SBOM content for this export.")
+	c := toolutil.NewCard(&sb, "Dependency List Export")
+	// The export names every component of the project, and those names come
+	// out of the project's own dependency files. Neither JSON escaping nor CSV
+	// quoting touches a backtick, so a dependency named with a run of three
+	// would close a three-backtick fence and put the rest of the document at
+	// the top level of the response; the card sizes the fence to the body.
+	content := strings.TrimSpace(d.Content)
+	if content == "" {
+		c.Note("GitLab returned no content for this export.")
 		return sb.String()
 	}
-	c.Fence("", "json", d.Content)
+	language := "csv"
+	if strings.HasPrefix(content, "{") || strings.HasPrefix(content, "[") {
+		language = "json"
+	}
+	c.Fence("", language, d.Content)
 	return sb.String()
 }
 

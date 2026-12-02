@@ -5626,7 +5626,7 @@
   },
   {
     "name": "gitlab_dependency",
-    "description": "Use {\"action\":\"list\",\"params\":{...}}. The only top-level keys are action and params.\nAction params schema: gitlab://tools/gitlab_dependency.\u003caction\u003e. A domain.action ID below is the action after the dot on the gitlab_\u003cdomain\u003e tool, or that tool itself where it takes no action, so dependency.list is {\"action\":\"list\"} on this one.\nAction guidance:\n- export_create: Create a dependency list export from a pipeline.\n- export_download: Download generated dependency list export content whole. An export over 32 MiB is refused with the GitLab route to fetch it directly, never cut short.\n- export_get: Get a dependency list export's status (created, running, finished or failed), its type and its expiry. Poll it until the status is finished before fetching the content.\n- list: List project dependency inventory.\nParameter guidance:\n- export_create.pipeline_id: pipeline_id. Source: Pipeline numeric ID to export dependencies from.\n- export_download.export_id: dependency_export_id. Source: Export numeric ID returned by create/get export operations.\n- export_get.export_id: dependency_export_id. Source: Export numeric ID returned by create/get export operations.\n- list.project_id: scope_project. Source: Project ID or path containing dependencies.\n\nList project dependencies and create/download SBOM exports (CycloneDX).\nReturns: JSON with resource data. The list action includes pagination (page, per_page, total, next_page). export_create/export_get return export metadata, and export_download returns the CycloneDX payload. Errors: 404 not found, 403 forbidden, 400 invalid params, each with actionable hints.\n\n- list: project_id*, package_manager, page, per_page\n- export_create: pipeline_id*, export_type (default: sbom)\n- export_get: export_id*\n- export_download: export_id*. CycloneDX JSON, max 1MB.\n\nSee also: gitlab_project, gitlab_vulnerability",
+    "description": "Use {\"action\":\"list\",\"params\":{...}}. The only top-level keys are action and params.\nAction params schema: gitlab://tools/gitlab_dependency.\u003caction\u003e. A domain.action ID below is the action after the dot on the gitlab_\u003cdomain\u003e tool, or that tool itself where it takes no action, so dependency.list is {\"action\":\"list\"} on this one.\nAction guidance:\n- export_create: Create a dependency list export from a pipeline.\n- export_download: Download generated dependency list export content whole, in the format the export was created in: a CycloneDX SBOM, a JSON object or array, or CSV. An export over 32 MiB is refused with the GitLab route to fetch it directly, never cut short.\n- export_get: Get a dependency list export's status (created, running, finished or failed), has_finished, its type and its expiry. Before fetching the content, poll dependency.export_get until has_finished is true, and stop and report the failure if its status is failed. On GitLab 17.9 the read answers an unfinished export without its status and a failed export never finishes, so bound the poll there and report the outcome as unknown once the bound passes.\n- group_export_create: Export a group's dependency list, across its projects and subgroups, as a JSON array or CSV. export_type csv needs GitLab 17.10, and 17.9 exports a JSON array whatever export_type says. Creation is async: poll dependency.export_get until has_finished is true, and stop and report the failure if its status is failed. On GitLab 17.9 the read answers an unfinished export without its status and a failed export never finishes, so bound the poll there and report the outcome as unknown once the bound passes.\n- list: List project dependency inventory.\n- project_export_create: Export a project's dependency list as a JSON object, CSV or CycloneDX 1.6 SBOM. export_type cyclonedx_1_6_json needs GitLab 17.11. Creation is async: poll dependency.export_get until has_finished is true, and stop and report the failure if its status is failed. On GitLab 17.9 the read answers an unfinished export without its status and a failed export never finishes, so bound the poll there and report the outcome as unknown once the bound passes.\nParameter guidance:\n- export_create.pipeline_id: pipeline_id. Source: Pipeline numeric ID to export dependencies from.\n- export_download.export_id: dependency_export_id. Source: Export numeric ID returned by create/get export operations.\n- export_get.export_id: dependency_export_id. Source: Export numeric ID returned by create/get export operations.\n- group_export_create.group_id: scope_group. Source: Group ID or path whose dependency list to export.\n- list.project_id: scope_project. Source: Project ID or path containing dependencies.\n- project_export_create.project_id: scope_project. Source: Project ID or path whose dependency list to export.\n\nList project dependencies and export a pipeline's, a project's or a group's dependency list (CycloneDX SBOM, JSON or CSV).\nReturns: JSON with resource data. The list action includes pagination (page, per_page, total, next_page). The export_create actions and export_get return export metadata, and export_download returns the export's content in the format it was created in. Errors: 404 not found, 403 forbidden, 400 invalid params, each with actionable hints.\n\n- list: project_id*, package_manager, page, per_page\n- export_create: pipeline_id*, export_type (default: sbom)\n- project_export_create: project_id*, export_type (dependency_list/csv/cyclonedx_1_6_json), send_email\n- group_export_create: group_id*, export_type (json_array/csv), send_email\n- export_get: export_id*\n- export_download: export_id*. Whole content, max 32 MiB.\n\nSee also: gitlab_project, gitlab_vulnerability",
     "inputSchema": {
       "$defs": {
         "export_create": {
@@ -5655,6 +5655,28 @@
           "properties": {
             "export_id": {
               "type": "integer"
+            }
+          },
+          "type": "object"
+        },
+        "group_export_create": {
+          "additionalProperties": true,
+          "properties": {
+            "export_type": {
+              "enum": [
+                "json_array",
+                "csv"
+              ],
+              "type": "string"
+            },
+            "group_id": {
+              "type": [
+                "string",
+                "integer"
+              ]
+            },
+            "send_email": {
+              "type": "boolean"
             }
           },
           "type": "object"
@@ -5705,6 +5727,29 @@
             }
           },
           "type": "object"
+        },
+        "project_export_create": {
+          "additionalProperties": true,
+          "properties": {
+            "export_type": {
+              "enum": [
+                "dependency_list",
+                "csv",
+                "cyclonedx_1_6_json"
+              ],
+              "type": "string"
+            },
+            "project_id": {
+              "type": [
+                "string",
+                "integer"
+              ]
+            },
+            "send_email": {
+              "type": "boolean"
+            }
+          },
+          "type": "object"
         }
       },
       "additionalProperties": false,
@@ -5715,7 +5760,9 @@
             "export_create",
             "export_download",
             "export_get",
-            "list"
+            "group_export_create",
+            "list",
+            "project_export_create"
           ],
           "type": "string"
         },
@@ -5876,9 +5923,38 @@
   },
   {
     "name": "gitlab_dora_metrics",
-    "description": "Use {\"action\":\"group\",\"params\":{...}}. The only top-level keys are action and params.\nAction params schema: gitlab://tools/gitlab_dora_metrics.\u003caction\u003e. A domain.action ID below is the action after the dot on the gitlab_\u003cdomain\u003e tool, or that tool itself where it takes no action, so dora_metrics.group is {\"action\":\"group\"} on this one.\nAction guidance:\n- group: Retrieves one DORA metric (deployment_frequency, lead_time_for_changes, time_to_restore_service, or change_failure_rate) for a group_id over a date window. interval is the bucket size (daily, monthly, all). For a prompt like `last 30 days`, compute start_date and end_date as YYYY-MM-DD and pass them. There is no `days` or `days_back` parameter.\n- project: Retrieves one DORA metric (deployment_frequency, lead_time_for_changes, time_to_restore_service, or change_failure_rate) for a project_id over a date window. interval is the bucket size (daily, monthly, all). For a prompt like `last 30 days`, compute start_date and end_date as YYYY-MM-DD and pass them. There is no `days` or `days_back` parameter.\nParameter guidance:\n- group.group_id: scope_group. Source: Group ID or URL-encoded path (e.g. \"my-group\" or \"my-group/sub\").\n- project.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. \"group/project\").\n\nGet DORA metrics: deployment frequency, lead time, MTTR, change failure rate.\n\tReturns: JSON with metric data. Errors: 404 not found, 403 forbidden, each with actionable hints.\n\nCommon params: metric* (deployment_frequency/lead_time_for_changes/time_to_restore_service/change_failure_rate), start_date (YYYY-MM-DD), end_date, interval (daily/monthly/all), environment_tiers (array).\n\n- project: project_id*, metric*, start_date, end_date, interval, environment_tiers\n- group: group_id*, metric*, start_date, end_date, interval, environment_tiers\n\nSee also: gitlab_environment, gitlab_pipeline",
+    "description": "Use {\"action\":\"deployment_frequency\",\"params\":{...}}. The only top-level keys are action and params.\nAction params schema: gitlab://tools/gitlab_dora_metrics.\u003caction\u003e. A domain.action ID below is the action after the dot on the gitlab_\u003cdomain\u003e tool, or that tool itself where it takes no action, so dora_metrics.deployment_frequency is {\"action\":\"deployment_frequency\"} on this one.\nAction guidance:\n- deployment_frequency: Counts the successful deployments to one environment of a project_id, by its name, in each bucket of a window from `from` (inclusive) to `to` (exclusive, now by default). interval is the bucket size (all, the default, monthly or daily). GitLab refuses a window longer than three months. For a prompt like `last 30 days`, compute from as a date or timestamp and leave to out. To filter by environment tier rather than name, use dora_metrics.project.\n- group: Retrieves one DORA metric (deployment_frequency, lead_time_for_changes, time_to_restore_service, or change_failure_rate) for a group_id over a date window. interval is the bucket size (daily, monthly, all). For a prompt like `last 30 days`, compute start_date and end_date as YYYY-MM-DD and pass them. There is no `days` or `days_back` parameter.\n- project: Retrieves one DORA metric (deployment_frequency, lead_time_for_changes, time_to_restore_service, or change_failure_rate) for a project_id over a date window. interval is the bucket size (daily, monthly, all). For a prompt like `last 30 days`, compute start_date and end_date as YYYY-MM-DD and pass them. There is no `days` or `days_back` parameter.\nParameter guidance:\n- deployment_frequency.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. \"group/project\").\n- group.group_id: scope_group. Source: Group ID or URL-encoded path (e.g. \"my-group\" or \"my-group/sub\").\n- project.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. \"group/project\").\n\nGet DORA metrics: deployment frequency, lead time, MTTR, change failure rate, and a project's successful deployments to one named environment.\n\tReturns: JSON with metric data. Errors: 404 not found, 403 forbidden, each with actionable hints.\n\nParams of project and group: metric* (deployment_frequency/lead_time_for_changes/time_to_restore_service/change_failure_rate), start_date (YYYY-MM-DD), end_date, interval (daily/monthly/all), environment_tiers (array).\n\n- project: project_id*, metric*, start_date, end_date, interval, environment_tiers\n- group: group_id*, metric*, start_date, end_date, interval, environment_tiers\n- deployment_frequency: project_id*, environment*, from*, to, interval (all/monthly/daily)\n\nSee also: gitlab_environment, gitlab_pipeline",
     "inputSchema": {
       "$defs": {
+        "deployment_frequency": {
+          "additionalProperties": true,
+          "properties": {
+            "environment": {
+              "type": "string"
+            },
+            "from": {
+              "type": "string"
+            },
+            "interval": {
+              "enum": [
+                "all",
+                "monthly",
+                "daily"
+              ],
+              "type": "string"
+            },
+            "project_id": {
+              "type": [
+                "string",
+                "integer"
+              ]
+            },
+            "to": {
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
         "group": {
           "additionalProperties": true,
           "properties": {
@@ -5967,6 +6043,7 @@
         "action": {
           "description": "Action to perform. Pick exactly one of the values in `enum`. Each action expects its own `params` object. See the tool description for the per-action parameter list.",
           "enum": [
+            "deployment_frequency",
             "group",
             "project"
           ],
@@ -7532,7 +7609,7 @@
   },
   {
     "name": "gitlab_feature_flags",
-    "description": "Use {\"action\":\"feature_flag_create\",\"params\":{...}}. The only top-level keys are action and params.\nAction params schema: gitlab://tools/gitlab_feature_flags.\u003caction\u003e. A domain.action ID below is the action after the dot on the gitlab_\u003cdomain\u003e tool, or that tool itself where it takes no action, so feature_flags.feature_flag_create is {\"action\":\"feature_flag_create\"} on this one.\nAction guidance:\n- feature_flag_create: Create a feature flag in a project. Provide a name and optionally description, version, active, and activation strategies (each with a name, parameters, and environment scopes). Requires Developer+ on a Premium/Ultimate project.\n- feature_flag_delete: Permanently delete a feature flag by name. Destructive and irreversible. Confirm project_id and name before calling. Requires Maintainer+ on a Premium/Ultimate project.\n- feature_flag_get: Get one feature flag by its name (case-sensitive). Use after a list result or when the prompt names a concrete flag to inspect its active state, scopes, and strategies.\n- feature_flag_list: List a project's feature flags. Use scope to filter enabled/disabled flags and order_by/sort plus offset pagination to page through large result sets. Requires GitLab Premium/Ultimate.\n- feature_flag_update: Update a feature flag by name. Use to rename it, change description or active state, or replace activation strategies. Requires Developer+ on a Premium/Ultimate project.\n- ff_user_list_create: Create a named feature flag user list of user_xids in a project so feature flag strategies can roll a flag out to that explicit cohort of users.\n- ff_user_list_delete: Delete a feature flag user list by its user_list_iid. Only do this once no feature flag strategy references the cohort, since the user_xids it groups are removed permanently.\n- ff_user_list_get: Get one feature flag user list by its user_list_iid to inspect the cohort name and the exact set of user_xids it targets for percentage or user-id rollout strategies.\n- ff_user_list_list: List a project's feature flag user lists (the named cohorts of user_xids targeted by gradual rollout strategies) with search, ordering, and offset pagination. Use it to discover a list's user_list_iid before getting, updating, or deleting it.\n- ff_user_list_update: Update a feature flag user list's name or its set of user_xids by user_list_iid to change which users a rollout cohort targets without recreating the list.\nParameter guidance:\n- feature_flag_create.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. \"group/project\").\n- feature_flag_delete.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. \"group/project\").\n- feature_flag_get.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. \"group/project\").\n- feature_flag_list.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. \"group/project\").\n- feature_flag_update.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. \"group/project\").\n- ff_user_list_create.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. \"group/project\").\n- ff_user_list_delete.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. \"group/project\").\n- ff_user_list_delete.user_list_iid: feature_flag_user_list_iid. Source: Use the iid/user_list_iid returned by ff_user_list_list or ff_user_list_create. Avoid: Do not use the user list name as user_list_iid., The ID is project-scoped and distinct from the feature flag name., This deletes a feature flag user-list cohort, NOT the feature flag itself. To delete the flag use feature_flags.feature_flag_delete (by name).\n- ff_user_list_get.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. \"group/project\").\n- ff_user_list_get.user_list_iid: feature_flag_user_list_iid. Source: Use the iid/user_list_iid returned by ff_user_list_list or ff_user_list_create. Avoid: Do not use the user list name as user_list_iid., The ID is project-scoped and distinct from the feature flag name.\n- ff_user_list_list.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. \"group/project\").\n- ff_user_list_update.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. \"group/project\").\n- ff_user_list_update.user_list_iid: feature_flag_user_list_iid. Source: Use the iid/user_list_iid returned by ff_user_list_list or ff_user_list_create. Avoid: Do not use the user list name as user_list_iid., The ID is project-scoped and distinct from the feature flag name.\n\nManage project feature flags and feature-flag user lists for gradual rollouts. Delete is destructive. Setting active=false disables the flag but preserves history.\nWhen to use: define rollout strategies (percentage, user-targeted, environment-scoped) for a project's feature flags, and manage the user lists referenced by `gitlabUserList` strategies.\nNOT for: GitLab instance-level feature flags (admin only, use gitlab_admin), environment definitions or protection (use gitlab_environment), code branching (use gitlab_branch), CI/CD variables (use gitlab_ci_variable).\n\nReturns:\n- *_list: array with pagination (page, per_page, total, next_page).\n- *_get / *_create / *_update: the resource object (flag includes strategies and scopes. User list includes user_xids).\n- *_delete: {success: bool, message: string}.\nErrors: 404 not found, 403 forbidden (hint: requires Developer+ role), 400 invalid params (hint: strategies/scopes JSON shape).\n\nParam conventions: * = required. All actions need project_id*. version = `new_version_flag` (legacy `legacy_flag` deprecated).\n\nstrategies shape: [{name, parameters, scopes: [{environment_scope}]}] where name is one of default, gradualRolloutUserId, userWithId, flexibleRollout, gitlabUserList. parameters per strategy: gradualRolloutUserId={groupId, percentage}. UserWithId={userIds}. FlexibleRollout={groupId, rollout, stickiness}. GitlabUserList={userListId}.\n\nFeature flags (feature_flag_*):\n- feature_flag_list: project_id*, scope (enabled/disabled), page, per_page\n- feature_flag_get / feature_flag_delete: project_id*, name*\n- feature_flag_create: project_id*, name*, version*, description, active (bool), strategies\n- feature_flag_update: project_id*, name*, description, active (bool), strategies\n\nUser lists (ff_user_list_*), named sets of user IDs referenced by gitlabUserList strategies:\n- ff_user_list_list: project_id*, page, per_page\n- ff_user_list_get / ff_user_list_delete: project_id*, user_list_iid*\n- ff_user_list_create: project_id*, name*, user_xids* (comma-separated user IDs)\n- ff_user_list_update: project_id*, user_list_iid*, name, user_xids\n\nSee also: gitlab_environment (environment scopes referenced by strategies), gitlab_admin (instance-level feature flags), gitlab_project (project membership and settings).",
+    "description": "Use {\"action\":\"feature_flag_create\",\"params\":{...}}. The only top-level keys are action and params.\nAction params schema: gitlab://tools/gitlab_feature_flags.\u003caction\u003e. A domain.action ID below is the action after the dot on the gitlab_\u003cdomain\u003e tool, or that tool itself where it takes no action, so feature_flags.feature_flag_create is {\"action\":\"feature_flag_create\"} on this one.\nAction guidance:\n- feature_flag_create: Create a feature flag in a project. Provide a name and optionally description, version, active, and activation strategies (each with a name, parameters, and environment scopes). Requires Developer+ on a Premium/Ultimate project.\n- feature_flag_delete: Permanently delete a feature flag by name. Destructive and irreversible. Confirm project_id and name before calling. Requires Maintainer+ on a Premium/Ultimate project.\n- feature_flag_get: Get one feature flag by its name (case-sensitive). Use after a list result or when the prompt names a concrete flag to inspect its active state, scopes, and strategies.\n- feature_flag_list: List a project's feature flags. Use scope to filter enabled/disabled flags and order_by/sort plus offset pagination to page through large result sets. Requires GitLab Premium/Ultimate.\n- feature_flag_settings_get: Read a project's feature flag settings: the minimum role (no_one_allowed, developer, maintainer or owner) a member needs to create, update, toggle and delete its feature flags. GitLab enforces it only while its feature_flag_management_permissions flag is enabled, which it is not by default, though the setting reads the same either way. Served by GitLab 19.4 and later.\n- feature_flag_settings_update: Set the minimum role (no_one_allowed, developer, maintainer or owner) a project's members need to create, update, toggle and delete its feature flags. Requires the Maintainer role, and the Owner role to change it away from owner or no_one_allowed. GitLab saves it whatever the state of its feature_flag_management_permissions flag but enforces it only while that flag is enabled, which it is not by default, so a stricter role takes no effect until it is. Served by GitLab 19.4 and later.\n- feature_flag_update: Update a feature flag by name. Use to rename it, change description or active state, or replace activation strategies. Requires Developer+ on a Premium/Ultimate project.\n- ff_user_list_create: Create a named feature flag user list of user_xids in a project so feature flag strategies can roll a flag out to that explicit cohort of users.\n- ff_user_list_delete: Delete a feature flag user list by its user_list_iid. Only do this once no feature flag strategy references the cohort, since the user_xids it groups are removed permanently.\n- ff_user_list_get: Get one feature flag user list by its user_list_iid to inspect the cohort name and the exact set of user_xids it targets for percentage or user-id rollout strategies.\n- ff_user_list_list: List a project's feature flag user lists (the named cohorts of user_xids targeted by gradual rollout strategies) with search, ordering, and offset pagination. Use it to discover a list's user_list_iid before getting, updating, or deleting it.\n- ff_user_list_update: Update a feature flag user list's name or its set of user_xids by user_list_iid to change which users a rollout cohort targets without recreating the list.\nParameter guidance:\n- feature_flag_create.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. \"group/project\").\n- feature_flag_delete.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. \"group/project\").\n- feature_flag_get.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. \"group/project\").\n- feature_flag_list.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. \"group/project\").\n- feature_flag_settings_get.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. \"group/project\").\n- feature_flag_settings_update.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. \"group/project\").\n- feature_flag_update.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. \"group/project\").\n- ff_user_list_create.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. \"group/project\").\n- ff_user_list_delete.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. \"group/project\").\n- ff_user_list_delete.user_list_iid: feature_flag_user_list_iid. Source: Use the iid/user_list_iid returned by ff_user_list_list or ff_user_list_create. Avoid: Do not use the user list name as user_list_iid., The ID is project-scoped and distinct from the feature flag name., This deletes a feature flag user-list cohort, NOT the feature flag itself. To delete the flag use feature_flags.feature_flag_delete (by name).\n- ff_user_list_get.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. \"group/project\").\n- ff_user_list_get.user_list_iid: feature_flag_user_list_iid. Source: Use the iid/user_list_iid returned by ff_user_list_list or ff_user_list_create. Avoid: Do not use the user list name as user_list_iid., The ID is project-scoped and distinct from the feature flag name.\n- ff_user_list_list.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. \"group/project\").\n- ff_user_list_update.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. \"group/project\").\n- ff_user_list_update.user_list_iid: feature_flag_user_list_iid. Source: Use the iid/user_list_iid returned by ff_user_list_list or ff_user_list_create. Avoid: Do not use the user list name as user_list_iid., The ID is project-scoped and distinct from the feature flag name.\n\nManage project feature flags and feature-flag user lists for gradual rollouts. Delete is destructive. Setting active=false disables the flag but preserves history.\nWhen to use: define rollout strategies (percentage, user-targeted, environment-scoped) for a project's feature flags, and manage the user lists referenced by `gitlabUserList` strategies.\nNOT for: GitLab instance-level feature flags (admin only, use gitlab_admin), environment definitions or protection (use gitlab_environment), code branching (use gitlab_branch), CI/CD variables (use gitlab_ci_variable).\n\nReturns:\n- *_list: array with pagination (page, per_page, total, next_page).\n- *_get / *_create / *_update: the resource object (flag includes strategies and scopes. User list includes user_xids).\n- *_delete: {success: bool, message: string}.\nErrors: 404 not found, 403 forbidden (hint: requires Developer+ role), 400 invalid params (hint: strategies/scopes JSON shape).\n\nParam conventions: * = required. All actions need project_id*. version = `new_version_flag` (legacy `legacy_flag` deprecated).\n\nstrategies shape: [{name, parameters, scopes: [{environment_scope}]}] where name is one of default, gradualRolloutUserId, userWithId, flexibleRollout, gitlabUserList. parameters per strategy: gradualRolloutUserId={groupId, percentage}. UserWithId={userIds}. FlexibleRollout={groupId, rollout, stickiness}. GitlabUserList={userListId}.\n\nFeature flags (feature_flag_*):\n- feature_flag_list: project_id*, scope (enabled/disabled), page, per_page\n- feature_flag_get / feature_flag_delete: project_id*, name*\n- feature_flag_create: project_id*, name*, version*, description, active (bool), strategies\n- feature_flag_update: project_id*, name*, description, active (bool), strategies\n\nSettings (feature_flag_settings_*), the minimum role a member needs to manage the project's feature flags, enforced only while GitLab's feature_flag_management_permissions flag is enabled:\n- feature_flag_settings_get: project_id*\n- feature_flag_settings_update: project_id*, minimum_role* (no_one_allowed/developer/maintainer/owner)\n\nUser lists (ff_user_list_*), named sets of user IDs referenced by gitlabUserList strategies:\n- ff_user_list_list: project_id*, page, per_page\n- ff_user_list_get / ff_user_list_delete: project_id*, user_list_iid*\n- ff_user_list_create: project_id*, name*, user_xids* (comma-separated user IDs)\n- ff_user_list_update: project_id*, user_list_iid*, name, user_xids\n\nSee also: gitlab_environment (environment scopes referenced by strategies), gitlab_admin (instance-level feature flags), gitlab_project (project membership and settings).",
     "inputSchema": {
       "$defs": {
         "feature_flag_create": {
@@ -7632,6 +7709,39 @@
                 "desc"
               ],
               "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "feature_flag_settings_get": {
+          "additionalProperties": true,
+          "properties": {
+            "project_id": {
+              "type": [
+                "string",
+                "integer"
+              ]
+            }
+          },
+          "type": "object"
+        },
+        "feature_flag_settings_update": {
+          "additionalProperties": true,
+          "properties": {
+            "minimum_role": {
+              "enum": [
+                "no_one_allowed",
+                "developer",
+                "maintainer",
+                "owner"
+              ],
+              "type": "string"
+            },
+            "project_id": {
+              "type": [
+                "string",
+                "integer"
+              ]
             }
           },
           "type": "object"
@@ -7788,6 +7898,8 @@
             "feature_flag_delete",
             "feature_flag_get",
             "feature_flag_list",
+            "feature_flag_settings_get",
+            "feature_flag_settings_update",
             "feature_flag_update",
             "ff_user_list_create",
             "ff_user_list_delete",

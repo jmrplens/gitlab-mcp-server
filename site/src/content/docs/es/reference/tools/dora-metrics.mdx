@@ -19,28 +19,48 @@ GitLab calcula las cuatro métricas DORA a partir de los despliegues de un proye
 
 ## Cómo llamarlo
 
-- **Dinámica**, la superficie predeterminada: llama a `gitlab_execute_action` con `action` igual al ID de la acción, como `dora_metrics.group`, y sus parámetros en `params`. `gitlab_find_action` encuentra un ID a partir de una descripción de la tarea.
-- **Meta** (`GITLAB_MCP_TOOL_SURFACE=meta`): llama a `gitlab_dora_metrics` con `action` igual al nombre de la acción, como `group`, y sus parámetros en `params`.
-- **Individual** (`GITLAB_MCP_TOOL_SURFACE=individual`): llama a la herramienta propia de la acción, como `gitlab_get_group_dora_metrics`, pasándole directamente sus parámetros.
+- **Dinámica**, la superficie predeterminada: llama a `gitlab_execute_action` con `action` igual al ID de la acción, como `dora_metrics.deployment_frequency`, y sus parámetros en `params`. `gitlab_find_action` encuentra un ID a partir de una descripción de la tarea.
+- **Meta** (`GITLAB_MCP_TOOL_SURFACE=meta`): llama a `gitlab_dora_metrics` con `action` igual al nombre de la acción, como `deployment_frequency`, y sus parámetros en `params`.
+- **Individual** (`GITLAB_MCP_TOOL_SURFACE=individual`): llama a la herramienta propia de la acción, como `gitlab_dora_metrics_deployment_frequency`, pasándole directamente sus parámetros.
 
 ## Disponibilidad
 
-Cuántas de estas acciones sirve una instancia en cada nivel, de un total de 2:
+Cuántas de estas acciones sirve una instancia en cada nivel, de un total de 3:
 
 - **Free**: 0
 - **Premium**: 0
-- **Ultimate**: 2
+- **Ultimate**: 3
 
-Acciones de solo lectura: 2 de 2, las que conserva un despliegue en modo de solo lectura. A un token con `read_api` y sin `api` se le sirven 2 de las 2.
+Acciones de solo lectura: 3 de 3, las que conserva un despliegue en modo de solo lectura. A un token con `read_api` y sin `api` se le sirven 3 de las 3.
 
 ## Acciones
 
 La descripción de cada acción, y la de cada uno de sus parámetros, es el texto que sirve el servidor para ella en la superficie predeterminada, citado tal cual; por eso está en inglés. Las líneas de token dicen lo que exige GitLab 19.6.1 a un token para las peticiones que envía cada acción; en una instancia con Admin Mode activado, una acción que solo puede ejecutar un administrador necesita además `admin_mode`.
 
-| Acción                                         | Individual                        |
-| ---------------------------------------------- | --------------------------------- |
-| [`dora_metrics.group`](#dora_metricsgroup)     | `gitlab_get_group_dora_metrics`   |
-| [`dora_metrics.project`](#dora_metricsproject) | `gitlab_get_project_dora_metrics` |
+| Acción                                                                   | Individual                                 |
+| ------------------------------------------------------------------------ | ------------------------------------------ |
+| [`dora_metrics.deployment_frequency`](#dora_metricsdeployment_frequency) | `gitlab_dora_metrics_deployment_frequency` |
+| [`dora_metrics.group`](#dora_metricsgroup)                               | `gitlab_get_group_dora_metrics`            |
+| [`dora_metrics.project`](#dora_metricsproject)                           | `gitlab_get_project_dora_metrics`          |
+
+### `dora_metrics.deployment_frequency`
+
+> Count a project's successful deployments to one named environment over a window of up to three months. Returns: one bucket per interval (all, monthly or daily) with its from and to dates and the number of deployments that finished in it. See also: [`dora_metrics.project`](#dora_metricsproject).
+
+- **Meta-herramienta**: `gitlab_dora_metrics`, acción `deployment_frequency`
+- **Herramienta individual**: `gitlab_dora_metrics_deployment_frequency`
+- **Nivel**: Ultimate
+- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token de grano fino**: Dora Metric: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#dora_metrics))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro     | Tipo                                 | Requerido | Descripción                                                                                                                             |
+| ------------- | ------------------------------------ | --------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `environment` | `string`                             | sí        | Name of the environment whose successful deployments are counted (e.g. production)                                                      |
+| `from`        | `string`                             | sí        | Start of the window, inclusive: an ISO 8601 timestamp such as 2026-01-01T00:00:00Z or a date such as 2026-01-01 (read as midnight UTC)  |
+| `project_id`  | `string/integer`                     | sí        | Project ID or URL-encoded path                                                                                                          |
+| `interval`    | `string` (`all`, `monthly`, `daily`) | no        | Bucket size: all (one bucket for the whole window, the default), monthly or daily                                                       |
+| `to`          | `string`                             | no        | End of the window, exclusive, in the same forms as from. GitLab defaults to now and refuses a window longer than three months (91 days) |
 
 ### `dora_metrics.group`
 

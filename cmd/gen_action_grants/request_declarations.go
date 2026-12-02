@@ -164,6 +164,16 @@ var requestDeclarations = []derive.Declaration{
 		Replaces: "raw-path invites.postInvitation", Requests: []derive.Request{rest("POST", "/groups/:/invitations")},
 	},
 	{
+		Action: "dependency.project_export_create", Category: categoryPathFunction,
+		Reason:   "createNamespaceExport formats the path through the path field of namespaceExportArgs, which CreateProjectExport fills with the project dependency list exports route",
+		Replaces: "raw-path dependencies.postNamespaceExport", Requests: []derive.Request{rest("POST", "/projects/:/dependency_list_exports")},
+	},
+	{
+		Action: "dependency.group_export_create", Category: categoryPathFunction,
+		Reason:   "createNamespaceExport formats the path through the path field of namespaceExportArgs, which CreateGroupExport fills with the group dependency list exports route",
+		Replaces: "raw-path dependencies.postNamespaceExport", Requests: []derive.Request{rest("POST", "/groups/:/dependency_list_exports")},
+	},
+	{
 		Action: "release.get_latest", Category: categoryFollowsRedirect,
 		Reason:  "GitLab answers the latest-release permalink with a redirect to the release's own route (lib/api/releases.rb, redirect expose_path(redirect_url)), which the HTTP client follows with the token, and GitLab judges the token again there; a trace of the action on 19.4.1 reaches both routes",
 		Follows: "GET /projects/:/releases/permalink/latest", Requests: []derive.Request{rest("GET", "/projects/:/releases/:")},
