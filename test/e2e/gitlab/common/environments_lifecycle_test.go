@@ -95,6 +95,68 @@ func TestEnvironment_Lifecycle_GetListUpdateStopDelete(t *testing.T) {
 	})
 }
 
+// reviewAppIDs returns the identifiers of the review apps a deletion names.
+func reviewAppIDs(entries []environments.ReviewAppOutput) []int64 {
+	ids := make([]int64, 0, len(entries))
+	for _, entry := range entries {
+		ids = append(ids, entry.ID)
+	}
+	return ids
+}
+
+// TestEnvironment_ReviewApps_DryRunThenSchedule creates a review app per
+// surface on a shared project, an environment of the review/ folder, stops
+// it, and asks for the project's stopped review apps created before an hour
+// from now to be deleted: a dry run names it and schedules nothing, the
+// scheduling with dry_run false names it again, and a second dry run is
+// refused because a review app already scheduled is no longer a candidate,
+// which is what shows the scheduling took. The review app is deleted at the
+// end, so the next surface finds only its own.
+func TestEnvironment_ReviewApps_DryRunThenSchedule(t *testing.T) {
+	e := harness.New(t)
+
+	harness.SurfacesWith(e, func(e *harness.Env) fixture.Project {
+		return fixture.NewProject(e, fixture.WithNamePrefix("reviewapps"))
+	}, func(e *harness.Env, surface harness.Surface, project fixture.Project) {
+		s := e.On(surface)
+		params := map[string]any{"project_id": project.IDParam()}
+		name := "review/" + e.Name("app")
+
+		created := harness.Do[environments.Output](s, actionEnvironmentCreate, withParams(params, map[string]any{"name": name}))
+		if created.ID == 0 || created.Name != name {
+			e.T.Fatalf("environment create answered %+v, want %q with an ID", created, name)
+		}
+		byID := withParams(params, map[string]any{"environment_id": created.ID})
+		stopped := harness.Do[environments.Output](s, actionEnvironmentStop, byID)
+		if stopped.State != "stopped" {
+			e.T.Fatalf("environment stop answered %+v, want review app %d stopped", stopped, created.ID)
+		}
+
+		// GitLab compares before with the review app's creation time, so an
+		// hour ahead takes the one created a moment ago whatever the clocks.
+		before := time.Now().UTC().Add(time.Hour).Format(time.RFC3339)
+		reviewApps := withParams(params, map[string]any{"before": before})
+
+		dry := harness.Do[environments.DeleteReviewAppsOutput](s, actionEnvironmentDeleteReviewApps, reviewApps)
+		if !dry.DryRun || !containsID(reviewAppIDs(dry.ScheduledEntries), created.ID) {
+			e.T.Errorf("review app dry run answered %+v, want a dry run naming %d", dry, created.ID)
+		}
+
+		scheduled := harness.Do[environments.DeleteReviewAppsOutput](s, actionEnvironmentDeleteReviewApps,
+			withParams(reviewApps, map[string]any{"dry_run": false, "limit": 10}))
+		if scheduled.DryRun || !containsID(reviewAppIDs(scheduled.ScheduledEntries), created.ID) {
+			e.T.Errorf("review app scheduling answered %+v, want a scheduling naming %d", scheduled, created.ID)
+		}
+
+		// The hint naming the review/ folder is the one GitLab's 400 for
+		// nothing to schedule carries.
+		refused := harness.ExpectToolError(s, actionEnvironmentDeleteReviewApps, reviewApps, "review/ folder")
+		e.T.Logf("the dry run after the scheduling is refused: %s", firstLine(refused))
+
+		harness.DoVoid(s, actionEnvironmentDelete, byID)
+	})
+}
+
 // The cron expression a freeze period is updated to; the window it is
 // created with, and the reader of a listing's identifiers, are declared once
 // in freezeperiods_test.go, which covers the same family.

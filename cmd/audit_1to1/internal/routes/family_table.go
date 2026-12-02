@@ -48,8 +48,6 @@ const (
 	issueJobRoutes = 1620
 	// issueRunnerRoutes tracks the runner routes no action reaches.
 	issueRunnerRoutes = 1621
-	// issueEnvironmentRoutes tracks the environment routes no action reaches.
-	issueEnvironmentRoutes = 1625
 	// issueSearchRoutes tracks the search routes no action reaches.
 	issueSearchRoutes = 1627
 	// issueGeoRoutes tracks the Geo routes no action reaches.
@@ -779,9 +777,6 @@ var routeFamilies = []routeFamily{
 		"requests a job for a runner with its authentication token, which runner actions already send, so runner_token_auth excludes none of its routes"),
 	tracked(issueRunnerRoutes, 1, on(http.MethodGet), "/runners/*/projects",
 		"lists the projects a project runner is assigned to"),
-	// The environment domain (issueEnvironmentRoutes).
-	tracked(issueEnvironmentRoutes, 1, on(http.MethodDelete), "/projects/*/environments/review_apps",
-		"schedules a project's stopped review apps for deletion"),
 	// The search domain (issueSearchRoutes).
 	tracked(issueSearchRoutes, 1, on(http.MethodPost), "/glql",
 		"runs a query in GLQL, the GitLab Query Language, for which a fine-grained token needs read_glql"),

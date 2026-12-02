@@ -22,7 +22,8 @@ const (
 	actionNameDelete = "delete"
 	actionNameStop   = "stop"
 
-	actionNameStopStale = "stop_stale"
+	actionNameStopStale        = "stop_stale"
+	actionNameDeleteReviewApps = "delete_review_apps"
 )
 
 // catalogDomain is the domain the environment specs are published under, the
@@ -58,7 +59,8 @@ const (
 	actionEnvironmentDelete = "environment.delete"
 	actionEnvironmentStop   = "environment.stop"
 
-	actionEnvironmentStopStale = "environment.stop_stale"
+	actionEnvironmentStopStale        = "environment.stop_stale"
+	actionEnvironmentDeleteReviewApps = "environment.delete_review_apps"
 
 	actionDeploymentList   = "environment.deployment_list"
 	actionDeploymentCreate = "environment.deployment_create"
@@ -80,6 +82,7 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		environmentDeleteSpec(actionNameDelete, toolutil.DestructiveVoidAction(client, Delete), "gitlab_environment_delete"),
 		environmentStopSpec(client),
 		environmentStopStaleSpec(client),
+		environmentDeleteReviewAppsSpec(client),
 	}
 }
 
@@ -117,6 +120,14 @@ func environmentStopSpec(client *gitlabclient.Client) toolutil.ActionSpec {
 func environmentStopStaleSpec(client *gitlabclient.Client) toolutil.ActionSpec {
 	options := environmentOptionsForAction(actionNameStopStale, "gitlab_environment_stop_stale")
 	return toolutil.NewDeleteActionSpec(actionNameStopStale, toolutil.DestructiveAction(client, StopStale), options)
+}
+
+// environmentDeleteReviewAppsSpec schedules a project's stopped review apps
+// for deletion. GitLab runs it as a dry run unless dry_run is false, but the
+// call can delete, so it is confirmed like any other delete.
+func environmentDeleteReviewAppsSpec(client *gitlabclient.Client) toolutil.ActionSpec {
+	options := environmentOptionsForAction(actionNameDeleteReviewApps, "gitlab_environment_delete_review_apps")
+	return toolutil.NewDeleteActionSpec(actionNameDeleteReviewApps, toolutil.DestructiveAction(client, DeleteReviewApps), options)
 }
 
 func environmentOptionsForAction(actionName, individualTool string) toolutil.ActionSpecOptions {
@@ -183,6 +194,21 @@ func environmentOptionsForAction(actionName, individualTool string) toolutil.Act
 				SemanticRole:   "stale_environment_cutoff",
 				ValueSource:    "An ISO 8601 time between 10 years ago and 1 week ago. The environments not modified or deployed to since then are stopped.",
 				ExampleBinding: `params.before:"2026-01-01T00:00:00Z"`,
+			},
+		}
+	case actionNameDeleteReviewApps:
+		options.Usage = "Schedule a project's stopped review apps, the environments of the review/ folder, for deletion a week later. GitLab takes those created before a time, 30 days ago by default, up to a limit of 100 by default, and only reports them unless dry_run is false. GitLab refuses the whole request when none matches or one of them is protected from the token."
+		options.Aliases = []string{"delete review apps", "clean up review apps", "schedule review apps for deletion"}
+		options.RelatedActions = []string{actionEnvironmentList, actionEnvironmentStop, actionEnvironmentDelete}
+		options.IndividualTool.Description = "Schedule a project's stopped review apps for deletion a week later, or with dry_run unset or true only report the ones it would schedule. Returns: the review apps scheduled and the ones the token may not delete. See also: gitlab_environment_list, gitlab_environment_stop, gitlab_environment_delete."
+		options.InputSchemaOverrides = []toolutil.InputSchemaOverride{
+			toolutil.SchemaPropertyOverride("limit", map[string]any{"minimum": reviewAppsLimitMin, "maximum": reviewAppsLimitMax}),
+		}
+		options.ParameterGuidance = map[string]toolutil.ParameterGuidance{
+			"dry_run": {
+				SemanticRole:   "review_app_deletion_dry_run",
+				ValueSource:    "Leave it unset to see which review apps GitLab would schedule, then pass false to schedule them.",
+				ExampleBinding: "params.dry_run:false",
 			},
 		}
 	}

@@ -156,7 +156,8 @@ func TestCanonicalIDs_AreTheSpecNamesUnderTheCatalogDomain(t *testing.T) {
 		actionNameDelete: actionEnvironmentDelete,
 		actionNameStop:   actionEnvironmentStop,
 
-		actionNameStopStale: actionEnvironmentStopStale,
+		actionNameStopStale:        actionEnvironmentStopStale,
+		actionNameDeleteReviewApps: actionEnvironmentDeleteReviewApps,
 	}
 
 	registered := map[string]bool{}

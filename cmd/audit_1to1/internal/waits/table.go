@@ -329,6 +329,12 @@ var upstreamWaits = []Entry{
 		Reason: "client-go has no method for GET and PUT /projects/:id/feature_flags_settings, which GitLab 19.4 added, so feature_flags.feature_flag_settings_get and feature_flags.feature_flag_settings_update send their request through NewRequest",
 	},
 	{
+		Category:   CategoryUpstream,
+		Sites:      []string{"environments.DeleteReviewApps"},
+		Predicates: []Predicate{NoMethodFor{Route: "DELETE /projects/:/environments/review_apps"}},
+		Reason:     "client-go has no method for DELETE /projects/:id/environments/review_apps, which schedules a project's stopped review apps for deletion, so environment.delete_review_apps sends it through NewRequest",
+	},
+	{
 		Category: CategoryUpstream,
 		Sites:    []string{"snippetdiscussions.ListNotes", "snippetdiscussions.GetNote"},
 		Predicates: []Predicate{

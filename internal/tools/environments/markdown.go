@@ -160,7 +160,57 @@ func FormatStopStaleMarkdown(out StopStaleOutput) string {
 	return b.String()
 }
 
+// FormatDeleteReviewAppsMarkdown renders GitLab's answer to a review app
+// deletion: whether it was a dry run, the review apps scheduled (or that would
+// be) and the ones the caller may not delete, each as a table.
+func FormatDeleteReviewAppsMarkdown(out DeleteReviewAppsOutput) string {
+	var b strings.Builder
+	heading := "Review Apps: Scheduled for Deletion"
+	if out.DryRun {
+		heading = "Review Apps: Dry Run"
+	}
+	c := toolutil.NewCard(&b, heading)
+	c.Bool("Dry run", out.DryRun)
+	c.Count("Scheduled", int64(len(out.ScheduledEntries)))
+	c.Count("Unprocessable", int64(len(out.UnprocessableEntries)))
+	writeReviewAppTable(c, "Scheduled", out.ScheduledEntries)
+	writeReviewAppTable(c, "Unprocessable", out.UnprocessableEntries)
+	if out.DryRun {
+		c.Note("Nothing was scheduled. Run again with dry_run=false to schedule these review apps; GitLab deletes them a week later.")
+		c.End(
+			toolutil.HintAction(actionEnvironmentDeleteReviewApps, "schedule these review apps for deletion with dry_run=false"),
+			toolutil.HintAction(actionEnvironmentList, "list the project's stopped environments with states=stopped"),
+		)
+		return b.String()
+	}
+	c.Note("GitLab deletes the scheduled review apps a week after this request.")
+	c.End(
+		toolutil.HintAction(actionEnvironmentList, "list the project's environments to see what remains"),
+		toolutil.HintAction(actionEnvironmentDelete, "delete one stopped environment right away"),
+	)
+	return b.String()
+}
+
+// writeReviewAppTable writes one list of review apps as a table under its
+// title, and nothing for an empty list.
+func writeReviewAppTable(c *toolutil.Card, title string, entries []ReviewAppOutput) {
+	if len(entries) == 0 {
+		return
+	}
+	t := c.Table(title, "ID", "Name", "Slug", "Created", "External URL")
+	for _, e := range entries {
+		t.Row(
+			strconv.FormatInt(e.ID, 10),
+			toolutil.EscapeMdTableCell(e.Name),
+			toolutil.EscapeMdTableCell(e.Slug),
+			toolutil.FormatTime(e.CreatedAt),
+			toolutil.MdTitleLink(e.ExternalURL, e.ExternalURL),
+		)
+	}
+}
+
 func init() {
+	toolutil.RegisterMarkdown(FormatDeleteReviewAppsMarkdown)
 	toolutil.RegisterMarkdownResult(formatEnvironmentNotFound)
 	toolutil.RegisterMarkdown(FormatOutputMarkdown)
 	toolutil.RegisterMarkdown(FormatListMarkdown)
