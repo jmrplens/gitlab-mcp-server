@@ -86,7 +86,7 @@ const (
 	actionStatusCheckRetryProject        harness.ActionID = "external_status_check.retry_project"
 )
 
-// Custom member roles at both levels.
+// Custom member roles at both levels, and the instance's admin roles.
 const (
 	actionMemberRoleListInstance   harness.ActionID = "member_role.list_instance"
 	actionMemberRoleCreateInstance harness.ActionID = "member_role.create_instance"
@@ -94,6 +94,9 @@ const (
 	actionMemberRoleListGroup      harness.ActionID = "member_role.list_group"
 	actionMemberRoleCreateGroup    harness.ActionID = "member_role.create_group"
 	actionMemberRoleDeleteGroup    harness.ActionID = "member_role.delete_group"
+	actionMemberRoleListAdmin      harness.ActionID = "member_role.list_admin"
+	actionMemberRoleCreateAdmin    harness.ActionID = "member_role.create_admin"
+	actionMemberRoleDeleteAdmin    harness.ActionID = "member_role.delete_admin"
 )
 
 // Attestations.

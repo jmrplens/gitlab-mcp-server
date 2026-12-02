@@ -184,6 +184,16 @@ var declaredUndocumentedEndpoints = []endpointDeclaration{
 			"read_geo_node. geo.proxy_graphql sends it because it is the one way to read what only a secondary holds.",
 	},
 	{
+		Shape:    "/admin_member_roles/...",
+		Methods:  []string{"GET", "POST", "DELETE"},
+		Category: categoryDocumentedElsewhere,
+		Reason: "no page under doc/api spells the admin role routes: doc/api/member_roles.md documents only " +
+			"/member_roles and /groups/:id/member_roles. GitLab mounts them (ee/lib/api/admin_member_roles.rb), the live " +
+			"record holds GET and POST /admin_member_roles and DELETE /admin_member_roles/:member_role_id, and " +
+			"doc/auth/tokens/fine_grained_access_tokens_rest.md lists the three under the admin member role permissions. " +
+			"member_role.list_admin, member_role.create_admin and member_role.delete_admin send them.",
+	},
+	{
 		Shape:    "/usage_data/track_events",
 		Category: categoryDocumentedInProse,
 		Reason: "usage_data.md documents it in a sentence and a curl example and never as an endpoint line, " +

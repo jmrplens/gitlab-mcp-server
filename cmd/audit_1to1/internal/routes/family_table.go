@@ -48,8 +48,6 @@ const (
 	issueJobRoutes = 1620
 	// issueRunnerRoutes tracks the runner routes no action reaches.
 	issueRunnerRoutes = 1621
-	// issueMemberRoleRoutes tracks the member role routes no action reaches.
-	issueMemberRoleRoutes = 1629
 	// issueCICatalogRoutes tracks the CI/CD catalog routes no action reaches.
 	issueCICatalogRoutes = 1631
 	// issueEnterpriseUserRoutes tracks the enterprise user routes no action reaches.
@@ -773,9 +771,6 @@ var routeFamilies = []routeFamily{
 		"requests a job for a runner with its authentication token, which runner actions already send, so runner_token_auth excludes none of its routes"),
 	tracked(issueRunnerRoutes, 1, on(http.MethodGet), "/runners/*/projects",
 		"lists the projects a project runner is assigned to"),
-	// The member role domain (issueMemberRoleRoutes).
-	tracked(issueMemberRoleRoutes, 3, on(), "/admin_member_roles/**",
-		"an administrator lists, creates and deletes the instance's admin roles; member_role.* manage the member roles"),
 	// The CI/CD catalog domain (issueCICatalogRoutes).
 	tracked(issueCICatalogRoutes, 1, on(http.MethodPost), "/projects/*/catalog/publish",
 		"publishes a component project's release as a version of the CI/CD catalog, which ci_catalog.list and ci_catalog.get read"),
