@@ -79,7 +79,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 
 ### `dependency.export_get`
 
-> Get a dependency list export's status (created, running, finished or failed), has_finished, its type and its expiry. Poll it until has_finished is true before fetching the content, and stop and report the failure if the status is failed. GitLab reports the status from 17.10 and has_finished on every release.
+> Get a dependency list export's status (created, running, finished or failed), has_finished, its type and its expiry. Poll it until has_finished is true before fetching the content, and stop and report the failure if the status is failed. GitLab reports the status from 17.10 and has_finished on every release. Before 17.10 it answers a failed export like a running one, so bound the poll there and report the outcome as unknown once the bound passes.
 
 - **Meta-herramienta**: `gitlab_dependency`, acción `export_get`
 - **Herramienta individual**: `gitlab_get_dependency_list_export`
@@ -140,8 +140,8 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Token de grano fino**: Dependency List Export: Create en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#dependency))
 - **Comportamiento**: escribe, no idempotente
 
-| Parámetro     | Tipo                                                      | Requerido | Descripción                                                                                                                                                                                                                   |
-| ------------- | --------------------------------------------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `project_id`  | `string/integer`                                          | sí        | Project ID or URL-encoded path                                                                                                                                                                                                |
-| `export_type` | `string` (`dependency_list`, `csv`, `cyclonedx_1_6_json`) | no        | File format of the export: dependency_list (GitLab's default, a JSON object), csv or cyclonedx_1_6_json. GitLab honors it from 17.10 (cyclonedx_1_6_json from 17.11), and an older release ignores it and exports its default |
-| `send_email`  | `boolean`                                                 | no        | Email the requesting user when the export completes (GitLab's default: false). GitLab honors it from 17.9, and an older release ignores it                                                                                    |
+| Parámetro     | Tipo                                                      | Requerido | Descripción                                                                                                                                                                                                                                       |
+| ------------- | --------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `project_id`  | `string/integer`                                          | sí        | Project ID or URL-encoded path                                                                                                                                                                                                                    |
+| `export_type` | `string` (`dependency_list`, `csv`, `cyclonedx_1_6_json`) | no        | File format of the export: dependency_list (GitLab's default, a JSON object), csv or cyclonedx_1_6_json. GitLab honors it from 17.10, which refuses cyclonedx_1_6_json until 17.11, and a release before 17.10 ignores it and exports its default |
+| `send_email`  | `boolean`                                                 | no        | Email the requesting user when the export completes (GitLab's default: false). GitLab honors it from 17.9, and an older release ignores it                                                                                                        |

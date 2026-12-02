@@ -25159,7 +25159,7 @@
       "additionalProperties": false,
       "properties": {
         "export_type": {
-          "description": "File format of the export: dependency_list (GitLab's default, a JSON object), csv or cyclonedx_1_6_json. GitLab honors it from 17.10 (cyclonedx_1_6_json from 17.11), and an older release ignores it and exports its default",
+          "description": "File format of the export: dependency_list (GitLab's default, a JSON object), csv or cyclonedx_1_6_json. GitLab honors it from 17.10, which refuses cyclonedx_1_6_json until 17.11, and a release before 17.10 ignores it and exports its default",
           "enum": [
             "dependency_list",
             "csv",

@@ -2355,7 +2355,7 @@ Export a project's dependency list as a JSON object, CSV or CycloneDX 1.6 SBOM (
 
 **Parameters:**
 
-- `export_type` (string): File format of the export: dependency_list (GitLab's default, a JSON object), csv or cyclonedx_1_6_json. GitLab honors it from 17.10 (cyclonedx_1_6_json from 17.11), and an older release ignores it and exports its default
+- `export_type` (string): File format of the export: dependency_list (GitLab's default, a JSON object), csv or cyclonedx_1_6_json. GitLab honors it from 17.10, which refuses cyclonedx_1_6_json until 17.11, and a release before 17.10 ignores it and exports its default
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `send_email` (boolean): Email the requesting user when the export completes (GitLab's default: false). GitLab honors it from 17.9, and an older release ignores it
 

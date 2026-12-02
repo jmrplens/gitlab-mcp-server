@@ -35,7 +35,7 @@ type CreateExportInput struct {
 // rather than from one pipeline.
 type CreateProjectExportInput struct {
 	ProjectID  toolutil.StringOrInt `json:"project_id"            jsonschema:"Project ID or URL-encoded path,required"`
-	ExportType string               `json:"export_type,omitempty" jsonschema:"File format of the export: dependency_list (GitLab's default, a JSON object), csv or cyclonedx_1_6_json. GitLab honors it from 17.10 (cyclonedx_1_6_json from 17.11), and an older release ignores it and exports its default"`
+	ExportType string               `json:"export_type,omitempty" jsonschema:"File format of the export: dependency_list (GitLab's default, a JSON object), csv or cyclonedx_1_6_json. GitLab honors it from 17.10, which refuses cyclonedx_1_6_json until 17.11, and a release before 17.10 ignores it and exports its default"`
 	SendEmail  bool                 `json:"send_email,omitempty"  jsonschema:"Email the requesting user when the export completes (GitLab's default: false). GitLab honors it from 17.9, and an older release ignores it"`
 }
 
@@ -253,7 +253,7 @@ func createNamespaceExport(ctx context.Context, client *gitlabclient.Client, arg
 			"exporting a dependency list needs the read_dependency permission (Developer role or higher) and an Ultimate license")
 	}
 	return ExportOutput{}, toolutil.WrapErrWithStatusHint(args.operation, err, http.StatusBadRequest,
-		"export_type takes "+args.exportTypes+"; creation is async. Poll with dependency.export_get until has_finished is true, and stop if its status is failed")
+		"export_type takes "+args.exportTypes+"; creation is async. "+pollExportHint)
 }
 
 // CreateProjectExport creates a dependency list export of a project.
@@ -265,9 +265,15 @@ func CreateProjectExport(ctx context.Context, client *gitlabclient.Client, input
 		path:          projectExportsPath,
 		body:          exportRequest{ExportType: input.ExportType, SendEmail: input.SendEmail},
 		notFoundHint:  "verify project_id with project.list; dependency list exports need an Ultimate license",
-		exportTypes:   "dependency_list, csv or cyclonedx_1_6_json",
+		exportTypes:   "dependency_list, csv or cyclonedx_1_6_json (cyclonedx_1_6_json from GitLab 17.11)",
 	})
 }
+
+// pollExportHint is the polling advice every export creation ends with: wait
+// on has_finished, which every release sends, stop on a failed status, and
+// bound the wait on a release before 17.10, which answers a failed export with
+// the same 202 and no body as a running one, so the failure is never seen.
+const pollExportHint = "Poll with dependency.export_get until has_finished is true, and stop if its status is failed. Before GitLab 17.10 a failed export answers like a running one, so bound the poll there and report the outcome as unknown"
 
 // CreateGroupExport creates a dependency list export of a group.
 func CreateGroupExport(ctx context.Context, client *gitlabclient.Client, input CreateGroupExportInput) (ExportOutput, error) {
@@ -339,7 +345,7 @@ func CreateExport(ctx context.Context, client *gitlabclient.Client, input Create
 				"verify pipeline_id with pipeline.latest or pipeline.list; dependency list exports require an existing pipeline with dependency scanning or SBOM data and an Ultimate license")
 		}
 		return ExportOutput{}, toolutil.WrapErrWithStatusHint("dependencyCreateExport", err, http.StatusBadRequest,
-			"requires Developer + Ultimate; export_type defaults to sbom; the pipeline must contain dependency scanning or SBOM data; creation is async. Poll with dependency.export_get until its status is finished")
+			"requires Developer + Ultimate; export_type defaults to sbom; the pipeline must contain dependency scanning or SBOM data; creation is async. "+pollExportHint)
 	}
 	return toExportOutput("dependencyCreateExport", e, captured)
 }

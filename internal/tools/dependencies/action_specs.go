@@ -68,7 +68,7 @@ func dependencyOptions(actionName, individualTool string) toolutil.ActionSpecOpt
 		}
 	case "project_export_create":
 		aliases = []string{"export project dependency list", "project sbom export", "project dependencies csv export"}
-		usage = "Export a project's dependency list as a JSON object, CSV or CycloneDX 1.6 SBOM. Creation is async: poll dependency.export_get until has_finished is true, and stop and report the failure if its status is failed. GitLab honors send_email from 17.9 and export_type from 17.10 (cyclonedx_1_6_json from 17.11), and an older release ignores them."
+		usage = "Export a project's dependency list as a JSON object, CSV or CycloneDX 1.6 SBOM. Creation is async: poll dependency.export_get until has_finished is true, and stop and report the failure if its status is failed. Before 17.10 GitLab answers a failed export like a running one, so bound the poll there and report the outcome as unknown once the bound passes. GitLab honors send_email from 17.9 and export_type from 17.10, which refuses cyclonedx_1_6_json until 17.11, and a release before 17.10 ignores both."
 		description = "Export a project's dependency list as a JSON object, CSV or CycloneDX 1.6 SBOM (Ultimate). Returns: the export's ID, status, type and download URL. Creation is async. See also: gitlab_get_dependency_list_export, gitlab_download_dependency_list_export."
 		guidance["project_id"] = toolutil.ParameterGuidance{
 			SemanticRole:   "scope_project",
@@ -80,7 +80,7 @@ func dependencyOptions(actionName, individualTool string) toolutil.ActionSpecOpt
 		}
 	case "group_export_create":
 		aliases = []string{"export group dependency list", "group dependencies export", "group dependencies csv export"}
-		usage = "Export a group's dependency list, across its projects and subgroups, as a JSON array or CSV. Creation is async: poll dependency.export_get until has_finished is true, and stop and report the failure if its status is failed. GitLab honors send_email from 17.9 and export_type from 17.10, and an older release ignores them."
+		usage = "Export a group's dependency list, across its projects and subgroups, as a JSON array or CSV. Creation is async: poll dependency.export_get until has_finished is true, and stop and report the failure if its status is failed. Before 17.10 GitLab answers a failed export like a running one, so bound the poll there and report the outcome as unknown once the bound passes. GitLab honors send_email from 17.9 and export_type from 17.10, and an older release ignores them."
 		description = "Export a group's dependency list, across its projects and subgroups, as a JSON array or CSV (Ultimate). Returns: the export's ID, status, type and download URL. Creation is async. See also: gitlab_get_dependency_list_export, gitlab_download_dependency_list_export."
 		guidance["group_id"] = toolutil.ParameterGuidance{
 			SemanticRole:   "scope_group",
@@ -93,7 +93,7 @@ func dependencyOptions(actionName, individualTool string) toolutil.ActionSpecOpt
 	case "export_get", "export_download":
 		if actionName == "export_get" {
 			aliases = []string{"get dependency export", "dependency export status", "sbom export status"}
-			usage = "Get a dependency list export's status (created, running, finished or failed), has_finished, its type and its expiry. Poll it until has_finished is true before fetching the content, and stop and report the failure if the status is failed. GitLab reports the status from 17.10 and has_finished on every release."
+			usage = "Get a dependency list export's status (created, running, finished or failed), has_finished, its type and its expiry. Poll it until has_finished is true before fetching the content, and stop and report the failure if the status is failed. GitLab reports the status from 17.10 and has_finished on every release. Before 17.10 it answers a failed export like a running one, so bound the poll there and report the outcome as unknown once the bound passes."
 		} else {
 			aliases = []string{"download dependency export", "download sbom export", "dependency export download"}
 			usage = "Download generated dependency list export content whole, in the format the export was created in: a CycloneDX SBOM, a JSON object or array, or CSV. An export over 32 MiB is refused with the GitLab route to fetch it directly, never cut short."
