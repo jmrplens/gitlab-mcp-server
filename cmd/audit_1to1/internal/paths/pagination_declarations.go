@@ -147,6 +147,16 @@ var declaredUnpaginatedCollections = []paginationDeclaration{
 			"every rule in one response, which ListTargetBranchRulesOutput's own comment records.",
 	},
 	{
+		Package:  toolsDir + "/snippetdiscussions",
+		Action:   "snippet.discussion_note_list",
+		Category: categoryEndpointNotPaginated,
+		Reason: "the notes of one snippet discussion come from GET /projects/:id/snippets/:noteable_id/discussions/" +
+			":discussion_id/notes, which the record holds with no page and no per_page, and whose handler presents " +
+			"readable_discussion_notes(noteable, discussion_id), the whole thread, without paginate, answering 404 when " +
+			"it is empty (lib/api/discussions.rb). What put this on the list is GET /projects/:id/snippets/:noteable_id/" +
+			"discussions, the thread list snippet.discussion_list reads, which GitLab does paginate.",
+	},
+	{
 		Package:  toolsDir + "/runners",
 		Action:   "runner.list_managers",
 		Category: categoryEndpointNotPaginated,

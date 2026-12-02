@@ -330,6 +330,30 @@ var upstreamWaits = []Entry{
 	},
 	{
 		Category: CategoryUpstream,
+		Sites:    []string{"snippetdiscussions.ListNotes", "snippetdiscussions.GetNote"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "GET /projects/:/snippets/:/discussions/:/notes"},
+			NoMethodFor{Route: "GET /projects/:/snippets/:/discussions/:/notes/:"},
+		},
+		Reason: "client-go models the writes of a snippet discussion's notes and neither read, GET /projects/:id/snippets/:noteable_id/discussions/:discussion_id/notes and its /:note_id, so snippet.discussion_note_list and snippet.discussion_note_get send their request through NewRequest",
+	},
+	{
+		Category:   CategoryUpstream,
+		Sites:      []string{"snippets.ProjectFileContent"},
+		Predicates: []Predicate{NoMethodFor{Route: "GET /projects/:/snippets/:/files/:/:/raw"}},
+		Reason:     "client-go models the raw file read of a personal snippet and not GET /projects/:id/snippets/:snippet_id/files/:ref/:file_path/raw, so snippet.project_file_content sends it through NewRequest",
+	},
+	{
+		Category: CategoryUpstream,
+		Sites:    []string{"snippets.UserAgentDetail", "snippets.ProjectUserAgentDetail"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "GET /snippets/:/user_agent_detail"},
+			NoMethodFor{Route: "GET /projects/:/snippets/:/user_agent_detail"},
+		},
+		Reason: "client-go has no method for GET /snippets/:id/user_agent_detail nor for GET /projects/:id/snippets/:snippet_id/user_agent_detail, so snippet.user_agent_detail and snippet.project_user_agent_detail send their request through NewRequest",
+	},
+	{
+		Category: CategoryUpstream,
 		Sites:    []string{"dependencies.postNamespaceExport"},
 		Predicates: []Predicate{
 			NoMethodFor{Route: "POST /projects/:/dependency_list_exports"},

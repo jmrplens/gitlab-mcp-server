@@ -50,8 +50,6 @@ const (
 	issueRunnerRoutes = 1621
 	// issueWikiRoutes tracks the wiki routes no action reaches.
 	issueWikiRoutes = 1622
-	// issueSnippetRoutes tracks the snippet routes no action reaches.
-	issueSnippetRoutes = 1623
 	// issueReleaseRoutes tracks the release routes no action reaches.
 	issueReleaseRoutes = 1624
 	// issueEnvironmentRoutes tracks the environment routes no action reaches.
@@ -788,15 +786,6 @@ var routeFamilies = []routeFamily{
 	// The wiki domain (issueWikiRoutes).
 	tracked(issueWikiRoutes, 5, on(), "/projects/*/wiki_pages/*/notes/**",
 		"lists, reads, creates, updates and deletes the comments on a project wiki page; wiki.* manage the pages"),
-	// The snippet domain (issueSnippetRoutes).
-	tracked(issueSnippetRoutes, 2, on(http.MethodGet), "/projects/*/snippets/*/discussions/*/notes/**",
-		"lists the comments of a project snippet discussion and reads one; snippet.discussion_get reads the discussion with its notes"),
-	tracked(issueSnippetRoutes, 1, on(http.MethodGet), "/projects/*/snippets/*/files/*/*/raw",
-		"reads a file of a project snippet's repository at a ref; snippet.file_content reads one of a personal snippet"),
-	tracked(issueSnippetRoutes, 1, on(http.MethodGet), "/projects/*/snippets/*/user_agent_detail",
-		"an administrator (assignable_when admin) reads the user agent a project snippet was created with, for spam review"),
-	tracked(issueSnippetRoutes, 1, on(http.MethodGet), "/snippets/*/user_agent_detail",
-		"an administrator (assignable_when admin) reads the user agent a personal snippet was created with, for spam review"),
 	// The release domain (issueReleaseRoutes).
 	tracked(issueReleaseRoutes, 1, on(http.MethodGet), "/projects/*/releases/*/downloads/**",
 		"downloads a release asset by its direct asset path: a download is an action to implement, bounded by toolutil.MaxDownloadBytes"),

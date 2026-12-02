@@ -30,6 +30,11 @@ func TestActionSpecs_CallAllRoutes(t *testing.T) {
 		{"gitlab_add_snippet_discussion_note", map[string]any{"project_id": "1", "snippet_id": 5, "discussion_id": "d1", "body": "reply"}},
 		{"gitlab_update_snippet_discussion_note", map[string]any{"project_id": "1", "snippet_id": 5, "discussion_id": "d1", "note_id": 1, "body": "updated"}},
 		{"gitlab_delete_snippet_discussion_note", map[string]any{"project_id": "1", "snippet_id": 5, "discussion_id": "d1", "note_id": 1}},
+		{"gitlab_snippet_discussion_note_list", map[string]any{"project_id": "1", "snippet_id": 5, "discussion_id": "d1"}},
+		{"gitlab_snippet_discussion_note_get", map[string]any{"project_id": "1", "snippet_id": 5, "discussion_id": "d1", "note_id": 1}},
+	}
+	if len(tests) != len(byTool) {
+		t.Fatalf("the table calls %d routes and the package registers %d", len(tests), len(byTool))
 	}
 
 	for _, tt := range tests {
@@ -210,6 +215,10 @@ func snippetDiscussionsActionHandler() http.Handler {
 		case r.Method == http.MethodPost:
 			testutil.RespondJSON(w, http.StatusCreated, covDiscussionJSON)
 		case r.Method == http.MethodPut:
+			testutil.RespondJSON(w, http.StatusOK, covNoteJSON)
+		case strings.HasSuffix(r.URL.Path, "/discussions/d1/notes"):
+			testutil.RespondJSON(w, http.StatusOK, `[`+covNoteJSON+`]`)
+		case strings.Contains(r.URL.Path, "/discussions/d1/notes/"):
 			testutil.RespondJSON(w, http.StatusOK, covNoteJSON)
 		case strings.Contains(r.URL.Path, "/discussions/d1"):
 			testutil.RespondJSON(w, http.StatusOK, covDiscussionJSON)

@@ -322,9 +322,11 @@ func TestGitHubToken_TheWorkflowsTokenFirst(t *testing.T) {
 // the repository's own routes and sdk reports against a stand-in GitHub that
 // answers every issue open, and holds it to asking about each issue the
 // tracked rows name, once: the domain issues of R-ROUTE's family rows
-// (#1209, and #1604 to #1634 but #1626, #1630 and #1632). The identifier
-// issue of the sdk scope (#1602) left the list when the three user inputs it
-// tracked were widened, which retired the last of its rows, the feature flag
+// (#1209, and #1604 to #1634 but #1623, #1626, #1630 and #1632). The
+// identifier issue of the sdk scope (#1602) left the list when the three user
+// inputs it tracked were widened, which retired the last of its rows, the
+// snippet issue (#1623) when the snippet discussion notes, the project
+// snippet file and both user agent details were reached, the feature flag
 // issue (#1626) when feature_flags.feature_flag_settings_get and _update
 // reached its settings routes, the DORA metrics issue (#1630) when
 // dora_metrics.deployment_frequency reached its one route, and the
@@ -345,7 +347,7 @@ func TestCheckTrackedIssues_TheTree_AsksAboutEveryTrackedIssue(t *testing.T) {
 	want := []int{1209}
 	for number := 1604; number <= 1634; number++ {
 		switch number {
-		case 1626, 1630, 1632:
+		case 1623, 1626, 1630, 1632:
 			continue
 		}
 		want = append(want, number)

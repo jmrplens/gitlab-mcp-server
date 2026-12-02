@@ -861,7 +861,10 @@ func assertCatalogMissingAction(t *testing.T, catalog *actioncatalog.Catalog, ac
 
 const (
 	// expectedBaseDynamicCatalogActions identifies the expected base (Free tier)
-	// dynamic catalog actions. 881 = 879 +
+	// dynamic catalog actions. 886 = 881 + snippet.discussion_note_list,
+	// snippet.discussion_note_get, snippet.project_file_content,
+	// snippet.user_agent_detail and snippet.project_user_agent_detail (Free,
+	// issue 1623). The 881 was 879 +
 	// feature_flags.feature_flag_settings_get and
 	// feature_flags.feature_flag_settings_update (Free, GitLab 19.4, issue
 	// 1626). The 879 was 878 + environment.stop_stale (Free, client-go
@@ -881,9 +884,10 @@ const (
 	// 858 was 872 −11 group webhooks −3 MR dependencies gated to Premium
 	// (group_webhooks.md and merge request dependencies are
 	// Premium/Ultimate). See cmd/audit_edition_tier.
-	expectedBaseDynamicCatalogActions = 881
+	expectedBaseDynamicCatalogActions = 886
 	// expectedEnterpriseDynamicCatalogActions identifies the expected enterprise dynamic catalog actions constant used by this package.
-	// 1105 = 1103 + dependency.project_export_create and
+	// 1110 = 1105 + the five snippet actions of issue 1623 (Free). The 1105
+	// was 1103 + dependency.project_export_create and
 	// dependency.group_export_create (Ultimate, issue 1632). The 1103 was
 	// 1102 + dora_metrics.deployment_frequency (Ultimate, issue 1630).
 	// The 1102 was 1100 + feature_flags.feature_flag_settings_get and
@@ -902,9 +906,10 @@ const (
 	// 1069 + 7 work item saved view actions (get/list/create/update/
 	// delete/subscribe/unsubscribe, Free, client-go v2.62.0)
 	// + 1 Dependency Firewall package evaluation (Premium).
-	expectedEnterpriseDynamicCatalogActions = 1105
+	expectedEnterpriseDynamicCatalogActions = 1110
 	// expectedGitLabComEnterpriseCatalogActions identifies the expected GitLab com enterprise catalog actions constant used by this package.
-	// 1126 = 1124 + dependency.project_export_create and
+	// 1131 = 1126 + the five snippet actions of issue 1623 (Free). The 1126
+	// was 1124 + dependency.project_export_create and
 	// dependency.group_export_create (Ultimate, issue 1632). The 1124 was
 	// 1123 + dora_metrics.deployment_frequency (Ultimate, issue 1630).
 	// The 1123 was 1121 + feature_flags.feature_flag_settings_get and
@@ -930,7 +935,7 @@ const (
 	// + 12 achievement actions (Free, client-go v2.64.0), and the 1083 was
 	// 1075 + 7 work item saved view actions (Free, client-go v2.62.0)
 	// + 1 Dependency Firewall package evaluation (Premium).
-	expectedGitLabComEnterpriseCatalogActions = 1126
+	expectedGitLabComEnterpriseCatalogActions = 1131
 )
 
 // TestActionCatalog_BaselineCountsDoNotRegress covers ActionCatalog with table-driven subtests for baseline counts do not regress.

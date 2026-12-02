@@ -8,10 +8,13 @@ package snippets
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/url"
+	"reflect"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
@@ -902,8 +905,8 @@ func TestActionSpecs_Metadata(t *testing.T) {
 	specs := ActionSpecs(client)
 	byTool := snippetSpecsByTool(t, specs)
 
-	if len(specs) != 15 {
-		t.Fatalf("len(ActionSpecs) = %d, want 15", len(specs))
+	if len(specs) != 18 {
+		t.Fatalf("len(ActionSpecs) = %d, want 18", len(specs))
 	}
 	if len(byTool) != len(specs) {
 		t.Fatalf("unique individual tools = %d, want %d", len(byTool), len(specs))
@@ -931,6 +934,8 @@ func TestActionSpecs_CallAllRoutes(t *testing.T) {
 		case strings.Contains(r.URL.Path, "/files/"):
 			w.WriteHeader(http.StatusOK)
 			w.Write([]byte("file content"))
+		case strings.HasSuffix(r.URL.Path, "/user_agent_detail"):
+			testutil.RespondJSON(w, http.StatusOK, userAgentDetailJSON)
 		case strings.HasSuffix(r.URL.Path, "/snippets/1"):
 			testutil.RespondJSON(w, http.StatusOK, covSnippetJSON)
 		default:
@@ -958,6 +963,12 @@ func TestActionSpecs_CallAllRoutes(t *testing.T) {
 		{"gitlab_project_snippet_create", map[string]any{"project_id": "42", "title": "t", "file_name": "f.txt", "content": "hello"}},
 		{"gitlab_project_snippet_update", map[string]any{"project_id": "42", "snippet_id": float64(1), "title": "t"}},
 		{"gitlab_project_snippet_delete", map[string]any{"project_id": "42", "snippet_id": float64(1)}},
+		{"gitlab_project_snippet_file_content", map[string]any{"project_id": "42", "snippet_id": float64(1), "ref": "main", "file_path": "f"}},
+		{"gitlab_snippet_user_agent_detail", map[string]any{"snippet_id": float64(1)}},
+		{"gitlab_project_snippet_user_agent_detail", map[string]any{"project_id": "42", "snippet_id": float64(1)}},
+	}
+	if len(tools) != len(byTool) {
+		t.Fatalf("the table calls %d routes and the package registers %d", len(tools), len(byTool))
 	}
 
 	for _, tc := range tools {
@@ -1227,5 +1238,99 @@ func TestProjectCreate_SendsOnlyWhatTheCallerGave(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestProjectFileContent_Success_ReadsTheFileAtTheRef holds the read of one
+// file of a project snippet to the route GitLab mounts, with the project, the
+// ref and the file path each escaped into its one segment, and to the raw
+// body it answers.
+func TestProjectFileContent_Success_ReadsTheFileAtTheRef(t *testing.T) {
+	var gotPath string
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet {
+			http.Error(w, msgMethodNotAllowed, http.StatusMethodNotAllowed)
+			return
+		}
+		gotPath = r.URL.EscapedPath()
+		w.Header().Set("Content-Type", "text/plain")
+		_, _ = io.WriteString(w, "line one\nline two\n")
+	}))
+
+	out, err := ProjectFileContent(t.Context(), client, ProjectFileContentInput{
+		ProjectID: "group/project", SnippetID: 42, Ref: "feature/x", FilePath: "dir/file.go",
+	})
+	if err != nil {
+		t.Fatalf(fmtUnexpErr, err)
+	}
+	if want := "/api/v4/projects/group%2Fproject/snippets/42/files/feature%2Fx/dir%2Ffile.go/raw"; gotPath != want {
+		t.Errorf("path = %q, want %q", gotPath, want)
+	}
+	want := ProjectFileContentOutput{SnippetID: 42, Ref: "feature/x", FilePath: "dir/file.go", Content: "line one\nline two\n"}
+	if !reflect.DeepEqual(out, want) {
+		t.Errorf("ProjectFileContent() = %+v, want %+v", out, want)
+	}
+}
+
+// TestProjectFileContent_Errors covers the refusals of the read: each missing
+// parameter before any request, and GitLab's refusals with the hint the 404
+// carries.
+func TestProjectFileContent_Errors(t *testing.T) {
+	valid := ProjectFileContentInput{ProjectID: "10", SnippetID: 42, Ref: "main", FilePath: "a.txt"}
+	tests := []struct {
+		name     string
+		input    ProjectFileContentInput
+		status   int
+		wantText string
+	}{
+		{name: "missing project_id", input: ProjectFileContentInput{SnippetID: 42, Ref: "main", FilePath: "a.txt"}, wantText: "project_id"},
+		{name: "missing snippet_id", input: ProjectFileContentInput{ProjectID: "10", Ref: "main", FilePath: "a.txt"}, wantText: "snippet_id"},
+		{name: "missing ref", input: ProjectFileContentInput{ProjectID: "10", SnippetID: 42, FilePath: "a.txt"}, wantText: "ref"},
+		{name: "missing file_path", input: ProjectFileContentInput{ProjectID: "10", SnippetID: 42, Ref: "main"}, wantText: "file_path"},
+		{name: "not found", input: valid, status: http.StatusNotFound, wantText: "snippet.project_get"},
+		{name: "bad request", input: valid, status: http.StatusBadRequest, wantText: "project_snippet_file_content"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var requests atomic.Int32
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				requests.Add(1)
+				testutil.RespondJSON(w, tt.status, `{"message":"refused"}`)
+			}))
+			_, err := ProjectFileContent(t.Context(), client, tt.input)
+			if err == nil || !strings.Contains(err.Error(), tt.wantText) {
+				t.Fatalf("ProjectFileContent() error = %v, want one naming %q", err, tt.wantText)
+			}
+			if tt.status == 0 && requests.Load() != 0 {
+				t.Errorf("ProjectFileContent() sent %d requests for an input it refuses", requests.Load())
+			}
+		})
+	}
+}
+
+// TestProjectFileContent_CarriesTheCallersContext holds the request to the
+// handler's context: a context that ends when the request arrives ends the
+// call.
+func TestProjectFileContent_CarriesTheCallersContext(t *testing.T) {
+	ctx, client := testutil.CancelOnArrival(t, func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, "content")
+	})
+	_, err := ProjectFileContent(ctx, client, ProjectFileContentInput{ProjectID: "10", SnippetID: 42, Ref: "main", FilePath: "a.txt"})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("ProjectFileContent() error = %v, want context.Canceled", err)
+	}
+}
+
+// TestFormatProjectFileContentMarkdown verifies the whole render of one
+// project snippet file, whose next steps name the project snippet actions.
+func TestFormatProjectFileContentMarkdown(t *testing.T) {
+	got := FormatProjectFileContentMarkdown(ProjectFileContentOutput{SnippetID: 42, Ref: "main", FilePath: "test.go", Content: "package main"})
+	want := "## Project Snippet #42 File: test.go (ref: main)\n\n" +
+		"```\npackage main\n```\n" +
+		"\n---\n\U0001F4A1 **Next steps:**\n" +
+		"- Use action 'snippet.project_content' to get the whole snippet's content\n" +
+		"- Use action 'snippet.project_update' to modify this file with files[]: set files[].action to 'update' and pass this file_path\n"
+	if got != want {
+		t.Errorf("project snippet file content:\n got %q\nwant %q", got, want)
 	}
 }

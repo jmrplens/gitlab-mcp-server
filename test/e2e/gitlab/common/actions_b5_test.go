@@ -191,6 +191,17 @@ const (
 	actionSnippetDiscussionAddNote    harness.ActionID = "snippet.discussion_add_note"
 	actionSnippetDiscussionUpdateNote harness.ActionID = "snippet.discussion_update_note"
 	actionSnippetDiscussionDeleteNote harness.ActionID = "snippet.discussion_delete_note"
+	actionSnippetDiscussionNoteList   harness.ActionID = "snippet.discussion_note_list"
+	actionSnippetDiscussionNoteGet    harness.ActionID = "snippet.discussion_note_get"
+)
+
+// The reads issue 1623 added: one file of a project snippet at a ref, and the
+// user agent detail of a personal and of a project snippet, which only an
+// administrator may read.
+const (
+	actionSnippetProjectFileContent     harness.ActionID = "snippet.project_file_content"
+	actionSnippetUserAgentDetail        harness.ActionID = "snippet.user_agent_detail"
+	actionSnippetProjectUserAgentDetail harness.ActionID = "snippet.project_user_agent_detail"
 )
 
 // A project wiki's pages and attachments.

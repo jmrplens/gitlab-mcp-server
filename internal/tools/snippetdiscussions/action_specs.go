@@ -20,6 +20,8 @@ const (
 	actionDiscussionAddNote    = "snippet.discussion_add_note"
 	actionDiscussionUpdateNote = "snippet.discussion_update_note"
 	actionDiscussionDeleteNote = "snippet.discussion_delete_note"
+	actionDiscussionNoteList   = "snippet.discussion_note_list"
+	actionDiscussionNoteGet    = "snippet.discussion_note_get"
 	actionSnippetGet           = "snippet.project_get"
 	actionSnippetNoteList      = "snippet.note_list"
 )
@@ -33,6 +35,8 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		snippetDiscussionCreateSpec("discussion_add_note", toolutil.RouteAction(client, AddNote), "gitlab_add_snippet_discussion_note"),
 		snippetDiscussionUpdateSpec("discussion_update_note", toolutil.RouteAction(client, UpdateNote), "gitlab_update_snippet_discussion_note"),
 		snippetDiscussionDeleteSpec("discussion_delete_note", toolutil.DestructiveAction(client, deleteNoteOutput), "gitlab_delete_snippet_discussion_note"),
+		snippetDiscussionReadSpec("discussion_note_list", toolutil.RouteAction(client, ListNotes), "gitlab_snippet_discussion_note_list"),
+		snippetDiscussionReadSpec("discussion_note_get", toolutil.RouteAction(client, GetNote), "gitlab_snippet_discussion_note_get"),
 	}
 }
 
@@ -169,6 +173,21 @@ func decorateSnippetDiscussionMeta(options *toolutil.ActionSpecOptions, individu
 		options.ParameterGuidance["discussion_id"] = discussionIDGuidance()
 		options.ParameterGuidance["note_id"] = noteIDGuidance()
 		options.IndividualTool.Description = "Delete a note from a snippet discussion thread (destructive). Returns: a deletion confirmation message. See also: gitlab_update_snippet_discussion_note, gitlab_get_snippet_discussion, gitlab_list_snippet_discussions."
+	case "gitlab_snippet_discussion_note_list":
+		options.Usage = "List the notes of one discussion thread on a project snippet, identified by discussion_id. GitLab answers every note of the thread the caller can read in one list. Use this to read the replies of a known thread without the thread's own fields. snippet.discussion_get answers the thread with its notes."
+		options.Aliases = []string{"gitlab_snippet_discussion_note_list", "list snippet discussion notes", "show replies in snippet thread", "list comments in snippet discussion"}
+		options.RelatedActions = []string{actionDiscussionNoteGet, actionDiscussionGet, actionDiscussionAddNote, actionDiscussionList}
+		options.ParameterGuidance = snippetScopeGuidance()
+		options.ParameterGuidance["discussion_id"] = discussionIDGuidance()
+		options.IndividualTool.Description = "List the notes of a project snippet discussion thread. Returns: every note of the thread (author, body, system flag, resolvable and resolved state). See also: gitlab_snippet_discussion_note_get, gitlab_get_snippet_discussion, gitlab_add_snippet_discussion_note."
+	case "gitlab_snippet_discussion_note_get":
+		options.Usage = "Read one note of a project snippet discussion thread by discussion_id and note_id. Use this after snippet.discussion_note_list or snippet.discussion_get when the note is already known, for instance before editing it with snippet.discussion_update_note."
+		options.Aliases = []string{"gitlab_snippet_discussion_note_get", "get snippet discussion note", "show one reply in snippet thread", "read snippet discussion comment"}
+		options.RelatedActions = []string{actionDiscussionNoteList, actionDiscussionUpdateNote, actionDiscussionDeleteNote, actionDiscussionGet}
+		options.ParameterGuidance = snippetScopeGuidance()
+		options.ParameterGuidance["discussion_id"] = discussionIDGuidance()
+		options.ParameterGuidance["note_id"] = noteIDGuidance()
+		options.IndividualTool.Description = "Get one note of a project snippet discussion thread. Returns: the note (author, body, timestamps, system flag, resolvable and resolved state). See also: gitlab_snippet_discussion_note_list, gitlab_update_snippet_discussion_note, gitlab_delete_snippet_discussion_note."
 	default:
 		options.Usage = "Use to execute snippetdiscussions domain action."
 		options.RelatedActions = []string{actionSnippetGet, actionSnippetNoteList}

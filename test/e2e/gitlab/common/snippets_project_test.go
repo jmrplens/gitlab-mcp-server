@@ -5,12 +5,14 @@
 
 // snippets_project_test.go covers a project snippet's lifecycle through
 // the server: create one with a file, find it in the project's listing,
-// read it and its content, retitle it, delete it and check the read is
-// refused, once per surface on one shared project.
+// read it, its content and its one file, retitle it, delete it and check
+// the read is refused, once per surface on one shared project; and the
+// user agent detail an administrator reads for spam review.
 
 package common
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/snippets"
@@ -20,8 +22,9 @@ import (
 
 // TestProjectSnippet_Lifecycle_CreateListGetContentUpdateDelete creates a
 // private snippet in the fixture project on every surface, finds it in the
-// listing, reads it and its content back, retitles it, deletes it and
-// checks the read is then refused.
+// listing, reads it and its content back, whole and as its one file at the
+// repository's ref, retitles it, deletes it and checks the read is then
+// refused.
 //
 // Replaces: TestMeta_SnippetsProject
 func TestProjectSnippet_Lifecycle_CreateListGetContentUpdateDelete(t *testing.T) {
@@ -57,6 +60,12 @@ func TestProjectSnippet_Lifecycle_CreateListGetContentUpdateDelete(t *testing.T)
 		if whole.SnippetID != created.ID || whole.Content != content {
 			e.T.Errorf("project_content answered %+v, want the content of snippet %d", whole, created.ID)
 		}
+		file := harness.Do[snippets.ProjectFileContentOutput](s, actionSnippetProjectFileContent, withParams(snippetParams, map[string]any{
+			"ref": snippetRef, "file_path": snippetFileName,
+		}))
+		if file.SnippetID != created.ID || file.FilePath != snippetFileName || file.Content != content {
+			e.T.Errorf("project_file_content answered %+v, want %s of snippet %d at %s", file, snippetFileName, created.ID, snippetRef)
+		}
 
 		retitled := harness.Do[snippets.Output](s, actionSnippetProjectUpdate, withParams(snippetParams, map[string]any{"title": "Updated " + title}))
 		if retitled.ID != created.ID || retitled.Title != "Updated "+title {
@@ -67,4 +76,39 @@ func TestProjectSnippet_Lifecycle_CreateListGetContentUpdateDelete(t *testing.T)
 		refused := harness.Refused(s, actionSnippetProjectGet, snippetParams, harness.FailureNotFound)
 		e.T.Logf("the read of the deleted snippet was refused: %s", firstLine(refused))
 	})
+}
+
+// TestProjectSnippet_UserAgentDetail_AnAdministratorReadsIt reads, on every
+// surface, the user agent detail GitLab recorded when the fixture's project
+// snippet was created, which only an administrator may.
+func TestProjectSnippet_UserAgentDetail_AnAdministratorReadsIt(t *testing.T) {
+	e := harness.New(t, harness.Needs(harness.NeedAdmin))
+
+	harness.SurfacesWith(e, func(e *harness.Env) projectSnippetFixture {
+		return newProjectSnippetFixture(e, "snippetuad")
+	}, func(e *harness.Env, surface harness.Surface, f projectSnippetFixture) {
+		detail, err := harness.Try[snippets.UserAgentDetailOutput](e.On(surface), actionSnippetProjectUserAgentDetail, f.params())
+		assertSnippetUserAgentDetail(e, "project_user_agent_detail", f.snippet.ID, detail, err)
+	})
+}
+
+// assertSnippetUserAgentDetail holds a user agent detail read to the snippet
+// it named and to an entity that says where the snippet came from. GitLab
+// records the detail only when it ran a spam check on the snippet's creation
+// and answers 404 for one it holds none for, which the action's refusal names
+// by the words its hint carries; that answer is accepted and logged rather
+// than failed, since whether the instance recorded one is GitLab's decision,
+// and any other refusal fails the test.
+func assertSnippetUserAgentDetail(e *harness.Env, what string, snippetID int64, detail snippets.UserAgentDetailOutput, err error) {
+	e.T.Helper()
+	if err != nil {
+		if !strings.Contains(err.Error(), "recorded no user agent detail") {
+			e.T.Fatalf("%s for snippet %d was refused: %v", what, snippetID, err)
+		}
+		e.T.Logf("%s: GitLab recorded no user agent detail for snippet %d: %s", what, snippetID, firstLine(err.Error()))
+		return
+	}
+	if detail.SnippetID != snippetID || (detail.UserAgent == "" && detail.IPAddress == "") {
+		e.T.Errorf("%s answered %+v, want the user agent or the address snippet %d was created from", what, detail, snippetID)
+	}
 }

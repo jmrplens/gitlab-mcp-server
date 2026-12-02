@@ -6,7 +6,8 @@
 // snippets_lifecycle_test.go covers the rest of a personal snippet's
 // lifecycle through the server: the read, its content as a whole and as one
 // file at a ref, the listings it does and does not appear in, the retitle,
-// and the delete. The create, the delete and the read afterwards live in
+// the delete, and the user agent detail an administrator reads for spam
+// review. The create, the delete and the read afterwards live in
 // snippets_test.go, which an earlier port wrote.
 
 package common
@@ -122,5 +123,17 @@ func TestSnippet_ListAll_AnAdministratorSeesAPrivateOne(t *testing.T) {
 		if !containsID(snippetIDs(listed.Snippets), snippet.ID) {
 			e.T.Errorf("the instance's snippets do not hold the private snippet %d: %v", snippet.ID, snippetIDs(listed.Snippets))
 		}
+	})
+}
+
+// TestSnippet_UserAgentDetail_AnAdministratorReadsIt reads, on every
+// surface, the user agent detail GitLab recorded when the fixture's personal
+// snippet was created, which only an administrator may.
+func TestSnippet_UserAgentDetail_AnAdministratorReadsIt(t *testing.T) {
+	e := harness.New(t, harness.Needs(harness.NeedAdmin))
+
+	harness.SurfacesWith(e, fixture.NewSnippet, func(e *harness.Env, surface harness.Surface, snippet fixture.Snippet) {
+		detail, err := harness.Try[snippets.UserAgentDetailOutput](e.On(surface), actionSnippetUserAgentDetail, map[string]any{"snippet_id": snippet.ID})
+		assertSnippetUserAgentDetail(e, "user_agent_detail", snippet.ID, detail, err)
 	})
 }

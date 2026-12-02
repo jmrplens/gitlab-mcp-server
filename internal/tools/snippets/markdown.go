@@ -187,10 +187,44 @@ func FormatFileContentMarkdown(out FileContentOutput) string {
 	return b.String()
 }
 
+// FormatProjectFileContentMarkdown renders one file of a project snippet the
+// same way, with next steps that name the project snippet actions: the
+// personal ones answer 404 for a project snippet.
+func FormatProjectFileContentMarkdown(out ProjectFileContentOutput) string {
+	var b strings.Builder
+	// The path and the ref are echoed from the caller's own arguments; NewCard
+	// escapes the composed heading.
+	c := toolutil.NewCard(&b, fmt.Sprintf("Project Snippet #%d File: %s (ref: %s)", out.SnippetID, out.FilePath, out.Ref))
+	c.Fence("", "", out.Content)
+	c.End(
+		toolutil.HintAction(actionSnippetProjectContent, "get the whole snippet's content"),
+		toolutil.HintAction("snippet.project_update", "modify this file with files[]: set files[].action to 'update' and pass this file_path"),
+	)
+	return b.String()
+}
+
+// FormatUserAgentDetailMarkdown renders the user agent detail of a snippet
+// as the card of one object.
+func FormatUserAgentDetailMarkdown(out UserAgentDetailOutput) string {
+	var b strings.Builder
+	c := toolutil.NewCard(&b, fmt.Sprintf("Snippet #%d User Agent Detail", out.SnippetID))
+	c.Int("Snippet ID", out.SnippetID)
+	c.Code("User Agent", out.UserAgent)
+	c.Code("IP Address", out.IPAddress)
+	c.Bool("Submitted to Akismet", out.AkismetSubmitted)
+	c.End(
+		toolutil.HintAction(actionSnippetGet, "read a personal snippet, given its snippet_id"),
+		toolutil.HintAction(actionSnippetProjectGet, "read a project snippet, given project_id and snippet_id"),
+	)
+	return b.String()
+}
+
 func init() {
 	toolutil.RegisterMarkdownResult(formatSnippetNotFound)
 	toolutil.RegisterMarkdown(FormatMarkdown)
 	toolutil.RegisterMarkdown(FormatListMarkdown)
 	toolutil.RegisterMarkdown(FormatContentMarkdown)
 	toolutil.RegisterMarkdown(FormatFileContentMarkdown)
+	toolutil.RegisterMarkdown(FormatProjectFileContentMarkdown)
+	toolutil.RegisterMarkdown(FormatUserAgentDetailMarkdown)
 }
