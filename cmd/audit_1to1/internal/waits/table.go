@@ -314,6 +314,15 @@ var upstreamWaits = []Entry{
 		Reason: "client-go has no method for the Orbit skill routes, GET /orbit/skills, /orbit/skills/:name and /orbit/skills/:name/*path, nor for POST /orbit/query/:name, POST /orbit/context and GET /orbit/grep, so orbit.skill_list, orbit.skill_get, orbit.skill_file, orbit.named_query, orbit.context and orbit.grep send their request through restResponse",
 	},
 	{
+		Category: CategoryUpstream,
+		Sites:    []string{"featureflags.GetFeatureFlagSettings", "featureflags.UpdateFeatureFlagSettings"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "GET /projects/:/feature_flags_settings"},
+			NoMethodFor{Route: "PUT /projects/:/feature_flags_settings"},
+		},
+		Reason: "client-go has no method for GET and PUT /projects/:id/feature_flags_settings, which GitLab 19.4 added, so feature_flags.feature_flag_settings_get and feature_flags.feature_flag_settings_update send their request through NewRequest",
+	},
+	{
 		Category:   CategoryUpstream,
 		Sites:      []string{"fixture.listGroupHookEvents"},
 		Predicates: []Predicate{NoMethodFor{Route: "GET /groups/:/hooks/:/events"}},

@@ -91,7 +91,21 @@ func FormatListFeatureFlagsMarkdown(out ListOutput) string {
 	return b.String()
 }
 
+// FormatFeatureFlagSettingsMarkdown renders a project's feature flag settings,
+// what both the read and the update answer, as the card of one object.
+func FormatFeatureFlagSettingsMarkdown(out SettingsOutput) string {
+	var b strings.Builder
+	c := toolutil.NewCard(&b, "Feature Flag Settings")
+	c.FieldOr("Minimum role", out.MinimumRole, "-")
+	c.End(
+		toolutil.HintAction(actionFeatureFlagSettingsUpdate, "change the minimum role that may manage feature flags"),
+		toolutil.HintAction(actionFeatureFlagList, "list the project's feature flags"),
+	)
+	return b.String()
+}
+
 func init() {
 	toolutil.RegisterMarkdown(FormatFeatureFlagMarkdown)
 	toolutil.RegisterMarkdown(FormatListFeatureFlagsMarkdown)
+	toolutil.RegisterMarkdown(FormatFeatureFlagSettingsMarkdown)
 }

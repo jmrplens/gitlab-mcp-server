@@ -56,8 +56,6 @@ const (
 	issueReleaseRoutes = 1624
 	// issueEnvironmentRoutes tracks the environment routes no action reaches.
 	issueEnvironmentRoutes = 1625
-	// issueFeatureFlagsRoutes tracks the feature flag routes no action reaches.
-	issueFeatureFlagsRoutes = 1626
 	// issueSearchRoutes tracks the search routes no action reaches.
 	issueSearchRoutes = 1627
 	// issueGeoRoutes tracks the Geo routes no action reaches.
@@ -811,9 +809,6 @@ var routeFamilies = []routeFamily{
 	// The environment domain (issueEnvironmentRoutes).
 	tracked(issueEnvironmentRoutes, 1, on(http.MethodDelete), "/projects/*/environments/review_apps",
 		"schedules a project's stopped review apps for deletion"),
-	// The feature flag domain (issueFeatureFlagsRoutes).
-	tracked(issueFeatureFlagsRoutes, 2, on(), "/projects/*/feature_flags_settings",
-		"reads and updates a project's feature flag settings"),
 	// The search domain (issueSearchRoutes).
 	tracked(issueSearchRoutes, 1, on(http.MethodPost), "/glql",
 		"runs a query in GLQL, the GitLab Query Language, for which a fine-grained token needs read_glql"),

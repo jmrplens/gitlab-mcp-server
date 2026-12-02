@@ -358,8 +358,10 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 		if err != nil {
 			t.Fatalf(fmtListToolsErr, err)
 		}
-		// 1096 = 1095 + environment.stop_stale (Free, client-go v3.45.0).
-		// The 1095 was 1093 + group.group_upload and
+		// 1098 = 1096 + feature_flags.feature_flag_settings_get and
+		// feature_flags.feature_flag_settings_update (Free, GitLab 19.4,
+		// issue 1626). The 1096 was 1095 + environment.stop_stale (Free,
+		// client-go v3.45.0). The 1095 was 1093 + group.group_upload and
 		// group.shared_project_delete (Free, client-go v3.42.0). The 1093
 		// was 1091 + runner.reset_token_by_token and
 		// runner.router_discovery (Free, client-go v3.18.0). The
@@ -373,7 +375,7 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 		// 1073 was 1065 + 7 work item saved view actions (get/list/create/
 		// update/delete/subscribe/unsubscribe, Free, client-go v2.62.0)
 		// + 1 Dependency Firewall package evaluation (Premium).
-		const expectedTools = 1096
+		const expectedTools = 1098
 		if len(result.Tools) != expectedTools {
 			t.Errorf("tool count = %d, want %d", len(result.Tools), expectedTools)
 			for _, tool := range result.Tools {
@@ -389,8 +391,10 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 			t.Fatalf(fmtListToolsErr, err)
 		}
 		t.Logf("CE tool count: %d", len(result.Tools))
-		// 875 = 874 + environment.stop_stale (Free, client-go v3.45.0). The
-		// 874 was 872 + group.group_upload and group.shared_project_delete
+		// 877 = 875 + feature_flags.feature_flag_settings_get and
+		// feature_flags.feature_flag_settings_update (Free, GitLab 19.4,
+		// issue 1626). The 875 was 874 + environment.stop_stale (Free,
+		// client-go v3.45.0). The 874 was 872 + group.group_upload and group.shared_project_delete
 		// (Free, client-go v3.42.0). The 872 was 870 +
 		// runner.reset_token_by_token and runner.router_discovery (Free,
 		// client-go v3.18.0). The 870 was
@@ -406,7 +410,7 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 		// (group_webhooks.md and merge request dependencies are
 		// Premium/Ultimate). See cmd/audit_edition_tier. The base moved from
 		// 861 with the 7 work item saved view actions, which are Free.
-		const expectedTools = 875
+		const expectedTools = 877
 		if len(result.Tools) != expectedTools {
 			t.Errorf("tool count = %d, want %d", len(result.Tools), expectedTools)
 			for _, tool := range result.Tools {

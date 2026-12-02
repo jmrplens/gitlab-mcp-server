@@ -861,8 +861,11 @@ func assertCatalogMissingAction(t *testing.T, catalog *actioncatalog.Catalog, ac
 
 const (
 	// expectedBaseDynamicCatalogActions identifies the expected base (Free tier)
-	// dynamic catalog actions. 879 = 878 + environment.stop_stale (Free,
-	// client-go v3.45.0). The 878 was 876 + group.group_upload and
+	// dynamic catalog actions. 881 = 879 +
+	// feature_flags.feature_flag_settings_get and
+	// feature_flags.feature_flag_settings_update (Free, GitLab 19.4, issue
+	// 1626). The 879 was 878 + environment.stop_stale (Free, client-go
+	// v3.45.0). The 878 was 876 + group.group_upload and
 	// group.shared_project_delete (Free, client-go v3.42.0). The 876 was 874 +
 	// runner.reset_token_by_token and runner.router_discovery (Free,
 	// client-go v3.18.0). The 874 was 872 +
@@ -878,10 +881,12 @@ const (
 	// 858 was 872 −11 group webhooks −3 MR dependencies gated to Premium
 	// (group_webhooks.md and merge request dependencies are
 	// Premium/Ultimate). See cmd/audit_edition_tier.
-	expectedBaseDynamicCatalogActions = 879
+	expectedBaseDynamicCatalogActions = 881
 	// expectedEnterpriseDynamicCatalogActions identifies the expected enterprise dynamic catalog actions constant used by this package.
-	// 1100 = 1099 + environment.stop_stale (Free, client-go v3.45.0). The
-	// 1099 was 1097 + group.group_upload and group.shared_project_delete (Free,
+	// 1102 = 1100 + feature_flags.feature_flag_settings_get and
+	// feature_flags.feature_flag_settings_update (Free, GitLab 19.4, issue
+	// 1626). The 1100 was 1099 + environment.stop_stale (Free, client-go
+	// v3.45.0). The 1099 was 1097 + group.group_upload and group.shared_project_delete (Free,
 	// client-go v3.42.0). The 1097 was 1095 + runner.reset_token_by_token and
 	// runner.router_discovery (Free, client-go v3.18.0). The 1095 was 1092 +
 	// project.milestone_promote,
@@ -894,10 +899,12 @@ const (
 	// 1069 + 7 work item saved view actions (get/list/create/update/
 	// delete/subscribe/unsubscribe, Free, client-go v2.62.0)
 	// + 1 Dependency Firewall package evaluation (Premium).
-	expectedEnterpriseDynamicCatalogActions = 1100
+	expectedEnterpriseDynamicCatalogActions = 1102
 	// expectedGitLabComEnterpriseCatalogActions identifies the expected GitLab com enterprise catalog actions constant used by this package.
-	// 1115 = 1114 + orbit.grep (GitLab.com Premium, issue 1586). The
-	// 1121 was 1115 + orbit.update, orbit.start_trial,
+	// 1123 = 1121 + feature_flags.feature_flag_settings_get and
+	// feature_flags.feature_flag_settings_update (Free, GitLab 19.4, issue
+	// 1626). The 1115 was 1114 + orbit.grep (GitLab.com Premium, issue 1586).
+	// The 1121 was 1115 + orbit.update, orbit.start_trial,
 	// orbit.instance_start_trial, orbit.exclude_group, orbit.unexclude_group and
 	// orbit.update_settings (GitLab.com Premium mutations, issue 1590). The
 	// 1114 was 1113 + orbit.context (GitLab.com Premium, issue 1587). The
@@ -917,7 +924,7 @@ const (
 	// + 12 achievement actions (Free, client-go v2.64.0), and the 1083 was
 	// 1075 + 7 work item saved view actions (Free, client-go v2.62.0)
 	// + 1 Dependency Firewall package evaluation (Premium).
-	expectedGitLabComEnterpriseCatalogActions = 1121
+	expectedGitLabComEnterpriseCatalogActions = 1123
 )
 
 // TestActionCatalog_BaselineCountsDoNotRegress covers ActionCatalog with table-driven subtests for baseline counts do not regress.

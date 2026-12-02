@@ -26,6 +26,9 @@ const (
 	actionFeatureFlagUpdate      = "feature_flags.feature_flag_update"
 	actionFeatureFlagDelete      = "feature_flags.feature_flag_delete"
 	actionFeatureFlagUserListGet = "feature_flags.ff_user_list_get"
+
+	actionFeatureFlagSettingsGet    = "feature_flags.feature_flag_settings_get"
+	actionFeatureFlagSettingsUpdate = "feature_flags.feature_flag_settings_update"
 )
 
 // ActionSpecs returns canonical specs for feature flag actions exposed as MCP
@@ -42,6 +45,8 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		featureFlagCreateSpec("feature_flag_create", toolutil.RouteAction(client, CreateFeatureFlag), "gitlab_feature_flag_create"),
 		featureFlagUpdateSpec("feature_flag_update", toolutil.RouteAction(client, UpdateFeatureFlag), "gitlab_feature_flag_update"),
 		featureFlagDeleteSpec("feature_flag_delete", toolutil.DestructiveVoidAction(client, DeleteFeatureFlag), "gitlab_feature_flag_delete"),
+		featureFlagReadSpec("feature_flag_settings_get", toolutil.RouteAction(client, GetFeatureFlagSettings), "gitlab_feature_flag_settings_get"),
+		featureFlagUpdateSpec("feature_flag_settings_update", toolutil.RouteAction(client, UpdateFeatureFlagSettings), "gitlab_feature_flag_settings_update"),
 	}
 }
 
@@ -105,6 +110,10 @@ func decorateFeatureFlagMeta(options *toolutil.ActionSpecOptions, individualTool
 		options.InputSchemaOverrides = []toolutil.InputSchemaOverride{
 			toolutil.SchemaEnumOverride("strategies.parameters.stickiness", "default", "userId", "sessionId", "random"),
 		}
+	case "gitlab_feature_flag_settings_update":
+		options.InputSchemaOverrides = []toolutil.InputSchemaOverride{
+			toolutil.SchemaEnumOverride("minimum_role", minimumRoles...),
+		}
 	}
 }
 
@@ -147,6 +156,18 @@ var featureFlagActionMeta = map[string]featureFlagActionMetaEntry{
 		aliases:     []string{"delete project feature flag", "remove project feature flag", "destroy project feature flag", "drop project feature flag"},
 		related:     []string{actionFeatureFlagGet, actionFeatureFlagList},
 		description: "Delete a feature flag permanently. Returns: a success confirmation naming the flag. See also: gitlab_feature_flag_get, gitlab_feature_flag_list.",
+	},
+	"gitlab_feature_flag_settings_get": {
+		usage:       "Read a project's feature flag settings: the minimum role (no_one_allowed, developer, maintainer or owner) a member needs to create, update, toggle and delete its feature flags. Served by GitLab 19.4 and later.",
+		aliases:     []string{"get feature flag settings", "who can manage feature flags", "feature flag minimum role"},
+		related:     []string{actionFeatureFlagSettingsUpdate, actionFeatureFlagList},
+		description: "Read a project's feature flag settings. Returns: the minimum role required to manage the project's feature flags. See also: gitlab_feature_flag_settings_update, gitlab_feature_flag_list.",
+	},
+	"gitlab_feature_flag_settings_update": {
+		usage:       "Set the minimum role (no_one_allowed, developer, maintainer or owner) a project's members need to create, update, toggle and delete its feature flags. Requires the Maintainer role, and the Owner role to change it away from owner or no_one_allowed. Served by GitLab 19.4 and later.",
+		aliases:     []string{"update feature flag settings", "restrict who can manage feature flags", "set feature flag minimum role"},
+		related:     []string{actionFeatureFlagSettingsGet, actionFeatureFlagList},
+		description: "Set the minimum role required to manage a project's feature flags. Returns: the feature flag settings GitLab saved. See also: gitlab_feature_flag_settings_get, gitlab_feature_flag_list.",
 	},
 }
 

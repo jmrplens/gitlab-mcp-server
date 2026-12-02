@@ -322,7 +322,9 @@ func TestGitHubToken_TheWorkflowsTokenFirst(t *testing.T) {
 // the repository's own routes and sdk reports against a stand-in GitHub that
 // answers every issue open, and holds it to asking about each issue the
 // tracked rows name, once: the domain issues of R-ROUTE's family rows
-// (#1209, and #1604 to #1634). The identifier issue of the sdk scope (#1602)
+// (#1209, and #1604 to #1634 but #1626, whose feature flag settings routes
+// feature_flags.feature_flag_settings_get and _update now send). The
+// identifier issue of the sdk scope (#1602)
 // left the list when the three user inputs it tracked were widened, which
 // retired the last of its rows. A report field the check reads under another
 // name would leave those rows unasked, which is what this catches. A change
@@ -340,7 +342,9 @@ func TestCheckTrackedIssues_TheTree_AsksAboutEveryTrackedIssue(t *testing.T) {
 	}
 	want := []int{1209}
 	for number := 1604; number <= 1634; number++ {
-		want = append(want, number)
+		if number != 1626 {
+			want = append(want, number)
+		}
 	}
 	asked, _ := github.requests()
 	slices.Sort(asked)
