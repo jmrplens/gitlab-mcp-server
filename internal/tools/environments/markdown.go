@@ -13,6 +13,11 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
+// labelExternalURL is the label of an environment's external URL, the
+// address its deployed application answers on, in the card and in both
+// tables.
+const labelExternalURL = "External URL"
+
 type environmentNotFoundOutput struct {
 	Identifier string
 }
@@ -43,7 +48,7 @@ func FormatOutputMarkdown(e Output) string {
 	c.Field("Description", e.Description)
 	// The external URL is the address the deployed application answers on, so
 	// it is written as the link it is rather than as text a reader has to copy.
-	c.Link("External URL", e.ExternalURL, e.ExternalURL)
+	c.Link(labelExternalURL, e.ExternalURL, e.ExternalURL)
 	c.Field("Auto-Stop Setting", e.AutoStopSetting)
 	c.Code("Kubernetes Namespace", e.KubernetesNamespace)
 	c.Code("Flux Resource Path", e.FluxResourcePath)
@@ -125,7 +130,7 @@ func FormatListMarkdown(out ListOutput) string {
 	}
 	var b strings.Builder
 	toolutil.WriteListHeading(&b, "Environments", len(out.Environments), out.Pagination)
-	b.WriteString(toolutil.MarkdownTableHeader("ID", "Name", "State", "Tier", "External URL"))
+	b.WriteString(toolutil.MarkdownTableHeader("ID", "Name", "State", "Tier", labelExternalURL))
 	for _, e := range out.Environments {
 		b.WriteString(toolutil.MarkdownTableRow(
 			strconv.FormatInt(e.ID, 10),
@@ -197,7 +202,7 @@ func writeReviewAppTable(c *toolutil.Card, title string, entries []ReviewAppOutp
 	if len(entries) == 0 {
 		return
 	}
-	t := c.Table(title, "ID", "Name", "Slug", "Created", "External URL")
+	t := c.Table(title, "ID", "Name", "Slug", "Created", labelExternalURL)
 	for _, e := range entries {
 		t.Row(
 			strconv.FormatInt(e.ID, 10),

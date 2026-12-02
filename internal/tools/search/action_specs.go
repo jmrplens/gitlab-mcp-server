@@ -57,6 +57,8 @@ const (
 	actionProjectMilestoneGet  = "project.milestone_get"
 	actionProjectMilestoneList = "project.milestone_list"
 	actionIssueNoteList        = "issue.note_list"
+	actionRepositoryFileGet    = "repository.file_get"
+	actionRepositoryTree       = "repository.tree"
 )
 
 // ActionSpecs returns canonical specs for GitLab search actions.
@@ -134,7 +136,7 @@ func semanticCodeSpec(client *gitlabclient.Client) toolutil.ActionSpec {
 		"Use search.code for keyword and symbol search. Beta, served by GitLab 18.11 and later."
 	options.Aliases = []string{semanticCodeTool, "semantic code search", "natural language code search", "search code by meaning", "find how a feature is implemented"}
 	options.Tags = append(options.Tags, "code", "semantic", "duo", "ai")
-	options.RelatedActions = []string{actionSearchCode, "repository.file_get"}
+	options.RelatedActions = []string{actionSearchCode, actionRepositoryFileGet}
 	options.Edition = "premium"
 	options.IndividualTool.Description = "Search a project's code by meaning, in natural language. " +
 		"Returns: the matching files with their path, blob ID, URL, relevance score and merged line ranges with content, and the overall confidence. " +
@@ -153,7 +155,7 @@ func searchCodeSpec(client *gitlabclient.Client) toolutil.ActionSpec {
 	options.Usage = "Search code blobs and file contents. Use for text, symbols, snippets, or filenames inside repositories. Do not use for project or repository name discovery. num_context_lines asks advanced or exact search for more or fewer lines around each match, and regex chooses a regular expression or literal text on exact search."
 	options.Aliases = []string{"code search", "file content search", "find code", "search repository files"}
 	options.Tags = append(options.Tags, "code", "blob", "file_content")
-	options.RelatedActions = []string{actionSearchProjects, "repository.file_get", "repository.tree"}
+	options.RelatedActions = []string{actionSearchProjects, actionRepositoryFileGet, actionRepositoryTree}
 	options.IndividualTool.Description = "Search code blobs across global, group, or project scope. Returns: matching blobs with file path, basename, ref, the line the snippet starts on, the snippet, project ID, and pagination metadata. On basic search a file that matched by its path also carries its blob ID, and its snippet is the start of the file rather than the lines around a match. On exact search such a file carries its path in place of a snippet. num_context_lines (0 to 20) sets the lines around each match on advanced and exact search, and regex chooses between a regular expression and literal text on exact search. See also: gitlab_search_projects, gitlab_file_get, gitlab_repository_tree."
 	return toolutil.NewReadActionSpec(specCode, searchRoute(client, Code), options)
 }

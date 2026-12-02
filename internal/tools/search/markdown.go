@@ -113,8 +113,8 @@ var codeListing = blobListing{
 	header:    codeSearchHeader,
 	row:       func(bl foundBlob) string { return codeTableRow(bl.BlobOutput) },
 	owner:     func(bl foundBlob) string { return fmt.Sprintf("project %d", bl.ProjectID) },
-	readHints: []string{toolutil.HintAction("repository.file_get", "read a found file by its path")},
-	cutHint:   toolutil.HintAction("repository.file_get", "read the whole file of a cut or unshown snippet, with its path and ref from the table or the structured result"),
+	readHints: []string{toolutil.HintAction(actionRepositoryFileGet, "read a found file by its path")},
+	cutHint:   toolutil.HintAction(actionRepositoryFileGet, "read the whole file of a cut or unshown snippet, with its path and ref from the table or the structured result"),
 }
 
 // wikiListing renders the wiki scope. A wiki page is a file of the wiki's
@@ -1135,7 +1135,7 @@ func FormatSemanticCodeMarkdown(out SemanticCodeOutput) string {
 	}
 	toolutil.WriteListFooter(&b, toolutil.PaginationOutput{}, true,
 		toolutil.HintPreserveLinks,
-		toolutil.HintAction("repository.file_get", "read a whole file, with its path"),
+		toolutil.HintAction(actionRepositoryFileGet, "read a whole file, with its path"),
 		toolutil.HintAction(actionSearchCode, "find code by keyword or symbol instead"))
 	return b.String()
 }

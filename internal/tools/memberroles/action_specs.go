@@ -158,6 +158,10 @@ const (
 	actionMRDeleteAdmin    = "member_role.delete_admin"
 )
 
+// memberRoleIDBinding is the example binding of member_role_id, the parameter
+// each delete action names its role by.
+const memberRoleIDBinding = "params.member_role_id:42"
+
 // baseAccessLevelConfusion is the shared CommonConfusions note for the
 // base_access_level parameter on the create actions. The set is
 // [toolutil.CustomRoleBaseAccessLevels], Guest to Maintainer: what the route's
@@ -246,7 +250,7 @@ var memberRoleActionMeta = map[string]memberRoleActionMetaEntry{
 			"member_role_id": {
 				SemanticRole:     "member_role_id",
 				ValueSource:      "Numeric ID of the instance member role to delete, usually from member_role.list_instance output.",
-				ExampleBinding:   "params.member_role_id:42",
+				ExampleBinding:   memberRoleIDBinding,
 				CommonConfusions: []string{"Use the role's member_role_id, not its name or a user/member ID. Verify it with member_role.list_instance first."},
 			},
 		},
@@ -266,7 +270,7 @@ var memberRoleActionMeta = map[string]memberRoleActionMetaEntry{
 			"member_role_id": {
 				SemanticRole:     "member_role_id",
 				ValueSource:      "Numeric ID of the group member role to delete, usually from member_role.list_group output.",
-				ExampleBinding:   "params.member_role_id:42",
+				ExampleBinding:   memberRoleIDBinding,
 				CommonConfusions: []string{"Use the role's member_role_id, not its name or a user/member ID. Verify it with member_role.list_group first."},
 			},
 		},
@@ -305,7 +309,7 @@ var memberRoleActionMeta = map[string]memberRoleActionMetaEntry{
 			"member_role_id": {
 				SemanticRole:     "member_role_id",
 				ValueSource:      "Numeric ID of the admin role to delete, usually from member_role.list_admin output.",
-				ExampleBinding:   "params.member_role_id:42",
+				ExampleBinding:   memberRoleIDBinding,
 				CommonConfusions: []string{"Use the admin role's ID, not its name or a user ID. Verify it with member_role.list_admin first."},
 			},
 		},
