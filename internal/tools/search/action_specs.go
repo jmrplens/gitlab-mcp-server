@@ -128,7 +128,7 @@ func semanticCodeSpec(client *gitlabclient.Client) toolutil.ActionSpec {
 	options := searchReadOptions(semanticCodeTool)
 	options.Usage = "Search one project's code by meaning rather than by keyword, for when the exact symbol or file name is unknown or to find how a behavior is implemented. " +
 		"query is a concise natural language description (such as rate limiting logic), directory_path narrows it to a relative directory, " +
-		"limit (1 to 100, 20 by default) caps the files answered and knn (1 to 100, 64 by default) sets the nearest neighbors retrieved." +
+		"limit (1 to 100, 20 by default) caps the files answered and knn (1 to 100, 64 by default) sets the nearest neighbors retrieved. " +
 		"Answers the matching files with their merged line ranges, each with a 0.0 to 1.0 relevance score, and an overall confidence. " +
 		"Needs Premium or Ultimate with a GitLab Duo add-on and the code embeddings index set up by an administrator, which GitLab answers 404 without. " +
 		"Use search.code for keyword and symbol search. Beta, served by GitLab 18.11 and later."
