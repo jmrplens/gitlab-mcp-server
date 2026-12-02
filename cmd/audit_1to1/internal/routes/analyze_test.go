@@ -1101,27 +1101,33 @@ var protocolDownloads = map[string]string{
 // through a request of its own, retiring the DORA metrics issue, and the
 // dependency list exports of a project and a group, which
 // dependency.project_export_create and dependency.group_export_create send,
-// retiring the dependency domain's issue, the five snippet routes, the
-// notes of a project snippet discussion, a project snippet's file at a ref
-// and both user agent details, which client-go does not model and
-// snippet.discussion_note_list, discussion_note_get, project_file_content,
-// user_agent_detail and project_user_agent_detail send through NewRequest,
-// retiring the snippet domain's issue, and the five routes of the comments
-// on a project wiki page, which client-go does not model and wiki.note_list,
-// wiki.note_get, wiki.note_create, wiki.note_update and wiki.note_delete send
-// through NewRequest, retiring the wiki domain's issue.
+// retiring the dependency domain's issue. R-ROUTE's second wave took the 23
+// routes of ten more domains, none of which client-go models, so each action
+// sends its request through NewRequest, and retired each domain's issue: the
+// five snippet routes (snippet.discussion_note_list, discussion_note_get,
+// project_file_content, user_agent_detail and project_user_agent_detail),
+// the five of the comments on a project wiki page (wiki.note_list, note_get,
+// note_create, note_update and note_delete), a release asset's download and
+// a release's evidence (release.asset_download and evidence_create), the
+// deletion of stopped review apps (environment.delete_review_apps), GLQL,
+// its schema and semantic code search (search.glql, glql_schema and
+// semantic_code), the Geo GraphQL proxy (geo.proxy_graphql), the three admin
+// role routes (member_role.list_admin, create_admin and delete_admin), the
+// CI/CD catalog publish (ci_catalog.publish), the update of an enterprise
+// user (enterprise_user.update) and the MLflow artifact file download
+// (model_registry.mlflow_artifact_download).
 // No route is left a finding: a REST route whose operation an
 // action does over GraphQL is covered-by-graphql, a package manager's or
 // MLflow's protocol is client-protocol, and the rest is tracked by the issue
 // of its domain, an administrator's, a GitLab.com and a tier's route among
-// them, under 28 issues: one for each of 26 domains of the catalog and one
+// them, under 19 issues: one for each of 17 domains of the catalog and one
 // for each of the two it does not hold yet, the virtual registries and
 // GitLab Duo. A download is tracked even where its protocol is
 // client-protocol: a client-protocol route serves an index, a metadata
 // document, the URL or the location of the content, or takes an upload, and
 // what a package or a model version holds is served by a tracked route, so
 // the client-protocol routes whose summary says download are the ones
-// protocolDownloads names. The fifteen public_endpoint routes are tracked,
+// protocolDownloads names. The fourteen public_endpoint routes are tracked,
 // and a route's reason says it is public exactly when it is. It is sensitive
 // to the version on purpose: the client-go bump and a re-pin move its counts,
 // and that change is the evidence the triage was run again.
@@ -1146,12 +1152,12 @@ func TestRun_Repository_AdjudicatesEveryRouteNoActionReaches(t *testing.T) {
 			mislabeled = append(mislabeled, route.Route)
 		}
 	}
-	want := map[string]int{categoryTracked: 532, categoryClientProtocol: 150, categoryCoveredByGraphQL: 51}
-	if !reflect.DeepEqual(categories, want) || len(issues) != 28 || !issues[issueVirtualRegistryRoutes] || !issues[issueDuoRoutes] {
-		t.Errorf("declared %v under %d issues; want %v under one issue for each of 26 catalog domains and of the virtual registries and GitLab Duo, which it does not hold yet", categories, len(issues), want)
+	want := map[string]int{categoryTracked: 514, categoryClientProtocol: 150, categoryCoveredByGraphQL: 51}
+	if !reflect.DeepEqual(categories, want) || len(issues) != 19 || !issues[issueVirtualRegistryRoutes] || !issues[issueDuoRoutes] {
+		t.Errorf("declared %v under %d issues; want %v under one issue for each of 17 catalog domains and of the virtual registries and GitLab Duo, which it does not hold yet", categories, len(issues), want)
 	}
-	if len(public) != 15 || len(mislabeled) != 0 {
-		t.Errorf("%d public_endpoint routes tracked, want 15; routes whose reason says they are public and they are not, or the reverse: %q", len(public), mislabeled)
+	if len(public) != 14 || len(mislabeled) != 0 {
+		t.Errorf("%d public_endpoint routes tracked, want 14; routes whose reason says they are public and they are not, or the reverse: %q", len(public), mislabeled)
 	}
 	if astray, unused := protocolProblems(report); len(astray) != 0 || len(unused) != 0 {
 		t.Errorf("client-protocol routes no protocol root holds or whose summary says download unlisted: %q; roots and listed downloads no client-protocol route answers: %q", astray, unused)
