@@ -33789,7 +33789,7 @@
     },
     "annotations": {
       "destructiveHint": true,
-      "idempotentHint": true,
+      "idempotentHint": false,
       "openWorldHint": true,
       "readOnlyHint": false
     }
@@ -215207,7 +215207,7 @@
       "additionalProperties": false,
       "properties": {
         "direct_asset_path": {
-          "description": "Direct asset path of the release link, as it was set when the link was created (e.g. /binaries/app.zip). The leading slash is optional",
+          "description": "Direct asset path of the release link, the part of its direct_asset_url after /downloads (e.g. /binaries/app.zip). The leading slash is optional",
           "type": "string"
         },
         "project_id": {

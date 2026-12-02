@@ -9233,7 +9233,7 @@ Action guidance:
 - list: List releases for one project. Use this when the task asks for recent releases, release history, or release notes discovery.
 - update: Update a release identified by project_id and tag_name. Use this to edit the title, notes, release date, or associated milestones.
 Parameter guidance:
-- asset_download.direct_asset_path: release_asset_path. Source: direct_asset_path of a link from release.link_list. Avoid: Pass the link's direct asset path, not its name or its URL.
+- asset_download.direct_asset_path: release_asset_path. Source: The part after /downloads of the direct_asset_url of a link from release.link_list. Avoid: Pass the path that ends the link's direct_asset_url, after /downloads (/binaries/app.zip of .../-/releases/v1.2.0/downloads/binaries/app.zip), not the link's name, its url or the whole direct_asset_url.
 - asset_download.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - asset_download.tag_name: git_tag. Source: Release tag name from list output or task context.
 - create.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
@@ -16963,7 +16963,7 @@ Schedule a project's stopped review apps for deletion a week later, or with dry_
 - `limit` (integer): Maximum number of review apps to schedule, between 1 and 1000. GitLab takes 100 when omitted
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 
-Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
 
 #### gitlab_environment_get
 
@@ -27661,7 +27661,7 @@ Download a release asset by its direct asset path, following GitLab's redirect t
 
 **Parameters:**
 
-- `direct_asset_path` (string) (required): Direct asset path of the release link, as it was set when the link was created (e.g. /binaries/app.zip). The leading slash is optional
+- `direct_asset_path` (string) (required): Direct asset path of the release link, the part of its direct_asset_url after /downloads (e.g. /binaries/app.zip). The leading slash is optional
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `tag_name` (string) (required): Tag name of the release the asset belongs to
 

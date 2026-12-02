@@ -65,11 +65,11 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Token de grano fino**: Release: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#release))
 - **Comportamiento**: solo lectura, idempotente
 
-| Parámetro           | Tipo             | Requerido | Descripción                                                                                                                            |
-| ------------------- | ---------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `direct_asset_path` | `string`         | sí        | Direct asset path of the release link, as it was set when the link was created (e.g. /binaries/app.zip). The leading slash is optional |
-| `project_id`        | `string/integer` | sí        | Project ID or URL-encoded path                                                                                                         |
-| `tag_name`          | `string`         | sí        | Tag name of the release the asset belongs to                                                                                           |
+| Parámetro           | Tipo             | Requerido | Descripción                                                                                                                                      |
+| ------------------- | ---------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `direct_asset_path` | `string`         | sí        | Direct asset path of the release link, the part of its direct_asset_url after /downloads (e.g. /binaries/app.zip). The leading slash is optional |
+| `project_id`        | `string/integer` | sí        | Project ID or URL-encoded path                                                                                                                   |
+| `tag_name`          | `string`         | sí        | Tag name of the release the asset belongs to                                                                                                     |
 
 ### `release.create`
 
