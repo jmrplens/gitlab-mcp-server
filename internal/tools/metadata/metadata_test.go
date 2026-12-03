@@ -246,11 +246,11 @@ func TestFormatGetMarkdown_NoKAS_Coverage(t *testing.T) {
 	}
 }
 
-// TestGet_Plan_IsReadOffTheCaptureAndLeftOutWhenNullOrAbsent verifies the
-// plan GET /metadata sends from GitLab 19.6, which client-go's Metadata does
-// not model: published as GitLab spelled it, shown on the card, and left out
-// for the null GitLab.com sends and for an older instance's answer.
-func TestGet_Plan_IsReadOffTheCaptureAndLeftOutWhenNullOrAbsent(t *testing.T) {
+// TestGet_Plan_IsPublishedAndLeftOutWhenNullOrAbsent verifies the plan GET
+// /metadata sends from GitLab 19.6, read from client-go's Metadata.Plan:
+// published as GitLab spelled it, shown on the card, and left out for the
+// null GitLab.com sends and for an older instance's answer.
+func TestGet_Plan_IsPublishedAndLeftOutWhenNullOrAbsent(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		body string
