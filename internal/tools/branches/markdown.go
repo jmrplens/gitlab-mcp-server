@@ -178,7 +178,31 @@ func FormatProtectedListMarkdown(out ProtectedListOutput) string {
 	return b.String()
 }
 
+// FormatExistsMarkdown renders the answer to an existence check as a card:
+// the branch, the project and whether GitLab found the branch, with the next
+// step each answer leads to.
+func FormatExistsMarkdown(out ExistsOutput) string {
+	var b strings.Builder
+	c := toolutil.NewCard(&b, "Branch: "+out.BranchName)
+	c.Field("Project", out.ProjectID)
+	c.Bool("Exists", out.Exists)
+	if out.Exists {
+		c.End(
+			toolutil.HintAction(actionBranchGet, "read the branch with its head commit"),
+			toolutil.HintAction(actionMergeRequestCreate, "open a merge request from this branch"),
+		)
+		return b.String()
+	}
+	c.Note("GitLab answers a project the token cannot see as not found too.")
+	c.End(
+		toolutil.HintAction(actionBranchCreate, "create the branch from a ref"),
+		toolutil.HintAction(actionBranchList, "list the project's branches"),
+	)
+	return b.String()
+}
+
 func init() {
+	toolutil.RegisterMarkdown(FormatExistsMarkdown)
 	toolutil.RegisterMarkdownResult(formatBranchNotFound)
 	toolutil.RegisterMarkdown(FormatOutputMarkdown)
 	toolutil.RegisterMarkdown(FormatListMarkdown)

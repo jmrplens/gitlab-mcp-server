@@ -358,7 +358,9 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 		if err != nil {
 			t.Fatalf(fmtListToolsErr, err)
 		}
-		// 1124 = 1101 + the twenty-three actions of R-ROUTE wave 2, sixteen
+		// 1127 = 1124 + the three Free branch actions of R-ROUTE wave 3
+		// (issue 1611; expectedBaseDynamicCatalogActions names them). The
+		// 1124 was 1101 + the twenty-three actions of R-ROUTE wave 2, sixteen
 		// Free and seven Premium or Ultimate (issues 1622 to 1625, 1627 to
 		// 1629, 1631, 1633 and 1634; expectedEnterpriseDynamicCatalogActions
 		// names them). The 1101 was 1099 + dependency.project_export_create and
@@ -381,7 +383,7 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 		// 1073 was 1065 + 7 work item saved view actions (get/list/create/
 		// update/delete/subscribe/unsubscribe, Free, client-go v2.62.0)
 		// + 1 Dependency Firewall package evaluation (Premium).
-		const expectedTools = 1124
+		const expectedTools = 1127
 		if len(result.Tools) != expectedTools {
 			t.Errorf("tool count = %d, want %d", len(result.Tools), expectedTools)
 			for _, tool := range result.Tools {
@@ -397,8 +399,9 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 			t.Fatalf(fmtListToolsErr, err)
 		}
 		t.Logf("CE tool count: %d", len(result.Tools))
-		// 893 = 877 + the sixteen Free actions of R-ROUTE wave 2
-		// (expectedBaseDynamicCatalogActions names them). The 877
+		// 896 = 893 + the three Free branch actions of R-ROUTE wave 3
+		// (issue 1611). The 893 was 877 + the sixteen Free actions of
+		// R-ROUTE wave 2 (expectedBaseDynamicCatalogActions names them). The 877
 		// was 875 + feature_flags.feature_flag_settings_get and
 		// feature_flags.feature_flag_settings_update (Free, GitLab 19.4,
 		// issue 1626). The 875 was 874 + environment.stop_stale (Free,
@@ -418,7 +421,7 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 		// (group_webhooks.md and merge request dependencies are
 		// Premium/Ultimate). See cmd/audit_edition_tier. The base moved from
 		// 861 with the 7 work item saved view actions, which are Free.
-		const expectedTools = 893
+		const expectedTools = 896
 		if len(result.Tools) != expectedTools {
 			t.Errorf("tool count = %d, want %d", len(result.Tools), expectedTools)
 			for _, tool := range result.Tools {

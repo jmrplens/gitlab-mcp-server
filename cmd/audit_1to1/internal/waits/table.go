@@ -426,6 +426,16 @@ var upstreamWaits = []Entry{
 	},
 	{
 		Category: CategoryUpstream,
+		Sites:    []string{"branches.Exists", "branches.sendLegacyProtection"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "HEAD /projects/:/repository/branches/:"},
+			NoMethodFor{Route: "PUT /projects/:/repository/branches/:/protect"},
+			NoMethodFor{Route: "PUT /projects/:/repository/branches/:/unprotect"},
+		},
+		Reason: "client-go's BranchesService has no method for HEAD /projects/:id/repository/branches/:branch nor for PUT /projects/:id/repository/branches/:branch/protect and /unprotect, so branch.exists sends its HEAD, and branch.legacy_protect and branch.legacy_unprotect their PUT, through NewRequest, the two PUTs decoding the Branch entity into client-go's Branch",
+	},
+	{
+		Category: CategoryUpstream,
 		Sites:    []string{"dependencies.postNamespaceExport"},
 		Predicates: []Predicate{
 			NoMethodFor{Route: "POST /projects/:/dependency_list_exports"},

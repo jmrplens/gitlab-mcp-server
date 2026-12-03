@@ -101,6 +101,31 @@ var declaredUndocumentedEndpoints = []endpointDeclaration{
 			"(client-go's GetRawFileMetaData) without downloading it.",
 	},
 	{
+		Shape:    "/projects/*/repository/branches/*",
+		Methods:  []string{"HEAD"},
+		Category: categoryUndocumentedMethod,
+		Reason: "branches.md documents the GET and the DELETE of one branch and not its HEAD. lib/api/branches.rb mounts " +
+			"HEAD on the same resource ('Check if a branch exists', 204 or 404 with no body), the live record holds it, " +
+			"and branch.exists sends it through NewRequest, since client-go has no method for it.",
+	},
+	{
+		Shape:    "/projects/*/repository/branches/*/protect",
+		Methods:  []string{"PUT"},
+		Category: categoryDeprecatedRoute,
+		Reason: "branches.md keeps a 'Protect repository branch' heading that only sends a reader to POST " +
+			"/projects/:id/protected_branches, and lib/api/branches.rb still mounts PUT :id/repository/branches/:branch/protect " +
+			"with developers_can_push and developers_can_merge, noting it will be deprecated in favor of the protected " +
+			"branches API. The live record holds it, and branch.legacy_protect sends it.",
+	},
+	{
+		Shape:    "/projects/*/repository/branches/*/unprotect",
+		Methods:  []string{"PUT"},
+		Category: categoryDeprecatedRoute,
+		Reason: "the unprotect half of the same pair: branches.md's 'Unprotect repository branch' heading sends a reader to " +
+			"DELETE /projects/:id/protected_branches/:name, lib/api/branches.rb still mounts PUT " +
+			":id/repository/branches/:branch/unprotect, the live record holds it, and branch.legacy_unprotect sends it.",
+	},
+	{
 		Shape:    "/projects/*/packages/generic/...",
 		Category: categoryDocumentedElsewhere,
 		Reason: "the generic package registry is documented under doc/user/packages/generic_packages, not under " +

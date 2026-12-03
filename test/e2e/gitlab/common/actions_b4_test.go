@@ -83,6 +83,14 @@ const (
 	actionBranchDelete          harness.ActionID = "branch.delete"
 )
 
+// The three routes of the branches API beside the protected branches API:
+// the existence check and the protect and unprotect of one existing branch.
+const (
+	actionBranchExists          harness.ActionID = "branch.exists"
+	actionBranchLegacyProtect   harness.ActionID = "branch.legacy_protect"
+	actionBranchLegacyUnprotect harness.ActionID = "branch.legacy_unprotect"
+)
+
 // A tag's lifecycle, its protection, and the signature an unsigned tag has
 // none of.
 const (

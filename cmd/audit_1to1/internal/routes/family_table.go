@@ -24,8 +24,6 @@ const (
 	issueMRReviewRoutes = 1609
 	// issueRepositoryRoutes tracks the repository routes no action reaches.
 	issueRepositoryRoutes = 1610
-	// issueBranchRoutes tracks the branch routes no action reaches.
-	issueBranchRoutes = 1611
 	// issueUserRoutes tracks the user routes no action reaches.
 	issueUserRoutes = 1612
 	// issueAccessRoutes tracks the access routes no action reaches.
@@ -381,11 +379,6 @@ var routeFamilies = []routeFamily{
 		"downloads a snapshot of a project's Git repository as a tar archive: a download is an action to implement, bounded by toolutil.MaxDownloadBytes"),
 	publicEndpoint(issueRepositoryRoutes, 1, on(http.MethodGet), "/web_commits/public_key",
 		"reads the public key GitLab signs commits made in the web interface with"),
-	// The branch domain (issueBranchRoutes).
-	tracked(issueBranchRoutes, 1, on(http.MethodHead), "/projects/*/repository/branches/*",
-		"checks whether a branch exists without reading it; branch.get reads it"),
-	tracked(issueBranchRoutes, 2, on(http.MethodPut), "/projects/*/repository/branches/*/*",
-		"protects and unprotects a branch through the branches API; branch.protect and branch.unprotect do it through the protected branches API"),
 	// The user domain (issueUserRoutes).
 	tracked(issueUserRoutes, 5, on(), "/user/applications/**",
 		"lists, reads, creates, updates and deletes the OAuth applications the caller owns; admin.application_* manage the instance's"),

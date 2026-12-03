@@ -7,7 +7,9 @@
 // which mergerequests_test.go already drives: reading and listing it,
 // protecting it and changing the protection in place, the protection's
 // removal, which GitLab applies through a background job, the delete of
-// every merged branch, and the branch's own delete.
+// every merged branch, and the branch's own delete; and the three routes of
+// the branches API: the existence check and the protect and unprotect of one
+// existing branch.
 
 package common
 
@@ -143,5 +145,82 @@ func TestBranch_Lifecycle_ProtectUpdateUnprotectDelete(t *testing.T) {
 		harness.DoVoid(s, actionBranchDelete, branch)
 		refused := harness.Refused(s, actionBranchGet, branch, harness.FailureNotFound)
 		e.T.Logf("the read after the delete is refused: %s", firstLine(refused))
+	})
+}
+
+// The access levels the branches API's protect gives a rule: Developer for a
+// flag passed true, Maintainer for one passed false.
+const (
+	legacyDeveloperAccessLevel  = 30
+	legacyMaintainerAccessLevel = 40
+)
+
+// accessLevelsOf returns the access levels of a protection's entries.
+func accessLevelsOf(entries []branches.BranchAccessDescriptionOutput) []int {
+	levels := make([]int, 0, len(entries))
+	for _, entry := range entries {
+		levels = append(levels, entry.AccessLevel)
+	}
+	return levels
+}
+
+// TestBranch_BranchesAPI_ExistsLegacyProtectUnprotect creates a branch per
+// surface on a shared project and drives the three routes of the branches
+// API: the existence check answers true for it and false for a name the
+// repository does not hold, the legacy protect with developers_can_push true
+// and developers_can_merge false creates the rule of the branch's name with
+// Developer push and Maintainer merge access, which the protected branches
+// API reads back, and the legacy unprotect removes it, after which the
+// protected branch listing no longer holds it.
+func TestBranch_BranchesAPI_ExistsLegacyProtectUnprotect(t *testing.T) {
+	e := harness.New(t)
+
+	harness.SurfacesWith(e, func(e *harness.Env) fixture.Project {
+		return fixture.NewProject(e, fixture.WithNamePrefix("branches-api"))
+	}, func(e *harness.Env, surface harness.Surface, project fixture.Project) {
+		s := e.On(surface)
+		params := map[string]any{"project_id": project.IDParam()}
+		name := "legacy/" + e.Name("br")
+		branch := withParams(params, map[string]any{"branch_name": name})
+
+		created := harness.Do[branches.Output](s, actionBranchCreate, withParams(branch, map[string]any{"ref": project.DefaultBranch}))
+		if created.Name != name {
+			e.T.Fatalf("branch create answered %+v, want %s", created, name)
+		}
+
+		found := harness.Do[branches.ExistsOutput](s, actionBranchExists, branch)
+		if !found.Exists || found.BranchName != name {
+			e.T.Errorf("branch exists answered %+v for the branch just created, want exists=true for %s", found, name)
+		}
+		missing := harness.Do[branches.ExistsOutput](s, actionBranchExists, withParams(params, map[string]any{"branch_name": name + "-missing"}))
+		if missing.Exists {
+			e.T.Errorf("branch exists answered %+v for a name the repository does not hold, want exists=false", missing)
+		}
+
+		protected := harness.Do[branches.Output](s, actionBranchLegacyProtect, withParams(branch, map[string]any{
+			"developers_can_push": true, "developers_can_merge": false,
+		}))
+		if protected.Name != name {
+			e.T.Errorf("legacy protect answered %+v, want the branch %s", protected, name)
+		}
+		e.T.Logf("legacy protect answered protected=%t developers_can_push=%t developers_can_merge=%t",
+			protected.Protected, protected.DevelopersCanPush, protected.DevelopersCanMerge)
+		rule := harness.Do[branches.ProtectedOutput](s, actionBranchGetProtected, branch)
+		if push := accessLevelsOf(rule.PushAccessLevels); !slices.Equal(push, []int{legacyDeveloperAccessLevel}) {
+			e.T.Errorf("the rule legacy protect made for %s grants push to %v, want [%d]", name, push, legacyDeveloperAccessLevel)
+		}
+		if merge := accessLevelsOf(rule.MergeAccessLevels); !slices.Equal(merge, []int{legacyMaintainerAccessLevel}) {
+			e.T.Errorf("the rule legacy protect made for %s grants merge to %v, want [%d]", name, merge, legacyMaintainerAccessLevel)
+		}
+
+		unprotected := harness.Do[branches.Output](s, actionBranchLegacyUnprotect, branch)
+		if unprotected.Name != name {
+			e.T.Errorf("legacy unprotect answered %+v, want the branch %s", unprotected, name)
+		}
+		remaining := harness.Eventually(s, actionBranchListProtected, params, unprotectPollInterval, unprotectPollTimeout,
+			func(out branches.ProtectedListOutput) bool {
+				return !slices.Contains(protectedBranchNames(out.Branches), name)
+			})
+		e.T.Logf("%d protected branch(es) remain after the legacy unprotect of %s", len(remaining.Branches), name)
 	})
 }

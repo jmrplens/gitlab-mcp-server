@@ -1115,12 +1115,16 @@ var protocolDownloads = map[string]string{
 // role routes (member_role.list_admin, create_admin and delete_admin), the
 // CI/CD catalog publish (ci_catalog.publish), the update of an enterprise
 // user (enterprise_user.update) and the MLflow artifact file download
-// (model_registry.mlflow_artifact_download).
+// (model_registry.mlflow_artifact_download). R-ROUTE's third wave took the
+// three branch routes client-go does not model, retiring the branch domain's
+// issue: the existence check (branch.exists, a HEAD) and the protect and
+// unprotect of the branches API (branch.legacy_protect and legacy_unprotect),
+// each sent through NewRequest.
 // No route is left a finding: a REST route whose operation an
 // action does over GraphQL is covered-by-graphql, a package manager's or
 // MLflow's protocol is client-protocol, and the rest is tracked by the issue
 // of its domain, an administrator's, a GitLab.com and a tier's route among
-// them, under 19 issues: one for each of 17 domains of the catalog and one
+// them, under 18 issues: one for each of 16 domains of the catalog and one
 // for each of the two it does not hold yet, the virtual registries and
 // GitLab Duo. A download is tracked even where its protocol is
 // client-protocol: a client-protocol route serves an index, a metadata
@@ -1152,9 +1156,9 @@ func TestRun_Repository_AdjudicatesEveryRouteNoActionReaches(t *testing.T) {
 			mislabeled = append(mislabeled, route.Route)
 		}
 	}
-	want := map[string]int{categoryTracked: 514, categoryClientProtocol: 150, categoryCoveredByGraphQL: 51}
-	if !reflect.DeepEqual(categories, want) || len(issues) != 19 || !issues[issueVirtualRegistryRoutes] || !issues[issueDuoRoutes] {
-		t.Errorf("declared %v under %d issues; want %v under one issue for each of 17 catalog domains and of the virtual registries and GitLab Duo, which it does not hold yet", categories, len(issues), want)
+	want := map[string]int{categoryTracked: 511, categoryClientProtocol: 150, categoryCoveredByGraphQL: 51}
+	if !reflect.DeepEqual(categories, want) || len(issues) != 18 || !issues[issueVirtualRegistryRoutes] || !issues[issueDuoRoutes] {
+		t.Errorf("declared %v under %d issues; want %v under one issue for each of 16 catalog domains and of the virtual registries and GitLab Duo, which it does not hold yet", categories, len(issues), want)
 	}
 	if len(public) != 14 || len(mislabeled) != 0 {
 		t.Errorf("%d public_endpoint routes tracked, want 14; routes whose reason says they are public and they are not, or the reverse: %q", len(public), mislabeled)

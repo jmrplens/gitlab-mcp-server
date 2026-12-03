@@ -1478,10 +1478,13 @@ func newBranchSpecsByTool(t *testing.T) map[string]toolutil.ActionSpec {
 		"GET " + base + "/main": {http.StatusOK, `{"name":"main","default":true,"protected":true,"commit":{"id":"abc123"}}`, nil},
 		"POST " + base:          {http.StatusCreated, `{"name":"new","commit":{"id":"xyz"}}`, nil},
 		"DELETE /api/v4/projects/42/repository/merged_branches": {http.StatusNoContent, "", nil},
-		"GET " + base:               {http.StatusOK, `[{"name":"main","default":true,"protected":true,"commit":{"id":"abc123"}}]`, pg1},
-		"POST " + protBase:          {http.StatusCreated, protJSON, nil},
-		"GET " + protBase + "/main": {http.StatusOK, protJSON, nil},
-		"GET " + protBase:           {http.StatusOK, `[` + protJSON + `]`, pg1},
+		"GET " + base:                     {http.StatusOK, `[{"name":"main","default":true,"protected":true,"commit":{"id":"abc123"}}]`, pg1},
+		"POST " + protBase:                {http.StatusCreated, protJSON, nil},
+		"GET " + protBase + "/main":       {http.StatusOK, protJSON, nil},
+		"GET " + protBase:                 {http.StatusOK, `[` + protJSON + `]`, pg1},
+		"HEAD " + base + "/main":          {http.StatusNoContent, "", nil},
+		"PUT " + base + "/main/protect":   {http.StatusOK, `{"name":"main","protected":true,"developers_can_push":true}`, nil},
+		"PUT " + base + "/main/unprotect": {http.StatusOK, `{"name":"main","protected":false}`, nil},
 	}
 
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -1663,6 +1666,9 @@ func TestActionSpecs_CallAllRoutes(t *testing.T) {
 		{"gitlab_protected_branches_list", map[string]any{"project_id": "42"}},
 		{"gitlab_protected_branch_get", map[string]any{"project_id": "42", "branch_name": "main"}},
 		{"gitlab_protected_branch_update", map[string]any{"project_id": "42", "branch_name": "main", "allow_force_push": true}},
+		{"gitlab_branch_exists", map[string]any{"project_id": "42", "branch_name": "main"}},
+		{"gitlab_branch_legacy_protect", map[string]any{"project_id": "42", "branch_name": "main", "developers_can_push": true}},
+		{"gitlab_branch_legacy_unprotect", map[string]any{"project_id": "42", "branch_name": "main"}},
 	}
 
 	for _, tt := range tools {
@@ -1673,14 +1679,14 @@ func TestActionSpecs_CallAllRoutes(t *testing.T) {
 }
 
 // TestActionSpecs_Metadata pins the discovery metadata the catalog publishes
-// for the branch actions: ten tools, each owned by this package, each carrying
-// usage text, aliases and parameter guidance. It reads the specs and calls no
-// route.
+// for the branch actions: thirteen tools, each owned by this package, each
+// carrying usage text, aliases and parameter guidance. It reads the specs and
+// calls no route.
 func TestActionSpecs_Metadata(t *testing.T) {
 	byTool := newBranchSpecsByTool(t)
 
-	if len(byTool) != 10 {
-		t.Fatalf("len(byTool) = %d, want 10", len(byTool))
+	if len(byTool) != 13 {
+		t.Fatalf("len(byTool) = %d, want 13", len(byTool))
 	}
 	for toolName, spec := range byTool {
 		if spec.OwnerPackage != "branches" {
@@ -1706,6 +1712,28 @@ func TestActionSpecs_Metadata(t *testing.T) {
 	protect := byTool["gitlab_branch_protect"]
 	if protect.Usage == "" || protect.ParameterGuidance["push_access_level"].SemanticRole == "" {
 		t.Fatalf("gitlab_branch_protect metadata incomplete: usage=%q push_guidance=%q", protect.Usage, protect.ParameterGuidance["push_access_level"].SemanticRole)
+	}
+}
+
+// TestActionSpecs_BranchesAPIActions_AreClassified pins the classification
+// of the three actions the branches API routes added: the existence check a
+// read with guidance on its branch name, the legacy protect an idempotent,
+// non-destructive write and the legacy unprotect an idempotent, destructive
+// one. It reads the specs and calls no route.
+func TestActionSpecs_BranchesAPIActions_AreClassified(t *testing.T) {
+	byTool := newBranchSpecsByTool(t)
+
+	exists := byTool["gitlab_branch_exists"]
+	if !exists.ReadOnly || exists.Usage == "" || exists.ParameterGuidance["branch_name"].SemanticRole == "" {
+		t.Errorf("gitlab_branch_exists: read-only=%t usage=%q guidance(branch_name)=%q, want a read with usage and guidance", exists.ReadOnly, exists.Usage, exists.ParameterGuidance["branch_name"].SemanticRole)
+	}
+	legacyProtect := byTool["gitlab_branch_legacy_protect"]
+	if legacyProtect.ReadOnly || legacyProtect.Route.Destructive || !legacyProtect.Idempotent {
+		t.Errorf("gitlab_branch_legacy_protect: read-only=%t destructive=%t idempotent=%t, want an idempotent, non-destructive write", legacyProtect.ReadOnly, legacyProtect.Route.Destructive, legacyProtect.Idempotent)
+	}
+	legacyUnprotect := byTool["gitlab_branch_legacy_unprotect"]
+	if legacyUnprotect.ReadOnly || !legacyUnprotect.Route.Destructive || !legacyUnprotect.Idempotent {
+		t.Errorf("gitlab_branch_legacy_unprotect: read-only=%t destructive=%t idempotent=%t, want an idempotent, destructive write", legacyUnprotect.ReadOnly, legacyUnprotect.Route.Destructive, legacyUnprotect.Idempotent)
 	}
 }
 
