@@ -20,8 +20,8 @@
 
 | Metric                                                |  Value |
 | ----------------------------------------------------- | -----: |
-| Total test functions                                  | 24,948 |
-| Unit test functions                                   | 23,012 |
+| Total test functions                                  | 24,950 |
+| Unit test functions                                   | 23,014 |
 | E2E test functions                                    |  1,936 |
 | cmd test functions                                    |  6,259 |
 | Test files (internal/)                                |    828 |
@@ -39,7 +39,7 @@
 | -------------------------------------- | -----: | ----: |
 | `TestFunc_Scenario` (2-part)           | 14,018 | 56.2% |
 | `TestFunc` (no underscore)             |    923 |  3.7% |
-| `TestFunc_Scenario_Expected` (3+ part) | 10,007 | 40.1% |
+| `TestFunc_Scenario_Expected` (3+ part) | 10,009 | 40.1% |
 
 ## Test Distribution
 
@@ -49,10 +49,10 @@
 | ----------------------- | -------------: | ---------: | ----------------------------------------------------------------------------------------------- |
 | Core packages           |          4,400 |        274 | shared runtime packages such as config, GitLab client, OAuth, resources, prompts, and utilities |
 | Tools orchestration     |            459 |         17 | registration, meta-tool dispatch, safe mode, validation, markdown, and routing tests            |
-| Tool sub-packages (182) |         11,894 |        537 | domain-specific GitLab tool handlers                                                            |
+| Tool sub-packages (182) |         11,896 |        537 | domain-specific GitLab tool handlers                                                            |
 | E2E integration         |          1,936 |        471 | build-tagged; only test/e2e/gitlab and test/e2e/orbit need a real instance                      |
 | cmd packages            |          6,259 |        529 | server entry point and developer command utilities                                              |
-| **Total**               |     **24,948** |  **1,828** |                                                                                                 |
+| **Total**               |     **24,950** |  **1,828** |                                                                                                 |
 
 ### Core Packages
 
@@ -223,7 +223,7 @@
 | importservice           |         35 |          1 |   100.0% |         5 |
 | instancevariables       |         58 |          3 |   100.0% |         5 |
 | integrations            |         89 |          6 |   100.0% |        12 |
-| invites                 |         67 |          3 |   100.0% |         8 |
+| invites                 |         69 |          3 |   100.0% |         8 |
 | issuediscussions        |         36 |          2 |   100.0% |         6 |
 | issuelinks              |         78 |          4 |   100.0% |         4 |
 | issuenotes              |         56 |          2 |   100.0% |         5 |
@@ -315,7 +315,7 @@
 | wikis                   |         91 |          3 |   100.0% |        11 |
 | workitems               |        147 |          6 |   100.0% |         6 |
 | workitemsavedviews      |         63 |          4 |   100.0% |         7 |
-| **Total**               | **11,894** |    **537** |          | **1,291** |
+| **Total**               | **11,896** |    **537** |          | **1,291** |
 
 </details>
 

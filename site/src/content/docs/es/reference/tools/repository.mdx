@@ -121,15 +121,15 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Token de grano fino**: Repository: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#repository))
 - **Comportamiento**: solo lectura, idempotente
 
-| Parámetro           | Tipo                                                                                   | Requerido | Descripción                                                                                         |
-| ------------------- | -------------------------------------------------------------------------------------- | --------- | --------------------------------------------------------------------------------------------------- |
-| `project_id`        | `string/integer`                                                                       | sí        | Project ID or URL-encoded path                                                                      |
-| `exclude_paths`     | `string[]`                                                                             | no        | Paths to leave out of the archive                                                                   |
-| `format`            | `string` (`bz2`, `gz`, `tar`, `tar.bz2`, `tar.gz`, `tb2`, `tbz`, `tbz2`, `tgz`, `zip`) | no        | Archive format: tar.gz, tar.bz2, tbz, tbz2, tb2, bz2, tar, gz, tgz or zip (default: tar.gz)         |
-| `include_lfs_blobs` | `boolean`                                                                              | no        | Include the objects of Git LFS files rather than their pointers (default true)                      |
-| `path`              | `string`                                                                               | no        | Subdirectory of the repository to archive (default: the whole repository)                           |
-| `ref_type`          | `string` (`heads`, `tags`)                                                             | no        | Type of the ref in sha when a branch and a tag share its name: heads (the branch) or tags (the tag) |
-| `sha`               | `string`                                                                               | no        | Commit SHA, branch or tag to archive (default: the tip of the default branch)                       |
+| Parámetro           | Tipo                                                                                   | Requerido | Descripción                                                                                             |
+| ------------------- | -------------------------------------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------- |
+| `project_id`        | `string/integer`                                                                       | sí        | Project ID or URL-encoded path                                                                          |
+| `exclude_paths`     | `string[]`                                                                             | no        | Paths to leave out of the archive, each one the commit holds: GitLab answers 404 for a path it does not |
+| `format`            | `string` (`bz2`, `gz`, `tar`, `tar.bz2`, `tar.gz`, `tb2`, `tbz`, `tbz2`, `tgz`, `zip`) | no        | Archive format: tar.gz, tar.bz2, tbz, tbz2, tb2, bz2, tar, gz, tgz or zip (default: tar.gz)             |
+| `include_lfs_blobs` | `boolean`                                                                              | no        | Include the objects of Git LFS files rather than their pointers (default true)                          |
+| `path`              | `string`                                                                               | no        | Subdirectory of the repository to archive (default: the whole repository)                               |
+| `ref_type`          | `string` (`heads`, `tags`)                                                             | no        | Type of the ref in sha when a branch and a tag share its name: heads (the branch) or tags (the tag)     |
+| `sha`               | `string`                                                                               | no        | Commit SHA, branch or tag to archive (default: the tip of the default branch)                           |
 
 ### `repository.blob`
 

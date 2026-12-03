@@ -21978,11 +21978,7 @@
       "package": "internal/tools/users",
       "kind": "rest",
       "method": "POST",
-      "path": "/vscode/settings_sync/v1/resource/machines",
-      "body": [
-        "content",
-        "version"
-      ]
+      "path": "/vscode/settings_sync/v1/resource/machines"
     },
     {
       "package": "internal/tools/users",
@@ -22003,11 +21999,7 @@
       "package": "internal/tools/users",
       "kind": "rest",
       "method": "POST",
-      "path": "/vscode/settings_sync/v1/resource/settings",
-      "body": [
-        "content",
-        "version"
-      ]
+      "path": "/vscode/settings_sync/v1/resource/settings"
     },
     {
       "package": "internal/tools/users",

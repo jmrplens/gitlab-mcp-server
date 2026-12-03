@@ -990,7 +990,7 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1195 tools, one per operation
 - gitlab_issue_update: Update a GitLab issue.
 - gitlab_issue_weight_event_list: List weight events for an issue (Premium/Ultimate).
 - gitlab_job_artifacts: Download the full artifact archive for a CI job, or one report named by file_type (GitLab 19.4 or later), base64-encoded when it is 1 MB or less.
-- gitlab_job_artifacts_tree: List the files and directories of a CI job's artifacts archive, at one directory or recursively, with pagination.
+- gitlab_job_artifacts_tree: List the files and directories of a CI job's artifacts archive, one directory at a time, with pagination.
 - gitlab_job_cancel: Cancel a CI job.
 - gitlab_job_delete_artifacts: Delete the artifacts for one CI job (destructive).
 - gitlab_job_delete_project_artifacts: Delete every eligible artifact across a project (destructive, irreversible).

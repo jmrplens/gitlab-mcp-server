@@ -761,6 +761,9 @@
         {
           "kind": "rest",
           "route": "GET /groups/:id/invitations",
+          "placeholders": {
+            "id": "group_id"
+          },
           "class": "mandatory",
           "classic": "read_api",
           "sites": [
@@ -787,6 +790,9 @@
         {
           "kind": "rest",
           "route": "GET /projects/:id/invitations",
+          "placeholders": {
+            "id": "project_id"
+          },
           "class": "mandatory",
           "classic": "read_api",
           "sites": [
@@ -38473,7 +38479,7 @@
           "class": "alternative",
           "classic": "api",
           "sites": [
-            "users.accountPost"
+            "users.accountPostAs"
           ]
         },
         {
@@ -38486,7 +38492,7 @@
           "class": "alternative",
           "classic": "api",
           "sites": [
-            "users.accountPost"
+            "users.accountPostAs"
           ]
         }
       ],
