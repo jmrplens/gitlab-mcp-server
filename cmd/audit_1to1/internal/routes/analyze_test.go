@@ -882,8 +882,10 @@ func TestRun_Repository_GateIsGreen(t *testing.T) {
 // GroupPlaceholderReassignments service. Since the v3.38.1 pin the service is
 // declared UNWRAPPED_TRACKED, so the two placeholder routes inherit that
 // decision with the issue it names and the family row that answered them is
-// gone, while GET /pipelines stays tracked until an action lists the user's
-// pipelines, ListUserPipelines being decided by nothing. The route Workhorse
+// gone. GET /pipelines stayed tracked until an action listed the user's
+// pipelines, and R-ROUTE's fourth wave reached it: pipeline.list_mine sends
+// it through ListUserPipelines, so it is reached and answered by no family
+// row. The route Workhorse
 // authorizes the reassignment's CSV upload at skips the fine-grained check
 // for workhorse_pre_authorization and is no route a caller sends.
 func TestRun_Repository_HoldsTheRoutesClientGoLaterModels(t *testing.T) {
@@ -893,9 +895,8 @@ func TestRun_Repository_HoldsTheRoutesClientGoLaterModels(t *testing.T) {
 		byRoute[route.Route] = route
 	}
 	t.Run("GET /pipelines", func(t *testing.T) {
-		route := byRoute["GET /pipelines"]
-		if route.Class != ClassDeclared || route.Category != categoryTracked || route.Issue == 0 || !slices.Equal(route.SDKMethods, []string{"Pipelines.ListUserPipelines"}) {
-			t.Errorf("GET /pipelines = %+v, want it tracked by a family row and sent by Pipelines.ListUserPipelines", route)
+		if route, answered := byRoute["GET /pipelines"]; answered || !slices.Contains(report.Reached, "GET /pipelines") {
+			t.Errorf("GET /pipelines = %+v (answered: %v), want it reached, as pipeline.list_mine sends it", route, answered)
 		}
 	})
 	for name, method := range map[string]string{

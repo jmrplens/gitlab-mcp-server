@@ -202,16 +202,6 @@ var declaredUnpaginatedCollections = []paginationDeclaration{
 			"does paginate.",
 	},
 	{
-		Package:  toolsDir + "/issues",
-		Action:   "issue.metric_image_list",
-		Category: categoryEndpointNotPaginated,
-		Reason: "the metric images of an incident come from GET /projects/:id/issues/:issue_iid/metric_images, which " +
-			"the record holds with no page and no per_page, and whose handler presents " +
-			"issue.metric_images.order_created_at_asc without paginate (ee/lib/ee/api/issues.rb). What put this on " +
-			"the list is GET /projects/:id/issues, the issue list issue.list reads from the same package, which " +
-			"GitLab does paginate.",
-	},
-	{
 		Package:  toolsDir + "/commitdiscussions",
 		Action:   "repository.commit_discussion_note_list",
 		Category: categoryEndpointNotPaginated,
