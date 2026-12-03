@@ -669,6 +669,42 @@ var upstreamWaits = []Entry{
 	},
 	{
 		Category: CategoryUpstream,
+		Sites:    []string{"issues.Clone", "issues.UserAgentDetail"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "POST /projects/:/issues/:/clone"},
+			NoMethodFor{Route: "GET /projects/:/issues/:/user_agent_detail"},
+		},
+		Reason: "client-go's IssuesService moves an issue but has no method for POST /projects/:id/issues/:issue_iid/clone, nor for GET /projects/:id/issues/:issue_iid/user_agent_detail, so issue.clone and issue.user_agent_detail send their request through NewRequest, the clone decoding the Issue entity into client-go's Issue",
+	},
+	{
+		Category: CategoryUpstream,
+		Sites:    []string{"issues.ListMetricImages", "issues.UploadMetricImage", "issues.UpdateMetricImage", "issues.DeleteMetricImage"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "GET /projects/:/issues/:/metric_images"},
+			NoMethodFor{Route: "POST /projects/:/issues/:/metric_images"},
+			NoMethodFor{Route: "PUT /projects/:/issues/:/metric_images/:"},
+			NoMethodFor{Route: "DELETE /projects/:/issues/:/metric_images/:"},
+		},
+		Reason: "client-go's AlertManagementService manages an alert's metric images and nothing models an incident's, the four routes of /projects/:id/issues/:issue_iid/metric_images GitLab's Enterprise Edition mounts, so issue.metric_image_list, metric_image_update and metric_image_delete send their request through NewRequest and issue.metric_image_upload its multipart form through UploadRequest, decoding the IssuableMetricImage entity into client-go's MetricImage",
+	},
+	{
+		Category: CategoryUpstream,
+		Sites:    []string{"issuediscussions.ListNotes", "issuediscussions.GetNote", "issuediscussions.Resolve"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "GET /projects/:/issues/:/discussions/:/notes"},
+			NoMethodFor{Route: "GET /projects/:/issues/:/discussions/:/notes/:"},
+			NoMethodFor{Route: "PUT /projects/:/issues/:/discussions/:"},
+		},
+		Reason: "client-go models the writes of an issue discussion's notes and neither read, GET /projects/:id/issues/:noteable_id/discussions/:discussion_id/notes and its /:note_id, and resolves a merge request's discussion and not an issue's, PUT /projects/:id/issues/:noteable_id/discussions/:discussion_id, so issue.discussion_note_list, issue.discussion_note_get and issue.discussion_resolve send their request through NewRequest",
+	},
+	{
+		Category:   CategoryUpstream,
+		Sites:      []string{"resourceevents.GetIssueWeightEvent"},
+		Predicates: []Predicate{NoMethodFor{Route: "GET /projects/:/issues/:/resource_weight_events/:"}},
+		Reason:     "client-go's ResourceWeightEventsService lists an issue's weight events and reads none of them, so issue.event_issue_weight_get sends GET /projects/:id/issues/:eventable_id/resource_weight_events/:event_id through NewRequest and reads the weight off the captured answer as the list does",
+	},
+	{
+		Category: CategoryUpstream,
 		Sites:    []string{"dependencies.postNamespaceExport"},
 		Predicates: []Predicate{
 			NoMethodFor{Route: "POST /projects/:/dependency_list_exports"},

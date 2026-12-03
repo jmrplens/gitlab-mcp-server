@@ -221,6 +221,30 @@ var declaredUndocumentedEndpoints = []endpointDeclaration{
 			"declaration of the notes route above gives; mr_review.discussion_note_get sends it.",
 	},
 	{
+		Shape:    "/projects/*/issues/*/discussions/*/notes",
+		Methods:  []string{"GET"},
+		Category: categoryUndocumentedMethod,
+		Reason: "discussions.md documents the POST of an issue discussion's notes and the PUT and DELETE of one note, " +
+			"and not their GET. lib/api/discussions.rb mounts the GET of the notes and of one note for every noteable, " +
+			"the live record holds both for issues, and issue.discussion_note_list and issue.discussion_note_get send them.",
+	},
+	{
+		Shape:    "/projects/*/issues/*/discussions/*/notes/*",
+		Methods:  []string{"GET"},
+		Category: categoryUndocumentedMethod,
+		Reason: "the GET of one note of an issue discussion, which discussions.md leaves out for the reason the " +
+			"declaration of the notes route above gives; issue.discussion_note_get sends it.",
+	},
+	{
+		Shape:    "/projects/*/issues/*/discussions/*",
+		Methods:  []string{"PUT"},
+		Category: categoryUndocumentedMethod,
+		Reason: "discussions.md documents the resolve of a merge request discussion and, for an issue discussion, only " +
+			"its GET. lib/api/discussions.rb mounts PUT :id/issues/:noteable_id/discussions/:discussion_id with a " +
+			"required resolved for every type Noteable.resolvable_types names, Issue among them, the live record holds " +
+			"it, and issue.discussion_resolve sends it.",
+	},
+	{
 		Shape:    "/projects/*/repository/commits/*/discussions/*/notes",
 		Methods:  []string{"GET"},
 		Category: categoryUndocumentedMethod,

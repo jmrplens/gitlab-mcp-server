@@ -458,12 +458,22 @@ const actionMRReviewers harness.ActionID = "merge_request.reviewers"
 // The licensed reads of the issue tool.
 const (
 	actionIssueWeightEventList    harness.ActionID = "issue.event_issue_weight_list"
+	actionIssueWeightEventGet     harness.ActionID = "issue.event_issue_weight_get"
 	actionIssueUpdate             harness.ActionID = "issue.update"
 	actionIssueGet                harness.ActionID = "issue.get"
 	actionIterationListProject    harness.ActionID = "issue.iteration_list_project"
 	actionIterationListGroup      harness.ActionID = "issue.iteration_list_group"
 	actionIssueIterationEventList harness.ActionID = "issue.event_issue_iteration_list"
 	actionIssueIterationEventGet  harness.ActionID = "issue.event_issue_iteration_get"
+)
+
+// The metric images of an incident, which GitLab's Enterprise Edition mounts
+// behind a Premium licensed feature.
+const (
+	actionIssueMetricImageList   harness.ActionID = "issue.metric_image_list"
+	actionIssueMetricImageUpload harness.ActionID = "issue.metric_image_upload"
+	actionIssueMetricImageUpdate harness.ActionID = "issue.metric_image_update"
+	actionIssueMetricImageDelete harness.ActionID = "issue.metric_image_delete"
 )
 
 // The work item update, driven here for the widgets it can set only on a

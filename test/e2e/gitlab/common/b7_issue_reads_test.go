@@ -6,7 +6,8 @@
 // b7_issue_reads_test.go covers the issue reads that reach an issue from
 // outside the project it lives in (by its global id, across every project
 // the caller can see, and across a group) and the three scopes of the issue
-// counts. The old CE suite asserted all six; the rebuilt suite reached them
+// counts, and the administrator's read of the user agent an issue was
+// created with. The old CE suite asserted the first six; the rebuilt suite reached them
 // only from the read sweep, which binds parameters from the shared World and
 // asserts nothing about the answer.
 //
@@ -17,6 +18,7 @@
 package common
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/issues"
@@ -142,6 +144,31 @@ func TestIssueStatistics_GlobalGroupAndProject(t *testing.T) {
 		counts := all.Statistics.Counts
 		if counts.Opened < 1 || counts.All < counts.Opened {
 			e.T.Errorf("the global issue counts are %+v, want at least one open issue and a total no smaller than it", counts)
+		}
+	})
+}
+
+// TestIssue_UserAgentDetail_AnAdministratorReadsIt reads, on every surface,
+// the user agent detail GitLab recorded when the fixture issue was created,
+// which only an administrator may. GitLab records one only when it ran a
+// spam check on the creation, so an answer naming no recorded detail is
+// logged rather than failed, as the snippet reads do.
+func TestIssue_UserAgentDetail_AnAdministratorReadsIt(t *testing.T) {
+	e := harness.New(t, harness.Needs(harness.NeedAdmin))
+
+	harness.SurfacesWith(e, func(e *harness.Env) issueFixture {
+		return newIssueFixture(e, "issueuseragent")
+	}, func(e *harness.Env, surface harness.Surface, f issueFixture) {
+		detail, err := harness.Try[issues.UserAgentDetailOutput](e.On(surface), actionIssueUserAgentDetail, f.params())
+		if err != nil {
+			if !strings.Contains(err.Error(), "recorded no user agent detail") {
+				e.T.Fatalf("user_agent_detail for issue #%d was refused: %v", f.issue.IID, err)
+			}
+			e.T.Logf("user_agent_detail: GitLab recorded no user agent detail for issue #%d: %s", f.issue.IID, firstLine(err.Error()))
+			return
+		}
+		if detail.IssueIID != f.issue.IID || (detail.UserAgent == "" && detail.IPAddress == "") {
+			e.T.Errorf("user_agent_detail answered %+v, want the user agent or the address issue #%d was created from", detail, f.issue.IID)
 		}
 	})
 }

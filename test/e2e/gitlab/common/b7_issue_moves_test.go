@@ -5,7 +5,8 @@
 
 // b7_issue_moves_test.go covers the two writes that change where an issue
 // sits: the move to another project, and the reorder within its own list.
-// Neither was reached by the rebuilt suite.
+// Neither was reached by the rebuilt suite. Beside them, the clone into
+// another project, which copies an issue and leaves it where it was.
 //
 // The two are asserted differently on purpose, and the difference is what
 // the old CE suite did with each. The move is a happy path it asserted. The
@@ -56,6 +57,41 @@ func TestIssueMove_ToAnotherProject_AnswersTheIssueInTheTarget(t *testing.T) {
 		}
 		if moved.IID == 0 || moved.Title != title {
 			e.T.Errorf("move answered %+v, want the issue titled %q with an iid of its own in the target", moved, title)
+		}
+	})
+}
+
+// TestIssueClone_ToAnotherProject_AnswersTheCopyAndLeavesTheSource creates
+// an issue of its own on every surface in the source project, comments on
+// it, and clones it with its notes into the target project, reading the copy
+// off the answer and the source back from where it was: a clone, unlike a
+// move, leaves the source open in its own project.
+func TestIssueClone_ToAnotherProject_AnswersTheCopyAndLeavesTheSource(t *testing.T) {
+	e := harness.New(t)
+
+	harness.SurfacesWith(e, func(e *harness.Env) issueMoveFixture {
+		return issueMoveFixture{
+			source: fixture.NewProject(e, fixture.WithNamePrefix("issueclonefrom")),
+			target: fixture.NewProject(e, fixture.WithNamePrefix("issuecloneto")),
+		}
+	}, func(e *harness.Env, surface harness.Surface, f issueMoveFixture) {
+		s := e.On(surface)
+		title := "clone fixture for the " + string(surface) + " surface"
+		issue := fixture.NewIssue(e, f.source, title)
+
+		copied := harness.Do[issues.Output](s, actionIssueClone, map[string]any{
+			"project_id": f.source.IDParam(), "issue_iid": issue.IID, "to_project_id": f.target.ID, "with_notes": true,
+		})
+		if copied.ProjectID != f.target.ID || copied.IID == 0 || copied.Title != title {
+			e.T.Errorf("clone answered %+v, want an issue titled %q in project %d", copied, title, f.target.ID)
+		}
+		if copied.ID == issue.ID {
+			e.T.Errorf("clone answered the source issue %d itself, want a copy of its own", issue.ID)
+		}
+
+		source := harness.Do[issues.Output](s, actionIssueGet, map[string]any{"project_id": f.source.IDParam(), "issue_iid": issue.IID})
+		if source.ID != issue.ID || source.State != "opened" {
+			e.T.Errorf("the source issue after the clone reads %+v, want issue %d still open", source, issue.ID)
 		}
 	})
 }

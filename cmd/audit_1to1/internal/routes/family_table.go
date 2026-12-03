@@ -238,19 +238,12 @@ var routeFamilies = []routeFamily{
 		"lists the namespaces a project can be transferred to; group.transfer_locations lists a group's and project.transfer transfers it"),
 	tracked(issueProjectRoutes, 2, on(http.MethodGet), "/projects/*/uploads/**",
 		"downloads a file uploaded to a project's Markdown by its ID or by its secret and name, through ProjectMarkdownUploads; project.upload_* upload, list and delete them, and a download is an action to implement, bounded by toolutil.MaxDownloadBytes"),
-	// The issue and work item domain (issueIssueRoutes).
-	tracked(issueIssueRoutes, 4, on(), "/projects/*/issues/*/metric_images/**",
-		"lists, uploads, updates and deletes an incident's metric images; admin.alert_metric_image_* do the same for an alert"),
-	tracked(issueIssueRoutes, 1, on(http.MethodGet), "/projects/*/issues/*/resource_weight_events/*",
-		"reads one weight event of an issue, which issue.event_issue_weight_list lists"),
-	tracked(issueIssueRoutes, 1, on(http.MethodGet), "/projects/*/issues/*/user_agent_detail",
-		"an administrator (assignable_when admin) reads the user agent an issue was created with, for spam review"),
-	tracked(issueIssueRoutes, 2, on(http.MethodGet), "/projects/*/issues/*/discussions/*/notes/**",
-		"lists the comments of an issue discussion and reads one; issue.discussion_get reads the discussion with its notes"),
-	tracked(issueIssueRoutes, 1, on(http.MethodPost), "/projects/*/issues/*/clone",
-		"clones an issue into another project; issue.move moves it"),
-	tracked(issueIssueRoutes, 1, on(http.MethodPut), "/projects/*/issues/*/discussions/*",
-		"resolves or unresolves an issue discussion, which issue.discussion_* create, read and comment on"),
+	// The issue and work item domain (issueIssueRoutes). The classic issue
+	// REST routes issue 1940 tracked are reached: issue.metric_image_list,
+	// metric_image_upload, metric_image_update and metric_image_delete,
+	// issue.event_issue_weight_get, issue.user_agent_detail,
+	// issue.discussion_note_list and discussion_note_get, issue.clone and
+	// issue.discussion_resolve.
 	overGraphQL([]string{"issue.work_item_list"}, 3, on(http.MethodGet), "/*/*/-/work_items",
 		"lists the work items of a group, a project or a namespace through the REST API GitLab serves behind the work_item_rest_api flag, which issue.work_item_list does over GraphQL"),
 	overGraphQL([]string{"issue.work_item_create"}, 3, on(http.MethodPost), "/*/*/-/work_items",

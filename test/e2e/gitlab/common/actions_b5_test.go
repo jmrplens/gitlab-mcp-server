@@ -41,6 +41,9 @@ const (
 	actionIssueDiscussionAddNote    harness.ActionID = "issue.discussion_add_note"
 	actionIssueDiscussionUpdateNote harness.ActionID = "issue.discussion_update_note"
 	actionIssueDiscussionDeleteNote harness.ActionID = "issue.discussion_delete_note"
+	actionIssueDiscussionNoteList   harness.ActionID = "issue.discussion_note_list"
+	actionIssueDiscussionNoteGet    harness.ActionID = "issue.discussion_note_get"
+	actionIssueDiscussionResolve    harness.ActionID = "issue.discussion_resolve"
 )
 
 // The links between two issues.

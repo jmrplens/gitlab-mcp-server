@@ -36,6 +36,8 @@ const (
 	docBillableMembersPrem  = "billable members = Premium"
 
 	docMRApprovalRulesPremium = "merge_request_approvals.md per-MR approval-rule sections = Premium override"
+
+	docIncidentMetricImagesPremium = "incident metric images: mounted only by ee/lib/ee/api/issues.rb (404 on CE) and gated on incident_metric_upload, a PREMIUM_FEATURES entry"
 )
 
 var acceptedTierExceptions = map[string]tierException{
@@ -137,6 +139,18 @@ var acceptedTierExceptions = map[string]tierException{
 	"issue.event_issue_iteration_get":  {tierPremium, "issue iterations = Premium"},
 	"issue.event_issue_iteration_list": {tierPremium, "issue iterations = Premium"},
 	"issue.event_issue_weight_list":    {tierPremium, "issue weight = Premium"},
+	"issue.event_issue_weight_get":     {tierPremium, "issue weight = Premium"},
+
+	// An incident's metric images are owned by issues (issues.md = Free), and
+	// issues.md's 'Incidents' sections carry no badge of their own. GitLab
+	// mounts the four routes only from ee/lib/ee/api/issues.rb, so a CE
+	// instance answers 404, and IssuableMetricImage.available_for? reads the
+	// incident_metric_upload licensed feature, which
+	// GitlabSubscriptions::Features lists under PREMIUM_FEATURES.
+	"issue.metric_image_list":   {tierPremium, docIncidentMetricImagesPremium},
+	"issue.metric_image_upload": {tierPremium, docIncidentMetricImagesPremium},
+	"issue.metric_image_update": {tierPremium, docIncidentMetricImagesPremium},
+	"issue.metric_image_delete": {tierPremium, docIncidentMetricImagesPremium},
 
 	// The token exchange is owned by accesstokens (project_access_tokens.md =
 	// Free) and documented on no doc/api page: GitLab marks the route an

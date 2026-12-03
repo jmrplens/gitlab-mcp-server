@@ -5,8 +5,8 @@
 
 // issuediscussions_test.go covers the threaded discussions of an issue
 // through the server: open a thread, find it in the listing, read it, add a
-// note, edit the opening note and delete it, once per surface on one shared
-// issue.
+// note, list its notes and read one, resolve and reopen it, edit the opening
+// note and delete it, once per surface on one shared issue.
 
 package common
 
@@ -55,10 +55,57 @@ func threadHoldsNote[T discussionThread](discussions []T, threadID string, noteI
 	return false
 }
 
+// assertIssueThreadNotesAndResolve lists the notes of an issue thread and
+// finds its opening note and the reply among them, reads the reply alone,
+// then resolves the thread and reopens it, holding each answer to the thread
+// with its notes in the resolved state the call left.
+func assertIssueThreadNotesAndResolve(e *harness.Env, s *harness.Session, threadParams map[string]any, threadID string, openingID int64, reply issuediscussions.NoteOutput) {
+	e.T.Helper()
+
+	notes := harness.Do[issuediscussions.NoteListOutput](s, actionIssueDiscussionNoteList, threadParams)
+	listedIDs := make([]int64, 0, len(notes.Notes))
+	for _, n := range notes.Notes {
+		listedIDs = append(listedIDs, n.ID)
+	}
+	if !slices.Contains(listedIDs, openingID) || !slices.Contains(listedIDs, reply.ID) {
+		e.T.Errorf("the notes of %s are %v, want the opening note %d and the reply %d", threadID, listedIDs, openingID, reply.ID)
+	}
+	read := harness.Do[issuediscussions.NoteOutput](s, actionIssueDiscussionNoteGet, withParams(threadParams, map[string]any{"note_id": reply.ID}))
+	if read.ID != reply.ID || read.Body != reply.Body {
+		e.T.Errorf("discussion_note_get answered %+v, want note %d with the reply body", read, reply.ID)
+	}
+
+	resolved := harness.Do[issuediscussions.Output](s, actionIssueDiscussionResolve, withParams(threadParams, map[string]any{"resolved": true}))
+	if resolved.ID != threadID || !threadNotesResolved(resolved, true) {
+		e.T.Errorf("discussion_resolve answered %+v, want thread %s with every resolvable note resolved", resolved, threadID)
+	}
+	reopened := harness.Do[issuediscussions.Output](s, actionIssueDiscussionResolve, withParams(threadParams, map[string]any{"resolved": false}))
+	if reopened.ID != threadID || !threadNotesResolved(reopened, false) {
+		e.T.Errorf("discussion_resolve with resolved=false answered %+v, want thread %s with no note resolved", reopened, threadID)
+	}
+}
+
+// threadNotesResolved reports whether every resolvable note of an issue
+// thread carries the resolved state want, and whether it holds one at all.
+func threadNotesResolved(thread issuediscussions.Output, want bool) bool {
+	resolvable := 0
+	for _, note := range toolutil.DiscussionThreadOutput(thread).Notes {
+		if note == nil || !note.Resolvable {
+			continue
+		}
+		resolvable++
+		if note.Resolved != want {
+			return false
+		}
+	}
+	return resolvable > 0
+}
+
 // TestIssueDiscussions_Lifecycle_CreateListGetAddUpdateDeleteNote opens a
 // thread on the fixture issue on every surface, finds it in the listing,
-// reads it back, replies to it, edits the opening note and deletes that
-// note, reading each answer for the ID or the body it promises.
+// reads it back, replies to it, lists the thread's notes and reads the reply
+// alone, resolves the thread and reopens it, edits the opening note and
+// deletes that note, reading each answer for the ID or the body it promises.
 //
 // Replaces: TestIndividual_IssueDiscussions, TestMeta_IssueDiscussions
 func TestIssueDiscussions_Lifecycle_CreateListGetAddUpdateDeleteNote(t *testing.T) {
@@ -103,6 +150,8 @@ func TestIssueDiscussions_Lifecycle_CreateListGetAddUpdateDeleteNote(t *testing.
 		if reply.ID == 0 || reply.Body != "a reply" {
 			e.T.Errorf("discussion_add_note answered %+v, want the reply with an ID", reply)
 		}
+
+		assertIssueThreadNotesAndResolve(e, s, threadParams, created.ID, noteID, reply)
 
 		updated := harness.Do[issuediscussions.NoteOutput](s, actionIssueDiscussionUpdateNote, withParams(threadParams, map[string]any{
 			"note_id": noteID, "body": body + " (edited)",
