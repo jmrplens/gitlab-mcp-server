@@ -50,6 +50,17 @@ func TestAccountHelpers_UnescapablePath_SendsNothing(t *testing.T) {
 	}
 }
 
+// accountHelperRoutes names, for each helper, a route GitLab mounts for its
+// method, so the requests the recording mock writes down are ones the
+// documentation comparison of R-PATH can answer.
+var accountHelperRoutes = map[string]string{
+	"get":    "user/preferences",
+	"post":   "user/support_pin",
+	"put":    "user/preferences",
+	"patch":  "user/status",
+	"delete": "user/push_subscriptions",
+}
+
 // TestAccountHelpers_UndecodableAnswer_IsAnError verifies an answer that does
 // not decode into the caller's type is reported, and an empty one is not.
 func TestAccountHelpers_UndecodableAnswer_IsAnError(t *testing.T) {
@@ -59,7 +70,7 @@ func TestAccountHelpers_UndecodableAnswer_IsAnError(t *testing.T) {
 				testutil.RespondJSON(w, http.StatusOK, `"text"`)
 			}))
 			var out struct{ ID int64 }
-			if _, err := helper(t.Context(), client, "user/x", nil, &out); err == nil {
+			if _, err := helper(t.Context(), client, accountHelperRoutes[name], nil, &out); err == nil {
 				t.Error("error = nil, want the decode failure")
 			}
 		})

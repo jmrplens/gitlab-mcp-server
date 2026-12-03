@@ -299,6 +299,50 @@ var declaredUndocumentedEndpoints = []endpointDeclaration{
 			"judges is the answers GitLab.com gave on 2026-10-29, trimmed to the package's testdata.",
 	},
 	{
+		Shape:    "/projects/*/repository/archive.tar.gz",
+		Methods:  []string{"GET"},
+		Category: categoryDocumentedInProse,
+		Reason: "repositories.md documents GET /projects/:id/repository/archive[.format], the format an optional suffix " +
+			"of the last segment that the line comparison does not expand. client-go's StreamArchive appends it, and " +
+			"repository.archive_download sends the tar.gz and zip spellings its tests record.",
+	},
+	{
+		Shape:    "/projects/*/repository/archive.zip",
+		Methods:  []string{"GET"},
+		Category: categoryDocumentedInProse,
+		Reason:   "the zip spelling of the same documented archive[.format] route.",
+	},
+	{
+		Shape:    "/user/gpg_keys/*/revoke",
+		Methods:  []string{"POST"},
+		Category: categoryUndocumentedAPI,
+		Reason: "user_keys.md documents the GPG key routes of the caller and of a user except their revoke, which " +
+			"unverifies the commits the key signed. GitLab mounts it, the live record holds it, and user.revoke_gpg_key " +
+			"sends it through NewRequest, since client-go has no method for it.",
+	},
+	{
+		Shape:    "/users/*/gpg_keys/*/revoke",
+		Methods:  []string{"POST"},
+		Category: categoryUndocumentedAPI,
+		Reason: "the administrator's half of the same pair: GitLab mounts the revoke of a user's GPG key, the live " +
+			"record holds it, and user.revoke_gpg_key_for_user sends it.",
+	},
+	{
+		Shape:    "/token_exchange",
+		Methods:  []string{"POST"},
+		Category: categoryUndocumentedAPI,
+		Reason: "the experimental route GitLab's EE codebase mounts to exchange a personal access token for a short-lived " +
+			"JWT of one modular service's audience is spelled on no page under doc/api. The live record holds it, and " +
+			"access.token_exchange sends it through NewRequest.",
+	},
+	{
+		Shape:    "/vscode/settings_sync/...",
+		Category: categoryUndocumentedAPI,
+		Reason: "VS Code Settings Sync is the API GitLab serves the Web IDE's settings sync client, with or without a " +
+			"settings context hash after settings_sync, and no page under doc/api spells it. The live record holds its " +
+			"manifest, resource and collection routes, and the user.vscode_settings_* actions send them.",
+	},
+	{
 		Shape:    "//sidekiq/...",
 		Category: categoryClientDefect,
 		Reason: "client-go declares the four Sidekiq routes with a leading slash (sidekiq_metrics.go), against its " +
