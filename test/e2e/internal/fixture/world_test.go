@@ -18,6 +18,30 @@ import (
 	"testing"
 )
 
+// TestSharedWorld_AskedTwice_BuildsOnceAndHandsBothTheSameWorld drives the
+// process's World against the stub: the first ask builds it, as the test that
+// asked, and the second is handed the same World without a request.
+//
+// It is the one test in this process that builds the shared World, which is
+// built at most once per process; the branch where that build failed is
+// driven in a child process, which has a World of its own to fail.
+func TestSharedWorld_AskedTwice_BuildsOnceAndHandsBothTheSameWorld(t *testing.T) {
+	shortWorldPipelineWaits(t)
+	stub, e := detachedStub(t)
+	scriptWorldBuild(stub)
+
+	first := SharedWorld(e)
+	sent := len(stub.recordedRequests())
+	second := SharedWorld(e)
+
+	if first != second || first.Project.ID != 2 {
+		t.Errorf("SharedWorld() handed %p and %p, want one World holding project 2", first, second)
+	}
+	if again := len(stub.recordedRequests()); again != sent {
+		t.Errorf("the second ask sent %d more requests, want none", again-sent)
+	}
+}
+
 // TestDigest_SameStateAnyOrder_HashesTheSame checks the digest is a
 // function of the state and not of the order the map was filled in, and
 // that any one field changing changes it.

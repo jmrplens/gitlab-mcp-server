@@ -17,6 +17,41 @@ import (
 	"testing"
 )
 
+// TestNewPackageFiles_Written_AreTheFixtureFilesInATestDirectory checks the
+// exported builder: every fixture file written under a directory of the
+// test's own, with the package coordinates beside them.
+func TestNewPackageFiles_Written_AreTheFixtureFilesInATestDirectory(t *testing.T) {
+	got := NewPackageFiles(settingsEnv(t, nil))
+
+	if len(got.Paths) != len(packageFixtureFiles) || got.Name != PackageName || got.Version != PackageVersion {
+		t.Fatalf("NewPackageFiles() = %+v, want the %d fixture files of %s %s", got, len(packageFixtureFiles), PackageName, PackageVersion)
+	}
+	for _, path := range got.Paths {
+		if filepath.Dir(path) != got.Dir {
+			t.Errorf("%s is outside the directory %s the builder reported", path, got.Dir)
+		}
+	}
+}
+
+// TestNewPackage_Published_ReturnsTheRegistryEntryAndRegistersDeletion drives
+// the whole builder against the stub: the first fixture file published, the
+// package read back from the registry, and deleted at cleanup.
+func TestNewPackage_Published_ReturnsTheRegistryEntryAndRegistersDeletion(t *testing.T) {
+	stub, e := detachedStub(t)
+	stub.answers(http.MethodPut, publishPath, stubCreated(map[string]any{"file_name": packageFixtureFiles[0].name}))
+	stub.answers(http.MethodGet, "/api/v4/projects/9/packages", stubOK([]any{
+		map[string]any{"id": 12, "name": PackageName, "version": PackageVersion},
+	}))
+	stub.answers(http.MethodDelete, "/api/v4/projects/9/packages/12", stubNoContent())
+
+	got := NewPackage(e, Project{ID: 9})
+
+	if want := (Package{ID: 12, Name: PackageName, Version: PackageVersion}); got != want {
+		t.Errorf("NewPackage() = %+v, want %+v", got, want)
+	}
+	requireSent(t, stub, "PUT "+publishPath, "GET /api/v4/projects/9/packages")
+}
+
 // TestWritePackageFiles_Written_AreReadableAndListedInOrder checks that every
 // declared file lands on disk with its content, and that the names and paths
 // the fixture hands back describe what was written.

@@ -20,13 +20,13 @@
 
 | Metric                                                |  Value |
 | ----------------------------------------------------- | -----: |
-| Total test functions                                  | 24,864 |
+| Total test functions                                  | 24,941 |
 | Unit test functions                                   | 23,006 |
-| E2E test functions                                    |  1,858 |
+| E2E test functions                                    |  1,935 |
 | cmd test functions                                    |  6,259 |
 | Test files (internal/)                                |    827 |
 | Test files (cmd/)                                     |    529 |
-| Test files (test/e2e/)                                |    469 |
+| Test files (test/e2e/)                                |    471 |
 | Tool sub-packages tested                              |    182 |
 | Core packages tested                                  |     36 |
 | Overall coverage (`go test ./internal/... ./cmd/...`) |  99.8% |
@@ -37,9 +37,9 @@
 
 | Pattern                                |  Count |     % |
 | -------------------------------------- | -----: | ----: |
-| `TestFunc_Scenario` (2-part)           | 14,017 | 56.4% |
+| `TestFunc_Scenario` (2-part)           | 14,017 | 56.2% |
 | `TestFunc` (no underscore)             |    923 |  3.7% |
-| `TestFunc_Scenario_Expected` (3+ part) |  9,924 | 39.9% |
+| `TestFunc_Scenario_Expected` (3+ part) | 10,001 | 40.1% |
 
 ## Test Distribution
 
@@ -50,9 +50,9 @@
 | Core packages           |          4,399 |        274 | shared runtime packages such as config, GitLab client, OAuth, resources, prompts, and utilities |
 | Tools orchestration     |            459 |         17 | registration, meta-tool dispatch, safe mode, validation, markdown, and routing tests            |
 | Tool sub-packages (182) |         11,889 |        536 | domain-specific GitLab tool handlers                                                            |
-| E2E integration         |          1,858 |        469 | build-tagged; only test/e2e/gitlab and test/e2e/orbit need a real instance                      |
+| E2E integration         |          1,935 |        471 | build-tagged; only test/e2e/gitlab and test/e2e/orbit need a real instance                      |
 | cmd packages            |          6,259 |        529 | server entry point and developer command utilities                                              |
-| **Total**               |     **24,864** |  **1,825** |                                                                                                 |
+| **Total**               |     **24,941** |  **1,827** |                                                                                                 |
 
 ### Core Packages
 

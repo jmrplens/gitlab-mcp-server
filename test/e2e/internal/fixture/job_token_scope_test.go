@@ -24,6 +24,29 @@ func scriptAllowlist(stub *stubGitLab, patch, add, list scriptedAnswer) {
 	stub.answers(http.MethodGet, "/api/v4/projects/1/job_token_scope/allowlist", list)
 }
 
+// TestNewJobTokenScope_Allowed_ReturnsThePairAndRegistersItsRemoval drives
+// the whole builder against the stub: the scope switched on, the target added
+// and confirmed, and the target removed from the allowlist at cleanup.
+func TestNewJobTokenScope_Allowed_ReturnsThePairAndRegistersItsRemoval(t *testing.T) {
+	stub, e := detachedStub(t)
+	scriptAllowlist(stub,
+		stubNoContent(),
+		stubCreated(map[string]any{"source_project_id": 1, "target_project_id": 2}),
+		stubOK([]any{map[string]any{"id": 2}}),
+	)
+	stub.answers(http.MethodDelete, "/api/v4/projects/1/job_token_scope/allowlist/2", stubNoContent())
+
+	got := NewJobTokenScope(e, Project{ID: 1}, Project{ID: 2})
+
+	if got != (JobTokenScope{SourceProjectID: 1, TargetProjectID: 2}) {
+		t.Errorf("NewJobTokenScope() = %+v, want the pair it was asked for", got)
+	}
+	requireSent(t, stub,
+		"PATCH /api/v4/projects/1/job_token_scope",
+		"POST /api/v4/projects/1/job_token_scope/allowlist",
+		"GET /api/v4/projects/1/job_token_scope/allowlist")
+}
+
 // TestAllowJobTokenProject_Added_SwitchesTheScopeOnFirst checks the order the
 // two writes go in, which is what decides whether the entry is read at all.
 func TestAllowJobTokenProject_Added_SwitchesTheScopeOnFirst(t *testing.T) {

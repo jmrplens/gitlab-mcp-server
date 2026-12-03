@@ -11,9 +11,58 @@ package fixture
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/harness"
 )
+
+// TestNewBroadcastMessage_Administrator_ReturnsItAndRegistersDeletion drives
+// the whole builder against the stub as an administrator's run: one create
+// carrying a run-scoped text, the message GitLab answered, and a deletion at
+// cleanup.
+func TestNewBroadcastMessage_Administrator_ReturnsItAndRegistersDeletion(t *testing.T) {
+	stub, e := adminStub(t)
+	stub.answers(http.MethodPost, "/api/v4/broadcast_messages", stubCreated(map[string]any{
+		"id": 6, "message": "e2e broadcast fixture",
+	}))
+	stub.answers(http.MethodDelete, "/api/v4/broadcast_messages/6", stubNoContent())
+
+	got := NewBroadcastMessage(e)
+
+	if want := (BroadcastMessage{ID: 6, Message: "e2e broadcast fixture"}); got != want {
+		t.Errorf("NewBroadcastMessage() = %+v, want %+v", got, want)
+	}
+	requireSent(t, stub, "POST /api/v4/broadcast_messages")
+	if text, _ := stub.recordedRequests()[0].Body["message"].(string); !strings.Contains(text, e.RunID()) {
+		t.Errorf("the message was sent as %q, want it to carry the run %s", text, e.RunID())
+	}
+}
+
+// TestNewBroadcastMessage_NotAnAdministrator_SkipsBeforeAnyRequest checks the
+// branch every administrator builder shares: a run whose token is not an
+// administrator's skips the test that asked, sending nothing.
+func TestNewBroadcastMessage_NotAnAdministrator_SkipsBeforeAnyRequest(t *testing.T) {
+	var skipped *testing.T
+	var stub *stubGitLab
+	returned := false
+
+	t.Run("not an administrator", func(t *testing.T) {
+		skipped = t
+		var e *harness.Env
+		stub, e = detachedStub(t)
+		NewBroadcastMessage(e)
+		returned = true
+	})
+
+	if !skipped.Skipped() || returned {
+		t.Errorf("the test was skipped = %t and the builder returned = %t, want it skipped before returning", skipped.Skipped(), returned)
+	}
+	if sent := sentPaths(stub); len(sent) != 0 {
+		t.Errorf("the builder sent %v, want nothing", sent)
+	}
+}
 
 // TestCreateBroadcastMessage_Created_IsLiveFromBeforeNow checks that the
 // message is active the moment it exists, whatever clock skew there is

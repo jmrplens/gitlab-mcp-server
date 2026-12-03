@@ -20,6 +20,27 @@ import (
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 )
 
+// TestNewRelease_Created_TagsTheDefaultBranchThenReleasesIt drives the whole
+// builder against the stub: the tag on the project's default branch first,
+// then the release on it, and the release GitLab answered.
+func TestNewRelease_Created_TagsTheDefaultBranchThenReleasesIt(t *testing.T) {
+	stub, e := detachedStub(t)
+	stub.answers(http.MethodPost, "/api/v4/projects/2/repository/tags", stubCreated(map[string]any{"name": "rel"}))
+	stub.answers(http.MethodPost, "/api/v4/projects/2/releases", stubCreated(map[string]any{
+		"tag_name": "rel", "name": "Release rel",
+	}))
+
+	got := NewRelease(e, Project{ID: 2, DefaultBranch: "trunk"}, "rel")
+
+	if want := (Release{TagName: "rel", Name: "Release rel"}); got != want {
+		t.Errorf("NewRelease() = %+v, want %+v", got, want)
+	}
+	requireSent(t, stub, "POST /api/v4/projects/2/repository/tags", "POST /api/v4/projects/2/releases")
+	if ref := stub.recordedRequests()[0].Body["ref"]; ref != "trunk" {
+		t.Errorf("the tag was cut from %v, want the project's default branch", ref)
+	}
+}
+
 // releaseStub answers the two endpoints createRelease calls and records the
 // order it was asked in, which is the property the test is about.
 type releaseStub struct {

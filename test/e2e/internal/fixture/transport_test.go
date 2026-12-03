@@ -15,6 +15,27 @@ import (
 	"testing"
 )
 
+// TestRequireConfidentialTransport_Confidential_LetsTheCredentialGo checks
+// the three destinations a credential may be sent to: one over TLS, one in
+// clear text on the operator's own machine, and any on the Docker stack's
+// own network.
+func TestRequireConfidentialTransport_Confidential_LetsTheCredentialGo(t *testing.T) {
+	cases := []struct {
+		name     string
+		url      string
+		settings map[string]string
+	}{
+		{name: "tls", url: "https://gitlab.example/alerts/notify.json"},
+		{name: "loopback", url: "http://127.0.0.1:8080/alerts/notify.json"},
+		{name: "docker network", url: "http://gitlab.example/alerts/notify.json", settings: map[string]string{"E2E_MODE": "docker"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			requireConfidentialTransport(settingsEnv(t, tc.settings), tc.url, "the alert endpoint")
+		})
+	}
+}
+
 // TestPrivateAddress_ClassifiesTheOperatorsOwnWire checks the four address
 // families a credential may cross in clear text, and that a public address is
 // not one of them.

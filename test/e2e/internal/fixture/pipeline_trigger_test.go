@@ -14,6 +14,25 @@ import (
 	"testing"
 )
 
+// TestNewPipelineTrigger_Created_ReturnsItAndRegistersDeletion drives the
+// whole builder against the stub: one create, the trigger with its token, and
+// a deletion the stub answers at cleanup.
+func TestNewPipelineTrigger_Created_ReturnsItAndRegistersDeletion(t *testing.T) {
+	stub, e := detachedStub(t)
+	stub.answers(http.MethodPost, "/api/v4/projects/2/triggers", stubCreated(map[string]any{
+		"id": 8, "description": "trigger", "token": "glptt-secret",
+	}))
+	stub.answers(http.MethodDelete, "/api/v4/projects/2/triggers/8", stubNoContent())
+
+	got := NewPipelineTrigger(e, Project{ID: 2})
+
+	want := PipelineTrigger{ID: 8, Description: "trigger", Token: "glptt-secret"}
+	if got != want {
+		t.Errorf("NewPipelineTrigger() = %+v, want %+v", got, want)
+	}
+	requireSent(t, stub, "POST /api/v4/projects/2/triggers")
+}
+
 // TestCreatePipelineTrigger_Created_ReadsTheTokenBack checks that the secret
 // is carried out of the answer: a trigger whose token was dropped is a
 // fixture a firing case cannot use.

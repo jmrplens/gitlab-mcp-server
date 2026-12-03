@@ -13,7 +13,49 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+
+	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/harness"
 )
+
+// TestCIVariableWrappers_Created_ReturnTheVariableAndRegisterItsRemoval drives
+// the three exported builders against the stub: each creates one variable of
+// its scope under a run-scoped key and removes it at cleanup.
+func TestCIVariableWrappers_Created_ReturnTheVariableAndRegisterItsRemoval(t *testing.T) {
+	cases := []struct {
+		name       string
+		collection string
+		prefix     string
+		run        func(e *harness.Env) CIVariable
+	}{
+		{
+			name: "project", collection: "/api/v4/projects/4/variables", prefix: "E2E_PROJECT_",
+			run: func(e *harness.Env) CIVariable { return NewProjectCIVariable(e, Project{ID: 4}) },
+		},
+		{
+			name: "group", collection: "/api/v4/groups/5/variables", prefix: "E2E_GROUP_",
+			run: func(e *harness.Env) CIVariable { return NewGroupCIVariable(e, Group{ID: 5}) },
+		},
+		{
+			name: "instance", collection: "/api/v4/admin/ci/variables", prefix: "E2E_INSTANCE_",
+			run: NewInstanceCIVariable,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			stub, e := adminStub(t)
+			stub.answers(http.MethodPost, tc.collection, stubCreated(map[string]any{"key": "E2E_KEY", "value": ciVariableValue}))
+			stub.answersUnder(http.MethodDelete, tc.collection+"/", stubNoContent())
+
+			if got := tc.run(e); got != (CIVariable{Key: "E2E_KEY", Value: ciVariableValue}) {
+				t.Errorf("the %s variable = %+v, want the one GitLab answered", tc.name, got)
+			}
+			requireSent(t, stub, "POST "+tc.collection)
+			if key, _ := stub.recordedRequests()[0].Body["key"].(string); !strings.HasPrefix(key, tc.prefix) {
+				t.Errorf("the %s variable was asked for as %q, want a key under %s", tc.name, key, tc.prefix)
+			}
+		})
+	}
+}
 
 // TestCIVariableKeyFrom_RunScoping_BecomesANameGitLabAccepts checks that the
 // dashes and dots a run-scoped name carries are gone, since GitLab refuses a

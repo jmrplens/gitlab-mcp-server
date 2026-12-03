@@ -33,6 +33,26 @@ const (
 	npmPackagesRoute = "/api/v4/projects/9/packages"
 )
 
+// TestNewNpmPackage_Published_ReadsItBackAndRegistersEveryVersionsDeletion
+// drives the whole builder against the stub: the publish under the scope, the
+// package read back from the registry, and each version of the name deleted
+// at cleanup.
+func TestNewNpmPackage_Published_ReadsItBackAndRegistersEveryVersionsDeletion(t *testing.T) {
+	stub, e := detachedStub(t)
+	stub.answers(http.MethodPut, npmPublishRoute, stubOK(map[string]any{"message": "201 Created"}))
+	stub.answers(http.MethodGet, npmPackagesRoute, stubOK([]any{
+		map[string]any{"id": 21, "name": npmFixtureName, "version": NpmPackageVersion},
+	}))
+	stub.answers(http.MethodDelete, npmPackagesRoute+"/21", stubNoContent())
+
+	got := NewNpmPackage(e, Project{ID: 9}, "grp")
+
+	if want := (NpmPackage{ID: 21, Name: npmFixtureName, Version: NpmPackageVersion}); got != want {
+		t.Errorf("NewNpmPackage() = %+v, want %+v", got, want)
+	}
+	requireSent(t, stub, "PUT "+npmPublishRoute, "GET "+npmPackagesRoute)
+}
+
 // TestPublishNpmPackage_Published_SendsNpmsDocument checks that the publish
 // is the document GitLab's npm endpoint takes, which is what makes the
 // package exist.

@@ -14,6 +14,26 @@ import (
 	"testing"
 )
 
+// TestNewTag_Created_ReturnsItOnTheDefaultBranchAndRegistersDeletion drives
+// the whole builder against the stub: one create from the project's default
+// branch, and a deletion of the tag under the name it made up at cleanup.
+func TestNewTag_Created_ReturnsItOnTheDefaultBranchAndRegistersDeletion(t *testing.T) {
+	stub, e := detachedStub(t)
+	stub.answers(http.MethodPost, "/api/v4/projects/2/repository/tags", stubCreated(map[string]any{"name": "eval-tag"}))
+	stub.answersUnder(http.MethodDelete, "/api/v4/projects/2/repository/tags/", stubNoContent())
+
+	got := NewTag(e, Project{ID: 2, DefaultBranch: "trunk"})
+
+	want := Tag{Name: "eval-tag", Ref: "trunk"}
+	if got != want {
+		t.Errorf("NewTag() = %+v, want %+v", got, want)
+	}
+	requireSent(t, stub, "POST /api/v4/projects/2/repository/tags")
+	if name, _ := stub.recordedRequests()[0].Body["tag_name"].(string); !isScopedName(name, "tag", e) {
+		t.Errorf("the tag was asked for as %q, want a name scoped to the run", name)
+	}
+}
+
 // TestCreateTag_Created_IsAnnotated checks that the builder sends a message, so
 // that a case asking about the tag's message is asking about something.
 func TestCreateTag_Created_IsAnnotated(t *testing.T) {

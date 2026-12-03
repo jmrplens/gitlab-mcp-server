@@ -15,7 +15,47 @@ import (
 	"testing"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
+
+	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/harness"
 )
+
+// TestDiscussionWrappers_Opened_ReturnTheThreadFromOneCreate drives the two
+// exported builders against the stub: each sends the one create of its kind
+// and returns the thread and its first note, with the commit beside for the
+// commit kind.
+func TestDiscussionWrappers_Opened_ReturnTheThreadFromOneCreate(t *testing.T) {
+	const sha = "0123456789abcdef0123456789abcdef01234567"
+	cases := []struct {
+		name string
+		path string
+		run  func(e *harness.Env) Discussion
+		want Discussion
+	}{
+		{
+			name: "merge request", path: "/api/v4/projects/1/merge_requests/2/discussions",
+			run:  func(e *harness.Env) Discussion { return NewMergeRequestDiscussion(e, Project{ID: 1}, 2) },
+			want: Discussion{ID: "abc123", NoteID: 77},
+		},
+		{
+			name: "commit", path: "/api/v4/projects/1/repository/commits/" + sha + "/discussions",
+			run:  func(e *harness.Env) Discussion { return NewCommitDiscussion(e, Project{ID: 1}, sha) },
+			want: Discussion{ID: "abc123", NoteID: 77, CommitSHA: sha},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			stub, e := detachedStub(t)
+			stub.answers(http.MethodPost, tc.path, stubCreated(map[string]any{
+				"id": "abc123", "notes": []any{map[string]any{"id": 77, "body": discussionBody}},
+			}))
+
+			if got := tc.run(e); got != tc.want {
+				t.Errorf("the %s builder = %+v, want %+v", tc.name, got, tc.want)
+			}
+			requireSent(t, stub, "POST "+tc.path)
+		})
+	}
+}
 
 // TestCreateMergeRequestDiscussion_Created_ReadsTheThreadAndItsFirstNote
 // checks that both identifiers a case needs come out of one answer.

@@ -14,6 +14,29 @@ import (
 	"testing"
 )
 
+// TestNewGeoSite_Created_ReturnsItUnderTheReservedNameAndRegistersDeletion
+// drives the whole builder against the stub: the site is registered under the
+// name and address it reserved, and deleted at cleanup.
+func TestNewGeoSite_Created_ReturnsItUnderTheReservedNameAndRegistersDeletion(t *testing.T) {
+	stub, e := detachedStub(t)
+	stub.answers(http.MethodPost, "/api/v4/geo_sites", stubCreated(map[string]any{
+		"id": 5, "name": "geo", "url": "https://geo.geo.example.invalid/",
+	}))
+	stub.answers(http.MethodDelete, "/api/v4/geo_sites/5", stubNoContent())
+
+	got := NewGeoSite(e)
+
+	if want := (GeoSite{ID: 5, Name: "geo", URL: "https://geo.geo.example.invalid/"}); got != want {
+		t.Errorf("NewGeoSite() = %+v, want %+v", got, want)
+	}
+	requireSent(t, stub, "POST /api/v4/geo_sites")
+	name, _ := stub.recordedRequests()[0].Body["name"].(string)
+	if !isScopedName(name, "geo", e) || stub.recordedRequests()[0].Body["url"] != "https://"+name+".geo.example.invalid/" {
+		t.Errorf("the site was registered as %v, want a run-scoped name with the address derived from it",
+			stub.recordedRequests()[0].Body)
+	}
+}
+
 // TestCreateGeoSite_Created_RegistersADisabledSite checks that the builder
 // asks for a site that is switched off, which is what lets an instance with no
 // Geo deployment hold one.

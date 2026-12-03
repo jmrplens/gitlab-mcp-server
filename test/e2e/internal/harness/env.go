@@ -17,6 +17,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -133,12 +134,44 @@ const detachedPackage = "detached"
 // [Env.ClientFor] builds another credential's client for.
 func NewDetached(t *testing.T, client *gitlabclient.Client) *Env {
 	t.Helper()
+	return NewDetachedWith(t, client, Detached{})
+}
+
+// Detached is what a detached Env is told in place of the bootstrap: the facts
+// a probe would have learned and the settings a run would have resolved.
+type Detached struct {
+	// Runtime stands in for the probe's answers. Its URL is ignored: the
+	// address is always the one read off the client, so a test cannot point
+	// the Env at one instance and its client at another.
+	Runtime Runtime
+	// Settings stand in for the run's configuration, read by [Env.Setting]
+	// and by every session the Env starts. E2E_SERVER_BINARY among them names
+	// the program a session runs, which is how a library's own test drives a
+	// session against a stand-in rather than the server.
+	Settings map[string]string
+}
+
+// NewDetachedWith is [NewDetached] told what the probe and the configuration
+// would have said, for a library test whose builder asks either: one that
+// needs an administrator skips on a detached Env that is not one, and one that
+// opens a session needs a binary to start.
+//
+// The same source gate refuses it under test/e2e/gitlab, for the same reason.
+func NewDetachedWith(t *testing.T, client *gitlabclient.Client, detached Detached) *Env {
+	t.Helper()
+	facts := runtimeFacts(detached.Runtime)
+	facts.URL = instanceURLOf(client)
+	facts.Scopes = slices.Clone(facts.Scopes)
+	values := maps.Clone(detached.Settings)
+	if values == nil {
+		values = map[string]string{}
+	}
 	return newEnv(t, &instance{
-		settings:    settings{values: map[string]string{}},
+		settings:    settings{values: values},
 		requirement: Any,
 		pkg:         detachedPackage,
 		runID:       configuredRunID(time.Now(), "", detachedPackage),
-		facts:       runtimeFacts{URL: instanceURLOf(client)},
+		facts:       facts,
 		client:      client,
 	})
 }

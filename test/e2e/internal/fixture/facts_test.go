@@ -11,7 +11,32 @@ import (
 	"errors"
 	"net/http"
 	"testing"
+
+	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/harness"
 )
+
+// TestLegacyEpicRESTRemoved_Versions_ReadTheMajorTheProbeReported checks the
+// fact over an Env: removed from 19 on, still served before, and unknown read
+// as served.
+func TestLegacyEpicRESTRemoved_Versions_ReadTheMajorTheProbeReported(t *testing.T) {
+	cases := []struct {
+		version string
+		want    bool
+	}{
+		{version: "19.6.0-ee", want: true},
+		{version: "18.11.2"},
+		{version: ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.version, func(t *testing.T) {
+			_, client := newStubGitLab(t)
+			e := harness.NewDetachedWith(t, client, harness.Detached{Runtime: harness.Runtime{Version: tc.version}})
+			if got := LegacyEpicRESTRemoved(e); got != tc.want {
+				t.Errorf("LegacyEpicRESTRemoved() at %q = %t, want %t", tc.version, got, tc.want)
+			}
+		})
+	}
+}
 
 // TestMajorVersion_Strings_ReadsTheLeadingNumber checks the version reader
 // on what GET /api/v4/version answers, on the edition suffix, and on the

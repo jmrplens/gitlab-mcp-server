@@ -14,6 +14,27 @@ import (
 	"testing"
 )
 
+// TestNewProjectAlias_Created_ReturnsItAndRegistersDeletionUnderItsName
+// drives the whole builder against the stub: the name is reserved, and its
+// deletion registered, before the one create is sent.
+func TestNewProjectAlias_Created_ReturnsItAndRegistersDeletionUnderItsName(t *testing.T) {
+	stub, e := detachedStub(t)
+	stub.answers(http.MethodPost, "/api/v4/project_aliases", stubCreated(map[string]any{
+		"name": "eval-alias", "project_id": 3,
+	}))
+	stub.answersUnder(http.MethodDelete, "/api/v4/project_aliases/", stubNoContent())
+
+	got := NewProjectAlias(e, Project{ID: 3})
+
+	if want := (ProjectAlias{Name: "eval-alias", ProjectID: 3}); got != want {
+		t.Errorf("NewProjectAlias() = %+v, want %+v", got, want)
+	}
+	requireSent(t, stub, "POST /api/v4/project_aliases")
+	if name, _ := stub.recordedRequests()[0].Body["name"].(string); !isScopedName(name, "alias", e) {
+		t.Errorf("the alias was asked for as %q, want a name scoped to the run", name)
+	}
+}
+
 // TestCreateProjectAlias_Created_SendsBothHalvesAndReadsThemBack checks that
 // the builder names the alias and the project it points at.
 func TestCreateProjectAlias_Created_SendsBothHalvesAndReadsThemBack(t *testing.T) {

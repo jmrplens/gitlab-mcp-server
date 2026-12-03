@@ -72,6 +72,59 @@ func refusalWithBody(code int, body string) error {
 	}
 }
 
+// TestEnableMergeTrains_Edited_ReportsWhetherGitLabKeptBothSwitches drives the
+// helper against the stub: one edit switching both on, then a read of the
+// project, whose answer decides what it reports.
+func TestEnableMergeTrains_Edited_ReportsWhetherGitLabKeptBothSwitches(t *testing.T) {
+	cases := []struct {
+		name   string
+		fields map[string]any
+		want   bool
+	}{
+		{name: "kept", fields: map[string]any{"merge_pipelines_enabled": true, "merge_trains_enabled": true}, want: true},
+		{name: "dropped in a personal namespace", fields: map[string]any{"merge_pipelines_enabled": true}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			stub, e := detachedStub(t)
+			stub.addProjectWith(2, "proj", "group/proj", tc.fields)
+
+			if got := EnableMergeTrains(e, Project{ID: 2}); got != tc.want {
+				t.Errorf("EnableMergeTrains() = %t, want %t", got, tc.want)
+			}
+		})
+	}
+}
+
+// TestAllowAuthorApproval_Answers_ReportsWhetherAnAuthorMayApprove drives the
+// helper against the stub over the three answers it reads: the setting kept,
+// the setting dropped, and the 404 of an instance that serves no approval
+// configuration, where an author may approve already.
+func TestAllowAuthorApproval_Answers_ReportsWhetherAnAuthorMayApprove(t *testing.T) {
+	cases := []struct {
+		name   string
+		answer scriptedAnswer
+		want   bool
+	}{
+		{name: "kept", answer: stubCreated(map[string]any{"merge_requests_author_approval": true}), want: true},
+		{name: "dropped", answer: stubCreated(map[string]any{"merge_requests_author_approval": false})},
+		{name: "unlicensed", answer: stubRefusal(http.StatusNotFound, "404 Not found"), want: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			stub, e := detachedStub(t)
+			stub.answers(http.MethodPost, "/api/v4/projects/2/approvals", tc.answer)
+
+			if got := AllowAuthorApproval(e, Project{ID: 2}); got != tc.want {
+				t.Errorf("AllowAuthorApproval() = %t, want %t", got, tc.want)
+			}
+			if body := stub.recordedRequests()[0].Body; body["merge_requests_author_approval"] != true {
+				t.Errorf("the configuration sent %v, want author approval on", body)
+			}
+		})
+	}
+}
+
 // TestUnlistedBranches_Refusals_NamesOnlyTheBranchesGitLabSaysAreMissing pins
 // which failures of a merge request creation are read as a branch the cache
 // does not list: a 400 whose validation errors say "does not exist" for the

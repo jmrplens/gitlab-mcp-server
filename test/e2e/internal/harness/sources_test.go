@@ -45,9 +45,10 @@ const (
 	harnessImportPath = "github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/harness"
 )
 
-// detachedEnvCall is the harness entry point that skips the bootstrap, which
-// the libraries' own tests use and a scenario must not: see [NewDetached].
-const detachedEnvCall = "NewDetached"
+// detachedEnvCalls are the harness entry points that skip the bootstrap, which
+// the libraries' own tests use and a scenario must not: see [NewDetached] and
+// [NewDetachedWith].
+var detachedEnvCalls = []string{"NewDetached", "NewDetachedWith"}
 
 // forbiddenSDKCalls are the go-sdk constructors that build a server or a
 // client in the test process. The harness builds the one client the suite
@@ -158,7 +159,7 @@ func assemblyFindings(fset *token.FileSet, files []string) ([]sourceFinding, err
 				findings = append(findings, sourceFinding{pos: pos, message: "mcp." + name + " assembles a server or a client in the test process; the harness is the only route to a server"})
 			case slices.Contains(toolsNames, receiver.Name) && strings.HasPrefix(name, "Register"):
 				findings = append(findings, sourceFinding{pos: pos, message: "tools." + name + " registers a surface in the test process; the binary registers its own"})
-			case slices.Contains(harnessNames, receiver.Name) && name == detachedEnvCall:
+			case slices.Contains(harnessNames, receiver.Name) && slices.Contains(detachedEnvCalls, name):
 				findings = append(findings, sourceFinding{pos: pos, message: "harness." + name + " skips the bootstrap that probes and guards the instance; a scenario takes its Env from harness.New"})
 			}
 			return true
@@ -339,6 +340,7 @@ func bad() {
 	var session *sdk.ClientSession
 	_, _ = session.CallTool(nil, nil)
 	_ = suite.NewDetached(nil, nil)
+	_ = suite.NewDetachedWith(nil, nil, suite.Detached{})
 }
 `)
 	plantFile(t, dir, "good_test.go", `//go:build e2e
@@ -357,7 +359,7 @@ func good(e *harness.Env) {
 		t.Fatalf("parsing the fixture: %v", err)
 	}
 
-	wantMessages := []string{"mcp.NewServer", "mcp.NewClient", "mcp.NewInMemoryTransports", "tools.RegisterAll", "CallTool", "harness.NewDetached"}
+	wantMessages := []string{"mcp.NewServer", "mcp.NewClient", "mcp.NewInMemoryTransports", "tools.RegisterAll", "CallTool", "harness.NewDetached", "harness.NewDetachedWith"}
 	if len(findings) != len(wantMessages) {
 		t.Fatalf("got %d findings, want %d:\n%v", len(findings), len(wantMessages), findings)
 	}

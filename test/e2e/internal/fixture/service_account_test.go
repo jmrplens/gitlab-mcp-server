@@ -16,7 +16,44 @@ import (
 	"testing"
 
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
+	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/harness"
 )
+
+// TestServiceAccountWrappers_Created_MintATokenAndRegisterHardDeletion drives
+// the two exported builders against the stub: each creates the account under
+// a run-scoped username, mints its token, and hard-deletes it at cleanup.
+func TestServiceAccountWrappers_Created_MintATokenAndRegisterHardDeletion(t *testing.T) {
+	cases := []struct {
+		name     string
+		accounts string
+		run      func(e *harness.Env) ServiceAccount
+	}{
+		{
+			name: "project", accounts: "/api/v4/projects/7/service_accounts",
+			run: func(e *harness.Env) ServiceAccount { return NewProjectServiceAccount(e, Project{ID: 7}) },
+		},
+		{
+			name: "group", accounts: "/api/v4/groups/3/service_accounts",
+			run: func(e *harness.Env) ServiceAccount { return NewGroupServiceAccount(e, Group{ID: 3}) },
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			stub, e := detachedStub(t)
+			stub.answers(http.MethodPost, tc.accounts, stubCreated(map[string]any{"id": 41, "username": "svcacct"}))
+			stub.answers(http.MethodPost, tc.accounts+"/41/personal_access_tokens", stubCreated(map[string]any{"id": 90, "token": "glpat-x"}))
+			stub.answers(http.MethodDelete, tc.accounts+"/41", stubNoContent())
+
+			if got := tc.run(e); got != (ServiceAccount{ID: 41, Username: "svcacct", TokenID: 90}) {
+				t.Errorf("the %s service account = %+v, want account 41 with token 90", tc.name, got)
+			}
+			requireSent(t, stub, "POST "+tc.accounts, "POST "+tc.accounts+"/41/personal_access_tokens")
+			if username, _ := stub.recordedRequests()[0].Body["username"].(string); !isScopedName(username, "svcacct", e) {
+				t.Errorf("the %s account was asked for as %q, want a run-scoped username", tc.name, username)
+			}
+		})
+	}
+}
 
 // TestCreateProjectServiceAccount_Created_MintsATokenBesideTheAccount checks
 // that the builder creates the account, mints its token and reports both.

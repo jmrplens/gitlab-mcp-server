@@ -16,7 +16,41 @@ import (
 	"testing"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
+
+	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/harness"
 )
+
+// TestAwardWrappers_Awarded_ReturnTheAwardAndRegisterItsRemoval drives the
+// two exported builders against the stub: each awards the fixture emoji with
+// one create on its object and removes it at cleanup.
+func TestAwardWrappers_Awarded_ReturnTheAwardAndRegisterItsRemoval(t *testing.T) {
+	cases := []struct {
+		name   string
+		object string
+		run    func(e *harness.Env) Award
+	}{
+		{
+			name: "merge request", object: "/api/v4/projects/1/merge_requests/2",
+			run: func(e *harness.Env) Award { return NewMergeRequestAward(e, Project{ID: 1}, 2) },
+		},
+		{
+			name: "issue", object: "/api/v4/projects/1/issues/3",
+			run: func(e *harness.Env) Award { return NewIssueAward(e, Project{ID: 1}, 3) },
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			stub, e := detachedStub(t)
+			stub.answers(http.MethodPost, tc.object+"/award_emoji", stubCreated(map[string]any{"id": 55, "name": AwardEmojiName}))
+			stub.answers(http.MethodDelete, tc.object+"/award_emoji/55", stubNoContent())
+
+			if got := tc.run(e); got != (Award{ID: 55, Name: AwardEmojiName}) {
+				t.Errorf("the %s award = %+v, want award 55", tc.name, got)
+			}
+			requireSent(t, stub, "POST "+tc.object+"/award_emoji")
+		})
+	}
+}
 
 // awardRefusal is how GitLab refuses an award the user already gave: the
 // endpoint hands the model's own messages to not_found!, so the answer is a

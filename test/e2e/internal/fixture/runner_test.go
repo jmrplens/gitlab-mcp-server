@@ -14,6 +14,22 @@ import (
 	"testing"
 )
 
+// TestNewProjectRunner_Created_ReturnsItAndRegistersDeletion drives the whole
+// builder against the stub: one create through the user runner route, the
+// runner with its token, and a deletion by ID at cleanup.
+func TestNewProjectRunner_Created_ReturnsItAndRegistersDeletion(t *testing.T) {
+	stub, e := detachedStub(t)
+	stub.answers(http.MethodPost, "/api/v4/user/runners", stubCreated(map[string]any{"id": 31, "token": "glrt-secret"}))
+	stub.answers(http.MethodDelete, "/api/v4/runners/31", stubNoContent())
+
+	got := NewProjectRunner(e, Project{ID: 5})
+
+	if got.ID != 31 || got.Token != "glrt-secret" || !isScopedName(got.Description, "runner", e) {
+		t.Errorf("NewProjectRunner() = %+v, want runner 31 with its token and a description scoped to the run", got)
+	}
+	requireSent(t, stub, "POST /api/v4/user/runners")
+}
+
 // TestCreateProjectRunner_Created_IsPausedAndTagged checks the shape the
 // runner is asked for, which is what stops it picking up the jobs the Docker
 // runner is meant to run.

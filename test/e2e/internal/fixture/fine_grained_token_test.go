@@ -20,6 +20,53 @@ import (
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 )
 
+// TestNewFineGrainedToken_Granted_MintsItAsTheUserOnceItSeesItsProjects
+// drives the whole builder against the stub as an administrator's run: a
+// classic token minted for the user, the user's view of the project and the
+// group waited for, the fine-grained token minted with the merged grant, and
+// both revoked at cleanup.
+func TestNewFineGrainedToken_Granted_MintsItAsTheUserOnceItSeesItsProjects(t *testing.T) {
+	stub, e := adminStub(t)
+	stub.addProject(7, "proj", "group/proj")
+	stub.addGroup(8, "group", "group")
+	stub.answers(http.MethodPost, "/api/v4/users/21/personal_access_tokens", stubCreated(map[string]any{
+		"id": 51, "name": "tok", "token": "glpat-creator",
+	}))
+	stub.answers(http.MethodPost, "/api/v4/user/personal_access_tokens", stubCreated(map[string]any{
+		"id": 52, "name": "fgtok", "token": "glpat-granular", "granular": true,
+	}))
+	stub.answersUnder(http.MethodDelete, "/api/v4/personal_access_tokens/", stubNoContent())
+
+	got := NewFineGrainedToken(e, User{ID: 21, Username: "u21"},
+		GranularScope{Access: AccessSelectedMemberships, Permissions: []string{"read_project"}, ProjectIDs: []int64{7}},
+		GranularScope{Access: AccessSelectedMemberships, Permissions: []string{"read_group"}, GroupIDs: []int64{8}})
+
+	if want := (Token{ID: 52, Value: "glpat-granular", UserID: 21, Name: "fgtok"}); got != want {
+		t.Errorf("NewFineGrainedToken() = %+v, want %+v", got, want)
+	}
+	requireSent(t, stub, "POST /api/v4/users/21/personal_access_tokens", "POST /api/v4/user/personal_access_tokens")
+	if sent, _ := stub.recordedRequests()[1].Body["granular_scopes"].([]any); len(sent) != 2 {
+		t.Errorf("the token was minted with %v, want one grant per membership", stub.recordedRequests()[1].Body["granular_scopes"])
+	}
+}
+
+// TestAwaitProjectAccess_Visible_ReturnsOnceTheUserReadsEveryProject drives
+// the wait against the stub as an administrator's run: a reading token minted
+// for the user, and each project read with it.
+func TestAwaitProjectAccess_Visible_ReturnsOnceTheUserReadsEveryProject(t *testing.T) {
+	stub, e := adminStub(t)
+	stub.addProject(7, "one", "group/one")
+	stub.addProject(9, "two", "group/two")
+	stub.answers(http.MethodPost, "/api/v4/users/21/personal_access_tokens", stubCreated(map[string]any{
+		"id": 51, "name": "tok", "token": "glpat-reader",
+	}))
+	stub.answers(http.MethodDelete, "/api/v4/personal_access_tokens/51", stubNoContent())
+
+	AwaitProjectAccess(e, User{ID: 21}, Project{ID: 7}, Project{ID: 9})
+
+	requireSent(t, stub, "POST /api/v4/users/21/personal_access_tokens")
+}
+
 // TestCreateFineGrainedToken_Created_SendsTheGrantAndReadsTheToken checks that
 // the creation carries every scope the test wrote, with its access level, its
 // permissions and the namespaces it names, and carries no classic scopes,

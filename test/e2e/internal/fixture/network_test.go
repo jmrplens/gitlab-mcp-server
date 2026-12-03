@@ -12,6 +12,44 @@ import (
 	"testing"
 )
 
+// TestNetworkReaders_Settings_AnswerTheConfiguredAddresses checks the
+// exported readers over an Env: each answers from the run's settings, and
+// falls back to the Docker stack's service names when a setting is absent.
+func TestNetworkReaders_Settings_AnswerTheConfiguredAddresses(t *testing.T) {
+	configured := settingsEnv(t, map[string]string{
+		SettingInternalGitLabURL: "http://gitlab.internal/",
+		SettingFixtureURL:        "http://fixture.internal:9090",
+		SettingGitLabToken:       "glpat-mirror",
+	})
+	bare := settingsEnv(t, nil)
+	docker := settingsEnv(t, map[string]string{"E2E_MODE": "docker"})
+	project := Project{Path: "group/project", HTTPURLToRepo: "https://gitlab.example/group/project.git"}
+
+	cases := []struct {
+		name string
+		got  any
+		want any
+	}{
+		{name: "internal url", got: InternalGitLabURL(configured), want: "http://gitlab.internal"},
+		{name: "internal default", got: InternalGitLabURL(bare), want: DefaultInternalGitLabURL},
+		{name: "repository url", got: RepositoryURL(configured, project), want: "http://gitlab.internal/group/project.git"},
+		{name: "published repository url", got: RepositoryURL(bare, project), want: project.HTTPURLToRepo},
+		{name: "mirror target", got: MirrorTargetURL(configured, project), want: "http://oauth2:glpat-mirror@gitlab.internal/group/project.git"},
+		{name: "service url", got: ServiceURL(configured, "/hook"), want: "http://fixture.internal:9090/hook"},
+		{name: "service default", got: ServiceURL(bare, "emoji.png"), want: DefaultFixtureURL + "/emoji.png"},
+		{name: "fixture service configured", got: HasFixtureService(configured), want: true},
+		{name: "fixture service in docker", got: HasFixtureService(docker), want: true},
+		{name: "no fixture service", got: HasFixtureService(bare), want: false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if tc.got != tc.want {
+				t.Errorf("%s = %v, want %v", tc.name, tc.got, tc.want)
+			}
+		})
+	}
+}
+
 // TestResolveInternalGitLabURL_Settings_DefaultsToTheServiceName checks the
 // fallback, the trimming, and that a configured address wins.
 func TestResolveInternalGitLabURL_Settings_DefaultsToTheServiceName(t *testing.T) {

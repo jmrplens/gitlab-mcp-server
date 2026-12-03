@@ -142,7 +142,10 @@ func PinFeature(e *harness.Env, name string, value bool) FeatureState {
 // test had just put back: the attestation scenario failed one surface of a
 // complete run that way, the process that had answered its own refusal a
 // moment earlier answering the listing with the flag pinned on.
-const flagCacheLifetime = time.Minute + time.Second
+//
+// It is a variable only so the library's own tests can drive PinFeature
+// without spending the minute; nothing else assigns it.
+var flagCacheLifetime = time.Minute + time.Second
 
 // flagChanges records when this process last changed each flag. Every test
 // that pins a flag runs in one package, and so in one process, under the

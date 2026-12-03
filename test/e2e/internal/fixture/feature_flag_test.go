@@ -16,6 +16,27 @@ import (
 	"testing"
 )
 
+// TestNewProjectFeatureFlag_Created_ReturnsItAndRegistersDeletion drives the
+// whole builder against the stub: one create under a name GitLab accepts, the
+// flag GitLab answered, and a deletion under that name at cleanup.
+func TestNewProjectFeatureFlag_Created_ReturnsItAndRegistersDeletion(t *testing.T) {
+	stub, e := detachedStub(t)
+	stub.answers(http.MethodPost, "/api/v4/projects/4/feature_flags", stubCreated(map[string]any{
+		"name": "flag-0123456789", "active": true,
+	}))
+	stub.answers(http.MethodDelete, "/api/v4/projects/4/feature_flags/flag-0123456789", stubNoContent())
+
+	got := NewProjectFeatureFlag(e, Project{ID: 4})
+
+	if want := (ProjectFeatureFlag{Name: "flag-0123456789", Active: true}); got != want {
+		t.Errorf("NewProjectFeatureFlag() = %+v, want %+v", got, want)
+	}
+	requireSent(t, stub, "POST /api/v4/projects/4/feature_flags")
+	if name, _ := stub.recordedRequests()[0].Body["name"].(string); !featureFlagNamePattern.MatchString(name) {
+		t.Errorf("the flag was asked for as %q, which GitLab's name rule refuses", name)
+	}
+}
+
 // What GitLab accepts as a project feature flag name, read from the model
 // that validates it: `length: 2..63` and Gitlab::Regex.feature_flag_regex in
 // app/models/operations/feature_flag.rb.

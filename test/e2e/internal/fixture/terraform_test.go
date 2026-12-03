@@ -12,9 +12,34 @@ package fixture
 
 import (
 	"encoding/json"
+	"net/http"
 	"strings"
 	"testing"
 )
+
+// TestTerraformBackendWrappers_Answered_PushAndLockAsTheRunsUser drives the
+// two raw-backend builders against the stub: the state pushed with its serial,
+// then locked, both under basic authentication as the run's user with its
+// token, and the lock taken back through the API at cleanup.
+func TestTerraformBackendWrappers_Answered_PushAndLockAsTheRunsUser(t *testing.T) {
+	statePath := "/api/v4/projects/2/terraform/state/e2e-state"
+	stub, e := configuredStub(t, map[string]string{SettingGitLabToken: "glpat-tf"}, false)
+	stub.answers(http.MethodPost, statePath, stubOK(map[string]any{}))
+	stub.answers(http.MethodPost, statePath+"/lock", stubRefusal(http.StatusConflict, "409 Conflict"))
+	stub.answers(http.MethodDelete, statePath+"/lock", stubNoContent())
+
+	PushTerraformState(e, Project{ID: 2}, "e2e-state", 3)
+	LockTerraformState(e, Project{ID: 2}, "e2e-state")
+
+	requireSent(t, stub, "POST "+statePath, "POST "+statePath+"/lock")
+	requests := stub.recordedRequests()
+	if serial := requests[0].Body["serial"]; serial != float64(3) {
+		t.Errorf("the state was pushed with serial %v, want 3", serial)
+	}
+	if lock := requests[1].Query.Get("ID"); lock != terraformLockID || requests[1].Body["Who"] != "root" {
+		t.Errorf("the lock was taken as %v by %v, want %s by the run's user", lock, requests[1].Body["Who"], terraformLockID)
+	}
+}
 
 // TestTerraformStateURL_BuildsTheBackendPath checks the push URL names the
 // project and the state and carries exactly one slash between the base and the

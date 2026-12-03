@@ -36,6 +36,7 @@ import (
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil/netfixture"
 	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/harness"
 )
 
@@ -73,6 +74,9 @@ type stubObject struct {
 	// moved to transferredPath and no longer marked, and is refused for it.
 	transferLandsAfterMark bool
 	transferredPath        string
+	// fields are added to what a read or an edit of a project answers, for a
+	// test of a builder that reads a setting back off the project.
+	fields map[string]any
 }
 
 // stubGitLab is the in-memory instance one test drives.
@@ -150,6 +154,11 @@ type stubGitLab struct {
 	// scripted holds the answers the catch-all route gives, keyed by method
 	// and path, consumed one per request with the last one repeating.
 	scripted map[string][]scriptedAnswer
+	// scriptedUnder holds answers for every path under a prefix, keyed by
+	// method and prefix, for a request whose path carries a name the builder
+	// made up (a variable key, a tag, an alias) and a test cannot spell ahead.
+	// An exact script wins over one of these.
+	scriptedUnder map[string][]scriptedAnswer
 	// requests records what the catch-all route was sent, in order.
 	requests []stubRequest
 
@@ -184,13 +193,14 @@ func newStubGitLab(t *testing.T) (*stubGitLab, *gitlabclient.Client) {
 	t.Helper()
 
 	stub := &stubGitLab{
-		t:        t,
-		projects: map[int64]*stubObject{},
-		groups:   map[int64]*stubObject{},
-		users:    map[int64]string{},
-		snippets: map[int64]stubSnippet{},
-		state:    map[string]any{},
-		scripted: map[string][]scriptedAnswer{},
+		t:             t,
+		projects:      map[int64]*stubObject{},
+		groups:        map[int64]*stubObject{},
+		users:         map[int64]string{},
+		snippets:      map[int64]stubSnippet{},
+		state:         map[string]any{},
+		scripted:      map[string][]scriptedAnswer{},
+		scriptedUnder: map[string][]scriptedAnswer{},
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/v4/projects", stub.listProjects)
@@ -361,10 +371,20 @@ func pathID(r *http.Request, name string) int64 {
 
 // projectJSON is a project as the stub serializes it.
 func projectJSON(p *stubObject) map[string]any {
-	return map[string]any{
+	serialized := map[string]any{
 		"id": p.ID, "name": p.Name, "path_with_namespace": p.Path, "path": lastSegment(p.Path),
 		"default_branch": "main", "visibility": "private", "description": "", "archived": false,
 	}
+	maps.Copy(serialized, p.fields)
+	return serialized
+}
+
+// addProjectWith registers a project whose reads and edits answer the given
+// fields beside the stub's own.
+func (s *stubGitLab) addProjectWith(id int64, name, path string, fields map[string]any) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.projects[id] = &stubObject{ID: id, Name: name, Path: path, fields: fields}
 }
 
 // groupJSON is a group as the stub serializes it.
@@ -417,8 +437,13 @@ func (s *stubGitLab) listGroups(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
-// listUsers answers the user listing, filtered by search.
+// listUsers answers the user listing, filtered by search, and a creation from
+// the script, like the project listing.
 func (s *stubGitLab) listUsers(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodPost {
+		s.scriptedRoute(w, r)
+		return
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.recordListing(w, r) {
@@ -750,6 +775,44 @@ func (s *stubGitLab) answers(method, path string, answers ...scriptedAnswer) {
 	s.scripted[method+" "+path] = answers
 }
 
+// answersUnder tells the stub what to answer one method with on every path
+// under prefix, in order, the last answer repeating.
+func (s *stubGitLab) answersUnder(method, prefix string, answers ...scriptedAnswer) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.scriptedUnder[method+" "+prefix] = answers
+}
+
+// scriptFor returns the answers scripted for one request key and the key they
+// are held under: the exact script when there is one, and otherwise the one
+// under the longest prefix of the path. The caller holds the lock.
+func (s *stubGitLab) scriptFor(key string) ([]scriptedAnswer, string) {
+	if scripted, known := s.scripted[key]; known {
+		return scripted, key
+	}
+	var held string
+	for prefix := range s.scriptedUnder {
+		if strings.HasPrefix(key, prefix) && len(prefix) > len(held) {
+			held = prefix
+		}
+	}
+	return s.scriptedUnder[held], held
+}
+
+// consume pops the next answer of the script held under key, keeping the
+// last one. The caller holds the lock.
+func (s *stubGitLab) consume(key string, scripted []scriptedAnswer) scriptedAnswer {
+	answer := scripted[0]
+	if len(scripted) > 1 {
+		if _, exact := s.scripted[key]; exact {
+			s.scripted[key] = scripted[1:]
+		} else {
+			s.scriptedUnder[key] = scripted[1:]
+		}
+	}
+	return answer
+}
+
 // recordedRequests returns what the scripted route was sent, in order.
 func (s *stubGitLab) recordedRequests() []stubRequest {
 	s.mu.Lock()
@@ -801,16 +864,13 @@ func (s *stubGitLab) scriptedRoute(w http.ResponseWriter, r *http.Request) {
 	}
 
 	key := r.Method + " " + r.URL.Path
-	scripted, known := s.scripted[key]
-	if !known || len(scripted) == 0 {
+	scripted, held := s.scriptFor(key)
+	if len(scripted) == 0 {
 		s.t.Errorf("stub GitLab: nothing scripted for %s", key)
 		writeError(w, http.StatusNotFound, "404 Not Found")
 		return
 	}
-	answer := scripted[0]
-	if len(scripted) > 1 {
-		s.scripted[key] = scripted[1:]
-	}
+	answer := s.consume(held, scripted)
 	if answer.status == http.StatusNoContent {
 		w.WriteHeader(http.StatusNoContent)
 		return
@@ -853,6 +913,35 @@ func detachedStub(t *testing.T) (*stubGitLab, *harness.Env) {
 	t.Helper()
 	stub, client := newStubGitLab(t)
 	return stub, harness.NewDetached(t, client)
+}
+
+// adminStub is detachedStub for a builder that needs an administrator: the
+// Env says the run's token is one, as a probe of an administrator's would, so
+// the builder goes on to its requests rather than skipping its test.
+func adminStub(t *testing.T) (*stubGitLab, *harness.Env) {
+	t.Helper()
+	return configuredStub(t, nil, true)
+}
+
+// configuredStub is detachedStub with the run's settings and administrator
+// flag given, for a builder that reads either.
+func configuredStub(t *testing.T, settings map[string]string, admin bool) (*stubGitLab, *harness.Env) {
+	t.Helper()
+	stub, client := newStubGitLab(t)
+	return stub, harness.NewDetachedWith(t, client, harness.Detached{
+		Runtime:  harness.Runtime{Admin: admin, Username: "root", UserID: 1},
+		Settings: settings,
+	})
+}
+
+// requireSent fails the test unless the scripted route was sent exactly the
+// given requests, each as "METHOD path", in order: what a builder put on the
+// wire before its cleanup, which runs after the test's own assertions.
+func requireSent(t *testing.T, stub *stubGitLab, want ...string) {
+	t.Helper()
+	if got := sentPaths(stub); !slices.Equal(got, want) {
+		t.Fatalf("the builder sent %v, want %v", got, want)
+	}
 }
 
 // isScopedName reports whether a name a builder made carries the prefix it
@@ -1180,6 +1269,393 @@ var builderFatalCases = map[string]func(t *testing.T){
 		stub.answers(http.MethodPut, "/api/v4/projects/2/issues/3", fatalRefusal())
 		AssignIssue(e, Project{ID: 2}, 3, User{ID: 7, Username: "u7"})
 	},
+	"pipeline schedule":        refusedCreate(http.MethodPost, "/api/v4/projects/2/pipeline_schedules", func(e *harness.Env) { NewPipelineSchedule(e, Project{ID: 2}) }),
+	"pipeline trigger":         refusedCreate(http.MethodPost, "/api/v4/projects/2/triggers", func(e *harness.Env) { NewPipelineTrigger(e, Project{ID: 2}) }),
+	"push rule":                refusedCreate(http.MethodPost, "/api/v4/projects/2/push_rule", func(e *harness.Env) { NewProjectPushRule(e, Project{ID: 2}) }),
+	"wiki page":                refusedCreate(http.MethodPost, "/api/v4/projects/2/wikis", func(e *harness.Env) { NewWikiPage(e, Project{ID: 2}) }),
+	"tag":                      refusedCreate(http.MethodPost, "/api/v4/projects/2/repository/tags", func(e *harness.Env) { NewTag(e, Project{ID: 2}) }),
+	"project runner":           refusedCreate(http.MethodPost, "/api/v4/user/runners", func(e *harness.Env) { NewProjectRunner(e, Project{ID: 2}) }),
+	"external status check":    refusedCreate(http.MethodPost, "/api/v4/projects/2/external_status_checks", func(e *harness.Env) { NewExternalStatusCheck(e, Project{ID: 2}) }),
+	"draft note":               refusedCreate(http.MethodPost, "/api/v4/projects/2/merge_requests/3/draft_notes", func(e *harness.Env) { NewDraftNote(e, Project{ID: 2}, 3) }),
+	"merge request discussion": refusedCreate(http.MethodPost, "/api/v4/projects/2/merge_requests/3/discussions", func(e *harness.Env) { NewMergeRequestDiscussion(e, Project{ID: 2}, 3) }),
+	"commit discussion": refusedCreate(http.MethodPost, "/api/v4/projects/2/repository/commits/0123456789abcdef/discussions", func(e *harness.Env) {
+		NewCommitDiscussion(e, Project{ID: 2}, "0123456789abcdef")
+	}),
+	"feature flag":        refusedCreate(http.MethodPost, "/api/v4/projects/2/feature_flags", func(e *harness.Env) { NewProjectFeatureFlag(e, Project{ID: 2}) }),
+	"project hook":        refusedCreate(http.MethodPost, "/api/v4/projects/2/hooks", func(e *harness.Env) { NewProjectHook(e, Project{ID: 2}) }),
+	"release":             refusedCreate(http.MethodPost, "/api/v4/projects/2/repository/tags", func(e *harness.Env) { NewRelease(e, Project{ID: 2}, "rel") }),
+	"geo site":            refusedCreate(http.MethodPost, "/api/v4/geo_sites", func(e *harness.Env) { NewGeoSite(e) }),
+	"broadcast message":   refusedAdminCreate(http.MethodPost, "/api/v4/broadcast_messages", func(e *harness.Env) { NewBroadcastMessage(e) }),
+	"merge request award": refusedCreate(http.MethodPost, "/api/v4/projects/2/merge_requests/3/award_emoji", func(e *harness.Env) { NewMergeRequestAward(e, Project{ID: 2}, 3) }),
+	"issue award":         refusedCreate(http.MethodPost, "/api/v4/projects/2/issues/3/award_emoji", func(e *harness.Env) { NewIssueAward(e, Project{ID: 2}, 3) }),
+	"project ci variable": refusedCreate(http.MethodPost, "/api/v4/projects/2/variables", func(e *harness.Env) { NewProjectCIVariable(e, Project{ID: 2}) }),
+	"instance ci variable": func(t *testing.T) {
+		t.Helper()
+		stub, e := adminStub(t)
+		stub.answers(http.MethodPost, "/api/v4/admin/ci/variables", fatalRefusal())
+		stub.answersUnder(http.MethodDelete, "/api/v4/admin/ci/variables/", stubNoContent())
+		NewInstanceCIVariable(e)
+	},
+	"custom emoji": func(t *testing.T) {
+		t.Helper()
+		stub, e := detachedStub(t)
+		stub.configure(func() {
+			stub.graphqlAnswers = []string{`{"data":{"createCustomEmoji":{"customEmoji":null,"errors":["Name has already been taken"]}}}`}
+		})
+		NewCustomEmoji(e, Group{Path: "e2e-group"})
+	},
+	"group ssh certificate":   refusedCreate(http.MethodPost, "/api/v4/groups/2/ssh_certificates", func(e *harness.Env) { NewGroupSSHCertificate(e, Group{ID: 2}) }),
+	"member role":             refusedCreate(http.MethodPost, "/api/v4/member_roles", func(e *harness.Env) { NewMemberRole(e) }),
+	"group wiki page":         refusedCreate(http.MethodPost, "/api/v4/groups/2/wikis", func(e *harness.Env) { NewGroupWikiPage(e, Group{ID: 2}) }),
+	"group protected branch":  refusedCreate(http.MethodPost, "/api/v4/groups/2/protected_branches", func(e *harness.Env) { NewGroupProtectedBranch(e, Group{ID: 2}) }),
+	"ldap link":               refusedCreate(http.MethodPost, "/api/v4/groups/2/ldap_group_links", func(e *harness.Env) { NewGroupLDAPLink(e, Group{ID: 2}) }),
+	"project service account": refusedCreate(http.MethodPost, "/api/v4/projects/2/service_accounts", func(e *harness.Env) { NewProjectServiceAccount(e, Project{ID: 2}) }),
+	"group service account":   refusedCreate(http.MethodPost, "/api/v4/groups/2/service_accounts", func(e *harness.Env) { NewGroupServiceAccount(e, Group{ID: 2}) }),
+	"project member": refusedCreate(http.MethodPost, "/api/v4/projects/2/members", func(e *harness.Env) {
+		AddProjectMember(e, Project{ID: 2}, User{ID: 7, Username: "u7"}, gl.DeveloperPermissions)
+	}),
+	"group member": refusedCreate(http.MethodPost, "/api/v4/groups/2/members", func(e *harness.Env) {
+		AddGroupMember(e, Group{ID: 2}, User{ID: 7, Username: "u7"}, gl.DeveloperPermissions)
+	}),
+	"group":                refusedCreate(http.MethodPost, "/api/v4/groups", func(e *harness.Env) { NewGroup(e) }),
+	"project":              refusedCreate(http.MethodPost, "/api/v4/projects", func(e *harness.Env) { NewProject(e) }),
+	"feature listing":      refusedCreate(http.MethodGet, "/api/v4/features", func(e *harness.Env) { ReadFeature(e, "e2e_fatal_read") }),
+	"feature definitions":  refusedCreate(http.MethodGet, "/api/v4/features/definitions", func(e *harness.Env) { FeatureDefined(e, "e2e_fatal_defined") }),
+	"unrestorable feature": runUnrestorableFeature,
+	"pinned feature":       runRefusedPin,
+	"seed id":              runUnreadableSeed,
+	"mirror target token": func(t *testing.T) {
+		t.Helper()
+		MirrorTargetURL(fatalSettingsEnv(t, nil), Project{Path: "group/target"})
+	},
+	"mirror target address": runUnusableMirrorTarget,
+	"license unreadable":    runUnreadableLicense,
+	"transport scheme":      runTransport("ftp://gitlab.example/alerts/notify.json"),
+	"transport clear text":  runTransport("http://gitlab.invalid/alerts/notify.json"),
+	"transport unparsable":  runTransport("http://[::1/alerts"),
+	"user":                  refusedAdminCreate(http.MethodPost, "/api/v4/users", func(e *harness.Env) { NewUser(e, "member") }),
+	"personal token":        refusedAdminCreate(http.MethodPost, "/api/v4/users/7/personal_access_tokens", func(e *harness.Env) { NewToken(e, User{ID: 7}) }),
+	"group token": refusedCreate(http.MethodPost, "/api/v4/groups/5/access_tokens", func(e *harness.Env) {
+		NewGroupToken(e, Group{ID: 5}, gl.MaintainerPermissions)
+	}),
+	"ssh key":           refusedAdminCreate(http.MethodPost, "/api/v4/users/7/keys", func(e *harness.Env) { NewSSHKey(e, User{ID: 7}) }),
+	"iteration cadence": runIteration(`{"errors":[{"message":"Cadences are disabled"}]}`),
+	"iteration cadence id": runIteration(
+		`{"data":{"iterationCadenceCreate":{"iterationCadence":{"id":""},"errors":[]}}}`,
+	),
+	"iteration create": runIteration(cadenceCreated, `{"errors":[{"message":"Group not found"}]}`),
+	"iteration refused": runIteration(cadenceCreated,
+		`{"data":{"iterationCreate":{"iteration":null,"errors":["Dates overlap"]}}}`),
+	"iteration id": runIteration(cadenceCreated,
+		`{"data":{"iterationCreate":{"iteration":{"id":"","iid":"3"},"errors":[]}}}`),
+	"iteration iid": runIteration(cadenceCreated,
+		`{"data":{"iterationCreate":{"iteration":{"id":"gid://gitlab/Iteration/9","iid":"x"},"errors":[]}}}`),
+	"issue iteration":         runIssueIteration(`{"errors":[{"message":"Issue not found"}]}`),
+	"issue iteration refused": runIssueIteration(`{"data":{"issueSetIteration":{"issue":null,"errors":["Iteration is closed"]}}}`),
+	"issue iteration dropped": runIssueIteration(
+		`{"data":{"issueSetIteration":{"issue":{"iteration":{"id":"gid://gitlab/Iteration/8"}},"errors":[]}}}`,
+	),
+	"epic":                runEpicBuilder(func(e *harness.Env) { NewEpic(e, Group{Path: "e2e-group"}, "roadmap") }, `{"errors":[{"message":"Epics are not available"}]}`),
+	"epic note":           runEpicNote(`{"errors":[{"message":"Noteable not found"}]}`),
+	"epic note refused":   runEpicNote(`{"data":{"createNote":{"note":null,"errors":["Note is too long"]}}}`),
+	"epic note no thread": runEpicNote(`{"data":{"createNote":{"note":{"id":"gid://gitlab/Note/91","discussion":null},"errors":[]}}}`),
+	"epic note id":        runEpicNote(`{"data":{"createNote":{"note":{"id":"gid://gitlab/Note/","discussion":{"id":"d"}},"errors":[]}}}`),
+	"epic child read":     runEpicChild(`{"errors":[{"message":"Work item not found"}]}`),
+	"epic child":          runEpicChild(issueAsWorkItem, `{"errors":[{"message":"Hierarchy is invalid"}]}`),
+	"epic child refused":  runEpicChild(issueAsWorkItem, `{"data":{"workItemUpdate":{"workItem":null,"errors":["Already a child"]}}}`),
+	"issue":               refusedCreate(http.MethodPost, "/api/v4/projects/2/issues", func(e *harness.Env) { NewIssue(e, Project{ID: 2}, "a bug") }),
+	"label":               refusedCreate(http.MethodPost, "/api/v4/projects/2/labels", func(e *harness.Env) { NewLabel(e, Project{ID: 2}, "triage") }),
+	"milestone":           refusedCreate(http.MethodPost, "/api/v4/projects/2/milestones", func(e *harness.Env) { NewMilestone(e, Project{ID: 2}, "sprint") }),
+	"job token scope":     refusedCreate(http.MethodPatch, "/api/v4/projects/2/job_token_scope", func(e *harness.Env) { NewJobTokenScope(e, Project{ID: 2}, Project{ID: 3}) }),
+	"merge trains":        func(t *testing.T) { t.Helper(); _, e := detachedStub(t); EnableMergeTrains(e, Project{ID: 2}) },
+	"author approval":     refusedCreate(http.MethodPost, "/api/v4/projects/2/approvals", func(e *harness.Env) { AllowAuthorApproval(e, Project{ID: 2}) }),
+	"mergeable approvals": runMergeableApprovalsRefused,
+	"merge train switches": func(t *testing.T) {
+		t.Helper()
+		stub, e := detachedStub(t)
+		scriptMergeTrain(stub, nil)
+		NewMergeTrain(e)
+	},
+	"project mirror":         runRefusedMirror,
+	"alert integration":      runAlert(`{"errors":[{"message":"Project not found"}]}`, nil),
+	"alert refused":          runAlert(`{"data":{"httpIntegrationCreate":{"integration":null,"errors":["Limit reached"]}}}`, nil),
+	"alert no address":       runAlert(`{"data":{"httpIntegrationCreate":{"integration":{"url":"","token":""},"errors":[]}}}`, nil),
+	"alert notify refused":   runAlert("", &scriptedAnswer{status: http.StatusUnprocessableEntity, body: map[string]string{"message": "invalid payload"}}),
+	"alert notify no alert":  runAlert("", &scriptedAnswer{status: http.StatusOK, body: []any{}}),
+	"alert notify unreached": runUnreachedAlert,
+	"commit file":            runCommitFile(fatalRefusal()),
+	"commit file read":       runCommitFile(stubRefusal(http.StatusBadRequest, "A file with this name already exists")),
+	"commit file update":     runCommitFileUpdate,
+	"branch":                 refusedCreate(http.MethodPost, "/api/v4/projects/2/repository/branches", func(e *harness.Env) { NewBranch(e, Project{ID: 2, DefaultBranch: "trunk"}, "feature") }),
+	"fine-grained token":     runRefusedFineGrainedToken,
+	"shared world":           runAbortedSharedWorld,
+	"terraform push token": func(t *testing.T) {
+		t.Helper()
+		PushTerraformState(fatalSettingsEnv(t, nil), Project{ID: 2}, "e2e-state", 1)
+	},
+	"terraform lock token": func(t *testing.T) {
+		t.Helper()
+		LockTerraformState(fatalSettingsEnv(t, nil), Project{ID: 2}, "e2e-state")
+	},
+	"terraform push refused": runTerraform(http.StatusUnprocessableEntity, func(e *harness.Env) { PushTerraformState(e, Project{ID: 2}, "e2e-state", 1) }),
+	"terraform lock refused": runTerraform(http.StatusForbidden, func(e *harness.Env) { LockTerraformState(e, Project{ID: 2}, "e2e-state") }),
+	"rest probe":             runUnansweredProbe,
+	"graphql probe": func(t *testing.T) {
+		t.Helper()
+		stub, e := detachedStub(t)
+		stub.configure(func() { stub.graphqlAnswers = []string{"not json"} })
+		ProbeGraphQL(e, Token{}, "query { currentUser { id } }", nil)
+	},
+}
+
+// refusedCreate is the fatal case of a builder whose first request is the one
+// it cannot do without: the stub refuses that request, and the builder is
+// driven on a detached Env.
+func refusedCreate(method, path string, build func(e *harness.Env)) func(t *testing.T) {
+	return func(t *testing.T) {
+		t.Helper()
+		stub, e := detachedStub(t)
+		stub.answers(method, path, fatalRefusal())
+		build(e)
+	}
+}
+
+// refusedAdminCreate is refusedCreate for a builder that needs an
+// administrator, driven on an Env that says the run's token is one.
+func refusedAdminCreate(method, path string, build func(e *harness.Env)) func(t *testing.T) {
+	return func(t *testing.T) {
+		t.Helper()
+		stub, e := adminStub(t)
+		stub.answers(method, path, fatalRefusal())
+		build(e)
+	}
+}
+
+// fatalSettingsEnv is a detached Env carrying the given settings, for a fatal
+// case of a reader that answers from the run's configuration.
+func fatalSettingsEnv(t *testing.T, settings map[string]string) *harness.Env {
+	t.Helper()
+	_, e := configuredStub(t, settings, false)
+	return e
+}
+
+// runUnrestorableFeature pins a flag rolled out by percentage, which the
+// fixture could not put back.
+func runUnrestorableFeature(t *testing.T) {
+	t.Helper()
+	stub, e := detachedStub(t)
+	stub.answers(http.MethodGet, "/api/v4/features", stubOK([]any{map[string]any{
+		"name": "e2e_fatal_percentage", "gates": []any{map[string]any{"key": "percentage_of_time", "value": 25}},
+	}}))
+	PinFeature(e, "e2e_fatal_percentage", true)
+}
+
+// runRefusedPin pins an unlisted flag GitLab will not set; the put-back the
+// pin registered first is answered, so the only failure is the set.
+func runRefusedPin(t *testing.T) {
+	t.Helper()
+	stub, e := detachedStub(t)
+	stub.answers(http.MethodGet, "/api/v4/features", stubOK([]any{}))
+	stub.answers(http.MethodPost, "/api/v4/features/e2e_fatal_pin", fatalRefusal())
+	stub.answers(http.MethodDelete, "/api/v4/features/e2e_fatal_pin", stubNoContent())
+	PinFeature(e, "e2e_fatal_pin", true)
+}
+
+// runUnreadableSeed reads a user seed the setup script wrote as something
+// other than a number.
+func runUnreadableSeed(t *testing.T) {
+	t.Helper()
+	e := fatalSettingsEnv(t, map[string]string{
+		seedKey(SeedPendingApproveUserID, "detached", harness.SurfaceDynamic): "abc",
+	})
+	PendingApprovalUsers(e, harness.SurfaceDynamic)
+}
+
+// runUnusableMirrorTarget builds a mirror target from an internal address
+// that names no scheme.
+func runUnusableMirrorTarget(t *testing.T) {
+	t.Helper()
+	e := fatalSettingsEnv(t, map[string]string{SettingGitLabToken: "glpat-mirror", SettingInternalGitLabURL: "gitlab.internal"})
+	MirrorTargetURL(e, Project{Path: "group/target"})
+}
+
+// runUnreadableLicense reads a license setting that names a directory.
+func runUnreadableLicense(t *testing.T) {
+	t.Helper()
+	CachedEnterpriseLicense(fatalSettingsEnv(t, map[string]string{SettingEnterpriseLicenseFile: t.TempDir()}))
+}
+
+// runTransport asks whether a credential may be sent to raw.
+func runTransport(raw string) func(t *testing.T) {
+	return func(t *testing.T) {
+		t.Helper()
+		requireConfidentialTransport(fatalSettingsEnv(t, nil), raw, "the alert endpoint")
+	}
+}
+
+// runIteration builds an iteration against the given GraphQL answers.
+func runIteration(answers ...string) func(t *testing.T) {
+	return func(t *testing.T) {
+		t.Helper()
+		stub, e := detachedStub(t)
+		stub.configure(func() { stub.graphqlAnswers = answers })
+		NewIteration(e, Group{ID: 5, Path: "e2e-group"})
+	}
+}
+
+// runIssueIteration assigns issue #4 to an iteration against one answer.
+func runIssueIteration(answer string) func(t *testing.T) {
+	return func(t *testing.T) {
+		t.Helper()
+		stub, e := detachedStub(t)
+		stub.configure(func() { stub.graphqlAnswers = []string{answer} })
+		AssignIssueIteration(e, Project{Path: "group/project"}, Issue{IID: 4}, Iteration{GID: "gid://gitlab/Iteration/9"})
+	}
+}
+
+// runEpicBuilder drives one epic builder against the given GraphQL answers.
+func runEpicBuilder(build func(e *harness.Env), answers ...string) func(t *testing.T) {
+	return func(t *testing.T) {
+		t.Helper()
+		stub, e := detachedStub(t)
+		stub.configure(func() { stub.graphqlAnswers = answers })
+		build(e)
+	}
+}
+
+// runEpicNote writes a note on epic &5 against one answer.
+func runEpicNote(answer string) func(t *testing.T) {
+	return runEpicBuilder(func(e *harness.Env) { NewEpicNote(e, Epic{ID: 77, IID: 5, GroupPath: "e2e-group"}) }, answer)
+}
+
+// runEpicChild assigns issue #4 to epic &5 against the given answers.
+func runEpicChild(answers ...string) func(t *testing.T) {
+	return runEpicBuilder(func(e *harness.Env) {
+		AssignIssueToEpic(e, Epic{ID: 77, IID: 5}, Project{Path: "group/project"}, Issue{IID: 4})
+	}, answers...)
+}
+
+// runMergeableApprovalsRefused opens a merge request whose approval
+// requirement GitLab refuses to clear for a reason that is not the absence of
+// the feature.
+func runMergeableApprovalsRefused(t *testing.T) {
+	t.Helper()
+	stub, e := detachedStub(t)
+	stub.answers(http.MethodPost, "/api/v4/projects/1/merge_requests", stubCreated(map[string]any{"iid": 2}))
+	stub.configure(func() { stub.mergeStatuses = []string{"mergeable"} })
+	stub.answers(http.MethodPost, "/api/v4/projects/1/merge_requests/2/approvals",
+		stubRefusal(http.StatusUnprocessableEntity, "422 Unprocessable Entity"))
+	NewMergeableMergeRequest(e, Project{ID: 1}, "feature", "main", "t")
+}
+
+// runRefusedMirror makes the mirror's target and has GitLab refuse the mirror.
+func runRefusedMirror(t *testing.T) {
+	t.Helper()
+	stub, e := configuredStub(t, map[string]string{SettingGitLabToken: "glpat-mirror"}, false)
+	stub.addProject(14, "mirrortarget", "root/mirrortarget")
+	stub.answers(http.MethodPost, "/api/v4/projects", stubCreated(map[string]any{
+		"id": 14, "name": "mirrortarget", "path_with_namespace": "root/mirrortarget", "default_branch": "main",
+	}))
+	stub.answers(http.MethodPost, "/api/v4/projects/13/remote_mirrors", fatalRefusal())
+	NewProjectMirror(e, Project{ID: 13})
+}
+
+// runAlert seeds an alert against one integration answer, the stub's own
+// integration when it is empty, and the notify answer when there is one.
+func runAlert(integration string, notify *scriptedAnswer) func(t *testing.T) {
+	return func(t *testing.T) {
+		t.Helper()
+		stub, e := detachedStub(t)
+		if integration == "" {
+			integration = alertIntegration(stub)
+		}
+		stub.configure(func() { stub.graphqlAnswers = []string{integration} })
+		if notify != nil {
+			stub.answers(http.MethodPost, "/api/v4/alerts/notify.json", *notify)
+		}
+		SeedAlert(e, Project{Path: "group/proj"})
+	}
+}
+
+// runUnreachedAlert seeds an alert whose integration names an address nothing
+// answers.
+func runUnreachedAlert(t *testing.T) {
+	t.Helper()
+	stub, e := detachedStub(t)
+	address := netfixture.DeadEndpoint(t) + "/alerts/notify.json"
+	stub.configure(func() {
+		stub.graphqlAnswers = []string{`{"data":{"httpIntegrationCreate":{"integration":{"url":"` + address +
+			`","token":"alert-token"},"errors":[]}}}`}
+	})
+	SeedAlert(e, Project{Path: "group/proj"})
+}
+
+// runCommitFile commits README.md against one answer, and a file read GitLab
+// refuses after it.
+func runCommitFile(commit scriptedAnswer) func(t *testing.T) {
+	return func(t *testing.T) {
+		t.Helper()
+		stub, e := detachedStub(t)
+		stub.answers(http.MethodPost, commitsPath, commit)
+		stub.answers(http.MethodGet, readmePath, fatalRefusal())
+		CommitFile(e, Project{ID: 2, DefaultBranch: "main"}, "feature", "README.md", "hello\n", "add the readme")
+	}
+}
+
+// runCommitFileUpdate commits README.md over a file with other content and
+// has GitLab refuse the update.
+func runCommitFileUpdate(t *testing.T) {
+	t.Helper()
+	stub, e := detachedStub(t)
+	stub.answers(http.MethodPost, commitsPath, stubRefusal(http.StatusBadRequest, "A file with this name already exists"), fatalRefusal())
+	stub.answers(http.MethodGet, readmePath, fileAnswer("other\n", "fedcba9876543210"))
+	CommitFile(e, Project{ID: 2, DefaultBranch: "main"}, "feature", "README.md", "hello\n", "add the readme")
+}
+
+// runRefusedFineGrainedToken mints the creating token and sees the project,
+// and has GitLab refuse the fine-grained token itself.
+func runRefusedFineGrainedToken(t *testing.T) {
+	t.Helper()
+	stub, e := adminStub(t)
+	stub.addProject(7, "proj", "group/proj")
+	stub.answers(http.MethodPost, "/api/v4/users/21/personal_access_tokens", stubCreated(map[string]any{"id": 51, "token": "glpat-creator"}))
+	stub.answers(http.MethodDelete, "/api/v4/personal_access_tokens/51", stubNoContent())
+	stub.answers(http.MethodPost, "/api/v4/user/personal_access_tokens", fatalRefusal())
+	NewFineGrainedToken(e, User{ID: 21}, GranularScope{Access: AccessSelectedMemberships, ProjectIDs: []int64{7}})
+}
+
+// runAbortedSharedWorld asks for the World twice in one process: the first
+// ask fails its build, in a subtest of its own, and the second is told so.
+func runAbortedSharedWorld(t *testing.T) {
+	t.Helper()
+	t.Run("first ask", func(t *testing.T) {
+		stub, e := detachedStub(t)
+		stub.answers(http.MethodPost, "/api/v4/groups", fatalRefusal())
+		SharedWorld(e)
+	})
+	_, e := detachedStub(t)
+	SharedWorld(e)
+}
+
+// runTerraform drives one raw-backend builder against a backend that answers
+// every request with status.
+func runTerraform(status int, build func(e *harness.Env)) func(t *testing.T) {
+	return func(t *testing.T) {
+		t.Helper()
+		stub, e := configuredStub(t, map[string]string{SettingGitLabToken: "glpat-tf"}, false)
+		stub.answersUnder(http.MethodPost, "/api/v4/projects/2/terraform/state/", stubRefusal(status, "refused by the backend"))
+		build(e)
+	}
+}
+
+// runUnansweredProbe probes an instance nothing answers on.
+func runUnansweredProbe(t *testing.T) {
+	t.Helper()
+	client, err := gitlabclient.NewClientWithToken(netfixture.DeadEndpoint(t), stubToken, false)
+	if err != nil {
+		t.Fatalf("building a client for the dead endpoint: %v", err)
+	}
+	ProbeREST(harness.NewDetached(t, client), Token{Value: "glpat-probe"}, http.MethodGet, "projects/2", nil)
 }
 
 // TestBuilders_Refused_FailTheirTestNamingWhatTheyWereMaking checks the
@@ -1242,6 +1718,99 @@ func TestBuilders_Refused_FailTheirTestNamingWhatTheyWereMaking(t *testing.T) {
 		{name: "assign merge request", want: []string{"assigning merge request !3 to u7: ", "403"}},
 		{name: "review merge request", want: []string{"asking [7] to review merge request !3: ", "403"}},
 		{name: "assign issue", want: []string{"assigning issue #3 to u7: ", "403"}},
+		{name: "pipeline schedule", want: []string{`creating pipeline schedule "schedule-`, "in project 2: ", "403"}},
+		{name: "pipeline trigger", want: []string{`creating pipeline trigger "trigger-`, "in project 2: ", "403"}},
+		{name: "push rule", want: []string{"creating the push rule of project 2: ", "403"}},
+		{name: "wiki page", want: []string{`creating wiki page "wiki-`, "in project 2: ", "403"}},
+		{name: "tag", want: []string{`creating tag "tag-`, "in project 2: ", "403"}},
+		{name: "project runner", want: []string{"creating a runner for project 2: ", "403"}},
+		{name: "external status check", want: []string{`creating status check "statuscheck-`, "in project 2: ", "403"}},
+		{name: "draft note", want: []string{"writing a draft note on merge request !3 of project 2: ", "403"}},
+		{name: "merge request discussion", want: []string{"opening a discussion on merge request !3 of project 2: ", "403"}},
+		{name: "commit discussion", want: []string{"opening a discussion on commit 01234567 of project 2: ", "403"}},
+		{name: "feature flag", want: []string{`creating feature flag "flag-`, "in project 2: ", "403"}},
+		{name: "project hook", want: []string{"adding a webhook to project 2: ", "403"}},
+		{name: "release", want: []string{`creating a release on tag "rel-`, "in project 2: ", `creating tag "rel-`, "403"}},
+		{name: "geo site", want: []string{`registering Geo site "geo-`, "403"}},
+		{name: "broadcast message", want: []string{"creating a broadcast message: ", "403"}},
+		{name: "merge request award", want: []string{`awarding "` + AwardEmojiName + `" on merge request !3 of project 2: `, "403"}},
+		{name: "issue award", want: []string{`awarding "` + AwardEmojiName + `" on issue #3 of project 2: `, "403"}},
+		{name: "project ci variable", want: []string{`creating project CI variable "E2E_PROJECT_`, "403"}},
+		{name: "instance ci variable", want: []string{`creating instance CI variable "E2E_INSTANCE_`, "403"}},
+		{name: "custom emoji", want: []string{
+			`creating custom emoji "` + customEmojiName + `" in group e2e-group: `,
+			"GitLab refused the emoji: Name has already been taken",
+		}},
+		{name: "group ssh certificate", want: []string{`creating SSH certificate "sshcert-`, "in group 2: ", "403"}},
+		{name: "member role", want: []string{`creating instance member role "role-`, "403"}},
+		{name: "group wiki page", want: []string{`creating wiki page "groupwiki-`, "in group 2: ", "403"}},
+		{name: "group protected branch", want: []string{`protecting branch "protected-`, "of group 2: ", "403"}},
+		{name: "ldap link", want: []string{`adding LDAP link "cn-`, "to group 2: ", "403"}},
+		{name: "project service account", want: []string{`creating service account "svcacct-`, "in project 2: ", "403"}},
+		{name: "group service account", want: []string{`creating service account "svcacct-`, "in group 2: ", "403"}},
+		{name: "project member", want: []string{"adding user u7 to project 2: ", "403"}},
+		{name: "group member", want: []string{"adding user u7 to group 2: ", "403"}},
+		{name: "group", want: []string{"creating the group fixture: ", "403"}},
+		{name: "project", want: []string{"creating the project fixture: ", "403"}},
+		{name: "feature listing", want: []string{"listing the instance feature flags: ", "403"}},
+		{name: "feature definitions", want: []string{"listing the instance feature definitions: ", "403"}},
+		{name: "unrestorable feature", want: []string{"feature flag e2e_fatal_percentage is rolled out by percentage or actor"}},
+		{name: "pinned feature", want: []string{"setting feature flag e2e_fatal_pin to true: ", "403"}},
+		{name: "seed id", want: []string{`seed E2E_PENDING_APPROVE_USER_ID_DETACHED_DYNAMIC is "abc"`}},
+		{name: "mirror target token", want: []string{SettingGitLabToken + " is required to configure a mirror target"}},
+		{name: "mirror target address", want: []string{"building the mirror target URL: ", "names no scheme or host"}},
+		{name: "license unreadable", want: []string{"reading the cached Enterprise license: "}},
+		{name: "transport scheme", want: []string{`the alert endpoint: refusing to send a credential over "ftp"`}},
+		{name: "transport clear text", want: []string{"the alert endpoint: refusing to send a credential in clear text to http://gitlab.invalid/"}},
+		{name: "transport unparsable", want: []string{"the alert endpoint: parsing "}},
+		{name: "user", want: []string{`creating user "member-`, "403"}},
+		{name: "personal token", want: []string{"minting a token for user 7: ", "403"}},
+		{name: "group token", want: []string{"minting a group token in group 5: ", "403"}},
+		{name: "ssh key", want: []string{"adding an SSH key to user 7: ", "403"}},
+		{name: "iteration cadence", want: []string{"creating an iteration cadence in group e2e-group: ", "Cadences are disabled"}},
+		{name: "iteration cadence id", want: []string{"the iteration cadence in group e2e-group was created with no ID"}},
+		{name: "iteration create", want: []string{"creating an iteration in cadence gid://gitlab/Iterations::Cadence/4: ", "Group not found"}},
+		{name: "iteration refused", want: []string{"GitLab refused the iteration in cadence gid://gitlab/Iterations::Cadence/4: Dates overlap"}},
+		{name: "iteration id", want: []string{"the iteration in cadence gid://gitlab/Iterations::Cadence/4 was created with no ID"}},
+		{name: "iteration iid", want: []string{`the iteration gid://gitlab/Iteration/9 reports the iid "x", which is not a number`}},
+		{name: "issue iteration", want: []string{"assigning issue #4 of group/project to iteration gid://gitlab/Iteration/9: ", "Issue not found"}},
+		{name: "issue iteration refused", want: []string{"GitLab refused to put issue #4 of group/project into iteration gid://gitlab/Iteration/9: Iteration is closed"}},
+		{name: "issue iteration dropped", want: []string{"issue #4 of group/project is not in iteration gid://gitlab/Iteration/9 after the assignment"}},
+		{name: "epic", want: []string{`creating epic "roadmap" in group e2e-group: `, "Epics are not available"}},
+		{name: "epic note", want: []string{"writing a note on epic &5 of e2e-group: ", "Noteable not found"}},
+		{name: "epic note refused", want: []string{"GitLab refused the note on epic &5: Note is too long"}},
+		{name: "epic note no thread", want: []string{"for epic &5, want a note and its discussion"}},
+		{name: "epic note id", want: []string{`reading the note id out of "gid://gitlab/Note/"`}},
+		{name: "epic child read", want: []string{"reading issue #4 of group/project as a work item: "}},
+		{name: "epic child", want: []string{"assigning issue #4 of group/project to epic &5: ", "Hierarchy is invalid"}},
+		{name: "epic child refused", want: []string{"GitLab refused to assign issue #4 to epic &5: Already a child"}},
+		{name: "issue", want: []string{"creating an issue in project 2: ", "403"}},
+		{name: "label", want: []string{`creating label "triage-`, "in project 2: ", "403"}},
+		{name: "milestone", want: []string{`creating milestone "sprint-`, "in project 2: ", "403"}},
+		{name: "job token scope", want: []string{"allowing project 3 on the job token allowlist of project 2: ", "403"}},
+		{name: "merge trains", want: []string{"enabling merge trains on project 2: ", "404"}},
+		{name: "author approval", want: []string{"allowing author approval on project 2: ", "403"}},
+		{name: "mergeable approvals", want: []string{"clearing the approvals of merge request !2 in project 1: ", "422"}},
+		{name: "merge train switches", want: []string{"GitLab did not keep merge trains enabled on mergetrain-run/mergetrain"}},
+		{name: "project mirror", want: []string{"creating a mirror of project 13: ", "403"}},
+		{name: "alert integration", want: []string{"creating the HTTP alert integration on group/proj: ", "Project not found"}},
+		{name: "alert refused", want: []string{"httpIntegrationCreate answered errors: [Limit reached]"}},
+		{name: "alert no address", want: []string{"httpIntegrationCreate answered no URL or token"}},
+		{name: "alert notify refused", want: []string{"the alert notify answered HTTP 422"}},
+		{name: "alert notify no alert", want: []string{"reading the created alert IID: expected exactly one alert with an IID, got 0"}},
+		{name: "alert notify unreached", want: []string{"firing the alert at http://127.0.0.1:"}},
+		{name: "commit file", want: []string{`committing README.md on "feature" in project 2: `, "403"}},
+		{name: "commit file read", want: []string{`reading the existing README.md on "feature" in project 2: `, "403"}},
+		{name: "commit file update", want: []string{`updating README.md on "feature" in project 2: `, "403"}},
+		{name: "branch", want: []string{`creating branch "feature" from "trunk" in project 2: `, "403"}},
+		{name: "fine-grained token", want: []string{"minting a fine-grained token for user 21: ", "403"}},
+		{name: "shared world", want: []string{errWorldAborted.Error(), "(built by TestBuilderFatalCase_NamedByTheParent_RunsInAChildProcess/first_ask)"}},
+		{name: "terraform push token", want: []string{SettingGitLabToken + " is required to push Terraform state through the raw backend"}},
+		{name: "terraform lock token", want: []string{SettingGitLabToken + " is required to reach the Terraform state backend"}},
+		{name: "terraform push refused", want: []string{"pushing Terraform state serial 1: HTTP 422"}},
+		{name: "terraform lock refused", want: []string{`locking Terraform state "e2e-state" of project 2: HTTP 403`}},
+		{name: "rest probe", want: []string{"probing GET projects/2: no answer: "}},
+		{name: "graphql probe", want: []string{"the GraphQL probe failed: "}},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {

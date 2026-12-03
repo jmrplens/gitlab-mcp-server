@@ -72,6 +72,58 @@ func TestNewDetached_Client_IsTheEnvsAndItsLedgerRunsAtTheEnd(t *testing.T) {
 	}
 }
 
+// TestNewDetachedWith_ToldFactsAndSettings_AnswersThemButNotTheAddress checks
+// that a detached Env told what a probe and a configuration would have said
+// answers with them, that the address stays the client's whatever the facts
+// say, and that changing the caller's map or scopes afterwards changes nothing
+// the Env holds.
+func TestNewDetachedWith_ToldFactsAndSettings_AnswersThemButNotTheAddress(t *testing.T) {
+	client, err := gitlabclient.NewClientWithToken("http://gitlab.test", stubToken, false)
+	if err != nil {
+		t.Fatalf("building a client: %v", err)
+	}
+	scopes := []string{"api"}
+	values := map[string]string{binaryEnv: "/bin/standin"}
+
+	e := NewDetachedWith(t, client, Detached{
+		Runtime:  Runtime{URL: "http://elsewhere.test", Admin: true, Username: "root", UserID: 1, Scopes: scopes},
+		Settings: values,
+	})
+	scopes[0] = "changed"
+	values[binaryEnv] = "changed"
+
+	runtime := e.Runtime()
+	cases := []struct {
+		name string
+		got  any
+		want any
+	}{
+		{name: "address", got: runtime.URL, want: "http://gitlab.test"},
+		{name: "admin", got: runtime.Admin, want: true},
+		{name: "user", got: runtime.Username, want: "root"},
+		{name: "scopes", got: strings.Join(runtime.Scopes, ","), want: "api"},
+		{name: "setting", got: e.Setting(binaryEnv), want: "/bin/standin"},
+		{name: "run", got: strings.HasSuffix(e.RunID(), "-"+detachedPackage), want: true},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			if testCase.got != testCase.want {
+				t.Errorf("%s = %v, want %v", testCase.name, testCase.got, testCase.want)
+			}
+		})
+	}
+}
+
+// TestNewDetachedWith_NoSettings_ReadsEverySettingAsUnset checks that a
+// detached Env given no settings map answers every setting with nothing rather
+// than failing on the missing map.
+func TestNewDetachedWith_NoSettings_ReadsEverySettingAsUnset(t *testing.T) {
+	e := NewDetachedWith(t, nil, Detached{})
+	if got := e.Setting(binaryEnv); got != "" {
+		t.Errorf("Setting(%s) = %q, want unset", binaryEnv, got)
+	}
+}
+
 // TestInstanceURLOf_NoClient_IsNoAddress checks a detached Env built with no
 // client carries no instance address rather than failing to build.
 func TestInstanceURLOf_NoClient_IsNoAddress(t *testing.T) {

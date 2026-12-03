@@ -14,6 +14,31 @@ import (
 	"testing"
 )
 
+// TestNewMergeableMergeRequest_Created_ClearsApprovalsThenWaitsForTheStatus
+// drives the whole builder against the stub: the merge request is opened, its
+// approval requirement cleared, and the status it settles on returned with
+// it.
+func TestNewMergeableMergeRequest_Created_ClearsApprovalsThenWaitsForTheStatus(t *testing.T) {
+	stub, e := detachedStub(t)
+	stub.answers(http.MethodPost, "/api/v4/projects/1/merge_requests", stubCreated(map[string]any{
+		"iid": 2, "id": 20, "source_branch": "feature", "target_branch": "main", "title": "t",
+		"detailed_merge_status": "checking",
+	}))
+	stub.answers(http.MethodPost, "/api/v4/projects/1/merge_requests/2/approvals", stubOK(map[string]any{"iid": 2}))
+	stub.answers(http.MethodGet, "/api/v4/projects/1/merge_requests/2/approval_rules", stubOK([]any{}))
+	stub.configure(func() { stub.mergeStatuses = []string{"mergeable"} })
+
+	got := NewMergeableMergeRequest(e, Project{ID: 1}, "feature", "main", "t")
+
+	if got.IID != 2 || got.Status != "mergeable" {
+		t.Errorf("NewMergeableMergeRequest() = %+v, want merge request !2 at the status it settled on", got)
+	}
+	requireSent(t, stub,
+		"POST /api/v4/projects/1/merge_requests",
+		"POST /api/v4/projects/1/merge_requests/2/approvals",
+		"GET /api/v4/projects/1/merge_requests/2/approval_rules")
+}
+
 // TestClearMergeRequestApprovals_BothRecords_AreCleared checks that the merge
 // request's own count and each rule's are both sent to zero, since GitLab
 // keeps the requirement in two places and either one refuses a merge.
