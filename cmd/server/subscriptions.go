@@ -234,30 +234,32 @@ type watchLocks struct {
 }
 
 // watchLock is the lock of one watch and the number of callers holding or
-// waiting for it.
+// waiting for it. Holding the one slot of held is holding the lock, which a
+// waiter can give up on when its request ends.
 type watchLock struct {
-	mu         sync.Mutex
+	held       chan struct{}
 	contenders int
 }
 
 // lock takes the lock of key's watch and returns the function that gives it
-// back. It never runs while sessionBridge.mu is held, which is taken inside it.
-func (w *watchLocks) lock(key watchHold) (unlock func()) {
+// back, or ctx's error if ctx ends first, having taken nothing. A caller that
+// must not give up, such as an unsubscribe whose listen has already ended,
+// passes a context that does not end. It never runs while sessionBridge.mu is
+// held, which is taken inside it.
+func (w *watchLocks) lock(ctx context.Context, key watchHold) (unlock func(), err error) {
 	w.mu.Lock()
 	if w.locks == nil {
 		w.locks = make(map[watchHold]*watchLock)
 	}
 	l := w.locks[key]
 	if l == nil {
-		l = &watchLock{}
+		l = &watchLock{held: make(chan struct{}, 1)}
 		w.locks[key] = l
 	}
 	l.contenders++
 	w.mu.Unlock()
 
-	l.mu.Lock()
-	return func() {
-		l.mu.Unlock()
+	leave := func() {
 		w.mu.Lock()
 		l.contenders--
 		if l.contenders == 0 {
@@ -265,6 +267,16 @@ func (w *watchLocks) lock(key watchHold) (unlock func()) {
 		}
 		w.mu.Unlock()
 	}
+	select {
+	case l.held <- struct{}{}:
+	case <-ctx.Done():
+		leave()
+		return nil, ctx.Err()
+	}
+	return func() {
+		<-l.held
+		leave()
+	}, nil
 }
 
 // contenders reports how many callers hold or wait for the lock of key's
@@ -301,9 +313,14 @@ func (b *sessionBridge) Subscribe(ctx context.Context, req *mcp.SubscribeRequest
 	b.awaitEnd(req.Session)
 	// The join and the hold that records it happen under the watch's lock, so
 	// an unsubscribe of the same watch cannot stop it between the two, or after
-	// it decided no hold remained; see [sessionBridge.Unsubscribe].
-	unlock := b.watchLocks.lock(watchHold{session: req.Session, uri: req.Params.URI})
-	if err := wireSubscribeError(b.manager.Subscribe(ctx, req.Session, req.Params.URI)); err != nil {
+	// it decided no hold remained; see [sessionBridge.Unsubscribe]. A request
+	// that ends while it waits for the lock stops waiting, as it would have in
+	// the manager's own wait for a first read.
+	unlock, err := b.watchLocks.lock(ctx, watchHold{session: req.Session, uri: req.Params.URI})
+	if err != nil {
+		return wireSubscribeError(err)
+	}
+	if err = wireSubscribeError(b.manager.Subscribe(ctx, req.Session, req.Params.URI)); err != nil {
 		unlock()
 		return err
 	}
@@ -554,7 +571,12 @@ func wireSubscribeError(err error) error {
 // be acknowledged on a watch that no longer existed. Since go-sdk v1.9.0 keeps
 // one delivery entry per listen, that resubscribe is something a client does.
 func (b *sessionBridge) Unsubscribe(ctx context.Context, req *mcp.UnsubscribeRequest) error {
-	unlock := b.watchLocks.lock(watchHold{session: req.Session, uri: req.Params.URI})
+	// The listen's context has usually ended by now, and its teardown has to
+	// run all the same, so the wait does not end with it.
+	unlock, err := b.watchLocks.lock(context.WithoutCancel(ctx), watchHold{session: req.Session, uri: req.Params.URI})
+	if err != nil {
+		return err
+	}
 	defer unlock()
 	if !b.release(req.Session, req.Params.URI, listenStreamOf(ctx)) {
 		return nil

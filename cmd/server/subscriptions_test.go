@@ -2210,8 +2210,12 @@ func TestSessionBridge_ResubscribeDuringTeardown_KeepsTheWatch(t *testing.T) {
 
 	const uri = "gitlab://project/42/pipeline/99"
 	key := watchHold{session: session, uri: uri}
+	// Each listen's context ends with the test, which is what stops the
+	// renewal goroutine a successful subscribe starts for its stream.
+	listens, endListens := context.WithCancel(context.Background())
+	t.Cleanup(endListens)
 	subscribe := func(stream *listenStream) error {
-		return bridge.Subscribe(withListenStream(context.Background(), stream), &mcp.SubscribeRequest{
+		return bridge.Subscribe(withListenStream(listens, stream), &mcp.SubscribeRequest{
 			Session: session,
 			Params:  &mcp.SubscribeParams{URI: uri},
 		})
@@ -2258,6 +2262,42 @@ func TestSessionBridge_ResubscribeDuringTeardown_KeepsTheWatch(t *testing.T) {
 	bridge.mu.Unlock()
 	if !held {
 		t.Errorf("the later listen holds no watch after its subscribe succeeded")
+	}
+}
+
+// TestSessionBridge_SubscribeWaitingOnTheWatch_StopsWhenItsRequestEnds checks
+// that a subscribe waiting for its watch's lock, held here as a slow first
+// read of the same watch would hold it, gives up when its own request ends,
+// and leaves nothing registered behind.
+func TestSessionBridge_SubscribeWaitingOnTheWatch_StopsWhenItsRequestEnds(t *testing.T) {
+	_, gitlab := newPipelineBackend(t, "running")
+	runtime := newTestRuntime(subscriptionGitLabClient(t, gitlab.URL),
+		subscriptionCfg(config.CapabilitySurfaceFull), fastOptions())
+	t.Cleanup(runtime.manager.Close)
+	bridge := newSessionBridge(runtime.manager)
+	session, _ := connectedSessions(t)
+	const uri = "gitlab://project/42/pipeline/99"
+	key := watchHold{session: session, uri: uri}
+
+	unlock, err := bridge.watchLocks.lock(context.Background(), key)
+	if err != nil {
+		t.Fatalf("taking the watch's lock: %v", err)
+	}
+	ended, end := context.WithCancel(context.Background())
+	end()
+	err = bridge.Subscribe(ended, &mcp.SubscribeRequest{Session: session, Params: &mcp.SubscribeParams{URI: uri}})
+	if err == nil || !strings.Contains(err.Error(), context.Canceled.Error()) {
+		t.Errorf("Subscribe while another holds the watch, its request ended = %v, want the cancellation", err)
+	}
+	if got := runtime.manager.Len(); got != 0 {
+		t.Errorf("watchers = %d after an abandoned subscribe, want 0", got)
+	}
+	if got := bridge.watchLocks.contenders(key); got != 1 {
+		t.Errorf("contenders after the abandoned wait = %d, want 1, the holder alone", got)
+	}
+	unlock()
+	if got := bridge.watchLocks.contenders(key); got != 0 {
+		t.Errorf("contenders after the holder let go = %d, want 0: the lock outlives everyone who wanted it", got)
 	}
 }
 
