@@ -416,10 +416,11 @@ var realReference = sync.OnceValues(func() (reference, error) {
 
 // TestAssemble_RealCatalog_NamesTheActionsRefusedToAnOAuthToken verifies the
 // routes the table marks refused to an OAuth token reach the actions they
-// were declared for in the catalog this binary builds: the four that act on
-// the calling token alone and the model registry's package file download,
-// which no OAuth token can run, and the personal token read, which reads the
-// calling token only when it is given no id.
+// were declared for in the catalog this binary builds: the five that act on
+// the calling token alone (the associations of the calling token among them)
+// and the model registry's package file download, which no OAuth token can
+// run, and the personal token read, which reads the calling token only when it
+// is given no id.
 func TestAssemble_RealCatalog_NamesTheActionsRefusedToAnOAuthToken(t *testing.T) {
 	ref := mustRealReference(t)
 	everyWay, some := []string{}, []string{}
@@ -437,7 +438,7 @@ func TestAssemble_RealCatalog_NamesTheActionsRefusedToAnOAuthToken(t *testing.T)
 	slices.Sort(some)
 	wantEveryWay := []string{
 		"access.token_group_rotate_self", "access.token_personal_revoke_self", "access.token_personal_rotate_self",
-		"access.token_project_rotate_self", "model_registry.download",
+		"access.token_personal_self_associations", "access.token_project_rotate_self", "model_registry.download",
 	}
 	if !slices.Equal(everyWay, wantEveryWay) {
 		t.Errorf("actions refused to an OAuth token on every way = %v, want %v", everyWay, wantEveryWay)

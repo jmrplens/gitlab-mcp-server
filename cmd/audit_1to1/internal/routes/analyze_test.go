@@ -923,11 +923,12 @@ func TestRun_Repository_HoldsTheRoutesClientGoLaterModels(t *testing.T) {
 // which says another route covers the capability, the question this scope
 // asks: a group's and a project's direct members, a group's subgroups, the
 // delete of an LDAP link by its cn, a merge request's changes and the PUT of
-// the error tracking settings. Eleven were decided INTENTIONAL_SKIP_*: nine
+// the error tracking settings. Ten were decided INTENTIONAL_SKIP_*: nine
 // downloads (a group's avatar, its relations export, the Markdown uploads of
-// a group and of a project, a secure file and two Terraform states), the
-// streamed repository archive beside the URL repository.archive builds, and
-// the deprecated write of a merge request's approvals. An action still to
+// a group and of a project, a secure file and two Terraform states) and the
+// deprecated write of a merge request's approvals; an eleventh, the streamed
+// repository archive, is no longer here since repository.archive_download
+// sends it. An action still to
 // implement is no method R-ACTION may settle, so those seventeen entries left
 // acceptedMissingMethods and their methods are decided by nothing, R-ACTION's
 // backlog. The creation of a vulnerability from a finding is decided
@@ -963,7 +964,6 @@ func TestRun_Repository_DeclaresTheRoutesADecisionDoesNotCarryOnto(t *testing.T)
 		"GET /projects/:id/secure_files/:secure_file_id/download":        {decisions: none("SecureFiles.DownloadSecureFile")},
 		"GET /projects/:id/terraform/state/:name":                        {decisions: none("TerraformStates.DownloadLatest")},
 		"GET /projects/:id/terraform/state/:name/versions/:serial":       {decisions: none("TerraformStates.Download")},
-		"GET /projects/:id/repository/archive":                           {decisions: "Repositories.Archive " + adjudicationURLBuilt + " (carries), " + none("Repositories.StreamArchive")},
 		"POST /projects/:id/merge_requests/:merge_request_iid/approvals": {decisions: none("MergeRequestApprovals.ChangeApprovalConfiguration")},
 		"POST /projects/:id/vulnerabilities":                             {decisions: "ProjectVulnerabilities.CreateVulnerability COVERED_GRAPHQL"},
 		"DELETE /runners/managers":                                       {reason: "runner_token_auth"},
@@ -1146,12 +1146,18 @@ var protocolDownloads = map[string]string{
 // and commit_discussion_note_get), a commit's sequence number
 // (repository.commit_sequence), the HEAD of a file's blame
 // (repository.file_blame_metadata) and the web commit signing key
-// (repository.web_commit_public_key).
+// (repository.web_commit_public_key). And it took the six routes of the
+// access domain, none of which client-go models, retiring its issue: the
+// update and deletion of a pending invitation to a project or a group
+// (access.invite_update_project, invite_update_group, invite_delete_project
+// and invite_delete_group), the groups and projects the caller's token
+// reaches (access.token_personal_self_associations) and the token exchange
+// for a modular service's JWT (access.token_exchange).
 // No route is left a finding: a REST route whose operation an
 // action does over GraphQL is covered-by-graphql, a package manager's or
 // MLflow's protocol is client-protocol, and the rest is tracked by the issue
 // of its domain, an administrator's, a GitLab.com and a tier's route among
-// them, under 18 issues: one for each of 16 domains of the catalog and one
+// them, under 14 issues: one for each of 12 domains of the catalog and one
 // for each of the two it does not hold yet, the virtual registries and
 // GitLab Duo. A download is tracked even where its protocol is
 // client-protocol: a client-protocol route serves an index, a metadata
@@ -1183,9 +1189,9 @@ func TestRun_Repository_AdjudicatesEveryRouteNoActionReaches(t *testing.T) {
 			mislabeled = append(mislabeled, route.Route)
 		}
 	}
-	want := map[string]int{categoryTracked: 472, categoryClientProtocol: 150, categoryCoveredByGraphQL: 51}
-	if !reflect.DeepEqual(categories, want) || len(issues) != 18 || !issues[issueVirtualRegistryRoutes] || !issues[issueDuoRoutes] {
-		t.Errorf("declared %v under %d issues; want %v under one issue for each of 16 catalog domains and of the virtual registries and GitLab Duo, which it does not hold yet", categories, len(issues), want)
+	want := map[string]int{categoryTracked: 466, categoryClientProtocol: 150, categoryCoveredByGraphQL: 51}
+	if !reflect.DeepEqual(categories, want) || len(issues) != 14 || !issues[issueVirtualRegistryRoutes] || !issues[issueDuoRoutes] {
+		t.Errorf("declared %v under %d issues; want %v under one issue for each of 12 catalog domains and of the virtual registries and GitLab Duo, which it does not hold yet", categories, len(issues), want)
 	}
 	if len(public) != 13 || len(mislabeled) != 0 {
 		t.Errorf("%d public_endpoint routes tracked, want 13; routes whose reason says they are public and they are not, or the reverse: %q", len(public), mislabeled)
