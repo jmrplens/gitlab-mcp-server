@@ -59,6 +59,10 @@ var classicRoutes = []join.ClassicDeclaration{
 		Reason: "lib/api/markdown.rb:7-8 at v19.4.1-ee grants read_api to the route, its comment calling the POST a read-only operation. Measured on 19.4.1 CE and EE: a read_api token is answered 201",
 	},
 	{
+		Route: "POST /glql", Category: categoryReadAPIEveryMethod, Scope: finegrained.ClassicReadAPI,
+		Reason: "lib/api/glql.rb:18 at 19.5.0-pre (f23a2b35383) grants read_api to every route of API::Glql, its comment calling the POST a read-only operation: the query only reads the work items, merge requests and the other sources it names. Not measured with a read_api token; listing the action leaves GitLab's own 403 to answer if it refuses",
+	},
+	{
 		Route: "DELETE /personal_access_tokens/self", Category: categoryEveryScope, Scope: finegrained.ClassicReadAPI,
 		Reason: "lib/api/personal_access_tokens/self_information.rb:16 at v19.4.1-ee grants every available scope, so a token may revoke itself whatever it carries, and :19-23 answers 400 to a token that is not a personal access token",
 	},
@@ -132,6 +136,10 @@ var annotationDisagreements = []classicDeclaration{
 	{
 		Action: "project.dependency_firewall_evaluate", Category: categoryRequiresAPIForARead,
 		Reason: "it posts to /projects/:id/dependency_firewall/evaluate, whose class grants no scope (ee/lib/api/security/dependency_firewall/evaluations.rb at v19.4.1-ee, its comment at :80 calling it a write path). Measured on 19.4.1-ee in each state of its flag and setting: a read_api token is refused 403",
+	},
+	{
+		Action: "geo.proxy_graphql", Category: categoryRequiresAPIForARead,
+		Reason: "it posts a read-only GraphQL query to /geo/node_proxy/:id/graphql, and lib/api/api.rb grants read_api on a GET or a HEAD alone (allow_access_with_scope :read_api, if: request.get? || request.head?), while ee/lib/ee/api/geo.rb grants the node_proxy resource no scope of its own. GitLab lists the route as a read under read_geo_node for a fine-grained token, and the action refuses a mutation or a subscription before sending, so it stays a read that a classic token needs api for",
 	},
 	{
 		Action: "package.download", Category: categoryWritesOnlyLocally,

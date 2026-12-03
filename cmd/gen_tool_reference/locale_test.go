@@ -116,9 +116,13 @@ func measureTables(page string) []tableMeasure {
 		if !strings.HasPrefix(lines[i], "|") || !strings.HasPrefix(lines[i+1], "| -") {
 			continue
 		}
+		// The delimiter row is skipped by its offset from the header, so the
+		// header's index stays fixed while the rows are read and the loop
+		// resumes after the table's last row.
+		header := i
 		var rows [][]string
-		for j := i; j < len(lines) && strings.HasPrefix(lines[j], "|"); j++ {
-			if j == i+1 {
+		for j := header; j < len(lines) && strings.HasPrefix(lines[j], "|"); j++ {
+			if j == header+1 {
 				continue
 			}
 			var cells []string

@@ -35,6 +35,9 @@ func TestActionSpecs_CallAllRoutes(t *testing.T) {
 		{"gitlab_list_group_member_roles", map[string]any{"group_id": "mygroup"}},
 		{"gitlab_create_group_member_role", map[string]any{"group_id": "mygroup", "name": "r", "base_access_level": 30}},
 		{"gitlab_delete_group_member_role", map[string]any{"group_id": "mygroup", "member_role_id": 1}},
+		{"gitlab_member_role_list_admin", map[string]any{}},
+		{"gitlab_member_role_create_admin", map[string]any{"name": "r", "read_admin_users": true}},
+		{"gitlab_member_role_delete_admin", map[string]any{"member_role_id": 1}},
 	}
 
 	for _, tt := range tests {
@@ -66,6 +69,7 @@ func TestActionSpecs_MutationErrors(t *testing.T) {
 	}{
 		{"gitlab_delete_instance_member_role", map[string]any{"member_role_id": 1}},
 		{"gitlab_delete_group_member_role", map[string]any{"group_id": "mygroup", "member_role_id": 1}},
+		{"gitlab_member_role_delete_admin", map[string]any{"member_role_id": 1}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.tool, func(t *testing.T) {
@@ -88,6 +92,7 @@ func TestActionSpecs_DeleteOutput(t *testing.T) {
 	}{
 		{"gitlab_delete_instance_member_role", map[string]any{"member_role_id": 1}, "Successfully deleted instance member role 1."},
 		{"gitlab_delete_group_member_role", map[string]any{"group_id": "mygroup", "member_role_id": 1}, "Successfully deleted member role 1 from group mygroup."},
+		{"gitlab_member_role_delete_admin", map[string]any{"member_role_id": 1}, "Successfully deleted admin role 1."},
 	}
 	for _, tt := range tests {
 		t.Run(tt.tool, func(t *testing.T) {
@@ -112,7 +117,7 @@ func TestCatalogSurface_DeleteConfirmDeclined(t *testing.T) {
 	byTool := memberRoleSpecsByTool(t, ActionSpecs(client))
 
 	server := mcp.NewServer(&mcp.Implementation{Name: "test", Version: "0.0.1"}, nil)
-	for _, toolName := range []string{"gitlab_delete_instance_member_role", "gitlab_delete_group_member_role"} {
+	for _, toolName := range []string{"gitlab_delete_instance_member_role", "gitlab_delete_group_member_role", "gitlab_member_role_delete_admin"} {
 		toolutil.RegisterSurfaceToolFromSpec(server, byTool[toolName], toolutil.SurfaceToolRegisterOptions{
 			Description: "Test member role destructive confirmation.",
 			Icons:       toolutil.IconSecurity,
@@ -145,6 +150,7 @@ func TestCatalogSurface_DeleteConfirmDeclined(t *testing.T) {
 	}{
 		{"gitlab_delete_instance_member_role", map[string]any{"member_role_id": float64(1)}},
 		{"gitlab_delete_group_member_role", map[string]any{"group_id": "g", "member_role_id": float64(1)}},
+		{"gitlab_member_role_delete_admin", map[string]any{"member_role_id": float64(1)}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.tool, func(t *testing.T) {
@@ -252,7 +258,7 @@ func memberRolesActionHandler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		path := r.URL.Path
 		switch {
-		case r.Method == http.MethodGet && (path == "/api/v4/member_roles" || strings.Contains(path, "/groups/") && strings.HasSuffix(path, "/member_roles")):
+		case r.Method == http.MethodGet && (path == "/api/v4/member_roles" || path == "/api/v4/admin_member_roles" || strings.Contains(path, "/groups/") && strings.HasSuffix(path, "/member_roles")):
 			testutil.RespondJSON(w, http.StatusOK, actionSpecRoleListJSON)
 		case r.Method == http.MethodPost:
 			testutil.RespondJSON(w, http.StatusCreated, actionSpecRoleJSON)

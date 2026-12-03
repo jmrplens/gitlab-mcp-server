@@ -4,7 +4,9 @@
 package snippets
 
 import (
+	"bytes"
 	"context"
+	"fmt"
 	"net/http"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
@@ -91,6 +93,67 @@ func ProjectContent(ctx context.Context, client *gitlabclient.Client, input Proj
 			"verify snippet_id with snippet.project_list")
 	}
 	return ContentOutput{SnippetID: input.SnippetID, Content: string(data)}, nil
+}
+
+// projectFileRawPathFormat is the route that reads one file of a project
+// snippet's repository at a ref, with the project, the ref and the file path
+// each escaped into its one segment. client-go models the personal
+// snippet's twin of this route and not this one, so the request is built
+// here.
+const projectFileRawPathFormat = "projects/%s/snippets/%d/files/%s/%s/raw"
+
+// ProjectFileContentInput identifies one file of a project snippet's
+// repository at a Git ref.
+type ProjectFileContentInput struct {
+	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or path,required"`
+	SnippetID int64                `json:"snippet_id" jsonschema:"Snippet ID,required"`
+	Ref       string               `json:"ref" jsonschema:"Git ref of the snippet's repository (branch, tag, or commit SHA), such as main,required"`
+	FilePath  string               `json:"file_path" jsonschema:"Path of the file inside the snippet, as snippet.project_get lists it under files,required"`
+}
+
+// ProjectFileContentOutput is the raw content of one file of a project
+// snippet at a ref.
+type ProjectFileContentOutput struct {
+	toolutil.HintableOutput
+	SnippetID int64  `json:"snippet_id"`
+	Ref       string `json:"ref"`
+	FilePath  string `json:"file_path"`
+	Content   string `json:"content"`
+}
+
+// ProjectFileContent reads one file of a project snippet's repository at a
+// ref, through GET /projects/:id/snippets/:snippet_id/files/:ref/:file_path/raw.
+func ProjectFileContent(ctx context.Context, client *gitlabclient.Client, input ProjectFileContentInput) (ProjectFileContentOutput, error) {
+	const op = "project_snippet_file_content"
+	if input.ProjectID == "" {
+		return ProjectFileContentOutput{}, toolutil.ErrFieldRequired("project_id")
+	}
+	if input.SnippetID == 0 {
+		return ProjectFileContentOutput{}, toolutil.ErrFieldRequired("snippet_id")
+	}
+	if input.Ref == "" {
+		return ProjectFileContentOutput{}, toolutil.ErrFieldRequired("ref")
+	}
+	if input.FilePath == "" {
+		return ProjectFileContentOutput{}, toolutil.ErrFieldRequired("file_path")
+	}
+	path := fmt.Sprintf(projectFileRawPathFormat, gl.PathEscape(string(input.ProjectID)), input.SnippetID,
+		gl.PathEscape(input.Ref), gl.PathEscape(input.FilePath))
+	req, err := client.GL().NewRequest(http.MethodGet, path, nil, []gl.RequestOptionFunc{gl.WithContext(ctx)})
+	if err != nil {
+		return ProjectFileContentOutput{}, toolutil.WrapErr(op, err)
+	}
+	var content bytes.Buffer
+	if _, err = client.GL().Do(req, &content); err != nil {
+		return ProjectFileContentOutput{}, toolutil.WrapErrWithStatusHint(op, err, http.StatusNotFound,
+			"verify snippet_id with snippet.project_list and file_path with snippet.project_get; the ref must exist in the snippet's repository, whose default branch is usually main")
+	}
+	return ProjectFileContentOutput{
+		SnippetID: input.SnippetID,
+		Ref:       input.Ref,
+		FilePath:  input.FilePath,
+		Content:   content.String(),
+	}, nil
 }
 
 // ProjectCreateInput describes a project snippet and its initial file content.

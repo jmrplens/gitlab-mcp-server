@@ -11277,6 +11277,103 @@
     }
   },
   {
+    "name": "gitlab_ci_catalog_publish",
+    "description": "Publish an existing release of a component project as a version of the CI/CD Catalog. Returns: the catalog page URL of the published resource. See also: gitlab_get_catalog_resource, gitlab_release_create, gitlab_release_get.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "metadata": {
+          "additionalProperties": false,
+          "description": "Metadata for the release. Omit it, or leave out its components, to have GitLab read the components from the repository",
+          "properties": {
+            "components": {
+              "description": "The release's components, each with its name, spec and type. Omit to have GitLab read them from the templates directory at the release's commit, which is what a caller should do unless it means to publish other component metadata than the repository holds",
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "component_type": {
+                    "description": "Component type: template, the one type GitLab accepts",
+                    "enum": [
+                      "template"
+                    ],
+                    "type": "string"
+                  },
+                  "name": {
+                    "description": "Component name, as the include path names it: the file name under templates/ without its extension, or the name of the directory under templates/ that holds the component's template file",
+                    "type": "string"
+                  },
+                  "spec": {
+                    "additionalProperties": true,
+                    "description": "The component's spec header as an object, the keys the YAML header above its --- separator holds, such as inputs. GitLab validates it against its component spec schema",
+                    "properties": {},
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "name",
+                  "component_type"
+                ],
+                "type": "object"
+              },
+              "type": [
+                "null",
+                "array"
+              ]
+            }
+          },
+          "type": [
+            "null",
+            "object"
+          ]
+        },
+        "project_id": {
+          "description": "Project ID or path of the component project, which must already be a CI/CD Catalog resource",
+          "type": [
+            "string",
+            "integer"
+          ]
+        },
+        "version": {
+          "description": "Tag of the existing release to publish, which becomes the catalog version and must be a semantic version such as 1.0.0",
+          "pattern": "(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)",
+          "type": "string"
+        }
+      },
+      "required": [
+        "project_id",
+        "version"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "catalog_url": {
+          "type": "string"
+        },
+        "next_steps": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        }
+      },
+      "required": [
+        "catalog_url"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    }
+  },
+  {
     "name": "gitlab_ci_lint",
     "description": "Validate inline .gitlab-ci.yml content within a project namespace. Returns: validity flag, errors, warnings, the merged YAML, and resolved includes. See also: gitlab_ci_lint_project, gitlab_pipeline_create, gitlab_list_catalog_resources.",
     "inputSchema": {
@@ -32497,6 +32594,356 @@
     }
   },
   {
+    "name": "gitlab_enterprise_user_update",
+    "description": "Update an enterprise user's name, email, project limit or group creation permission. Returns: the updated user profile. See also: gitlab_get_enterprise_user, gitlab_list_enterprise_users.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "can_create_group": {
+          "description": "Whether the user can create groups",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "email": {
+          "description": "New email address of the user account. Must belong to one of the group's verified domains",
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "group_id": {
+          "description": "Top-level group ID or URL-encoded path",
+          "type": [
+            "string",
+            "integer"
+          ]
+        },
+        "name": {
+          "description": "New name of the user account",
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "projects_limit": {
+          "description": "Maximum number of projects the user can create (0 or more)",
+          "minimum": 0,
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
+        "user_id": {
+          "description": "User ID",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "group_id",
+        "user_id"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "avatar_url": {
+          "type": "string"
+        },
+        "bio": {
+          "type": "string"
+        },
+        "bot": {
+          "type": "boolean"
+        },
+        "can_create_group": {
+          "type": "boolean"
+        },
+        "can_create_project": {
+          "type": "boolean"
+        },
+        "color_scheme_id": {
+          "type": "integer"
+        },
+        "commit_email": {
+          "type": "string"
+        },
+        "confirmed_at": {
+          "type": "string"
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "created_by": {
+          "additionalProperties": false,
+          "properties": {
+            "avatar_url": {
+              "type": "string"
+            },
+            "created_at": {
+              "type": "string"
+            },
+            "id": {
+              "type": "integer"
+            },
+            "name": {
+              "type": "string"
+            },
+            "state": {
+              "type": "string"
+            },
+            "username": {
+              "type": "string"
+            },
+            "web_url": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "username",
+            "name",
+            "state"
+          ],
+          "type": [
+            "null",
+            "object"
+          ]
+        },
+        "current_sign_in_at": {
+          "type": "string"
+        },
+        "custom_attributes": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "key": {
+                "type": "string"
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "key",
+              "value"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "discord": {
+          "type": "string"
+        },
+        "email": {
+          "type": "string"
+        },
+        "external": {
+          "type": "boolean"
+        },
+        "extra_shared_runners_minutes_limit": {
+          "type": "integer"
+        },
+        "followers": {
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
+        "following": {
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
+        "github": {
+          "type": "string"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "identities": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "extern_uid": {
+                "type": "string"
+              },
+              "provider": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "provider",
+              "extern_uid"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "is_admin": {
+          "type": "boolean"
+        },
+        "is_auditor": {
+          "type": "boolean"
+        },
+        "is_followed": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "job_title": {
+          "type": "string"
+        },
+        "last_activity_on": {
+          "type": "string"
+        },
+        "last_sign_in_at": {
+          "type": "string"
+        },
+        "linkedin": {
+          "type": "string"
+        },
+        "local_time": {
+          "type": "string"
+        },
+        "location": {
+          "type": "string"
+        },
+        "locked": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        },
+        "namespace_id": {
+          "type": "integer"
+        },
+        "next_steps": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "note": {
+          "type": "string"
+        },
+        "organization": {
+          "type": "string"
+        },
+        "preferred_language": {
+          "type": "string"
+        },
+        "private_profile": {
+          "type": "boolean"
+        },
+        "projects_limit": {
+          "type": "integer"
+        },
+        "pronouns": {
+          "type": "string"
+        },
+        "public_email": {
+          "type": "string"
+        },
+        "scim_identities": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "active": {
+                "type": "boolean"
+              },
+              "extern_uid": {
+                "type": "string"
+              },
+              "group_id": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "extern_uid",
+              "group_id",
+              "active"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "shared_runners_minutes_limit": {
+          "type": "integer"
+        },
+        "state": {
+          "type": "string"
+        },
+        "theme_id": {
+          "type": "integer"
+        },
+        "twitter": {
+          "type": "string"
+        },
+        "two_factor_enabled": {
+          "type": "boolean"
+        },
+        "username": {
+          "type": "string"
+        },
+        "using_license_seat": {
+          "type": "boolean"
+        },
+        "web_url": {
+          "type": "string"
+        },
+        "website_url": {
+          "type": "string"
+        },
+        "work_information": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "username",
+        "email",
+        "name",
+        "state",
+        "web_url",
+        "bot",
+        "is_admin",
+        "is_auditor",
+        "can_create_group",
+        "can_create_project",
+        "projects_limit",
+        "two_factor_enabled",
+        "external",
+        "private_profile",
+        "using_license_seat",
+        "locked"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    }
+  },
+  {
     "name": "gitlab_environment_create",
     "description": "Create a new environment in a GitLab project. Specify name (required), description, external URL, and tier (production, staging, testing, development, other). Returns: id, name, slug, state, tier, external_url, created_at. See also: gitlab_environment_get.",
     "inputSchema": {
@@ -33199,6 +33646,150 @@
     "annotations": {
       "destructiveHint": true,
       "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    }
+  },
+  {
+    "name": "gitlab_environment_delete_review_apps",
+    "description": "Schedule a project's stopped review apps for deletion a week later, or with dry_run unset or true only report the ones it would schedule. Returns: the review apps scheduled and the ones the token may not delete. See also: gitlab_environment_list, gitlab_environment_stop, gitlab_environment_delete.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "before": {
+          "description": "Only review apps created before this time are scheduled (ISO 8601 format). GitLab takes 30 days ago when omitted",
+          "type": "string"
+        },
+        "confirm": {
+          "description": "Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.",
+          "type": "boolean"
+        },
+        "dry_run": {
+          "description": "When true or omitted, GitLab only reports the review apps it would schedule and schedules none. Pass false to schedule them for deletion",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "limit": {
+          "description": "Maximum number of review apps to schedule, between 1 and 1000. GitLab takes 100 when omitted",
+          "maximum": 1000,
+          "minimum": 1,
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
+        "project_id": {
+          "description": "Project ID or URL-encoded path",
+          "type": [
+            "string",
+            "integer"
+          ]
+        }
+      },
+      "required": [
+        "project_id"
+      ],
+      "type": "object",
+      "x_destructive": true
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "dry_run": {
+          "type": "boolean"
+        },
+        "next_steps": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "scheduled_entries": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "created_at": {
+                "type": "string"
+              },
+              "external_url": {
+                "type": "string"
+              },
+              "id": {
+                "type": "integer"
+              },
+              "name": {
+                "type": "string"
+              },
+              "slug": {
+                "type": "string"
+              },
+              "updated_at": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "slug"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "unprocessable_entries": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "created_at": {
+                "type": "string"
+              },
+              "external_url": {
+                "type": "string"
+              },
+              "id": {
+                "type": "integer"
+              },
+              "name": {
+                "type": "string"
+              },
+              "slug": {
+                "type": "string"
+              },
+              "updated_at": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "slug"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        }
+      },
+      "required": [
+        "dry_run",
+        "scheduled_entries",
+        "unprocessable_entries"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
       "openWorldHint": true,
       "readOnlyHint": false
     }
@@ -42546,6 +43137,114 @@
       "idempotentHint": true,
       "openWorldHint": true,
       "readOnlyHint": false
+    }
+  },
+  {
+    "name": "gitlab_geo_proxy_graphql",
+    "description": "Query the GraphQL endpoint of a Geo site through this site. Returns: the data the query selected and any GraphQL errors the site reported. See also: gitlab_list_geo_sites, gitlab_get_status_geo_site.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "description": "Numeric ID of the Geo site whose GraphQL endpoint answers the query",
+          "type": "integer"
+        },
+        "operation_name": {
+          "description": "Name of the operation to run when the document defines more than one",
+          "type": "string"
+        },
+        "query": {
+          "description": "GraphQL document the site runs, read-only: a document that defines a mutation or a subscription is refused before anything is sent",
+          "type": "string"
+        },
+        "variables": {
+          "additionalProperties": true,
+          "description": "Values of the variables the document declares, keyed by name without the dollar sign",
+          "properties": {},
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "query"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "errors": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "extensions": {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              "locations": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "column": {
+                      "type": "integer"
+                    },
+                    "line": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "line",
+                    "column"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "path": {
+                "items": true,
+                "type": [
+                  "null",
+                  "array"
+                ]
+              }
+            },
+            "required": [
+              "message"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "next_steps": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true
     }
   },
   {
@@ -133305,6 +134004,850 @@
     }
   },
   {
+    "name": "gitlab_member_role_create_admin",
+    "description": "Create an admin role on the instance. Returns: the created role with id, name, description, and the Admin area permissions it grants. See also: gitlab_member_role_list_admin, gitlab_member_role_delete_admin, gitlab_create_instance_member_role.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "description": "Description of the admin role",
+          "type": "string"
+        },
+        "name": {
+          "description": "Name of the admin role. GitLab names a role created without one Admin role - custom",
+          "type": "string"
+        },
+        "read_admin_cicd": {
+          "description": "Read CI/CD details for runners and jobs in the Admin area",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "read_admin_groups": {
+          "description": "Read group details in the Admin area",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "read_admin_monitoring": {
+          "description": "Read system information such as background migrations, health checks and Gitaly in the Admin area",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "read_admin_projects": {
+          "description": "Read project details in the Admin area",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "read_admin_subscription": {
+          "description": "Read subscription details in the Admin area",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "read_admin_users": {
+          "description": "Read the user list and user details in the Admin area",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "admin_ai_catalog_item": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "admin_ai_catalog_item_consumer": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "admin_cicd_variables": {
+          "description": "Allow admin CI/CD variables",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "admin_compliance_framework": {
+          "description": "Allow admin compliance framework",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "admin_group_member": {
+          "description": "Allow admin group members",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "admin_integrations": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "admin_merge_request": {
+          "description": "Allow admin merge requests",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "admin_protected_branch": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "admin_protected_environments": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "admin_push_rules": {
+          "description": "Allow admin push rules",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "admin_runners": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "admin_security_attributes": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "admin_terraform_state": {
+          "description": "Allow admin Terraform state",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "admin_vulnerability": {
+          "description": "Allow admin vulnerability",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "admin_web_hook": {
+          "description": "Allow admin webhooks",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "apply_security_scan_profiles": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "archive_project": {
+          "description": "Allow archive project",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "archive_subgroup": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "base_access_level": {
+          "type": "integer"
+        },
+        "create_security_scan_profiles": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "delete_security_scan_profiles": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "description": {
+          "type": "string"
+        },
+        "destroy_package": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "group_id": {
+          "type": "integer"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "manage_deploy_tokens": {
+          "description": "Allow manage deploy tokens",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "manage_group_access_tokens": {
+          "description": "Allow manage group access tokens",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "manage_merge_request_settings": {
+          "description": "Allow manage MR settings",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "manage_project_access_tokens": {
+          "description": "Allow manage project access tokens",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "manage_security_policy_link": {
+          "description": "Allow manage security policy link",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "next_steps": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "pull_container_image": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "push_container_image": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "read_admin_cicd": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "read_admin_groups": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "read_admin_monitoring": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "read_admin_projects": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "read_admin_subscription": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "read_admin_users": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "read_agent_artifacts": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "read_code": {
+          "description": "Allow read code",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "read_compliance_dashboard": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "read_crm_contact": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "read_dependency": {
+          "description": "Allow read dependency",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "read_runners": {
+          "description": "Allow read runners",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "read_security_attribute": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "read_security_scan_profiles": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "read_virtual_registry": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "read_vulnerability": {
+          "description": "Allow read vulnerability",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "remove_group": {
+          "description": "Allow remove group",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "remove_project": {
+          "description": "Allow remove project",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "update_sec_ai_workflow_settings": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "update_security_scan_profiles": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "base_access_level"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    }
+  },
+  {
+    "name": "gitlab_member_role_delete_admin",
+    "description": "Delete an admin role. Returns: a success confirmation naming the deleted role. See also: gitlab_member_role_list_admin, gitlab_member_role_create_admin.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "confirm": {
+          "description": "Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.",
+          "type": "boolean"
+        },
+        "member_role_id": {
+          "description": "ID of the admin role to delete",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "member_role_id"
+      ],
+      "type": "object",
+      "x_destructive": true
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "message": {
+          "type": "string"
+        },
+        "next_steps": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "status",
+        "message"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    }
+  },
+  {
+    "name": "gitlab_member_role_list_admin",
+    "description": "List the instance's admin roles. Returns: each role with id, name, description, and the Admin area permissions it grants. See also: gitlab_member_role_create_admin, gitlab_member_role_delete_admin, gitlab_list_instance_member_roles.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "next_steps": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "roles": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "admin_ai_catalog_item": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "admin_ai_catalog_item_consumer": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "admin_cicd_variables": {
+                "description": "Allow admin CI/CD variables",
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "admin_compliance_framework": {
+                "description": "Allow admin compliance framework",
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "admin_group_member": {
+                "description": "Allow admin group members",
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "admin_integrations": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "admin_merge_request": {
+                "description": "Allow admin merge requests",
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "admin_protected_branch": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "admin_protected_environments": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "admin_push_rules": {
+                "description": "Allow admin push rules",
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "admin_runners": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "admin_security_attributes": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "admin_terraform_state": {
+                "description": "Allow admin Terraform state",
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "admin_vulnerability": {
+                "description": "Allow admin vulnerability",
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "admin_web_hook": {
+                "description": "Allow admin webhooks",
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "apply_security_scan_profiles": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "archive_project": {
+                "description": "Allow archive project",
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "archive_subgroup": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "base_access_level": {
+                "type": "integer"
+              },
+              "create_security_scan_profiles": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "delete_security_scan_profiles": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "description": {
+                "type": "string"
+              },
+              "destroy_package": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "group_id": {
+                "type": "integer"
+              },
+              "id": {
+                "type": "integer"
+              },
+              "manage_deploy_tokens": {
+                "description": "Allow manage deploy tokens",
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "manage_group_access_tokens": {
+                "description": "Allow manage group access tokens",
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "manage_merge_request_settings": {
+                "description": "Allow manage MR settings",
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "manage_project_access_tokens": {
+                "description": "Allow manage project access tokens",
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "manage_security_policy_link": {
+                "description": "Allow manage security policy link",
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "next_steps": {
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "pull_container_image": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "push_container_image": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "read_admin_cicd": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "read_admin_groups": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "read_admin_monitoring": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "read_admin_projects": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "read_admin_subscription": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "read_admin_users": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "read_agent_artifacts": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "read_code": {
+                "description": "Allow read code",
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "read_compliance_dashboard": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "read_crm_contact": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "read_dependency": {
+                "description": "Allow read dependency",
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "read_runners": {
+                "description": "Allow read runners",
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "read_security_attribute": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "read_security_scan_profiles": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "read_virtual_registry": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "read_vulnerability": {
+                "description": "Allow read vulnerability",
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "remove_group": {
+                "description": "Allow remove group",
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "remove_project": {
+                "description": "Allow remove project",
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "update_sec_ai_workflow_settings": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "update_security_scan_profiles": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "base_access_level"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        }
+      },
+      "required": [
+        "roles"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true
+    }
+  },
+  {
     "name": "gitlab_milestone_burndown_events",
     "description": "List the burndown chart events of a project milestone (Premium or higher). Returns: every dated event with the issue's weight and the action (created, closed, reopened). See also: gitlab_milestone_get, gitlab_milestone_issues, gitlab_milestone_merge_requests.",
     "inputSchema": {
@@ -134633,6 +136176,79 @@
       "idempotentHint": true,
       "openWorldHint": true,
       "readOnlyHint": false
+    }
+  },
+  {
+    "name": "gitlab_model_registry_mlflow_artifact_download",
+    "description": "Download one artifact file of a model version, or of an experiment run named candidate:\u003ciid\u003e, through the project MLflow artifacts API, by project, model version and file path. Returns: the file bytes base64-encoded in content_base64, plus project, model version, file path, and decoded size_bytes. See also: gitlab_download_ml_model_package, gitlab_package_list, gitlab_package_file_list.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "file_path": {
+          "description": "Path of the artifact file inside the version's package, such as MLmodel or model/model.pkl",
+          "type": "string"
+        },
+        "model_version": {
+          "description": "Model version ID (the numeric ID from the model version URL), or candidate: followed by an experiment run's IID such as candidate:5",
+          "type": "string"
+        },
+        "project_id": {
+          "description": "Project ID or URL-encoded path",
+          "type": [
+            "string",
+            "integer"
+          ]
+        }
+      },
+      "required": [
+        "file_path",
+        "model_version",
+        "project_id"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "content_base64": {
+          "type": "string"
+        },
+        "file_path": {
+          "type": "string"
+        },
+        "model_version": {
+          "type": "string"
+        },
+        "next_steps": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "project_id": {
+          "type": "string"
+        },
+        "size_bytes": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "project_id",
+        "model_version",
+        "file_path",
+        "content_base64",
+        "size_bytes"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true
     }
   },
   {
@@ -201000,6 +202616,80 @@
     }
   },
   {
+    "name": "gitlab_project_snippet_file_content",
+    "description": "Read one file of a project snippet at a ref. Returns: the snippet ID, ref, file path, and raw content. See also: gitlab_project_snippet_content, gitlab_project_snippet_get, gitlab_snippet_file_content.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "file_path": {
+          "description": "Path of the file inside the snippet, as snippet.project_get lists it under files",
+          "type": "string"
+        },
+        "project_id": {
+          "description": "Project ID or path",
+          "type": [
+            "string",
+            "integer"
+          ]
+        },
+        "ref": {
+          "description": "Git ref of the snippet's repository (branch, tag, or commit SHA), such as main",
+          "type": "string"
+        },
+        "snippet_id": {
+          "description": "Snippet ID",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "file_path",
+        "project_id",
+        "ref",
+        "snippet_id"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "content": {
+          "type": "string"
+        },
+        "file_path": {
+          "type": "string"
+        },
+        "next_steps": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "ref": {
+          "type": "string"
+        },
+        "snippet_id": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "snippet_id",
+        "ref",
+        "file_path",
+        "content"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true
+    }
+  },
+  {
     "name": "gitlab_project_snippet_get",
     "description": "Get a single project snippet. Returns: snippet metadata, visibility, author, files, and web URL. See also: gitlab_project_snippet_list, gitlab_project_snippet_content, gitlab_project_snippet_update, gitlab_project_snippet_delete.",
     "inputSchema": {
@@ -201644,6 +203334,70 @@
       "idempotentHint": true,
       "openWorldHint": true,
       "readOnlyHint": false
+    }
+  },
+  {
+    "name": "gitlab_project_snippet_user_agent_detail",
+    "description": "Read the user agent detail of a project snippet (administrator). Returns: the snippet ID, user agent, IP address, and whether it was submitted to Akismet. See also: gitlab_project_snippet_get, gitlab_project_snippet_list, gitlab_snippet_user_agent_detail.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "project_id": {
+          "description": "Project ID or path",
+          "type": [
+            "string",
+            "integer"
+          ]
+        },
+        "snippet_id": {
+          "description": "Snippet ID",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "project_id",
+        "snippet_id"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "akismet_submitted": {
+          "type": "boolean"
+        },
+        "ip_address": {
+          "type": "string"
+        },
+        "next_steps": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "snippet_id": {
+          "type": "integer"
+        },
+        "user_agent": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "snippet_id",
+        "user_agent",
+        "ip_address",
+        "akismet_submitted"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true
     }
   },
   {
@@ -213447,6 +215201,82 @@
     }
   },
   {
+    "name": "gitlab_release_asset_download",
+    "description": "Download a release asset by its direct asset path, following GitLab's redirect to the link's URL. Returns: the file base64-encoded with its media type and size, up to 32 MiB. See also: gitlab_release_link_list, gitlab_release_get.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "direct_asset_path": {
+          "description": "Direct asset path of the release link, the part of its direct_asset_url after /downloads (e.g. /binaries/app.zip). The leading slash is optional",
+          "type": "string"
+        },
+        "project_id": {
+          "description": "Project ID or URL-encoded path",
+          "type": [
+            "string",
+            "integer"
+          ]
+        },
+        "tag_name": {
+          "description": "Tag name of the release the asset belongs to",
+          "type": "string"
+        }
+      },
+      "required": [
+        "direct_asset_path",
+        "project_id",
+        "tag_name"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "content_base64": {
+          "type": "string"
+        },
+        "content_type": {
+          "type": "string"
+        },
+        "direct_asset_path": {
+          "type": "string"
+        },
+        "next_steps": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "project_id": {
+          "type": "string"
+        },
+        "size_bytes": {
+          "type": "integer"
+        },
+        "tag_name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "project_id",
+        "tag_name",
+        "direct_asset_path",
+        "content_base64",
+        "size_bytes"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true
+    }
+  },
+  {
     "name": "gitlab_release_create",
     "description": "Create a release for a tag, optionally creating the tag from a ref and attaching asset links. Returns: the created release with author, commit, assets, milestones, and _links. See also: gitlab_release_update, gitlab_release_link_create, gitlab_tag_create.",
     "inputSchema": {
@@ -214282,6 +216112,62 @@
     "annotations": {
       "destructiveHint": true,
       "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    }
+  },
+  {
+    "name": "gitlab_release_evidence_create",
+    "description": "Collect a new evidence for an existing release, a snapshot of its data GitLab stores for audits. Returns: a confirmation that the collection was queued. See also: gitlab_release_get.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "project_id": {
+          "description": "Project ID or URL-encoded path",
+          "type": [
+            "string",
+            "integer"
+          ]
+        },
+        "tag_name": {
+          "description": "Tag name of the release to collect evidence for",
+          "type": "string"
+        }
+      },
+      "required": [
+        "project_id",
+        "tag_name"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "message": {
+          "type": "string"
+        },
+        "next_steps": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "status",
+        "message"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
       "openWorldHint": true,
       "readOnlyHint": false
     }
@@ -226543,6 +228429,404 @@
     }
   },
   {
+    "name": "gitlab_search_glql",
+    "description": "Run a GLQL (GitLab Query Language) query across a project or group. Returns: the matching nodes with the fields the query asks for, the field definitions, the total count and the cursor of the next page. See also: gitlab_search_glql_schema, gitlab_search_issues, gitlab_search_merge_requests.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "after": {
+          "description": "Cursor of the next page: the data.pageInfo.endCursor of the previous answer to the same glql_yaml. Only forward pagination exists",
+          "type": "string"
+        },
+        "glql_yaml": {
+          "description": "The GLQL query, either the bare query (for example: project = \"group/project\" AND type = Issue AND state = opened) or YAML with a query key and optional fields, group, project, limit (1 to 100, default 100), sort and mode keys. At most 10000 bytes",
+          "type": "string"
+        }
+      },
+      "required": [
+        "glql_yaml"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "additionalProperties": false,
+          "properties": {
+            "count": {
+              "description": "Number of items the query matched, across every page",
+              "type": "integer"
+            },
+            "nodes": {
+              "description": "The items of this page, each an object keyed by the field keys listed in fields",
+              "items": true,
+              "type": [
+                "null",
+                "array"
+              ]
+            },
+            "pageInfo": {
+              "additionalProperties": false,
+              "properties": {
+                "endCursor": {
+                  "description": "Cursor of the last item, the after of the next page",
+                  "type": "string"
+                },
+                "hasNextPage": {
+                  "description": "Whether more items follow this page",
+                  "type": "boolean"
+                },
+                "hasPreviousPage": {
+                  "description": "Whether items precede this page",
+                  "type": "boolean"
+                },
+                "startCursor": {
+                  "description": "Cursor of the first item",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "endCursor",
+                "hasNextPage",
+                "hasPreviousPage",
+                "startCursor"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "count",
+            "nodes",
+            "pageInfo"
+          ],
+          "type": "object"
+        },
+        "error": {
+          "description": "Why the query failed, when it did",
+          "type": "string"
+        },
+        "fields": {
+          "description": "The fields each node carries, in the order the query displays them",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "field": {
+                "description": "Base field name: the underlying field of an aliased parameterized field, otherwise the key",
+                "type": "string"
+              },
+              "key": {
+                "description": "Key of the field in every node",
+                "type": "string"
+              },
+              "label": {
+                "description": "Human-readable name of the field",
+                "type": "string"
+              },
+              "name": {
+                "description": "Common name that unifies similar fields (created and createdAt are both createdAt), or for an aliased parameterized field the generated response key",
+                "type": "string"
+              },
+              "parameters": {
+                "additionalProperties": true,
+                "description": "Resolved parameters of a parameterized field, absent otherwise",
+                "type": "object"
+              },
+              "type": {
+                "description": "dimension or metric for an analytics mode field, absent otherwise",
+                "type": "string"
+              }
+            },
+            "required": [
+              "key",
+              "label",
+              "name",
+              "field"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "next_steps": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "success": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "data",
+        "fields",
+        "success"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "gitlab_search_glql_schema",
+    "description": "Read the GLQL (GitLab Query Language) schema. Returns: the data sources with the filter, display and sort fields of each query mode, and the operators, value kinds, reference types, functions and display types a query can use. See also: gitlab_search_glql.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "display_types": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "description": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "selections": {
+                "description": "The combinations of dimensions and metrics the type accepts, present only for a type that aggregates and so needs mode: analytics",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "dimensions": {
+                      "type": "integer"
+                    },
+                    "metrics": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "max": {
+                          "description": "Absent for no limit",
+                          "type": [
+                            "null",
+                            "integer"
+                          ]
+                        },
+                        "min": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "min"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "dimensions",
+                    "metrics"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              }
+            },
+            "required": [
+              "name",
+              "description"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "functions": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "args": {
+                "description": "The arguments, each an object with its name, kind, an example and whether it is optional",
+                "items": true,
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "description": {
+                "type": "string"
+              },
+              "kind": {
+                "description": "value for use in a query, field for use in fields",
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "returns": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "kind",
+              "description",
+              "args",
+              "returns"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "next_steps": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "operators": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "symbol": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "symbol",
+              "name",
+              "label"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "reference_types": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "example": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "symbol": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "symbol",
+              "example"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "sources": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "modes": {
+                "description": "The query modes the source supports, each with its mode (Standard or Analytics), allowed_scopes, multi_scope, filter_fields, sort_fields and either display_fields or dimensions and metrics",
+                "items": true,
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "label",
+              "modes"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "value_kinds": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "description": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "description"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "version": {
+          "description": "Version of the GLQL gem the document was shipped in",
+          "type": "string"
+        }
+      },
+      "required": [
+        "sources",
+        "operators",
+        "value_kinds",
+        "reference_types",
+        "functions",
+        "display_types",
+        "version"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true
+    }
+  },
+  {
     "name": "gitlab_search_issues",
     "description": "Search issues across global, group, or project scope. Returns: matching issues with title, state, labels, assignees, author, and web URL plus pagination metadata. See also: gitlab_search_merge_requests, gitlab_issue_list, gitlab_issue_get.",
     "inputSchema": {
@@ -228723,6 +231007,147 @@
       "required": [
         "projects",
         "pagination"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "gitlab_search_semantic_code",
+    "description": "Search a project's code by meaning, in natural language. Returns: the matching files with their path, blob ID, URL, relevance score and merged line ranges with content, and the overall confidence. See also: gitlab_search_code, gitlab_file_get.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "directory_path": {
+          "description": "Search only files under this directory, a relative path with no leading slash and no .. segment (for example: app/services/), at most 100 characters",
+          "maxLength": 100,
+          "type": "string"
+        },
+        "knn": {
+          "description": "Nearest neighbors GitLab retrieves before grouping, 1 to 100 (GitLab defaults to 64). More improves recall and costs latency",
+          "maximum": 100,
+          "minimum": 1,
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
+        "limit": {
+          "description": "Most results to answer, 1 to 100 (GitLab defaults to 20)",
+          "maximum": 100,
+          "minimum": 1,
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
+        "project_id": {
+          "description": "Project ID or URL-encoded path",
+          "type": [
+            "string",
+            "integer"
+          ]
+        },
+        "query": {
+          "description": "What to look for, in natural language (for example: authentication middleware or rate limiting logic), at most 1000 characters. Sent as q",
+          "maxLength": 1000,
+          "type": "string"
+        }
+      },
+      "required": [
+        "project_id",
+        "query"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "confidence": {
+          "description": "Overall confidence GitLab derives from the score distribution: high, medium, low or unknown",
+          "type": "string"
+        },
+        "next_steps": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "results": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "blob_id": {
+                "type": "string"
+              },
+              "file_url": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "score": {
+                "description": "Relevance of the file to the query, 0.0 to 1.0",
+                "type": "number"
+              },
+              "snippet_ranges": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "content": {
+                      "type": "string"
+                    },
+                    "end_line": {
+                      "type": "integer"
+                    },
+                    "score": {
+                      "description": "Relevance of these lines to the query, 0.0 to 1.0",
+                      "type": "number"
+                    },
+                    "start_line": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "start_line",
+                    "end_line",
+                    "content",
+                    "score"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              }
+            },
+            "required": [
+              "path",
+              "blob_id",
+              "file_url",
+              "score",
+              "snippet_ranges"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        }
+      },
+      "required": [
+        "confidence",
+        "results"
       ],
       "type": "object"
     },
@@ -231126,6 +233551,683 @@
       "idempotentHint": true,
       "openWorldHint": true,
       "readOnlyHint": false
+    }
+  },
+  {
+    "name": "gitlab_snippet_discussion_note_get",
+    "description": "Get one note of a project snippet discussion thread. Returns: the note (author, body, timestamps, system flag, resolvable and resolved state). See also: gitlab_snippet_discussion_note_list, gitlab_update_snippet_discussion_note, gitlab_delete_snippet_discussion_note.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "discussion_id": {
+          "description": "Discussion ID",
+          "type": "string"
+        },
+        "note_id": {
+          "description": "Note ID to read",
+          "type": "integer"
+        },
+        "project_id": {
+          "description": "Project ID or URL-encoded path",
+          "type": [
+            "string",
+            "integer"
+          ]
+        },
+        "snippet_id": {
+          "description": "Snippet ID",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "discussion_id",
+        "note_id",
+        "project_id",
+        "snippet_id"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "author": {
+          "additionalProperties": false,
+          "properties": {
+            "avatar_url": {
+              "type": "string"
+            },
+            "id": {
+              "type": "integer"
+            },
+            "locked": {
+              "type": "boolean"
+            },
+            "name": {
+              "type": "string"
+            },
+            "public_email": {
+              "type": "string"
+            },
+            "state": {
+              "type": "string"
+            },
+            "username": {
+              "type": "string"
+            },
+            "web_url": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "username",
+            "name",
+            "locked"
+          ],
+          "type": [
+            "null",
+            "object"
+          ]
+        },
+        "body": {
+          "type": "string"
+        },
+        "commands_changes": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "commit_id": {
+          "type": "string"
+        },
+        "confidential": {
+          "type": "boolean"
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "imported": {
+          "type": "boolean"
+        },
+        "imported_from": {
+          "type": "string"
+        },
+        "internal": {
+          "type": "boolean"
+        },
+        "next_steps": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "noteable_id": {
+          "type": "integer"
+        },
+        "noteable_iid": {
+          "type": "integer"
+        },
+        "noteable_type": {
+          "type": "string"
+        },
+        "position": {
+          "additionalProperties": false,
+          "properties": {
+            "base_sha": {
+              "type": "string"
+            },
+            "head_sha": {
+              "type": "string"
+            },
+            "line_range": {
+              "additionalProperties": false,
+              "properties": {
+                "end": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "line_code": {
+                      "type": "string"
+                    },
+                    "new_line": {
+                      "type": "integer"
+                    },
+                    "old_line": {
+                      "type": "integer"
+                    },
+                    "type": {
+                      "type": "string"
+                    }
+                  },
+                  "type": [
+                    "null",
+                    "object"
+                  ]
+                },
+                "start": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "line_code": {
+                      "type": "string"
+                    },
+                    "new_line": {
+                      "type": "integer"
+                    },
+                    "old_line": {
+                      "type": "integer"
+                    },
+                    "type": {
+                      "type": "string"
+                    }
+                  },
+                  "type": [
+                    "null",
+                    "object"
+                  ]
+                }
+              },
+              "type": [
+                "null",
+                "object"
+              ]
+            },
+            "new_line": {
+              "type": "integer"
+            },
+            "new_path": {
+              "type": "string"
+            },
+            "old_line": {
+              "type": "integer"
+            },
+            "old_path": {
+              "type": "string"
+            },
+            "position_type": {
+              "type": "string"
+            },
+            "start_sha": {
+              "type": "string"
+            }
+          },
+          "type": [
+            "null",
+            "object"
+          ]
+        },
+        "project_id": {
+          "type": "integer"
+        },
+        "resolvable": {
+          "type": "boolean"
+        },
+        "resolved": {
+          "type": "boolean"
+        },
+        "resolved_at": {
+          "type": "string"
+        },
+        "resolved_by": {
+          "additionalProperties": false,
+          "properties": {
+            "avatar_url": {
+              "type": "string"
+            },
+            "id": {
+              "type": "integer"
+            },
+            "locked": {
+              "type": "boolean"
+            },
+            "name": {
+              "type": "string"
+            },
+            "public_email": {
+              "type": "string"
+            },
+            "state": {
+              "type": "string"
+            },
+            "username": {
+              "type": "string"
+            },
+            "web_url": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "username",
+            "name",
+            "locked"
+          ],
+          "type": [
+            "null",
+            "object"
+          ]
+        },
+        "suggestions": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "appliable": {
+                "type": "boolean"
+              },
+              "applied": {
+                "type": "boolean"
+              },
+              "from_content": {
+                "type": "string"
+              },
+              "from_line": {
+                "type": "integer"
+              },
+              "id": {
+                "type": "integer"
+              },
+              "to_content": {
+                "type": "string"
+              },
+              "to_line": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "id",
+              "from_line",
+              "to_line",
+              "appliable",
+              "applied",
+              "from_content",
+              "to_content"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "system": {
+          "type": "boolean"
+        },
+        "type": {
+          "type": "string"
+        },
+        "updated_at": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "body",
+        "created_at",
+        "resolved",
+        "resolvable",
+        "system",
+        "internal",
+        "confidential",
+        "imported"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "gitlab_snippet_discussion_note_list",
+    "description": "List the notes of a project snippet discussion thread. Returns: every note of the thread (author, body, system flag, resolvable and resolved state). See also: gitlab_snippet_discussion_note_get, gitlab_get_snippet_discussion, gitlab_add_snippet_discussion_note.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "discussion_id": {
+          "description": "Discussion ID",
+          "type": "string"
+        },
+        "project_id": {
+          "description": "Project ID or URL-encoded path",
+          "type": [
+            "string",
+            "integer"
+          ]
+        },
+        "snippet_id": {
+          "description": "Snippet ID",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "discussion_id",
+        "project_id",
+        "snippet_id"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "next_steps": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "notes": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "author": {
+                "additionalProperties": false,
+                "properties": {
+                  "avatar_url": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": "integer"
+                  },
+                  "locked": {
+                    "type": "boolean"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "public_email": {
+                    "type": "string"
+                  },
+                  "state": {
+                    "type": "string"
+                  },
+                  "username": {
+                    "type": "string"
+                  },
+                  "web_url": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "username",
+                  "name",
+                  "locked"
+                ],
+                "type": [
+                  "null",
+                  "object"
+                ]
+              },
+              "body": {
+                "type": "string"
+              },
+              "commands_changes": {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              "commit_id": {
+                "type": "string"
+              },
+              "confidential": {
+                "type": "boolean"
+              },
+              "created_at": {
+                "type": "string"
+              },
+              "id": {
+                "type": "integer"
+              },
+              "imported": {
+                "type": "boolean"
+              },
+              "imported_from": {
+                "type": "string"
+              },
+              "internal": {
+                "type": "boolean"
+              },
+              "next_steps": {
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "noteable_id": {
+                "type": "integer"
+              },
+              "noteable_iid": {
+                "type": "integer"
+              },
+              "noteable_type": {
+                "type": "string"
+              },
+              "position": {
+                "additionalProperties": false,
+                "properties": {
+                  "base_sha": {
+                    "type": "string"
+                  },
+                  "head_sha": {
+                    "type": "string"
+                  },
+                  "line_range": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "end": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "line_code": {
+                            "type": "string"
+                          },
+                          "new_line": {
+                            "type": "integer"
+                          },
+                          "old_line": {
+                            "type": "integer"
+                          },
+                          "type": {
+                            "type": "string"
+                          }
+                        },
+                        "type": [
+                          "null",
+                          "object"
+                        ]
+                      },
+                      "start": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "line_code": {
+                            "type": "string"
+                          },
+                          "new_line": {
+                            "type": "integer"
+                          },
+                          "old_line": {
+                            "type": "integer"
+                          },
+                          "type": {
+                            "type": "string"
+                          }
+                        },
+                        "type": [
+                          "null",
+                          "object"
+                        ]
+                      }
+                    },
+                    "type": [
+                      "null",
+                      "object"
+                    ]
+                  },
+                  "new_line": {
+                    "type": "integer"
+                  },
+                  "new_path": {
+                    "type": "string"
+                  },
+                  "old_line": {
+                    "type": "integer"
+                  },
+                  "old_path": {
+                    "type": "string"
+                  },
+                  "position_type": {
+                    "type": "string"
+                  },
+                  "start_sha": {
+                    "type": "string"
+                  }
+                },
+                "type": [
+                  "null",
+                  "object"
+                ]
+              },
+              "project_id": {
+                "type": "integer"
+              },
+              "resolvable": {
+                "type": "boolean"
+              },
+              "resolved": {
+                "type": "boolean"
+              },
+              "resolved_at": {
+                "type": "string"
+              },
+              "resolved_by": {
+                "additionalProperties": false,
+                "properties": {
+                  "avatar_url": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": "integer"
+                  },
+                  "locked": {
+                    "type": "boolean"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "public_email": {
+                    "type": "string"
+                  },
+                  "state": {
+                    "type": "string"
+                  },
+                  "username": {
+                    "type": "string"
+                  },
+                  "web_url": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "username",
+                  "name",
+                  "locked"
+                ],
+                "type": [
+                  "null",
+                  "object"
+                ]
+              },
+              "suggestions": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "appliable": {
+                      "type": "boolean"
+                    },
+                    "applied": {
+                      "type": "boolean"
+                    },
+                    "from_content": {
+                      "type": "string"
+                    },
+                    "from_line": {
+                      "type": "integer"
+                    },
+                    "id": {
+                      "type": "integer"
+                    },
+                    "to_content": {
+                      "type": "string"
+                    },
+                    "to_line": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "from_line",
+                    "to_line",
+                    "appliable",
+                    "applied",
+                    "from_content",
+                    "to_content"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "system": {
+                "type": "boolean"
+              },
+              "type": {
+                "type": "string"
+              },
+              "updated_at": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "body",
+              "created_at",
+              "resolved",
+              "resolvable",
+              "system",
+              "internal",
+              "confidential",
+              "imported"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        }
+      },
+      "required": [
+        "notes"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true
     }
   },
   {
@@ -234750,6 +237852,62 @@
       "idempotentHint": true,
       "openWorldHint": true,
       "readOnlyHint": false
+    }
+  },
+  {
+    "name": "gitlab_snippet_user_agent_detail",
+    "description": "Read the user agent detail of a personal snippet (administrator). Returns: the snippet ID, user agent, IP address, and whether it was submitted to Akismet. See also: gitlab_snippet_get, gitlab_snippet_list_all, gitlab_project_snippet_user_agent_detail.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "snippet_id": {
+          "description": "Snippet ID",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "snippet_id"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "akismet_submitted": {
+          "type": "boolean"
+        },
+        "ip_address": {
+          "type": "string"
+        },
+        "next_steps": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "snippet_id": {
+          "type": "integer"
+        },
+        "user_agent": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "snippet_id",
+        "user_agent",
+        "ip_address",
+        "akismet_submitted"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true
     }
   },
   {
@@ -243533,6 +246691,1475 @@
       "idempotentHint": true,
       "openWorldHint": true,
       "readOnlyHint": true
+    }
+  },
+  {
+    "name": "gitlab_wiki_note_create",
+    "description": "Add a comment (note) to a project wiki page. Returns: the created note with id, author, body, and timestamps. See also: gitlab_wiki_note_list, gitlab_wiki_note_get, gitlab_wiki_get.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "body": {
+          "description": "Note body (Markdown supported)",
+          "type": "string"
+        },
+        "created_at": {
+          "description": "Backdate the note to this RFC 3339 timestamp (e.g. 2026-01-15T10:00:00Z). Requires administrator or project/group owner permissions. Ignored otherwise.",
+          "type": "string"
+        },
+        "internal": {
+          "description": "Mark the note as internal, visible only to project members with at least the Reporter role",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "project_id": {
+          "description": "Project ID or URL-encoded path",
+          "type": [
+            "string",
+            "integer"
+          ]
+        },
+        "wiki_page_meta_id": {
+          "description": "ID of the wiki page's metadata record, the wiki_page_meta_id wiki.get answers. Not the page slug",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "body",
+        "project_id",
+        "wiki_page_meta_id"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "author": {
+          "additionalProperties": false,
+          "properties": {
+            "avatar_url": {
+              "type": "string"
+            },
+            "id": {
+              "type": "integer"
+            },
+            "locked": {
+              "type": "boolean"
+            },
+            "name": {
+              "type": "string"
+            },
+            "public_email": {
+              "type": "string"
+            },
+            "state": {
+              "type": "string"
+            },
+            "username": {
+              "type": "string"
+            },
+            "web_url": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "username",
+            "name",
+            "locked"
+          ],
+          "type": [
+            "null",
+            "object"
+          ]
+        },
+        "body": {
+          "type": "string"
+        },
+        "commands_changes": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "commit_id": {
+          "type": "string"
+        },
+        "confidential": {
+          "type": "boolean"
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "imported": {
+          "type": "boolean"
+        },
+        "imported_from": {
+          "type": "string"
+        },
+        "internal": {
+          "type": "boolean"
+        },
+        "next_steps": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "noteable_id": {
+          "type": "integer"
+        },
+        "noteable_iid": {
+          "type": "integer"
+        },
+        "noteable_type": {
+          "type": "string"
+        },
+        "position": {
+          "additionalProperties": false,
+          "properties": {
+            "base_sha": {
+              "type": "string"
+            },
+            "head_sha": {
+              "type": "string"
+            },
+            "line_range": {
+              "additionalProperties": false,
+              "properties": {
+                "end": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "line_code": {
+                      "type": "string"
+                    },
+                    "new_line": {
+                      "type": "integer"
+                    },
+                    "old_line": {
+                      "type": "integer"
+                    },
+                    "type": {
+                      "type": "string"
+                    }
+                  },
+                  "type": [
+                    "null",
+                    "object"
+                  ]
+                },
+                "start": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "line_code": {
+                      "type": "string"
+                    },
+                    "new_line": {
+                      "type": "integer"
+                    },
+                    "old_line": {
+                      "type": "integer"
+                    },
+                    "type": {
+                      "type": "string"
+                    }
+                  },
+                  "type": [
+                    "null",
+                    "object"
+                  ]
+                }
+              },
+              "type": [
+                "null",
+                "object"
+              ]
+            },
+            "new_line": {
+              "type": "integer"
+            },
+            "new_path": {
+              "type": "string"
+            },
+            "old_line": {
+              "type": "integer"
+            },
+            "old_path": {
+              "type": "string"
+            },
+            "position_type": {
+              "type": "string"
+            },
+            "start_sha": {
+              "type": "string"
+            }
+          },
+          "type": [
+            "null",
+            "object"
+          ]
+        },
+        "project_id": {
+          "type": "integer"
+        },
+        "resolvable": {
+          "type": "boolean"
+        },
+        "resolved": {
+          "type": "boolean"
+        },
+        "resolved_at": {
+          "type": "string"
+        },
+        "resolved_by": {
+          "additionalProperties": false,
+          "properties": {
+            "avatar_url": {
+              "type": "string"
+            },
+            "id": {
+              "type": "integer"
+            },
+            "locked": {
+              "type": "boolean"
+            },
+            "name": {
+              "type": "string"
+            },
+            "public_email": {
+              "type": "string"
+            },
+            "state": {
+              "type": "string"
+            },
+            "username": {
+              "type": "string"
+            },
+            "web_url": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "username",
+            "name",
+            "locked"
+          ],
+          "type": [
+            "null",
+            "object"
+          ]
+        },
+        "suggestions": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "appliable": {
+                "type": "boolean"
+              },
+              "applied": {
+                "type": "boolean"
+              },
+              "from_content": {
+                "type": "string"
+              },
+              "from_line": {
+                "type": "integer"
+              },
+              "id": {
+                "type": "integer"
+              },
+              "to_content": {
+                "type": "string"
+              },
+              "to_line": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "id",
+              "from_line",
+              "to_line",
+              "appliable",
+              "applied",
+              "from_content",
+              "to_content"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "system": {
+          "type": "boolean"
+        },
+        "type": {
+          "type": "string"
+        },
+        "updated_at": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "body",
+        "created_at",
+        "updated_at",
+        "system",
+        "internal",
+        "confidential",
+        "imported"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    }
+  },
+  {
+    "name": "gitlab_wiki_note_delete",
+    "description": "Delete a wiki page note permanently. Returns: a success confirmation. See also: gitlab_wiki_note_get, gitlab_wiki_note_list.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "confirm": {
+          "description": "Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.",
+          "type": "boolean"
+        },
+        "note_id": {
+          "description": "ID of the note to delete",
+          "type": "integer"
+        },
+        "project_id": {
+          "description": "Project ID or URL-encoded path",
+          "type": [
+            "string",
+            "integer"
+          ]
+        },
+        "wiki_page_meta_id": {
+          "description": "ID of the wiki page's metadata record, the wiki_page_meta_id wiki.get answers. Not the page slug",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "note_id",
+        "project_id",
+        "wiki_page_meta_id"
+      ],
+      "type": "object",
+      "x_destructive": true
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "message": {
+          "type": "string"
+        },
+        "next_steps": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "status",
+        "message"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    }
+  },
+  {
+    "name": "gitlab_wiki_note_get",
+    "description": "Get a single note on a project wiki page by its ID. Returns: the note with author, body, and timestamps. See also: gitlab_wiki_note_list, gitlab_wiki_note_update, gitlab_wiki_note_delete.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "note_id": {
+          "description": "ID of the note to retrieve",
+          "type": "integer"
+        },
+        "project_id": {
+          "description": "Project ID or URL-encoded path",
+          "type": [
+            "string",
+            "integer"
+          ]
+        },
+        "wiki_page_meta_id": {
+          "description": "ID of the wiki page's metadata record, the wiki_page_meta_id wiki.get answers. Not the page slug",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "note_id",
+        "project_id",
+        "wiki_page_meta_id"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "author": {
+          "additionalProperties": false,
+          "properties": {
+            "avatar_url": {
+              "type": "string"
+            },
+            "id": {
+              "type": "integer"
+            },
+            "locked": {
+              "type": "boolean"
+            },
+            "name": {
+              "type": "string"
+            },
+            "public_email": {
+              "type": "string"
+            },
+            "state": {
+              "type": "string"
+            },
+            "username": {
+              "type": "string"
+            },
+            "web_url": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "username",
+            "name",
+            "locked"
+          ],
+          "type": [
+            "null",
+            "object"
+          ]
+        },
+        "body": {
+          "type": "string"
+        },
+        "commands_changes": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "commit_id": {
+          "type": "string"
+        },
+        "confidential": {
+          "type": "boolean"
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "imported": {
+          "type": "boolean"
+        },
+        "imported_from": {
+          "type": "string"
+        },
+        "internal": {
+          "type": "boolean"
+        },
+        "next_steps": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "noteable_id": {
+          "type": "integer"
+        },
+        "noteable_iid": {
+          "type": "integer"
+        },
+        "noteable_type": {
+          "type": "string"
+        },
+        "position": {
+          "additionalProperties": false,
+          "properties": {
+            "base_sha": {
+              "type": "string"
+            },
+            "head_sha": {
+              "type": "string"
+            },
+            "line_range": {
+              "additionalProperties": false,
+              "properties": {
+                "end": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "line_code": {
+                      "type": "string"
+                    },
+                    "new_line": {
+                      "type": "integer"
+                    },
+                    "old_line": {
+                      "type": "integer"
+                    },
+                    "type": {
+                      "type": "string"
+                    }
+                  },
+                  "type": [
+                    "null",
+                    "object"
+                  ]
+                },
+                "start": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "line_code": {
+                      "type": "string"
+                    },
+                    "new_line": {
+                      "type": "integer"
+                    },
+                    "old_line": {
+                      "type": "integer"
+                    },
+                    "type": {
+                      "type": "string"
+                    }
+                  },
+                  "type": [
+                    "null",
+                    "object"
+                  ]
+                }
+              },
+              "type": [
+                "null",
+                "object"
+              ]
+            },
+            "new_line": {
+              "type": "integer"
+            },
+            "new_path": {
+              "type": "string"
+            },
+            "old_line": {
+              "type": "integer"
+            },
+            "old_path": {
+              "type": "string"
+            },
+            "position_type": {
+              "type": "string"
+            },
+            "start_sha": {
+              "type": "string"
+            }
+          },
+          "type": [
+            "null",
+            "object"
+          ]
+        },
+        "project_id": {
+          "type": "integer"
+        },
+        "resolvable": {
+          "type": "boolean"
+        },
+        "resolved": {
+          "type": "boolean"
+        },
+        "resolved_at": {
+          "type": "string"
+        },
+        "resolved_by": {
+          "additionalProperties": false,
+          "properties": {
+            "avatar_url": {
+              "type": "string"
+            },
+            "id": {
+              "type": "integer"
+            },
+            "locked": {
+              "type": "boolean"
+            },
+            "name": {
+              "type": "string"
+            },
+            "public_email": {
+              "type": "string"
+            },
+            "state": {
+              "type": "string"
+            },
+            "username": {
+              "type": "string"
+            },
+            "web_url": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "username",
+            "name",
+            "locked"
+          ],
+          "type": [
+            "null",
+            "object"
+          ]
+        },
+        "suggestions": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "appliable": {
+                "type": "boolean"
+              },
+              "applied": {
+                "type": "boolean"
+              },
+              "from_content": {
+                "type": "string"
+              },
+              "from_line": {
+                "type": "integer"
+              },
+              "id": {
+                "type": "integer"
+              },
+              "to_content": {
+                "type": "string"
+              },
+              "to_line": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "id",
+              "from_line",
+              "to_line",
+              "appliable",
+              "applied",
+              "from_content",
+              "to_content"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "system": {
+          "type": "boolean"
+        },
+        "type": {
+          "type": "string"
+        },
+        "updated_at": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "body",
+        "created_at",
+        "updated_at",
+        "system",
+        "internal",
+        "confidential",
+        "imported"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "gitlab_wiki_note_list",
+    "description": "List the notes (comments) on a project wiki page. Returns: notes with author, body, system flag, and pagination metadata. See also: gitlab_wiki_note_get, gitlab_wiki_note_create, gitlab_wiki_get.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "activity_filter": {
+          "description": "Which notes to list: all_notes (default), only_comments or only_activity",
+          "enum": [
+            "all_notes",
+            "only_comments",
+            "only_activity"
+          ],
+          "type": "string"
+        },
+        "order_by": {
+          "description": "Order by field (created_at, updated_at)",
+          "enum": [
+            "created_at",
+            "updated_at"
+          ],
+          "type": "string"
+        },
+        "page": {
+          "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "per_page": {
+          "description": "Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.",
+          "maximum": 100,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "project_id": {
+          "description": "Project ID or URL-encoded path",
+          "type": [
+            "string",
+            "integer"
+          ]
+        },
+        "sort": {
+          "description": "Sort direction (asc, desc)",
+          "enum": [
+            "asc",
+            "desc"
+          ],
+          "type": "string"
+        },
+        "wiki_page_meta_id": {
+          "description": "ID of the wiki page's metadata record, the wiki_page_meta_id wiki.get answers. Not the page slug",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "project_id",
+        "wiki_page_meta_id"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "next_steps": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "notes": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "author": {
+                "additionalProperties": false,
+                "properties": {
+                  "avatar_url": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": "integer"
+                  },
+                  "locked": {
+                    "type": "boolean"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "public_email": {
+                    "type": "string"
+                  },
+                  "state": {
+                    "type": "string"
+                  },
+                  "username": {
+                    "type": "string"
+                  },
+                  "web_url": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "username",
+                  "name",
+                  "locked"
+                ],
+                "type": [
+                  "null",
+                  "object"
+                ]
+              },
+              "body": {
+                "type": "string"
+              },
+              "commands_changes": {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              "commit_id": {
+                "type": "string"
+              },
+              "confidential": {
+                "type": "boolean"
+              },
+              "created_at": {
+                "type": "string"
+              },
+              "id": {
+                "type": "integer"
+              },
+              "imported": {
+                "type": "boolean"
+              },
+              "imported_from": {
+                "type": "string"
+              },
+              "internal": {
+                "type": "boolean"
+              },
+              "next_steps": {
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "noteable_id": {
+                "type": "integer"
+              },
+              "noteable_iid": {
+                "type": "integer"
+              },
+              "noteable_type": {
+                "type": "string"
+              },
+              "position": {
+                "additionalProperties": false,
+                "properties": {
+                  "base_sha": {
+                    "type": "string"
+                  },
+                  "head_sha": {
+                    "type": "string"
+                  },
+                  "line_range": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "end": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "line_code": {
+                            "type": "string"
+                          },
+                          "new_line": {
+                            "type": "integer"
+                          },
+                          "old_line": {
+                            "type": "integer"
+                          },
+                          "type": {
+                            "type": "string"
+                          }
+                        },
+                        "type": [
+                          "null",
+                          "object"
+                        ]
+                      },
+                      "start": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "line_code": {
+                            "type": "string"
+                          },
+                          "new_line": {
+                            "type": "integer"
+                          },
+                          "old_line": {
+                            "type": "integer"
+                          },
+                          "type": {
+                            "type": "string"
+                          }
+                        },
+                        "type": [
+                          "null",
+                          "object"
+                        ]
+                      }
+                    },
+                    "type": [
+                      "null",
+                      "object"
+                    ]
+                  },
+                  "new_line": {
+                    "type": "integer"
+                  },
+                  "new_path": {
+                    "type": "string"
+                  },
+                  "old_line": {
+                    "type": "integer"
+                  },
+                  "old_path": {
+                    "type": "string"
+                  },
+                  "position_type": {
+                    "type": "string"
+                  },
+                  "start_sha": {
+                    "type": "string"
+                  }
+                },
+                "type": [
+                  "null",
+                  "object"
+                ]
+              },
+              "project_id": {
+                "type": "integer"
+              },
+              "resolvable": {
+                "type": "boolean"
+              },
+              "resolved": {
+                "type": "boolean"
+              },
+              "resolved_at": {
+                "type": "string"
+              },
+              "resolved_by": {
+                "additionalProperties": false,
+                "properties": {
+                  "avatar_url": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": "integer"
+                  },
+                  "locked": {
+                    "type": "boolean"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "public_email": {
+                    "type": "string"
+                  },
+                  "state": {
+                    "type": "string"
+                  },
+                  "username": {
+                    "type": "string"
+                  },
+                  "web_url": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "username",
+                  "name",
+                  "locked"
+                ],
+                "type": [
+                  "null",
+                  "object"
+                ]
+              },
+              "suggestions": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "appliable": {
+                      "type": "boolean"
+                    },
+                    "applied": {
+                      "type": "boolean"
+                    },
+                    "from_content": {
+                      "type": "string"
+                    },
+                    "from_line": {
+                      "type": "integer"
+                    },
+                    "id": {
+                      "type": "integer"
+                    },
+                    "to_content": {
+                      "type": "string"
+                    },
+                    "to_line": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "from_line",
+                    "to_line",
+                    "appliable",
+                    "applied",
+                    "from_content",
+                    "to_content"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "system": {
+                "type": "boolean"
+              },
+              "type": {
+                "type": "string"
+              },
+              "updated_at": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "body",
+              "created_at",
+              "updated_at",
+              "system",
+              "internal",
+              "confidential",
+              "imported"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "pagination": {
+          "additionalProperties": false,
+          "properties": {
+            "has_more": {
+              "type": "boolean"
+            },
+            "next_page": {
+              "type": "integer"
+            },
+            "next_page_token": {
+              "type": "string"
+            },
+            "page": {
+              "type": "integer"
+            },
+            "per_page": {
+              "type": "integer"
+            },
+            "prev_page": {
+              "type": "integer"
+            },
+            "total_items": {
+              "type": "integer"
+            },
+            "total_pages": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "page",
+            "per_page",
+            "total_items",
+            "total_pages",
+            "next_page",
+            "prev_page",
+            "has_more"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "notes",
+        "pagination"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "gitlab_wiki_note_update",
+    "description": "Update a wiki page note's body. Returns: the updated note with its new body and updated_at timestamp. See also: gitlab_wiki_note_get, gitlab_wiki_note_list, gitlab_wiki_note_delete.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "body": {
+          "description": "Updated note body (Markdown supported)",
+          "type": "string"
+        },
+        "note_id": {
+          "description": "ID of the note to update",
+          "type": "integer"
+        },
+        "project_id": {
+          "description": "Project ID or URL-encoded path",
+          "type": [
+            "string",
+            "integer"
+          ]
+        },
+        "wiki_page_meta_id": {
+          "description": "ID of the wiki page's metadata record, the wiki_page_meta_id wiki.get answers. Not the page slug",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "body",
+        "note_id",
+        "project_id",
+        "wiki_page_meta_id"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "author": {
+          "additionalProperties": false,
+          "properties": {
+            "avatar_url": {
+              "type": "string"
+            },
+            "id": {
+              "type": "integer"
+            },
+            "locked": {
+              "type": "boolean"
+            },
+            "name": {
+              "type": "string"
+            },
+            "public_email": {
+              "type": "string"
+            },
+            "state": {
+              "type": "string"
+            },
+            "username": {
+              "type": "string"
+            },
+            "web_url": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "username",
+            "name",
+            "locked"
+          ],
+          "type": [
+            "null",
+            "object"
+          ]
+        },
+        "body": {
+          "type": "string"
+        },
+        "commands_changes": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "commit_id": {
+          "type": "string"
+        },
+        "confidential": {
+          "type": "boolean"
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "imported": {
+          "type": "boolean"
+        },
+        "imported_from": {
+          "type": "string"
+        },
+        "internal": {
+          "type": "boolean"
+        },
+        "next_steps": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "noteable_id": {
+          "type": "integer"
+        },
+        "noteable_iid": {
+          "type": "integer"
+        },
+        "noteable_type": {
+          "type": "string"
+        },
+        "position": {
+          "additionalProperties": false,
+          "properties": {
+            "base_sha": {
+              "type": "string"
+            },
+            "head_sha": {
+              "type": "string"
+            },
+            "line_range": {
+              "additionalProperties": false,
+              "properties": {
+                "end": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "line_code": {
+                      "type": "string"
+                    },
+                    "new_line": {
+                      "type": "integer"
+                    },
+                    "old_line": {
+                      "type": "integer"
+                    },
+                    "type": {
+                      "type": "string"
+                    }
+                  },
+                  "type": [
+                    "null",
+                    "object"
+                  ]
+                },
+                "start": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "line_code": {
+                      "type": "string"
+                    },
+                    "new_line": {
+                      "type": "integer"
+                    },
+                    "old_line": {
+                      "type": "integer"
+                    },
+                    "type": {
+                      "type": "string"
+                    }
+                  },
+                  "type": [
+                    "null",
+                    "object"
+                  ]
+                }
+              },
+              "type": [
+                "null",
+                "object"
+              ]
+            },
+            "new_line": {
+              "type": "integer"
+            },
+            "new_path": {
+              "type": "string"
+            },
+            "old_line": {
+              "type": "integer"
+            },
+            "old_path": {
+              "type": "string"
+            },
+            "position_type": {
+              "type": "string"
+            },
+            "start_sha": {
+              "type": "string"
+            }
+          },
+          "type": [
+            "null",
+            "object"
+          ]
+        },
+        "project_id": {
+          "type": "integer"
+        },
+        "resolvable": {
+          "type": "boolean"
+        },
+        "resolved": {
+          "type": "boolean"
+        },
+        "resolved_at": {
+          "type": "string"
+        },
+        "resolved_by": {
+          "additionalProperties": false,
+          "properties": {
+            "avatar_url": {
+              "type": "string"
+            },
+            "id": {
+              "type": "integer"
+            },
+            "locked": {
+              "type": "boolean"
+            },
+            "name": {
+              "type": "string"
+            },
+            "public_email": {
+              "type": "string"
+            },
+            "state": {
+              "type": "string"
+            },
+            "username": {
+              "type": "string"
+            },
+            "web_url": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "username",
+            "name",
+            "locked"
+          ],
+          "type": [
+            "null",
+            "object"
+          ]
+        },
+        "suggestions": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "appliable": {
+                "type": "boolean"
+              },
+              "applied": {
+                "type": "boolean"
+              },
+              "from_content": {
+                "type": "string"
+              },
+              "from_line": {
+                "type": "integer"
+              },
+              "id": {
+                "type": "integer"
+              },
+              "to_content": {
+                "type": "string"
+              },
+              "to_line": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "id",
+              "from_line",
+              "to_line",
+              "appliable",
+              "applied",
+              "from_content",
+              "to_content"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "system": {
+          "type": "boolean"
+        },
+        "type": {
+          "type": "string"
+        },
+        "updated_at": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "body",
+        "created_at",
+        "updated_at",
+        "system",
+        "internal",
+        "confidential",
+        "imported"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
     }
   },
   {

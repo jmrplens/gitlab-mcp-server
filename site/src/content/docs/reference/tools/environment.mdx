@@ -28,13 +28,13 @@ Stopping an environment runs its on-stop jobs, and `force` skips them; stopping 
 
 ## Availability
 
-How many of these actions an instance serves at each tier, out of a total of 24:
+How many of these actions an instance serves at each tier, out of a total of 25:
 
-- **Free**: 19
-- **Premium**: 24
-- **Ultimate**: 24
+- **Free**: 20
+- **Premium**: 25
+- **Ultimate**: 25
 
-Read-only actions: 9 of 24, the ones a deployment in read-only mode keeps. A token with `read_api` and not `api` is served 9 of the 24.
+Read-only actions: 9 of 25, the ones a deployment in read-only mode keeps. A token with `read_api` and not `api` is served 9 of the 25.
 
 ## Actions
 
@@ -44,6 +44,7 @@ The description of each action, and of each of its parameters, is the text the s
 | -------------------------------------------------------------------------------------- | ------- | ---------------------------------------- |
 | [`environment.create`](#environmentcreate)                                             | Free    | `gitlab_environment_create`              |
 | [`environment.delete`](#environmentdelete)                                             | Free    | `gitlab_environment_delete`              |
+| [`environment.delete_review_apps`](#environmentdelete_review_apps)                     | Free    | `gitlab_environment_delete_review_apps`  |
 | [`environment.deployment_approve_or_reject`](#environmentdeployment_approve_or_reject) | Free    | `gitlab_deployment_approve_or_reject`    |
 | [`environment.deployment_create`](#environmentdeployment_create)                       | Free    | `gitlab_deployment_create`               |
 | [`environment.deployment_delete`](#environmentdeployment_delete)                       | Free    | `gitlab_deployment_delete`               |
@@ -105,6 +106,24 @@ The description of each action, and of each of its parameters, is the text the s
 | ---------------- | ---------------- | --------- | ------------------------------ |
 | `environment_id` | `integer`        | yes       | Environment ID                 |
 | `project_id`     | `string/integer` | yes       | Project ID or URL-encoded path |
+
+### `environment.delete_review_apps`
+
+> Schedule a project's stopped review apps for deletion a week later, or with dry_run unset or true only report the ones it would schedule. Returns: the review apps scheduled and the ones the token may not delete. See also: [`environment.list`](#environmentlist), [`environment.stop`](#environmentstop), [`environment.delete`](#environmentdelete).
+
+- **Meta-tool**: `gitlab_environment`, action `delete_review_apps`
+- **Individual tool**: `gitlab_environment_delete_review_apps`
+- **Tier**: Free
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Environment: Delete at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#environment))
+- **Behavior**: writes, destructive (needs confirmation), not idempotent
+
+| Parameter    | Type             | Mandatory | Description                                                                                                                              |
+| ------------ | ---------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `project_id` | `string/integer` | yes       | Project ID or URL-encoded path                                                                                                           |
+| `before`     | `string`         | no        | Only review apps created before this time are scheduled (ISO 8601 format). GitLab takes 30 days ago when omitted                         |
+| `dry_run`    | `boolean`        | no        | When true or omitted, GitLab only reports the review apps it would schedule and schedules none. Pass false to schedule them for deletion |
+| `limit`      | `integer`        | no        | Maximum number of review apps to schedule, between 1 and 1000. GitLab takes 100 when omitted                                             |
 
 ### `environment.deployment_approve_or_reject`
 

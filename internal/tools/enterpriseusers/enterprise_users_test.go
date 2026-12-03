@@ -8,8 +8,10 @@ package enterpriseusers
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
@@ -916,5 +918,215 @@ func TestGet_ACapturedFieldTheTypeCannotHold_IsReported(t *testing.T) {
 	_, err := Get(context.Background(), client, GetInput{GroupID: toolutil.StringOrInt("42"), UserID: 10})
 	if err == nil || !strings.Contains(err.Error(), "decode the captured response") {
 		t.Errorf("Get() error = %v, want the capture's decode failure", err)
+	}
+}
+
+// --- Update ---.
+
+// TestUpdate_PatchesTheUserAndReturnsWhatGitLabSaved verifies that Update
+// sends PATCH /api/v4/groups/:id/enterprise_users/:user_id, escaping a group
+// path, and publishes the user GitLab answers with, including the counts
+// client-go's User does not model, which are read from the captured response.
+func TestUpdate_PatchesTheUserAndReturnsWhatGitLabSaved(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPatch && r.URL.EscapedPath() == "/api/v4/groups/acme%2Fhq/enterprise_users/10" {
+			testutil.RespondJSON(w, http.StatusOK, `{
+				"id":10,"username":"alice","name":"Alice Liddell","email":"alice@acme.example",
+				"state":"active","web_url":"https://gitlab.example.com/alice",
+				"projects_limit":5,"can_create_group":false,"followers":3,
+				"created_at":"2026-01-01T00:00:00Z"
+			}`)
+			return
+		}
+		testutil.RespondJSON(w, http.StatusNotFound, `{"message":"404 Not Found"}`)
+	}))
+
+	out, err := Update(context.Background(), client, UpdateInput{
+		GroupID: toolutil.StringOrInt("acme/hq"),
+		UserID:  10,
+		Name:    new("Alice Liddell"),
+	})
+	if err != nil {
+		t.Fatalf("Update() error: %v", err)
+	}
+	if out.ID != 10 || out.Name != "Alice Liddell" || out.Email != "alice@acme.example" {
+		t.Errorf("Update() = %+v, want the saved user", out)
+	}
+	if out.ProjectsLimit != 5 || out.CanCreateGroup {
+		t.Errorf("projects_limit/can_create_group = %d/%v, want 5/false", out.ProjectsLimit, out.CanCreateGroup)
+	}
+	if out.Followers == nil || *out.Followers != 3 {
+		t.Errorf("Followers = %v, want 3 read from the captured response", out.Followers)
+	}
+	if out.CreatedAt != "2026-01-01T00:00:00Z" {
+		t.Errorf("CreatedAt = %q, want the RFC 3339 time", out.CreatedAt)
+	}
+}
+
+// TestUpdate_SendsOnlyTheFieldsGiven verifies that the body carries exactly
+// the attributes the caller named, a false flag and a zero limit included,
+// and none it left out, since GitLab's Users::UpdateService would otherwise
+// apply them.
+func TestUpdate_SendsOnlyTheFieldsGiven(t *testing.T) {
+	tests := []struct {
+		name   string
+		in     UpdateInput
+		want   map[string]string
+		absent []string
+	}{
+		{
+			name:   "name only",
+			in:     UpdateInput{Name: new("Alice")},
+			want:   map[string]string{"name": `"Alice"`},
+			absent: []string{"email", "projects_limit", "can_create_group", "user_id", "id"},
+		},
+		{
+			name:   "email only",
+			in:     UpdateInput{Email: new("alice@acme.example")},
+			want:   map[string]string{"email": `"alice@acme.example"`},
+			absent: []string{"name", "projects_limit", "can_create_group"},
+		},
+		{
+			name:   "a zero limit and a false flag",
+			in:     UpdateInput{ProjectsLimit: new(int64(0)), CanCreateGroup: new(false)},
+			want:   map[string]string{"projects_limit": "0", "can_create_group": "false"},
+			absent: []string{"name", "email"},
+		},
+		{
+			name: "every field",
+			in: UpdateInput{
+				Name: new("Alice"), Email: new("alice@acme.example"),
+				ProjectsLimit: new(int64(20)), CanCreateGroup: new(true),
+			},
+			want: map[string]string{
+				"name": `"Alice"`, "email": `"alice@acme.example"`,
+				"projects_limit": "20", "can_create_group": "true",
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client, recorder := testutil.RecordWrites(t, `{}`, `{"id":10,"username":"alice"}`)
+			tt.in.GroupID = toolutil.StringOrInt("42")
+			tt.in.UserID = 10
+			if _, err := Update(context.Background(), client, tt.in); err != nil {
+				t.Fatalf("Update() error: %v", err)
+			}
+			recorder.AssertMembers(t, tt.want)
+			for _, name := range tt.absent {
+				if got, ok := recorder.Member(name); ok {
+					t.Errorf("the body carried %s = %s, want it left out", name, got)
+				}
+			}
+		})
+	}
+}
+
+// TestUpdate_RefusesBeforeAnyRequest verifies that a call missing an
+// identifier, naming no attribute, or asking for a negative project limit is
+// refused with the parameter named and without a request reaching GitLab.
+func TestUpdate_RefusesBeforeAnyRequest(t *testing.T) {
+	tests := []struct {
+		name string
+		in   UpdateInput
+		want []string
+	}{
+		{"no group", UpdateInput{UserID: 10, Name: new("Alice")}, []string{"group_id"}},
+		{"no user", UpdateInput{GroupID: "42", Name: new("Alice")}, []string{"user_id"}},
+		{"no attribute", UpdateInput{GroupID: "42", UserID: 10}, []string{"name", "email", "projects_limit", "can_create_group"}},
+		{"negative limit", UpdateInput{GroupID: "42", UserID: 10, ProjectsLimit: new(int64(-1))}, []string{"projects_limit", "0 or more"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var requests atomic.Int64
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				requests.Add(1)
+				testutil.RespondJSON(w, http.StatusOK, `{"id":10}`)
+			}))
+			_, err := Update(context.Background(), client, tt.in)
+			if err == nil {
+				t.Fatal("Update() error = nil, want a refusal")
+			}
+			for _, want := range tt.want {
+				if !strings.Contains(err.Error(), want) {
+					t.Errorf("error = %q, want it to name %q", err, want)
+				}
+			}
+			if got := requests.Load(); got != 0 {
+				t.Errorf("sent %d request(s) before refusing, want none", got)
+			}
+		})
+	}
+}
+
+// TestUpdate_ErrorsCarryTheHintForTheirCause verifies that a refusal of the
+// caller's role names the Owner role, a 400 names the verified domains and
+// the project limit's floor, and a missing user names the listing.
+func TestUpdate_ErrorsCarryTheHintForTheirCause(t *testing.T) {
+	tests := []struct {
+		name   string
+		status int
+		body   string
+		want   []string
+	}{
+		{"forbidden", http.StatusForbidden, `{"message":"403 Forbidden"}`, []string{"Owner role", "top-level group"}},
+		{"bad request", http.StatusBadRequest, `{"message":{"email":["is not a verified domain"]}}`, []string{"verified domains", "projects_limit", "top-level group"}},
+		{"not found", http.StatusNotFound, `{"message":"404 User Not Found"}`, []string{"user_id", "enterprise_user.list", "enterprise namespace"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, tt.status, tt.body)
+			}))
+			_, err := Update(context.Background(), client, UpdateInput{GroupID: "42", UserID: 10, Email: new("alice@other.example")})
+			if err == nil {
+				t.Fatal("Update() error = nil, want the refusal")
+			}
+			for _, want := range tt.want {
+				if !strings.Contains(err.Error(), want) {
+					t.Errorf("error = %q, want it to name %q", err, want)
+				}
+			}
+		})
+	}
+}
+
+// TestUpdate_CancelledContext verifies that a context already cancelled ends
+// the call before anything is sent.
+func TestUpdate_CancelledContext(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, `{"id":10}`)
+	}))
+	_, err := Update(testutil.CancelledCtx(t), client, UpdateInput{GroupID: "42", UserID: 10, Name: new("Alice")})
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("Update() error = %v, want context.Canceled", err)
+	}
+}
+
+// TestUpdate_RequestCarriesTheHandlersContext verifies that the PATCH built
+// through NewRequest carries the caller's context: the mock cancels it on
+// arrival, so the call returns context.Canceled promptly only when the request
+// was sent with it.
+func TestUpdate_RequestCarriesTheHandlersContext(t *testing.T) {
+	ctx, client := testutil.CancelOnArrival(t, func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, `{"id":10}`)
+	})
+	_, err := Update(ctx, client, UpdateInput{GroupID: "42", UserID: 10, Name: new("Alice")})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("Update() error = %v after the context was cancelled mid-flight, want context.Canceled", err)
+	}
+}
+
+// TestUpdate_ACapturedFieldTheTypeCannotHold_IsReported verifies that a body
+// client-go's User decodes and the keys read beside it do not is the
+// operation's error, rather than a user published with those keys empty.
+func TestUpdate_ACapturedFieldTheTypeCannotHold_IsReported(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, `{"id":10,"username":"alice","followers":"not-a-number"}`)
+	}))
+
+	_, err := Update(context.Background(), client, UpdateInput{GroupID: "42", UserID: 10, Name: new("Alice")})
+	if err == nil || !strings.Contains(err.Error(), "decode the captured response") {
+		t.Errorf("Update() error = %v, want the capture's decode failure", err)
 	}
 }

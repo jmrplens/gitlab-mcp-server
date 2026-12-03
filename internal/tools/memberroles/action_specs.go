@@ -12,8 +12,8 @@ import (
 )
 
 // ActionSpecs returns canonical specs for custom member role actions
-// exposed as MCP tools. The instance and group list, create, and delete
-// routes are projected into the dynamic, meta, individual, and audit
+// exposed as MCP tools. The instance, group and admin role list, create, and
+// delete routes are projected into the dynamic, meta, individual, and audit
 // surfaces by the action catalog (ADR-0004).
 func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 	return []toolutil.ActionSpec{
@@ -29,7 +29,24 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		memberRoleCreateSpec("create_group", toolutil.RouteAction(client, CreateGroup), "gitlab_create_group_member_role"),
 		// gitlab_delete_group_member_role — remove a group-level custom role (destructive).
 		memberRoleDeleteSpec("delete_group", toolutil.DestructiveAction(client, deleteGroupOutput), "gitlab_delete_group_member_role"),
+		// gitlab_member_role_list_admin: list the instance's admin roles.
+		memberRoleReadSpec("list_admin", toolutil.RouteAction(client, ListAdmin), "gitlab_member_role_list_admin"),
+		// gitlab_member_role_create_admin: create an admin role.
+		memberRoleCreateSpec("create_admin", toolutil.RouteAction(client, CreateAdmin), "gitlab_member_role_create_admin"),
+		// gitlab_member_role_delete_admin: remove an admin role (destructive).
+		memberRoleDeleteSpec("delete_admin", toolutil.DestructiveAction(client, deleteAdminOutput), "gitlab_member_role_delete_admin"),
 	}
+}
+
+// deleteAdminOutput adapts the package's [DeleteAdmin] handler to the
+// [toolutil.DestructiveAction] contract, returning a structured success
+// result that names the deleted admin role in the message.
+func deleteAdminOutput(ctx context.Context, client *gitlabclient.Client, input DeleteAdminInput) (toolutil.DeleteOutput, error) {
+	if err := DeleteAdmin(ctx, client, input); err != nil {
+		return toolutil.DeleteOutput{}, err
+	}
+	_, out, _ := toolutil.DeleteResult(fmt.Sprintf("admin role %d", input.MemberRoleID))
+	return out, nil
 }
 
 // deleteInstanceOutput adapts the package's [DeleteInstance] handler
@@ -136,7 +153,14 @@ const (
 	actionMRCreateGroup    = "member_role.create_group"
 	actionMRDeleteInstance = "member_role.delete_instance"
 	actionMRDeleteGroup    = "member_role.delete_group"
+	actionMRListAdmin      = "member_role.list_admin"
+	actionMRCreateAdmin    = "member_role.create_admin"
+	actionMRDeleteAdmin    = "member_role.delete_admin"
 )
+
+// memberRoleIDBinding is the example binding of member_role_id, the parameter
+// each delete action names its role by.
+const memberRoleIDBinding = "params.member_role_id:42"
 
 // baseAccessLevelConfusion is the shared CommonConfusions note for the
 // base_access_level parameter on the create actions. The set is
@@ -226,7 +250,7 @@ var memberRoleActionMeta = map[string]memberRoleActionMetaEntry{
 			"member_role_id": {
 				SemanticRole:     "member_role_id",
 				ValueSource:      "Numeric ID of the instance member role to delete, usually from member_role.list_instance output.",
-				ExampleBinding:   "params.member_role_id:42",
+				ExampleBinding:   memberRoleIDBinding,
 				CommonConfusions: []string{"Use the role's member_role_id, not its name or a user/member ID. Verify it with member_role.list_instance first."},
 			},
 		},
@@ -246,10 +270,49 @@ var memberRoleActionMeta = map[string]memberRoleActionMetaEntry{
 			"member_role_id": {
 				SemanticRole:     "member_role_id",
 				ValueSource:      "Numeric ID of the group member role to delete, usually from member_role.list_group output.",
-				ExampleBinding:   "params.member_role_id:42",
+				ExampleBinding:   memberRoleIDBinding,
 				CommonConfusions: []string{"Use the role's member_role_id, not its name or a user/member ID. Verify it with member_role.list_group first."},
 			},
 		},
 		description: "Delete a group-level custom member role. Returns: a success confirmation naming the deleted role and group. See also: gitlab_list_group_member_roles, gitlab_create_group_member_role.",
+	},
+	"list_admin": {
+		usage:       "Lists the instance's admin roles, the custom roles that grant read access to parts of the Admin area (users, groups, projects, CI/CD, monitoring, subscription) without making the user an administrator. Requires an administrator token on a self-managed or Dedicated Ultimate instance. Use list_instance for the custom member roles that extend a base access level.",
+		aliases:     []string{"list admin roles", "show admin roles", "list custom admin roles", "list admin area roles"},
+		related:     []string{actionMRCreateAdmin, actionMRDeleteAdmin, actionMRListInstance},
+		description: "List the instance's admin roles. Returns: each role with id, name, description, and the Admin area permissions it grants. See also: gitlab_member_role_create_admin, gitlab_member_role_delete_admin, gitlab_list_instance_member_roles.",
+	},
+	"create_admin": {
+		usage:   "Create an admin role that grants read access to parts of the Admin area. Set at least one of read_admin_cicd, read_admin_groups, read_admin_monitoring, read_admin_projects, read_admin_subscription and read_admin_users to true, since GitLab refuses an admin role that grants none. name is optional (GitLab names a role created without one Admin role - custom). An admin role has no base_access_level. Requires an administrator token on a self-managed or Dedicated Ultimate instance.",
+		aliases: []string{"create admin role", "add admin role", "define custom admin role", "create admin area role"},
+		related: []string{actionMRListAdmin, actionMRDeleteAdmin, actionMRCreateInstance},
+		guidance: map[string]toolutil.ParameterGuidance{
+			"name": {
+				SemanticRole:   "member_role_name",
+				ValueSource:    "Short, unique name for the admin role from the user's request.",
+				ExampleBinding: `params.name:"Support Auditor"`,
+			},
+			"read_admin_users": {
+				SemanticRole:     "admin_permission",
+				ValueSource:      "true when the role should read the user list and user details in the Admin area.",
+				ExampleBinding:   "params.read_admin_users:true",
+				CommonConfusions: []string{"An admin role grants only the read_admin_* permissions. The member role permissions such as read_code belong to member_role.create_instance."},
+			},
+		},
+		description: "Create an admin role on the instance. Returns: the created role with id, name, description, and the Admin area permissions it grants. See also: gitlab_member_role_list_admin, gitlab_member_role_delete_admin, gitlab_create_instance_member_role.",
+	},
+	"delete_admin": {
+		usage:   "Permanently delete an admin role by member_role_id. Destructive and irreversible. GitLab keeps a role a security policy links to. Requires an administrator token on a self-managed or Dedicated Ultimate instance.",
+		aliases: []string{"delete admin role", "remove admin role", "remove custom admin role"},
+		related: []string{actionMRListAdmin, actionMRCreateAdmin, actionMRDeleteInstance},
+		guidance: map[string]toolutil.ParameterGuidance{
+			"member_role_id": {
+				SemanticRole:     "member_role_id",
+				ValueSource:      "Numeric ID of the admin role to delete, usually from member_role.list_admin output.",
+				ExampleBinding:   memberRoleIDBinding,
+				CommonConfusions: []string{"Use the admin role's ID, not its name or a user ID. Verify it with member_role.list_admin first."},
+			},
+		},
+		description: "Delete an admin role. Returns: a success confirmation naming the deleted role. See also: gitlab_member_role_list_admin, gitlab_member_role_create_admin.",
 	},
 }

@@ -1145,8 +1145,8 @@ func TestActionSpecs_Metadata(t *testing.T) {
 	specs := ActionSpecs(client)
 	byTool := releaseSpecsByTool(t, specs)
 
-	if len(specs) != 6 {
-		t.Fatalf("len(ActionSpecs) = %d, want 6", len(specs))
+	if len(specs) != 8 {
+		t.Fatalf("len(ActionSpecs) = %d, want 8", len(specs))
 	}
 	if len(byTool) != len(specs) {
 		t.Fatalf("unique individual tools = %d, want %d", len(byTool), len(specs))
@@ -1176,6 +1176,25 @@ func TestActionSpecs_Metadata(t *testing.T) {
 	}
 }
 
+// TestActionSpecs_AssetDownloadAndEvidence_Metadata asserts the asset
+// download is a read every tier serves, with guidance for its asset path,
+// and the evidence collection a write GitLab documents for Premium and
+// Ultimate, each with an individual tool description.
+func TestActionSpecs_AssetDownloadAndEvidence_Metadata(t *testing.T) {
+	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+	byTool := releaseSpecsByTool(t, ActionSpecs(client))
+
+	download := byTool["gitlab_release_asset_download"]
+	if download.Name != "asset_download" || !download.ReadOnly || download.Edition != "" ||
+		download.ParameterGuidance["direct_asset_path"].SemanticRole == "" || download.IndividualTool.Description == "" {
+		t.Errorf("gitlab_release_asset_download = %+v, want a Free read with direct_asset_path guidance and a description", download)
+	}
+	evidence := byTool["gitlab_release_evidence_create"]
+	if evidence.Name != "evidence_create" || evidence.ReadOnly || evidence.Edition != "premium" || evidence.IndividualTool.Description == "" {
+		t.Errorf("gitlab_release_evidence_create = %+v, want a Premium write with a description", evidence)
+	}
+}
+
 // ---------------------------------------------------------------------------
 // ActionSpecs route coverage for all 6 tools
 // ---------------------------------------------------------------------------.
@@ -1195,6 +1214,8 @@ func TestActionSpecs_CallAllRoutes(t *testing.T) {
 		{"get", "gitlab_release_get", map[string]any{"project_id": "42", "tag_name": "v1.0.0"}},
 		{"list", "gitlab_release_list", map[string]any{"project_id": "42"}},
 		{"latest", "gitlab_release_latest", map[string]any{"project_id": "42"}},
+		{"asset download", "gitlab_release_asset_download", map[string]any{"project_id": "42", "tag_name": "v1.0.0", "direct_asset_path": "/bin/app.zip"}},
+		{"evidence create", "gitlab_release_evidence_create", map[string]any{"project_id": "42", "tag_name": "v1.0.0"}},
 	}
 
 	for _, tt := range tools {
@@ -1424,6 +1445,17 @@ func newReleaseSpecsByTool(t *testing.T) map[string]toolutil.ActionSpec {
 	// Get latest release
 	handler.HandleFunc("GET /api/v4/projects/42/releases/permalink/latest", func(w http.ResponseWriter, _ *http.Request) {
 		testutil.RespondJSON(w, http.StatusOK, releaseJSON)
+	})
+
+	// Download a release asset
+	handler.HandleFunc("GET /api/v4/projects/42/releases/v1.0.0/downloads/bin/app.zip", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/zip")
+		_, _ = w.Write([]byte("archive"))
+	})
+
+	// Collect release evidence
+	handler.HandleFunc("POST /api/v4/projects/42/releases/v1.0.0/evidence", func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusAccepted, `202`)
 	})
 
 	client := testutil.NewTestClient(t, handler)

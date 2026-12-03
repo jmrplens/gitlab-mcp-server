@@ -1,6 +1,6 @@
 # gitlab-mcp-server. Medium Reference
 
-> Version 3.8.0 | up to 1122 tools | 34 base meta-tools; 51 self-managed enterprise meta-tools; 52 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
+> Version 3.8.0 | up to 1145 tools | 34 base meta-tools; 51 self-managed enterprise meta-tools; 52 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
 
 Every tool and action with its description, without the per-action JSON schemas.
 Fetch the exact schema for one action from `gitlab://tools/{id}`, or read llms-full.txt for the complete schemas.
@@ -79,7 +79,7 @@ Actions (11): create, delete, delete_merged, get, get_protected, list, list_prot
 
 Discover and inspect CI/CD Catalog resources (reusable pipeline components and templates published by groups for import into .gitlab-ci.yml).
 
-Actions (2): get, list
+Actions (3): get, list, publish
 
 ### gitlab_ci_variable
 
@@ -109,7 +109,7 @@ Resolve a full git remote URL to a GitLab project and return its project_id and 
 
 Manage GitLab deployment environments, protected environments, freeze (deploy block) periods, and the deployment record audit trail.
 
-Actions (24): create, delete, deployment_approve_or_reject, deployment_create, deployment_delete, deployment_get, deployment_list, deployment_merge_requests, deployment_update, freeze_create, freeze_delete, freeze_get, freeze_list, freeze_update, get, list, protected_get, protected_list, protected_protect, protected_unprotect, protected_update, stop, stop_stale, update
+Actions (25): create, delete, delete_review_apps, deployment_approve_or_reject, deployment_create, deployment_delete, deployment_get, deployment_list, deployment_merge_requests, deployment_update, freeze_create, freeze_delete, freeze_get, freeze_list, freeze_update, get, list, protected_get, protected_list, protected_protect, protected_unprotect, protected_update, stop, stop_stale, update
 
 ### gitlab_feature_flags
 
@@ -181,7 +181,7 @@ Actions (58): approval_config, approval_reset, approval_rule_create, approval_ru
 
 Download ML model package files from the GitLab Model Registry.
 
-Actions (1): download
+Actions (2): download, mlflow_artifact_download
 
 ### gitlab_mr_review
 
@@ -221,7 +221,7 @@ Actions (146): approval_config_change, approval_config_get, approval_rule_create
 
 Manage GitLab releases and their asset links (binaries, packages, runbooks).
 
-Actions (12): create, delete, get, get_latest, link_create, link_create_batch, link_delete, link_get, link_list, link_update, list, update
+Actions (14): asset_download, create, delete, evidence_create, get, get_latest, link_create, link_create_batch, link_delete, link_get, link_list, link_update, list, update
 
 ### gitlab_repository
 
@@ -245,7 +245,7 @@ Actions (36): controller_create, controller_delete, controller_get, controller_l
 
 Search GitLab by scope (instance / group / project) for code, MRs, issues, commits, milestones, notes, projects, snippets, users, or wiki pages.
 
-Actions (10): code, commits, issues, merge_requests, milestones, notes, projects, snippets, users, wiki
+Actions (13): code, commits, glql, glql_schema, issues, merge_requests, milestones, notes, projects, semantic_code, snippets, users, wiki
 
 ### gitlab_server
 
@@ -259,7 +259,7 @@ MCP server self-diagnostics: GitLab connectivity probe, server/GitLab version, a
 
 Manage GitLab snippets (personal, project-scoped, and explore feed): CRUD snippet metadata and content, threaded discussions, notes (project snippets only), and award emoji on snippets and snippet notes.
 
-Actions (34): content, create, delete, discussion_add_note, discussion_create, discussion_delete_note, discussion_get, discussion_list, discussion_update_note, emoji_snippet_create, emoji_snippet_delete, emoji_snippet_get, emoji_snippet_list, emoji_snippet_note_create, emoji_snippet_note_delete, emoji_snippet_note_get, emoji_snippet_note_list, explore, file_content, get, list, list_all, note_create, note_delete, note_get, note_list, note_update, project_content, project_create, project_delete, project_get, project_list, project_update, update
+Actions (39): content, create, delete, discussion_add_note, discussion_create, discussion_delete_note, discussion_get, discussion_list, discussion_note_get, discussion_note_list, discussion_update_note, emoji_snippet_create, emoji_snippet_delete, emoji_snippet_get, emoji_snippet_list, emoji_snippet_note_create, emoji_snippet_note_delete, emoji_snippet_note_get, emoji_snippet_note_list, explore, file_content, get, list, list_all, note_create, note_delete, note_get, note_list, note_update, project_content, project_create, project_delete, project_file_content, project_get, project_list, project_update, project_user_agent_detail, update, user_agent_detail
 
 ### gitlab_storage_move
 
@@ -299,7 +299,7 @@ Actions (76): activate, activities, add_email, add_email_for_user, add_gpg_key, 
 
 CRUD project wiki pages and upload attachments to wikis.
 
-Actions (6): create, delete, get, list, update, upload_attachment
+Actions (11): create, delete, get, list, note_create, note_delete, note_get, note_list, note_update, update, upload_attachment
 
 ### gitlab_attestation
 
@@ -347,7 +347,7 @@ Actions (3): deployment_frequency, group, project
 
 Manage enterprise users for a GitLab group: list, get, disable 2FA, delete.
 
-Actions (4): delete, disable_2fa, get, list
+Actions (5): delete, disable_2fa, get, list, update
 
 ### gitlab_external_status_check
 
@@ -363,7 +363,7 @@ Actions (8): create_project, delete_project, list_project, list_project_checks, 
 
 Manage Geo replication sites: CRUD, repair OAuth, and check replication status (admin, Premium/Ultimate).
 
-Actions (8): create, delete, edit, get, get_status, list, list_status, repair
+Actions (9): create, delete, edit, get, get_status, list, list_status, proxy_graphql, repair
 
 ### gitlab_group_scim
 
@@ -379,7 +379,7 @@ Actions (4): delete, get, list, update
 
 Manage custom member roles at instance or group level.
 
-Actions (6): create_group, create_instance, delete_group, delete_instance, list_group, list_instance
+Actions (9): create_admin, create_group, create_instance, delete_admin, delete_group, delete_instance, list_admin, list_group, list_instance
 
 ### gitlab_merge_train
 
@@ -447,7 +447,7 @@ Actions (8): confirm, dismiss, get, list, pipeline_security_summary, resolve, re
 
 ## Individual Tools
 
-Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1122 tools, one per operation.
+Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1145 tools, one per operation.
 
 - gitlab_access_request_approve_group: Approve a pending group access request, granting the user membership at access_level, or Developer when it is left out.
 - gitlab_access_request_approve_project: Approve a pending project access request, granting the user membership at access_level, or Developer when it is left out.
@@ -513,6 +513,7 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1122 tools, one per operation
 - gitlab_cancel_bulk_import: Cancel a bulk import.
 - gitlab_cancel_github_import: Cancel a GitHub import.
 - gitlab_change_plan_limits: Change plan limits.
+- gitlab_ci_catalog_publish: Publish an existing release of a component project as a version of the CI/CD Catalog.
 - gitlab_ci_lint: Validate inline .gitlab-ci.yml content within a project namespace.
 - gitlab_ci_lint_project: Validate a project's committed .gitlab-ci.yml at a branch or tag.
 - gitlab_ci_variable_create: Create a CI/CD variable in a project with type, environment scope, and protected/masked/raw/masked_and_hidden flags.
@@ -659,8 +660,10 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1122 tools, one per operation
 - gitlab_edit_resource_group: Update the process mode of one CI resource group by key.
 - gitlab_edit_system_hook: Edit an instance system hook, including event triggers, SSL verification, and URL settings.
 - gitlab_enable_disable_error_tracking: Enable or disable error tracking.
+- gitlab_enterprise_user_update: Update an enterprise user's name, email, project limit or group creation permission.
 - gitlab_environment_create: Create a new environment in a GitLab project.
 - gitlab_environment_delete: Delete a stopped environment from a project.
+- gitlab_environment_delete_review_apps: Schedule a project's stopped review apps for deletion a week later, or with dry_run unset or true only report the ones it would schedule.
 - gitlab_environment_get: Get details of a specific environment in a GitLab project by its ID.
 - gitlab_environment_list: List environments for a GitLab project.
 - gitlab_environment_stop: Stop a running environment in a GitLab project.
@@ -702,6 +705,7 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1122 tools, one per operation
 - gitlab_file_raw_metadata: Get raw file metadata without content (HEAD request to the raw endpoint).
 - gitlab_file_update: Update an existing file in a repository in a single commit.
 - gitlab_force_push_mirror_update: Trigger an immediate update of a push mirror.
+- gitlab_geo_proxy_graphql: Query the GraphQL endpoint of a Geo site through this site.
 - gitlab_get_appearance: Get the current GitLab application appearance and branding settings.
 - gitlab_get_application_statistics: Get GitLab application statistics for the current instance.
 - gitlab_get_avatar: Get the avatar URL for an email address.
@@ -1088,6 +1092,9 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1122 tools, one per operation
 - gitlab_list_work_items: List work items in a project or group namespace with filtering and cursor pagination.
 - gitlab_lock_terraform_state: Lock a Terraform state under a lock ID.
 - gitlab_mark_migration: Mark a database migration as complete.
+- gitlab_member_role_create_admin: Create an admin role on the instance.
+- gitlab_member_role_delete_admin: Delete an admin role.
+- gitlab_member_role_list_admin: List the instance's admin roles.
 - gitlab_milestone_burndown_events: List the burndown chart events of a project milestone (Premium or higher).
 - gitlab_milestone_create: Create a new milestone in a project with title and optional description, start date, and due date.
 - gitlab_milestone_delete: Delete a milestone permanently from a project by milestone IID.
@@ -1097,6 +1104,7 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1122 tools, one per operation
 - gitlab_milestone_merge_requests: List merge requests assigned to a single milestone with ordering and pagination.
 - gitlab_milestone_promote: Promote a project milestone to a group milestone by milestone IID.
 - gitlab_milestone_update: Update an existing milestone's title, description, start/due dates, or state (state_event close/activate) by milestone IID.
+- gitlab_model_registry_mlflow_artifact_download: Download one artifact file of a model version, or of an experiment run named candidate:<iid>, through the project MLflow artifacts API, by project, model versio...
 - gitlab_modify_user: Modify an existing user.
 - gitlab_mr_add_spent_time: Add spent time to a merge request. Returns: the updated time tracking stats (estimate and spent time, seconds and human-readable).
 - gitlab_mr_approval_config: Get the approvals of a merge request. Returns: whether it is approved, the approved-by users with timestamps, and whether the calling user has approved and may ...
@@ -1337,9 +1345,11 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1122 tools, one per operation
 - gitlab_project_snippet_content: Read a project snippet's raw content.
 - gitlab_project_snippet_create: Create a project snippet.
 - gitlab_project_snippet_delete: Delete a project snippet permanently.
+- gitlab_project_snippet_file_content: Read one file of a project snippet at a ref.
 - gitlab_project_snippet_get: Get a single project snippet.
 - gitlab_project_snippet_list: List a project's snippets.
 - gitlab_project_snippet_update: Update a project snippet.
+- gitlab_project_snippet_user_agent_detail: Read the user agent detail of a project snippet (administrator).
 - gitlab_project_star: Star a project.
 - gitlab_project_start_housekeeping: Start housekeeping for a project.
 - gitlab_project_start_mirroring: Trigger a pull-mirror sync.
@@ -1380,8 +1390,10 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1122 tools, one per operation
 - gitlab_registry_tag_protection_list: List container registry tag protection rules for a project.
 - gitlab_registry_tag_protection_update: Update a container registry tag protection rule.
 - gitlab_reject_user: Reject a pending user sign-up.
+- gitlab_release_asset_download: Download a release asset by its direct asset path, following GitLab's redirect to the link's URL.
 - gitlab_release_create: Create a release for a tag, optionally creating the tag from a ref and attaching asset links.
 - gitlab_release_delete: Delete a release by tag_name (the Git tag itself is preserved).
+- gitlab_release_evidence_create: Collect a new evidence for an existing release, a snapshot of its data GitLab stores for audits.
 - gitlab_release_get: Get a single release by project_id and tag_name.
 - gitlab_release_latest: Get the most recent release for a project.
 - gitlab_release_link_create: Create a single release asset link.
@@ -1468,11 +1480,14 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1122 tools, one per operation
 - gitlab_schedule_snippet_storage_move: Schedule a repository storage move for one snippet to a destination Gitaly storage shard.
 - gitlab_search_code: Search code blobs across global, group, or project scope.
 - gitlab_search_commits: Search commit messages across global, group, or project scope.
+- gitlab_search_glql: Run a GLQL (GitLab Query Language) query across a project or group.
+- gitlab_search_glql_schema: Read the GLQL (GitLab Query Language) schema.
 - gitlab_search_issues: Search issues across global, group, or project scope.
 - gitlab_search_merge_requests: Search merge requests across global, group, or project scope.
 - gitlab_search_milestones: Search milestones across global, group, or project scope.
 - gitlab_search_notes: Search note bodies within one project.
 - gitlab_search_projects: Search projects globally or within a group by name, path, or description.
+- gitlab_search_semantic_code: Search a project's code by meaning, in natural language.
 - gitlab_search_snippets: Search snippet titles globally.
 - gitlab_search_users: Search users across global, group, or project scope.
 - gitlab_search_wiki: Search wiki blobs across global, group, or project scope.
@@ -1490,6 +1505,8 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1122 tools, one per operation
 - gitlab_snippet_content: Read a personal snippet's raw content.
 - gitlab_snippet_create: Create a personal snippet.
 - gitlab_snippet_delete: Delete a personal snippet permanently.
+- gitlab_snippet_discussion_note_get: Get one note of a project snippet discussion thread.
+- gitlab_snippet_discussion_note_list: List the notes of a project snippet discussion thread.
 - gitlab_snippet_emoji_create: Add an emoji reaction to a project snippet.
 - gitlab_snippet_emoji_delete: Remove an emoji reaction from a project snippet by award id.
 - gitlab_snippet_emoji_get: Get a single emoji reaction on a project snippet by award id.
@@ -1509,6 +1526,7 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1122 tools, one per operation
 - gitlab_snippet_note_list: List all notes (comments) on a project snippet.
 - gitlab_snippet_note_update: Update a snippet note's body.
 - gitlab_snippet_update: Update a personal snippet.
+- gitlab_snippet_user_agent_detail: Read the user agent detail of a personal snippet (administrator).
 - gitlab_start_bulk_import: Start a bulk import (direct transfer).
 - gitlab_subgroups_list: List the subgroups (descendant groups) of a GitLab group.
 - gitlab_tag_create: Create a new tag in a project pointing at a ref.
@@ -1562,6 +1580,11 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1122 tools, one per operation
 - gitlab_wiki_delete: Delete a wiki page permanently.
 - gitlab_wiki_get: Get a single wiki page by slug.
 - gitlab_wiki_list: List a project's wiki pages.
+- gitlab_wiki_note_create: Add a comment (note) to a project wiki page.
+- gitlab_wiki_note_delete: Delete a wiki page note permanently.
+- gitlab_wiki_note_get: Get a single note on a project wiki page by its ID.
+- gitlab_wiki_note_list: List the notes (comments) on a project wiki page.
+- gitlab_wiki_note_update: Update a wiki page note's body.
 - gitlab_wiki_update: Update an existing wiki page by slug.
 - gitlab_wiki_upload_attachment: Upload an attachment to the project wiki repository.
 - gitlab_work_item_saved_view_create: Create a work item saved view under a namespace.

@@ -1,10 +1,10 @@
 # gitlab-mcp-server. Individual Tools Reference
 
-> Version 3.8.0 | up to 1122 tools | 34 base meta-tools; 51 self-managed enterprise meta-tools; 52 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
+> Version 3.8.0 | up to 1145 tools | 34 base meta-tools; 51 self-managed enterprise meta-tools; 52 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
 
 ## Individual Tools
 
-When `GITLAB_MCP_TOOL_SURFACE=individual`, up to 1122 individual tools are registered on GitLab.com Enterprise/Premium; self-managed Enterprise/Premium registers 1101.
+When `GITLAB_MCP_TOOL_SURFACE=individual`, up to 1145 individual tools are registered on GitLab.com Enterprise/Premium; self-managed Enterprise/Premium registers 1124.
 Grouped by domain:
 
 ### access (8 tools)
@@ -892,7 +892,19 @@ Change plan limits. Returns: every limit of the plan after the change, as the re
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
-### ci (7 tools)
+### ci (8 tools)
+
+#### gitlab_ci_catalog_publish
+
+Publish an existing release of a component project as a version of the CI/CD Catalog. Returns: the catalog page URL of the published resource. See also: gitlab_get_catalog_resource, gitlab_release_create, gitlab_release_get.
+
+**Parameters:**
+
+- `metadata` (object): Metadata for the release. Omit it, or leave out its components, to have GitLab read the components from the repository
+- `project_id` (string or integer) (required): Project ID or path of the component project, which must already be a CI/CD Catalog resource
+- `version` (string) (required): Tag of the existing release to publish, which becomes the catalog version and must be a semantic version such as 1.0.0
+
+Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
 
 #### gitlab_ci_lint
 
@@ -2931,7 +2943,24 @@ Enable or disable error tracking. Returns: the updated error-tracking settings. 
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
-### environment (7 tools)
+### enterprise (1 tool)
+
+#### gitlab_enterprise_user_update
+
+Update an enterprise user's name, email, project limit or group creation permission. Returns: the updated user profile. See also: gitlab_get_enterprise_user, gitlab_list_enterprise_users.
+
+**Parameters:**
+
+- `can_create_group` (boolean): Whether the user can create groups
+- `email` (string): New email address of the user account. Must belong to one of the group's verified domains
+- `group_id` (string or integer) (required): Top-level group ID or URL-encoded path
+- `name` (string): New name of the user account
+- `projects_limit` (integer): Maximum number of projects the user can create (0 or more)
+- `user_id` (integer) (required): User ID
+
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
+
+### environment (8 tools)
 
 #### gitlab_environment_create
 
@@ -2962,6 +2991,20 @@ Delete a stopped environment from a project. Returns: a success confirmation nam
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 
 Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
+#### gitlab_environment_delete_review_apps
+
+Schedule a project's stopped review apps for deletion a week later, or with dry_run unset or true only report the ones it would schedule. Returns: the review apps scheduled and the ones the token may not delete. See also: gitlab_environment_list, gitlab_environment_stop, gitlab_environment_delete.
+
+**Parameters:**
+
+- `before` (string): Only review apps created before this time are scheduled (ISO 8601 format). GitLab takes 30 days ago when omitted
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `dry_run` (boolean): When true or omitted, GitLab only reports the review apps it would schedule and schedules none. Pass false to schedule them for deletion
+- `limit` (integer): Maximum number of review apps to schedule, between 1 and 1000. GitLab takes 100 when omitted
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+
+Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
 
 #### gitlab_environment_get
 
@@ -3583,6 +3626,21 @@ Trigger an immediate update of a push mirror. Returns: a confirmation that the u
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 
 Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
+### geo (1 tool)
+
+#### gitlab_geo_proxy_graphql
+
+Query the GraphQL endpoint of a Geo site through this site. Returns: the data the query selected and any GraphQL errors the site reported. See also: gitlab_list_geo_sites, gitlab_get_status_geo_site.
+
+**Parameters:**
+
+- `id` (integer) (required): Numeric ID of the Geo site whose GraphQL endpoint answers the query
+- `operation_name` (string): Name of the operation to run when the document defines more than one
+- `query` (string) (required): GraphQL document the site runs, read-only: a document that defines a mutation or a subscription is refused before anything is sent
+- `variables` (object): Values of the variables the document declares, keyed by name without the dollar sign
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 ### get (92 tools)
 
@@ -8984,6 +9042,42 @@ Mark a database migration as complete. Returns: a success status. See also: gitl
 
 Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
 
+### member (3 tools)
+
+#### gitlab_member_role_create_admin
+
+Create an admin role on the instance. Returns: the created role with id, name, description, and the Admin area permissions it grants. See also: gitlab_member_role_list_admin, gitlab_member_role_delete_admin, gitlab_create_instance_member_role.
+
+**Parameters:**
+
+- `description` (string): Description of the admin role
+- `name` (string): Name of the admin role. GitLab names a role created without one Admin role - custom
+- `read_admin_cicd` (boolean): Read CI/CD details for runners and jobs in the Admin area
+- `read_admin_groups` (boolean): Read group details in the Admin area
+- `read_admin_monitoring` (boolean): Read system information such as background migrations, health checks and Gitaly in the Admin area
+- `read_admin_projects` (boolean): Read project details in the Admin area
+- `read_admin_subscription` (boolean): Read subscription details in the Admin area
+- `read_admin_users` (boolean): Read the user list and user details in the Admin area
+
+Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
+
+#### gitlab_member_role_delete_admin
+
+Delete an admin role. Returns: a success confirmation naming the deleted role. See also: gitlab_member_role_list_admin, gitlab_member_role_create_admin.
+
+**Parameters:**
+
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `member_role_id` (integer) (required): ID of the admin role to delete
+
+Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
+#### gitlab_member_role_list_admin
+
+List the instance's admin roles. Returns: each role with id, name, description, and the Admin area permissions it grants. See also: gitlab_member_role_create_admin, gitlab_member_role_delete_admin, gitlab_list_instance_member_roles.
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
 ### milestone (9 tools)
 
 #### gitlab_milestone_burndown_events
@@ -9111,6 +9205,20 @@ Update an existing milestone's title, description, start/due dates, or state (st
 - `title` (string): Milestone title
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
+
+### model (1 tool)
+
+#### gitlab_model_registry_mlflow_artifact_download
+
+Download one artifact file of a model version, or of an experiment run named candidate:<iid>, through the project MLflow artifacts API, by project, model version and file path. Returns: the file bytes base64-encoded in content_base64, plus project, model version, file path, and decoded size_bytes. See also: gitlab_download_ml_model_package, gitlab_package_list, gitlab_package_file_list.
+
+**Parameters:**
+
+- `file_path` (string) (required): Path of the artifact file inside the version's package, such as MLmodel or model/model.pkl
+- `model_version` (string) (required): Model version ID (the numeric ID from the model version URL), or candidate: followed by an experiment run's IID such as candidate:5
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 ### modify (1 tool)
 
@@ -11490,7 +11598,7 @@ Preview how a project badge's link_url and image_url resolve after placeholder i
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
-### project (92 tools)
+### project (94 tools)
 
 #### gitlab_project_access_token_create
 
@@ -12892,6 +13000,19 @@ Delete a project snippet permanently. Returns: a success confirmation. See also:
 
 Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
 
+#### gitlab_project_snippet_file_content
+
+Read one file of a project snippet at a ref. Returns: the snippet ID, ref, file path, and raw content. See also: gitlab_project_snippet_content, gitlab_project_snippet_get, gitlab_snippet_file_content.
+
+**Parameters:**
+
+- `file_path` (string) (required): Path of the file inside the snippet, as snippet.project_get lists it under files
+- `project_id` (string or integer) (required): Project ID or path
+- `ref` (string) (required): Git ref of the snippet's repository (branch, tag, or commit SHA), such as main
+- `snippet_id` (integer) (required): Snippet ID
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
 #### gitlab_project_snippet_get
 
 Get a single project snippet. Returns: snippet metadata, visibility, author, files, and web URL. See also: gitlab_project_snippet_list, gitlab_project_snippet_content, gitlab_project_snippet_update, gitlab_project_snippet_delete.
@@ -12933,6 +13054,17 @@ Update a project snippet. Returns: the updated snippet with metadata, files, and
 - `visibility` (string): New visibility: private, internal, or public
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_project_snippet_user_agent_detail
+
+Read the user agent detail of a project snippet (administrator). Returns: the snippet ID, user agent, IP address, and whether it was submitted to Akismet. See also: gitlab_project_snippet_get, gitlab_project_snippet_list, gitlab_snippet_user_agent_detail.
+
+**Parameters:**
+
+- `project_id` (string or integer) (required): Project ID or path
+- `snippet_id` (integer) (required): Snippet ID
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_project_star
 
@@ -13562,7 +13694,19 @@ Reject a pending user sign-up. Returns: confirmation with the user ID and action
 
 Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
 
-### release (12 tools)
+### release (14 tools)
+
+#### gitlab_release_asset_download
+
+Download a release asset by its direct asset path, following GitLab's redirect to the link's URL. Returns: the file base64-encoded with its media type and size, up to 32 MiB. See also: gitlab_release_link_list, gitlab_release_get.
+
+**Parameters:**
+
+- `direct_asset_path` (string) (required): Direct asset path of the release link, the part of its direct_asset_url after /downloads (e.g. /binaries/app.zip). The leading slash is optional
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+- `tag_name` (string) (required): Tag name of the release the asset belongs to
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_release_create
 
@@ -13593,6 +13737,17 @@ Delete a release by tag_name (the Git tag itself is preserved). Returns: the del
 - `tag_name` (string) (required): Tag name of the release to delete
 
 Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
+#### gitlab_release_evidence_create
+
+Collect a new evidence for an existing release, a snapshot of its data GitLab stores for audits. Returns: a confirmation that the collection was queued. See also: gitlab_release_get.
+
+**Parameters:**
+
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+- `tag_name` (string) (required): Tag name of the release to collect evidence for
+
+Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
 
 #### gitlab_release_get
 
@@ -14680,7 +14835,7 @@ Schedule a repository storage move for one snippet to a destination Gitaly stora
 
 Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
 
-### search (10 tools)
+### search (13 tools)
 
 #### gitlab_search_code
 
@@ -14713,6 +14868,23 @@ Search commit messages across global, group, or project scope. Returns: matching
 - `query` (string) (required): Search query string
 - `ref` (string): Branch or tag whose commits a project search reads (default: the default branch). Group and instance searches do not take it
 - `search_type` (string): Search backend to request. Use 'basic' for GitLab's default search, 'advanced' for Elasticsearch/OpenSearch-backed search, or 'zoekt' for Zoekt-based search. The requested backend must be enabled on the GitLab instance.
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_search_glql
+
+Run a GLQL (GitLab Query Language) query across a project or group. Returns: the matching nodes with the fields the query asks for, the field definitions, the total count and the cursor of the next page. See also: gitlab_search_glql_schema, gitlab_search_issues, gitlab_search_merge_requests.
+
+**Parameters:**
+
+- `after` (string): Cursor of the next page: the data.pageInfo.endCursor of the previous answer to the same glql_yaml. Only forward pagination exists
+- `glql_yaml` (string) (required): The GLQL query, either the bare query (for example: project = "group/project" AND type = Issue AND state = opened) or YAML with a query key and optional fields, group, project, limit (1 to 100, default 100), sort and mode keys. At most 10000 bytes
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_search_glql_schema
+
+Read the GLQL (GitLab Query Language) schema. Returns: the data sources with the filter, display and sort fields of each query mode, and the operators, value kinds, reference types, functions and display types a query can use. See also: gitlab_search_glql.
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -14786,6 +14958,20 @@ Search projects globally or within a group by name, path, or description. Return
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `query` (string) (required): Search query string
 - `search_type` (string): Search backend to request. Use 'basic' for GitLab's default search, 'advanced' for Elasticsearch/OpenSearch-backed search, or 'zoekt' for Zoekt-based search. The requested backend must be enabled on the GitLab instance.
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_search_semantic_code
+
+Search a project's code by meaning, in natural language. Returns: the matching files with their path, blob ID, URL, relevance score and merged line ranges with content, and the overall confidence. See also: gitlab_search_code, gitlab_file_get.
+
+**Parameters:**
+
+- `directory_path` (string): Search only files under this directory, a relative path with no leading slash and no .. segment (for example: app/services/), at most 100 characters
+- `knn` (integer): Nearest neighbors GitLab retrieves before grouping, 1 to 100 (GitLab defaults to 64). More improves recall and costs latency
+- `limit` (integer): Most results to answer, 1 to 100 (GitLab defaults to 20)
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+- `query` (string) (required): What to look for, in natural language (for example: authentication middleware or rate limiting logic), at most 1000 characters. Sent as q
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -15010,7 +15196,7 @@ Show a secure file. Returns: the secure file with id, name, checksum, and metada
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
-### snippet (22 tools)
+### snippet (25 tools)
 
 #### gitlab_snippet_content
 
@@ -15047,6 +15233,31 @@ Delete a personal snippet permanently. Returns: a success confirmation. See also
 - `snippet_id` (integer) (required): Snippet ID
 
 Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
+#### gitlab_snippet_discussion_note_get
+
+Get one note of a project snippet discussion thread. Returns: the note (author, body, timestamps, system flag, resolvable and resolved state). See also: gitlab_snippet_discussion_note_list, gitlab_update_snippet_discussion_note, gitlab_delete_snippet_discussion_note.
+
+**Parameters:**
+
+- `discussion_id` (string) (required): Discussion ID
+- `note_id` (integer) (required): Note ID to read
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+- `snippet_id` (integer) (required): Snippet ID
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_snippet_discussion_note_list
+
+List the notes of a project snippet discussion thread. Returns: every note of the thread (author, body, system flag, resolvable and resolved state). See also: gitlab_snippet_discussion_note_get, gitlab_get_snippet_discussion, gitlab_add_snippet_discussion_note.
+
+**Parameters:**
+
+- `discussion_id` (string) (required): Discussion ID
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+- `snippet_id` (integer) (required): Snippet ID
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_snippet_emoji_create
 
@@ -15301,6 +15512,16 @@ Update a personal snippet. Returns: the updated snippet with metadata, files, an
 - `visibility` (string): New visibility: private, internal, or public
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_snippet_user_agent_detail
+
+Read the user agent detail of a personal snippet (administrator). Returns: the snippet ID, user agent, IP address, and whether it was submitted to Akismet. See also: gitlab_snippet_get, gitlab_snippet_list_all, gitlab_project_snippet_user_agent_detail.
+
+**Parameters:**
+
+- `snippet_id` (integer) (required): Snippet ID
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 ### start (1 tool)
 
@@ -16011,7 +16232,7 @@ Count a project's vulnerabilities grouped by severity. Returns: critical, high, 
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
-### wiki (6 tools)
+### wiki (11 tools)
 
 #### gitlab_wiki_create
 
@@ -16061,6 +16282,74 @@ List a project's wiki pages. Returns: each page's title, slug, and format (plus 
 - `with_content` (boolean): Include page content in the response
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_wiki_note_create
+
+Add a comment (note) to a project wiki page. Returns: the created note with id, author, body, and timestamps. See also: gitlab_wiki_note_list, gitlab_wiki_note_get, gitlab_wiki_get.
+
+**Parameters:**
+
+- `body` (string) (required): Note body (Markdown supported)
+- `created_at` (string): Backdate the note to this RFC 3339 timestamp (e.g. 2026-01-15T10:00:00Z). Requires administrator or project/group owner permissions. Ignored otherwise.
+- `internal` (boolean): Mark the note as internal, visible only to project members with at least the Reporter role
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+- `wiki_page_meta_id` (integer) (required): ID of the wiki page's metadata record, the wiki_page_meta_id wiki.get answers. Not the page slug
+
+Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
+
+#### gitlab_wiki_note_delete
+
+Delete a wiki page note permanently. Returns: a success confirmation. See also: gitlab_wiki_note_get, gitlab_wiki_note_list.
+
+**Parameters:**
+
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `note_id` (integer) (required): ID of the note to delete
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+- `wiki_page_meta_id` (integer) (required): ID of the wiki page's metadata record, the wiki_page_meta_id wiki.get answers. Not the page slug
+
+Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
+#### gitlab_wiki_note_get
+
+Get a single note on a project wiki page by its ID. Returns: the note with author, body, and timestamps. See also: gitlab_wiki_note_list, gitlab_wiki_note_update, gitlab_wiki_note_delete.
+
+**Parameters:**
+
+- `note_id` (integer) (required): ID of the note to retrieve
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+- `wiki_page_meta_id` (integer) (required): ID of the wiki page's metadata record, the wiki_page_meta_id wiki.get answers. Not the page slug
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_wiki_note_list
+
+List the notes (comments) on a project wiki page. Returns: notes with author, body, system flag, and pagination metadata. See also: gitlab_wiki_note_get, gitlab_wiki_note_create, gitlab_wiki_get.
+
+**Parameters:**
+
+- `activity_filter` (string): Which notes to list: all_notes (default), only_comments or only_activity
+- `order_by` (string): Order by field (created_at, updated_at)
+- `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
+- `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+- `sort` (string): Sort direction (asc, desc)
+- `wiki_page_meta_id` (integer) (required): ID of the wiki page's metadata record, the wiki_page_meta_id wiki.get answers. Not the page slug
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_wiki_note_update
+
+Update a wiki page note's body. Returns: the updated note with its new body and updated_at timestamp. See also: gitlab_wiki_note_get, gitlab_wiki_note_list, gitlab_wiki_note_delete.
+
+**Parameters:**
+
+- `body` (string) (required): Updated note body (Markdown supported)
+- `note_id` (integer) (required): ID of the note to update
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+- `wiki_page_meta_id` (integer) (required): ID of the wiki page's metadata record, the wiki_page_meta_id wiki.get answers. Not the page slug
+
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_wiki_update
 

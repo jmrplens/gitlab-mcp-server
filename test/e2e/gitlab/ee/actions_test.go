@@ -58,6 +58,12 @@ const (
 	actionDORADeploymentFrequency harness.ActionID = "dora_metrics.deployment_frequency"
 )
 
+// A release's evidence, which GitLab collects on request for Premium and
+// Ultimate.
+const (
+	actionReleaseEvidenceCreate harness.ActionID = "release.evidence_create"
+)
+
 // Dependencies and their exports.
 const (
 	actionDependencyList           harness.ActionID = "dependency.list"
@@ -80,7 +86,7 @@ const (
 	actionStatusCheckRetryProject        harness.ActionID = "external_status_check.retry_project"
 )
 
-// Custom member roles at both levels.
+// Custom member roles at both levels, and the instance's admin roles.
 const (
 	actionMemberRoleListInstance   harness.ActionID = "member_role.list_instance"
 	actionMemberRoleCreateInstance harness.ActionID = "member_role.create_instance"
@@ -88,6 +94,9 @@ const (
 	actionMemberRoleListGroup      harness.ActionID = "member_role.list_group"
 	actionMemberRoleCreateGroup    harness.ActionID = "member_role.create_group"
 	actionMemberRoleDeleteGroup    harness.ActionID = "member_role.delete_group"
+	actionMemberRoleListAdmin      harness.ActionID = "member_role.list_admin"
+	actionMemberRoleCreateAdmin    harness.ActionID = "member_role.create_admin"
+	actionMemberRoleDeleteAdmin    harness.ActionID = "member_role.delete_admin"
 )
 
 // Attestations.
@@ -120,6 +129,9 @@ const (
 	actionGeoGetStatus  harness.ActionID = "geo.get_status"
 	actionGeoRepair     harness.ActionID = "geo.repair"
 	actionGeoDelete     harness.ActionID = "geo.delete"
+	// actionGeoProxyGraphQL queries a site's GraphQL endpoint through this
+	// one, which an instance with no Geo deployment refuses for any site.
+	actionGeoProxyGraphQL harness.ActionID = "geo.proxy_graphql"
 )
 
 // Group storage moves, the licensed half of the storage move family.
@@ -162,6 +174,7 @@ const (
 	actionEnterpriseUserGet        harness.ActionID = "enterprise_user.get"
 	actionEnterpriseUserDisable2FA harness.ActionID = "enterprise_user.disable_2fa"
 	actionEnterpriseUserDelete     harness.ActionID = "enterprise_user.delete"
+	actionEnterpriseUserUpdate     harness.ActionID = "enterprise_user.update"
 )
 
 // The licensed reads and writes of the group tool that stand on a group
@@ -465,4 +478,10 @@ const (
 	actionAccessRequestGroup     harness.ActionID = "access.request_group"
 	actionAccessRequestListGroup harness.ActionID = "access.request_list_group"
 	actionAccessApproveGroup     harness.ActionID = "access.approve_group"
+)
+
+// The semantic code search, a search action GitLab serves on Premium and
+// Ultimate only.
+const (
+	actionSearchSemanticCode harness.ActionID = "search.semantic_code"
 )

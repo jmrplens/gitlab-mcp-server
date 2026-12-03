@@ -48,26 +48,6 @@ const (
 	issueJobRoutes = 1620
 	// issueRunnerRoutes tracks the runner routes no action reaches.
 	issueRunnerRoutes = 1621
-	// issueWikiRoutes tracks the wiki routes no action reaches.
-	issueWikiRoutes = 1622
-	// issueSnippetRoutes tracks the snippet routes no action reaches.
-	issueSnippetRoutes = 1623
-	// issueReleaseRoutes tracks the release routes no action reaches.
-	issueReleaseRoutes = 1624
-	// issueEnvironmentRoutes tracks the environment routes no action reaches.
-	issueEnvironmentRoutes = 1625
-	// issueSearchRoutes tracks the search routes no action reaches.
-	issueSearchRoutes = 1627
-	// issueGeoRoutes tracks the Geo routes no action reaches.
-	issueGeoRoutes = 1628
-	// issueMemberRoleRoutes tracks the member role routes no action reaches.
-	issueMemberRoleRoutes = 1629
-	// issueCICatalogRoutes tracks the CI/CD catalog routes no action reaches.
-	issueCICatalogRoutes = 1631
-	// issueEnterpriseUserRoutes tracks the enterprise user routes no action reaches.
-	issueEnterpriseUserRoutes = 1633
-	// issueModelRegistryRoutes tracks the model registry routes no action reaches.
-	issueModelRegistryRoutes = 1634
 )
 
 // on lists the verbs a row answers, every verb when it lists none.
@@ -688,13 +668,13 @@ var routeFamilies = []routeFamily{
 		"lists, reads, creates, updates and deletes a project's Debian distributions and reads one's signing key, the API that configures the repository apt reads"),
 	tracked(issuePackageRoutes, 6, on(), "/groups/*/-/debian_distributions/**",
 		"lists, reads, creates, updates and deletes a group's Debian distributions and reads one's signing key, the API that configures the repository apt reads"),
-	// The model registry domain (issueModelRegistryRoutes).
+	// The model registry domain: what the MLflow client speaks. The one
+	// artifact file download, GET .../mlflow-artifacts/artifacts/:model_version/*file_path,
+	// is reached by model_registry.mlflow_artifact_download.
 	protocol("MLflow", 28, on(), "/projects/*/ml/mlflow/api/2.0/mlflow/**",
 		"the tracking and model registry API: experiments, runs and their metrics, parameters and tags, registered models, their versions and aliases"),
 	protocol("MLflow", 1, on(http.MethodGet), "/projects/*/ml/mlflow/api/2.0/mlflow-artifacts/artifacts",
 		"the list of a model version's artifacts"),
-	download(issueModelRegistryRoutes, 1, "/projects/*/ml/mlflow/api/2.0/mlflow-artifacts/artifacts/*/*",
-		"downloads a model version's artifact file through the MLflow artifacts API; model_registry.download downloads a model package's files"),
 	// The virtual registry domain (issueVirtualRegistryRoutes).
 	tracked(issueVirtualRegistryRoutes, 16, on(), "/virtual_registries/container/**",
 		"manages the container virtual registries: a registry, its upstreams and their place in it, their caches and cache entries, and a test of an upstream's connection"),
@@ -785,43 +765,4 @@ var routeFamilies = []routeFamily{
 		"requests a job for a runner with its authentication token, which runner actions already send, so runner_token_auth excludes none of its routes"),
 	tracked(issueRunnerRoutes, 1, on(http.MethodGet), "/runners/*/projects",
 		"lists the projects a project runner is assigned to"),
-	// The wiki domain (issueWikiRoutes).
-	tracked(issueWikiRoutes, 5, on(), "/projects/*/wiki_pages/*/notes/**",
-		"lists, reads, creates, updates and deletes the comments on a project wiki page; wiki.* manage the pages"),
-	// The snippet domain (issueSnippetRoutes).
-	tracked(issueSnippetRoutes, 2, on(http.MethodGet), "/projects/*/snippets/*/discussions/*/notes/**",
-		"lists the comments of a project snippet discussion and reads one; snippet.discussion_get reads the discussion with its notes"),
-	tracked(issueSnippetRoutes, 1, on(http.MethodGet), "/projects/*/snippets/*/files/*/*/raw",
-		"reads a file of a project snippet's repository at a ref; snippet.file_content reads one of a personal snippet"),
-	tracked(issueSnippetRoutes, 1, on(http.MethodGet), "/projects/*/snippets/*/user_agent_detail",
-		"an administrator (assignable_when admin) reads the user agent a project snippet was created with, for spam review"),
-	tracked(issueSnippetRoutes, 1, on(http.MethodGet), "/snippets/*/user_agent_detail",
-		"an administrator (assignable_when admin) reads the user agent a personal snippet was created with, for spam review"),
-	// The release domain (issueReleaseRoutes).
-	tracked(issueReleaseRoutes, 1, on(http.MethodGet), "/projects/*/releases/*/downloads/**",
-		"downloads a release asset by its direct asset path: a download is an action to implement, bounded by toolutil.MaxDownloadBytes"),
-	tracked(issueReleaseRoutes, 1, on(http.MethodPost), "/projects/*/releases/*/evidence",
-		"collects a release's evidence"),
-	// The environment domain (issueEnvironmentRoutes).
-	tracked(issueEnvironmentRoutes, 1, on(http.MethodDelete), "/projects/*/environments/review_apps",
-		"schedules a project's stopped review apps for deletion"),
-	// The search domain (issueSearchRoutes).
-	tracked(issueSearchRoutes, 1, on(http.MethodPost), "/glql",
-		"runs a query in GLQL, the GitLab Query Language, for which a fine-grained token needs read_glql"),
-	publicEndpoint(issueSearchRoutes, 1, on(http.MethodGet), "/glql/schema",
-		"reads the schema of GLQL, the GitLab Query Language"),
-	tracked(issueSearchRoutes, 1, on(http.MethodGet), "/projects/*/search/semantic",
-		"searches a project's code in natural language"),
-	// The Geo domain (issueGeoRoutes).
-	tracked(issueGeoRoutes, 1, on(http.MethodPost), "/geo/node_proxy/*/graphql",
-		"queries the GraphQL endpoint of another Geo site through this one"),
-	// The member role domain (issueMemberRoleRoutes).
-	tracked(issueMemberRoleRoutes, 3, on(), "/admin_member_roles/**",
-		"an administrator lists, creates and deletes the instance's admin roles; member_role.* manage the member roles"),
-	// The CI/CD catalog domain (issueCICatalogRoutes).
-	tracked(issueCICatalogRoutes, 1, on(http.MethodPost), "/projects/*/catalog/publish",
-		"publishes a component project's release as a version of the CI/CD catalog, which ci_catalog.list and ci_catalog.get read"),
-	// The enterprise user domain (issueEnterpriseUserRoutes).
-	tracked(issueEnterpriseUserRoutes, 1, on(http.MethodPatch), "/groups/*/enterprise_users/*",
-		"updates an enterprise user's attributes; enterprise_user.* read and delete one and disable its two-factor authentication"),
 }

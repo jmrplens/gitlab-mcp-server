@@ -15,6 +15,7 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/issuenotes"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/mrnotes"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/snippetnotes"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/wikis"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/fixture"
 	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/harness"
@@ -42,7 +43,7 @@ func (f issueFixture) params() map[string]any {
 // a type of its own over the one shared note shape, so one helper converts
 // any of them to that shape and reads the three listings.
 type restNote interface {
-	issuenotes.Output | mrnotes.Output | snippetnotes.Output
+	issuenotes.Output | mrnotes.Output | snippetnotes.Output | wikis.NoteOutput
 }
 
 // noteIDs lists the IDs of a note listing.

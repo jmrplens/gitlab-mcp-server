@@ -3,10 +3,11 @@
 
 //go:build e2e
 
-// modelregistry_test.go covers the model registry's one action, the download
-// of a model version file: refused as not found on every surface for a project
-// that does not exist, and read back byte for byte from a private project's
-// model version, for a file at the root of its package and for a nested one.
+// modelregistry_test.go covers the model registry's two downloads of a model
+// version file, by its package directory and name and through the MLflow
+// artifacts API: refused as not found on every surface for a project that
+// does not exist, and read back byte for byte from a private project's model
+// version, for a file at the root of its package and for a nested one.
 
 package common
 
@@ -86,6 +87,63 @@ func TestModelRegistry_Download_PrivateProjectFiles_AtTheRootAndNested(t *testin
 		assertModelDownload(e, s, project, versionID, ".", modelRootFile, modelRootContent)
 		assertModelDownload(e, s, project, versionID, modelNestedDir, modelNestedFile, modelNestedContent)
 	})
+}
+
+// TestModelRegistry_MLflowArtifactDownload_MissingProjectRefused asks every
+// surface for an MLflow artifact of a project that does not exist, and reads
+// the refusal, which names the parameters to verify.
+func TestModelRegistry_MLflowArtifactDownload_MissingProjectRefused(t *testing.T) {
+	e := harness.New(t)
+
+	harness.EachSurface(e, func(e *harness.Env, surface harness.Surface) {
+		s := e.On(surface)
+
+		refused := harness.Refused(s, actionModelRegistryMLflowArtifactDownload, map[string]any{
+			"project_id": missingModelProjectID, "model_version": missingModelVersionID, "file_path": "MLmodel",
+		}, harness.FailureNotFound)
+		assertMentions(e, "the MLflow artifact download from a project that does not exist", refused, "model_version")
+	})
+}
+
+// TestModelRegistry_MLflowArtifactDownload_PrivateProjectFiles_AtTheRootAndNested
+// uploads two files into a private project's model version through the model
+// package route and downloads both through the MLflow artifacts API on every
+// surface, holding each answer to the bytes uploaded. The nested file is
+// asked for with the slashes of its path as the route's own segments, which
+// GitLab joins back into the name it stored the file under.
+func TestModelRegistry_MLflowArtifactDownload_PrivateProjectFiles_AtTheRootAndNested(t *testing.T) {
+	e := harness.New(t)
+	project := fixture.NewProject(e, fixture.WithNamePrefix("mlflow"))
+	versionID := createModelVersion(e, project)
+	uploadModelFile(e, project, versionID, modelRootFile, modelRootContent)
+	nested := path.Join(modelNestedDir, modelNestedFile)
+	uploadModelFile(e, project, versionID, nested, modelNestedContent)
+
+	harness.EachSurface(e, func(e *harness.Env, surface harness.Surface) {
+		s := e.On(surface)
+		assertMLflowArtifactDownload(e, s, project, versionID, modelRootFile, modelRootContent)
+		assertMLflowArtifactDownload(e, s, project, versionID, nested, modelNestedContent)
+	})
+}
+
+// assertMLflowArtifactDownload downloads one artifact of the model version
+// through the MLflow artifacts API and holds the answer to want.
+func assertMLflowArtifactDownload(e *harness.Env, s *harness.Session, project fixture.Project, versionID, filePath, want string) {
+	e.T.Helper()
+	out := harness.Do[modelregistry.MLflowArtifactDownloadOutput](s, actionModelRegistryMLflowArtifactDownload, map[string]any{
+		"project_id": project.IDParam(), "model_version": versionID, "file_path": filePath,
+	})
+	got, err := base64.StdEncoding.DecodeString(out.ContentBase64)
+	if err != nil {
+		e.T.Errorf("file %s: content_base64 does not decode: %v", filePath, err)
+		return
+	}
+	if string(got) != want {
+		e.T.Errorf("file %s: downloaded %q, want %q", filePath, got, want)
+	}
+	if out.SizeBytes != len(want) || out.FilePath != filePath {
+		e.T.Errorf("file %s: size_bytes = %d and file_path = %q, want %d and %q", filePath, out.SizeBytes, out.FilePath, len(want), filePath)
+	}
 }
 
 // assertModelDownload downloads one file of the model version, leaving path

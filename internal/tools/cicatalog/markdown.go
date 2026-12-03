@@ -303,7 +303,27 @@ func truncateRunes(s string, maxRunes int) string {
 	return string(runes[:maxRunes-3]) + "..."
 }
 
+// FormatPublishMarkdown renders what a publish answers: the catalog page of
+// the resource the version was published to. The URL is the one GitLab built
+// from its own host, so it is shown once, as the address it is, and a dash
+// stands in its place when GitLab sent none.
+func FormatPublishMarkdown(out PublishOutput) string {
+	var b strings.Builder
+	c := toolutil.NewCard(&b, "CI/CD Catalog Version Published")
+	if out.CatalogURL == "" {
+		c.FieldOr("Catalog page", "", "-")
+	} else {
+		c.Link("Catalog page", "", out.CatalogURL)
+	}
+	c.End(
+		toolutil.HintAction(actionCatalogGet, "read the resource with the version's components and inputs"),
+		toolutil.HintAction(actionCatalogList, "browse the catalog the version now appears in"),
+	)
+	return b.String()
+}
+
 func init() {
 	toolutil.RegisterMarkdown(FormatListMarkdown)
 	toolutil.RegisterMarkdown(FormatGetMarkdown)
+	toolutil.RegisterMarkdown(FormatPublishMarkdown)
 }

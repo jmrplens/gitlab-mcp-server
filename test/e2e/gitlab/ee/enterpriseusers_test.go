@@ -5,8 +5,10 @@
 
 // enterpriseusers_test.go covers the enterprise user actions on a group
 // that manages no user: the listing answers empty, plain and filtered, and
-// the read, the 2FA reset and the delete of a user the group does not
-// manage are refused with the hint naming the listing.
+// the read, the update, the 2FA reset and the delete of a user the group
+// does not manage are refused with the hint naming the listing. A Docker
+// instance verifies no group domain, so no user is ever enterprise-managed
+// there and the update is driven to GitLab's 404 rather than to a change.
 
 package ee
 
@@ -20,8 +22,8 @@ import (
 
 // TestEnterpriseUsers_UnmanagedGroup_ListsNothingAndRefusesAMissingUser
 // lists a fresh group's enterprise users on every surface, with and without
-// filters, and asks about a user nothing manages through get, disable_2fa
-// and delete.
+// filters, and asks about a user nothing manages through get, update,
+// disable_2fa and delete.
 //
 // Replaces: TestMeta_EnterpriseUsers
 func TestEnterpriseUsers_UnmanagedGroup_ListsNothingAndRefusesAMissingUser(t *testing.T) {
@@ -46,6 +48,11 @@ func TestEnterpriseUsers_UnmanagedGroup_ListsNothingAndRefusesAMissingUser(t *te
 
 		refused := harness.Refused(s, actionEnterpriseUserGet, map[string]any{"group_id": group.IDParam(), "user_id": missingID}, harness.FailureNotFound)
 		assertMentions(e, "the read of an unmanaged user", refused, hint...)
+
+		refused = harness.Refused(s, actionEnterpriseUserUpdate, map[string]any{
+			"group_id": group.IDParam(), "user_id": missingID, "name": "e2e renamed enterprise user", "projects_limit": 0, "can_create_group": false,
+		}, harness.FailureNotFound)
+		assertMentions(e, "the update of an unmanaged user", refused, hint...)
 
 		refused = harness.Refused(s, actionEnterpriseUserDisable2FA, map[string]any{"group_id": group.IDParam(), "user_id": missingID}, harness.FailureNotFound)
 		assertMentions(e, "the 2FA reset of an unmanaged user", refused, hint...)

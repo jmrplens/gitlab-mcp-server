@@ -1241,8 +1241,8 @@ func TestActionSpecs_Metadata(t *testing.T) {
 	specs := ActionSpecs(client)
 	byTool := environmentSpecsByTool(t, specs)
 
-	if len(specs) != 7 {
-		t.Fatalf("len(ActionSpecs) = %d, want 7", len(specs))
+	if len(specs) != 8 {
+		t.Fatalf("len(ActionSpecs) = %d, want 8", len(specs))
 	}
 	if len(byTool) != len(specs) {
 		t.Fatalf("unique individual tools = %d, want %d", len(byTool), len(specs))
@@ -1272,13 +1272,18 @@ func TestActionSpecs_Metadata(t *testing.T) {
 	if !stopStale.Destructive || stopStale.ParameterGuidance["before"].SemanticRole == "" {
 		t.Fatalf("gitlab_environment_stop_stale metadata incomplete: destructive=%v guidance(before)=%q", stopStale.Destructive, stopStale.ParameterGuidance["before"].SemanticRole)
 	}
+
+	reviewApps := byTool["gitlab_environment_delete_review_apps"]
+	if !reviewApps.Destructive || reviewApps.ParameterGuidance["dry_run"].SemanticRole == "" {
+		t.Fatalf("gitlab_environment_delete_review_apps metadata incomplete: destructive=%v guidance(dry_run)=%q", reviewApps.Destructive, reviewApps.ParameterGuidance["dry_run"].SemanticRole)
+	}
 }
 
 // ---------------------------------------------------------------------------
-// ActionSpecs route coverage for all 7 tools
+// ActionSpecs route coverage for all 8 tools
 // ---------------------------------------------------------------------------.
 
-// TestActionSpecs_CallAllRoutes asserts that every one of the seven routes runs
+// TestActionSpecs_CallAllRoutes asserts that every one of the eight routes runs
 // end to end from the arguments a catalog surface hands it: each returns a
 // result and no error against a mock serving that action's own endpoint.
 func TestActionSpecs_CallAllRoutes(t *testing.T) {
@@ -1296,6 +1301,7 @@ func TestActionSpecs_CallAllRoutes(t *testing.T) {
 		{"delete", "gitlab_environment_delete", map[string]any{"project_id": "1", "environment_id": 1}},
 		{"stop", "gitlab_environment_stop", map[string]any{"project_id": "1", "environment_id": 1}},
 		{"stop_stale", "gitlab_environment_stop_stale", map[string]any{"project_id": "1", "before": "2026-01-01T00:00:00Z"}},
+		{"delete_review_apps", "gitlab_environment_delete_review_apps", map[string]any{"project_id": "1", "dry_run": false}},
 	}
 
 	for _, tt := range tools {
@@ -1356,6 +1362,11 @@ func newEnvironmentSpecsByTool(t *testing.T) map[string]toolutil.ActionSpec {
 	// Stop stale environments
 	handler.HandleFunc("POST /api/v4/projects/1/environments/stop_stale", func(w http.ResponseWriter, _ *http.Request) {
 		testutil.RespondJSON(w, http.StatusOK, `{"message":"Successfully requested stop for all stale environments"}`)
+	})
+
+	// Schedule stopped review apps for deletion
+	handler.HandleFunc("DELETE /api/v4/projects/1/environments/review_apps", func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, `{"scheduled_entries":[{"id":3,"name":"review/fix","slug":"review-fix"}],"unprocessable_entries":[]}`)
 	})
 
 	client := testutil.NewTestClient(t, handler)
@@ -1925,6 +1936,7 @@ func TestActionSpecs_UpdateDeleteMetadata(t *testing.T) {
 		{"update", "gitlab_environment_update", "Update an existing environment", []string{"Returns:", "See also:", "gitlab_environment_get"}},
 		{"delete", "gitlab_environment_delete", "Delete an environment", []string{"Returns:", "See also:", "gitlab_environment_stop"}},
 		{"stop_stale", "gitlab_environment_stop_stale", "Stop every environment of a project", []string{"Returns:", "See also:", "gitlab_environment_list"}},
+		{"delete_review_apps", "gitlab_environment_delete_review_apps", "Schedule a project's stopped review apps", []string{"Returns:", "See also:", "gitlab_environment_stop"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			spec := byTool[tt.tool]

@@ -37,6 +37,9 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		snippetCreateSpec("project_create", projectCreateRoute, "gitlab_project_snippet_create"),
 		snippetUpdateSpec("project_update", toolutil.RouteAction(client, ProjectUpdate), "gitlab_project_snippet_update"),
 		snippetDeleteSpec("project_delete", toolutil.DestructiveVoidAction(client, ProjectDelete), "gitlab_project_snippet_delete"),
+		snippetReadSpec("project_file_content", toolutil.RouteAction(client, ProjectFileContent), "gitlab_project_snippet_file_content"),
+		snippetReadSpec("user_agent_detail", toolutil.RouteAction(client, UserAgentDetail), "gitlab_snippet_user_agent_detail"),
+		snippetReadSpec("project_user_agent_detail", toolutil.RouteAction(client, ProjectUserAgentDetail), "gitlab_project_snippet_user_agent_detail"),
 	}
 }
 
@@ -223,5 +226,23 @@ var snippetActionMeta = map[string]snippetActionMetaEntry{
 		aliases:     []string{"delete project snippet", "remove project snippet", "destroy project snippet", "drop project snippet"},
 		related:     []string{actionSnippetProjectGet, actionSnippetProjectList},
 		description: "Delete a project snippet permanently. Returns: a success confirmation. See also: gitlab_project_snippet_get, gitlab_project_snippet_list.",
+	},
+	"gitlab_project_snippet_file_content": {
+		usage:       "Read the raw content of one file inside a project snippet at a given Git ref. Provide project_id, snippet_id, ref (usually main) and the file_path that snippet.project_get lists under files. Use when the project snippet has several files and you need a specific one.",
+		aliases:     []string{"get project snippet file content", "read project snippet file", "show project snippet file at ref"},
+		related:     []string{actionSnippetProjectContent, actionSnippetProjectGet, "snippet.file_content"},
+		description: "Read one file of a project snippet at a ref. Returns: the snippet ID, ref, file path, and raw content. See also: gitlab_project_snippet_content, gitlab_project_snippet_get, gitlab_snippet_file_content.",
+	},
+	"gitlab_snippet_user_agent_detail": {
+		usage:       "Read the user agent and IP address a personal snippet was created from, and whether it was submitted to Akismet, for spam review. Administrator only. GitLab answers 404 for a snippet it recorded no user agent for.",
+		aliases:     []string{"snippet user agent detail", "who created snippet from which ip", "snippet spam review details"},
+		related:     []string{actionSnippetGet, "snippet.list_all", "snippet.project_user_agent_detail"},
+		description: "Read the user agent detail of a personal snippet (administrator). Returns: the snippet ID, user agent, IP address, and whether it was submitted to Akismet. See also: gitlab_snippet_get, gitlab_snippet_list_all, gitlab_project_snippet_user_agent_detail.",
+	},
+	"gitlab_project_snippet_user_agent_detail": {
+		usage:       "Read the user agent and IP address a project snippet was created from, and whether it was submitted to Akismet, for spam review. Administrator only. Provide project_id and snippet_id. GitLab answers 404 for a snippet it recorded no user agent for.",
+		aliases:     []string{"project snippet user agent detail", "project snippet creator ip address", "project snippet spam review details"},
+		related:     []string{actionSnippetProjectGet, actionSnippetProjectList, "snippet.user_agent_detail"},
+		description: "Read the user agent detail of a project snippet (administrator). Returns: the snippet ID, user agent, IP address, and whether it was submitted to Akismet. See also: gitlab_project_snippet_get, gitlab_project_snippet_list, gitlab_snippet_user_agent_detail.",
 	},
 }

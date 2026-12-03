@@ -4,21 +4,87 @@
 //go:build e2e
 
 // releases_test.go covers a release through the server: the tag it stands
-// on, its lifecycle, and the asset links it carries, one at a time and in
-// a batch.
+// on, its lifecycle, the asset links it carries, one at a time and in a
+// batch, and the download of an asset by its direct asset path.
 
 package common
 
 import (
+	"encoding/base64"
+	"fmt"
+	"net/url"
 	"slices"
 	"strings"
 	"testing"
+
+	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/releaselinks"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/releases"
 	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/fixture"
 	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/harness"
 )
+
+// releaseAssetFixture is a release with one asset link that carries a direct
+// asset path, pointing at a file of the project's own repository.
+type releaseAssetFixture struct {
+	project fixture.Project
+	release fixture.Release
+	// content is what the linked file holds, which the download returns.
+	content string
+}
+
+// releaseAssetPath is the direct asset path the fixture's link is given.
+const releaseAssetPath = "/dist/asset.txt"
+
+// buildReleaseAssetFixture commits a file, cuts a release on the commit and
+// links the file to the release under releaseAssetPath. The link points at
+// the file's raw read in the instance's own API, so the redirect GitLab
+// answers the download with stays on the instance and the token goes with
+// it. The link is created straight in GitLab: what this scenario is about is
+// the download, and the link actions have a scenario of their own.
+func buildReleaseAssetFixture(e *harness.Env) releaseAssetFixture {
+	project := fixture.NewProject(e, fixture.WithNamePrefix("release-asset"))
+	content := "release asset of " + e.RunID() + "\n"
+	fixture.CommitFile(e, project, project.DefaultBranch, "dist/asset.txt", content, "chore: the file a release links")
+	release := fixture.NewRelease(e, project, "v-asset")
+	raw := e.Client().GL().BaseURL().String() + fmt.Sprintf("projects/%d/repository/files/%s/raw?ref=%s",
+		project.ID, url.PathEscape("dist/asset.txt"), url.QueryEscape(project.DefaultBranch))
+	if _, _, err := e.Client().GL().ReleaseLinks.CreateReleaseLink(project.ID, release.TagName, &gl.CreateReleaseLinkOptions{
+		Name:            new("asset.txt"),
+		URL:             new(raw),
+		DirectAssetPath: new(releaseAssetPath),
+	}, gl.WithContext(e.Ctx)); err != nil {
+		e.T.Fatalf("linking %s to release %s of project %d: %v", raw, release.TagName, project.ID, err)
+	}
+	return releaseAssetFixture{project: project, release: release, content: content}
+}
+
+// TestRelease_AssetDownload_ReturnsTheLinkedFile downloads a release asset by
+// its direct asset path on every surface, through the redirect GitLab answers
+// with, and asserts the bytes are the linked file's, then asserts a path no
+// link carries is refused with the hint that names the link listing.
+func TestRelease_AssetDownload_ReturnsTheLinkedFile(t *testing.T) {
+	e := harness.New(t)
+
+	harness.SurfacesWith(e, buildReleaseAssetFixture, func(e *harness.Env, surface harness.Surface, f releaseAssetFixture) {
+		s := e.On(surface)
+		params := map[string]any{"project_id": f.project.IDParam(), "tag_name": f.release.TagName}
+
+		got := harness.Do[releases.AssetDownloadOutput](s, actionReleaseAssetDownload, withParams(params, map[string]any{
+			"direct_asset_path": releaseAssetPath,
+		}))
+		content, err := base64.StdEncoding.DecodeString(got.ContentBase64)
+		if err != nil || string(content) != f.content || got.SizeBytes != len(f.content) || got.DirectAssetPath != releaseAssetPath {
+			e.T.Errorf("asset download answered %+v (content %q, %v), want the %d bytes of %s", got, content, err, len(f.content), releaseAssetPath)
+		}
+
+		refused := harness.ExpectToolError(s, actionReleaseAssetDownload, withParams(params, map[string]any{
+			"direct_asset_path": "/dist/no-such-asset.txt",
+		}), "release.link_list")
+		e.T.Logf("a path no link carries is refused: %s", firstLine(refused))
+	})
+}
 
 // releaseTagNames returns the tag names of a release listing.
 func releaseTagNames(listed []releases.Output) []string {

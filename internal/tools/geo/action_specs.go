@@ -29,6 +29,7 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		geoUpdateSpec("repair", toolutil.RouteAction(client, Repair), "gitlab_repair_geo_site"),
 		geoReadSpec("list_status", toolutil.RouteAction(client, ListStatus), "gitlab_list_status_all_geo_sites"),
 		geoReadSpec("get_status", toolutil.RouteAction(client, GetStatus), "gitlab_get_status_geo_site"),
+		geoReadSpec("proxy_graphql", toolutil.RouteAction(client, ProxyGraphQL), "gitlab_geo_proxy_graphql"),
 	}
 }
 
@@ -157,6 +158,12 @@ var geoActionMeta = map[string]geoActionMetaEntry{
 		aliases:     []string{"get geo status", "show geo node status", "geo replication status"},
 		related:     []string{"geo.list_status", actionGeoGet},
 		description: "Get replication status for one Geo site. Returns: health, replication lag, and detailed sync/verification/checksum counts and percentages plus navigation links. See also: gitlab_list_status_all_geo_sites, gitlab_get_geo_site.",
+	},
+	"gitlab_geo_proxy_graphql": {
+		usage:       "Run a read-only GraphQL query on another Geo site through this one, for what only that site holds, such as its geoNode replication registries. GitLab forwards the document as sent, so a mutation or a subscription is refused here. Requires admin access.",
+		aliases:     []string{"query geo secondary graphql", "geo site graphql proxy", "geo replication registries query"},
+		related:     []string{actionGeoList, actionGeoGetStatus, actionGeoGet},
+		description: "Query the GraphQL endpoint of a Geo site through this site. Returns: the data the query selected and any GraphQL errors the site reported. See also: gitlab_list_geo_sites, gitlab_get_status_geo_site.",
 	},
 }
 

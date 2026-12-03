@@ -44,12 +44,7 @@ func FormatOutputMarkdown(o Output) string {
 // collection, and nothing at all when it carries none: a header over no rows
 // is a table that says a role has permissions and names none.
 func writeGrantedPermissions(c *toolutil.Card, o Output) {
-	granted := make([]string, 0, len(permissionRows(o)))
-	for _, row := range permissionRows(o) {
-		if row.granted != nil && *row.granted {
-			granted = append(granted, row.label)
-		}
-	}
+	granted := grantedPermissionLabels(o)
 	if len(granted) == 0 {
 		return
 	}
@@ -169,8 +164,66 @@ func formatRoleList(roles []Output, next string) string {
 	return b.String()
 }
 
+// FormatAdminOutputMarkdown renders one admin role as Markdown. An admin role
+// has no base access level, so the card prints none, and its next steps are
+// the admin role actions.
+func FormatAdminOutputMarkdown(o AdminOutput) string {
+	if o.ID == 0 {
+		return ""
+	}
+	var b strings.Builder
+	// An admin role's name and description are typed by the administrator who
+	// created it.
+	c := toolutil.NewCard(&b, fmt.Sprintf("Admin Role #%d: %s", o.ID, o.Name))
+	c.Text("Description", o.Description)
+	writeGrantedPermissions(c, o.Output)
+	c.End(toolutil.HintAction(actionMRListAdmin, "view every admin role of the instance"))
+	return b.String()
+}
+
+// FormatAdminListMarkdown renders the instance's admin roles as Markdown, each
+// with the Admin area permissions it grants in place of the base level a
+// member role has.
+func FormatAdminListMarkdown(out AdminListOutput) string {
+	if len(out.Roles) == 0 {
+		return toolutil.EmptyMessage("admin roles")
+	}
+	var b strings.Builder
+	toolutil.WriteListHeading(&b, "Admin Roles", len(out.Roles), toolutil.PaginationOutput{})
+	b.WriteString(toolutil.MarkdownTableHeader("ID", "Name", "Permissions"))
+	for _, r := range out.Roles {
+		granted := grantedPermissionLabels(r)
+		permissions := "-"
+		if len(granted) > 0 {
+			permissions = strings.Join(granted, ", ")
+		}
+		b.WriteString(toolutil.MarkdownTableRow(
+			strconv.FormatInt(r.ID, 10),
+			toolutil.EscapeMdTableCell(r.Name),
+			toolutil.EscapeMdTableCell(permissions),
+		))
+	}
+	toolutil.WriteListFooter(&b, toolutil.PaginationOutput{}, false,
+		toolutil.HintAction(actionMRCreateAdmin, "define a new admin role"))
+	return b.String()
+}
+
+// grantedPermissionLabels names the permissions a role carries, in the order
+// [permissionRows] lists them.
+func grantedPermissionLabels(o Output) []string {
+	var granted []string
+	for _, row := range permissionRows(o) {
+		if row.granted != nil && *row.granted {
+			granted = append(granted, row.label)
+		}
+	}
+	return granted
+}
+
 func init() {
 	toolutil.RegisterMarkdown(FormatOutputMarkdown)
 	toolutil.RegisterMarkdown(FormatListMarkdown)
 	toolutil.RegisterMarkdown(FormatInstanceListMarkdown)
+	toolutil.RegisterMarkdown(FormatAdminOutputMarkdown)
+	toolutil.RegisterMarkdown(FormatAdminListMarkdown)
 }

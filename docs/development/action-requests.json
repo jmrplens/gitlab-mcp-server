@@ -5916,6 +5916,32 @@
       ]
     },
     {
+      "id": "ci_catalog.publish",
+      "handlers": [
+        "cicatalog.Publish"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /projects/:id/catalog/publish",
+          "placeholders": {
+            "id": "project_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "cicatalog.Publish"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "ci_variable.create",
       "handlers": [
         "civariables.Create"
@@ -6903,6 +6929,36 @@
       ]
     },
     {
+      "id": "enterprise_user.update",
+      "handlers": [
+        "enterpriseusers.Update"
+      ],
+      "classic": "api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PATCH /groups/:id/enterprise_users/:user_id",
+          "placeholders": {
+            "id": "group_id",
+            "user_id": "user_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "enterpriseusers.Update"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "environment.create",
       "handlers": [
         "environments.Create"
@@ -6952,6 +7008,32 @@
           ],
           "sdk_methods": [
             "Environments.DeleteEnvironment"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "environment.delete_review_apps",
+      "handlers": [
+        "environments.DeleteReviewApps"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /projects/:id/environments/review_apps",
+          "placeholders": {
+            "id": "project_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "environments.DeleteReviewApps"
           ]
         }
       ],
@@ -8412,6 +8494,35 @@
           ],
           "sdk_methods": [
             "GeoSites.ListStatusOfAllGeoSites"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "geo.proxy_graphql",
+      "handlers": [
+        "geo.ProxyGraphQL"
+      ],
+      "classic": "api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /geo/node_proxy/:id/graphql",
+          "placeholders": {
+            "id": "id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "geo.ProxyGraphQL"
           ]
         }
       ],
@@ -17403,6 +17514,29 @@
       ]
     },
     {
+      "id": "member_role.create_admin",
+      "handlers": [
+        "memberroles.CreateAdmin"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /admin_member_roles",
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "memberroles.CreateAdmin"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "member_role.create_group",
       "handlers": [
         "memberroles.CreateGroup"
@@ -17448,6 +17582,32 @@
           ],
           "sdk_methods": [
             "MemberRoles.CreateInstanceMemberRole"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "member_role.delete_admin",
+      "handlers": [
+        "memberroles.deleteAdminOutput"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /admin_member_roles/:member_role_id",
+          "placeholders": {
+            "member_role_id": "member_role_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "memberroles.DeleteAdmin"
           ]
         }
       ],
@@ -17507,6 +17667,29 @@
           ],
           "sdk_methods": [
             "MemberRoles.DeleteInstanceMemberRole"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "member_role.list_admin",
+      "handlers": [
+        "memberroles.ListAdmin"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /admin_member_roles",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "memberroles.ListAdmin"
           ]
         }
       ],
@@ -19585,6 +19768,33 @@
         ],
         [
           1
+        ]
+      ]
+    },
+    {
+      "id": "model_registry.mlflow_artifact_download",
+      "handlers": [
+        "modelregistry.DownloadMLflowArtifact"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/ml/mlflow/api/2.0/mlflow-artifacts/artifacts/:model_version/*file_path",
+          "placeholders": {
+            "id": "project_id",
+            "model_version": "model_version"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "modelregistry.getMLflowArtifact"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
         ]
       ]
     },
@@ -28460,6 +28670,34 @@
       ]
     },
     {
+      "id": "release.asset_download",
+      "handlers": [
+        "releases.DownloadAsset"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/releases/:tag_name/downloads/*direct_asset_path",
+          "placeholders": {
+            "direct_asset_path": "direct_asset_path",
+            "id": "project_id",
+            "tag_name": "tag_name"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "releases.rawAssetDownload"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "release.create",
       "handlers": [
         "releases.Create"
@@ -28509,6 +28747,33 @@
           ],
           "sdk_methods": [
             "Releases.DeleteRelease"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "release.evidence_create",
+      "handlers": [
+        "releases.CreateEvidence"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /projects/:id/releases/:tag_name/evidence",
+          "placeholders": {
+            "id": "project_id",
+            "tag_name": "tag_name"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "releases.rawEvidenceCreate"
           ]
         }
       ],
@@ -31274,6 +31539,53 @@
       ]
     },
     {
+      "id": "search.glql",
+      "handlers": [
+        "search.GLQL"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /glql",
+          "class": "mandatory",
+          "classic": "read_api",
+          "classic_declaration": "read-api-every-method",
+          "sites": [
+            "search.rawPost"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "search.glql_schema",
+      "handlers": [
+        "search.GLQLSchema"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /glql/schema",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "search.rawGet"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "search.issues",
       "handlers": [
         "search.Issues"
@@ -31511,6 +31823,32 @@
         ],
         [
           1
+        ]
+      ]
+    },
+    {
+      "id": "search.semantic_code",
+      "handlers": [
+        "search.SemanticCode"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/(-/)search/semantic",
+          "placeholders": {
+            "id": "project_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "search.rawGet"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
         ]
       ]
     },
@@ -32398,6 +32736,63 @@
       ]
     },
     {
+      "id": "snippet.discussion_note_get",
+      "handlers": [
+        "snippetdiscussions.GetNote"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/snippets/:noteable_id/discussions/:discussion_id/notes/:note_id",
+          "placeholders": {
+            "discussion_id": "discussion_id",
+            "id": "project_id",
+            "note_id": "note_id",
+            "noteable_id": "snippet_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "snippetdiscussions.GetNote"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "snippet.discussion_note_list",
+      "handlers": [
+        "snippetdiscussions.ListNotes"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/snippets/:noteable_id/discussions/:discussion_id/notes",
+          "placeholders": {
+            "discussion_id": "discussion_id",
+            "id": "project_id",
+            "noteable_id": "snippet_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "snippetdiscussions.ListNotes"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "snippet.discussion_update_note",
       "handlers": [
         "snippetdiscussions.UpdateNote"
@@ -33039,6 +33434,35 @@
       ]
     },
     {
+      "id": "snippet.project_file_content",
+      "handlers": [
+        "snippets.ProjectFileContent"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/snippets/:snippet_id/files/:ref/:file_path/raw",
+          "placeholders": {
+            "file_path": "file_path",
+            "id": "project_id",
+            "ref": "ref",
+            "snippet_id": "snippet_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "snippets.ProjectFileContent"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "snippet.project_get",
       "handlers": [
         "snippets.ProjectGet"
@@ -33128,6 +33552,33 @@
       ]
     },
     {
+      "id": "snippet.project_user_agent_detail",
+      "handlers": [
+        "snippets.ProjectUserAgentDetail"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/snippets/:snippet_id/user_agent_detail",
+          "placeholders": {
+            "id": "project_id",
+            "snippet_id": "snippet_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "snippets.ProjectUserAgentDetail"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "snippet.update",
       "handlers": [
         "snippets.Update"
@@ -33147,6 +33598,32 @@
           ],
           "sdk_methods": [
             "Snippets.UpdateSnippet"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "snippet.user_agent_detail",
+      "handlers": [
+        "snippets.UserAgentDetail"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /snippets/:id/user_agent_detail",
+          "placeholders": {
+            "id": "snippet_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "snippets.UserAgentDetail"
           ]
         }
       ],
@@ -37162,6 +37639,144 @@
           ],
           "sdk_methods": [
             "Wikis.ListWikis"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "wiki.note_create",
+      "handlers": [
+        "wikis.CreateNote"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /projects/:id/wiki_pages/:noteable_id/notes",
+          "placeholders": {
+            "id": "project_id",
+            "noteable_id": "wiki_page_meta_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "wikis.CreateNote"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "wiki.note_delete",
+      "handlers": [
+        "wikis.DeleteNote"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /projects/:id/wiki_pages/:noteable_id/notes/:note_id",
+          "placeholders": {
+            "id": "project_id",
+            "note_id": "note_id",
+            "noteable_id": "wiki_page_meta_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "wikis.DeleteNote"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "wiki.note_get",
+      "handlers": [
+        "wikis.GetNote"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/wiki_pages/:noteable_id/notes/:note_id",
+          "placeholders": {
+            "id": "project_id",
+            "note_id": "note_id",
+            "noteable_id": "wiki_page_meta_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "wikis.GetNote"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "wiki.note_list",
+      "handlers": [
+        "wikis.ListNotes"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/wiki_pages/:noteable_id/notes",
+          "placeholders": {
+            "id": "project_id",
+            "noteable_id": "wiki_page_meta_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "wikis.ListNotes"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "wiki.note_update",
+      "handlers": [
+        "wikis.UpdateNote"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PUT /projects/:id/wiki_pages/:noteable_id/notes/:note_id",
+          "placeholders": {
+            "id": "project_id",
+            "note_id": "note_id",
+            "noteable_id": "wiki_page_meta_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "wikis.UpdateNote"
           ]
         }
       ],

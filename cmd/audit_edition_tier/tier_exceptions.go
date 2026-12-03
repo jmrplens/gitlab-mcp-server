@@ -114,6 +114,10 @@ var acceptedTierExceptions = map[string]tierException{
 	// Project milestone burndown events, the same split on milestones.md: the
 	// page is Free and the burndown chart events section is Premium, Ultimate.
 	"project.milestone_burndown": {tierPremium, "milestones.md 'burndown chart events' section = Premium override"},
+	// Release evidence collection, the same split on releases/_index.md: the
+	// page is Free and the 'Collect release evidence' section is Premium,
+	// Ultimate, the route GitLab mounts only from ee/lib/ee/api/releases.rb.
+	"release.evidence_create": {tierPremium, "releases/_index.md 'Collect release evidence' section = Premium override"},
 
 	// Epic resource label events — owned via resourceevents (resource_label_events.md
 	// = Free) but epic-scoped events are Premium (epics are Premium).
@@ -125,4 +129,8 @@ var acceptedTierExceptions = map[string]tierException{
 	"issue.event_issue_iteration_get":  {tierPremium, "issue iterations = Premium"},
 	"issue.event_issue_iteration_list": {tierPremium, "issue iterations = Premium"},
 	"issue.event_issue_weight_list":    {tierPremium, "issue weight = Premium"},
+
+	// Semantic code search: search.md is page-Free but its 'Semantic search'
+	// section carries a Premium, Ultimate badge with a GitLab Duo add-on.
+	"search.semantic_code": {tierPremium, "search.md 'Semantic search' section = Premium override (GitLab Duo Core, Pro or Enterprise add-on)"},
 }

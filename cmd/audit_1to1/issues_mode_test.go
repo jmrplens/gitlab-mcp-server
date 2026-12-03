@@ -322,13 +322,14 @@ func TestGitHubToken_TheWorkflowsTokenFirst(t *testing.T) {
 // the repository's own routes and sdk reports against a stand-in GitHub that
 // answers every issue open, and holds it to asking about each issue the
 // tracked rows name, once: the domain issues of R-ROUTE's family rows
-// (#1209, and #1604 to #1634 but #1626, #1630 and #1632). The identifier
-// issue of the sdk scope (#1602) left the list when the three user inputs it
-// tracked were widened, which retired the last of its rows, the feature flag
-// issue (#1626) when feature_flags.feature_flag_settings_get and _update
-// reached its settings routes, the DORA metrics issue (#1630) when
-// dora_metrics.deployment_frequency reached its one route, and the
-// dependency issue (#1632) when the project and group exports were reached.
+// (#1209, and #1604 to #1621). The identifier issue of the sdk scope (#1602)
+// left the list when the three user inputs it tracked were widened, which
+// retired the last of its rows. R-ROUTE's waves retired the domain issues
+// from #1622 to #1634 as their last routes were reached: wave 1 the feature
+// flag (#1626), DORA metrics (#1630) and dependency (#1632) issues, and wave
+// 2 the wiki (#1622), snippet (#1623), release (#1624), environment (#1625),
+// search (#1627), Geo (#1628), member role (#1629), CI/CD catalog (#1631),
+// enterprise user (#1633) and model registry (#1634) issues.
 // A report field the check reads under another name would leave those rows
 // unasked, which is what this catches. A change that tracks a row under a
 // new issue, or retires the last row of one, changes the list here.
@@ -343,11 +344,7 @@ func TestCheckTrackedIssues_TheTree_AsksAboutEveryTrackedIssue(t *testing.T) {
 		t.Fatalf("checkTrackedIssues on the tree: %v", err)
 	}
 	want := []int{1209}
-	for number := 1604; number <= 1634; number++ {
-		switch number {
-		case 1626, 1630, 1632:
-			continue
-		}
+	for number := 1604; number <= 1621; number++ {
 		want = append(want, number)
 	}
 	asked, _ := github.requests()

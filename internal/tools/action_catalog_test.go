@@ -861,7 +861,15 @@ func assertCatalogMissingAction(t *testing.T, catalog *actioncatalog.Catalog, ac
 
 const (
 	// expectedBaseDynamicCatalogActions identifies the expected base (Free tier)
-	// dynamic catalog actions. 881 = 879 +
+	// dynamic catalog actions. 897 = 881 + the sixteen Free actions of R-ROUTE
+	// wave 2: snippet.discussion_note_list, snippet.discussion_note_get,
+	// snippet.project_file_content, snippet.user_agent_detail and
+	// snippet.project_user_agent_detail (issue 1623), wiki.note_list,
+	// wiki.note_get, wiki.note_create, wiki.note_update and wiki.note_delete
+	// (issue 1622), release.asset_download (issue 1624),
+	// environment.delete_review_apps (issue 1625), search.glql and
+	// search.glql_schema (issue 1627), ci_catalog.publish (issue 1631) and
+	// model_registry.mlflow_artifact_download (issue 1634). The 881 was 879 +
 	// feature_flags.feature_flag_settings_get and
 	// feature_flags.feature_flag_settings_update (Free, GitLab 19.4, issue
 	// 1626). The 879 was 878 + environment.stop_stale (Free, client-go
@@ -881,9 +889,15 @@ const (
 	// 858 was 872 −11 group webhooks −3 MR dependencies gated to Premium
 	// (group_webhooks.md and merge request dependencies are
 	// Premium/Ultimate). See cmd/audit_edition_tier.
-	expectedBaseDynamicCatalogActions = 881
+	expectedBaseDynamicCatalogActions = 897
 	// expectedEnterpriseDynamicCatalogActions identifies the expected enterprise dynamic catalog actions constant used by this package.
-	// 1105 = 1103 + dependency.project_export_create and
+	// 1128 = 1105 + the sixteen Free actions of R-ROUTE wave 2 (see the base
+	// count) + its seven paid ones: release.evidence_create (Premium, issue
+	// 1624), search.semantic_code (Premium, issue 1627), geo.proxy_graphql
+	// (Premium, issue 1628), member_role.list_admin,
+	// member_role.create_admin and member_role.delete_admin (Ultimate, issue
+	// 1629) and enterprise_user.update (Premium, issue 1633). The 1105
+	// was 1103 + dependency.project_export_create and
 	// dependency.group_export_create (Ultimate, issue 1632). The 1103 was
 	// 1102 + dora_metrics.deployment_frequency (Ultimate, issue 1630).
 	// The 1102 was 1100 + feature_flags.feature_flag_settings_get and
@@ -902,9 +916,11 @@ const (
 	// 1069 + 7 work item saved view actions (get/list/create/update/
 	// delete/subscribe/unsubscribe, Free, client-go v2.62.0)
 	// + 1 Dependency Firewall package evaluation (Premium).
-	expectedEnterpriseDynamicCatalogActions = 1105
+	expectedEnterpriseDynamicCatalogActions = 1128
 	// expectedGitLabComEnterpriseCatalogActions identifies the expected GitLab com enterprise catalog actions constant used by this package.
-	// 1126 = 1124 + dependency.project_export_create and
+	// 1149 = 1126 + the twenty-three actions of R-ROUTE wave 2 (see the
+	// self-managed enterprise count). The 1126
+	// was 1124 + dependency.project_export_create and
 	// dependency.group_export_create (Ultimate, issue 1632). The 1124 was
 	// 1123 + dora_metrics.deployment_frequency (Ultimate, issue 1630).
 	// The 1123 was 1121 + feature_flags.feature_flag_settings_get and
@@ -930,7 +946,7 @@ const (
 	// + 12 achievement actions (Free, client-go v2.64.0), and the 1083 was
 	// 1075 + 7 work item saved view actions (Free, client-go v2.62.0)
 	// + 1 Dependency Firewall package evaluation (Premium).
-	expectedGitLabComEnterpriseCatalogActions = 1126
+	expectedGitLabComEnterpriseCatalogActions = 1149
 )
 
 // TestActionCatalog_BaselineCountsDoNotRegress covers ActionCatalog with table-driven subtests for baseline counts do not regress.
@@ -2242,6 +2258,7 @@ var notADateInput = map[string]string{
 	"repository.compare from":            "a branch, tag or commit SHA to compare from",
 	"repository.changelog_add from":      "the commit SHA or tag the changelog range starts at",
 	"repository.changelog_generate from": "the commit SHA or tag the changelog range starts at",
+	"search.glql after":                  "the endCursor of the previous GLQL page, a cursor the query's limit sizes rather than a first or last",
 }
 
 // dateInputName matches the input names that carry a date or a timestamp

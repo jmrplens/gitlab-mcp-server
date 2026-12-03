@@ -7,7 +7,9 @@
 // offers them: the instance level, which a self-managed Ultimate instance
 // serves, and the group level, which it refuses as deprecated and points at
 // the instance level instead. The group half is therefore a refusal on the
-// runtime this package targets, and it is asserted as one.
+// runtime this package targets, and it is asserted as one. The instance's
+// admin roles, custom roles that grant parts of the Admin area, are covered
+// beside them.
 
 package ee
 
@@ -75,6 +77,55 @@ func TestMemberRoles_InstanceLevel_CreatesListsAndDeletes(t *testing.T) {
 		if containsID(memberRoleIDs(gone.Roles), created.ID) {
 			e.T.Errorf("the instance listing still holds role %d after its delete", created.ID)
 		}
+	})
+}
+
+// TestMemberRoles_AdminRoles_CreatesListsAndDeletes creates an admin role on
+// every surface, finds it in the admin listing with the Admin area permission
+// it was given, deletes it, and checks that GitLab refuses an admin role that
+// grants no admin permission, with the hint naming the permissions to set.
+func TestMemberRoles_AdminRoles_CreatesListsAndDeletes(t *testing.T) {
+	e := harness.New(t, harness.Needs(harness.NeedAdmin, harness.Tier(edition.Ultimate)))
+	if e.Client().IsGitLabDotCom() {
+		e.Skipf("admin roles are an instance's, and GitLab.com serves none")
+	}
+
+	harness.EachSurface(e, func(e *harness.Env, surface harness.Surface) {
+		s := e.On(surface)
+
+		created := harness.Do[memberroles.AdminOutput](s, actionMemberRoleCreateAdmin, map[string]any{
+			"name": e.Name("admin-role"), "description": "e2e admin role", "read_admin_users": true,
+		})
+		if created.ID == 0 {
+			e.T.Fatalf("create_admin answered %+v, want a role with an ID", created)
+		}
+		// client-go has no method for the admin role routes. The instance
+		// route deletes a role of any kind by its ID, so the cleanup goes
+		// there.
+		e.Defer("admin role", func(ctx context.Context) error {
+			_, err := e.Client().GL().MemberRolesService.DeleteInstanceMemberRole(created.ID, gl.WithContext(ctx))
+			if err != nil && !fixture.IsStatus(err, http.StatusNotFound) {
+				return err
+			}
+			return nil
+		})
+		if created.ReadAdminUsers == nil || !*created.ReadAdminUsers {
+			e.T.Errorf("create_admin answered read_admin_users = %v, want true", created.ReadAdminUsers)
+		}
+
+		listed := harness.Do[memberroles.AdminListOutput](s, actionMemberRoleListAdmin, nil)
+		if !containsID(memberRoleIDs(listed.Roles), created.ID) {
+			e.T.Errorf("the admin listing does not hold the created role %d: %v", created.ID, memberRoleIDs(listed.Roles))
+		}
+
+		harness.DoVoid(s, actionMemberRoleDeleteAdmin, map[string]any{"member_role_id": created.ID})
+		gone := harness.Do[memberroles.AdminListOutput](s, actionMemberRoleListAdmin, nil)
+		if containsID(memberRoleIDs(gone.Roles), created.ID) {
+			e.T.Errorf("the admin listing still holds role %d after its delete", created.ID)
+		}
+
+		refused := harness.ExpectToolError(s, actionMemberRoleCreateAdmin, map[string]any{"name": e.Name("empty-admin-role")}, "read_admin")
+		assertMentions(e, "the admin role create that grants nothing", refused, "at least one of read_admin_cicd")
 	})
 }
 

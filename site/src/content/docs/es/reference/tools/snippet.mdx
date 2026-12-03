@@ -27,48 +27,53 @@ Los snippets son fragmentos de código o de texto guardados fuera de un reposito
 
 Todos los niveles sirven el grupo completo, tanto en instancias autogestionadas como en GitLab.com.
 
-Acciones de solo lectura: 17 de 34, las que conserva un despliegue en modo de solo lectura. A un token con `read_api` y sin `api` se le sirven 17 de las 34.
+Acciones de solo lectura: 22 de 39, las que conserva un despliegue en modo de solo lectura. A un token con `read_api` y sin `api` se le sirven 22 de las 39.
 
 ## Acciones
 
 La descripción de cada acción, y la de cada uno de sus parámetros, es el texto que sirve el servidor para ella en la superficie predeterminada, citado tal cual; por eso está en inglés. Las líneas de token dicen lo que exige GitLab 19.6.1 a un token para las peticiones que envía cada acción; en una instancia con Admin Mode activado, una acción que solo puede ejecutar un administrador necesita además `admin_mode`. Una acción destructiva solo se ejecuta una vez confirmada, salvo que `GITLAB_MCP_YOLO_MODE` (o `AUTOPILOT`) se salte ese paso: la superficie dinámica necesita `confirm: true` en `gitlab_execute_action`, y las otras dos aceptan un parámetro `confirm` o la pregunta del cliente ([Acciones destructivas](/gitlab-mcp-server/es/operations/security/#acciones-destructivas)). Un parámetro seguido de un nivel entre paréntesis solo se sirve a partir de ese nivel.
 
-| Acción                                                                   | Individual                              |
-| ------------------------------------------------------------------------ | --------------------------------------- |
-| [`snippet.content`](#snippetcontent)                                     | `gitlab_snippet_content`                |
-| [`snippet.create`](#snippetcreate)                                       | `gitlab_snippet_create`                 |
-| [`snippet.delete`](#snippetdelete)                                       | `gitlab_snippet_delete`                 |
-| [`snippet.discussion_add_note`](#snippetdiscussion_add_note)             | `gitlab_add_snippet_discussion_note`    |
-| [`snippet.discussion_create`](#snippetdiscussion_create)                 | `gitlab_create_snippet_discussion`      |
-| [`snippet.discussion_delete_note`](#snippetdiscussion_delete_note)       | `gitlab_delete_snippet_discussion_note` |
-| [`snippet.discussion_get`](#snippetdiscussion_get)                       | `gitlab_get_snippet_discussion`         |
-| [`snippet.discussion_list`](#snippetdiscussion_list)                     | `gitlab_list_snippet_discussions`       |
-| [`snippet.discussion_update_note`](#snippetdiscussion_update_note)       | `gitlab_update_snippet_discussion_note` |
-| [`snippet.emoji_snippet_create`](#snippetemoji_snippet_create)           | `gitlab_snippet_emoji_create`           |
-| [`snippet.emoji_snippet_delete`](#snippetemoji_snippet_delete)           | `gitlab_snippet_emoji_delete`           |
-| [`snippet.emoji_snippet_get`](#snippetemoji_snippet_get)                 | `gitlab_snippet_emoji_get`              |
-| [`snippet.emoji_snippet_list`](#snippetemoji_snippet_list)               | `gitlab_snippet_emoji_list`             |
-| [`snippet.emoji_snippet_note_create`](#snippetemoji_snippet_note_create) | `gitlab_snippet_note_emoji_create`      |
-| [`snippet.emoji_snippet_note_delete`](#snippetemoji_snippet_note_delete) | `gitlab_snippet_note_emoji_delete`      |
-| [`snippet.emoji_snippet_note_get`](#snippetemoji_snippet_note_get)       | `gitlab_snippet_note_emoji_get`         |
-| [`snippet.emoji_snippet_note_list`](#snippetemoji_snippet_note_list)     | `gitlab_snippet_note_emoji_list`        |
-| [`snippet.explore`](#snippetexplore)                                     | `gitlab_snippet_explore`                |
-| [`snippet.file_content`](#snippetfile_content)                           | `gitlab_snippet_file_content`           |
-| [`snippet.get`](#snippetget)                                             | `gitlab_snippet_get`                    |
-| [`snippet.list`](#snippetlist)                                           | `gitlab_snippet_list`                   |
-| [`snippet.list_all`](#snippetlist_all)                                   | `gitlab_snippet_list_all`               |
-| [`snippet.note_create`](#snippetnote_create)                             | `gitlab_snippet_note_create`            |
-| [`snippet.note_delete`](#snippetnote_delete)                             | `gitlab_snippet_note_delete`            |
-| [`snippet.note_get`](#snippetnote_get)                                   | `gitlab_snippet_note_get`               |
-| [`snippet.note_list`](#snippetnote_list)                                 | `gitlab_snippet_note_list`              |
-| [`snippet.note_update`](#snippetnote_update)                             | `gitlab_snippet_note_update`            |
-| [`snippet.project_content`](#snippetproject_content)                     | `gitlab_project_snippet_content`        |
-| [`snippet.project_create`](#snippetproject_create)                       | `gitlab_project_snippet_create`         |
-| [`snippet.project_delete`](#snippetproject_delete)                       | `gitlab_project_snippet_delete`         |
-| [`snippet.project_get`](#snippetproject_get)                             | `gitlab_project_snippet_get`            |
-| [`snippet.project_list`](#snippetproject_list)                           | `gitlab_project_snippet_list`           |
-| [`snippet.project_update`](#snippetproject_update)                       | `gitlab_project_snippet_update`         |
-| [`snippet.update`](#snippetupdate)                                       | `gitlab_snippet_update`                 |
+| Acción                                                                   | Individual                                 |
+| ------------------------------------------------------------------------ | ------------------------------------------ |
+| [`snippet.content`](#snippetcontent)                                     | `gitlab_snippet_content`                   |
+| [`snippet.create`](#snippetcreate)                                       | `gitlab_snippet_create`                    |
+| [`snippet.delete`](#snippetdelete)                                       | `gitlab_snippet_delete`                    |
+| [`snippet.discussion_add_note`](#snippetdiscussion_add_note)             | `gitlab_add_snippet_discussion_note`       |
+| [`snippet.discussion_create`](#snippetdiscussion_create)                 | `gitlab_create_snippet_discussion`         |
+| [`snippet.discussion_delete_note`](#snippetdiscussion_delete_note)       | `gitlab_delete_snippet_discussion_note`    |
+| [`snippet.discussion_get`](#snippetdiscussion_get)                       | `gitlab_get_snippet_discussion`            |
+| [`snippet.discussion_list`](#snippetdiscussion_list)                     | `gitlab_list_snippet_discussions`          |
+| [`snippet.discussion_note_get`](#snippetdiscussion_note_get)             | `gitlab_snippet_discussion_note_get`       |
+| [`snippet.discussion_note_list`](#snippetdiscussion_note_list)           | `gitlab_snippet_discussion_note_list`      |
+| [`snippet.discussion_update_note`](#snippetdiscussion_update_note)       | `gitlab_update_snippet_discussion_note`    |
+| [`snippet.emoji_snippet_create`](#snippetemoji_snippet_create)           | `gitlab_snippet_emoji_create`              |
+| [`snippet.emoji_snippet_delete`](#snippetemoji_snippet_delete)           | `gitlab_snippet_emoji_delete`              |
+| [`snippet.emoji_snippet_get`](#snippetemoji_snippet_get)                 | `gitlab_snippet_emoji_get`                 |
+| [`snippet.emoji_snippet_list`](#snippetemoji_snippet_list)               | `gitlab_snippet_emoji_list`                |
+| [`snippet.emoji_snippet_note_create`](#snippetemoji_snippet_note_create) | `gitlab_snippet_note_emoji_create`         |
+| [`snippet.emoji_snippet_note_delete`](#snippetemoji_snippet_note_delete) | `gitlab_snippet_note_emoji_delete`         |
+| [`snippet.emoji_snippet_note_get`](#snippetemoji_snippet_note_get)       | `gitlab_snippet_note_emoji_get`            |
+| [`snippet.emoji_snippet_note_list`](#snippetemoji_snippet_note_list)     | `gitlab_snippet_note_emoji_list`           |
+| [`snippet.explore`](#snippetexplore)                                     | `gitlab_snippet_explore`                   |
+| [`snippet.file_content`](#snippetfile_content)                           | `gitlab_snippet_file_content`              |
+| [`snippet.get`](#snippetget)                                             | `gitlab_snippet_get`                       |
+| [`snippet.list`](#snippetlist)                                           | `gitlab_snippet_list`                      |
+| [`snippet.list_all`](#snippetlist_all)                                   | `gitlab_snippet_list_all`                  |
+| [`snippet.note_create`](#snippetnote_create)                             | `gitlab_snippet_note_create`               |
+| [`snippet.note_delete`](#snippetnote_delete)                             | `gitlab_snippet_note_delete`               |
+| [`snippet.note_get`](#snippetnote_get)                                   | `gitlab_snippet_note_get`                  |
+| [`snippet.note_list`](#snippetnote_list)                                 | `gitlab_snippet_note_list`                 |
+| [`snippet.note_update`](#snippetnote_update)                             | `gitlab_snippet_note_update`               |
+| [`snippet.project_content`](#snippetproject_content)                     | `gitlab_project_snippet_content`           |
+| [`snippet.project_create`](#snippetproject_create)                       | `gitlab_project_snippet_create`            |
+| [`snippet.project_delete`](#snippetproject_delete)                       | `gitlab_project_snippet_delete`            |
+| [`snippet.project_file_content`](#snippetproject_file_content)           | `gitlab_project_snippet_file_content`      |
+| [`snippet.project_get`](#snippetproject_get)                             | `gitlab_project_snippet_get`               |
+| [`snippet.project_list`](#snippetproject_list)                           | `gitlab_project_snippet_list`              |
+| [`snippet.project_update`](#snippetproject_update)                       | `gitlab_project_snippet_update`            |
+| [`snippet.project_user_agent_detail`](#snippetproject_user_agent_detail) | `gitlab_project_snippet_user_agent_detail` |
+| [`snippet.update`](#snippetupdate)                                       | `gitlab_snippet_update`                    |
+| [`snippet.user_agent_detail`](#snippetuser_agent_detail)                 | `gitlab_snippet_user_agent_detail`         |
 
 ### `snippet.content`
 
@@ -213,6 +218,41 @@ Además necesita exactamente uno de estos: `file_name` y `content`; `files`.
 | `page`       | `integer`                | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
 | `per_page`   | `integer`                | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
 | `sort`       | `string` (`asc`, `desc`) | no        | Sort direction (asc or desc)                                                                                          |
+
+### `snippet.discussion_note_get`
+
+> Get one note of a project snippet discussion thread. Returns: the note (author, body, timestamps, system flag, resolvable and resolved state). See also: [`snippet.discussion_note_list`](#snippetdiscussion_note_list), [`snippet.discussion_update_note`](#snippetdiscussion_update_note), [`snippet.discussion_delete_note`](#snippetdiscussion_delete_note).
+
+- **Meta-herramienta**: `gitlab_snippet`, acción `discussion_note_get`
+- **Herramienta individual**: `gitlab_snippet_discussion_note_get`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token de grano fino**: Work Item: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#snippet))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro       | Tipo             | Requerido | Descripción                    |
+| --------------- | ---------------- | --------- | ------------------------------ |
+| `discussion_id` | `string`         | sí        | Discussion ID                  |
+| `note_id`       | `integer`        | sí        | Note ID to read                |
+| `project_id`    | `string/integer` | sí        | Project ID or URL-encoded path |
+| `snippet_id`    | `integer`        | sí        | Snippet ID                     |
+
+### `snippet.discussion_note_list`
+
+> List the notes of a project snippet discussion thread. Returns: every note of the thread (author, body, system flag, resolvable and resolved state). See also: [`snippet.discussion_note_get`](#snippetdiscussion_note_get), [`snippet.discussion_get`](#snippetdiscussion_get), [`snippet.discussion_add_note`](#snippetdiscussion_add_note).
+
+- **Meta-herramienta**: `gitlab_snippet`, acción `discussion_note_list`
+- **Herramienta individual**: `gitlab_snippet_discussion_note_list`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token de grano fino**: Work Item: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#snippet))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro       | Tipo             | Requerido | Descripción                    |
+| --------------- | ---------------- | --------- | ------------------------------ |
+| `discussion_id` | `string`         | sí        | Discussion ID                  |
+| `project_id`    | `string/integer` | sí        | Project ID or URL-encoded path |
+| `snippet_id`    | `integer`        | sí        | Snippet ID                     |
 
 ### `snippet.discussion_update_note`
 
@@ -614,6 +654,24 @@ Además necesita exactamente uno de estos: `file_name` y `content`; `files`.
 | `project_id` | `string/integer` | sí        | Project ID or path |
 | `snippet_id` | `integer`        | sí        | Snippet ID         |
 
+### `snippet.project_file_content`
+
+> Read one file of a project snippet at a ref. Returns: the snippet ID, ref, file path, and raw content. See also: [`snippet.project_content`](#snippetproject_content), [`snippet.project_get`](#snippetproject_get), [`snippet.file_content`](#snippetfile_content).
+
+- **Meta-herramienta**: `gitlab_snippet`, acción `project_file_content`
+- **Herramienta individual**: `gitlab_project_snippet_file_content`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token de grano fino**: Snippet: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#snippet))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro    | Tipo             | Requerido | Descripción                                                                      |
+| ------------ | ---------------- | --------- | -------------------------------------------------------------------------------- |
+| `file_path`  | `string`         | sí        | Path of the file inside the snippet, as snippet.project_get lists it under files |
+| `project_id` | `string/integer` | sí        | Project ID or path                                                               |
+| `ref`        | `string`         | sí        | Git ref of the snippet's repository (branch, tag, or commit SHA), such as main   |
+| `snippet_id` | `integer`        | sí        | Snippet ID                                                                       |
+
 ### `snippet.project_get`
 
 > Get a single project snippet. Returns: snippet metadata, visibility, author, files, and web URL. See also: [`snippet.project_list`](#snippetproject_list), [`snippet.project_content`](#snippetproject_content), [`snippet.project_update`](#snippetproject_update), [`snippet.project_delete`](#snippetproject_delete).
@@ -671,6 +729,22 @@ Además necesita exactamente uno de estos: `file_name` y `content`; `files`.
 | `title`       | `string`                                   | no        | New title                                                                                |
 | `visibility`  | `string` (`private`, `internal`, `public`) | no        | New visibility: private, internal, or public                                             |
 
+### `snippet.project_user_agent_detail`
+
+> Read the user agent detail of a project snippet (administrator). Returns: the snippet ID, user agent, IP address, and whether it was submitted to Akismet. See also: [`snippet.project_get`](#snippetproject_get), [`snippet.project_list`](#snippetproject_list), [`snippet.user_agent_detail`](#snippetuser_agent_detail).
+
+- **Meta-herramienta**: `gitlab_snippet`, acción `project_user_agent_detail`
+- **Herramienta individual**: `gitlab_project_snippet_user_agent_detail`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token de grano fino**: Snippet: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#snippet))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro    | Tipo             | Requerido | Descripción        |
+| ------------ | ---------------- | --------- | ------------------ |
+| `project_id` | `string/integer` | sí        | Project ID or path |
+| `snippet_id` | `integer`        | sí        | Snippet ID         |
+
 ### `snippet.update`
 
 > Update a personal snippet. Returns: the updated snippet with metadata, files, and web URL. See also: [`snippet.get`](#snippetget), [`snippet.delete`](#snippetdelete), [`snippet.list`](#snippetlist).
@@ -691,3 +765,18 @@ Además necesita exactamente uno de estos: `file_name` y `content`; `files`.
 | `files`       | `object[]`                                 | no        | File operations to apply                                                                 |
 | `title`       | `string`                                   | no        | New title                                                                                |
 | `visibility`  | `string` (`private`, `internal`, `public`) | no        | New visibility: private, internal, or public                                             |
+
+### `snippet.user_agent_detail`
+
+> Read the user agent detail of a personal snippet (administrator). Returns: the snippet ID, user agent, IP address, and whether it was submitted to Akismet. See also: [`snippet.get`](#snippetget), [`snippet.list_all`](#snippetlist_all), [`snippet.project_user_agent_detail`](#snippetproject_user_agent_detail).
+
+- **Meta-herramienta**: `gitlab_snippet`, acción `user_agent_detail`
+- **Herramienta individual**: `gitlab_snippet_user_agent_detail`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token de grano fino**: Snippet: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#snippet))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro    | Tipo      | Requerido | Descripción |
+| ------------ | --------- | --------- | ----------- |
+| `snippet_id` | `integer` | sí        | Snippet ID  |

@@ -5,8 +5,9 @@
 
 // snippetdiscussions_test.go covers the threaded discussions of a project
 // snippet through the server: open a thread, find it in the listing, read
-// it, add a note, edit the opening note and delete it, once per surface on
-// one shared snippet the fixture library built.
+// it, add a note, list the thread's notes and read one, edit the opening
+// note and delete it, once per surface on one shared snippet the fixture
+// library built.
 
 package common
 
@@ -18,10 +19,21 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/harness"
 )
 
+// snippetNoteIDs lists the IDs of a thread's notes, in the order GitLab
+// answered them.
+func snippetNoteIDs(notes []snippetdiscussions.NoteOutput) []int64 {
+	ids := make([]int64, 0, len(notes))
+	for _, note := range notes {
+		ids = append(ids, note.ID)
+	}
+	return ids
+}
+
 // TestSnippetDiscussions_Lifecycle_CreateListGetAddUpdateDeleteNote opens
 // a thread on the fixture snippet on every surface, finds it in the
-// listing, reads it back, replies to it, edits the opening note and deletes
-// that note, checking the thread no longer carries it.
+// listing, reads it back, replies to it, lists the thread's notes and reads
+// the reply by its ID, edits the opening note and deletes that note,
+// checking the thread no longer carries it.
 //
 // Replaces: TestMeta_SnippetDiscussions
 func TestSnippetDiscussions_Lifecycle_CreateListGetAddUpdateDeleteNote(t *testing.T) {
@@ -65,6 +77,17 @@ func TestSnippetDiscussions_Lifecycle_CreateListGetAddUpdateDeleteNote(t *testin
 		reply := harness.Do[snippetdiscussions.NoteOutput](s, actionSnippetDiscussionAddNote, withParams(threadParams, map[string]any{"body": "a reply"}))
 		if reply.ID == 0 || reply.Body != "a reply" {
 			e.T.Errorf("discussion_add_note answered %+v, want the reply with an ID", reply)
+		}
+
+		// The thread's notes, read on their own: the opening note and the
+		// reply, in that order, and each one again by its ID.
+		notes := harness.Do[snippetdiscussions.NoteListOutput](s, actionSnippetDiscussionNoteList, threadParams)
+		if ids := snippetNoteIDs(notes.Notes); !slices.Equal(ids, []int64{noteID, reply.ID}) {
+			e.T.Errorf("discussion_note_list answered notes %v, want the opening note %d and the reply %d", ids, noteID, reply.ID)
+		}
+		one := harness.Do[snippetdiscussions.NoteOutput](s, actionSnippetDiscussionNoteGet, withParams(threadParams, map[string]any{"note_id": reply.ID}))
+		if one.ID != reply.ID || one.Body != "a reply" {
+			e.T.Errorf("discussion_note_get answered %+v, want the reply %d", one, reply.ID)
 		}
 
 		updated := harness.Do[snippetdiscussions.NoteOutput](s, actionSnippetDiscussionUpdateNote, withParams(threadParams, map[string]any{

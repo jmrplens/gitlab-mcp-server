@@ -38,6 +38,9 @@ func TestActionSpecs_CallAllRoutes(t *testing.T) {
 	mux.HandleFunc("PATCH /api/v4/groups/42/enterprise_users/1/disable_two_factor", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	})
+	mux.HandleFunc("PATCH /api/v4/groups/42/enterprise_users/1", func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, registerUserJSON)
+	})
 	mux.HandleFunc("DELETE /api/v4/groups/42/enterprise_users/1", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	})
@@ -50,6 +53,7 @@ func TestActionSpecs_CallAllRoutes(t *testing.T) {
 	}{
 		{"gitlab_list_enterprise_users", map[string]any{"group_id": "42"}, ""},
 		{"gitlab_get_enterprise_user", map[string]any{"group_id": "42", "user_id": 1}, ""},
+		{"gitlab_enterprise_user_update", map[string]any{"group_id": "42", "user_id": 1, "name": "John Doe", "projects_limit": 0}, ""},
 		{"gitlab_disable_2fa_enterprise_user", map[string]any{"group_id": "42", "user_id": 1}, "Disabled 2FA for enterprise user 1 in group 42."},
 		{"gitlab_delete_enterprise_user", map[string]any{"group_id": "42", "user_id": 1}, "Successfully deleted enterprise user 1 from group 42."},
 	}
@@ -98,6 +102,7 @@ func TestActionSpecs_MutationErrors(t *testing.T) {
 		name string
 		args map[string]any
 	}{
+		{"gitlab_enterprise_user_update", map[string]any{"group_id": "42", "user_id": 1, "email": "jdoe@example.com"}},
 		{"gitlab_disable_2fa_enterprise_user", map[string]any{"group_id": "42", "user_id": 1}},
 		{"gitlab_delete_enterprise_user", map[string]any{"group_id": "42", "user_id": 1}},
 	}

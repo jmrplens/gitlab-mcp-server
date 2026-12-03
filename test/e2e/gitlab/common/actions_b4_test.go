@@ -195,6 +195,7 @@ const (
 	actionEnvironmentUpdate           harness.ActionID = "environment.update"
 	actionEnvironmentStop             harness.ActionID = "environment.stop"
 	actionEnvironmentStopStale        harness.ActionID = "environment.stop_stale"
+	actionEnvironmentDeleteReviewApps harness.ActionID = "environment.delete_review_apps"
 	actionEnvironmentDelete           harness.ActionID = "environment.delete"
 	actionEnvironmentDeploymentGet    harness.ActionID = "environment.deployment_get"
 	actionEnvironmentDeploymentUpdate harness.ActionID = "environment.deployment_update"
@@ -218,6 +219,7 @@ const (
 	actionReleaseLinkGet         harness.ActionID = "release.link_get"
 	actionReleaseLinkUpdate      harness.ActionID = "release.link_update"
 	actionReleaseLinkDelete      harness.ActionID = "release.link_delete"
+	actionReleaseAssetDownload   harness.ActionID = "release.asset_download"
 )
 
 // The generic package registry, its protection rules, the container

@@ -131,6 +131,12 @@ var upstreamWaits = []Entry{
 	},
 	{
 		Category:   CategoryUpstream,
+		Sites:      []string{"modelregistry.getMLflowArtifact"},
+		Predicates: []Predicate{NoMethodFor{Route: "GET /projects/:/ml/mlflow/api/2.0/mlflow-artifacts/artifacts/:/:"}},
+		Reason:     "client-go has no method for the MLflow artifacts API, so model_registry.mlflow_artifact_download sends GET /projects/:id/ml/mlflow/api/2.0/mlflow-artifacts/artifacts/:model_version/*file_path through NewRequest",
+	},
+	{
+		Category:   CategoryUpstream,
 		Sites:      []string{"dorametrics.rawDeploymentFrequency"},
 		Predicates: []Predicate{NoMethodFor{Route: "GET /projects/:/analytics/deployment_frequency"}},
 		Reason:     "client-go has no method for GET /projects/:id/analytics/deployment_frequency, the deployment frequency of one named environment, so dora_metrics.deployment_frequency sends it through a GET of the handler's own",
@@ -327,6 +333,96 @@ var upstreamWaits = []Entry{
 			NoMethodFor{Route: "PUT /projects/:/feature_flags_settings"},
 		},
 		Reason: "client-go has no method for GET and PUT /projects/:id/feature_flags_settings, which GitLab 19.4 added, so feature_flags.feature_flag_settings_get and feature_flags.feature_flag_settings_update send their request through NewRequest",
+	},
+	{
+		Category:   CategoryUpstream,
+		Sites:      []string{"environments.DeleteReviewApps"},
+		Predicates: []Predicate{NoMethodFor{Route: "DELETE /projects/:/environments/review_apps"}},
+		Reason:     "client-go has no method for DELETE /projects/:id/environments/review_apps, which schedules a project's stopped review apps for deletion, so environment.delete_review_apps sends it through NewRequest",
+	},
+	{
+		Category: CategoryUpstream,
+		Sites:    []string{"snippetdiscussions.ListNotes", "snippetdiscussions.GetNote"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "GET /projects/:/snippets/:/discussions/:/notes"},
+			NoMethodFor{Route: "GET /projects/:/snippets/:/discussions/:/notes/:"},
+		},
+		Reason: "client-go models the writes of a snippet discussion's notes and neither read, GET /projects/:id/snippets/:noteable_id/discussions/:discussion_id/notes and its /:note_id, so snippet.discussion_note_list and snippet.discussion_note_get send their request through NewRequest",
+	},
+	{
+		Category:   CategoryUpstream,
+		Sites:      []string{"snippets.ProjectFileContent"},
+		Predicates: []Predicate{NoMethodFor{Route: "GET /projects/:/snippets/:/files/:/:/raw"}},
+		Reason:     "client-go models the raw file read of a personal snippet and not GET /projects/:id/snippets/:snippet_id/files/:ref/:file_path/raw, so snippet.project_file_content sends it through NewRequest",
+	},
+	{
+		Category: CategoryUpstream,
+		Sites:    []string{"snippets.UserAgentDetail", "snippets.ProjectUserAgentDetail"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "GET /snippets/:/user_agent_detail"},
+			NoMethodFor{Route: "GET /projects/:/snippets/:/user_agent_detail"},
+		},
+		Reason: "client-go has no method for GET /snippets/:id/user_agent_detail nor for GET /projects/:id/snippets/:snippet_id/user_agent_detail, so snippet.user_agent_detail and snippet.project_user_agent_detail send their request through NewRequest",
+	},
+	{
+		Category: CategoryUpstream,
+		Sites:    []string{"wikis.ListNotes", "wikis.GetNote", "wikis.CreateNote", "wikis.UpdateNote", "wikis.DeleteNote"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "GET /projects/:/wiki_pages/:/notes"},
+			NoMethodFor{Route: "GET /projects/:/wiki_pages/:/notes/:"},
+			NoMethodFor{Route: "POST /projects/:/wiki_pages/:/notes"},
+			NoMethodFor{Route: "PUT /projects/:/wiki_pages/:/notes/:"},
+			NoMethodFor{Route: "DELETE /projects/:/wiki_pages/:/notes/:"},
+			LacksKey{Type: "ListOptions", Key: "activity_filter"},
+		},
+		Reason: "client-go's NotesService has no method for the notes of a project wiki page, GET, POST, PUT and DELETE /projects/:id/wiki_pages/:noteable_id/notes(/:note_id), so wiki.note_list, wiki.note_get, wiki.note_create, wiki.note_update and wiki.note_delete send their request through NewRequest and decode it into client-go's Note",
+	},
+	{
+		Category: CategoryUpstream,
+		Sites:    []string{"releases.rawAssetDownload", "releases.rawEvidenceCreate"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "GET /projects/:/releases/:/downloads/:"},
+			NoMethodFor{Route: "POST /projects/:/releases/:/evidence"},
+		},
+		Reason: "client-go has no method for GET /projects/:id/releases/:tag_name/downloads/*direct_asset_path nor for POST /projects/:id/releases/:tag_name/evidence, so release.asset_download and release.evidence_create send their request through NewRequest",
+	},
+	{
+		Category: CategoryUpstream,
+		Sites:    []string{"search.rawPost", "search.rawGet"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "POST /glql"},
+			NoMethodFor{Route: "GET /glql/schema"},
+			NoMethodFor{Route: "GET /projects/:/search/semantic"},
+		},
+		Reason: "client-go has no method for POST /glql, GET /glql/schema or GET /projects/:id/search/semantic, so search.glql posts its query through rawPost, and search.glql_schema and search.semantic_code send their GET through rawGet, each a NewRequest of the handler's own",
+	},
+	{
+		Category:   CategoryUpstream,
+		Sites:      []string{"geo.ProxyGraphQL"},
+		Predicates: []Predicate{NoMethodFor{Route: "POST /geo/node_proxy/:/graphql"}},
+		Reason:     "client-go has no method for POST /geo/node_proxy/:id/graphql, the GraphQL proxy GitLab's Geo admin pages query a secondary through, so geo.proxy_graphql sends it through NewRequest",
+	},
+	{
+		Category: CategoryUpstream,
+		Sites:    []string{"memberroles.ListAdmin", "memberroles.CreateAdmin", "memberroles.DeleteAdmin"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "GET /admin_member_roles"},
+			NoMethodFor{Route: "POST /admin_member_roles"},
+			NoMethodFor{Route: "DELETE /admin_member_roles/:"},
+		},
+		Reason: "client-go has no method for GET and POST /admin_member_roles nor for DELETE /admin_member_roles/:member_role_id, the instance's admin roles, so member_role.list_admin, member_role.create_admin and member_role.delete_admin send their request through NewRequest and decode the answer into client-go's MemberRole",
+	},
+	{
+		Category:   CategoryUpstream,
+		Sites:      []string{"cicatalog.Publish"},
+		Predicates: []Predicate{NoMethodFor{Route: "POST /projects/:/catalog/publish"}},
+		Reason:     "client-go has no method for POST /projects/:id/catalog/publish, which GitLab mounts for the CLI tools that publish a component project's release and leaves out of doc/api, so ci_catalog.publish sends it through NewRequest",
+	},
+	{
+		Category:   CategoryUpstream,
+		Sites:      []string{"enterpriseusers.Update"},
+		Predicates: []Predicate{NoMethodFor{Route: "PATCH /groups/:/enterprise_users/:"}},
+		Reason:     "client-go's EnterpriseUsersService lists, reads, deletes and disables two-factor authentication for an enterprise user but has no method for PATCH /groups/:id/enterprise_users/:user_id, so enterprise_user.update sends its request through NewRequest and decodes the UserPublic entity into client-go's User",
 	},
 	{
 		Category: CategoryUpstream,

@@ -66,12 +66,14 @@ func TestActionSpecs_MetadataPopulated(t *testing.T) {
 	}
 }
 
-// TestActionSpecs_Count guards that the snippet catalog still projects all 15
-// canonical snippet actions after the audit.
+// TestActionSpecs_Count guards that the snippet catalog still projects all 18
+// canonical snippet actions: the 15 the audit left, and the project snippet
+// file read and the two user agent detail reads that reach the routes issue
+// 1623 tracked.
 func TestActionSpecs_Count(t *testing.T) {
 	client := testutil.NewTestClient(t, http.NewServeMux())
-	if n := len(ActionSpecs(client)); n != 15 {
-		t.Fatalf("ActionSpecs count = %d, want 15", n)
+	if n := len(ActionSpecs(client)); n != 18 {
+		t.Fatalf("ActionSpecs count = %d, want 18", n)
 	}
 }
 

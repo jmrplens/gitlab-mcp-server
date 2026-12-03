@@ -137,6 +137,31 @@ var declaredUndocumentedEndpoints = []endpointDeclaration{
 			"segments would be a shape of its own.",
 	},
 	{
+		Shape:    "/projects/*/releases/*/downloads/...",
+		Methods:  []string{"GET"},
+		Category: categoryPlaceholderTakesASlash,
+		Reason: "releases/_index.md documents GET /projects/:id/releases/:tag_name/downloads/:direct_asset_path, and " +
+			"lib/api/releases.rb mounts it as downloads/*direct_asset_path, so an asset path such as /bin/app.zip is " +
+			"sent as the segments release.asset_download escapes one by one and GitLab reads as one path. The " +
+			"recordings are the nested paths the handler's tests send, each a shape of its own to the comparison.",
+	},
+	{
+		Shape:    "/projects/*/snippets/*/discussions/*/notes",
+		Methods:  []string{"GET"},
+		Category: categoryUndocumentedMethod,
+		Reason: "discussions.md documents the POST of a project snippet discussion's notes and the PUT and DELETE of " +
+			"one note, and not their GET. lib/api/discussions.rb mounts the GET of the notes and of one note for every " +
+			"noteable, the live record holds both for snippets, and snippet.discussion_note_list and " +
+			"snippet.discussion_note_get send them.",
+	},
+	{
+		Shape:    "/projects/*/snippets/*/discussions/*/notes/*",
+		Methods:  []string{"GET"},
+		Category: categoryUndocumentedMethod,
+		Reason: "the GET of one note of a project snippet discussion, which discussions.md leaves out for the reason " +
+			"the declaration of the notes route above gives; snippet.discussion_note_get sends it.",
+	},
+	{
 		Shape:    "/projects/*/terraform/state/...",
 		Category: categoryDocumentedElsewhere,
 		Reason: "the Terraform state backend is documented under doc/administration/terraform_state and " +
@@ -172,6 +197,48 @@ var declaredUndocumentedEndpoints = []endpointDeclaration{
 			"project_deployment_frequency.rb), the live record holds it, and doc/auth/tokens/fine_grained_access_tokens_rest.md " +
 			"lists it beside the two DORA metrics routes under read_dora_metric. dora_metrics.deployment_frequency sends it " +
 			"because it is the only deployment frequency read that filters by an environment's name.",
+	},
+	{
+		Shape:    "/geo/node_proxy/*/graphql",
+		Methods:  []string{"POST"},
+		Category: categoryDocumentedElsewhere,
+		Reason: "no page under doc/api spells the Geo GraphQL proxy: geo_sites.md and geo_nodes.md document the site routes " +
+			"only. GitLab mounts it for its own Geo admin pages (ee/lib/ee/api/geo.rb, resource node_proxy, which " +
+			"ee/app/assets/javascripts/geo_shared/graphql/geo_client.js queries a secondary through), the live record holds " +
+			"it, and doc/auth/tokens/fine_grained_access_tokens_rest.md lists it as a read beside the Geo node routes under " +
+			"read_geo_node. geo.proxy_graphql sends it because it is the one way to read what only a secondary holds.",
+	},
+	{
+		Shape:    "/admin_member_roles/...",
+		Methods:  []string{"GET", "POST", "DELETE"},
+		Category: categoryDocumentedElsewhere,
+		Reason: "no page under doc/api spells the admin role routes: doc/api/member_roles.md documents only " +
+			"/member_roles and /groups/:id/member_roles. GitLab mounts them (ee/lib/api/admin_member_roles.rb), the live " +
+			"record holds GET and POST /admin_member_roles and DELETE /admin_member_roles/:member_role_id, and " +
+			"doc/auth/tokens/fine_grained_access_tokens_rest.md lists the three under the admin member role permissions. " +
+			"member_role.list_admin, member_role.create_admin and member_role.delete_admin send them.",
+	},
+	{
+		Shape:    "/projects/*/catalog/publish",
+		Methods:  []string{"POST"},
+		Category: categoryDocumentedElsewhere,
+		Reason: "no page under doc/api spells the catalog publish route, on purpose: lib/api/ci/catalog.rb notes it is meant for the " +
+			"CLI tools that publish a component project's release with a job token and is not to be documented in the API docs. " +
+			"GitLab mounts it for any token with publish_catalog_version, the live record holds it, and " +
+			"doc/auth/tokens/fine_grained_access_tokens_rest.md and doc/ci/jobs/fine_grained_permissions.md list it as " +
+			"POST /projects/:id/catalog/publish. ci_catalog.publish sends it because it is the only way to publish a release " +
+			"made before its project became a catalog resource.",
+	},
+	{
+		Shape:    "/projects/*/ml/mlflow/api/2.0/mlflow-artifacts/artifacts/...",
+		Methods:  []string{"GET"},
+		Category: categoryDocumentedElsewhere,
+		Reason: "the MLflow API GitLab serves to the MLflow client is documented under " +
+			"doc/user/project/ml/experiment_tracking/mlflow_client.md, which names the tracking URI the client " +
+			"appends its own routes to, and never as an API reference page. GitLab mounts the artifact file read " +
+			"(lib/api/ml/mlflow_artifacts/artifacts.rb), the live record holds it, and " +
+			"doc/auth/tokens/fine_grained_access_tokens_rest.md lists it under read_ml_flow_artifact. " +
+			"model_registry.mlflow_artifact_download sends it, its file path spanning as many segments as the artifact's.",
 	},
 	{
 		Shape:    "/usage_data/track_events",

@@ -87,3 +87,43 @@ func TestFormatDownloadMarkdown(t *testing.T) {
 		})
 	}
 }
+
+// TestFormatMLflowArtifactDownloadMarkdown validates the card of a file
+// downloaded through the MLflow artifacts API, pinning the whole response: a
+// populated download, and one with nothing but a size, whose heading names
+// the resource alone.
+func TestFormatMLflowArtifactDownloadMarkdown(t *testing.T) {
+	const tail = "_Content is base64-encoded in the structured JSON output._\n\n" +
+		"---\n💡 **Next steps:**\n" +
+		"- Use `model_registry.download` to download a file of the model version's package by its directory and file name\n"
+	tests := []struct {
+		name  string
+		input MLflowArtifactDownloadOutput
+		want  string
+	}{
+		{
+			name: "all fields populated",
+			input: MLflowArtifactDownloadOutput{
+				ProjectID: "group/project", ModelVersion: "candidate:5", FilePath: "model/model.pkl",
+				ContentBase64: "bW9kZWw=", SizeBytes: 5,
+			},
+			want: "## MLflow Artifact: model/model.pkl\n\n" +
+				"- **Project**: group/project\n" +
+				"- **Model Version**: candidate:5\n" +
+				"- **File Path**: model/model.pkl\n" +
+				"- **Size**: 5 bytes\n\n" + tail,
+		},
+		{
+			name:  "empty fields render the resource heading and the size alone",
+			input: MLflowArtifactDownloadOutput{},
+			want:  "## MLflow Artifact\n\n- **Size**: 0 bytes\n\n" + tail,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := FormatMLflowArtifactDownloadMarkdown(tt.input); got != tt.want {
+				t.Errorf("FormatMLflowArtifactDownloadMarkdown() =\n%q\nwant:\n%q", got, tt.want)
+			}
+		})
+	}
+}
