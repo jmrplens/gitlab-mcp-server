@@ -76,16 +76,24 @@ func TestCapturedReaders_ReadWhatTheSDKDoesNotModel(t *testing.T) {
 // read, that no jobs stay no jobs, and that a count the two decodes do not
 // share is reported rather than joined.
 func TestLintJobs_JoinsEachJobByPosition(t *testing.T) {
-	jobs := []gl.ProjectLintJob{{Name: "build", Stage: "test", Script: []string{"make"}}}
-	extra := LintExtra{Jobs: []LintJobExtra{{TagList: []string{"docker"}, When: "manual", AllowFailure: true}}}
+	jobs := []gl.ProjectLintJob{
+		{Name: "build", Stage: "test", Script: []string{"make"}},
+		{Name: "deploy", Stage: "deploy", Script: []string{"ship"}},
+	}
+	extra := LintExtra{Jobs: []LintJobExtra{
+		{TagList: []string{"docker"}, When: "manual", AllowFailure: true},
+		{TagList: []string{"linux"}, When: "on_success"},
+	}}
 	got, err := LintJobs(jobs, extra)
-	if err != nil || len(got) != 1 || got[0].Name != "build" || got[0].Script[0] != "make" || got[0].TagList[0] != "docker" || got[0].When != "manual" || !got[0].AllowFailure {
-		t.Errorf("LintJobs() = %+v, %v; want the job joined to its captured rest", got, err)
+	if err != nil || len(got) != 2 ||
+		got[0].Name != "build" || got[0].Script[0] != "make" || got[0].TagList[0] != "docker" || got[0].When != "manual" || !got[0].AllowFailure ||
+		got[1].Name != "deploy" || got[1].Script[0] != "ship" || got[1].TagList[0] != "linux" || got[1].When != "on_success" || got[1].AllowFailure {
+		t.Errorf("LintJobs() = %+v, %v; want each job joined to the captured rest at its own position", got, err)
 	}
 	if none, noneErr := LintJobs(nil, LintExtra{}); noneErr != nil || none != nil {
 		t.Errorf("LintJobs(no jobs) = %+v, %v; want nil, nil", none, noneErr)
 	}
-	if short, shortErr := LintJobs(jobs, LintExtra{}); shortErr == nil || !strings.Contains(shortErr.Error(), "0 lint jobs and the SDK decoded 1") {
+	if short, shortErr := LintJobs(jobs, LintExtra{}); shortErr == nil || !strings.Contains(shortErr.Error(), "0 lint jobs and the SDK decoded 2") {
 		t.Errorf("LintJobs(count mismatch) = %+v, %v; want the counts named", short, shortErr)
 	}
 }
