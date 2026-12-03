@@ -501,7 +501,7 @@ func EditVariable(ctx context.Context, client *gitlabclient.Client, input EditVa
 				"only the schedule owner can manage variables. Take ownership first if you are Maintainer+")
 		}
 		return VariableOutput{}, toolutil.WrapErrWithStatusHint("edit_pipeline_schedule_variable", err, http.StatusNotFound,
-			"verify the variable key exists on this schedule with pipeline.schedule_get")
+			hintScheduleVariableNotFound)
 	}
 	return variableOutput(v), nil
 }
@@ -515,6 +515,10 @@ const scheduleVariablePathFormat = "projects/%s/pipeline_schedules/%d/variables/
 
 // opGetScheduleVariable is the operation GetVariable wraps its errors with.
 const opGetScheduleVariable = "get_pipeline_schedule_variable"
+
+// hintScheduleVariableNotFound is what a 404 of a variable read, edit or
+// delete tells the caller to check.
+const hintScheduleVariableNotFound = "verify the variable key exists on this schedule with pipeline.schedule_get"
 
 // GetVariableInput names one variable of a pipeline schedule by its key.
 type GetVariableInput struct {
@@ -554,7 +558,7 @@ func GetVariable(ctx context.Context, client *gitlabclient.Client, input GetVari
 				"reading a schedule variable needs the schedule's ownership or the Maintainer role; pipeline.schedule_get lists the keys without values")
 		}
 		return VariableOutput{}, toolutil.WrapErrWithStatusHint(opGetScheduleVariable, err, http.StatusNotFound,
-			"verify the variable key exists on this schedule with pipeline.schedule_get")
+			hintScheduleVariableNotFound)
 	}
 	return variableOutput(&v), nil
 }
@@ -591,7 +595,7 @@ func DeleteVariable(ctx context.Context, client *gitlabclient.Client, input Dele
 				"only the schedule owner can manage variables")
 		}
 		return toolutil.WrapErrWithStatusHint("delete_pipeline_schedule_variable", err, http.StatusNotFound,
-			"verify the variable key exists on this schedule with pipeline.schedule_get")
+			hintScheduleVariableNotFound)
 	}
 	return nil
 }

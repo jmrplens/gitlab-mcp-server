@@ -14,6 +14,13 @@ import (
 // action specs beside them do not already declare.
 const actionMRMerge = "merge_request.merge"
 
+// labelApprovedBy titles the approvers of a rule or of the merge request,
+// the same in each formatter that lists them.
+const labelApprovedBy = "Approved By"
+
+// hintApproveMR is the next step the approval formatters offer the caller.
+const hintApproveMR = "approve this merge request"
+
 // userCell renders one approver: the "@handle" linked to the profile, and the
 // display name when GitLab sent no username. Both halves are escaped, which the
 // comma-joined list of raw names this replaced was not.
@@ -93,7 +100,7 @@ func FormatStateMarkdown(s StateOutput) string {
 		)
 		return b.String()
 	}
-	t := c.Table("Rules", "ID", "Name", "Type", "Required", "Approved", "Approved By")
+	t := c.Table("Rules", "ID", "Name", "Type", "Required", "Approved", labelApprovedBy)
 	for _, r := range s.Rules {
 		t.Row(
 			strconv.FormatInt(r.ID, 10),
@@ -105,7 +112,7 @@ func FormatStateMarkdown(s StateOutput) string {
 		)
 	}
 	c.End(
-		toolutil.HintAction(actionMRApprove, "approve this merge request"),
+		toolutil.HintAction(actionMRApprove, hintApproveMR),
 		toolutil.HintAction(actionMRUnapprove, "withdraw an approval"),
 	)
 	return b.String()
@@ -238,10 +245,10 @@ func FormatConfigMarkdown(c ConfigOutput) string {
 	card.Bool("Approved", c.Approved)
 	card.Bool("You have approved", c.UserHasApproved)
 	card.Bool("You can approve", c.UserCanApprove)
-	card.Markdown("Approved By", approverList(c.ApprovedBy))
+	card.Markdown(labelApprovedBy, approverList(c.ApprovedBy))
 	WriteEnterpriseRows(card, c.EnterpriseApprovalState)
 	card.End(
-		toolutil.HintAction(actionMRApprove, "approve this merge request"),
+		toolutil.HintAction(actionMRApprove, hintApproveMR),
 		toolutil.HintAction(actionMRUnapprove, "withdraw your approval"),
 		toolutil.HintAction(actionApprovalState, "see each approval rule and whether it is satisfied"),
 		toolutil.HintAction(actionApprovalRules, "list the configured rules"),
@@ -285,7 +292,7 @@ func FormatMRSettingsMarkdown(s MRSettingsOutput) string {
 		c.End(toolutil.HintAction(actionApprovalRuleCreate, "add an approval rule"))
 		return b.String()
 	}
-	t := c.Table("Rules", "ID", "Name", "Type", "Required", "Approved", "Code Owner", "Approved By", "Commented By")
+	t := c.Table("Rules", "ID", "Name", "Type", "Required", "Approved", "Code Owner", labelApprovedBy, "Commented By")
 	for _, r := range s.Rules {
 		t.Row(
 			strconv.FormatInt(r.ID, 10),
@@ -300,7 +307,7 @@ func FormatMRSettingsMarkdown(s MRSettingsOutput) string {
 	}
 	c.End(
 		toolutil.HintAction(actionApprovalRuleGet, "read one of these rules in full"),
-		toolutil.HintAction(actionMRApprove, "approve this merge request"),
+		toolutil.HintAction(actionMRApprove, hintApproveMR),
 	)
 	return b.String()
 }

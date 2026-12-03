@@ -268,13 +268,13 @@ var eventActionMeta = map[string]eventActionMetaEntry{
 		usage:       "List the iteration-change audit events for one issue (when the iteration was assigned or removed and by whom). Requires GitLab Premium/Ultimate.",
 		aliases:     []string{"list issue iteration events", "issue iteration history", "iteration changes on issue"},
 		description: "List iteration events for an issue (Premium/Ultimate). Returns: iteration events with action, the iteration object, the acting user, and pagination metadata. See also: gitlab_issue_iteration_event_get, gitlab_issue_get.",
-		related:     []string{"issue.event_issue_iteration_get", "issue.event_issue_weight_list", actionIssueLabelList, actionIssueGet},
+		related:     []string{"issue.event_issue_iteration_get", actionIssueWeightList, actionIssueLabelList, actionIssueGet},
 	},
 	"gitlab_issue_iteration_event_get": {
 		usage:       "Fetch one issue iteration-change event by id (a single iteration assignment or removal). Requires GitLab Premium/Ultimate.",
 		aliases:     []string{"get issue iteration event", "show issue iteration change", "fetch issue iteration event", "view issue iteration change"},
 		description: "Get a single iteration event for an issue (Premium/Ultimate). Returns: the event with action, the iteration object, and the acting user. See also: gitlab_issue_iteration_event_list.",
-		related:     []string{"issue.event_issue_iteration_list", "issue.event_issue_weight_list", actionIssueLabelGet, actionIssueGet},
+		related:     []string{"issue.event_issue_iteration_list", actionIssueWeightList, actionIssueLabelGet, actionIssueGet},
 	},
 	"gitlab_issue_weight_event_list": {
 		usage:       "List the weight-change audit events for one issue (each weight value set and by whom). Requires GitLab Premium/Ultimate.",

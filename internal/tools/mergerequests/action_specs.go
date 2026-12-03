@@ -33,6 +33,7 @@ const (
 	actionMRDependencies    = "merge_request.dependencies_list"
 	actionMRBlockees        = "merge_request.blockees_list"
 	actionMRDependencyGet   = "merge_request.dependency_get"
+	actionMRDependencyDel   = "merge_request.dependency_delete"
 	actionMRParticipants    = "merge_request.participants"
 	actionMRTimeStats       = "merge_request.time_stats"
 	actionMRTimeEstimateSet = "merge_request.time_estimate_set"
@@ -404,7 +405,7 @@ func mergeRequestActionMetadataTable() map[string]mergeRequestActionMetadata {
 		"dependency_create": {
 			usage:       "Add a blocking dependency so this merge request cannot merge until the specified blocking MR is merged. Name the blocking MR once, by its global ID (blocking_merge_request_id) or by its IID (blocking_merge_request_iid), with blocking_project_id when it belongs to another project.",
 			aliases:     []string{"create merge request dependency", "add mr dependency", "block mr on another mr"},
-			related:     []string{"merge_request.dependency_delete", actionMRDependencies, actionMRMerge},
+			related:     []string{actionMRDependencyDel, actionMRDependencies, actionMRMerge},
 			description: "Add a blocking dependency to a merge request. Returns: the created dependency linking the MR to its blocking MR. See also: gitlab_mr_dependency_delete, gitlab_mr_dependencies_list.",
 		},
 		"dependency_delete": {
@@ -422,13 +423,13 @@ func mergeRequestActionMetadataTable() map[string]mergeRequestActionMetadata {
 		"dependencies_list": {
 			usage:       "List the blocking dependencies of a merge request (the MRs that must merge first), one page at a time with page and per_page.",
 			aliases:     []string{"list merge request dependencies", "list mr dependencies", "show mr blockers"},
-			related:     []string{"merge_request.dependency_create", "merge_request.dependency_delete"},
+			related:     []string{"merge_request.dependency_create", actionMRDependencyDel},
 			description: "List a merge request's blocking dependencies. Returns: the dependency links with blocking MR references and their states, with pagination metadata. See also: gitlab_mr_dependency_create, gitlab_mr_dependency_delete.",
 		},
 		"dependency_get": {
 			usage:       "Read one blocking dependency of a merge request by block_id, the dependency's own id as " + actionMRDependencies + " reports it, with both the blocking and the blocked merge request.",
 			aliases:     []string{"get merge request dependency", "show mr dependency", "read mr block"},
-			related:     []string{actionMRDependencies, "merge_request.dependency_delete", actionMRBlockees},
+			related:     []string{actionMRDependencies, actionMRDependencyDel, actionMRBlockees},
 			description: "Get one blocking dependency of a merge request. Returns: the dependency with its blocking and blocked merge requests and the project ID. See also: gitlab_mr_dependencies_list, gitlab_mr_dependency_delete, gitlab_mr_blockees_list.",
 		},
 		"blockees_list": {
