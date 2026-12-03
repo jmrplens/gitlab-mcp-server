@@ -30,7 +30,7 @@ Pipeline schedules (with their variables, running one now and taking one over), 
 
 Every tier serves the whole group, on self-managed instances and on GitLab.com alike.
 
-Read-only actions: 16 of 34, the ones a deployment in read-only mode keeps. A token with `read_api` and not `api` is served 17 of the 34.
+Read-only actions: 18 of 36, the ones a deployment in read-only mode keeps. A token with `read_api` and not `api` is served 19 of the 36.
 
 ## Actions
 
@@ -44,6 +44,7 @@ The description of each action, and of each of its parameters, is the text the s
 | [`pipeline.get`](#pipelineget)                                                             | `gitlab_pipeline_get`                               |
 | [`pipeline.latest`](#pipelinelatest)                                                       | `gitlab_pipeline_latest`                            |
 | [`pipeline.list`](#pipelinelist)                                                           | `gitlab_pipeline_list`                              |
+| [`pipeline.list_mine`](#pipelinelist_mine)                                                 | `gitlab_pipeline_list_mine`                         |
 | [`pipeline.resource_group_current_job`](#pipelineresource_group_current_job)               | `gitlab_resource_group_current_job`                 |
 | [`pipeline.resource_group_edit`](#pipelineresource_group_edit)                             | `gitlab_edit_resource_group`                        |
 | [`pipeline.resource_group_get`](#pipelineresource_group_get)                               | `gitlab_get_resource_group`                         |
@@ -56,6 +57,7 @@ The description of each action, and of each of its parameters, is the text the s
 | [`pipeline.schedule_delete_variable`](#pipelineschedule_delete_variable)                   | `gitlab_pipeline_schedule_delete_variable`          |
 | [`pipeline.schedule_edit_variable`](#pipelineschedule_edit_variable)                       | `gitlab_pipeline_schedule_edit_variable`            |
 | [`pipeline.schedule_get`](#pipelineschedule_get)                                           | `gitlab_pipeline_schedule_get`                      |
+| [`pipeline.schedule_get_variable`](#pipelineschedule_get_variable)                         | `gitlab_pipeline_schedule_get_variable`             |
 | [`pipeline.schedule_list`](#pipelineschedule_list)                                         | `gitlab_pipeline_schedule_list`                     |
 | [`pipeline.schedule_list_triggered_pipelines`](#pipelineschedule_list_triggered_pipelines) | `gitlab_pipeline_schedule_list_triggered_pipelines` |
 | [`pipeline.schedule_run`](#pipelineschedule_run)                                           | `gitlab_pipeline_schedule_run`                      |
@@ -200,6 +202,27 @@ The description of each action, and of each of its parameters, is the text the s
 | `updated_before` | `string`                                                                                                                                                                                                                                                     | no        | Return pipelines updated before date (ISO 8601 format, e.g. 2025-12-31T23:59:59Z)                                                                                                                                                               |
 | `username`       | `string`                                                                                                                                                                                                                                                     | no        | Filter by username that triggered the pipeline                                                                                                                                                                                                  |
 | `yaml_errors`    | `boolean`                                                                                                                                                                                                                                                    | no        | Return only pipelines with YAML errors                                                                                                                                                                                                          |
+
+### `pipeline.list_mine`
+
+> List the pipelines the authenticated user triggered across projects, newest first. Returns: pipeline IDs, projects, statuses, sources, refs, timing and detailed status, with a next_page_token. See also: [`pipeline.list`](#pipelinelist), [`pipeline.get`](#pipelineget), [`job.list_project`](/gitlab-mcp-server/reference/tools/job/#joblist_project).
+
+- **Meta-tool**: `gitlab_pipeline`, action `list_mine`
+- **Individual tool**: `gitlab_pipeline_list_mine`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Pipeline: Read at user ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#pipeline))
+- **Behavior**: read-only, idempotent
+
+| Parameter        | Type                                                                                                                                                                                                                                                         | Mandatory | Description                                                                                                                                                                                                                                                                                                    |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `created_after`  | `string`                                                                                                                                                                                                                                                     | no        | Return pipelines created after this time (ISO 8601 format, e.g. 2026-01-01T00:00:00Z)                                                                                                                                                                                                                          |
+| `created_before` | `string`                                                                                                                                                                                                                                                     | no        | Return pipelines created before this time (ISO 8601 format, e.g. 2026-12-31T23:59:59Z)                                                                                                                                                                                                                         |
+| `order_by`       | `string` (`created_at`)                                                                                                                                                                                                                                      | no        | Order by field: created_at, the only order GitLab accepts here and its default                                                                                                                                                                                                                                 |
+| `page_token`     | `string`                                                                                                                                                                                                                                                     | no        | Next page of the listing: the next_page_token of the previous response of this action, passed back unchanged. Leave it empty for the first page. GitLab pages this list by cursor only, so it has no page number                                                                                               |
+| `per_page`       | `integer`                                                                                                                                                                                                                                                    | no        | Items per page. Defaults to 20, minimum 1, maximum 100                                                                                                                                                                                                                                                         |
+| `sort`           | `string` (`desc`)                                                                                                                                                                                                                                            | no        | Sort direction: desc, the only direction GitLab accepts here and its default                                                                                                                                                                                                                                   |
+| `source`         | `string` (`api`, `chat`, `external`, `external_pull_request_event`, `merge_request_event`, `ondemand_dast_scan`, `ondemand_dast_validation`, `parent_pipeline`, `pipeline`, `push`, `schedule`, `security_orchestration_policy`, `trigger`, `web`, `webide`) | no        | Filter by pipeline source (api, chat, external, external_pull_request_event, merge_request_event, ondemand_dast_scan, ondemand_dast_validation, parent_pipeline, pipeline, push, schedule, security_orchestration_policy, trigger, web, webide). Child pipelines are left out unless source is parent_pipeline |
 
 ### `pipeline.resource_group_current_job`
 
@@ -406,6 +429,23 @@ The description of each action, and of each of its parameters, is the text the s
 
 | Parameter     | Type             | Mandatory | Description                    |
 | ------------- | ---------------- | --------- | ------------------------------ |
+| `project_id`  | `string/integer` | yes       | Project ID or URL-encoded path |
+| `schedule_id` | `integer`        | yes       | Pipeline schedule ID           |
+
+### `pipeline.schedule_get_variable`
+
+> Get one pipeline schedule variable. Returns: the variable with key, value, variable_type, and raw. See also: [`pipeline.schedule_get`](#pipelineschedule_get), [`pipeline.schedule_edit_variable`](#pipelineschedule_edit_variable), [`pipeline.schedule_delete_variable`](#pipelineschedule_delete_variable).
+
+- **Meta-tool**: `gitlab_pipeline`, action `schedule_get_variable`
+- **Individual tool**: `gitlab_pipeline_schedule_get_variable`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Pipeline Schedule: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#pipeline))
+- **Behavior**: read-only, idempotent
+
+| Parameter     | Type             | Mandatory | Description                    |
+| ------------- | ---------------- | --------- | ------------------------------ |
+| `key`         | `string`         | yes       | Variable key to read           |
 | `project_id`  | `string/integer` | yes       | Project ID or URL-encoded path |
 | `schedule_id` | `integer`        | yes       | Pipeline schedule ID           |
 

@@ -30,7 +30,7 @@ Aprobar, fusionar y el resto del ciclo de vida del merge request están en [Merg
 
 Todos los niveles sirven el grupo completo, tanto en instancias autogestionadas como en GitLab.com.
 
-Acciones de solo lectura: 10 de 23, las que conserva un despliegue en modo de solo lectura. A un token con `read_api` y sin `api` se le sirven 10 de las 23.
+Acciones de solo lectura: 12 de 27, las que conserva un despliegue en modo de solo lectura. A un token con `read_api` y sin `api` se le sirven 12 de las 27.
 
 ## Acciones
 
@@ -45,6 +45,8 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 | [`mr_review.discussion_get`](#mr_reviewdiscussion_get)                 | `gitlab_mr_discussion_get`         |
 | [`mr_review.discussion_list`](#mr_reviewdiscussion_list)               | `gitlab_mr_discussion_list`        |
 | [`mr_review.discussion_note_delete`](#mr_reviewdiscussion_note_delete) | `gitlab_mr_discussion_note_delete` |
+| [`mr_review.discussion_note_get`](#mr_reviewdiscussion_note_get)       | `gitlab_mr_discussion_note_get`    |
+| [`mr_review.discussion_note_list`](#mr_reviewdiscussion_note_list)     | `gitlab_mr_discussion_note_list`   |
 | [`mr_review.discussion_note_update`](#mr_reviewdiscussion_note_update) | `gitlab_mr_discussion_note_update` |
 | [`mr_review.discussion_reply`](#mr_reviewdiscussion_reply)             | `gitlab_mr_discussion_reply`       |
 | [`mr_review.discussion_resolve`](#mr_reviewdiscussion_resolve)         | `gitlab_mr_discussion_resolve`     |
@@ -61,6 +63,8 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 | [`mr_review.note_list`](#mr_reviewnote_list)                           | `gitlab_mr_notes_list`             |
 | [`mr_review.note_update`](#mr_reviewnote_update)                       | `gitlab_mr_note_update`            |
 | [`mr_review.raw_diffs`](#mr_reviewraw_diffs)                           | `gitlab_mr_raw_diffs`              |
+| [`mr_review.suggestion_apply`](#mr_reviewsuggestion_apply)             | `gitlab_mr_suggestion_apply`       |
+| [`mr_review.suggestion_batch_apply`](#mr_reviewsuggestion_batch_apply) | `gitlab_mr_suggestion_batch_apply` |
 
 ### `mr_review.changes_get`
 
@@ -191,6 +195,41 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 | `discussion_id`     | `string`         | sí        | ID of the discussion containing the note                   |
 | `merge_request_iid` | `integer`        | sí        | Merge request IID (project-scoped, not 'merge_request_id') |
 | `note_id`           | `integer`        | sí        | ID of the note to delete                                   |
+| `project_id`        | `string/integer` | sí        | Project ID or URL-encoded path                             |
+
+### `mr_review.discussion_note_get`
+
+> Get one note of a merge request discussion thread. Returns: the note (author, body, timestamps, system flag, resolvable and resolved state, diff position, suggestions with their appliable and applied flags). See also: [`mr_review.discussion_note_list`](#mr_reviewdiscussion_note_list), [`mr_review.suggestion_apply`](#mr_reviewsuggestion_apply), [`mr_review.discussion_note_update`](#mr_reviewdiscussion_note_update).
+
+- **Meta-herramienta**: `gitlab_mr_review`, acción `discussion_note_get`
+- **Herramienta individual**: `gitlab_mr_discussion_note_get`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token de grano fino**: Merge Request: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#mr_review))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro           | Tipo             | Requerido | Descripción                                                |
+| ------------------- | ---------------- | --------- | ---------------------------------------------------------- |
+| `discussion_id`     | `string`         | sí        | ID of the discussion containing the note                   |
+| `merge_request_iid` | `integer`        | sí        | Merge request IID (project-scoped, not 'merge_request_id') |
+| `note_id`           | `integer`        | sí        | ID of the note to read                                     |
+| `project_id`        | `string/integer` | sí        | Project ID or URL-encoded path                             |
+
+### `mr_review.discussion_note_list`
+
+> List the notes of a merge request discussion thread. Returns: every note of the thread (author, body, system flag, resolvable and resolved state, diff position, suggestions). See also: [`mr_review.discussion_note_get`](#mr_reviewdiscussion_note_get), [`mr_review.discussion_get`](#mr_reviewdiscussion_get), [`mr_review.discussion_reply`](#mr_reviewdiscussion_reply).
+
+- **Meta-herramienta**: `gitlab_mr_review`, acción `discussion_note_list`
+- **Herramienta individual**: `gitlab_mr_discussion_note_list`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token de grano fino**: Merge Request: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#mr_review))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro           | Tipo             | Requerido | Descripción                                                |
+| ------------------- | ---------------- | --------- | ---------------------------------------------------------- |
+| `discussion_id`     | `string`         | sí        | ID of the discussion whose notes are listed                |
+| `merge_request_iid` | `integer`        | sí        | Merge request IID (project-scoped, not 'merge_request_id') |
 | `project_id`        | `string/integer` | sí        | Project ID or URL-encoded path                             |
 
 ### `mr_review.discussion_note_update`
@@ -497,3 +536,35 @@ Además necesita al menos uno de estos: `note`; `position`.
 | ------------------- | ---------------- | --------- | ------------------------------ |
 | `merge_request_iid` | `integer`        | sí        | Merge request internal ID      |
 | `project_id`        | `string/integer` | sí        | Project ID or URL-encoded path |
+
+### `mr_review.suggestion_apply`
+
+> Apply a code suggestion of a merge request diff note, committing it to the source branch. Returns: the suggestion (lines, content before and after, appliable and applied flags). See also: [`mr_review.suggestion_batch_apply`](#mr_reviewsuggestion_batch_apply), [`mr_review.discussion_note_get`](#mr_reviewdiscussion_note_get), [`mr_review.changes_get`](#mr_reviewchanges_get).
+
+- **Meta-herramienta**: `gitlab_mr_review`, acción `suggestion_apply`
+- **Herramienta individual**: `gitlab_mr_suggestion_apply`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Suggestion: Apply en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#mr_review))
+- **Comportamiento**: escribe, no idempotente
+
+| Parámetro        | Tipo      | Requerido | Descripción                                                                                                       |
+| ---------------- | --------- | --------- | ----------------------------------------------------------------------------------------------------------------- |
+| `suggestion_id`  | `integer` | sí        | ID of the suggestion, from the suggestions field of a merge request diff note                                     |
+| `commit_message` | `string`  | no        | Commit message to use instead of the default generated message or the project's default suggestion commit message |
+
+### `mr_review.suggestion_batch_apply`
+
+> Apply several code suggestions of one merge request in a single commit. Returns: the applied suggestions (lines, appliable and applied flags). See also: [`mr_review.suggestion_apply`](#mr_reviewsuggestion_apply), [`mr_review.discussion_get`](#mr_reviewdiscussion_get), [`mr_review.changes_get`](#mr_reviewchanges_get).
+
+- **Meta-herramienta**: `gitlab_mr_review`, acción `suggestion_batch_apply`
+- **Herramienta individual**: `gitlab_mr_suggestion_batch_apply`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Suggestion: Apply en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#mr_review))
+- **Comportamiento**: escribe, no idempotente
+
+| Parámetro        | Tipo        | Requerido | Descripción                                                                                                             |
+| ---------------- | ----------- | --------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `suggestion_ids` | `integer[]` | sí        | IDs of the suggestions to apply in one commit, each from the suggestions field of a diff note of the same merge request |
+| `commit_message` | `string`    | no        | Commit message to use instead of the default generated message or the project's default suggestion commit message       |

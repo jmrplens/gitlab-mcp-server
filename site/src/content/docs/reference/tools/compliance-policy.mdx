@@ -24,22 +24,35 @@ One administrator setting of the instance: the namespace that centrally manages 
 
 ## Availability
 
-How many of these actions an instance serves at each tier, out of a total of 2:
+How many of these actions an instance serves at each tier, out of a total of 15:
 
 - **Free**: 0
 - **Premium**: 0
-- **Ultimate**: 2
+- **Ultimate**: 15
 
-Read-only actions: 1 of 2, the ones a deployment in read-only mode keeps. A token with `read_api` and not `api` is served 1 of the 2.
+Read-only actions: 8 of 15, the ones a deployment in read-only mode keeps. A token with `read_api` and not `api` is served 8 of the 15.
 
 ## Actions
 
-The description of each action, and of each of its parameters, is the text the server serves for it on the default surface, quoted as served. The token lines say what GitLab 19.6.1 requires of a token for the requests each action sends; on an instance with Admin Mode turned on, an action only an administrator may run also needs `admin_mode`.
+The description of each action, and of each of its parameters, is the text the server serves for it on the default surface, quoted as served. The token lines say what GitLab 19.6.1 requires of a token for the requests each action sends; on an instance with Admin Mode turned on, an action only an administrator may run also needs `admin_mode`. A destructive action runs only once confirmed, unless `GITLAB_MCP_YOLO_MODE` (or `AUTOPILOT`) skips that step: the dynamic surface needs `confirm: true` on `gitlab_execute_action`, and the other two take a `confirm` parameter or the client's prompt ([Destructive actions](/gitlab-mcp-server/operations/security/#destructive-actions)).
 
-| Action                                                 | Individual                                 |
-| ------------------------------------------------------ | ------------------------------------------ |
-| [`compliance_policy.get`](#compliance_policyget)       | `gitlab_get_compliance_policy_settings`    |
-| [`compliance_policy.update`](#compliance_policyupdate) | `gitlab_update_compliance_policy_settings` |
+| Action                                                                                       | Individual                                           |
+| -------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| [`compliance_policy.get`](#compliance_policyget)                                             | `gitlab_get_compliance_policy_settings`              |
+| [`compliance_policy.store_action_list`](#compliance_policystore_action_list)                 | `gitlab_compliance_policy_store_action_list`         |
+| [`compliance_policy.store_group_create`](#compliance_policystore_group_create)               | `gitlab_compliance_policy_store_group_create`        |
+| [`compliance_policy.store_group_delete`](#compliance_policystore_group_delete)               | `gitlab_compliance_policy_store_group_delete`        |
+| [`compliance_policy.store_group_get`](#compliance_policystore_group_get)                     | `gitlab_compliance_policy_store_group_get`           |
+| [`compliance_policy.store_group_list`](#compliance_policystore_group_list)                   | `gitlab_compliance_policy_store_group_list`          |
+| [`compliance_policy.store_group_update`](#compliance_policystore_group_update)               | `gitlab_compliance_policy_store_group_update`        |
+| [`compliance_policy.store_organization_create`](#compliance_policystore_organization_create) | `gitlab_compliance_policy_store_organization_create` |
+| [`compliance_policy.store_organization_delete`](#compliance_policystore_organization_delete) | `gitlab_compliance_policy_store_organization_delete` |
+| [`compliance_policy.store_organization_get`](#compliance_policystore_organization_get)       | `gitlab_compliance_policy_store_organization_get`    |
+| [`compliance_policy.store_organization_list`](#compliance_policystore_organization_list)     | `gitlab_compliance_policy_store_organization_list`   |
+| [`compliance_policy.store_organization_update`](#compliance_policystore_organization_update) | `gitlab_compliance_policy_store_organization_update` |
+| [`compliance_policy.store_rule_list`](#compliance_policystore_rule_list)                     | `gitlab_compliance_policy_store_rule_list`           |
+| [`compliance_policy.store_trigger_list`](#compliance_policystore_trigger_list)               | `gitlab_compliance_policy_store_trigger_list`        |
+| [`compliance_policy.update`](#compliance_policyupdate)                                       | `gitlab_update_compliance_policy_settings`           |
 
 ### `compliance_policy.get`
 
@@ -50,6 +63,250 @@ The description of each action, and of each of its parameters, is the text the s
 - **Tier**: Ultimate
 - **Classic or OAuth token**: `read_api` (or `api`)
 - **Fine-grained token**: Compliance Policy Setting: Read at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#compliance_policy))
+- **Behavior**: read-only, idempotent
+
+No parameters.
+
+### `compliance_policy.store_action_list`
+
+> List the actions a policy store security policy can take. Returns: each action's id and name. See also: [`compliance_policy.store_trigger_list`](#compliance_policystore_trigger_list), [`compliance_policy.store_rule_list`](#compliance_policystore_rule_list).
+
+- **Meta-tool**: `gitlab_compliance_policy`, action `store_action_list`
+- **Individual tool**: `gitlab_compliance_policy_store_action_list`
+- **Tier**: Ultimate
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Not reachable at this release: GitLab marks `GET /security/policy_store/actions` as not yet supported for fine-grained tokens ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#compliance_policy))
+- **Behavior**: read-only, idempotent
+
+No parameters.
+
+### `compliance_policy.store_group_create`
+
+> Create a policy store security policy in a group. Returns: the created policy with its compiled Rego and version 1. See also: [`compliance_policy.store_trigger_list`](#compliance_policystore_trigger_list), [`compliance_policy.store_group_list`](#compliance_policystore_group_list).
+
+- **Meta-tool**: `gitlab_compliance_policy`, action `store_group_create`
+- **Individual tool**: `gitlab_compliance_policy_store_group_create`
+- **Tier**: Ultimate
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Policy Store Policy: Create at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#compliance_policy))
+- **Behavior**: writes, not idempotent
+
+| Parameter         | Type                                  | Mandatory | Description                                                                                                                                                                                                         |
+| ----------------- | ------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `group_id`        | `string/integer`                      | yes       | Group ID or URL-encoded path                                                                                                                                                                                        |
+| `name`            | `string`                              | yes       | Name of the policy, at most 255 characters and unique in the organization                                                                                                                                           |
+| `rules`           | `object[]`                            | yes       | Rules of the policy, at least one and at most 5                                                                                                                                                                     |
+| `trigger_type`    | `string`                              | yes       | Trigger the policy responds to, one ID compliance_policy.store_trigger_list returns. A group policy takes only the three project triggers (Project settings change requested, Project created, Project transferred) |
+| `actions`         | `object[]`                            | no        | Actions the policy takes, at most 5                                                                                                                                                                                 |
+| `description`     | `string`                              | no        | Description of the policy, at most 4096 characters                                                                                                                                                                  |
+| `lifecycle_state` | `string` (`active`, `disabled`)       | no        | Lifecycle state. GitLab defaults to active                                                                                                                                                                          |
+| `mode`            | `string` (`audit`, `warn`, `enforce`) | no        | Enforcement mode. GitLab defaults to warn                                                                                                                                                                           |
+| `policy_scope`    | `object`                              | no        | Structured scope GitLab compiles into scope_rego: match_mode (all or any) and criteria such as projects, groups or compliance_frameworks. Not with scope_rego                                                       |
+| `scope_rego`      | `string`                              | no        | Scope written directly as a Rego program, at most 4096 characters. Not with policy_scope                                                                                                                            |
+
+### `compliance_policy.store_group_delete`
+
+> Delete a policy store security policy of a group. Requires confirmation. Returns: a success confirmation. See also: [`compliance_policy.store_group_list`](#compliance_policystore_group_list), [`compliance_policy.store_group_update`](#compliance_policystore_group_update).
+
+- **Meta-tool**: `gitlab_compliance_policy`, action `store_group_delete`
+- **Individual tool**: `gitlab_compliance_policy_store_group_delete`
+- **Tier**: Ultimate
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Policy Store Policy: Delete at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#compliance_policy))
+- **Behavior**: writes, destructive (needs confirmation), idempotent
+
+| Parameter   | Type             | Mandatory | Description                  |
+| ----------- | ---------------- | --------- | ---------------------------- |
+| `group_id`  | `string/integer` | yes       | Group ID or URL-encoded path |
+| `policy_id` | `integer`        | yes       | Policy ID                    |
+
+### `compliance_policy.store_group_get`
+
+> Get one policy store security policy of a group. Returns: the policy with its trigger, rules, actions, scope, compiled Rego, mode, lifecycle state and version. See also: [`compliance_policy.store_group_list`](#compliance_policystore_group_list), [`compliance_policy.store_group_update`](#compliance_policystore_group_update).
+
+- **Meta-tool**: `gitlab_compliance_policy`, action `store_group_get`
+- **Individual tool**: `gitlab_compliance_policy_store_group_get`
+- **Tier**: Ultimate
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Policy Store Policy: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#compliance_policy))
+- **Behavior**: read-only, idempotent
+
+| Parameter   | Type             | Mandatory | Description                  |
+| ----------- | ---------------- | --------- | ---------------------------- |
+| `group_id`  | `string/integer` | yes       | Group ID or URL-encoded path |
+| `policy_id` | `integer`        | yes       | Policy ID                    |
+
+### `compliance_policy.store_group_list`
+
+> List the policy store security policies of a group. Returns: each policy's id, name, trigger, mode, lifecycle state and version, with pagination. See also: [`compliance_policy.store_group_get`](#compliance_policystore_group_get), [`compliance_policy.store_group_create`](#compliance_policystore_group_create).
+
+- **Meta-tool**: `gitlab_compliance_policy`, action `store_group_list`
+- **Individual tool**: `gitlab_compliance_policy_store_group_list`
+- **Tier**: Ultimate
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Policy Store Policy: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#compliance_policy))
+- **Behavior**: read-only, idempotent
+
+| Parameter         | Type                                   | Mandatory | Description                                                                                                           |
+| ----------------- | -------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `group_id`        | `string/integer`                       | yes       | Group ID or URL-encoded path                                                                                          |
+| `lifecycle_state` | `string` (`active`, `disabled`, `all`) | no        | Return only active policies (GitLab's default), only disabled ones, or all of them                                    |
+| `page`            | `integer`                              | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page`        | `integer`                              | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
+| `trigger_type`    | `string`                               | no        | Return only the policies that respond to this trigger, one ID compliance_policy.store_trigger_list returns            |
+
+### `compliance_policy.store_group_update`
+
+> Update a policy store security policy of a group. Returns: the policy as stored after the change, with its version. See also: [`compliance_policy.store_group_get`](#compliance_policystore_group_get), [`compliance_policy.store_group_delete`](#compliance_policystore_group_delete).
+
+- **Meta-tool**: `gitlab_compliance_policy`, action `store_group_update`
+- **Individual tool**: `gitlab_compliance_policy_store_group_update`
+- **Tier**: Ultimate
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Policy Store Policy: Update at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#compliance_policy))
+- **Behavior**: writes, idempotent
+
+| Parameter         | Type                                  | Mandatory | Description                                                                                                                                                                                      |
+| ----------------- | ------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `group_id`        | `string/integer`                      | yes       | Group ID or URL-encoded path                                                                                                                                                                     |
+| `policy_id`       | `integer`                             | yes       | Policy ID                                                                                                                                                                                        |
+| `actions`         | `object[]`                            | no        | Actions that replace the stored ones, at most 5                                                                                                                                                  |
+| `description`     | `string`                              | no        | New description, at most 4096 characters                                                                                                                                                         |
+| `lifecycle_state` | `string` (`active`, `disabled`)       | no        | New lifecycle state                                                                                                                                                                              |
+| `mode`            | `string` (`audit`, `warn`, `enforce`) | no        | New enforcement mode                                                                                                                                                                             |
+| `name`            | `string`                              | no        | New name, at most 255 characters and unique in the organization                                                                                                                                  |
+| `policy_scope`    | `object`                              | no        | New structured scope GitLab compiles into scope_rego. Not with a non-empty scope_rego                                                                                                            |
+| `rules`           | `object[]`                            | no        | Rules that replace the stored ones, at most 5                                                                                                                                                    |
+| `scope_rego`      | `string`                              | no        | New scope as a Rego program, at most 4096 characters. An empty one retires an authored program and recompiles from policy_scope                                                                  |
+| `trigger_type`    | `string`                              | no        | New trigger, one ID compliance_policy.store_trigger_list returns. A group policy takes only the three project triggers (Project settings change requested, Project created, Project transferred) |
+
+Also needs at least one of: `name`; `description`; `trigger_type`; `rules`; `actions`; `mode`; `lifecycle_state`; `policy_scope`; `scope_rego`.
+
+### `compliance_policy.store_organization_create`
+
+> Create a policy store security policy in an organization. Returns: the created policy with its compiled Rego and version 1. See also: [`compliance_policy.store_trigger_list`](#compliance_policystore_trigger_list), [`compliance_policy.store_organization_list`](#compliance_policystore_organization_list).
+
+- **Meta-tool**: `gitlab_compliance_policy`, action `store_organization_create`
+- **Individual tool**: `gitlab_compliance_policy_store_organization_create`
+- **Tier**: Ultimate
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Policy Store Policy: Create at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#compliance_policy))
+- **Behavior**: writes, not idempotent
+
+| Parameter         | Type                                  | Mandatory | Description                                                                                                                                                                                                         |
+| ----------------- | ------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`            | `string`                              | yes       | Name of the policy, at most 255 characters and unique in the organization                                                                                                                                           |
+| `organization_id` | `integer`                             | yes       | Organization ID                                                                                                                                                                                                     |
+| `rules`           | `object[]`                            | yes       | Rules of the policy, at least one and at most 5                                                                                                                                                                     |
+| `trigger_type`    | `string`                              | yes       | Trigger the policy responds to, one ID compliance_policy.store_trigger_list returns. A group policy takes only the three project triggers (Project settings change requested, Project created, Project transferred) |
+| `actions`         | `object[]`                            | no        | Actions the policy takes, at most 5                                                                                                                                                                                 |
+| `description`     | `string`                              | no        | Description of the policy, at most 4096 characters                                                                                                                                                                  |
+| `lifecycle_state` | `string` (`active`, `disabled`)       | no        | Lifecycle state. GitLab defaults to active                                                                                                                                                                          |
+| `mode`            | `string` (`audit`, `warn`, `enforce`) | no        | Enforcement mode. GitLab defaults to warn                                                                                                                                                                           |
+| `policy_scope`    | `object`                              | no        | Structured scope GitLab compiles into scope_rego: match_mode (all or any) and criteria such as projects, groups or compliance_frameworks. Not with scope_rego                                                       |
+| `scope_rego`      | `string`                              | no        | Scope written directly as a Rego program, at most 4096 characters. Not with policy_scope                                                                                                                            |
+
+### `compliance_policy.store_organization_delete`
+
+> Delete a policy store security policy of an organization. Requires confirmation. Returns: a success confirmation. See also: [`compliance_policy.store_organization_list`](#compliance_policystore_organization_list), [`compliance_policy.store_organization_update`](#compliance_policystore_organization_update).
+
+- **Meta-tool**: `gitlab_compliance_policy`, action `store_organization_delete`
+- **Individual tool**: `gitlab_compliance_policy_store_organization_delete`
+- **Tier**: Ultimate
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Policy Store Policy: Delete at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#compliance_policy))
+- **Behavior**: writes, destructive (needs confirmation), idempotent
+
+| Parameter         | Type      | Mandatory | Description     |
+| ----------------- | --------- | --------- | --------------- |
+| `organization_id` | `integer` | yes       | Organization ID |
+| `policy_id`       | `integer` | yes       | Policy ID       |
+
+### `compliance_policy.store_organization_get`
+
+> Get one policy store security policy of an organization. Returns: the policy with its trigger, rules, actions, scope, compiled Rego, mode, lifecycle state and version. See also: [`compliance_policy.store_organization_list`](#compliance_policystore_organization_list), [`compliance_policy.store_organization_update`](#compliance_policystore_organization_update).
+
+- **Meta-tool**: `gitlab_compliance_policy`, action `store_organization_get`
+- **Individual tool**: `gitlab_compliance_policy_store_organization_get`
+- **Tier**: Ultimate
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Policy Store Policy: Read at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#compliance_policy))
+- **Behavior**: read-only, idempotent
+
+| Parameter         | Type      | Mandatory | Description     |
+| ----------------- | --------- | --------- | --------------- |
+| `organization_id` | `integer` | yes       | Organization ID |
+| `policy_id`       | `integer` | yes       | Policy ID       |
+
+### `compliance_policy.store_organization_list`
+
+> List the policy store security policies of an organization. Returns: each policy's id, name, trigger, mode, lifecycle state and version, with pagination. See also: [`compliance_policy.store_organization_get`](#compliance_policystore_organization_get), [`compliance_policy.store_organization_create`](#compliance_policystore_organization_create).
+
+- **Meta-tool**: `gitlab_compliance_policy`, action `store_organization_list`
+- **Individual tool**: `gitlab_compliance_policy_store_organization_list`
+- **Tier**: Ultimate
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Policy Store Policy: Read at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#compliance_policy))
+- **Behavior**: read-only, idempotent
+
+| Parameter         | Type                                   | Mandatory | Description                                                                                                                    |
+| ----------------- | -------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `organization_id` | `integer`                              | yes       | Organization ID                                                                                                                |
+| `lifecycle_state` | `string` (`active`, `disabled`, `all`) | no        | Return only active policies (GitLab's default), only disabled ones, or all of them                                             |
+| `namespace_ids`   | `integer[]`                            | no        | Return only the policies of these namespaces, usually a group and its ancestors, plus the organization-wide ones. Up to 21 IDs |
+| `page`            | `integer`                              | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.          |
+| `per_page`        | `integer`                              | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.          |
+| `trigger_type`    | `string`                               | no        | Return only the policies that respond to this trigger, one ID compliance_policy.store_trigger_list returns                     |
+
+### `compliance_policy.store_organization_update`
+
+> Update a policy store security policy of an organization. Returns: the policy as stored after the change, with its version. See also: [`compliance_policy.store_organization_get`](#compliance_policystore_organization_get), [`compliance_policy.store_organization_delete`](#compliance_policystore_organization_delete).
+
+- **Meta-tool**: `gitlab_compliance_policy`, action `store_organization_update`
+- **Individual tool**: `gitlab_compliance_policy_store_organization_update`
+- **Tier**: Ultimate
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Policy Store Policy: Update at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#compliance_policy))
+- **Behavior**: writes, idempotent
+
+| Parameter         | Type                                  | Mandatory | Description                                                                                                                                                                                      |
+| ----------------- | ------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `organization_id` | `integer`                             | yes       | Organization ID                                                                                                                                                                                  |
+| `policy_id`       | `integer`                             | yes       | Policy ID                                                                                                                                                                                        |
+| `actions`         | `object[]`                            | no        | Actions that replace the stored ones, at most 5                                                                                                                                                  |
+| `description`     | `string`                              | no        | New description, at most 4096 characters                                                                                                                                                         |
+| `lifecycle_state` | `string` (`active`, `disabled`)       | no        | New lifecycle state                                                                                                                                                                              |
+| `mode`            | `string` (`audit`, `warn`, `enforce`) | no        | New enforcement mode                                                                                                                                                                             |
+| `name`            | `string`                              | no        | New name, at most 255 characters and unique in the organization                                                                                                                                  |
+| `policy_scope`    | `object`                              | no        | New structured scope GitLab compiles into scope_rego. Not with a non-empty scope_rego                                                                                                            |
+| `rules`           | `object[]`                            | no        | Rules that replace the stored ones, at most 5                                                                                                                                                    |
+| `scope_rego`      | `string`                              | no        | New scope as a Rego program, at most 4096 characters. An empty one retires an authored program and recompiles from policy_scope                                                                  |
+| `trigger_type`    | `string`                              | no        | New trigger, one ID compliance_policy.store_trigger_list returns. A group policy takes only the three project triggers (Project settings change requested, Project created, Project transferred) |
+
+Also needs at least one of: `name`; `description`; `trigger_type`; `rules`; `actions`; `mode`; `lifecycle_state`; `policy_scope`; `scope_rego`.
+
+### `compliance_policy.store_rule_list`
+
+> List the rule kinds a policy store security policy can be built from. Returns: each rule kind's id and name. See also: [`compliance_policy.store_trigger_list`](#compliance_policystore_trigger_list), [`compliance_policy.store_action_list`](#compliance_policystore_action_list).
+
+- **Meta-tool**: `gitlab_compliance_policy`, action `store_rule_list`
+- **Individual tool**: `gitlab_compliance_policy_store_rule_list`
+- **Tier**: Ultimate
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Not reachable at this release: GitLab marks `GET /security/policy_store/rules` as not yet supported for fine-grained tokens ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#compliance_policy))
+- **Behavior**: read-only, idempotent
+
+No parameters.
+
+### `compliance_policy.store_trigger_list`
+
+> List the triggers a policy store security policy can respond to. Returns: each trigger's id, name and kind (gate or event). See also: [`compliance_policy.store_action_list`](#compliance_policystore_action_list), [`compliance_policy.store_rule_list`](#compliance_policystore_rule_list).
+
+- **Meta-tool**: `gitlab_compliance_policy`, action `store_trigger_list`
+- **Individual tool**: `gitlab_compliance_policy_store_trigger_list`
+- **Tier**: Ultimate
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Not reachable at this release: GitLab marks `GET /security/policy_store/triggers` as not yet supported for fine-grained tokens ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#compliance_policy))
 - **Behavior**: read-only, idempotent
 
 No parameters.

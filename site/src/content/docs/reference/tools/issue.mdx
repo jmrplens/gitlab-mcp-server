@@ -24,19 +24,19 @@ On GitLab 19.4, `issue.work_item_saved_view_create` and `issue.work_item_saved_v
 
 ## How to call it
 
-- **Dynamic**, the default surface: call `gitlab_execute_action` with `action` set to the action's ID, such as `issue.create`, and its parameters in `params`. `gitlab_find_action` finds an ID from a description of the task.
-- **Meta** (`GITLAB_MCP_TOOL_SURFACE=meta`): call `gitlab_issue` with `action` set to the action's name, such as `create`, and its parameters in `params`.
-- **Individual** (`GITLAB_MCP_TOOL_SURFACE=individual`): call the action's own tool, such as `gitlab_issue_create`, with its parameters as the arguments.
+- **Dynamic**, the default surface: call `gitlab_execute_action` with `action` set to the action's ID, such as `issue.clone`, and its parameters in `params`. `gitlab_find_action` finds an ID from a description of the task.
+- **Meta** (`GITLAB_MCP_TOOL_SURFACE=meta`): call `gitlab_issue` with `action` set to the action's name, such as `clone`, and its parameters in `params`.
+- **Individual** (`GITLAB_MCP_TOOL_SURFACE=individual`): call the action's own tool, such as `gitlab_issue_clone`, with its parameters as the arguments.
 
 ## Availability
 
-How many of these actions an instance serves at each tier, out of a total of 71:
+How many of these actions an instance serves at each tier, out of a total of 81:
 
-- **Free**: 66
-- **Premium**: 71
-- **Ultimate**: 71
+- **Free**: 71
+- **Premium**: 81
+- **Ultimate**: 81
 
-Read-only actions: 38 of 71, the ones a deployment in read-only mode keeps. A token with `read_api` and not `api` is served 38 of the 71.
+Read-only actions: 43 of 81, the ones a deployment in read-only mode keeps. A token with `read_api` and not `api` is served 43 of the 81.
 
 ## Actions
 
@@ -44,6 +44,7 @@ The description of each action, and of each of its parameters, is the text the s
 
 | Action                                                                             | Tier    | Individual                                |
 | ---------------------------------------------------------------------------------- | ------- | ----------------------------------------- |
+| [`issue.clone`](#issueclone)                                                       | Free    | `gitlab_issue_clone`                      |
 | [`issue.create`](#issuecreate)                                                     | Free    | `gitlab_issue_create`                     |
 | [`issue.create_todo`](#issuecreate_todo)                                           | Free    | `gitlab_issue_create_todo`                |
 | [`issue.delete`](#issuedelete)                                                     | Free    | `gitlab_issue_delete`                     |
@@ -52,6 +53,9 @@ The description of each action, and of each of its parameters, is the text the s
 | [`issue.discussion_delete_note`](#issuediscussion_delete_note)                     | Free    | `gitlab_delete_issue_discussion_note`     |
 | [`issue.discussion_get`](#issuediscussion_get)                                     | Free    | `gitlab_get_issue_discussion`             |
 | [`issue.discussion_list`](#issuediscussion_list)                                   | Free    | `gitlab_list_issue_discussions`           |
+| [`issue.discussion_note_get`](#issuediscussion_note_get)                           | Free    | `gitlab_issue_discussion_note_get`        |
+| [`issue.discussion_note_list`](#issuediscussion_note_list)                         | Free    | `gitlab_issue_discussion_note_list`       |
+| [`issue.discussion_resolve`](#issuediscussion_resolve)                             | Free    | `gitlab_issue_discussion_resolve`         |
 | [`issue.discussion_update_note`](#issuediscussion_update_note)                     | Free    | `gitlab_update_issue_discussion_note`     |
 | [`issue.emoji_issue_create`](#issueemoji_issue_create)                             | Free    | `gitlab_issue_emoji_create`               |
 | [`issue.emoji_issue_delete`](#issueemoji_issue_delete)                             | Free    | `gitlab_issue_emoji_delete`               |
@@ -69,6 +73,7 @@ The description of each action, and of each of its parameters, is the text the s
 | [`issue.event_issue_milestone_list`](#issueevent_issue_milestone_list)             | Free    | `gitlab_issue_milestone_event_list`       |
 | [`issue.event_issue_state_get`](#issueevent_issue_state_get)                       | Free    | `gitlab_issue_state_event_get`            |
 | [`issue.event_issue_state_list`](#issueevent_issue_state_list)                     | Free    | `gitlab_issue_state_event_list`           |
+| [`issue.event_issue_weight_get`](#issueevent_issue_weight_get)                     | Premium | `gitlab_issue_weight_event_get`           |
 | [`issue.event_issue_weight_list`](#issueevent_issue_weight_list)                   | Premium | `gitlab_issue_weight_event_list`          |
 | [`issue.get`](#issueget)                                                           | Free    | `gitlab_issue_get`                        |
 | [`issue.get_by_id`](#issueget_by_id)                                               | Free    | `gitlab_issue_get_by_id`                  |
@@ -81,6 +86,10 @@ The description of each action, and of each of its parameters, is the text the s
 | [`issue.list`](#issuelist)                                                         | Free    | `gitlab_issue_list`                       |
 | [`issue.list_all`](#issuelist_all)                                                 | Free    | `gitlab_issue_list_all`                   |
 | [`issue.list_group`](#issuelist_group)                                             | Free    | `gitlab_issue_list_group`                 |
+| [`issue.metric_image_delete`](#issuemetric_image_delete)                           | Premium | `gitlab_issue_metric_image_delete`        |
+| [`issue.metric_image_list`](#issuemetric_image_list)                               | Premium | `gitlab_issue_metric_image_list`          |
+| [`issue.metric_image_update`](#issuemetric_image_update)                           | Premium | `gitlab_issue_metric_image_update`        |
+| [`issue.metric_image_upload`](#issuemetric_image_upload)                           | Premium | `gitlab_issue_metric_image_upload`        |
 | [`issue.move`](#issuemove)                                                         | Free    | `gitlab_issue_move`                       |
 | [`issue.mrs_closing`](#issuemrs_closing)                                           | Free    | `gitlab_issue_mrs_closing`                |
 | [`issue.mrs_related`](#issuemrs_related)                                           | Free    | `gitlab_issue_mrs_related`                |
@@ -102,6 +111,7 @@ The description of each action, and of each of its parameters, is the text the s
 | [`issue.time_stats_get`](#issuetime_stats_get)                                     | Free    | `gitlab_issue_time_stats_get`             |
 | [`issue.unsubscribe`](#issueunsubscribe)                                           | Free    | `gitlab_issue_unsubscribe`                |
 | [`issue.update`](#issueupdate)                                                     | Free    | `gitlab_issue_update`                     |
+| [`issue.user_agent_detail`](#issueuser_agent_detail)                               | Free    | `gitlab_issue_user_agent_detail`          |
 | [`issue.work_item_create`](#issuework_item_create)                                 | Free    | `gitlab_create_work_item`                 |
 | [`issue.work_item_delete`](#issuework_item_delete)                                 | Free    | `gitlab_delete_work_item`                 |
 | [`issue.work_item_get`](#issuework_item_get)                                       | Free    | `gitlab_get_work_item`                    |
@@ -115,6 +125,24 @@ The description of each action, and of each of its parameters, is the text the s
 | [`issue.work_item_saved_view_update`](#issuework_item_saved_view_update)           | Free    | `gitlab_work_item_saved_view_update`      |
 | [`issue.work_item_type_list`](#issuework_item_type_list)                           | Free    | `gitlab_list_work_item_types`             |
 | [`issue.work_item_update`](#issuework_item_update)                                 | Free    | `gitlab_update_work_item`                 |
+
+### `issue.clone`
+
+> Clone an issue into another project, leaving the source open. Returns: the copy in the target project with its new IID, state, labels and web URL. See also: [`issue.move`](#issuemove), [`issue.get`](#issueget).
+
+- **Meta-tool**: `gitlab_issue`, action `clone`
+- **Individual tool**: `gitlab_issue_clone`
+- **Tier**: Free
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Work Item: Create at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#issue))
+- **Behavior**: writes, not idempotent
+
+| Parameter       | Type             | Mandatory | Description                                                                                                |
+| --------------- | ---------------- | --------- | ---------------------------------------------------------------------------------------------------------- |
+| `issue_iid`     | `integer`        | yes       | Internal ID of the issue to clone                                                                          |
+| `project_id`    | `string/integer` | yes       | Source project ID or URL-encoded path                                                                      |
+| `to_project_id` | `integer`        | yes       | ID of the project the copy is created in                                                                   |
+| `with_notes`    | `boolean`        | no        | Copy the issue's notes (comments) into the clone too. GitLab leaves them out when this is omitted or false |
 
 ### `issue.create`
 
@@ -275,6 +303,59 @@ The description of each action, and of each of its parameters, is the text the s
 | `page`       | `integer`                | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
 | `per_page`   | `integer`                | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
 | `sort`       | `string` (`asc`, `desc`) | no        | Sort direction (asc or desc)                                                                                          |
+
+### `issue.discussion_note_get`
+
+> Get one note of an issue discussion thread. Returns: the note (author, body, timestamps, system flag, resolvable and resolved state). See also: [`issue.discussion_note_list`](#issuediscussion_note_list), [`issue.discussion_update_note`](#issuediscussion_update_note), [`issue.discussion_delete_note`](#issuediscussion_delete_note).
+
+- **Meta-tool**: `gitlab_issue`, action `discussion_note_get`
+- **Individual tool**: `gitlab_issue_discussion_note_get`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Work Item: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#issue))
+- **Behavior**: read-only, idempotent
+
+| Parameter       | Type             | Mandatory | Description                    |
+| --------------- | ---------------- | --------- | ------------------------------ |
+| `discussion_id` | `string`         | yes       | Discussion ID                  |
+| `issue_iid`     | `integer`        | yes       | Issue internal ID              |
+| `note_id`       | `integer`        | yes       | Note ID to read                |
+| `project_id`    | `string/integer` | yes       | Project ID or URL-encoded path |
+
+### `issue.discussion_note_list`
+
+> List the notes of an issue discussion thread. Returns: every note of the thread (author, body, system flag, resolvable and resolved state). See also: [`issue.discussion_note_get`](#issuediscussion_note_get), [`issue.discussion_get`](#issuediscussion_get), [`issue.discussion_add_note`](#issuediscussion_add_note).
+
+- **Meta-tool**: `gitlab_issue`, action `discussion_note_list`
+- **Individual tool**: `gitlab_issue_discussion_note_list`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Work Item: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#issue))
+- **Behavior**: read-only, idempotent
+
+| Parameter       | Type             | Mandatory | Description                    |
+| --------------- | ---------------- | --------- | ------------------------------ |
+| `discussion_id` | `string`         | yes       | Discussion ID                  |
+| `issue_iid`     | `integer`        | yes       | Issue internal ID              |
+| `project_id`    | `string/integer` | yes       | Project ID or URL-encoded path |
+
+### `issue.discussion_resolve`
+
+> Resolve or reopen an issue discussion thread. Returns: the thread with its notes and their resolved state. See also: [`issue.discussion_get`](#issuediscussion_get), [`issue.discussion_list`](#issuediscussion_list).
+
+- **Meta-tool**: `gitlab_issue`, action `discussion_resolve`
+- **Individual tool**: `gitlab_issue_discussion_resolve`
+- **Tier**: Free
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Work Item: Update at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#issue))
+- **Behavior**: writes, idempotent
+
+| Parameter       | Type             | Mandatory | Description                                        |
+| --------------- | ---------------- | --------- | -------------------------------------------------- |
+| `discussion_id` | `string`         | yes       | Discussion ID                                      |
+| `issue_iid`     | `integer`        | yes       | Issue internal ID                                  |
+| `project_id`    | `string/integer` | yes       | Project ID or URL-encoded path                     |
+| `resolved`      | `boolean`        | yes       | True to resolve the discussion, false to reopen it |
 
 ### `issue.discussion_update_note`
 
@@ -591,9 +672,26 @@ The description of each action, and of each of its parameters, is the text the s
 | `per_page`   | `integer`                | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
 | `sort`       | `string` (`asc`, `desc`) | no        | Sort direction: asc or desc                                                                                           |
 
+### `issue.event_issue_weight_get`
+
+> Get a single weight event for an issue (Premium/Ultimate). Returns: the event with the weight it set (null when it removed the weight), the acting user, the issue ID and the time. See also: [`issue.event_issue_weight_list`](#issueevent_issue_weight_list).
+
+- **Meta-tool**: `gitlab_issue`, action `event_issue_weight_get`
+- **Individual tool**: `gitlab_issue_weight_event_get`
+- **Tier**: Premium
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Work Item: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#issue))
+- **Behavior**: read-only, idempotent
+
+| Parameter         | Type             | Mandatory | Description                                         |
+| ----------------- | ---------------- | --------- | --------------------------------------------------- |
+| `issue_iid`       | `integer`        | yes       | Issue internal ID                                   |
+| `project_id`      | `string/integer` | yes       | Project ID or URL-encoded path                      |
+| `weight_event_id` | `integer`        | yes       | Weight event ID, from issue.event_issue_weight_list |
+
 ### `issue.event_issue_weight_list`
 
-> List weight events for an issue (Premium/Ultimate). Returns: weight events with the weight value, the acting user, and pagination metadata. See also: [`issue.get`](#issueget).
+> List weight events for an issue (Premium/Ultimate). Returns: weight events with the weight value, the acting user, and pagination metadata. See also: [`issue.event_issue_weight_get`](#issueevent_issue_weight_get), [`issue.get`](#issueget).
 
 - **Meta-tool**: `gitlab_issue`, action `event_issue_weight_list`
 - **Individual tool**: `gitlab_issue_weight_event_list`
@@ -898,9 +996,82 @@ The description of each action, and of each of its parameters, is the text the s
 | `updated_before`         | `string`                                                                                                                                               | no        | Return issues updated before date (ISO 8601)                                                                                                                                                              |
 | `with_labels_details`    | `boolean`                                                                                                                                              | no        | Return label objects with full details instead of just names                                                                                                                                              |
 
+### `issue.metric_image_delete`
+
+> Delete a metric image from an incident (Premium/Ultimate). Returns: a deletion confirmation. See also: [`issue.metric_image_list`](#issuemetric_image_list), [`issue.metric_image_upload`](#issuemetric_image_upload).
+
+- **Meta-tool**: `gitlab_issue`, action `metric_image_delete`
+- **Individual tool**: `gitlab_issue_metric_image_delete`
+- **Tier**: Premium
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Issuable Metric Image: Delete at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#issue))
+- **Behavior**: writes, destructive (needs confirmation), idempotent
+
+| Parameter         | Type             | Mandatory | Description                      |
+| ----------------- | ---------------- | --------- | -------------------------------- |
+| `issue_iid`       | `integer`        | yes       | Internal ID of the incident      |
+| `metric_image_id` | `integer`        | yes       | ID of the metric image to delete |
+| `project_id`      | `string/integer` | yes       | Project ID or URL-encoded path   |
+
+### `issue.metric_image_list`
+
+> List the metric images of an incident (Premium/Ultimate). Returns: every image with id, filename, file path, link, caption and upload time. See also: [`issue.metric_image_upload`](#issuemetric_image_upload), [`issue.metric_image_update`](#issuemetric_image_update).
+
+- **Meta-tool**: `gitlab_issue`, action `metric_image_list`
+- **Individual tool**: `gitlab_issue_metric_image_list`
+- **Tier**: Premium
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Issuable Metric Image: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#issue))
+- **Behavior**: read-only, idempotent
+
+| Parameter    | Type             | Mandatory | Description                    |
+| ------------ | ---------------- | --------- | ------------------------------ |
+| `issue_iid`  | `integer`        | yes       | Internal ID of the incident    |
+| `project_id` | `string/integer` | yes       | Project ID or URL-encoded path |
+
+### `issue.metric_image_update`
+
+> Update the link or caption of an incident's metric image (Premium/Ultimate). Returns: the updated image. See also: [`issue.metric_image_list`](#issuemetric_image_list), [`issue.metric_image_delete`](#issuemetric_image_delete).
+
+- **Meta-tool**: `gitlab_issue`, action `metric_image_update`
+- **Individual tool**: `gitlab_issue_metric_image_update`
+- **Tier**: Premium
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Issuable Metric Image: Update at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#issue))
+- **Behavior**: writes, idempotent
+
+| Parameter         | Type             | Mandatory | Description                                                            |
+| ----------------- | ---------------- | --------- | ---------------------------------------------------------------------- |
+| `issue_iid`       | `integer`        | yes       | Internal ID of the incident                                            |
+| `metric_image_id` | `integer`        | yes       | ID of the metric image                                                 |
+| `project_id`      | `string/integer` | yes       | Project ID or URL-encoded path                                         |
+| `url`             | `string`         | no        | URL to view more metric information, shown as the link above the image |
+| `url_text`        | `string`         | no        | Description of the image or of the URL                                 |
+
+### `issue.metric_image_upload`
+
+> Upload a metric image to an incident (Premium/Ultimate). Returns: the uploaded image with id, filename, file path, link and caption. See also: [`issue.metric_image_list`](#issuemetric_image_list), [`issue.metric_image_update`](#issuemetric_image_update).
+
+- **Meta-tool**: `gitlab_issue`, action `metric_image_upload`
+- **Individual tool**: `gitlab_issue_metric_image_upload`
+- **Tier**: Premium
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Issuable Metric Image: Create at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#issue))
+- **Behavior**: writes, not idempotent
+
+| Parameter        | Type             | Mandatory | Description                                                                                                                                                  |
+| ---------------- | ---------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `filename`       | `string`         | yes       | Name the uploaded image file is stored under                                                                                                                 |
+| `issue_iid`      | `integer`        | yes       | Internal ID of the incident                                                                                                                                  |
+| `project_id`     | `string/integer` | yes       | Project ID or URL-encoded path                                                                                                                               |
+| `content_base64` | `string`         | no        | Base64-encoded image content. Only one of file_path or content_base64 should be provided.                                                                    |
+| `file_path`      | `string`         | no        | Absolute path to a local image file on the MCP server filesystem. Alternative to content_base64. Only one of file_path or content_base64 should be provided. |
+| `url`            | `string`         | no        | URL to view more metric information, shown as the link above the image                                                                                       |
+| `url_text`       | `string`         | no        | Description of the image or of the URL                                                                                                                       |
+
 ### `issue.move`
 
-> Move an issue to another project. Requires confirmation. Returns: the issue in its new project. See also: [`issue.get`](#issueget), [`issue.update`](#issueupdate).
+> Move an issue to another project. Requires confirmation. Returns: the issue in its new project. See also: [`issue.get`](#issueget), [`issue.update`](#issueupdate), [`issue.clone`](#issueclone).
 
 - **Meta-tool**: `gitlab_issue`, action `move`
 - **Individual tool**: `gitlab_issue_move`
@@ -1324,6 +1495,22 @@ The description of each action, and of each of its parameters, is the text the s
 | `title`             | `string`                                                  | no        | New title                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `updated_at`        | `string`                                                  | no        | Update timestamp override (ISO 8601/RFC 3339, requires admin permissions)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `weight` (Premium)  | `integer`                                                 | no        | Issue weight, 0 or higher. 0 is a weight of its own. Pass null to remove the weight. Omit the field to leave it untouched                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+
+### `issue.user_agent_detail`
+
+> Get the user agent detail of an issue (administrators only). Returns: the user agent, the IP address and the Akismet submission flag. See also: [`issue.get`](#issueget).
+
+- **Meta-tool**: `gitlab_issue`, action `user_agent_detail`
+- **Individual tool**: `gitlab_issue_user_agent_detail`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Work Item: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#issue))
+- **Behavior**: read-only, idempotent
+
+| Parameter    | Type             | Mandatory | Description                    |
+| ------------ | ---------------- | --------- | ------------------------------ |
+| `issue_iid`  | `integer`        | yes       | Issue internal ID              |
+| `project_id` | `string/integer` | yes       | Project ID or URL-encoded path |
 
 ### `issue.work_item_create`
 

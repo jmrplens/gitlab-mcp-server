@@ -30,7 +30,7 @@ Approving, merging and the rest of the merge request's lifecycle are on [Merge r
 
 Every tier serves the whole group, on self-managed instances and on GitLab.com alike.
 
-Read-only actions: 10 of 23, the ones a deployment in read-only mode keeps. A token with `read_api` and not `api` is served 10 of the 23.
+Read-only actions: 12 of 27, the ones a deployment in read-only mode keeps. A token with `read_api` and not `api` is served 12 of the 27.
 
 ## Actions
 
@@ -45,6 +45,8 @@ The description of each action, and of each of its parameters, is the text the s
 | [`mr_review.discussion_get`](#mr_reviewdiscussion_get)                 | `gitlab_mr_discussion_get`         |
 | [`mr_review.discussion_list`](#mr_reviewdiscussion_list)               | `gitlab_mr_discussion_list`        |
 | [`mr_review.discussion_note_delete`](#mr_reviewdiscussion_note_delete) | `gitlab_mr_discussion_note_delete` |
+| [`mr_review.discussion_note_get`](#mr_reviewdiscussion_note_get)       | `gitlab_mr_discussion_note_get`    |
+| [`mr_review.discussion_note_list`](#mr_reviewdiscussion_note_list)     | `gitlab_mr_discussion_note_list`   |
 | [`mr_review.discussion_note_update`](#mr_reviewdiscussion_note_update) | `gitlab_mr_discussion_note_update` |
 | [`mr_review.discussion_reply`](#mr_reviewdiscussion_reply)             | `gitlab_mr_discussion_reply`       |
 | [`mr_review.discussion_resolve`](#mr_reviewdiscussion_resolve)         | `gitlab_mr_discussion_resolve`     |
@@ -61,6 +63,8 @@ The description of each action, and of each of its parameters, is the text the s
 | [`mr_review.note_list`](#mr_reviewnote_list)                           | `gitlab_mr_notes_list`             |
 | [`mr_review.note_update`](#mr_reviewnote_update)                       | `gitlab_mr_note_update`            |
 | [`mr_review.raw_diffs`](#mr_reviewraw_diffs)                           | `gitlab_mr_raw_diffs`              |
+| [`mr_review.suggestion_apply`](#mr_reviewsuggestion_apply)             | `gitlab_mr_suggestion_apply`       |
+| [`mr_review.suggestion_batch_apply`](#mr_reviewsuggestion_batch_apply) | `gitlab_mr_suggestion_batch_apply` |
 
 ### `mr_review.changes_get`
 
@@ -191,6 +195,41 @@ The description of each action, and of each of its parameters, is the text the s
 | `discussion_id`     | `string`         | yes       | ID of the discussion containing the note                   |
 | `merge_request_iid` | `integer`        | yes       | Merge request IID (project-scoped, not 'merge_request_id') |
 | `note_id`           | `integer`        | yes       | ID of the note to delete                                   |
+| `project_id`        | `string/integer` | yes       | Project ID or URL-encoded path                             |
+
+### `mr_review.discussion_note_get`
+
+> Get one note of a merge request discussion thread. Returns: the note (author, body, timestamps, system flag, resolvable and resolved state, diff position, suggestions with their appliable and applied flags). See also: [`mr_review.discussion_note_list`](#mr_reviewdiscussion_note_list), [`mr_review.suggestion_apply`](#mr_reviewsuggestion_apply), [`mr_review.discussion_note_update`](#mr_reviewdiscussion_note_update).
+
+- **Meta-tool**: `gitlab_mr_review`, action `discussion_note_get`
+- **Individual tool**: `gitlab_mr_discussion_note_get`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Merge Request: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#mr_review))
+- **Behavior**: read-only, idempotent
+
+| Parameter           | Type             | Mandatory | Description                                                |
+| ------------------- | ---------------- | --------- | ---------------------------------------------------------- |
+| `discussion_id`     | `string`         | yes       | ID of the discussion containing the note                   |
+| `merge_request_iid` | `integer`        | yes       | Merge request IID (project-scoped, not 'merge_request_id') |
+| `note_id`           | `integer`        | yes       | ID of the note to read                                     |
+| `project_id`        | `string/integer` | yes       | Project ID or URL-encoded path                             |
+
+### `mr_review.discussion_note_list`
+
+> List the notes of a merge request discussion thread. Returns: every note of the thread (author, body, system flag, resolvable and resolved state, diff position, suggestions). See also: [`mr_review.discussion_note_get`](#mr_reviewdiscussion_note_get), [`mr_review.discussion_get`](#mr_reviewdiscussion_get), [`mr_review.discussion_reply`](#mr_reviewdiscussion_reply).
+
+- **Meta-tool**: `gitlab_mr_review`, action `discussion_note_list`
+- **Individual tool**: `gitlab_mr_discussion_note_list`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Merge Request: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#mr_review))
+- **Behavior**: read-only, idempotent
+
+| Parameter           | Type             | Mandatory | Description                                                |
+| ------------------- | ---------------- | --------- | ---------------------------------------------------------- |
+| `discussion_id`     | `string`         | yes       | ID of the discussion whose notes are listed                |
+| `merge_request_iid` | `integer`        | yes       | Merge request IID (project-scoped, not 'merge_request_id') |
 | `project_id`        | `string/integer` | yes       | Project ID or URL-encoded path                             |
 
 ### `mr_review.discussion_note_update`
@@ -497,3 +536,35 @@ Also needs at least one of: `note`; `position`.
 | ------------------- | ---------------- | --------- | ------------------------------ |
 | `merge_request_iid` | `integer`        | yes       | Merge request internal ID      |
 | `project_id`        | `string/integer` | yes       | Project ID or URL-encoded path |
+
+### `mr_review.suggestion_apply`
+
+> Apply a code suggestion of a merge request diff note, committing it to the source branch. Returns: the suggestion (lines, content before and after, appliable and applied flags). See also: [`mr_review.suggestion_batch_apply`](#mr_reviewsuggestion_batch_apply), [`mr_review.discussion_note_get`](#mr_reviewdiscussion_note_get), [`mr_review.changes_get`](#mr_reviewchanges_get).
+
+- **Meta-tool**: `gitlab_mr_review`, action `suggestion_apply`
+- **Individual tool**: `gitlab_mr_suggestion_apply`
+- **Tier**: Free
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Suggestion: Apply at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#mr_review))
+- **Behavior**: writes, not idempotent
+
+| Parameter        | Type      | Mandatory | Description                                                                                                       |
+| ---------------- | --------- | --------- | ----------------------------------------------------------------------------------------------------------------- |
+| `suggestion_id`  | `integer` | yes       | ID of the suggestion, from the suggestions field of a merge request diff note                                     |
+| `commit_message` | `string`  | no        | Commit message to use instead of the default generated message or the project's default suggestion commit message |
+
+### `mr_review.suggestion_batch_apply`
+
+> Apply several code suggestions of one merge request in a single commit. Returns: the applied suggestions (lines, appliable and applied flags). See also: [`mr_review.suggestion_apply`](#mr_reviewsuggestion_apply), [`mr_review.discussion_get`](#mr_reviewdiscussion_get), [`mr_review.changes_get`](#mr_reviewchanges_get).
+
+- **Meta-tool**: `gitlab_mr_review`, action `suggestion_batch_apply`
+- **Individual tool**: `gitlab_mr_suggestion_batch_apply`
+- **Tier**: Free
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Suggestion: Apply at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#mr_review))
+- **Behavior**: writes, not idempotent
+
+| Parameter        | Type        | Mandatory | Description                                                                                                             |
+| ---------------- | ----------- | --------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `suggestion_ids` | `integer[]` | yes       | IDs of the suggestions to apply in one commit, each from the suggestions field of a diff note of the same merge request |
+| `commit_message` | `string`    | no        | Commit message to use instead of the default generated message or the project's default suggestion commit message       |

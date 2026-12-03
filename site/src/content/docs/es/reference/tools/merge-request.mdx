@@ -28,13 +28,13 @@ Las reglas de aprobación, el estado de aprobación, los ajustes de aprobación 
 
 ## Disponibilidad
 
-Cuántas de estas acciones sirve una instancia en cada nivel, de un total de 58:
+Cuántas de estas acciones sirve una instancia en cada nivel, de un total de 67:
 
-- **Free**: 46
-- **Premium**: 58
-- **Ultimate**: 58
+- **Free**: 48
+- **Premium**: 67
+- **Ultimate**: 67
 
-Acciones de solo lectura: 28 de 58, las que conserva un despliegue en modo de solo lectura. A un token con `read_api` y sin `api` se le sirven 28 de las 58.
+Acciones de solo lectura: 35 de 67, las que conserva un despliegue en modo de solo lectura. A un token con `read_api` y sin `api` se le sirven 35 de las 67.
 
 ## Acciones
 
@@ -46,26 +46,32 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 | [`merge_request.approval_reset`](#merge_requestapproval_reset)                                     | Free    | `gitlab_mr_approval_reset`                   |
 | [`merge_request.approval_rule_create`](#merge_requestapproval_rule_create)                         | Premium | `gitlab_mr_approval_rule_create`             |
 | [`merge_request.approval_rule_delete`](#merge_requestapproval_rule_delete)                         | Premium | `gitlab_mr_approval_rule_delete`             |
+| [`merge_request.approval_rule_get`](#merge_requestapproval_rule_get)                               | Premium | `gitlab_mr_approval_rule_get`                |
 | [`merge_request.approval_rule_update`](#merge_requestapproval_rule_update)                         | Premium | `gitlab_mr_approval_rule_update`             |
 | [`merge_request.approval_rules`](#merge_requestapproval_rules)                                     | Premium | `gitlab_mr_approval_rules`                   |
 | [`merge_request.approval_settings_group_get`](#merge_requestapproval_settings_group_get)           | Premium | `gitlab_get_group_mr_approval_settings`      |
 | [`merge_request.approval_settings_group_update`](#merge_requestapproval_settings_group_update)     | Premium | `gitlab_update_group_mr_approval_settings`   |
+| [`merge_request.approval_settings_mr_get`](#merge_requestapproval_settings_mr_get)                 | Premium | `gitlab_mr_approval_settings_get`            |
 | [`merge_request.approval_settings_project_get`](#merge_requestapproval_settings_project_get)       | Premium | `gitlab_get_project_mr_approval_settings`    |
 | [`merge_request.approval_settings_project_update`](#merge_requestapproval_settings_project_update) | Premium | `gitlab_update_project_mr_approval_settings` |
 | [`merge_request.approval_state`](#merge_requestapproval_state)                                     | Premium | `gitlab_mr_approval_state`                   |
 | [`merge_request.approve`](#merge_requestapprove)                                                   | Free    | `gitlab_mr_approve`                          |
+| [`merge_request.blockees_list`](#merge_requestblockees_list)                                       | Premium | `gitlab_mr_blockees_list`                    |
 | [`merge_request.cancel_auto_merge`](#merge_requestcancel_auto_merge)                               | Free    | `gitlab_mr_cancel_auto_merge`                |
+| [`merge_request.code_review_analytics`](#merge_requestcode_review_analytics)                       | Premium | `gitlab_mr_code_review_analytics`            |
 | [`merge_request.commits`](#merge_requestcommits)                                                   | Free    | `gitlab_mr_commits`                          |
 | [`merge_request.context_commits_create`](#merge_requestcontext_commits_create)                     | Free    | `gitlab_create_mr_context_commits`           |
 | [`merge_request.context_commits_delete`](#merge_requestcontext_commits_delete)                     | Free    | `gitlab_delete_mr_context_commits`           |
 | [`merge_request.context_commits_list`](#merge_requestcontext_commits_list)                         | Free    | `gitlab_list_mr_context_commits`             |
 | [`merge_request.create`](#merge_requestcreate)                                                     | Free    | `gitlab_mr_create`                           |
+| [`merge_request.create_ci_config`](#merge_requestcreate_ci_config)                                 | Premium | `gitlab_mr_create_ci_config`                 |
 | [`merge_request.create_pipeline`](#merge_requestcreate_pipeline)                                   | Free    | `gitlab_mr_create_pipeline`                  |
 | [`merge_request.create_todo`](#merge_requestcreate_todo)                                           | Free    | `gitlab_mr_create_todo`                      |
 | [`merge_request.delete`](#merge_requestdelete)                                                     | Free    | `gitlab_mr_delete`                           |
 | [`merge_request.dependencies_list`](#merge_requestdependencies_list)                               | Premium | `gitlab_mr_dependencies_list`                |
 | [`merge_request.dependency_create`](#merge_requestdependency_create)                               | Premium | `gitlab_mr_dependency_create`                |
 | [`merge_request.dependency_delete`](#merge_requestdependency_delete)                               | Premium | `gitlab_mr_dependency_delete`                |
+| [`merge_request.dependency_get`](#merge_requestdependency_get)                                     | Premium | `gitlab_mr_dependency_get`                   |
 | [`merge_request.emoji_mr_create`](#merge_requestemoji_mr_create)                                   | Free    | `gitlab_mr_emoji_create`                     |
 | [`merge_request.emoji_mr_delete`](#merge_requestemoji_mr_delete)                                   | Free    | `gitlab_mr_emoji_delete`                     |
 | [`merge_request.emoji_mr_get`](#merge_requestemoji_mr_get)                                         | Free    | `gitlab_mr_emoji_get`                        |
@@ -82,10 +88,13 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 | [`merge_request.event_mr_state_list`](#merge_requestevent_mr_state_list)                           | Free    | `gitlab_mr_state_event_list`                 |
 | [`merge_request.get`](#merge_requestget)                                                           | Free    | `gitlab_mr_get`                              |
 | [`merge_request.issues_closed`](#merge_requestissues_closed)                                       | Free    | `gitlab_mr_issues_closed`                    |
+| [`merge_request.legacy_approvals_required_set`](#merge_requestlegacy_approvals_required_set)       | Premium | `gitlab_mr_legacy_approvals_required_set`    |
+| [`merge_request.legacy_changes`](#merge_requestlegacy_changes)                                     | Free    | `gitlab_mr_legacy_changes`                   |
 | [`merge_request.list`](#merge_requestlist)                                                         | Free    | `gitlab_mr_list`                             |
 | [`merge_request.list_global`](#merge_requestlist_global)                                           | Free    | `gitlab_mr_list_global`                      |
 | [`merge_request.list_group`](#merge_requestlist_group)                                             | Free    | `gitlab_mr_list_group`                       |
 | [`merge_request.merge`](#merge_requestmerge)                                                       | Free    | `gitlab_mr_merge`                            |
+| [`merge_request.merge_ref`](#merge_requestmerge_ref)                                               | Free    | `gitlab_mr_merge_ref`                        |
 | [`merge_request.participants`](#merge_requestparticipants)                                         | Free    | `gitlab_mr_participants`                     |
 | [`merge_request.pipelines`](#merge_requestpipelines)                                               | Free    | `gitlab_mr_pipelines`                        |
 | [`merge_request.rebase`](#merge_requestrebase)                                                     | Free    | `gitlab_mr_rebase`                           |
@@ -171,6 +180,23 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 | `merge_request_iid` | `integer`        | sí        | Merge request internal ID      |
 | `project_id`        | `string/integer` | sí        | Project ID or URL-encoded path |
 
+### `merge_request.approval_rule_get`
+
+> Get one approval rule of a merge request. Returns: the rule with its type, required count, overridden flag, eligible approvers, users, groups, and source rule. See also: [`merge_request.approval_rules`](#merge_requestapproval_rules), [`merge_request.approval_rule_update`](#merge_requestapproval_rule_update), [`merge_request.approval_rule_delete`](#merge_requestapproval_rule_delete).
+
+- **Meta-herramienta**: `gitlab_merge_request`, acción `approval_rule_get`
+- **Herramienta individual**: `gitlab_mr_approval_rule_get`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token de grano fino**: Merge Request Approval Rule: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#merge_request))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro           | Tipo             | Requerido | Descripción                                                                       |
+| ------------------- | ---------------- | --------- | --------------------------------------------------------------------------------- |
+| `approval_rule_id`  | `integer`        | sí        | ID of the merge request's approval rule, as merge_request.approval_rules lists it |
+| `merge_request_iid` | `integer`        | sí        | Merge request internal ID                                                         |
+| `project_id`        | `string/integer` | sí        | Project ID or URL-encoded path                                                    |
+
 ### `merge_request.approval_rule_update`
 
 > Update an approval rule on a merge request. Returns: the updated rule with its type, required count, eligible approvers, users, and groups. See also: [`merge_request.approval_rules`](#merge_requestapproval_rules), [`merge_request.approval_rule_create`](#merge_requestapproval_rule_create), [`merge_request.approval_rule_delete`](#merge_requestapproval_rule_delete).
@@ -245,6 +271,23 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 | `require_reauthentication_to_approve`                | `boolean`        | no        | Require password re-entry to approve                 |
 | `retain_approvals_on_push`                           | `boolean`        | no        | Retain approvals when new commits are pushed         |
 
+### `merge_request.approval_settings_mr_get`
+
+> Get a merge request's approval rules as the approval settings API renders them. Returns: whether the project rules were overwritten, and each rule with its type, required count, approved flag, code owner flag, users, groups, approvers, approved-by and commented-by users. See also: [`merge_request.approval_state`](#merge_requestapproval_state), [`merge_request.approval_rules`](#merge_requestapproval_rules), [`merge_request.approval_settings_project_get`](#merge_requestapproval_settings_project_get).
+
+- **Meta-herramienta**: `gitlab_merge_request`, acción `approval_settings_mr_get`
+- **Herramienta individual**: `gitlab_mr_approval_settings_get`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token de grano fino**: Approval Rule: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#merge_request))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro           | Tipo             | Requerido | Descripción                                                                                    |
+| ------------------- | ---------------- | --------- | ---------------------------------------------------------------------------------------------- |
+| `merge_request_iid` | `integer`        | sí        | Merge request internal ID                                                                      |
+| `project_id`        | `string/integer` | sí        | Project ID or URL-encoded path                                                                 |
+| `target_branch`     | `string`         | no        | Branch whose scoped approval rules apply, when it is not the merge request's own target branch |
+
 ### `merge_request.approval_settings_project_get`
 
 > Read the merge request approval settings of a project. Returns: each setting (allow author approval, allow committer approval, allow approver-list overrides, retain approvals on push, selective code owner removals, require password to approve, require reauthentication to approve) with its value, locked flag, and inherited-from source. See also: [`merge_request.approval_settings_project_update`](#merge_requestapproval_settings_project_update), [`merge_request.approval_settings_group_get`](#merge_requestapproval_settings_group_get).
@@ -314,6 +357,24 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 | `project_id`        | `string/integer` | sí        | Project ID or URL-encoded path                                                                      |
 | `sha`               | `string`         | no        | Head SHA of the merge request. Approve only if HEAD matches (safety check, applies to approve only) |
 
+### `merge_request.blockees_list`
+
+> List the merge requests a merge request blocks. Returns: the dependency links with each blocked merge request's reference and state, with pagination metadata. See also: [`merge_request.dependencies_list`](#merge_requestdependencies_list), [`merge_request.dependency_get`](#merge_requestdependency_get).
+
+- **Meta-herramienta**: `gitlab_merge_request`, acción `blockees_list`
+- **Herramienta individual**: `gitlab_mr_blockees_list`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token de grano fino**: Merge Request: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#merge_request))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro           | Tipo             | Requerido | Descripción                                                                                                           |
+| ------------------- | ---------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `merge_request_iid` | `integer`        | sí        | Merge request IID (project-scoped, not 'merge_request_id')                                                            |
+| `project_id`        | `string/integer` | sí        | Project ID or URL-encoded path                                                                                        |
+| `page`              | `integer`        | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page`          | `integer`        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
+
 ### `merge_request.cancel_auto_merge`
 
 > Cancel auto-merge (merge-when-pipeline-succeeds) on a merge request. Returns: the MR with auto-merge disabled. See also: [`merge_request.merge`](#merge_requestmerge), [`merge_request.get`](#merge_requestget).
@@ -332,6 +393,27 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 | `include_diverged_commits_count` | `boolean`        | no        | Include the count of commits the source branch is behind the target branch (diverged_commits_count) |
 | `include_rebase_in_progress`     | `boolean`        | no        | Include whether a rebase is currently in progress (rebase_in_progress)                              |
 | `render_html`                    | `boolean`        | no        | Return the title and description rendered to HTML                                                   |
+
+### `merge_request.code_review_analytics`
+
+> List a project's open merge requests with their code review metrics. Returns: each merge request with its title, author, milestone, approvers, notes count, review time in hours and diff stats, with pagination metadata. See also: [`merge_request.list`](#merge_requestlist), [`merge_request.get`](#merge_requestget).
+
+- **Meta-herramienta**: `gitlab_merge_request`, acción `code_review_analytics`
+- **Herramienta individual**: `gitlab_mr_code_review_analytics`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token de grano fino**: Code Review Analytics: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#merge_request))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro             | Tipo       | Requerido | Descripción                                                                                                           |
+| --------------------- | ---------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `project_id`          | `integer`  | sí        | Numeric ID of the project (the route takes no path)                                                                   |
+| `label_name`          | `string[]` | no        | Only merge requests carrying every one of these labels                                                                |
+| `milestone_title`     | `string`   | no        | Only merge requests in the milestone with this title                                                                  |
+| `not_label_name`      | `string[]` | no        | Only merge requests carrying none of these labels (sent as not\[label_name\])                                         |
+| `not_milestone_title` | `string`   | no        | Only merge requests outside the milestone with this title (sent as not\[milestone_title\])                            |
+| `page`                | `integer`  | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page`            | `integer`  | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
 
 ### `merge_request.commits`
 
@@ -437,6 +519,21 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 | `squash`                           | `boolean`        | no        | Squash commits on merge. Only set if explicitly requested by the user. Omit to preserve repository defaults                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `target_project_id`                | `integer`        | no        | Target project ID (for cross-project/fork MRs)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 
+### `merge_request.create_ci_config`
+
+> Open a merge request that adds GitLab's Getting-Started CI/CD configuration to a project without one. Returns: the created MR with IID, title, source and target branches, state, and web URL. See also: [`merge_request.get`](#merge_requestget), [`merge_request.merge`](#merge_requestmerge).
+
+- **Meta-herramienta**: `gitlab_merge_request`, acción `create_ci_config`
+- **Herramienta individual**: `gitlab_mr_create_ci_config`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Merge Request: Create en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#merge_request))
+- **Comportamiento**: escribe, no idempotente
+
+| Parámetro    | Tipo             | Requerido | Descripción                    |
+| ------------ | ---------------- | --------- | ------------------------------ |
+| `project_id` | `string/integer` | sí        | Project ID or URL-encoded path |
+
 ### `merge_request.create_pipeline`
 
 > Trigger a new CI/CD pipeline for a merge request. Returns: the created pipeline with id, status, ref, sha, and web URL. See also: [`merge_request.pipelines`](#merge_requestpipelines), [`pipeline.get`](/gitlab-mcp-server/es/reference/tools/pipeline/#pipelineget).
@@ -538,6 +635,23 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 | `blocking_merge_request_id` | `integer`        | sí        | ID of the dependency to remove: the id of a dependencies_list entry, not the blocking merge request's own id |
 | `merge_request_iid`         | `integer`        | sí        | Merge request IID (project-scoped, not 'merge_request_id')                                                   |
 | `project_id`                | `string/integer` | sí        | Project ID or URL-encoded path                                                                               |
+
+### `merge_request.dependency_get`
+
+> Get one blocking dependency of a merge request. Returns: the dependency with its blocking and blocked merge requests and the project ID. See also: [`merge_request.dependencies_list`](#merge_requestdependencies_list), [`merge_request.dependency_delete`](#merge_requestdependency_delete), [`merge_request.blockees_list`](#merge_requestblockees_list).
+
+- **Meta-herramienta**: `gitlab_merge_request`, acción `dependency_get`
+- **Herramienta individual**: `gitlab_mr_dependency_get`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token de grano fino**: Merge Request: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#merge_request))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro           | Tipo             | Requerido | Descripción                                                                                        |
+| ------------------- | ---------------- | --------- | -------------------------------------------------------------------------------------------------- |
+| `block_id`          | `integer`        | sí        | ID of the dependency: the id of a dependencies_list entry, not the blocking merge request's own id |
+| `merge_request_iid` | `integer`        | sí        | Merge request IID (project-scoped, not 'merge_request_id')                                         |
+| `project_id`        | `string/integer` | sí        | Project ID or URL-encoded path                                                                     |
 
 ### `merge_request.emoji_mr_create`
 
@@ -835,6 +949,41 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 | `per_page`          | `integer`                | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
 | `sort`              | `string` (`asc`, `desc`) | no        | Sort direction (asc, desc)                                                                                            |
 
+### `merge_request.legacy_approvals_required_set`
+
+> Set the approvals a merge request requires through the deprecated approvals write. Returns: the approval state it left, with the approved flag, approvers, approvals required and left, and the rules left to satisfy. See also: [`merge_request.approval_rule_create`](#merge_requestapproval_rule_create), [`merge_request.approval_rule_update`](#merge_requestapproval_rule_update), [`merge_request.approval_config`](#merge_requestapproval_config).
+
+- **Meta-herramienta**: `gitlab_merge_request`, acción `legacy_approvals_required_set`
+- **Herramienta individual**: `gitlab_mr_legacy_approvals_required_set`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Approval Rule: Update en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#merge_request))
+- **Comportamiento**: escribe, idempotente
+
+| Parámetro            | Tipo             | Requerido | Descripción                               |
+| -------------------- | ---------------- | --------- | ----------------------------------------- |
+| `approvals_required` | `integer`        | sí        | Approvals the merge request is to require |
+| `merge_request_iid`  | `integer`        | sí        | Merge request internal ID                 |
+| `project_id`         | `string/integer` | sí        | Project ID or URL-encoded path            |
+
+### `merge_request.legacy_changes`
+
+> Get a merge request with all of its changed files through the deprecated changes route. Returns: the merge request, each changed file with its paths, modes, diff and new, renamed and deleted flags, and whether the list overflowed. See also: [`mr_review.changes_get`](/gitlab-mcp-server/es/reference/tools/mr-review/#mr_reviewchanges_get), [`merge_request.get`](#merge_requestget).
+
+- **Meta-herramienta**: `gitlab_merge_request`, acción `legacy_changes`
+- **Herramienta individual**: `gitlab_mr_legacy_changes`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token de grano fino**: Merge Request: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#merge_request))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro           | Tipo             | Requerido | Descripción                                                                                                                                       |
+| ------------------- | ---------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `merge_request_iid` | `integer`        | sí        | Merge request IID (project-scoped, not 'merge_request_id')                                                                                        |
+| `project_id`        | `string/integer` | sí        | Project ID or URL-encoded path                                                                                                                    |
+| `access_raw_diffs`  | `boolean`        | no        | Read the diffs from Gitaly rather than the database, which lifts the database's size limits at a higher cost. Use it when overflow came back true |
+| `unidiff`           | `boolean`        | no        | Present the diffs in the unified diff format (default false)                                                                                      |
+
 ### `merge_request.list`
 
 > List merge requests in one project with filtering and pagination. Returns: matching MRs with state, branches, merge status, assignees, reviewers, labels, and pagination metadata. See also: [`merge_request.get`](#merge_requestget), [`merge_request.create`](#merge_requestcreate), [`merge_request.list_group`](#merge_requestlist_group).
@@ -1047,6 +1196,22 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 | `should_remove_source_branch`  | `boolean`        | no        | Delete source branch after merge. Only set if explicitly requested by the user. Omit to apply the merge request's own Delete source branch setting. Set false to keep the branch even when that setting is on                                                                         |
 | `squash`                       | `boolean`        | no        | Squash commits on merge. Only set if explicitly requested by the user. Omit to apply the merge request's own squash setting. false is refused when the merge request squashes on merge, since GitLab ignores false on this route: turn its squash off first with merge_request.update |
 | `squash_commit_message`        | `string`         | no        | Custom squash commit message (used when squash is enabled)                                                                                                                                                                                                                            |
+
+### `merge_request.merge_ref`
+
+> Merge a merge request into its merge ref and read the ref's HEAD. Returns: the commit ID of refs/merge-requests/:iid/merge. See also: [`merge_request.get`](#merge_requestget), [`merge_request.merge`](#merge_requestmerge), [`merge_request.rebase`](#merge_requestrebase).
+
+- **Meta-herramienta**: `gitlab_merge_request`, acción `merge_ref`
+- **Herramienta individual**: `gitlab_mr_merge_ref`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token de grano fino**: Merge Request: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#merge_request))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro           | Tipo             | Requerido | Descripción                                                |
+| ------------------- | ---------------- | --------- | ---------------------------------------------------------- |
+| `merge_request_iid` | `integer`        | sí        | Merge request IID (project-scoped, not 'merge_request_id') |
+| `project_id`        | `string/integer` | sí        | Project ID or URL-encoded path                             |
 
 ### `merge_request.participants`
 
