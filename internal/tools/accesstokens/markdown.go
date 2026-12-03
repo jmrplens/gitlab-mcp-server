@@ -111,8 +111,9 @@ func expiryCell(expiresAt string) string {
 
 // FormatSelfAssociationsMarkdown renders the groups and projects a token
 // reaches as two linked tables under one heading. The heading counts both
-// lists, and the pagination GitLab sent, which describes the projects, closes
-// the result.
+// lists, with no total beside them, since the pagination carries none (the
+// totals GitLab sends count the projects alone), and that pagination, which
+// names a next page when either list has one, closes the result.
 func FormatSelfAssociationsMarkdown(out PersonalSelfAssociationsOutput) string {
 	if len(out.Groups) == 0 && len(out.Projects) == 0 {
 		return toolutil.EmptyMessage("groups or projects this token reaches")

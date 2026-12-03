@@ -88,8 +88,9 @@ type AssociatedProjectOutput struct {
 // PersonalSelfAssociationsOutput is one page of the groups and projects the
 // token reaches. GitLab pages both lists with the same page and per_page and
 // sends the pagination headers of the second it pages, the projects, so the
-// pagination describes the projects: a page whose groups list is full may
-// have more groups after it even where it says it is the last.
+// pagination is rebuilt for both lists: a page names a next page when either
+// list has one, which for the groups is when their list fills the page, and
+// it carries no totals, since the ones GitLab sends count the projects alone.
 type PersonalSelfAssociationsOutput struct {
 	toolutil.HintableOutput
 	Groups     []AssociatedGroupOutput   `json:"groups"`
@@ -165,7 +166,7 @@ func PersonalSelfAssociations(ctx context.Context, client *gitlabclient.Client, 
 	if err != nil {
 		return PersonalSelfAssociationsOutput{}, toolutil.WrapErrWithStatusHint(op, err, http.StatusBadRequest, selfAssociationsBadRequestHint)
 	}
-	return toSelfAssociationsOutput(associations, resp), nil
+	return toSelfAssociationsOutput(associations, resp, input.PerPage), nil
 }
 
 // selfAssociationsQuery is the query the route declares: min_access_level and
@@ -176,12 +177,13 @@ type selfAssociationsQuery struct {
 }
 
 // toSelfAssociationsOutput maps the decoded entity and the response's
-// pagination headers onto the output.
-func toSelfAssociationsOutput(associations selfAssociationsResponse, resp *gl.Response) PersonalSelfAssociationsOutput {
+// pagination headers onto the output, with the pagination rebuilt by
+// [selfAssociationsPagination] for both lists.
+func toSelfAssociationsOutput(associations selfAssociationsResponse, resp *gl.Response, requestedPerPage int) PersonalSelfAssociationsOutput {
 	out := PersonalSelfAssociationsOutput{
 		Groups:     make([]AssociatedGroupOutput, 0, len(associations.Groups)),
 		Projects:   make([]AssociatedProjectOutput, 0, len(associations.Projects)),
-		Pagination: toolutil.PaginationFromResponse(resp),
+		Pagination: selfAssociationsPagination(toolutil.PaginationFromResponse(resp), len(associations.Groups), requestedPerPage),
 	}
 	for _, group := range associations.Groups {
 		out.Groups = append(out.Groups, AssociatedGroupOutput(group))
@@ -190,6 +192,36 @@ func toSelfAssociationsOutput(associations selfAssociationsResponse, resp *gl.Re
 		out.Projects = append(out.Projects, toAssociatedProjectOutput(project))
 	}
 	return out
+}
+
+// selfAssociationsDefaultPerPage is the page length GitLab's paginate applies
+// when the request names none.
+const selfAssociationsDefaultPerPage = 20
+
+// selfAssociationsPagination turns the pagination of the projects, which is
+// what GitLab's headers describe (self_information.rb pages the groups first
+// and the projects second, and the second paginate's headers are the ones
+// sent), into the pagination of the page as a whole. A groups list that fills
+// the page may have more groups after it whatever the projects say, so the
+// page then names the next one. The totals count the projects alone, so they
+// are dropped rather than published as the size of both lists. The page
+// length is the one GitLab answered with, or the one requested, or GitLab's
+// default when the response named none.
+func selfAssociationsPagination(projects toolutil.PaginationOutput, groups, requestedPerPage int) toolutil.PaginationOutput {
+	page := projects
+	page.TotalItems, page.TotalPages = 0, 0
+	perPage := page.PerPage
+	if perPage <= 0 {
+		perPage = int64(requestedPerPage)
+	}
+	if perPage <= 0 {
+		perPage = selfAssociationsDefaultPerPage
+	}
+	if int64(groups) >= perPage && page.NextPage == 0 {
+		page.NextPage = max(page.Page, 1) + 1
+		page.HasMore = true
+	}
+	return page
 }
 
 func toAssociatedProjectOutput(project associatedProjectResponse) AssociatedProjectOutput {

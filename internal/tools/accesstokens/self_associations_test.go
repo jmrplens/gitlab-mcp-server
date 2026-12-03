@@ -14,6 +14,7 @@ import (
 	"errors"
 	"net/http"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -75,6 +76,78 @@ func TestPersonalSelfAssociations_SendsTheQueryAndPublishesTheEntity(t *testing.
 	}
 	if out.Pagination.Page != 2 || out.Pagination.NextPage != 3 || !out.Pagination.HasMore {
 		t.Errorf("pagination = %+v, want page 2 with page 3 after it", out.Pagination)
+	}
+}
+
+// TestPersonalSelfAssociations_PagesBothLists holds the pagination to both
+// lists, though GitLab's headers describe the projects alone: a full page of
+// groups beside a short page of projects names the next page, a short page of
+// both names none, a full page of projects keeps the next page GitLab named,
+// and the project totals GitLab sends are never published as the size of
+// both lists, in the output or in the heading.
+func TestPersonalSelfAssociations_PagesBothLists(t *testing.T) {
+	groupsJSON := func(n int) string {
+		rows := make([]string, n)
+		for i := range rows {
+			rows[i] = `{"id":` + strconv.Itoa(i+1) + `,"name":"g","web_url":"https://gitlab.example.com/groups/g"}`
+		}
+		return `[` + strings.Join(rows, ",") + `]`
+	}
+	const oneProject = `[{"id":7,"name":"p","path":"p","path_with_namespace":"u/p","access_levels":{},"web_url":"https://gitlab.example.com/u/p"}]`
+	tests := []struct {
+		name        string
+		groups      int
+		input       PersonalSelfAssociationsInput
+		headers     testutil.PaginationHeaders
+		wantNext    int64
+		wantMore    bool
+		wantHeading string
+	}{
+		{
+			name: "full groups page, short projects page", groups: 3, input: PersonalSelfAssociationsInput{PaginationInput: toolutil.PaginationInput{PerPage: 3}},
+			headers:  testutil.PaginationHeaders{Page: "1", PerPage: "3", Total: "1", TotalPages: "1"},
+			wantNext: 2, wantMore: true, wantHeading: "## Token Associations (4 shown, more available)",
+		},
+		{
+			name: "full groups page on a later page, no per_page header", groups: 20, input: PersonalSelfAssociationsInput{PaginationInput: toolutil.PaginationInput{Page: 2}},
+			headers:  testutil.PaginationHeaders{Page: "2", PrevPage: "1"},
+			wantNext: 3, wantMore: true, wantHeading: "## Token Associations (21 shown, more available)",
+		},
+		{
+			name: "full groups page, per_page taken from the request", groups: 5, input: PersonalSelfAssociationsInput{PaginationInput: toolutil.PaginationInput{PerPage: 5}},
+			wantNext: 2, wantMore: true, wantHeading: "## Token Associations (6 shown, more available)",
+		},
+		{
+			name: "short pages of both", groups: 2, input: PersonalSelfAssociationsInput{PaginationInput: toolutil.PaginationInput{PerPage: 3}},
+			headers:  testutil.PaginationHeaders{Page: "1", PerPage: "3", Total: "1", TotalPages: "1"},
+			wantNext: 0, wantMore: false, wantHeading: "## Token Associations (3)",
+		},
+		{
+			name: "projects page names the next page", groups: 1, input: PersonalSelfAssociationsInput{PaginationInput: toolutil.PaginationInput{PerPage: 3}},
+			headers:  testutil.PaginationHeaders{Page: "1", PerPage: "3", NextPage: "2", Total: "9", TotalPages: "3"},
+			wantNext: 2, wantMore: true, wantHeading: "## Token Associations (2 shown, more available)",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			body := `{"groups":` + groupsJSON(tt.groups) + `,"projects":` + oneProject + `}`
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSONWithPagination(w, http.StatusOK, body, tt.headers)
+			}))
+			out, err := PersonalSelfAssociations(t.Context(), client, tt.input)
+			if err != nil {
+				t.Fatalf(fmtUnexpErr, err)
+			}
+			if out.Pagination.NextPage != tt.wantNext || out.Pagination.HasMore != tt.wantMore {
+				t.Errorf("pagination = %+v, want next page %d and has_more %v", out.Pagination, tt.wantNext, tt.wantMore)
+			}
+			if out.Pagination.TotalItems != 0 || out.Pagination.TotalPages != 0 {
+				t.Errorf("pagination = %+v publishes the projects' totals as the size of both lists", out.Pagination)
+			}
+			if heading := FormatSelfAssociationsMarkdown(out); !strings.HasPrefix(heading, tt.wantHeading+"\n") {
+				t.Errorf("markdown opens with %q, want %q", strings.SplitN(heading, "\n", 2)[0], tt.wantHeading)
+			}
+		})
 	}
 }
 
