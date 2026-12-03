@@ -17,7 +17,6 @@
       "ProjectMarkdownUploadsServiceInterface | DownloadProjectMarkdownUploadByID",
       "ProjectMarkdownUploadsServiceInterface | DownloadProjectMarkdownUploadBySecretAndFilename",
       "ProjectMembersServiceInterface | ListProjectMembers",
-      "ProjectsServiceInterface | ClearRunnerCache",
       "SecureFilesServiceInterface | DownloadSecureFile",
       "TerraformStatesServiceInterface | Download",
       "TerraformStatesServiceInterface | DownloadLatest"
@@ -2133,7 +2132,6 @@
       "internal/tools/events | ProjectEventNoteOutput | note | confidential | ProjectEvent",
       "internal/tools/events | ProjectEventNoteOutput | note | imported | ProjectEvent",
       "internal/tools/events | ProjectEventNoteOutput | note | imported_from | ProjectEvent",
-      "internal/tools/events | ProjectEventNoteOutput | note | internal | ProjectEvent",
       "internal/tools/events | ProjectEventNoteOutput | note | position | ProjectEvent",
       "internal/tools/events | ProjectEventNoteOutput | note | project_id | ProjectEvent",
       "internal/tools/events | ProjectEventNoteOutput | note | resolvable | ProjectEvent",
@@ -3921,6 +3919,7 @@
     ],
     "required.fields_unjudged": [
       "group.epic_list | full_path",
+      "project.clear_runner_cache | project_id",
       "security_finding.list | project_path",
       "vulnerability.list | project_path"
     ],
@@ -4869,7 +4868,6 @@
       "environments | ProjectOutput | v3.Project | wiki_access_level",
       "environments | ProjectOutput | v3.Project | wiki_enabled",
       "events | ContributionEventOutput | v3.ContributionEvent | title",
-      "events | ProjectEventNoteOutput | v3.ProjectEventNote | internal",
       "events | ProjectEventOutput | v3.ProjectEvent | data",
       "events | ProjectEventOutput | v3.ProjectEvent | title",
       "groups | DetailOutput | v3.Group | duo_availability",

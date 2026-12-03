@@ -5119,8 +5119,8 @@ func TestActionSpecs_Metadata(t *testing.T) {
 	specs := ActionSpecs(client, true)
 	byTool := projectSpecsByTool(t, specs)
 
-	if len(specs) != 57 {
-		t.Fatalf("len(ActionSpecs) = %d, want 57", len(specs))
+	if len(specs) != 58 {
+		t.Fatalf("len(ActionSpecs) = %d, want 58", len(specs))
 	}
 	if len(byTool) != len(specs) {
 		t.Fatalf("unique individual tools = %d, want %d", len(byTool), len(specs))
@@ -5132,6 +5132,9 @@ func TestActionSpecs_Metadata(t *testing.T) {
 	}
 	if !byTool["gitlab_project_transfer"].Destructive {
 		t.Fatal("gitlab_project_transfer should be destructive for confirmation prompts")
+	}
+	if cacheClear := byTool["gitlab_project_clear_runner_cache"]; cacheClear.Destructive || cacheClear.ReadOnly {
+		t.Fatal("gitlab_project_clear_runner_cache should be a write that asks no confirmation: GitLab deletes no cache, it moves the project to a new cache index")
 	}
 }
 

@@ -390,6 +390,7 @@ type ProjectEventNoteOutput struct {
 	System       bool              `json:"system"`
 	NoteableID   int64             `json:"noteable_id,omitempty"`
 	NoteableType string            `json:"noteable_type,omitempty"`
+	Internal     bool              `json:"internal"`
 	NoteableIID  int64             `json:"noteable_iid,omitempty"`
 }
 
@@ -504,7 +505,7 @@ func toProjectEventOutput(e *gl.ProjectEvent) ProjectEventOutput {
 // toProjectEventNoteOutput mirrors a non-empty ProjectEventNote.
 func toProjectEventNoteOutput(n gl.ProjectEventNote) *ProjectEventNoteOutput {
 	if n.ID == 0 && n.Body == "" && n.Attachment == "" && n.Author == (gl.ProjectEventNoteAuthor{}) &&
-		n.CreatedAt == nil && !n.System && n.NoteableID == 0 && n.NoteableType == "" && n.NoteableIID == 0 {
+		n.CreatedAt == nil && !n.System && n.NoteableID == 0 && n.NoteableType == "" && !n.Internal && n.NoteableIID == 0 {
 		return nil
 	}
 	out := &ProjectEventNoteOutput{
@@ -515,6 +516,7 @@ func toProjectEventNoteOutput(n gl.ProjectEventNote) *ProjectEventNoteOutput {
 		System:       n.System,
 		NoteableID:   n.NoteableID,
 		NoteableType: n.NoteableType,
+		Internal:     n.Internal,
 		NoteableIID:  n.NoteableIID,
 	}
 	if n.CreatedAt != nil {

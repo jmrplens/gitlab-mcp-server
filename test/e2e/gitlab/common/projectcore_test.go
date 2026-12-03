@@ -181,7 +181,7 @@ func assertFetchStatisticsAgree(e *harness.Env, s *harness.Session, params map[s
 
 // TestProjectState_StarAndArchive_RoundTrip stars, unstars, archives and
 // unarchives a project of each surface's own, reading each flag off the
-// answer, and starts its housekeeping.
+// answer, starts its housekeeping and clears its runner caches.
 //
 // Replaces: TestMeta_ProjectCore
 func TestProjectState_StarAndArchive_RoundTrip(t *testing.T) {
@@ -213,6 +213,15 @@ func TestProjectState_StarAndArchive_RoundTrip(t *testing.T) {
 		housekeeping := harness.Do[toolutil.VoidOutput](s, actionProjectStartHousekeeping, params)
 		if housekeeping.Status != voidStatusSuccess {
 			e.T.Errorf("start_housekeeping answered %+v, want a %s status", housekeeping, voidStatusSuccess)
+		}
+
+		// Once by ID, which client-go takes, and once by path, which the
+		// handler reads into the ID first.
+		for _, projectID := range []string{project.IDParam(), project.Path} {
+			cleared := harness.Do[toolutil.VoidOutput](s, actionProjectClearRunnerCache, map[string]any{"project_id": projectID})
+			if cleared.Status != voidStatusSuccess {
+				e.T.Errorf("clear_runner_cache by %q answered %+v, want a %s status", projectID, cleared, voidStatusSuccess)
+			}
 		}
 	})
 }

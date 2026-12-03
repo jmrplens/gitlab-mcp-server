@@ -1,6 +1,6 @@
 # gitlab-mcp-server. Full Reference
 
-> Version 3.8.0 | up to 1194 tools | 34 base meta-tools; 51 self-managed enterprise meta-tools; 52 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
+> Version 3.8.0 | up to 1195 tools | 34 base meta-tools; 51 self-managed enterprise meta-tools; 52 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
 
 ## Dynamic Toolset
 
@@ -7727,6 +7727,7 @@ Action guidance:
 - board_list_list: Enumerate the columns of an issue board in order to see how the kanban workflow stages are arranged.
 - board_list_update: Move an issue board column to a new position to reorder the kanban workflow stages.
 - board_update: Rename an issue board or toggle its Open and Closed columns, and on Premium and Ultimate retune its assignee, milestone, label, and weight scope.
+- clear_runner_cache: Clear a project's CI/CD runner caches, as the Clear runner caches button of its pipelines page does. Send project_id. GitLab moves the project to a new cache index and deletes nothing, so the next job of every pipeline starts without the caches earlier jobs saved. Requires the Maintainer or Owner role.
 - create: Create a new project in a namespace you can write to. Provide name, path or both (GitLab derives the one left out), and optionally namespace_id, visibility, description. Use create_for_user to create on behalf of another user as admin.
 - create_for_user: Create a project owned by a specific user (admin only). Provide user_id and name. The project is created in that user's personal namespace.
 - create_fork_relation: Create a fork relationship linking a project to an upstream source project. Send project_id and the upstream fork_id (or forked_from_id). The response is the downstream project itself.
@@ -7854,6 +7855,7 @@ Parameter guidance:
 - board_list_list.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - board_list_update.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - board_update.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
+- clear_runner_cache.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - create.namespace_id: scope_namespace. Source: Namespace ID (numeric) of the target group or user namespace.
 - create.path: path_component. Source: Path component relative to the project or repository root (no leading slash).
 - create_for_user.namespace_id: scope_namespace. Source: Namespace ID (numeric) of the target group or user namespace.
@@ -8343,6 +8345,14 @@ Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
 
 ```json
 {"additionalProperties":false,"properties":{"assignee":{"additionalProperties":false,"properties":{"avatar_url":{"type":"string"},"id":{"type":"integer"},"name":{"type":"string"},"state":{"type":"string"},"username":{"type":"string"},"web_url":{"type":"string"}},"required":["id","username","name","state","avatar_url","web_url"],"type":["null","object"]},"group":{"additionalProperties":false,"properties":{"id":{"type":"integer"},"name":{"type":"string"},"web_url":{"type":"string"}},"required":["id","name"],"type":["null","object"]},"hide_backlog_list":{"type":"boolean"},"hide_closed_list":{"type":"boolean"},"id":{"type":"integer"},"labels":{"items":{"additionalProperties":false,"properties":{"color":{"type":"string"},"description":{"type":"string"},"id":{"type":"integer"},"name":{"type":"string"}},"required":["id","name","color","description"],"type":["null","object"]},"type":["null","array"]},"lists":{"items":{"additionalProperties":false,"properties":{"assignee":{"additionalProperties":false,"properties":{"id":{"type":"integer"},"name":{"type":"string"},"username":{"type":"string"}},"required":["id","name","username"],"type":["null","object"]},"id":{"type":"integer"},"iteration":{"additionalProperties":false,"properties":{"created_at":{"type":"string"},"description":{"type":"string"},"due_date":{"type":"string"},"group_id":{"type":"integer"},"id":{"type":"integer"},"iid":{"type":"integer"},"sequence":{"type":"integer"},"start_date":{"type":"string"},"state":{"type":"integer"},"title":{"type":"string"},"updated_at":{"type":"string"},"web_url":{"type":"string"}},"required":["id","iid","sequence","group_id","title","description","state","web_url"],"type":["null","object"]},"label":{"additionalProperties":false,"properties":{"color":{"type":"string"},"description":{"type":"string"},"name":{"type":"string"}},"required":["name","color","description"],"type":["null","object"]},"limit_metric":{"type":"string"},"max_issue_count":{"type":"integer"},"max_issue_weight":{"type":"integer"},"milestone":{"additionalProperties":false,"properties":{"created_at":{"type":"string"},"description":{"type":"string"},"due_date":{"type":"string"},"id":{"type":"integer"},"iid":{"type":"integer"},"project_id":{"type":"integer"},"start_date":{"type":"string"},"state":{"type":"string"},"title":{"type":"string"},"updated_at":{"type":"string"},"web_url":{"type":"string"}},"required":["id","iid","project_id","title","description","state","web_url"],"type":["null","object"]},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"position":{"type":"integer"},"status":{"additionalProperties":false,"properties":{"category":{"type":"string"},"color":{"type":"string"},"description":{"type":"string"},"icon_name":{"type":"string"},"id":{"type":"integer"},"name":{"type":"string"},"position":{"type":"integer"}},"required":["id","name","icon_name","color","position","category"],"type":["null","object"]}},"required":["id","position"],"type":"object"},"type":["null","array"]},"milestone":{"additionalProperties":false,"properties":{"created_at":{"type":"string"},"description":{"type":"string"},"due_date":{"type":"string"},"id":{"type":"integer"},"iid":{"type":"integer"},"project_id":{"type":"integer"},"start_date":{"type":"string"},"state":{"type":"string"},"title":{"type":"string"},"updated_at":{"type":"string"},"web_url":{"type":"string"}},"required":["id","iid","project_id","title","description","state","web_url"],"type":["null","object"]},"name":{"type":"string"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"project":{"additionalProperties":false,"properties":{"avatar_url":{"type":"string"},"created_at":{"type":"string"},"default_branch":{"type":"string"},"forks_count":{"type":"integer"},"http_url_to_repo":{"type":"string"},"id":{"type":"integer"},"last_activity_at":{"type":"string"},"name":{"type":"string"},"name_with_namespace":{"type":"string"},"path":{"type":"string"},"path_with_namespace":{"type":"string"},"readme_url":{"type":"string"},"ssh_url_to_repo":{"type":"string"},"star_count":{"type":"integer"},"tag_list":{"items":{"type":"string"},"type":["null","array"]},"topics":{"items":{"type":"string"},"type":["null","array"]},"web_url":{"type":"string"}},"required":["id"],"type":["null","object"]},"weight":{"type":["null","integer"]}},"required":["id","name","hide_backlog_list","hide_closed_list"],"type":"object"}
+```
+
+</details>
+
+<details><summary>clear_runner_cache</summary>
+
+```json
+{"additionalProperties":false,"properties":{"message":{"type":"string"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"status":{"type":"string"}},"required":["status","message"],"type":"object"}
 ```
 
 </details>
@@ -12383,7 +12393,7 @@ Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
 <details><summary>event_list_project</summary>
 
 ```json
-{"additionalProperties":false,"properties":{"events":{"items":{"additionalProperties":false,"properties":{"action_name":{"type":"string"},"author":{"additionalProperties":false,"properties":{"avatar_url":{"type":"string"},"created_at":{"type":"string"},"id":{"type":"integer"},"name":{"type":"string"},"state":{"type":"string"},"username":{"type":"string"},"web_url":{"type":"string"}},"required":["id"],"type":["null","object"]},"author_id":{"type":"integer"},"author_username":{"type":"string"},"created_at":{"type":"string"},"id":{"type":"integer"},"imported":{"type":"boolean"},"imported_from":{"type":"string"},"note":{"additionalProperties":false,"properties":{"attachment":{"type":"string"},"author":{"additionalProperties":false,"properties":{"avatar_url":{"type":"string"},"email":{"type":"string"},"id":{"type":"integer"},"name":{"type":"string"},"state":{"type":"string"},"username":{"type":"string"},"web_url":{"type":"string"}},"required":["id"],"type":["null","object"]},"body":{"type":"string"},"created_at":{"type":"string"},"id":{"type":"integer"},"noteable_id":{"type":"integer"},"noteable_iid":{"type":"integer"},"noteable_type":{"type":"string"},"system":{"type":"boolean"}},"required":["id","system"],"type":["null","object"]},"project_id":{"type":"integer"},"push_data":{"additionalProperties":false,"properties":{"action":{"type":"string"},"commit_count":{"type":"integer"},"commit_from":{"type":"string"},"commit_title":{"type":"string"},"commit_to":{"type":"string"},"ref":{"type":"string"},"ref_type":{"type":"string"}},"required":["commit_count"],"type":["null","object"]},"target_id":{"type":"integer"},"target_iid":{"type":"integer"},"target_title":{"type":"string"},"target_type":{"type":"string"},"target_url":{"type":"string"},"wiki_page":{"additionalProperties":false,"properties":{"format":{"type":"string"},"slug":{"type":"string"},"title":{"type":"string"},"wiki_page_meta_id":{"type":"integer"}},"type":["null","object"]}},"required":["id","project_id","action_name","author_id","imported"],"type":"object"},"type":["null","array"]},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"pagination":{"additionalProperties":false,"properties":{"has_more":{"type":"boolean"},"next_page":{"type":"integer"},"next_page_token":{"type":"string"},"page":{"type":"integer"},"per_page":{"type":"integer"},"prev_page":{"type":"integer"},"total_items":{"type":"integer"},"total_pages":{"type":"integer"}},"required":["page","per_page","total_items","total_pages","next_page","prev_page","has_more"],"type":"object"}},"required":["events","pagination"],"type":"object"}
+{"additionalProperties":false,"properties":{"events":{"items":{"additionalProperties":false,"properties":{"action_name":{"type":"string"},"author":{"additionalProperties":false,"properties":{"avatar_url":{"type":"string"},"created_at":{"type":"string"},"id":{"type":"integer"},"name":{"type":"string"},"state":{"type":"string"},"username":{"type":"string"},"web_url":{"type":"string"}},"required":["id"],"type":["null","object"]},"author_id":{"type":"integer"},"author_username":{"type":"string"},"created_at":{"type":"string"},"id":{"type":"integer"},"imported":{"type":"boolean"},"imported_from":{"type":"string"},"note":{"additionalProperties":false,"properties":{"attachment":{"type":"string"},"author":{"additionalProperties":false,"properties":{"avatar_url":{"type":"string"},"email":{"type":"string"},"id":{"type":"integer"},"name":{"type":"string"},"state":{"type":"string"},"username":{"type":"string"},"web_url":{"type":"string"}},"required":["id"],"type":["null","object"]},"body":{"type":"string"},"created_at":{"type":"string"},"id":{"type":"integer"},"internal":{"type":"boolean"},"noteable_id":{"type":"integer"},"noteable_iid":{"type":"integer"},"noteable_type":{"type":"string"},"system":{"type":"boolean"}},"required":["id","system","internal"],"type":["null","object"]},"project_id":{"type":"integer"},"push_data":{"additionalProperties":false,"properties":{"action":{"type":"string"},"commit_count":{"type":"integer"},"commit_from":{"type":"string"},"commit_title":{"type":"string"},"commit_to":{"type":"string"},"ref":{"type":"string"},"ref_type":{"type":"string"}},"required":["commit_count"],"type":["null","object"]},"target_id":{"type":"integer"},"target_iid":{"type":"integer"},"target_title":{"type":"string"},"target_type":{"type":"string"},"target_url":{"type":"string"},"wiki_page":{"additionalProperties":false,"properties":{"format":{"type":"string"},"slug":{"type":"string"},"title":{"type":"string"},"wiki_page_meta_id":{"type":"integer"}},"type":["null","object"]}},"required":["id","project_id","action_name","author_id","imported"],"type":"object"},"type":["null","array"]},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"pagination":{"additionalProperties":false,"properties":{"has_more":{"type":"boolean"},"next_page":{"type":"integer"},"next_page_token":{"type":"string"},"page":{"type":"integer"},"per_page":{"type":"integer"},"prev_page":{"type":"integer"},"total_items":{"type":"integer"},"total_pages":{"type":"integer"}},"required":["page","per_page","total_items","total_pages","next_page","prev_page","has_more"],"type":"object"}},"required":["events","pagination"],"type":"object"}
 ```
 
 </details>
@@ -14459,7 +14469,7 @@ Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
 
 ## Individual Tools
 
-When `GITLAB_MCP_TOOL_SURFACE=individual`, up to 1194 individual tools are registered on GitLab.com Enterprise/Premium; self-managed Enterprise/Premium registers 1173.
+When `GITLAB_MCP_TOOL_SURFACE=individual`, up to 1195 individual tools are registered on GitLab.com Enterprise/Premium; self-managed Enterprise/Premium registers 1174.
 Grouped by domain:
 
 ### access (8 tools)
@@ -26191,7 +26201,7 @@ Preview how a project badge's link_url and image_url resolve after placeholder i
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
-### project (96 tools)
+### project (97 tools)
 
 #### gitlab_project_access_token_create
 
@@ -26406,6 +26416,16 @@ Archive a project, making it read-only in GitLab. Requires confirmation. Returns
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 
 Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
+#### gitlab_project_clear_runner_cache
+
+Clear a project's CI/CD runner caches. Returns: a success confirmation naming the project. See also: gitlab_pipeline_create, gitlab_project_get.
+
+**Parameters:**
+
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_project_create
 

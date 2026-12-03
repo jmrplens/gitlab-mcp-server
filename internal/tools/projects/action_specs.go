@@ -105,6 +105,7 @@ func ActionSpecs(client *gitlabclient.Client, enterprise bool) []toolutil.Action
 		projectPremiumSpec(projectMutationSpec("pull_mirror_configure", toolutil.RouteAction(client, ConfigurePullMirror), "gitlab_project_pull_mirror_configure", tagMirror)),
 		projectPremiumSpec(projectMutationSpec("start_mirroring", toolutil.RouteAction(client, StartMirroringOutput), "gitlab_project_start_mirroring", tagMirror)),
 		projectMutationSpec("start_housekeeping", toolutil.RouteAction(client, StartHousekeepingOutput), "gitlab_project_start_housekeeping"),
+		projectMutationSpec("clear_runner_cache", toolutil.RouteAction(client, ClearRunnerCacheOutput), "gitlab_project_clear_runner_cache"),
 		projectReadSpec("repository_storage_get", toolutil.RouteAction(client, GetRepositoryStorage), "gitlab_project_repository_storage_get"),
 		projectCreateSpec("create_for_user", toolutil.RouteAction(client, CreateForUser), "gitlab_project_create_for_user", "admin"),
 	}
@@ -563,6 +564,12 @@ var projectActionMeta = map[string]projectActionMetaEntry{
 		aliases:     []string{"start project housekeeping", "run repository garbage collection", "optimize project repository"},
 		related:     []string{"project.repository_storage_get", actionProjectGet},
 		description: "Start housekeeping for a project. Returns: a success confirmation naming the project. See also: gitlab_project_repository_storage_get, gitlab_project_get.",
+	},
+	"gitlab_project_clear_runner_cache": {
+		usage:       "Clear a project's CI/CD runner caches, as the Clear runner caches button of its pipelines page does. Send project_id. GitLab moves the project to a new cache index and deletes nothing, so the next job of every pipeline starts without the caches earlier jobs saved. Requires the Maintainer or Owner role.",
+		aliases:     []string{"clear runner caches", "reset ci cache", "clear pipeline cache", "invalidate job cache"},
+		related:     []string{"pipeline.create", "pipeline.retry", actionProjectGet},
+		description: "Clear a project's CI/CD runner caches. Returns: a success confirmation naming the project. See also: gitlab_pipeline_create, gitlab_project_get.",
 	},
 	"gitlab_project_repository_storage_get": {
 		usage:       "Get the repository storage shard a project is stored on (admin only). Send project_id.",

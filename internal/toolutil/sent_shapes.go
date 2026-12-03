@@ -66,6 +66,11 @@ func CapturedRunners(capture *gitlabclient.ResponseCapture, decoded int) ([]Runn
 // check carries only, except and needs as the configuration spelled them,
 // so those three keep the JSON shape GitLab sent, and environment is the
 // name on a pipeline simulation and the configuration on a static check.
+//
+// It is a type of its own rather than ProjectLintJob because it publishes
+// more than ProjectLintJob carries, which is why the 1:1 audit's structs
+// scope reports cilint.Output's jobs as a type mismatch and the committed
+// baseline holds that finding.
 type LintJobOutput struct {
 	Name         string   `json:"name"`
 	Stage        string   `json:"stage"`

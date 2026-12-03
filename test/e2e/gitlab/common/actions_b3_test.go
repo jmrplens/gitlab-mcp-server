@@ -37,6 +37,7 @@ const (
 	actionProjectUnarchive            harness.ActionID = "project.unarchive"
 	actionProjectFork                 harness.ActionID = "project.fork"
 	actionProjectStartHousekeeping    harness.ActionID = "project.start_housekeeping"
+	actionProjectClearRunnerCache     harness.ActionID = "project.clear_runner_cache"
 )
 
 // A project shared with a group, its avatar, its restore after a delete,

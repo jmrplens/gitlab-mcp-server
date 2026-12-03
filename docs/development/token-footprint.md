@@ -29,33 +29,33 @@ All measurements are against the current source tree. The catalog is built in-me
 
 | Configuration                | Tier     | Visible tools | Reachable actions | `GITLAB_MCP_META_PARAM_SCHEMA` | Tool schema tokens | Shared tokens | Total tokens |
 | ---------------------------- | -------- | ------------: | ----------------: | ------------------------------ | -----------------: | ------------: | -----------: |
-| `dynamic` / `full` (default) | Free/CE  |             2 |               945 | n/a                            |              1,824 |         9,572 |       11,396 |
-| `dynamic` / `minimal`        | Free/CE  |             2 |               945 | n/a                            |              1,824 |           170 |        1,994 |
-| `meta` / `full` (opaque)     | Free/CE  |            34 |               945 | `opaque`                       |            153,281 |         9,572 |      162,853 |
-| `meta` / `minimal` (opaque)  | Free/CE  |            34 |               945 | `opaque`                       |            153,281 |           170 |      153,451 |
-| `meta` / `full` (compact)    | Free/CE  |            34 |               945 | `compact`                      |            216,737 |         9,572 |      226,309 |
-| `meta` / `minimal` (compact) | Free/CE  |            34 |               945 | `compact`                      |            216,737 |           170 |      216,907 |
-| `meta` / `full` (full)       | Free/CE  |            34 |               945 | `full`                         |            394,272 |         9,572 |      403,844 |
-| `meta` / `minimal` (full)    | Free/CE  |            34 |               945 | `full`                         |            394,272 |           170 |      394,442 |
-| `individual` / `full`        | Free/CE  |           941 |               941 | n/a                            |            591,687 |         9,572 |      601,259 |
-| `dynamic` / `full` (default) | Premium  |             2 |             1,105 | n/a                            |              1,824 |         9,572 |       11,396 |
-| `dynamic` / `minimal`        | Premium  |             2 |             1,105 | n/a                            |              1,824 |           170 |        1,994 |
-| `meta` / `full` (opaque)     | Premium  |            40 |             1,105 | `opaque`                       |            176,567 |         9,572 |      186,139 |
-| `meta` / `minimal` (opaque)  | Premium  |            40 |             1,105 | `opaque`                       |            176,567 |           170 |      176,737 |
-| `meta` / `full` (compact)    | Premium  |            40 |             1,105 | `compact`                      |            251,350 |         9,572 |      260,922 |
-| `meta` / `minimal` (compact) | Premium  |            40 |             1,105 | `compact`                      |            251,350 |           170 |      251,520 |
-| `meta` / `full` (full)       | Premium  |            40 |             1,105 | `full`                         |            462,712 |         9,572 |      472,284 |
-| `meta` / `minimal` (full)    | Premium  |            40 |             1,105 | `full`                         |            462,712 |           170 |      462,882 |
-| `individual` / `full`        | Premium  |         1,101 |             1,101 | n/a                            |            715,348 |         9,572 |      724,920 |
-| `dynamic` / `full` (default) | Ultimate |             2 |             1,177 | n/a                            |              1,824 |         9,572 |       11,396 |
-| `dynamic` / `minimal`        | Ultimate |             2 |             1,177 | n/a                            |              1,824 |           170 |        1,994 |
-| `meta` / `full` (opaque)     | Ultimate |            51 |             1,177 | `opaque`                       |            193,241 |         9,572 |      202,813 |
-| `meta` / `minimal` (opaque)  | Ultimate |            51 |             1,177 | `opaque`                       |            193,241 |           170 |      193,411 |
-| `meta` / `full` (compact)    | Ultimate |            51 |             1,177 | `compact`                      |            272,434 |         9,572 |      282,006 |
-| `meta` / `minimal` (compact) | Ultimate |            51 |             1,177 | `compact`                      |            272,434 |           170 |      272,604 |
-| `meta` / `full` (full)       | Ultimate |            51 |             1,177 | `full`                         |            493,128 |         9,572 |      502,700 |
-| `meta` / `minimal` (full)    | Ultimate |            51 |             1,177 | `full`                         |            493,128 |           170 |      493,298 |
-| `individual` / `full`        | Ultimate |         1,173 |             1,173 | n/a                            |            759,659 |         9,572 |      769,231 |
+| `dynamic` / `full` (default) | Free/CE  |             2 |               946 | n/a                            |              1,824 |         9,572 |       11,396 |
+| `dynamic` / `minimal`        | Free/CE  |             2 |               946 | n/a                            |              1,824 |           170 |        1,994 |
+| `meta` / `full` (opaque)     | Free/CE  |            34 |               946 | `opaque`                       |            153,383 |         9,572 |      162,955 |
+| `meta` / `minimal` (opaque)  | Free/CE  |            34 |               946 | `opaque`                       |            153,383 |           170 |      153,553 |
+| `meta` / `full` (compact)    | Free/CE  |            34 |               946 | `compact`                      |            216,865 |         9,572 |      226,437 |
+| `meta` / `minimal` (compact) | Free/CE  |            34 |               946 | `compact`                      |            216,865 |           170 |      217,035 |
+| `meta` / `full` (full)       | Free/CE  |            34 |               946 | `full`                         |            394,459 |         9,572 |      404,031 |
+| `meta` / `minimal` (full)    | Free/CE  |            34 |               946 | `full`                         |            394,459 |           170 |      394,629 |
+| `individual` / `full`        | Free/CE  |           942 |               942 | n/a                            |            591,860 |         9,572 |      601,432 |
+| `dynamic` / `full` (default) | Premium  |             2 |             1,106 | n/a                            |              1,824 |         9,572 |       11,396 |
+| `dynamic` / `minimal`        | Premium  |             2 |             1,106 | n/a                            |              1,824 |           170 |        1,994 |
+| `meta` / `full` (opaque)     | Premium  |            40 |             1,106 | `opaque`                       |            176,669 |         9,572 |      186,241 |
+| `meta` / `minimal` (opaque)  | Premium  |            40 |             1,106 | `opaque`                       |            176,669 |           170 |      176,839 |
+| `meta` / `full` (compact)    | Premium  |            40 |             1,106 | `compact`                      |            251,478 |         9,572 |      261,050 |
+| `meta` / `minimal` (compact) | Premium  |            40 |             1,106 | `compact`                      |            251,478 |           170 |      251,648 |
+| `meta` / `full` (full)       | Premium  |            40 |             1,106 | `full`                         |            462,899 |         9,572 |      472,471 |
+| `meta` / `minimal` (full)    | Premium  |            40 |             1,106 | `full`                         |            462,899 |           170 |      463,069 |
+| `individual` / `full`        | Premium  |         1,102 |             1,102 | n/a                            |            715,521 |         9,572 |      725,093 |
+| `dynamic` / `full` (default) | Ultimate |             2 |             1,178 | n/a                            |              1,824 |         9,572 |       11,396 |
+| `dynamic` / `minimal`        | Ultimate |             2 |             1,178 | n/a                            |              1,824 |           170 |        1,994 |
+| `meta` / `full` (opaque)     | Ultimate |            51 |             1,178 | `opaque`                       |            193,343 |         9,572 |      202,915 |
+| `meta` / `minimal` (opaque)  | Ultimate |            51 |             1,178 | `opaque`                       |            193,343 |           170 |      193,513 |
+| `meta` / `full` (compact)    | Ultimate |            51 |             1,178 | `compact`                      |            272,562 |         9,572 |      282,134 |
+| `meta` / `minimal` (compact) | Ultimate |            51 |             1,178 | `compact`                      |            272,562 |           170 |      272,732 |
+| `meta` / `full` (full)       | Ultimate |            51 |             1,178 | `full`                         |            493,315 |         9,572 |      502,887 |
+| `meta` / `minimal` (full)    | Ultimate |            51 |             1,178 | `full`                         |            493,315 |           170 |      493,485 |
+| `individual` / `full`        | Ultimate |         1,174 |             1,174 | n/a                            |            759,832 |         9,572 |      769,404 |
 
 ## Interpretation guide
 

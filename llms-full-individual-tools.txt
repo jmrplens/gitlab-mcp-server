@@ -1,10 +1,10 @@
 # gitlab-mcp-server. Individual Tools Reference
 
-> Version 3.8.0 | up to 1194 tools | 34 base meta-tools; 51 self-managed enterprise meta-tools; 52 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
+> Version 3.8.0 | up to 1195 tools | 34 base meta-tools; 51 self-managed enterprise meta-tools; 52 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
 
 ## Individual Tools
 
-When `GITLAB_MCP_TOOL_SURFACE=individual`, up to 1194 individual tools are registered on GitLab.com Enterprise/Premium; self-managed Enterprise/Premium registers 1173.
+When `GITLAB_MCP_TOOL_SURFACE=individual`, up to 1195 individual tools are registered on GitLab.com Enterprise/Premium; self-managed Enterprise/Premium registers 1174.
 Grouped by domain:
 
 ### access (8 tools)
@@ -11736,7 +11736,7 @@ Preview how a project badge's link_url and image_url resolve after placeholder i
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
-### project (96 tools)
+### project (97 tools)
 
 #### gitlab_project_access_token_create
 
@@ -11951,6 +11951,16 @@ Archive a project, making it read-only in GitLab. Requires confirmation. Returns
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 
 Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
+#### gitlab_project_clear_runner_cache
+
+Clear a project's CI/CD runner caches. Returns: a success confirmation naming the project. See also: gitlab_pipeline_create, gitlab_project_get.
+
+**Parameters:**
+
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_project_create
 

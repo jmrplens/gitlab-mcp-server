@@ -181866,6 +181866,57 @@
     }
   },
   {
+    "name": "gitlab_project_clear_runner_cache",
+    "description": "Clear a project's CI/CD runner caches. Returns: a success confirmation naming the project. See also: gitlab_pipeline_create, gitlab_project_get.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "project_id": {
+          "description": "Project ID or URL-encoded path",
+          "type": [
+            "string",
+            "integer"
+          ]
+        }
+      },
+      "required": [
+        "project_id"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "message": {
+          "type": "string"
+        },
+        "next_steps": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "status",
+        "message"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    }
+  },
+  {
     "name": "gitlab_project_create",
     "description": "Create a new GitLab project. Returns: the created project with id, path_with_namespace, default_branch, visibility, and web URL. See also: gitlab_project_get, gitlab_project_update, gitlab_project_create_for_user.",
     "inputSchema": {
@@ -187017,6 +187068,9 @@
                   "id": {
                     "type": "integer"
                   },
+                  "internal": {
+                    "type": "boolean"
+                  },
                   "noteable_id": {
                     "type": "integer"
                   },
@@ -187032,7 +187086,8 @@
                 },
                 "required": [
                   "id",
-                  "system"
+                  "system",
+                  "internal"
                 ],
                 "type": [
                   "null",
