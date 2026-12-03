@@ -20,6 +20,30 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		repositoryReadSpec("archive", toolutil.RouteAction(client, Archive), "gitlab_repository_archive"),
 		repositoryCreateSpec("changelog_add", toolutil.RouteAction(client, AddChangelog), "gitlab_repository_changelog_add"),
 		repositoryReadSpec("changelog_generate", toolutil.RouteAction(client, GenerateChangelogData), "gitlab_repository_changelog_generate"),
+		repositoryReadSpec("archive_download", toolutil.RouteAction(client, DownloadArchive), "gitlab_repository_archive_download"),
+		repositoryReadSpec("snapshot_download", toolutil.RouteAction(client, DownloadSnapshot), "gitlab_repository_snapshot_download"),
+		repositoryReadSpec("changed_paths", toolutil.RouteAction(client, ChangedPaths), "gitlab_repository_changed_paths"),
+		repositoryReadSpec("diff_stats", toolutil.RouteAction(client, DiffStats), "gitlab_repository_diff_stats"),
+		repositoryReadSpec("diverging_commits", toolutil.RouteAction(client, DivergingCommits), "gitlab_repository_diverging_commits"),
+		repositoryReadSpec("health", toolutil.RouteAction(client, Health), "gitlab_repository_health"),
+		repositoryReadSpec("blob_batch", toolutil.RouteAction(client, BlobBatch), "gitlab_repository_blob_batch"),
+	}
+}
+
+// comparisonRefGuidance is the guidance of the from and to refs the three
+// comparison actions take.
+func comparisonRefGuidance() map[string]toolutil.ParameterGuidance {
+	return map[string]toolutil.ParameterGuidance{
+		"from": {
+			SemanticRole:   "git_ref",
+			ValueSource:    "Branch, tag or commit SHA the comparison starts from, from branch.list, tag.list or repository.commit_list.",
+			ExampleBinding: `params.from:"main"`,
+		},
+		"to": {
+			SemanticRole:   "git_ref",
+			ValueSource:    "Branch, tag or commit SHA the comparison ends at.",
+			ExampleBinding: `params.to:"feature"`,
+		},
 	}
 }
 
@@ -114,9 +138,62 @@ func repositoryOptionsForAction(individualTool string) toolutil.ActionSpecOption
 		options.RelatedActions = []string{actionChangelogGenerate, actionReleaseCreate, actionTagCreate}
 		options.IndividualTool.Description = "Add changelog data to a changelog file by committing the generated entries. Returns: a success confirmation with the version. See also: gitlab_repository_changelog_generate, gitlab_release_create."
 		options.InputSchemaOverrides = append(options.InputSchemaOverrides, changelogOverrides()...)
+	default:
+		decorateReachedRouteMeta(&options, individualTool)
 	}
 
 	return options
+}
+
+// decorateReachedRouteMeta fills in the discovery metadata of the actions
+// issue 1610 added: the archive and snapshot downloads, the three comparison
+// reads GitLab serves behind feature flags, the health report and the batch
+// file read.
+func decorateReachedRouteMeta(options *toolutil.ActionSpecOptions, individualTool string) {
+	switch individualTool {
+	case "gitlab_repository_archive_download":
+		options.Usage = "Download a repository archive (tar.gz, zip, tar, tar.bz2...) of a ref or a subdirectory, returned base64-encoded up to 32 MiB. Narrow it with path or exclude_paths, and set include_lfs_blobs=false to keep LFS pointers. For a larger archive, repository.archive builds the URL instead."
+		options.Aliases = []string{"download repository archive", "download repo zip", "get source tarball", "export repository files"}
+		options.RelatedActions = []string{actionArchive, actionTree, actionTagList}
+		options.InputSchemaOverrides = []toolutil.InputSchemaOverride{
+			toolutil.SchemaEnumOverride("format", "bz2", "gz", "tar", "tar.bz2", "tar.gz", "tb2", "tbz", "tbz2", "tgz", "zip"),
+			toolutil.SchemaEnumOverride("ref_type", "heads", "tags"),
+		}
+		options.IndividualTool.Description = "Download a repository archive of a ref, optionally of one subdirectory and without some paths. Returns: the archive base64-encoded with its media type, format and size, up to 32 MiB. See also: gitlab_repository_archive, gitlab_repository_tree."
+	case "gitlab_repository_snapshot_download":
+		options.Usage = "Download a snapshot of a project's Git repository (or of its wiki's, with wiki=true) as GitLab streams it: an uncompressed tar of the repository directory, for recovering what git clone no longer can. Administrator only, returned base64-encoded up to 32 MiB."
+		options.Aliases = []string{"download repository snapshot", "git repository tar backup", "recover corrupted repository", "wiki repository snapshot"}
+		options.RelatedActions = []string{actionArchiveDownload, actionHealth, actionProjectGet}
+		options.IndividualTool.Description = "Download a snapshot of a project's Git repository or wiki repository (administrator). Returns: the uncompressed tar base64-encoded with its media type and size, up to 32 MiB. See also: gitlab_repository_archive_download, gitlab_repository_health."
+	case "gitlab_repository_changed_paths":
+		options.Usage = "List the files that changed between two refs, each with its change status (ADDED, MODIFIED, DELETED, RENAMED, TYPE_CHANGED, COPIED), old path and file modes. Set find_renames=true to detect renames. Beta: GitLab serves it while the repository_changed_paths_api feature flag is on."
+		options.Aliases = []string{"files changed between commits", "list changed files", "git diff name-status", "which files changed"}
+		options.RelatedActions = []string{actionDiffStats, actionCompare, actionDivergingCommits}
+		options.ParameterGuidance = comparisonRefGuidance()
+		options.IndividualTool.Description = "List the files changed between two refs. Returns: each file's change status, path, old path and old and new modes, with pagination metadata. See also: gitlab_repository_diff_stats, gitlab_repository_compare."
+	case "gitlab_repository_diff_stats":
+		options.Usage = "Count the lines added and deleted in each file that differs between two refs, without the diffs. Beta: GitLab serves it while the repository_diff_stats_api feature flag is on."
+		options.Aliases = []string{"diff statistics", "lines added and deleted per file", "git diff numstat", "change size between refs"}
+		options.RelatedActions = []string{actionChangedPaths, actionCompare, actionDivergingCommits}
+		options.ParameterGuidance = comparisonRefGuidance()
+		options.IndividualTool.Description = "Get the diff statistics between two refs. Returns: each file's path, old path, added and deleted lines, with pagination metadata. See also: gitlab_repository_changed_paths, gitlab_repository_compare."
+	case "gitlab_repository_diverging_commits":
+		options.Usage = "Count the commits by which two refs have diverged: behind is the commits of from that to lacks, ahead the commits of to that from lacks. max_count stops counting early. Beta: GitLab serves it while the repository_diverging_commits_api feature flag is on."
+		options.Aliases = []string{"commits ahead and behind", "branch divergence", "how far behind is my branch", "git rev-list left-right count"}
+		options.RelatedActions = []string{actionMergeBase, actionCompare, actionBranchList}
+		options.ParameterGuidance = comparisonRefGuidance()
+		options.IndividualTool.Description = "Count the commits two refs have diverged by. Returns: the behind and ahead counts. See also: gitlab_repository_merge_base, gitlab_repository_compare."
+	case "gitlab_repository_health":
+		options.Usage = "Read a repository's health report from Gitaly: size, references, objects and packfiles, commit-graph, bitmaps, multi-pack-index and the last full repack. GitLab answers 404 until a report exists, so set generate=true to make one (at most 5 per hour per project). Needs push access."
+		options.Aliases = []string{"repository health", "git repository statistics", "packfile and loose object counts", "repository maintenance state"}
+		options.RelatedActions = []string{actionTree, actionSnapshotDownload, actionProjectGet}
+		options.IndividualTool.Description = "Get a repository's health statistics, optionally generating a fresh report. Returns: size, references, objects, commit-graph, bitmap, multi-pack-index, alternates, object pool flag, last full repack and update time. See also: gitlab_repository_tree."
+	case "gitlab_repository_blob_batch":
+		options.Usage = "Read the contents of up to 20 files in one request, each by path at a ref (the default branch when none). Each file comes back base64-encoded, the first megabyte at most, and a file the ref does not hold is listed as missing. Beta: GitLab serves it while the repository_blobs_batch_api feature flag is on, rate-limited to 5 a minute."
+		options.Aliases = []string{"read multiple files", "batch file contents", "get several files at once", "bulk blob read"}
+		options.RelatedActions = []string{actionFileGet, actionTree, actionBlob}
+		options.IndividualTool.Description = "Read up to 20 files of a repository in one request. Returns: each found file's path, resolved ref, size, truncation flag, encoding and base64 content, and the paths not found. See also: gitlab_file_get, gitlab_repository_tree."
+	}
 }
 
 // semanticVersionPattern is the form GitLab holds a changelog's version to:

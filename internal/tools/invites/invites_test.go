@@ -732,11 +732,11 @@ func TestFormatInviteResultMarkdown_ReturnsCallToolResult(t *testing.T) {
 // ActionSpec route execution
 // ---------------------------------------------------------------------------.
 
-// TestActionSpecs_Metadata verifies that the package publishes four actions,
+// TestActionSpecs_Metadata verifies that the package publishes eight actions,
 // each owned by this package and each projecting an individual tool under some
 // name. No request is made: the specs are metadata.
 //
-// Which name each one projects, and that the four differ, is held by
+// Which name each one projects, and that the eight differ, is held by
 // TestActionSpecs_EachActionNameReachesTheEndpointItNames instead: a name is
 // non-empty here whichever action it was written for.
 func TestActionSpecs_Metadata(t *testing.T) {
@@ -744,8 +744,8 @@ func TestActionSpecs_Metadata(t *testing.T) {
 		http.NotFound(w, nil)
 	}))
 	specs := ActionSpecs(client)
-	if len(specs) != 4 {
-		t.Fatalf("len(ActionSpecs) = %d, want 4", len(specs))
+	if len(specs) != 8 {
+		t.Fatalf("len(ActionSpecs) = %d, want 8", len(specs))
 	}
 	for _, spec := range specs {
 		if spec.OwnerPackage != "invites" || spec.IndividualTool.Name == "" {
@@ -816,6 +816,15 @@ func invitesRouteHandler() http.Handler {
 		testutil.RespondJSON(w, http.StatusCreated, resultJSON)
 	})
 
+	for _, scope := range []string{"projects/42", "groups/10"} {
+		handler.HandleFunc("PUT /api/v4/"+scope+"/invitations/test@example.com", func(w http.ResponseWriter, _ *http.Request) {
+			testutil.RespondJSON(w, http.StatusOK, invitationJSON)
+		})
+		handler.HandleFunc("DELETE /api/v4/"+scope+"/invitations/test@example.com", func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusNoContent)
+		})
+	}
+
 	return handler
 }
 
@@ -875,6 +884,30 @@ func TestActionSpecs_EachActionNameReachesTheEndpointItNames(t *testing.T) {
 			tool:    "gitlab_group_invite",
 			args:    map[string]any{"group_id": "10", "email": "test@example.com", "access_level": 30},
 			request: "POST /api/v4/groups/10/invitations",
+		},
+		{
+			action:  "invite_update_project",
+			tool:    "gitlab_project_invite_update",
+			args:    map[string]any{"project_id": "42", "email": "test@example.com", "access_level": 40},
+			request: "PUT /api/v4/projects/42/invitations/test@example.com",
+		},
+		{
+			action:  "invite_update_group",
+			tool:    "gitlab_group_invite_update",
+			args:    map[string]any{"group_id": "10", "email": "test@example.com", "access_level": 40},
+			request: "PUT /api/v4/groups/10/invitations/test@example.com",
+		},
+		{
+			action:  "invite_delete_project",
+			tool:    "gitlab_project_invite_delete",
+			args:    map[string]any{"project_id": "42", "email": "test@example.com"},
+			request: "DELETE /api/v4/projects/42/invitations/test@example.com",
+		},
+		{
+			action:  "invite_delete_group",
+			tool:    "gitlab_group_invite_delete",
+			args:    map[string]any{"group_id": "10", "email": "test@example.com"},
+			request: "DELETE /api/v4/groups/10/invitations/test@example.com",
 		},
 	}
 
@@ -1297,7 +1330,7 @@ var inviteScopeExpectations = []inviteScopeExpectation{
 		scopeParam: "project_id",
 		otherParam: "group_id",
 		aliases:    []string{"list pending project invitations", "show outstanding project invites", "pending project invitations"},
-		related:    []string{actionInviteProject, "project.members", "access.request_list_project"},
+		related:    []string{actionInviteProject, actionInviteUpdateProject, actionInviteDeleteProject, "project.members", "access.request_list_project"},
 		scope: toolutil.ParameterGuidance{
 			SemanticRole:     "scope_project",
 			ValueSource:      "Project ID or full namespace path whose pending invitations should be listed.",
@@ -1312,7 +1345,7 @@ var inviteScopeExpectations = []inviteScopeExpectation{
 		scopeParam: "group_id",
 		otherParam: "project_id",
 		aliases:    []string{"list pending group invitations", "show outstanding group invites", "pending group invitations"},
-		related:    []string{actionInviteGroup, "group.members", "access.request_list_group"},
+		related:    []string{actionInviteGroup, actionInviteUpdateGroup, actionInviteDeleteGroup, "group.members", "access.request_list_group"},
 		scope: toolutil.ParameterGuidance{
 			SemanticRole:     "scope_group",
 			ValueSource:      "Group ID or full group path whose pending invitations should be listed.",
@@ -1320,7 +1353,64 @@ var inviteScopeExpectations = []inviteScopeExpectation{
 			CommonConfusions: []string{"Lists pending invitations, not accepted members. Use group.members for current members."},
 		},
 	},
+	{
+		tool:       "gitlab_project_invite_update",
+		scopeWord:  "project",
+		otherWord:  "group",
+		scopeParam: "project_id",
+		otherParam: "group_id",
+		aliases:    []string{"update project invitation", "change pending project invitation access level", "extend project invitation expiry"},
+		related:    []string{actionInviteListProject, actionInviteDeleteProject, actionInviteProject, "project.member_edit"},
+		scope:      projectInvitationWriteScope,
+	},
+	{
+		tool:       "gitlab_group_invite_update",
+		scopeWord:  "group",
+		otherWord:  "project",
+		scopeParam: "group_id",
+		otherParam: "project_id",
+		aliases:    []string{"update group invitation", "change pending group invitation access level", "extend group invitation expiry"},
+		related:    []string{actionInviteListGroup, actionInviteDeleteGroup, actionInviteGroup, "group.group_member_edit"},
+		scope:      groupInvitationWriteScope,
+	},
+	{
+		tool:       "gitlab_project_invite_delete",
+		scopeWord:  "project",
+		otherWord:  "group",
+		scopeParam: "project_id",
+		otherParam: "group_id",
+		aliases:    []string{"delete project invitation", "revoke pending project invitation", "cancel project invite"},
+		related:    []string{actionInviteListProject, actionInviteUpdateProject, actionInviteProject, "project.member_delete"},
+		scope:      projectInvitationWriteScope,
+	},
+	{
+		tool:       "gitlab_group_invite_delete",
+		scopeWord:  "group",
+		otherWord:  "project",
+		scopeParam: "group_id",
+		otherParam: "project_id",
+		aliases:    []string{"delete group invitation", "revoke pending group invitation", "cancel group invite"},
+		related:    []string{actionInviteListGroup, actionInviteUpdateGroup, actionInviteGroup, "group.group_member_remove"},
+		scope:      groupInvitationWriteScope,
+	},
 }
+
+// projectInvitationWriteScope and groupInvitationWriteScope are the scope
+// guidance of the update and the delete of one pending invitation.
+var (
+	projectInvitationWriteScope = toolutil.ParameterGuidance{
+		SemanticRole:     "scope_project",
+		ValueSource:      "Project ID or full namespace path the pending invitation is to.",
+		ExampleBinding:   `params.project_id:"group/project"`,
+		CommonConfusions: []string{"Use the project the invitation was sent for. Use group_id only with the group variant."},
+	}
+	groupInvitationWriteScope = toolutil.ParameterGuidance{
+		SemanticRole:     "scope_group",
+		ValueSource:      "Group ID or full group path the pending invitation is to.",
+		ExampleBinding:   `params.group_id:"platform/backend"`,
+		CommonConfusions: []string{"Use the group the invitation was sent for. Use project_id only with the project variant."},
+	}
+)
 
 // TestInviteActionSpecs_EachToolPublishesItsOwnScope asserts, per individual
 // invite tool, the aliases, related actions, scope guidance and scope word its

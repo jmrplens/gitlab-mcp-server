@@ -9,11 +9,16 @@
 // the changelog GitLab generates from commit trailers and the commit it
 // makes of it, and the submodule listing of a repository whose .gitmodules
 // names a submodule the tree holds no gitlink for, which is the one shape a
-// REST-provisioned repository can take.
+// REST-provisioned repository can take. It also covers the downloads of an
+// archive and, for an administrator, of a repository snapshot, the health
+// report, and the reads GitLab serves behind feature flags: the three
+// comparisons of two refs and the batch read of several files.
 
 package common
 
 import (
+	"encoding/base64"
+	"slices"
 	"strings"
 	"testing"
 
@@ -247,6 +252,147 @@ func TestRepository_Submodules_ListsAndRefusesWithoutAGitlink(t *testing.T) {
 		}), "submodule")
 		if !strings.Contains(updateRefused, "400") && !strings.Contains(updateRefused, "404") {
 			e.T.Errorf("the update of a missing submodule was refused with neither 400 nor 404: %s", firstLine(updateRefused))
+		}
+	})
+}
+
+// TestRepository_ArchiveDownloadAndHealth_DownloadsTheFilesAndReportsTheRepository
+// downloads the archive of a project of each surface whole and of one
+// subdirectory, asserting the bytes are a gzip stream and the narrower one
+// is smaller, then generates the repository's health report and reads it.
+// Each surface works on a project of its own because GitLab generates at
+// most five health reports an hour per project.
+func TestRepository_ArchiveDownloadAndHealth_DownloadsTheFilesAndReportsTheRepository(t *testing.T) {
+	e := harness.New(t)
+
+	harness.EachSurface(e, func(e *harness.Env, surface harness.Surface) {
+		s := e.On(surface)
+		project := fixture.NewProject(e, fixture.WithNamePrefix("repo-archive"))
+		fixture.CommitFile(e, project, project.DefaultBranch, repositoryProbeFile, repositoryProbeContent, "chore: add the archive probe")
+		fixture.CommitFile(e, project, project.DefaultBranch, "docs/guide.md", strings.Repeat("archived guide line\n", 200), "docs: a directory to archive alone")
+		params := map[string]any{"project_id": project.IDParam(), "sha": project.DefaultBranch}
+
+		whole := harness.Do[repository.ArchiveDownloadOutput](s, actionRepositoryArchiveDownload, params)
+		wholeBytes, err := base64.StdEncoding.DecodeString(whole.ContentBase64)
+		if err != nil || whole.SizeBytes != len(wholeBytes) || whole.Format != "tar.gz" || !slices.Equal(wholeBytes[:min(2, len(wholeBytes))], gzipMagic) {
+			e.T.Errorf("archive download answered %d bytes of %q (%v), want a tar.gz stream", whole.SizeBytes, whole.Format, err)
+		}
+		narrow := harness.Do[repository.ArchiveDownloadOutput](s, actionRepositoryArchiveDownload, withParams(params, map[string]any{
+			"path": "docs", "exclude_paths": []string{"docs/missing"}, "include_lfs_blobs": false,
+		}))
+		if narrow.SizeBytes == 0 || narrow.SizeBytes >= whole.SizeBytes || narrow.Path != "docs" {
+			e.T.Errorf("the archive of docs is %d bytes against %d for the whole repository, want a smaller one", narrow.SizeBytes, whole.SizeBytes)
+		}
+
+		report := harness.Do[repository.HealthOutput](s, actionRepositoryHealth, map[string]any{"project_id": project.IDParam(), "generate": true})
+		if report.Size <= 0 || report.Objects == nil {
+			e.T.Errorf("health report answered %+v, want a repository size and its objects", report)
+		}
+		again := harness.Do[repository.HealthOutput](s, actionRepositoryHealth, map[string]any{"project_id": project.IDParam()})
+		if again.Size <= 0 {
+			e.T.Errorf("the health read after the generation answered %+v, want the report", again)
+		}
+	})
+}
+
+// TestRepository_SnapshotDownload_AnAdministratorDownloadsTheRepositoryTar
+// downloads the snapshot of a project's repository as an administrator on
+// every surface and asserts it is a tar, whose header holds the ustar magic
+// at offset 257, of more than the one header block.
+func TestRepository_SnapshotDownload_AnAdministratorDownloadsTheRepositoryTar(t *testing.T) {
+	e := harness.New(t, harness.Needs(harness.NeedAdmin))
+
+	harness.SurfacesWith(e, func(e *harness.Env) fixture.Project {
+		project := fixture.NewProject(e, fixture.WithNamePrefix("repo-snapshot"))
+		fixture.CommitFile(e, project, project.DefaultBranch, repositoryProbeFile, repositoryProbeContent, "chore: add the snapshot probe")
+		return project
+	}, func(e *harness.Env, surface harness.Surface, project fixture.Project) {
+		s := e.On(surface)
+		snapshot := harness.Do[repository.SnapshotDownloadOutput](s, actionRepositorySnapshotDownload, map[string]any{"project_id": project.IDParam()})
+		tar, err := base64.StdEncoding.DecodeString(snapshot.ContentBase64)
+		if err != nil || len(tar) <= 512 || !strings.HasPrefix(string(tar[257:262]), "ustar") {
+			e.T.Errorf("snapshot answered %d bytes (%v), want a tar of the repository", snapshot.SizeBytes, err)
+		}
+	})
+}
+
+// The feature flags GitLab serves the three comparisons and the batch read
+// behind, each off by default.
+const (
+	flagChangedPaths     = "repository_changed_paths_api"
+	flagDiffStats        = "repository_diff_stats_api"
+	flagDivergingCommits = "repository_diverging_commits_api"
+	flagBlobsBatch       = "repository_blobs_batch_api"
+)
+
+// comparisonFixture is a project whose feature branch is one commit ahead of
+// the default branch, with the file that commit added.
+type comparisonFixture struct {
+	project fixture.Project
+	branch  string
+	added   string
+}
+
+// TestRepository_FlaggedReads_CompareTwoRefsAndReadFilesInABatch pins the
+// four feature flags on and, on every surface, compares a branch one commit
+// ahead of the default branch three ways, asserting the one added file, its
+// lines and the ahead count, and reads two files in one batch with a third
+// the branch does not hold reported missing. A flag this GitLab does not
+// define belongs to a release it predates, and the scenario logs it and
+// stops rather than pinning a flag that changes nothing.
+func TestRepository_FlaggedReads_CompareTwoRefsAndReadFilesInABatch(t *testing.T) {
+	e := harness.New(t, harness.Needs(harness.NeedAdmin), harness.Locks(harness.LockInstanceGlobal))
+
+	for _, flag := range []string{flagChangedPaths, flagDiffStats, flagDivergingCommits, flagBlobsBatch} {
+		if !fixture.FeatureDefined(e, flag) {
+			e.T.Logf("this GitLab does not define %s, so the routes behind it are not in this release", flag)
+			return
+		}
+	}
+	for _, flag := range []string{flagChangedPaths, flagDiffStats, flagDivergingCommits, flagBlobsBatch} {
+		fixture.PinFeature(e, flag, true)
+	}
+
+	harness.SurfacesWith(e, func(e *harness.Env) comparisonFixture {
+		project := fixture.NewProject(e, fixture.WithNamePrefix("repo-compare"))
+		fixture.CommitFile(e, project, project.DefaultBranch, repositoryProbeFile, repositoryProbeContent, "chore: add the batch probe")
+		branch := fixture.NewBranch(e, project, e.Name("ahead"))
+		added := "added.txt"
+		fixture.CommitFile(e, project, branch.Name, added, "one\ntwo\nthree\n", "feat: one commit ahead")
+		return comparisonFixture{project: project, branch: branch.Name, added: added}
+	}, func(e *harness.Env, surface harness.Surface, f comparisonFixture) {
+		s := e.On(surface)
+		refs := map[string]any{"project_id": f.project.IDParam(), "from": f.project.DefaultBranch, "to": f.branch}
+
+		changed := harness.Do[repository.ChangedPathsOutput](s, actionRepositoryChangedPaths, withParams(refs, map[string]any{"find_renames": true}))
+		if len(changed.ChangedPaths) != 1 || changed.ChangedPaths[0].Path != f.added || changed.ChangedPaths[0].Status != "ADDED" {
+			e.T.Errorf("changed paths answered %+v, want %s ADDED alone", changed.ChangedPaths, f.added)
+		}
+		stats := harness.Do[repository.DiffStatsOutput](s, actionRepositoryDiffStats, refs)
+		if len(stats.DiffStats) != 1 || stats.DiffStats[0].Path != f.added || stats.DiffStats[0].Additions != 3 {
+			e.T.Errorf("diff stats answered %+v, want the 3 lines %s added", stats.DiffStats, f.added)
+		}
+		diverged := harness.Do[repository.DivergingCommitsOutput](s, actionRepositoryDivergingCommits, refs)
+		if diverged.Ahead != 1 || diverged.Behind != 0 {
+			e.T.Errorf("diverging commits answered behind %d and ahead %d, want 0 and 1", diverged.Behind, diverged.Ahead)
+		}
+
+		batch := harness.Do[repository.BlobBatchOutput](s, actionRepositoryBlobBatch, map[string]any{
+			"project_id": f.project.IDParam(),
+			"files": []map[string]any{
+				{"path": repositoryProbeFile},
+				{"path": f.added, "ref": f.branch},
+				{"path": "no-such-file.txt"},
+			},
+		})
+		if len(batch.Blobs) != 2 || !slices.Equal(batch.Missing, []string{"no-such-file.txt"}) {
+			e.T.Errorf("blob batch answered %d blobs and missing %v, want two blobs and no-such-file.txt missing", len(batch.Blobs), batch.Missing)
+		}
+		for _, blob := range batch.Blobs {
+			content, err := base64.StdEncoding.DecodeString(blob.Content)
+			if err != nil || int64(len(content)) != blob.Size || blob.Truncated {
+				e.T.Errorf("blob %s answered %d bytes of %d (%v), want the whole file", blob.Path, len(content), blob.Size, err)
+			}
 		}
 	})
 }

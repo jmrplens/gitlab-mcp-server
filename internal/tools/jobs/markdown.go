@@ -5,6 +5,7 @@ package jobs
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -207,7 +208,7 @@ func downstreamCell(br BridgeOutput) string {
 func FormatArtifactsMarkdown(out ArtifactsOutput) string {
 	var b strings.Builder
 	c := toolutil.NewCard(&b, artifactsHeading(out))
-	c.Int("Size (bytes)", int64(out.Size))
+	c.Int(labelSizeBytes, int64(out.Size))
 	c.Warn(withheldWarning, out.Truncated)
 	c.Note(artifactsNote(out))
 	c.End(artifactsNextStep(out))
@@ -227,6 +228,9 @@ func artifactsNextStep(out ArtifactsOutput) string {
 
 // withheldWarning marks an artifact returned with no content for its size.
 const withheldWarning = "Over the 1 MB one response carries, so no content is returned"
+
+// labelSizeBytes names an artifact's size, on a card field and a table column.
+const labelSizeBytes = "Size (bytes)"
 
 // artifactsHeading names the job when the caller asked for one, since the
 // by-ref download answers for a ref rather than for a job ID.
@@ -266,7 +270,7 @@ func FormatSingleArtifactMarkdown(out SingleArtifactOutput) string {
 	// The artifact path is echoed from the caller's own argument: an entry
 	// name in a zip, authored by whoever wrote the CI job.
 	c := toolutil.NewCard(&b, singleArtifactHeading(out))
-	c.Int("Size (bytes)", int64(out.Size))
+	c.Int(labelSizeBytes, int64(out.Size))
 	c.Field("Encoding", out.Encoding)
 	switch out.Encoding {
 	case "":
@@ -291,6 +295,40 @@ func singleArtifactHeading(out SingleArtifactOutput) string {
 		return fmt.Sprintf("Job #%d: %s", out.JobID, out.ArtifactPath)
 	}
 	return out.ArtifactPath
+}
+
+// FormatArtifactsTreeMarkdown renders a page of the entries of a job's
+// artifacts archive as a table. Every cell but the size is text the archive
+// carries, written by whoever wrote the CI job, so each is escaped.
+func FormatArtifactsTreeMarkdown(out ArtifactsTreeOutput) string {
+	if len(out.Entries) == 0 {
+		return toolutil.EmptyMessage("artifact entries")
+	}
+	var b strings.Builder
+	toolutil.WriteListHeading(&b, fmt.Sprintf("Job #%d Artifact Entries", out.JobID), len(out.Entries), out.Pagination)
+	b.WriteString(toolutil.MarkdownTableHeader("Path", "Type", labelSizeBytes, "Mode"))
+	for _, e := range out.Entries {
+		b.WriteString(toolutil.MarkdownTableRow(
+			toolutil.EscapeMdTableCell(e.Path),
+			toolutil.EscapeMdTableCell(e.Type),
+			artifactEntrySize(e),
+			toolutil.EscapeMdTableCell(e.Mode),
+		))
+	}
+	toolutil.WriteListFooter(&b, out.Pagination, false,
+		toolutil.HintAction(actionJobDownloadSingle, "read one of these files, passing its path as artifact_path"),
+		toolutil.HintAction(actionJobArtifactsTree, "list one of these directories, passing its path as path"),
+	)
+	return b.String()
+}
+
+// artifactEntrySize is the size of a file entry, and nothing for a
+// directory, which GitLab sends no size for.
+func artifactEntrySize(e ArtifactEntryOutput) string {
+	if e.Size == nil {
+		return ""
+	}
+	return strconv.FormatInt(*e.Size, 10)
 }
 
 // FormatWaitMarkdown renders the job wait result as the card of the job that
@@ -371,5 +409,6 @@ func init() {
 	toolutil.RegisterMarkdown(FormatBridgeListMarkdown)
 	toolutil.RegisterMarkdown(FormatArtifactsMarkdown)
 	toolutil.RegisterMarkdown(FormatSingleArtifactMarkdown)
+	toolutil.RegisterMarkdown(FormatArtifactsTreeMarkdown)
 	toolutil.RegisterMarkdownResult(formatWaitResult)
 }

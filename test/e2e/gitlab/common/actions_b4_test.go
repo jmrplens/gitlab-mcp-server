@@ -31,6 +31,19 @@ const (
 	actionRepositoryUpdateSubmodule   harness.ActionID = "repository.update_submodule"
 )
 
+// The repository routes issue 1610 reached: the archive and snapshot
+// downloads, the three comparisons GitLab serves behind feature flags, the
+// health report and the batch file read.
+const (
+	actionRepositoryArchiveDownload  harness.ActionID = "repository.archive_download"
+	actionRepositorySnapshotDownload harness.ActionID = "repository.snapshot_download"
+	actionRepositoryChangedPaths     harness.ActionID = "repository.changed_paths"
+	actionRepositoryDiffStats        harness.ActionID = "repository.diff_stats"
+	actionRepositoryDivergingCommits harness.ActionID = "repository.diverging_commits"
+	actionRepositoryHealth           harness.ActionID = "repository.health"
+	actionRepositoryBlobBatch        harness.ActionID = "repository.blob_batch"
+)
+
 // A repository file's reads and its create, update and delete.
 const (
 	actionRepositoryFileGet         harness.ActionID = "repository.file_get"
@@ -41,6 +54,7 @@ const (
 	actionRepositoryFileCreate      harness.ActionID = "repository.file_create"
 	actionRepositoryFileUpdate      harness.ActionID = "repository.file_update"
 	actionRepositoryFileDelete      harness.ActionID = "repository.file_delete"
+	actionRepositoryFileBlameMeta   harness.ActionID = "repository.file_blame_metadata"
 )
 
 // A commit's reads, its comments and statuses, its signature, and the two
@@ -58,6 +72,8 @@ const (
 	actionRepositoryCommitCherryPick    harness.ActionID = "repository.commit_cherry_pick"
 	actionRepositoryCommitRevert        harness.ActionID = "repository.commit_revert"
 	actionRepositoryCommitMergeRequests harness.ActionID = "repository.commit_merge_requests"
+	actionRepositoryCommitSequence      harness.ActionID = "repository.commit_sequence"
+	actionRepositoryWebCommitPublicKey  harness.ActionID = "repository.web_commit_public_key"
 )
 
 // A commit's discussion threads and their notes.
@@ -68,6 +84,8 @@ const (
 	actionRepositoryCommitDiscussionAddNote    harness.ActionID = "repository.commit_discussion_add_note"
 	actionRepositoryCommitDiscussionUpdateNote harness.ActionID = "repository.commit_discussion_update_note"
 	actionRepositoryCommitDiscussionDeleteNote harness.ActionID = "repository.commit_discussion_delete_note"
+	actionRepositoryCommitDiscussionNoteList   harness.ActionID = "repository.commit_discussion_note_list"
+	actionRepositoryCommitDiscussionNoteGet    harness.ActionID = "repository.commit_discussion_note_get"
 )
 
 // A branch's reads, its protection, and the two deletes. The create is
@@ -81,6 +99,14 @@ const (
 	actionBranchUnprotect       harness.ActionID = "branch.unprotect"
 	actionBranchDeleteMerged    harness.ActionID = "branch.delete_merged"
 	actionBranchDelete          harness.ActionID = "branch.delete"
+)
+
+// The three routes of the branches API beside the protected branches API:
+// the existence check and the protect and unprotect of one existing branch.
+const (
+	actionBranchExists          harness.ActionID = "branch.exists"
+	actionBranchLegacyProtect   harness.ActionID = "branch.legacy_protect"
+	actionBranchLegacyUnprotect harness.ActionID = "branch.legacy_unprotect"
 )
 
 // A tag's lifecycle, its protection, and the signature an unsigned tag has
@@ -170,6 +196,7 @@ const (
 	actionJobDownloadArtifacts           harness.ActionID = "job.download_artifacts"
 	actionJobDownloadSingleArtifact      harness.ActionID = "job.download_single_artifact"
 	actionJobDownloadSingleArtifactByRef harness.ActionID = "job.download_single_artifact_by_ref"
+	actionJobArtifactsTree               harness.ActionID = "job.artifacts_tree"
 	actionJobKeepArtifacts               harness.ActionID = "job.keep_artifacts"
 	actionJobPlay                        harness.ActionID = "job.play"
 	actionJobCancel                      harness.ActionID = "job.cancel"

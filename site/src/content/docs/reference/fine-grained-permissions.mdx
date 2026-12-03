@@ -15,56 +15,62 @@ This table judges fine-grained tokens alone. The scope a classic personal access
 
 ## `access`
 
-| Action                                | Needs                                                                                               | Served empty |
-| ------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------ |
-| `access.approve_group`                | Access Request: Approve at group. Some calls also need: Group: Read at group; Member: Read at group |              |
-| `access.approve_project`              | Access Request: Approve at project                                                                  |              |
-| `access.deny_group`                   | Access Request: Delete at group or user                                                             |              |
-| `access.deny_project`                 | Access Request: Delete at project or user                                                           |              |
-| `access.deploy_key_add`               | Deploy Key: Create at project                                                                       |              |
-| `access.deploy_key_add_instance`      | Deploy Key: Create at instance                                                                      |              |
-| `access.deploy_key_delete`            | Deploy Key: Delete at project                                                                       |              |
-| `access.deploy_key_enable`            | Deploy Key: Enable at project                                                                       |              |
-| `access.deploy_key_get`               | Deploy Key: Read at project                                                                         |              |
-| `access.deploy_key_list_all`          | Deploy Key: Read at instance                                                                        |              |
-| `access.deploy_key_list_project`      | Deploy Key: Read at project                                                                         |              |
-| `access.deploy_key_list_user_project` | Deploy Key: Read at user                                                                            |              |
-| `access.deploy_key_update`            | Deploy Key: Update at project                                                                       |              |
-| `access.deploy_token_create_group`    | Deploy Token: Create at group                                                                       |              |
-| `access.deploy_token_create_project`  | Deploy Token: Create at project                                                                     |              |
-| `access.deploy_token_delete_group`    | Deploy Token: Delete at group                                                                       |              |
-| `access.deploy_token_delete_project`  | Deploy Token: Delete at project                                                                     |              |
-| `access.deploy_token_get_group`       | Deploy Token: Read at group                                                                         |              |
-| `access.deploy_token_get_project`     | Deploy Token: Read at project                                                                       |              |
-| `access.deploy_token_list_all`        | Deploy Token: Read at instance                                                                      |              |
-| `access.deploy_token_list_group`      | Deploy Token: Read at group                                                                         |              |
-| `access.deploy_token_list_project`    | Deploy Token: Read at project                                                                       |              |
-| `access.invite_group`                 | Invitation: Create at group                                                                         |              |
-| `access.invite_list_group`            | Invitation: Read at group                                                                           |              |
-| `access.invite_list_project`          | Invitation: Read at project                                                                         |              |
-| `access.invite_project`               | Invitation: Create at project                                                                       |              |
-| `access.request_group`                | Access Request: Create at user                                                                      |              |
-| `access.request_list_group`           | Access Request: Read at group                                                                       |              |
-| `access.request_list_project`         | Access Request: Read at project                                                                     |              |
-| `access.request_project`              | Access Request: Create at user                                                                      |              |
-| `access.token_group_create`           | Resource Access Token: Create at group                                                              |              |
-| `access.token_group_get`              | Resource Access Token: Read at group                                                                |              |
-| `access.token_group_list`             | Resource Access Token: Read at group                                                                |              |
-| `access.token_group_revoke`           | Resource Access Token: Delete at group                                                              |              |
-| `access.token_group_rotate`           | Resource Access Token: Rotate at group                                                              |              |
-| `access.token_group_rotate_self`      | Resource Access Token: Rotate at group                                                              |              |
-| `access.token_personal_get`           | Personal Access Token: Read at user                                                                 |              |
-| `access.token_personal_list`          | Personal Access Token: Read at user                                                                 |              |
-| `access.token_personal_revoke`        | Personal Access Token: Revoke at user                                                               |              |
-| `access.token_personal_revoke_self`   | Personal Access Token: Revoke at user                                                               |              |
-| `access.token_personal_rotate`        | Personal Access Token: Rotate at user                                                               |              |
-| `access.token_personal_rotate_self`   | Personal Access Token: Rotate at user                                                               |              |
-| `access.token_project_create`         | Resource Access Token: Create at project                                                            |              |
-| `access.token_project_get`            | Resource Access Token: Read at project                                                              |              |
-| `access.token_project_list`           | Resource Access Token: Read at project                                                              |              |
-| `access.token_project_revoke`         | Resource Access Token: Delete at project                                                            |              |
-| `access.token_project_rotate`         | Resource Access Token: Rotate at project                                                            |              |
-| `access.token_project_rotate_self`    | Resource Access Token: Rotate at project                                                            |              |
+| Action                                    | Needs                                                                                               | Served empty |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------ |
+| `access.approve_group`                    | Access Request: Approve at group. Some calls also need: Group: Read at group; Member: Read at group |              |
+| `access.approve_project`                  | Access Request: Approve at project                                                                  |              |
+| `access.deny_group`                       | Access Request: Delete at group or user                                                             |              |
+| `access.deny_project`                     | Access Request: Delete at project or user                                                           |              |
+| `access.deploy_key_add`                   | Deploy Key: Create at project                                                                       |              |
+| `access.deploy_key_add_instance`          | Deploy Key: Create at instance                                                                      |              |
+| `access.deploy_key_delete`                | Deploy Key: Delete at project                                                                       |              |
+| `access.deploy_key_enable`                | Deploy Key: Enable at project                                                                       |              |
+| `access.deploy_key_get`                   | Deploy Key: Read at project                                                                         |              |
+| `access.deploy_key_list_all`              | Deploy Key: Read at instance                                                                        |              |
+| `access.deploy_key_list_project`          | Deploy Key: Read at project                                                                         |              |
+| `access.deploy_key_list_user_project`     | Deploy Key: Read at user                                                                            |              |
+| `access.deploy_key_update`                | Deploy Key: Update at project                                                                       |              |
+| `access.deploy_token_create_group`        | Deploy Token: Create at group                                                                       |              |
+| `access.deploy_token_create_project`      | Deploy Token: Create at project                                                                     |              |
+| `access.deploy_token_delete_group`        | Deploy Token: Delete at group                                                                       |              |
+| `access.deploy_token_delete_project`      | Deploy Token: Delete at project                                                                     |              |
+| `access.deploy_token_get_group`           | Deploy Token: Read at group                                                                         |              |
+| `access.deploy_token_get_project`         | Deploy Token: Read at project                                                                       |              |
+| `access.deploy_token_list_all`            | Deploy Token: Read at instance                                                                      |              |
+| `access.deploy_token_list_group`          | Deploy Token: Read at group                                                                         |              |
+| `access.deploy_token_list_project`        | Deploy Token: Read at project                                                                       |              |
+| `access.invite_delete_group`              | Invitation: Delete at group                                                                         |              |
+| `access.invite_delete_project`            | Invitation: Delete at project                                                                       |              |
+| `access.invite_group`                     | Invitation: Create at group                                                                         |              |
+| `access.invite_list_group`                | Invitation: Read at group                                                                           |              |
+| `access.invite_list_project`              | Invitation: Read at project                                                                         |              |
+| `access.invite_project`                   | Invitation: Create at project                                                                       |              |
+| `access.invite_update_group`              | Invitation: Update at group                                                                         |              |
+| `access.invite_update_project`            | Invitation: Update at project                                                                       |              |
+| `access.request_group`                    | Access Request: Create at user                                                                      |              |
+| `access.request_list_group`               | Access Request: Read at group                                                                       |              |
+| `access.request_list_project`             | Access Request: Read at project                                                                     |              |
+| `access.request_project`                  | Access Request: Create at user                                                                      |              |
+| `access.token_exchange`                   | a request GitLab does not judge by the grant                                                        |              |
+| `access.token_group_create`               | Resource Access Token: Create at group                                                              |              |
+| `access.token_group_get`                  | Resource Access Token: Read at group                                                                |              |
+| `access.token_group_list`                 | Resource Access Token: Read at group                                                                |              |
+| `access.token_group_revoke`               | Resource Access Token: Delete at group                                                              |              |
+| `access.token_group_rotate`               | Resource Access Token: Rotate at group                                                              |              |
+| `access.token_group_rotate_self`          | Resource Access Token: Rotate at group                                                              |              |
+| `access.token_personal_get`               | Personal Access Token: Read at user                                                                 |              |
+| `access.token_personal_list`              | Personal Access Token: Read at user                                                                 |              |
+| `access.token_personal_revoke`            | Personal Access Token: Revoke at user                                                               |              |
+| `access.token_personal_revoke_self`       | Personal Access Token: Revoke at user                                                               |              |
+| `access.token_personal_rotate`            | Personal Access Token: Rotate at user                                                               |              |
+| `access.token_personal_rotate_self`       | Personal Access Token: Rotate at user                                                               |              |
+| `access.token_personal_self_associations` | Personal Access Token: Read at user                                                                 |              |
+| `access.token_project_create`             | Resource Access Token: Create at project                                                            |              |
+| `access.token_project_get`                | Resource Access Token: Read at project                                                              |              |
+| `access.token_project_list`               | Resource Access Token: Read at project                                                              |              |
+| `access.token_project_revoke`             | Resource Access Token: Delete at project                                                            |              |
+| `access.token_project_rotate`             | Resource Access Token: Rotate at project                                                            |              |
+| `access.token_project_rotate_self`        | Resource Access Token: Rotate at project                                                            |              |
 
 ## `achievement`
 
@@ -205,8 +211,11 @@ This table judges fine-grained tokens alone. The scope a classic personal access
 | `branch.create`           | Branch: Create at project                                                                                               |              |
 | `branch.delete`           | Branch: Delete at project                                                                                               |              |
 | `branch.delete_merged`    | Branch: Delete at project                                                                                               |              |
+| `branch.exists`           | Branch: Read at project                                                                                                 |              |
 | `branch.get`              | Branch: Read at project                                                                                                 |              |
 | `branch.get_protected`    | Protected Branch: Read at project                                                                                       |              |
+| `branch.legacy_protect`   | Branch: Protect at project                                                                                              |              |
+| `branch.legacy_unprotect` | Branch: Protect at project                                                                                              |              |
 | `branch.list`             | Branch: Read at project                                                                                                 |              |
 | `branch.list_protected`   | Protected Branch: Read at project                                                                                       |              |
 | `branch.protect`          | Branch: Protect at project. Some calls also need: Protected Branch: Read at project                                     |              |
@@ -630,6 +639,7 @@ This table judges fine-grained tokens alone. The scope a classic personal access
 | Action                                | Needs                                                                       | Served empty |
 | ------------------------------------- | --------------------------------------------------------------------------- | ------------ |
 | `job.artifacts`                       | Job Artifact: Read at project                                               |              |
+| `job.artifacts_tree`                  | Job Artifact: Read at project                                               |              |
 | `job.cancel`                          | Job: Update at project                                                      |              |
 | `job.delete_artifacts`                | Job Artifact: Delete at project                                             |              |
 | `job.delete_project_artifacts`        | Artifact: Delete at project                                                 |              |
@@ -1060,7 +1070,10 @@ This table judges fine-grained tokens alone. The scope a classic personal access
 | Action                                     | Needs                                                                            | Served empty |
 | ------------------------------------------ | -------------------------------------------------------------------------------- | ------------ |
 | `repository.archive`                       | no permission                                                                    |              |
+| `repository.archive_download`              | Repository: Read at project                                                      |              |
 | `repository.blob`                          | Repository: Read at project                                                      |              |
+| `repository.blob_batch`                    | Repository: Read at project                                                      |              |
+| `repository.changed_paths`                 | Repository: Read at project                                                      |              |
 | `repository.changelog_add`                 | Repository: Create at project                                                    |              |
 | `repository.changelog_generate`            | Repository: Read at project                                                      |              |
 | `repository.commit_cherry_pick`            | Commit: Create at project                                                        |              |
@@ -1073,18 +1086,24 @@ This table judges fine-grained tokens alone. The scope a classic personal access
 | `repository.commit_discussion_delete_note` | Commit: Delete at project                                                        |              |
 | `repository.commit_discussion_get`         | Commit: Read at project                                                          |              |
 | `repository.commit_discussion_list`        | Commit: Read at project                                                          |              |
+| `repository.commit_discussion_note_get`    | Commit: Read at project                                                          |              |
+| `repository.commit_discussion_note_list`   | Commit: Read at project                                                          |              |
 | `repository.commit_discussion_update_note` | Commit: Update at project                                                        |              |
 | `repository.commit_get`                    | Commit: Read at project                                                          |              |
 | `repository.commit_list`                   | Commit: Read at project                                                          |              |
 | `repository.commit_merge_requests`         | Commit: Read at project                                                          |              |
 | `repository.commit_refs`                   | Commit: Read at project                                                          |              |
 | `repository.commit_revert`                 | Commit: Create at project                                                        |              |
+| `repository.commit_sequence`               | Commit: Read at project                                                          |              |
 | `repository.commit_signature`              | Commit: Read at project                                                          |              |
 | `repository.commit_status_set`             | Commit Status: Create at project                                                 |              |
 | `repository.commit_statuses`               | Commit: Read at project                                                          |              |
 | `repository.compare`                       | Repository: Read at project                                                      |              |
 | `repository.contributors`                  | Repository: Read at project                                                      |              |
+| `repository.diff_stats`                    | Repository: Read at project                                                      |              |
+| `repository.diverging_commits`             | Commit: Read at project                                                          |              |
 | `repository.file_blame`                    | Repository: Read at project                                                      |              |
+| `repository.file_blame_metadata`           | Repository: Read at project                                                      |              |
 | `repository.file_create`                   | Repository: Create at project. Some calls also need: Repository: Read at project |              |
 | `repository.file_delete`                   | Repository: Delete at project                                                    |              |
 | `repository.file_get`                      | Repository: Read at project                                                      |              |
@@ -1093,13 +1112,16 @@ This table judges fine-grained tokens alone. The scope a classic personal access
 | `repository.file_raw`                      | Repository: Read at project                                                      |              |
 | `repository.file_raw_metadata`             | Repository: Read at project                                                      |              |
 | `repository.file_update`                   | Repository: Update at project. Some calls also need: Repository: Read at project |              |
+| `repository.health`                        | Repository: Read at project                                                      |              |
 | `repository.list_submodules`               | Repository: Read at project. Some calls also need: Project: Read at project      |              |
 | `repository.markdown_render`               | Markdown: Render at project or user                                              |              |
 | `repository.merge_base`                    | Repository: Read at project                                                      |              |
 | `repository.raw_blob`                      | Repository: Read at project                                                      |              |
 | `repository.read_submodule_file`           | Project: Read at project; Repository: Read at project                            |              |
+| `repository.snapshot_download`             | Snapshot: Read at project                                                        |              |
 | `repository.tree`                          | Repository: Read at project                                                      |              |
 | `repository.update_submodule`              | Repository Submodule: Update at project                                          |              |
+| `repository.web_commit_public_key`         | a request GitLab does not judge by the grant                                     |              |
 
 ## `runner`
 
@@ -1131,6 +1153,7 @@ This table judges fine-grained tokens alone. The scope a classic personal access
 | `runner.list_group`                       | Runner: Read at group                          |              |
 | `runner.list_managers`                    | Runner: Read at project or group or instance   |              |
 | `runner.list_project`                     | Runner: Read at project                        |              |
+| `runner.projects`                         | Runner: Read at project or group or instance   |              |
 | `runner.register`                         | a request GitLab does not judge by the grant   |              |
 | `runner.remove`                           | Runner: Delete at project or group or instance |              |
 | `runner.reset_group_reg_token`            | Runner Registration Token: Reset at group      |              |
@@ -1309,12 +1332,18 @@ This table judges fine-grained tokens alone. The scope a classic personal access
 | `user.add_gpg_key_for_user`         | GPG Key: Create at instance                                            |              |
 | `user.add_ssh_key`                  | SSH Key: Create at user                                                |              |
 | `user.add_ssh_key_for_user`         | SSH Key: Create at instance                                            |              |
+| `user.application_create`           | OAuth Application: Create at user                                      |              |
+| `user.application_delete`           | OAuth Application: Delete at user                                      |              |
+| `user.application_get`              | OAuth Application: Read at user                                        |              |
+| `user.application_list`             | OAuth Application: Read at user                                        |              |
+| `user.application_update`           | OAuth Application: Update at user                                      |              |
 | `user.approve`                      | User: Approve at instance                                              |              |
 | `user.associations_count`           | Association: Read at user                                              |              |
 | `user.avatar_get`                   | Avatar: Read at user                                                   |              |
 | `user.ban`                          | User: Ban at instance                                                  |              |
 | `user.block`                        | User: Block at instance                                                |              |
 | `user.contribution_events`          | Event: Read at user. Some calls also need: Project: Read at project    |              |
+| `user.counts`                       | Counts: Read at user                                                   |              |
 | `user.create`                       | User: Create at instance                                               |              |
 | `user.create_current_user_pat`      | Personal Access Token: Create at user                                  |              |
 | `user.create_impersonation_token`   | Impersonation Token: Create at instance                                |              |
@@ -1337,6 +1366,9 @@ This table judges fine-grained tokens alone. The scope a classic personal access
 | `user.emails_for_user`              | Email: Read at instance                                                |              |
 | `user.event_list_contributions`     | Event: Read at user. Some calls also need: Project: Read at project    |              |
 | `user.event_list_project`           | Event: Read at project. Some calls also need: Project: Read at project |              |
+| `user.follow`                       | User: Follow at user                                                   |              |
+| `user.followers`                    | Follower: Read at user                                                 |              |
+| `user.following`                    | Following: Read at user                                                |              |
 | `user.get`                          | User: Read at user                                                     |              |
 | `user.get_email`                    | Email: Read at user                                                    |              |
 | `user.get_gpg_key`                  | GPG Key: Read at user                                                  |              |
@@ -1365,18 +1397,35 @@ This table judges fine-grained tokens alone. The scope a classic personal access
 | `user.notification_group_update`    | Notification Setting: Update at user                                   |              |
 | `user.notification_project_get`     | Notification Setting: Read at user                                     |              |
 | `user.notification_project_update`  | Notification Setting: Update at user                                   |              |
+| `user.preferences_get`              | Preference: Read at user                                               |              |
+| `user.preferences_update`           | Preference: Update at user                                             |              |
+| `user.push_subscription_register`   | Mobile Push Subscription: Create at user                               |              |
+| `user.push_subscription_unregister` | Mobile Push Subscription: Delete at user                               |              |
 | `user.reject`                       | User: Reject at instance                                               |              |
+| `user.revoke_gpg_key`               | GPG Key: Revoke at user                                                |              |
+| `user.revoke_gpg_key_for_user`      | GPG Key: Revoke at instance                                            |              |
 | `user.revoke_impersonation_token`   | Impersonation Token: Revoke at instance                                |              |
 | `user.set_status`                   | Status: Update at user                                                 |              |
 | `user.ssh_keys`                     | SSH Key: Read at user                                                  |              |
 | `user.ssh_keys_for_user`            | SSH Key: Read at user                                                  |              |
+| `user.support_pin_create`           | Support PIN: Create at user                                            |              |
+| `user.support_pin_get`              | Support PIN: Read at user                                              |              |
+| `user.support_pin_get_for_user`     | Support PIN: Read at instance                                          |              |
+| `user.support_pin_revoke_for_user`  | Support PIN: Revoke at instance                                        |              |
 | `user.todo_list`                    | Todo: Read at user                                                     |              |
 | `user.todo_mark_all_done`           | Todo: Update at user                                                   |              |
 | `user.todo_mark_done`               | Todo: Update at user                                                   |              |
 | `user.unban`                        | User: Unban at instance                                                |              |
 | `user.unblock`                      | User: Unblock at instance                                              |              |
+| `user.unfollow`                     | User: Unfollow at user                                                 |              |
 | `user.update_service_account`       | Service Account: Update at instance                                    |              |
+| `user.update_status`                | Status: Update at user                                                 |              |
 | `user.upload_avatar`                | Avatar: Update at user                                                 |              |
+| `user.vscode_settings_delete_all`   | VSCode Setting: Delete at user                                         |              |
+| `user.vscode_settings_get`          | VSCode Setting: Read at user                                           |              |
+| `user.vscode_settings_list`         | VSCode Setting: Read at user                                           |              |
+| `user.vscode_settings_manifest`     | VSCode Setting: Read at user                                           |              |
+| `user.vscode_settings_update`       | VSCode Setting: Update at user                                         |              |
 
 ## `vulnerability`
 

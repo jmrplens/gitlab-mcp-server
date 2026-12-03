@@ -22,6 +22,7 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		fileReadSpec("file_metadata", toolutil.RouteAction(client, GetMetaData), "gitlab_file_metadata"),
 		fileReadSpec("file_raw", toolutil.RouteAction(client, GetRaw), "gitlab_file_raw"),
 		fileReadSpec("file_raw_metadata", toolutil.RouteAction(client, GetRawFileMetaData), "gitlab_file_raw_metadata"),
+		fileReadSpec("file_blame_metadata", toolutil.RouteAction(client, GetBlameMetaData), "gitlab_file_blame_metadata"),
 	}
 }
 
@@ -125,5 +126,10 @@ var fileActionMeta = map[string]struct {
 		aliases:     []string{"raw file metadata", "raw file info", "raw file stat"},
 		usage:       "Get a raw file's metadata without content via a HEAD request to the raw endpoint. Set lfs to resolve an LFS pointer's target. Use to check existence efficiently.",
 		description: "Get raw file metadata without content (HEAD request to the raw endpoint). Returns: file_name, file_path, size, encoding, ref, blob_id, commit_id, last_commit_id, execute_filemode, and content_sha256. See also: gitlab_file_raw, gitlab_file_metadata.",
+	},
+	"gitlab_file_blame_metadata": {
+		aliases:     []string{"file blame metadata", "blame headers", "check file blame exists", "blame file info"},
+		usage:       "Get the metadata of the file a blame is computed over, at ref, via a HEAD request to the blame endpoint, without the blame ranges. Use to check that a blame can be read, or which commit it would be read at, before reading it with repository.file_blame.",
+		description: "Get a file's blame metadata without the blame (HEAD request to the blame endpoint). Returns: file_name, file_path, size, encoding, ref, blob_id, commit_id, last_commit_id, execute_filemode, and content_sha256. See also: gitlab_file_blame, gitlab_file_metadata.",
 	},
 }

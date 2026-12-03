@@ -30,7 +30,7 @@ Branch management in one project: read and list branches, create one from a bran
 
 Every tier serves the whole group, on self-managed instances and on GitLab.com alike.
 
-Read-only actions: 5 of 11, the ones a deployment in read-only mode keeps. A token with `read_api` and not `api` is served 5 of the 11.
+Read-only actions: 6 of 14, the ones a deployment in read-only mode keeps. A token with `read_api` and not `api` is served 6 of the 14.
 
 ## Actions
 
@@ -41,8 +41,11 @@ The description of each action, and of each of its parameters, is the text the s
 | [`branch.create`](#branchcreate)                     | `gitlab_branch_create`           |
 | [`branch.delete`](#branchdelete)                     | `gitlab_branch_delete`           |
 | [`branch.delete_merged`](#branchdelete_merged)       | `gitlab_branch_delete_merged`    |
+| [`branch.exists`](#branchexists)                     | `gitlab_branch_exists`           |
 | [`branch.get`](#branchget)                           | `gitlab_branch_get`              |
 | [`branch.get_protected`](#branchget_protected)       | `gitlab_protected_branch_get`    |
+| [`branch.legacy_protect`](#branchlegacy_protect)     | `gitlab_branch_legacy_protect`   |
+| [`branch.legacy_unprotect`](#branchlegacy_unprotect) | `gitlab_branch_legacy_unprotect` |
 | [`branch.list`](#branchlist)                         | `gitlab_branch_list`             |
 | [`branch.list_protected`](#branchlist_protected)     | `gitlab_protected_branches_list` |
 | [`branch.protect`](#branchprotect)                   | `gitlab_branch_protect`          |
@@ -98,6 +101,22 @@ The description of each action, and of each of its parameters, is the text the s
 | ------------ | ---------------- | --------- | ------------------------------ |
 | `project_id` | `string/integer` | yes       | Project ID or URL-encoded path |
 
+### `branch.exists`
+
+> Check whether a branch exists without reading it (HEAD request). Returns: the project, the branch name and an exists flag. GitLab answers a project the token cannot see as not found too. See also: [`branch.get`](#branchget), [`branch.create`](#branchcreate), [`branch.list`](#branchlist).
+
+- **Meta-tool**: `gitlab_branch`, action `exists`
+- **Individual tool**: `gitlab_branch_exists`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Branch: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#branch))
+- **Behavior**: read-only, idempotent
+
+| Parameter     | Type             | Mandatory | Description                                                                       |
+| ------------- | ---------------- | --------- | --------------------------------------------------------------------------------- |
+| `branch_name` | `string`         | yes       | Branch name to check (param 'branch_name' not 'branch'). Names are case-sensitive |
+| `project_id`  | `string/integer` | yes       | Project ID or URL-encoded path                                                    |
+
 ### `branch.get`
 
 > Get a single branch by name. Returns: the branch with protection, default, and merged flags, push/merge permissions, the head commit object, and web URL. See also: [`branch.list`](#branchlist), [`branch.protect`](#branchprotect), [`branch.unprotect`](#branchunprotect).
@@ -129,6 +148,40 @@ The description of each action, and of each of its parameters, is the text the s
 | ------------- | ---------------- | --------- | ------------------------------ |
 | `branch_name` | `string`         | yes       | Name of the protected branch   |
 | `project_id`  | `string/integer` | yes       | Project ID or URL-encoded path |
+
+### `branch.legacy_protect`
+
+> Protect an existing branch through the branches API, letting Developers push or merge with developers_can_push and developers_can_merge (Maintainers only otherwise). Creates the rule of that exact name or updates it, and a given flag replaces the rule's push or merge access entries. Returns: the branch with its protected and developers_can_push/merge flags. See also: [`branch.protect`](#branchprotect), [`branch.legacy_unprotect`](#branchlegacy_unprotect), [`branch.get_protected`](#branchget_protected).
+
+- **Meta-tool**: `gitlab_branch`, action `legacy_protect`
+- **Individual tool**: `gitlab_branch_legacy_protect`
+- **Tier**: Free
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Branch: Protect at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#branch))
+- **Behavior**: writes, idempotent
+
+| Parameter              | Type             | Mandatory | Description                                                                                                                                                                                                                                                               |
+| ---------------------- | ---------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `branch_name`          | `string`         | yes       | Name of an existing branch, not a wildcard (branch.protect takes one)                                                                                                                                                                                                     |
+| `project_id`           | `string/integer` | yes       | Project ID or URL-encoded path                                                                                                                                                                                                                                            |
+| `developers_can_merge` | `boolean`        | no        | When true, Developers and Maintainers may merge. When false, only Maintainers. On a new rule an omitted value means Maintainers. On an existing rule an omitted value leaves the merge access unchanged, and a given value replaces every merge access entry the rule had |
+| `developers_can_push`  | `boolean`        | no        | When true, Developers and Maintainers may push. When false, only Maintainers. On a new rule an omitted value means Maintainers. On an existing rule an omitted value leaves the push access unchanged, and a given value replaces every push access entry the rule had    |
+
+### `branch.legacy_unprotect`
+
+> Remove the protection rule named exactly as an existing branch through the branches API (idempotent). A wildcard rule matching the branch is left in place. Returns: the branch with its protected and developers_can_push/merge flags. See also: [`branch.unprotect`](#branchunprotect), [`branch.legacy_protect`](#branchlegacy_protect), [`branch.list_protected`](#branchlist_protected).
+
+- **Meta-tool**: `gitlab_branch`, action `legacy_unprotect`
+- **Individual tool**: `gitlab_branch_legacy_unprotect`
+- **Tier**: Free
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Branch: Protect at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#branch))
+- **Behavior**: writes, destructive (needs confirmation), idempotent
+
+| Parameter     | Type             | Mandatory | Description                                                                  |
+| ------------- | ---------------- | --------- | ---------------------------------------------------------------------------- |
+| `branch_name` | `string`         | yes       | Name of an existing branch whose protection rule of the same name is removed |
+| `project_id`  | `string/integer` | yes       | Project ID or URL-encoded path                                               |
 
 ### `branch.list`
 

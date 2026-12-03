@@ -144,6 +144,67 @@ func TestUserGPGKeys_ForUser_PagesOneKeyAtATime(t *testing.T) {
 	})
 }
 
+// TestUserGPGKeys_OwnAccount_Revoke adds a key to the run user on every
+// surface through client-go, revokes it with the action and checks the key
+// is gone, since GitLab removes a key once it has unverified the signatures
+// it made.
+func TestUserGPGKeys_OwnAccount_Revoke(t *testing.T) {
+	e := harness.New(t)
+
+	harness.EachSurface(e, func(e *harness.Env, surface harness.Surface) {
+		s := e.On(surface)
+		added, _, err := e.Client().GL().Users.AddGPGKey(&gl.AddGPGKeyOptions{Key: new(newGPGPublicKey(e, "revoke-"+string(surface)))}, gl.WithContext(e.Ctx))
+		if err != nil {
+			e.T.Fatalf("adding a GPG key to the run user: %v", err)
+		}
+		e.Defer("gpg key", func(ctx context.Context) error {
+			_, deleteErr := e.Client().GL().Users.DeleteGPGKey(added.ID, gl.WithContext(ctx))
+			if deleteErr != nil && !fixture.IsStatus(deleteErr, http.StatusNotFound) {
+				return deleteErr
+			}
+			return nil
+		})
+
+		revoked := harness.Do[usergpgkeys.RevokeOutput](s, actionUserRevokeGPGKey, map[string]any{"key_id": added.ID})
+		if !revoked.Revoked || revoked.KeyID != added.ID {
+			e.T.Errorf("revoke_gpg_key answered %+v, want key %d revoked", revoked, added.ID)
+		}
+		after := harness.Do[usergpgkeys.ListOutput](s, actionUserGPGKeys, nil)
+		if containsID(gpgKeyIDs(after.Keys), added.ID) {
+			e.T.Errorf("GPG key %d is still listed after its revoke", added.ID)
+		}
+		harness.ExpectToolError(s, actionUserRevokeGPGKey, map[string]any{"key_id": added.ID}, "user.gpg_keys")
+	})
+}
+
+// TestUserGPGKeys_ForUser_Revoke gives one fixture user a key per surface, as
+// an administrator, revokes it with the action and checks the user's listing
+// no longer holds it.
+func TestUserGPGKeys_ForUser_Revoke(t *testing.T) {
+	e := harness.New(t, harness.Needs(harness.NeedAdmin))
+
+	harness.SurfacesWith(e, func(e *harness.Env) fixture.User {
+		return fixture.NewUser(e, "gpgrevoke")
+	}, func(e *harness.Env, surface harness.Surface, user fixture.User) {
+		s := e.On(surface)
+		added, _, err := e.Client().GL().Users.AddGPGKeyForUser(user.ID, &gl.AddGPGKeyOptions{
+			Key: new(newGPGPublicKey(e, user.Username+"-"+string(surface))),
+		}, gl.WithContext(e.Ctx))
+		if err != nil {
+			e.T.Fatalf("adding a GPG key to user %d: %v", user.ID, err)
+		}
+
+		revoked := harness.Do[usergpgkeys.RevokeOutput](s, actionUserRevokeGPGKeyForUser, map[string]any{"user_id": user.ID, "key_id": added.ID})
+		if !revoked.Revoked || revoked.KeyID != added.ID || revoked.UserID != user.ID {
+			e.T.Errorf("revoke_gpg_key_for_user answered %+v, want key %d of user %d revoked", revoked, added.ID, user.ID)
+		}
+		after := harness.Do[usergpgkeys.ListOutput](s, actionUserGPGKeysForUser, map[string]any{"user_id": user.ID})
+		if containsID(gpgKeyIDs(after.Keys), added.ID) {
+			e.T.Errorf("GPG key %d of user %d is still listed after its revoke", added.ID, user.ID)
+		}
+	})
+}
+
 // addOwnGPGKey adds a key to the run user through client-go and registers
 // its removal at the end of the scenario.
 func addOwnGPGKey(e *harness.Env, key string) {

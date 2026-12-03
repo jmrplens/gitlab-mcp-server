@@ -36,8 +36,8 @@ const genericGPGUsage = "Use to execute usergpgkeys domain action."
 func TestActionSpecs_Metadata(t *testing.T) {
 	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
 	specs := ActionSpecs(client)
-	if len(specs) != 8 {
-		t.Fatalf("len(ActionSpecs) = %d, want 8", len(specs))
+	if len(specs) != 10 {
+		t.Fatalf("len(ActionSpecs) = %d, want 10", len(specs))
 	}
 	for _, spec := range specs {
 		t.Run(spec.IndividualTool.Name, func(t *testing.T) {
@@ -167,6 +167,8 @@ func TestActionSpecs_CallRoutes(t *testing.T) {
 		{"gitlab_add_gpg_key_for_user", map[string]any{"user_id": 1, "key": "-----BEGIN PGP PUBLIC KEY BLOCK-----"}},
 		{"gitlab_delete_gpg_key", map[string]any{"key_id": 1}},
 		{"gitlab_delete_gpg_key_for_user", map[string]any{"user_id": 1, "key_id": 1}},
+		{"gitlab_user_revoke_gpg_key", map[string]any{"key_id": 1}},
+		{"gitlab_user_revoke_gpg_key_for_user", map[string]any{"user_id": 1, "key_id": 1}},
 	}
 	for _, tt := range tools {
 		t.Run(tt.name, func(t *testing.T) {

@@ -142,6 +142,10 @@ var annotationDisagreements = []classicDeclaration{
 		Reason: "it posts a read-only GraphQL query to /geo/node_proxy/:id/graphql, and lib/api/api.rb grants read_api on a GET or a HEAD alone (allow_access_with_scope :read_api, if: request.get? || request.head?), while ee/lib/ee/api/geo.rb grants the node_proxy resource no scope of its own. GitLab lists the route as a read under read_geo_node for a fine-grained token, and the action refuses a mutation or a subscription before sending, so it stays a read that a classic token needs api for",
 	},
 	{
+		Action: "repository.blob_batch", Category: categoryRequiresAPIForARead,
+		Reason: "it posts the list of files to read to /projects/:id/repository/blobs/batch, and lib/api/api.rb grants read_api on a GET or a HEAD alone (allow_access_with_scope :read_api, if: request.get? || request.head?), while lib/api/repositories.rb grants the route no scope of its own. GitLab lists it under read_repository_blob for a fine-grained token and the handler only reads the blobs, so it stays a read that a classic token needs api for",
+	},
+	{
 		Action: "package.download", Category: categoryWritesOnlyLocally,
 		Reason: "it sends GitLab GETs only and writes the package file to output_path on the machine the server runs on",
 	},

@@ -923,11 +923,12 @@ func TestRun_Repository_HoldsTheRoutesClientGoLaterModels(t *testing.T) {
 // which says another route covers the capability, the question this scope
 // asks: a group's and a project's direct members, a group's subgroups, the
 // delete of an LDAP link by its cn, a merge request's changes and the PUT of
-// the error tracking settings. Eleven were decided INTENTIONAL_SKIP_*: nine
+// the error tracking settings. Ten were decided INTENTIONAL_SKIP_*: nine
 // downloads (a group's avatar, its relations export, the Markdown uploads of
-// a group and of a project, a secure file and two Terraform states), the
-// streamed repository archive beside the URL repository.archive builds, and
-// the deprecated write of a merge request's approvals. An action still to
+// a group and of a project, a secure file and two Terraform states) and the
+// deprecated write of a merge request's approvals; an eleventh, the streamed
+// repository archive, is no longer here since repository.archive_download
+// sends it. An action still to
 // implement is no method R-ACTION may settle, so those seventeen entries left
 // acceptedMissingMethods and their methods are decided by nothing, R-ACTION's
 // backlog. The creation of a vulnerability from a finding is decided
@@ -935,9 +936,7 @@ func TestRun_Repository_HoldsTheRoutesClientGoLaterModels(t *testing.T) {
 // the list beside it is inherited from vulnerability.list. The five Orbit
 // routes GitLab.com removed were inherited SUPERSEDED_UPSTREAM, since GraphQL
 // and the Orbit MCP endpoint replaced them, until GitLab 19.6 stopped
-// mounting them; the record holds none of them now. A runner's managers and a job
-// request skip the fine-grained check for the reason the runner routes an
-// action sends carry, which therefore excludes neither. The integrations
+// mounting them; the record holds none of them now. The integrations
 // list no action sends is offered through its deprecated /services/
 // spelling, which its row's reason names.
 func TestRun_Repository_DeclaresTheRoutesADecisionDoesNotCarryOnto(t *testing.T) {
@@ -963,11 +962,8 @@ func TestRun_Repository_DeclaresTheRoutesADecisionDoesNotCarryOnto(t *testing.T)
 		"GET /projects/:id/secure_files/:secure_file_id/download":        {decisions: none("SecureFiles.DownloadSecureFile")},
 		"GET /projects/:id/terraform/state/:name":                        {decisions: none("TerraformStates.DownloadLatest")},
 		"GET /projects/:id/terraform/state/:name/versions/:serial":       {decisions: none("TerraformStates.Download")},
-		"GET /projects/:id/repository/archive":                           {decisions: "Repositories.Archive " + adjudicationURLBuilt + " (carries), " + none("Repositories.StreamArchive")},
 		"POST /projects/:id/merge_requests/:merge_request_iid/approvals": {decisions: none("MergeRequestApprovals.ChangeApprovalConfiguration")},
 		"POST /projects/:id/vulnerabilities":                             {decisions: "ProjectVulnerabilities.CreateVulnerability COVERED_GRAPHQL"},
-		"DELETE /runners/managers":                                       {reason: "runner_token_auth"},
-		"POST /jobs/request":                                             {reason: "runner_token_auth"},
 		"GET /projects/:id/integrations":                                 {reason: "GET /projects/:id/services"},
 	}
 	for name, want := range cases {
@@ -1006,6 +1002,29 @@ func TestRun_Repository_DeclaresTheRoutesADecisionDoesNotCarryOnto(t *testing.T)
 		t.Run(name, func(t *testing.T) {
 			if route, mounted := answered[name]; mounted {
 				t.Errorf("%s = %+v, want it absent: GitLab 19.6 mounts it no longer", name, route)
+			}
+		})
+	}
+}
+
+// TestRun_Repository_AnswersTheRunnerProcessRoutesAsClientProtocol fixes the
+// two routes the GitLab Runner process sends with its own authentication
+// token, the removal of a runner manager and the job request. Both skip the
+// fine-grained check for runner_token_auth, which excludes neither because
+// the runner routes an action sends carry it too, so a client-protocol row
+// answers each, under no issue, with a reason that names the skip reason.
+func TestRun_Repository_AnswersTheRunnerProcessRoutesAsClientProtocol(t *testing.T) {
+	report := repositoryReport(t)
+	answered := map[string]Route{}
+	for _, route := range report.Answered {
+		answered[route.Route] = route
+	}
+	for _, name := range []string{"DELETE /runners/managers", "POST /jobs/request"} {
+		t.Run(name, func(t *testing.T) {
+			route := answered[name]
+			if route.Class != ClassDeclared || route.Category != categoryClientProtocol || route.Issue != 0 ||
+				route.SkipReason != "runner_token_auth" || !strings.Contains(route.Reason, "runner_token_auth") {
+				t.Errorf("%s = %+v, want it client-protocol by a family row whose reason names runner_token_auth, the skip reason it carries", name, route)
 			}
 		})
 	}
@@ -1051,11 +1070,13 @@ func TestRun_Repository_HoldsTheDuoWorkflowRoutesToTheTokenThatCallsThem(t *test
 
 // protocolRoots are the paths a client-protocol route sits under: a package
 // manager's registry at the instance, a group or a project, MLflow's API,
-// and the cache fill of the Maven virtual registry's downloads. Each is the
+// the cache fill of the Maven virtual registry's downloads, and the two
+// routes the GitLab Runner process sends with its own token. Each is the
 // root of a client-protocol route, or it no longer describes the table.
 var protocolRoots = []string{
 	"/packages/", "/group/:id/-/packages/", "/groups/:id/-/packages/", "/projects/:id/packages/", "/projects/:id/ml/mlflow/",
 	"/virtual_registries/packages/maven/:id/*path/upload",
+	"/jobs/request", "/runners/managers",
 }
 
 // conanReference is the path of a Conan v1 recipe reference on the
@@ -1115,19 +1136,61 @@ var protocolDownloads = map[string]string{
 // role routes (member_role.list_admin, create_admin and delete_admin), the
 // CI/CD catalog publish (ci_catalog.publish), the update of an enterprise
 // user (enterprise_user.update) and the MLflow artifact file download
-// (model_registry.mlflow_artifact_download).
+// (model_registry.mlflow_artifact_download). R-ROUTE's third wave took the
+// three branch routes client-go does not model, retiring the branch domain's
+// issue: the existence check (branch.exists, a HEAD) and the protect and
+// unprotect of the branches API (branch.legacy_protect and legacy_unprotect),
+// each sent through NewRequest. It took the
+// 26 routes of the user domain, none of which client-go models, retiring its
+// issue: the two GPG key revokes (user.revoke_gpg_key and
+// revoke_gpg_key_for_user), the caller's preferences (user.preferences_get
+// and preferences_update), the PATCH of its status (user.update_status), its
+// counts (user.counts), the four Support PIN routes (user.support_pin_get,
+// support_pin_create, support_pin_get_for_user and
+// support_pin_revoke_for_user), following (user.follow, unfollow, followers
+// and following), the caller's OAuth applications (user.application_list,
+// application_get, application_create, application_update and
+// application_delete), its mobile push subscriptions
+// (user.push_subscription_register and push_subscription_unregister) and its
+// VS Code Settings Sync (user.vscode_settings_manifest, vscode_settings_list,
+// vscode_settings_get, vscode_settings_update and vscode_settings_delete_all).
+// It took the listing of a job's artifacts archive, which client-go does not
+// model and job.artifacts_tree sends through NewRequest, retiring the job
+// domain's issue. It took the
+// twelve routes of the repository domain and retired its issue: the archive
+// download through client-go's StreamArchive (repository.archive_download),
+// and, through NewRequest, the snapshot download (repository.snapshot_download),
+// the three comparisons GitLab serves behind feature flags
+// (repository.changed_paths, diff_stats and diverging_commits), the health
+// report (repository.health), the batch file read (repository.blob_batch),
+// the notes of a commit discussion (repository.commit_discussion_note_list
+// and commit_discussion_note_get), a commit's sequence number
+// (repository.commit_sequence), the HEAD of a file's blame
+// (repository.file_blame_metadata) and the web commit signing key
+// (repository.web_commit_public_key). And it took the six routes of the
+// access domain, none of which client-go models, retiring its issue: the
+// update and deletion of a pending invitation to a project or a group
+// (access.invite_update_project, invite_update_group, invite_delete_project
+// and invite_delete_group), the groups and projects the caller's token
+// reaches (access.token_personal_self_associations) and the token exchange
+// for a modular service's JWT (access.token_exchange). It retired the
+// runner domain's issue too: the projects a runner is assigned to, which
+// client-go does not model and runner.projects sends through NewRequest, and
+// the job request and the removal of a runner manager, which the GitLab
+// Runner process sends with its own token and are client-protocol.
 // No route is left a finding: a REST route whose operation an
-// action does over GraphQL is covered-by-graphql, a package manager's or
-// MLflow's protocol is client-protocol, and the rest is tracked by the issue
-// of its domain, an administrator's, a GitLab.com and a tier's route among
-// them, under 19 issues: one for each of 17 domains of the catalog and one
+// action does over GraphQL is covered-by-graphql, a package manager's,
+// MLflow's or the GitLab Runner's protocol is client-protocol, and the rest
+// is tracked by the issue of its domain, an administrator's, a GitLab.com
+// and a tier's route among them, under 13 issues: one for each of 11
+// domains of the catalog and one
 // for each of the two it does not hold yet, the virtual registries and
 // GitLab Duo. A download is tracked even where its protocol is
 // client-protocol: a client-protocol route serves an index, a metadata
 // document, the URL or the location of the content, or takes an upload, and
 // what a package or a model version holds is served by a tracked route, so
 // the client-protocol routes whose summary says download are the ones
-// protocolDownloads names. The fourteen public_endpoint routes are tracked,
+// protocolDownloads names. The thirteen public_endpoint routes are tracked,
 // and a route's reason says it is public exactly when it is. It is sensitive
 // to the version on purpose: the client-go bump and a re-pin move its counts,
 // and that change is the evidence the triage was run again.
@@ -1152,12 +1215,12 @@ func TestRun_Repository_AdjudicatesEveryRouteNoActionReaches(t *testing.T) {
 			mislabeled = append(mislabeled, route.Route)
 		}
 	}
-	want := map[string]int{categoryTracked: 514, categoryClientProtocol: 150, categoryCoveredByGraphQL: 51}
-	if !reflect.DeepEqual(categories, want) || len(issues) != 19 || !issues[issueVirtualRegistryRoutes] || !issues[issueDuoRoutes] {
-		t.Errorf("declared %v under %d issues; want %v under one issue for each of 17 catalog domains and of the virtual registries and GitLab Duo, which it does not hold yet", categories, len(issues), want)
+	want := map[string]int{categoryTracked: 463, categoryClientProtocol: 152, categoryCoveredByGraphQL: 51}
+	if !reflect.DeepEqual(categories, want) || len(issues) != 13 || !issues[issueVirtualRegistryRoutes] || !issues[issueDuoRoutes] {
+		t.Errorf("declared %v under %d issues; want %v under one issue for each of 11 catalog domains and of the virtual registries and GitLab Duo, which it does not hold yet", categories, len(issues), want)
 	}
-	if len(public) != 14 || len(mislabeled) != 0 {
-		t.Errorf("%d public_endpoint routes tracked, want 14; routes whose reason says they are public and they are not, or the reverse: %q", len(public), mislabeled)
+	if len(public) != 13 || len(mislabeled) != 0 {
+		t.Errorf("%d public_endpoint routes tracked, want 13; routes whose reason says they are public and they are not, or the reverse: %q", len(public), mislabeled)
 	}
 	if astray, unused := protocolProblems(report); len(astray) != 0 || len(unused) != 0 {
 		t.Errorf("client-protocol routes no protocol root holds or whose summary says download unlisted: %q; roots and listed downloads no client-protocol route answers: %q", astray, unused)

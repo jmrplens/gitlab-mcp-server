@@ -14,6 +14,11 @@ const (
 	actionInviteGroup       = "access.invite_group"
 	actionInviteListProject = "access.invite_list_project"
 	actionInviteListGroup   = "access.invite_list_group"
+
+	actionInviteUpdateProject = "access.invite_update_project"
+	actionInviteUpdateGroup   = "access.invite_update_group"
+	actionInviteDeleteProject = "access.invite_delete_project"
+	actionInviteDeleteGroup   = "access.invite_delete_group"
 )
 
 // ActionSpecs returns canonical specs for project and group invitation actions.
@@ -23,7 +28,35 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		inviteReadSpec("invite_list_group", toolutil.RouteAction(client, ListPendingGroupInvitations), "gitlab_group_invite_list_pending"),
 		inviteCreateSpec("invite_project", toolutil.RouteAction(client, ProjectInvites), "gitlab_project_invite", toolutil.ProjectAccessLevels),
 		inviteCreateSpec("invite_group", toolutil.RouteAction(client, GroupInvites), "gitlab_group_invite", toolutil.GroupAccessLevels),
+		inviteUpdateSpec("invite_update_project", toolutil.RouteAction(client, UpdateProjectInvitation), "gitlab_project_invite_update", toolutil.ProjectAccessLevels),
+		inviteUpdateSpec("invite_update_group", toolutil.RouteAction(client, UpdateGroupInvitation), "gitlab_group_invite_update", toolutil.GroupAccessLevels),
+		inviteDeleteSpec("invite_delete_project", toolutil.DestructiveVoidAction(client, DeleteProjectInvitation), "gitlab_project_invite_delete"),
+		inviteDeleteSpec("invite_delete_group", toolutil.DestructiveVoidAction(client, DeleteGroupInvitation), "gitlab_group_invite_delete"),
 	}
+}
+
+// inviteUpdateSpec builds the update of a pending invitation, whose
+// access_level is published as the levels the scope grants, as the
+// invitation's is, and which names at least one thing to change: GitLab
+// answers a body naming none with 400, so the handler refuses it before
+// sending anything.
+func inviteUpdateSpec(name string, route toolutil.ActionRoute, individualTool string, levels toolutil.AccessLevelSet) toolutil.ActionSpec {
+	options := inviteOptions(individualTool)
+	decorateInviteMeta(&options, individualTool)
+	options.InputSchemaOverrides = []toolutil.InputSchemaOverride{
+		levels.SchemaOverride("access_level"),
+		toolutil.SchemaAnyOfRequired("access_level", "expires_at", "member_role_id"),
+	}
+	return toolutil.NewUpdateActionSpec(name, route, options)
+}
+
+// inviteDeleteSpec builds the deletion of a pending invitation, destructive
+// because the invitation link already sent stops working and no call brings it
+// back.
+func inviteDeleteSpec(name string, route toolutil.ActionRoute, individualTool string) toolutil.ActionSpec {
+	options := inviteOptions(individualTool)
+	decorateInviteMeta(&options, individualTool)
+	return toolutil.NewDeleteActionSpec(name, route, options)
 }
 
 func inviteReadSpec(name string, route toolutil.ActionRoute, individualTool string) toolutil.ActionSpec {
@@ -159,7 +192,7 @@ var inviteActionMeta = map[string]inviteActionMetaEntry{
 	"gitlab_project_invite_list_pending": {
 		usage:       "List the pending (not yet accepted) invitations for a project. Use to audit outstanding email invitations before resending or revoking them. This lists invitations, not current members.",
 		aliases:     []string{"list pending project invitations", "show outstanding project invites", "pending project invitations"},
-		related:     []string{actionInviteProject, "project.members", "access.request_list_project"},
+		related:     []string{actionInviteProject, actionInviteUpdateProject, actionInviteDeleteProject, "project.members", "access.request_list_project"},
 		description: "List a project's pending invitations. Returns: pending invitations with invite email, access level, creator, creation and expiry dates, plus pagination metadata. See also: gitlab_project_invite, gitlab_project_members_list.",
 		guidance: map[string]toolutil.ParameterGuidance{
 			"project_id": {
@@ -178,7 +211,7 @@ var inviteActionMeta = map[string]inviteActionMetaEntry{
 	"gitlab_group_invite_list_pending": {
 		usage:       "List the pending (not yet accepted) invitations for a group. Use to audit outstanding email invitations before resending or revoking them. This lists invitations, not current members.",
 		aliases:     []string{"list pending group invitations", "show outstanding group invites", "pending group invitations"},
-		related:     []string{actionInviteGroup, "group.members", "access.request_list_group"},
+		related:     []string{actionInviteGroup, actionInviteUpdateGroup, actionInviteDeleteGroup, "group.members", "access.request_list_group"},
 		description: "List a group's pending invitations. Returns: pending invitations with invite email, access level, creator, creation and expiry dates, plus pagination metadata. See also: gitlab_group_invite, gitlab_group_members_list.",
 		guidance: map[string]toolutil.ParameterGuidance{
 			"group_id": {
@@ -194,4 +227,94 @@ var inviteActionMeta = map[string]inviteActionMetaEntry{
 			},
 		},
 	},
+	"gitlab_project_invite_update": {
+		usage:       "Change the access_level, expires_at or member_role_id of a pending (not yet accepted) invitation to a project, found by the email it was sent to. Provide at least one of the three. Use access.invite_list_project to find the address. An accepted invitation is a membership, changed with project.member_edit.",
+		aliases:     []string{"update project invitation", "change pending project invitation access level", "extend project invitation expiry"},
+		related:     []string{actionInviteListProject, actionInviteDeleteProject, actionInviteProject, "project.member_edit"},
+		description: "Update a pending invitation to a project: its access level, expiry date or custom role. Returns: the invitation with invite email, access level, creator, creation and expiry dates. See also: gitlab_project_invite_list_pending, gitlab_project_invite_delete, gitlab_project_invite.",
+		guidance:    invitationChangeGuidance("project_id", projectInvitationScopeGuidance("Project ID or full namespace path the pending invitation is to."), toolutil.ProjectAccessLevels),
+	},
+	"gitlab_group_invite_update": {
+		usage:       "Change the access_level, expires_at or member_role_id of a pending (not yet accepted) invitation to a group, found by the email it was sent to. Provide at least one of the three. Use access.invite_list_group to find the address. An accepted invitation is a membership, changed with group.group_member_edit.",
+		aliases:     []string{"update group invitation", "change pending group invitation access level", "extend group invitation expiry"},
+		related:     []string{actionInviteListGroup, actionInviteDeleteGroup, actionInviteGroup, "group.group_member_edit"},
+		description: "Update a pending invitation to a group: its access level, expiry date or custom role. Returns: the invitation with invite email, access level, creator, creation and expiry dates. See also: gitlab_group_invite_list_pending, gitlab_group_invite_delete, gitlab_group_invite.",
+		guidance:    invitationChangeGuidance("group_id", groupInvitationScopeGuidance("Group ID or full group path the pending invitation is to."), toolutil.GroupAccessLevels),
+	},
+	"gitlab_project_invite_delete": {
+		usage:       "Delete a pending (not yet accepted) invitation to a project, found by the email it was sent to, so the link already sent stops working. Destructive: confirm with the user first. An accepted invitation is a membership, removed with project.member_delete.",
+		aliases:     []string{"delete project invitation", "revoke pending project invitation", "cancel project invite"},
+		related:     []string{actionInviteListProject, actionInviteUpdateProject, actionInviteProject, "project.member_delete"},
+		description: "Delete a pending invitation to a project by the email it was sent to. Requires confirmation. Returns: a success confirmation. See also: gitlab_project_invite_list_pending, gitlab_project_invite_update.",
+		guidance: map[string]toolutil.ParameterGuidance{
+			"project_id": projectInvitationScopeGuidance("Project ID or full namespace path the pending invitation is to."),
+			"email":      invitationEmailGuidance,
+		},
+	},
+	"gitlab_group_invite_delete": {
+		usage:       "Delete a pending (not yet accepted) invitation to a group, found by the email it was sent to, so the link already sent stops working. Destructive: confirm with the user first. An accepted invitation is a membership, removed with group.group_member_remove.",
+		aliases:     []string{"delete group invitation", "revoke pending group invitation", "cancel group invite"},
+		related:     []string{actionInviteListGroup, actionInviteUpdateGroup, actionInviteGroup, "group.group_member_remove"},
+		description: "Delete a pending invitation to a group by the email it was sent to. Requires confirmation. Returns: a success confirmation. See also: gitlab_group_invite_list_pending, gitlab_group_invite_update.",
+		guidance: map[string]toolutil.ParameterGuidance{
+			"group_id": groupInvitationScopeGuidance("Group ID or full group path the pending invitation is to."),
+			"email":    invitationEmailGuidance,
+		},
+	},
+}
+
+// invitationEmailGuidance is the email of the update and the delete of a
+// pending invitation, which name one invitation by the address it was sent to.
+var invitationEmailGuidance = toolutil.ParameterGuidance{
+	SemanticRole:     "invite_email",
+	ValueSource:      "The exact address the pending invitation was sent to, as the pending invitations listing shows it under invite_email.",
+	ExampleBinding:   `params.email:"newhire@example.com"`,
+	CommonConfusions: []string{"One address only, not a comma-separated list. GitLab answers 404 for an invitation that was already accepted or deleted."},
+}
+
+// projectInvitationScopeGuidance and groupInvitationScopeGuidance are the
+// scope of a write to one pending invitation.
+func projectInvitationScopeGuidance(valueSource string) toolutil.ParameterGuidance {
+	return toolutil.ParameterGuidance{
+		SemanticRole:     "scope_project",
+		ValueSource:      valueSource,
+		ExampleBinding:   `params.project_id:"group/project"`,
+		CommonConfusions: []string{"Use the project the invitation was sent for. Use group_id only with the group variant."},
+	}
+}
+
+func groupInvitationScopeGuidance(valueSource string) toolutil.ParameterGuidance {
+	return toolutil.ParameterGuidance{
+		SemanticRole:     "scope_group",
+		ValueSource:      valueSource,
+		ExampleBinding:   `params.group_id:"platform/backend"`,
+		CommonConfusions: []string{"Use the group the invitation was sent for. Use project_id only with the project variant."},
+	}
+}
+
+// invitationChangeGuidance builds the guidance of an invitation update: the
+// scope, the address and the three fields it can change.
+func invitationChangeGuidance(scopeParam string, scope toolutil.ParameterGuidance, levels toolutil.AccessLevelSet) map[string]toolutil.ParameterGuidance {
+	return map[string]toolutil.ParameterGuidance{
+		scopeParam: scope,
+		"email":    invitationEmailGuidance,
+		"access_level": {
+			SemanticRole:     "access_level",
+			ValueSource:      "New role the invitation grants once accepted: " + levels.Choices() + ".",
+			ExampleBinding:   "params.access_level:40",
+			CommonConfusions: []string{"Pass the numeric access level, not a role name. Leave it out to keep the current level."},
+		},
+		"expires_at": {
+			SemanticRole:     "calendar_date",
+			ValueSource:      "New date the membership the invitation grants expires, or an empty string to remove the expiry.",
+			ExampleBinding:   `params.expires_at:"2026-12-31"`,
+			CommonConfusions: []string{"Use YYYY-MM-DD. Leaving it out keeps the current expiry, and an empty string removes it."},
+		},
+		"member_role_id": {
+			SemanticRole:     "member_role_id",
+			ValueSource:      "Numeric ID of a custom role the invited user gets instead of relying on access_level alone.",
+			ExampleBinding:   "params.member_role_id:12",
+			CommonConfusions: []string{"Ultimate only, and the role's base access level has to match the invitation's access level."},
+		},
+	}
 }

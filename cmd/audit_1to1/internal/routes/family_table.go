@@ -22,14 +22,6 @@ const (
 	issueMergeRequestRoutes = 1608
 	// issueMRReviewRoutes tracks the merge request review routes no action reaches.
 	issueMRReviewRoutes = 1609
-	// issueRepositoryRoutes tracks the repository routes no action reaches.
-	issueRepositoryRoutes = 1610
-	// issueBranchRoutes tracks the branch routes no action reaches.
-	issueBranchRoutes = 1611
-	// issueUserRoutes tracks the user routes no action reaches.
-	issueUserRoutes = 1612
-	// issueAccessRoutes tracks the access routes no action reaches.
-	issueAccessRoutes = 1613
 	// issueAdminRoutes tracks the administration routes no action reaches.
 	issueAdminRoutes = 1614
 	// issuePackageRoutes tracks the package routes no action reaches.
@@ -44,10 +36,6 @@ const (
 	issueOrbitRoutes = 1209
 	// issueDuoRoutes tracks the GitLab Duo routes no action reaches.
 	issueDuoRoutes = 1619
-	// issueJobRoutes tracks the job routes no action reaches.
-	issueJobRoutes = 1620
-	// issueRunnerRoutes tracks the runner routes no action reaches.
-	issueRunnerRoutes = 1621
 )
 
 // on lists the verbs a row answers, every verb when it lists none.
@@ -82,8 +70,9 @@ func publicEndpoint(issue, routes int, methods []string, pattern, what string) r
 	return tracked(issue, routes, methods, pattern, what+publicTail)
 }
 
-// protocol builds a client-protocol row: the routes a package manager's or a
-// model registry's own client sends, named by the protocol.
+// protocol builds a client-protocol row: the routes a package manager's, a
+// model registry's or the GitLab Runner's own client sends, named by the
+// protocol.
 func protocol(client string, routes int, methods []string, pattern, what string) routeFamily {
 	return routeFamily{Methods: methods, Pattern: pattern, Category: categoryClientProtocol, Reason: "the " + client + " protocol: " + what, Routes: routes}
 }
@@ -109,6 +98,7 @@ const workItemPattern = "/*/*/-/work_items/*"
 const (
 	debianRepository        = "Debian repository"
 	terraformModuleRegistry = "Terraform module registry"
+	gitLabRunner            = "GitLab Runner"
 )
 
 // routeFamilies answers the routes no action reaches that no rule and no
@@ -358,70 +348,6 @@ var routeFamilies = []routeFamily{
 		"lists the comments of a merge request discussion and reads one; mr_review.discussion_get reads the discussion with its notes"),
 	tracked(issueMRReviewRoutes, 2, on(http.MethodPut), "/suggestions/**",
 		"applies a suggestion of a merge request comment, or several in one commit"),
-	// The repository domain (issueRepositoryRoutes).
-	tracked(issueRepositoryRoutes, 1, on(http.MethodGet), "/projects/*/repository/archive",
-		"downloads a repository's archive; repository.archive builds this route's URL for the caller to fetch and sends nothing (the url-built waits entry), and no action calls Repositories.StreamArchive, which streams it: a download is an action to implement, bounded by toolutil.MaxDownloadBytes"),
-	tracked(issueRepositoryRoutes, 1, on(http.MethodGet), "/projects/*/repository/changed_paths",
-		"lists the files changed between two commits"),
-	tracked(issueRepositoryRoutes, 1, on(http.MethodGet), "/projects/*/repository/diff_stats",
-		"reads the diff statistics between two commits"),
-	tracked(issueRepositoryRoutes, 1, on(http.MethodGet), "/projects/*/repository/diverging_commits",
-		"counts the commits by which two refs diverge"),
-	tracked(issueRepositoryRoutes, 1, on(http.MethodGet), "/projects/*/repository/health",
-		"reads a repository's health statistics"),
-	tracked(issueRepositoryRoutes, 2, on(http.MethodGet), "/projects/*/repository/commits/*/discussions/*/notes/**",
-		"lists the comments of a commit discussion and reads one; repository.commit_discussion_get reads the discussion with its notes"),
-	tracked(issueRepositoryRoutes, 1, on(http.MethodGet), "/projects/*/repository/commits/*/sequence",
-		"reads a commit's sequence number, counted along its parent links"),
-	tracked(issueRepositoryRoutes, 1, on(http.MethodHead), "/projects/*/repository/files/*/blame",
-		"reads a file's blame metadata without the body; repository.file_blame reads the blame"),
-	tracked(issueRepositoryRoutes, 1, on(http.MethodPost), "/projects/*/repository/blobs/batch",
-		"reads the contents of several files in one request"),
-	tracked(issueRepositoryRoutes, 1, on(http.MethodGet), "/projects/*/snapshot",
-		"downloads a snapshot of a project's Git repository as a tar archive: a download is an action to implement, bounded by toolutil.MaxDownloadBytes"),
-	publicEndpoint(issueRepositoryRoutes, 1, on(http.MethodGet), "/web_commits/public_key",
-		"reads the public key GitLab signs commits made in the web interface with"),
-	// The branch domain (issueBranchRoutes).
-	tracked(issueBranchRoutes, 1, on(http.MethodHead), "/projects/*/repository/branches/*",
-		"checks whether a branch exists without reading it; branch.get reads it"),
-	tracked(issueBranchRoutes, 2, on(http.MethodPut), "/projects/*/repository/branches/*/*",
-		"protects and unprotects a branch through the branches API; branch.protect and branch.unprotect do it through the protected branches API"),
-	// The user domain (issueUserRoutes).
-	tracked(issueUserRoutes, 5, on(), "/user/applications/**",
-		"lists, reads, creates, updates and deletes the OAuth applications the caller owns; admin.application_* manage the instance's"),
-	tracked(issueUserRoutes, 1, on(http.MethodPost), "/user/gpg_keys/*/revoke",
-		"revokes one of the caller's GPG keys, which unverifies the commits it signed; user.delete_gpg_key deletes it"),
-	tracked(issueUserRoutes, 1, on(http.MethodPost), "/users/*/gpg_keys/*/revoke",
-		"an administrator revokes a user's GPG key; user.delete_gpg_key_for_user deletes it"),
-	tracked(issueUserRoutes, 2, on(), "/user/preferences",
-		"reads and updates the caller's preferences"),
-	tracked(issueUserRoutes, 2, on(), "/user/push_subscriptions",
-		"registers and unregisters a mobile device for push notifications"),
-	tracked(issueUserRoutes, 1, on(http.MethodPatch), "/user/status",
-		"updates the caller's status, leaving what it does not send as it is; user.set_status sends the PUT that replaces it"),
-	tracked(issueUserRoutes, 2, on(), "/user/support_pin",
-		"reads and creates the caller's Support PIN, which GitLab Support asks for to identify them"),
-	tracked(issueUserRoutes, 2, on(), "/users/*/support_pin/**",
-		"an administrator (assignable_when admin) reads a user's Support PIN and revokes it"),
-	tracked(issueUserRoutes, 1, on(http.MethodGet), "/user_counts",
-		"reads the caller's counts of assigned issues and merge requests, review requests and to-do items"),
-	tracked(issueUserRoutes, 1, on(http.MethodPost), "/users/*/follow",
-		"follows a user"),
-	tracked(issueUserRoutes, 1, on(http.MethodPost), "/users/*/unfollow",
-		"unfollows a user"),
-	tracked(issueUserRoutes, 1, on(http.MethodGet), "/users/*/followers",
-		"lists a user's followers"),
-	tracked(issueUserRoutes, 1, on(http.MethodGet), "/users/*/following",
-		"lists the users a user follows"),
-	tracked(issueUserRoutes, 5, on(), "/vscode/settings_sync/**",
-		"reads, writes and deletes the VS Code settings the caller syncs through GitLab: the manifest, a resource's references and one resource"),
-	// The access domain (issueAccessRoutes).
-	tracked(issueAccessRoutes, 4, on(http.MethodPut, http.MethodDelete), "/*/*/invitations/*",
-		"updates and deletes a pending invitation to a group or a project, which access.invite_group and access.invite_project send and access.invite_list_* list"),
-	tracked(issueAccessRoutes, 1, on(http.MethodGet), "/personal_access_tokens/self/associations",
-		"lists the groups and projects the caller's token reaches"),
-	tracked(issueAccessRoutes, 1, on(http.MethodPost), "/token_exchange",
-		"exchanges a personal access token for a short-lived JWT of one modular service's audience; every personal access token may call it, which GitLab only keeps out of the fine-grained permissions (modular_service_token_exchange)"),
 	// The administration domain (issueAdminRoutes).
 	tracked(issueAdminRoutes, 7, on(), "/admin/active_context/**",
 		"an administrator manages ActiveContext, the index of code embeddings GitLab Duo searches: lists its connections and activates or deactivates one, updates a collection's options and the namespaces it indexes, and clears or replays its dead queue"),
@@ -755,14 +681,13 @@ var routeFamilies = []routeFamily{
 		"GitLab's own MCP server, a JSON-RPC handler and its SSE listener"),
 	tracked(issueDuoRoutes, 5, on(), "/projects/*/ai_agent/**",
 		"registers an external agent's identity on a project, creates, lists and completes its sessions and ingests its audit events"),
-	// The job domain (issueJobRoutes).
-	tracked(issueJobRoutes, 1, on(http.MethodGet), "/projects/*/jobs/*/artifacts/tree",
-		"lists the files in a job's artifacts archive; job.download_single_artifact downloads one"),
-	// The runner domain (issueRunnerRoutes).
-	tracked(issueRunnerRoutes, 1, on(http.MethodDelete), "/runners/managers",
-		"deletes a registered runner manager with the runner's authentication token, which runner actions already send, so runner_token_auth excludes none of its routes"),
-	tracked(issueRunnerRoutes, 1, on(http.MethodPost), "/jobs/request",
-		"requests a job for a runner with its authentication token, which runner actions already send, so runner_token_auth excludes none of its routes"),
-	tracked(issueRunnerRoutes, 1, on(http.MethodGet), "/runners/*/projects",
-		"lists the projects a project runner is assigned to"),
+	// The runner domain: what the GitLab Runner process sends with its own
+	// authentication token. Both skip the fine-grained check for
+	// runner_token_auth, which excludes neither because runner actions
+	// already send a runner's token, so the reason is this row's. The list of
+	// a runner's projects is reached by runner.projects.
+	protocol(gitLabRunner, 1, on(http.MethodDelete), "/runners/managers",
+		"a runner process unregisters its manager (its system_id) with the runner's authentication token when it shuts down; runner_token_auth, and no token-driven action has a manager of its own to remove"),
+	protocol(gitLabRunner, 1, on(http.MethodPost), "/jobs/request",
+		"a runner process polls for the next job to run with the runner's authentication token, and a job handed out is one the runner is then expected to run and report; runner_token_auth, and no token-driven action runs jobs"),
 }

@@ -28,64 +28,74 @@ Crear un token de acceso personal es una acción de usuario y no una de estas (c
 
 ## Disponibilidad
 
-Todos los niveles sirven el grupo completo, tanto en instancias autogestionadas como en GitLab.com.
+Cuántas de estas acciones sirve una instancia en cada nivel, de un total de 54:
 
-Acciones de solo lectura: 19 de 48, las que conserva un despliegue en modo de solo lectura. A un token con `read_api` y sin `api` se le sirven 20 de las 48.
+- **Free**: 53
+- **Premium**: 54
+- **Ultimate**: 54
+
+Acciones de solo lectura: 20 de 54, las que conserva un despliegue en modo de solo lectura. A un token con `read_api` y sin `api` se le sirven 21 de las 54.
 
 ## Acciones
 
 La descripción de cada acción, y la de cada uno de sus parámetros, es el texto que sirve el servidor para ella en la superficie predeterminada, citado tal cual; por eso está en inglés. Las líneas de token dicen lo que exige GitLab 19.6.1 a un token para las peticiones que envía cada acción; en una instancia con Admin Mode activado, una acción que solo puede ejecutar un administrador necesita además `admin_mode`. Una acción destructiva solo se ejecuta una vez confirmada, salvo que `GITLAB_MCP_YOLO_MODE` (o `AUTOPILOT`) se salte ese paso: la superficie dinámica necesita `confirm: true` en `gitlab_execute_action`, y las otras dos aceptan un parámetro `confirm` o la pregunta del cliente ([Acciones destructivas](/gitlab-mcp-server/es/operations/security/#acciones-destructivas)). Un parámetro seguido de un nivel entre paréntesis solo se sirve a partir de ese nivel.
 
-| Acción                                                                       | Individual                                 |
-| ---------------------------------------------------------------------------- | ------------------------------------------ |
-| [`access.approve_group`](#accessapprove_group)                               | `gitlab_access_request_approve_group`      |
-| [`access.approve_project`](#accessapprove_project)                           | `gitlab_access_request_approve_project`    |
-| [`access.deny_group`](#accessdeny_group)                                     | `gitlab_access_request_deny_group`         |
-| [`access.deny_project`](#accessdeny_project)                                 | `gitlab_access_request_deny_project`       |
-| [`access.deploy_key_add`](#accessdeploy_key_add)                             | `gitlab_deploy_key_add`                    |
-| [`access.deploy_key_add_instance`](#accessdeploy_key_add_instance)           | `gitlab_deploy_key_add_instance`           |
-| [`access.deploy_key_delete`](#accessdeploy_key_delete)                       | `gitlab_deploy_key_delete`                 |
-| [`access.deploy_key_enable`](#accessdeploy_key_enable)                       | `gitlab_deploy_key_enable`                 |
-| [`access.deploy_key_get`](#accessdeploy_key_get)                             | `gitlab_deploy_key_get`                    |
-| [`access.deploy_key_list_all`](#accessdeploy_key_list_all)                   | `gitlab_deploy_key_list_all`               |
-| [`access.deploy_key_list_project`](#accessdeploy_key_list_project)           | `gitlab_deploy_key_list_project`           |
-| [`access.deploy_key_list_user_project`](#accessdeploy_key_list_user_project) | `gitlab_deploy_key_list_user_project`      |
-| [`access.deploy_key_update`](#accessdeploy_key_update)                       | `gitlab_deploy_key_update`                 |
-| [`access.deploy_token_create_group`](#accessdeploy_token_create_group)       | `gitlab_deploy_token_create_group`         |
-| [`access.deploy_token_create_project`](#accessdeploy_token_create_project)   | `gitlab_deploy_token_create_project`       |
-| [`access.deploy_token_delete_group`](#accessdeploy_token_delete_group)       | `gitlab_deploy_token_delete_group`         |
-| [`access.deploy_token_delete_project`](#accessdeploy_token_delete_project)   | `gitlab_deploy_token_delete_project`       |
-| [`access.deploy_token_get_group`](#accessdeploy_token_get_group)             | `gitlab_deploy_token_get_group`            |
-| [`access.deploy_token_get_project`](#accessdeploy_token_get_project)         | `gitlab_deploy_token_get_project`          |
-| [`access.deploy_token_list_all`](#accessdeploy_token_list_all)               | `gitlab_deploy_token_list_all`             |
-| [`access.deploy_token_list_group`](#accessdeploy_token_list_group)           | `gitlab_deploy_token_list_group`           |
-| [`access.deploy_token_list_project`](#accessdeploy_token_list_project)       | `gitlab_deploy_token_list_project`         |
-| [`access.invite_group`](#accessinvite_group)                                 | `gitlab_group_invite`                      |
-| [`access.invite_list_group`](#accessinvite_list_group)                       | `gitlab_group_invite_list_pending`         |
-| [`access.invite_list_project`](#accessinvite_list_project)                   | `gitlab_project_invite_list_pending`       |
-| [`access.invite_project`](#accessinvite_project)                             | `gitlab_project_invite`                    |
-| [`access.request_group`](#accessrequest_group)                               | `gitlab_access_request_request_group`      |
-| [`access.request_list_group`](#accessrequest_list_group)                     | `gitlab_access_request_list_group`         |
-| [`access.request_list_project`](#accessrequest_list_project)                 | `gitlab_access_request_list_project`       |
-| [`access.request_project`](#accessrequest_project)                           | `gitlab_access_request_request_project`    |
-| [`access.token_group_create`](#accesstoken_group_create)                     | `gitlab_group_access_token_create`         |
-| [`access.token_group_get`](#accesstoken_group_get)                           | `gitlab_group_access_token_get`            |
-| [`access.token_group_list`](#accesstoken_group_list)                         | `gitlab_group_access_token_list`           |
-| [`access.token_group_revoke`](#accesstoken_group_revoke)                     | `gitlab_group_access_token_revoke`         |
-| [`access.token_group_rotate`](#accesstoken_group_rotate)                     | `gitlab_group_access_token_rotate`         |
-| [`access.token_group_rotate_self`](#accesstoken_group_rotate_self)           | `gitlab_group_access_token_rotate_self`    |
-| [`access.token_personal_get`](#accesstoken_personal_get)                     | `gitlab_personal_access_token_get`         |
-| [`access.token_personal_list`](#accesstoken_personal_list)                   | `gitlab_personal_access_token_list`        |
-| [`access.token_personal_revoke`](#accesstoken_personal_revoke)               | `gitlab_personal_access_token_revoke`      |
-| [`access.token_personal_revoke_self`](#accesstoken_personal_revoke_self)     | `gitlab_personal_access_token_revoke_self` |
-| [`access.token_personal_rotate`](#accesstoken_personal_rotate)               | `gitlab_personal_access_token_rotate`      |
-| [`access.token_personal_rotate_self`](#accesstoken_personal_rotate_self)     | `gitlab_personal_access_token_rotate_self` |
-| [`access.token_project_create`](#accesstoken_project_create)                 | `gitlab_project_access_token_create`       |
-| [`access.token_project_get`](#accesstoken_project_get)                       | `gitlab_project_access_token_get`          |
-| [`access.token_project_list`](#accesstoken_project_list)                     | `gitlab_project_access_token_list`         |
-| [`access.token_project_revoke`](#accesstoken_project_revoke)                 | `gitlab_project_access_token_revoke`       |
-| [`access.token_project_rotate`](#accesstoken_project_rotate)                 | `gitlab_project_access_token_rotate`       |
-| [`access.token_project_rotate_self`](#accesstoken_project_rotate_self)       | `gitlab_project_access_token_rotate_self`  |
+| Acción                                                                               | Nivel   | Individual                                       |
+| ------------------------------------------------------------------------------------ | ------- | ------------------------------------------------ |
+| [`access.approve_group`](#accessapprove_group)                                       | Free    | `gitlab_access_request_approve_group`            |
+| [`access.approve_project`](#accessapprove_project)                                   | Free    | `gitlab_access_request_approve_project`          |
+| [`access.deny_group`](#accessdeny_group)                                             | Free    | `gitlab_access_request_deny_group`               |
+| [`access.deny_project`](#accessdeny_project)                                         | Free    | `gitlab_access_request_deny_project`             |
+| [`access.deploy_key_add`](#accessdeploy_key_add)                                     | Free    | `gitlab_deploy_key_add`                          |
+| [`access.deploy_key_add_instance`](#accessdeploy_key_add_instance)                   | Free    | `gitlab_deploy_key_add_instance`                 |
+| [`access.deploy_key_delete`](#accessdeploy_key_delete)                               | Free    | `gitlab_deploy_key_delete`                       |
+| [`access.deploy_key_enable`](#accessdeploy_key_enable)                               | Free    | `gitlab_deploy_key_enable`                       |
+| [`access.deploy_key_get`](#accessdeploy_key_get)                                     | Free    | `gitlab_deploy_key_get`                          |
+| [`access.deploy_key_list_all`](#accessdeploy_key_list_all)                           | Free    | `gitlab_deploy_key_list_all`                     |
+| [`access.deploy_key_list_project`](#accessdeploy_key_list_project)                   | Free    | `gitlab_deploy_key_list_project`                 |
+| [`access.deploy_key_list_user_project`](#accessdeploy_key_list_user_project)         | Free    | `gitlab_deploy_key_list_user_project`            |
+| [`access.deploy_key_update`](#accessdeploy_key_update)                               | Free    | `gitlab_deploy_key_update`                       |
+| [`access.deploy_token_create_group`](#accessdeploy_token_create_group)               | Free    | `gitlab_deploy_token_create_group`               |
+| [`access.deploy_token_create_project`](#accessdeploy_token_create_project)           | Free    | `gitlab_deploy_token_create_project`             |
+| [`access.deploy_token_delete_group`](#accessdeploy_token_delete_group)               | Free    | `gitlab_deploy_token_delete_group`               |
+| [`access.deploy_token_delete_project`](#accessdeploy_token_delete_project)           | Free    | `gitlab_deploy_token_delete_project`             |
+| [`access.deploy_token_get_group`](#accessdeploy_token_get_group)                     | Free    | `gitlab_deploy_token_get_group`                  |
+| [`access.deploy_token_get_project`](#accessdeploy_token_get_project)                 | Free    | `gitlab_deploy_token_get_project`                |
+| [`access.deploy_token_list_all`](#accessdeploy_token_list_all)                       | Free    | `gitlab_deploy_token_list_all`                   |
+| [`access.deploy_token_list_group`](#accessdeploy_token_list_group)                   | Free    | `gitlab_deploy_token_list_group`                 |
+| [`access.deploy_token_list_project`](#accessdeploy_token_list_project)               | Free    | `gitlab_deploy_token_list_project`               |
+| [`access.invite_delete_group`](#accessinvite_delete_group)                           | Free    | `gitlab_group_invite_delete`                     |
+| [`access.invite_delete_project`](#accessinvite_delete_project)                       | Free    | `gitlab_project_invite_delete`                   |
+| [`access.invite_group`](#accessinvite_group)                                         | Free    | `gitlab_group_invite`                            |
+| [`access.invite_list_group`](#accessinvite_list_group)                               | Free    | `gitlab_group_invite_list_pending`               |
+| [`access.invite_list_project`](#accessinvite_list_project)                           | Free    | `gitlab_project_invite_list_pending`             |
+| [`access.invite_project`](#accessinvite_project)                                     | Free    | `gitlab_project_invite`                          |
+| [`access.invite_update_group`](#accessinvite_update_group)                           | Free    | `gitlab_group_invite_update`                     |
+| [`access.invite_update_project`](#accessinvite_update_project)                       | Free    | `gitlab_project_invite_update`                   |
+| [`access.request_group`](#accessrequest_group)                                       | Free    | `gitlab_access_request_request_group`            |
+| [`access.request_list_group`](#accessrequest_list_group)                             | Free    | `gitlab_access_request_list_group`               |
+| [`access.request_list_project`](#accessrequest_list_project)                         | Free    | `gitlab_access_request_list_project`             |
+| [`access.request_project`](#accessrequest_project)                                   | Free    | `gitlab_access_request_request_project`          |
+| [`access.token_exchange`](#accesstoken_exchange)                                     | Premium | `gitlab_token_exchange`                          |
+| [`access.token_group_create`](#accesstoken_group_create)                             | Free    | `gitlab_group_access_token_create`               |
+| [`access.token_group_get`](#accesstoken_group_get)                                   | Free    | `gitlab_group_access_token_get`                  |
+| [`access.token_group_list`](#accesstoken_group_list)                                 | Free    | `gitlab_group_access_token_list`                 |
+| [`access.token_group_revoke`](#accesstoken_group_revoke)                             | Free    | `gitlab_group_access_token_revoke`               |
+| [`access.token_group_rotate`](#accesstoken_group_rotate)                             | Free    | `gitlab_group_access_token_rotate`               |
+| [`access.token_group_rotate_self`](#accesstoken_group_rotate_self)                   | Free    | `gitlab_group_access_token_rotate_self`          |
+| [`access.token_personal_get`](#accesstoken_personal_get)                             | Free    | `gitlab_personal_access_token_get`               |
+| [`access.token_personal_list`](#accesstoken_personal_list)                           | Free    | `gitlab_personal_access_token_list`              |
+| [`access.token_personal_revoke`](#accesstoken_personal_revoke)                       | Free    | `gitlab_personal_access_token_revoke`            |
+| [`access.token_personal_revoke_self`](#accesstoken_personal_revoke_self)             | Free    | `gitlab_personal_access_token_revoke_self`       |
+| [`access.token_personal_rotate`](#accesstoken_personal_rotate)                       | Free    | `gitlab_personal_access_token_rotate`            |
+| [`access.token_personal_rotate_self`](#accesstoken_personal_rotate_self)             | Free    | `gitlab_personal_access_token_rotate_self`       |
+| [`access.token_personal_self_associations`](#accesstoken_personal_self_associations) | Free    | `gitlab_personal_access_token_self_associations` |
+| [`access.token_project_create`](#accesstoken_project_create)                         | Free    | `gitlab_project_access_token_create`             |
+| [`access.token_project_get`](#accesstoken_project_get)                               | Free    | `gitlab_project_access_token_get`                |
+| [`access.token_project_list`](#accesstoken_project_list)                             | Free    | `gitlab_project_access_token_list`               |
+| [`access.token_project_revoke`](#accesstoken_project_revoke)                         | Free    | `gitlab_project_access_token_revoke`             |
+| [`access.token_project_rotate`](#accesstoken_project_rotate)                         | Free    | `gitlab_project_access_token_rotate`             |
+| [`access.token_project_rotate_self`](#accesstoken_project_rotate_self)               | Free    | `gitlab_project_access_token_rotate_self`        |
 
 ### `access.approve_group`
 
@@ -465,6 +475,38 @@ Sin parámetros.
 | `per_page`   | `integer`                | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
 | `sort`       | `string` (`asc`, `desc`) | no        | Sort order: 'asc' or 'desc'                                                                                           |
 
+### `access.invite_delete_group`
+
+> Delete a pending invitation to a group by the email it was sent to. Requires confirmation. Returns: a success confirmation. See also: [`access.invite_list_group`](#accessinvite_list_group), [`access.invite_update_group`](#accessinvite_update_group).
+
+- **Meta-herramienta**: `gitlab_access`, acción `invite_delete_group`
+- **Herramienta individual**: `gitlab_group_invite_delete`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Invitation: Delete en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#access))
+- **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
+
+| Parámetro  | Tipo             | Requerido | Descripción                                      |
+| ---------- | ---------------- | --------- | ------------------------------------------------ |
+| `email`    | `string`         | sí        | Email address the pending invitation was sent to |
+| `group_id` | `string/integer` | sí        | Group ID or URL-encoded path                     |
+
+### `access.invite_delete_project`
+
+> Delete a pending invitation to a project by the email it was sent to. Requires confirmation. Returns: a success confirmation. See also: [`access.invite_list_project`](#accessinvite_list_project), [`access.invite_update_project`](#accessinvite_update_project).
+
+- **Meta-herramienta**: `gitlab_access`, acción `invite_delete_project`
+- **Herramienta individual**: `gitlab_project_invite_delete`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Invitation: Delete en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#access))
+- **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
+
+| Parámetro    | Tipo             | Requerido | Descripción                                      |
+| ------------ | ---------------- | --------- | ------------------------------------------------ |
+| `email`      | `string`         | sí        | Email address the pending invitation was sent to |
+| `project_id` | `string/integer` | sí        | Project ID or URL-encoded path                   |
+
 ### `access.invite_group`
 
 > Invite a user to a group by email or user ID with an access level. Returns: an invitation result with status, per-email messages, and any users queued for administrator approval. See also: [`access.invite_list_group`](#accessinvite_list_group), [`group.group_member_add`](/gitlab-mcp-server/es/reference/tools/group/#groupgroup_member_add), [`access.request_group`](#accessrequest_group).
@@ -549,6 +591,48 @@ Sin parámetros.
 | `member_role_id` (Ultimate) | `integer`                                            | no        | Custom role to assign the new member (Ultimate only)                                                                                          |
 | `user_id`                   | `integer`                                            | no        | User ID to invite (either email or user_id required)                                                                                          |
 
+### `access.invite_update_group`
+
+> Update a pending invitation to a group: its access level, expiry date or custom role. Returns: the invitation with invite email, access level, creator, creation and expiry dates. See also: [`access.invite_list_group`](#accessinvite_list_group), [`access.invite_delete_group`](#accessinvite_delete_group), [`access.invite_group`](#accessinvite_group).
+
+- **Meta-herramienta**: `gitlab_access`, acción `invite_update_group`
+- **Herramienta individual**: `gitlab_group_invite_update`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Invitation: Update en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#access))
+- **Comportamiento**: escribe, idempotente
+
+| Parámetro                   | Tipo                                                      | Requerido | Descripción                                                                                                                                                                                                                                                                              |
+| --------------------------- | --------------------------------------------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `email`                     | `string`                                                  | sí        | Email address the pending invitation was sent to                                                                                                                                                                                                                                         |
+| `group_id`                  | `string/integer`                                          | sí        | Group ID or URL-encoded path                                                                                                                                                                                                                                                             |
+| `access_level`              | `integer` (`5`, `10`, `15`, `20`, `25`, `30`, `40`, `50`) | no        | Access level to grant once the invitation is accepted (5=Minimal access (only on a top-level group with a Premium or Ultimate license), 10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner). Left out, the invitation keeps its current level |
+| `expires_at`                | `string`                                                  | no        | Date the membership the invitation grants expires (YYYY-MM-DD). An empty string removes the expiry                                                                                                                                                                                       |
+| `member_role_id` (Ultimate) | `integer`                                                 | no        | Custom role to assign the invited user (Ultimate only)                                                                                                                                                                                                                                   |
+
+Además necesita al menos uno de estos: `access_level`; `expires_at`; `member_role_id`.
+
+### `access.invite_update_project`
+
+> Update a pending invitation to a project: its access level, expiry date or custom role. Returns: the invitation with invite email, access level, creator, creation and expiry dates. See also: [`access.invite_list_project`](#accessinvite_list_project), [`access.invite_delete_project`](#accessinvite_delete_project), [`access.invite_project`](#accessinvite_project).
+
+- **Meta-herramienta**: `gitlab_access`, acción `invite_update_project`
+- **Herramienta individual**: `gitlab_project_invite_update`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Invitation: Update en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#access))
+- **Comportamiento**: escribe, idempotente
+
+| Parámetro                   | Tipo                                                 | Requerido | Descripción                                                                                                                                                                                             |
+| --------------------------- | ---------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `email`                     | `string`                                             | sí        | Email address the pending invitation was sent to                                                                                                                                                        |
+| `project_id`                | `string/integer`                                     | sí        | Project ID or URL-encoded path                                                                                                                                                                          |
+| `access_level`              | `integer` (`10`, `15`, `20`, `25`, `30`, `40`, `50`) | no        | Access level to grant once the invitation is accepted (10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner). Left out, the invitation keeps its current level |
+| `expires_at`                | `string`                                             | no        | Date the membership the invitation grants expires (YYYY-MM-DD). An empty string removes the expiry                                                                                                      |
+| `member_role_id` (Ultimate) | `integer`                                            | no        | Custom role to assign the invited user (Ultimate only)                                                                                                                                                  |
+
+Además necesita al menos uno de estos: `access_level`; `expires_at`; `member_role_id`.
+
 ### `access.request_group`
 
 > Request access to a group as the authenticated user. Returns: the created access request with id, username, name, requested state, and requested_at timestamp. See also: [`access.request_list_group`](#accessrequest_list_group), [`access.approve_group`](#accessapprove_group), [`access.deny_group`](#accessdeny_group).
@@ -616,6 +700,23 @@ Sin parámetros.
 | Parámetro    | Tipo             | Requerido | Descripción        |
 | ------------ | ---------------- | --------- | ------------------ |
 | `project_id` | `string/integer` | sí        | Project ID or path |
+
+### `access.token_exchange`
+
+> Exchange this request's credential for a short-lived JWT of one modular service's audience. Returns: the access token, its type, issued token type and granted lifetime in seconds. See also: [`access.token_personal_self_associations`](#accesstoken_personal_self_associations).
+
+- **Meta-herramienta**: `gitlab_access`, acción `token_exchange`
+- **Herramienta individual**: `gitlab_token_exchange`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: una petición que GitLab no juzga por la concesión ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#access))
+- **Comportamiento**: escribe, no idempotente
+
+| Parámetro         | Tipo      | Requerido | Descripción                                                                                                                                           |
+| ----------------- | --------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `audience`        | `string`  | sí        | Modular service the token is minted for, such as gitlab-artifact-registry. GitLab refuses an audience it does not know or does not serve the caller   |
+| `expires_in`      | `integer` | no        | Requested lifetime in seconds, from 1 to 43200 (default 300). GitLab may grant less, depending on the audience and the credential the request carries |
+| `organization_id` | `integer` | no        | ID of the organization to mint the token for. Needed for Artifact Registry when the caller belongs to more than one                                   |
 
 ### `access.token_group_create`
 
@@ -831,6 +932,23 @@ Sin parámetros.
 | Parámetro    | Tipo     | Requerido | Descripción                          |
 | ------------ | -------- | --------- | ------------------------------------ |
 | `expires_at` | `string` | no        | New expiry date in YYYY-MM-DD format |
+
+### `access.token_personal_self_associations`
+
+> List the groups and projects the personal access token used for this request reaches. Returns: groups with their access level, visibility and parent, projects with the project and group access levels and their namespace, plus pagination metadata describing the projects. See also: [`access.token_personal_list`](#accesstoken_personal_list), [`user.me`](/gitlab-mcp-server/es/reference/tools/user/#userme).
+
+- **Meta-herramienta**: `gitlab_access`, acción `token_personal_self_associations`
+- **Herramienta individual**: `gitlab_personal_access_token_self_associations`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `read_api` (o `api`); no un token OAuth, que GitLab rechaza en `GET /personal_access_tokens/self/associations`
+- **Token de grano fino**: Personal Access Token: Read en usuario ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#access))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro          | Tipo                                                 | Requerido | Descripción                                                                                                                                                                               |
+| ------------------ | ---------------------------------------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `min_access_level` | `integer` (`10`, `15`, `20`, `25`, `30`, `40`, `50`) | no        | Return only the groups and projects where the token's user has at least this access level (10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner) |
+| `page`             | `integer`                                            | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.                                                                     |
+| `per_page`         | `integer`                                            | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.                                                                     |
 
 ### `access.token_project_create`
 

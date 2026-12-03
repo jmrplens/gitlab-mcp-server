@@ -208,3 +208,29 @@ func TestRepositoryFile_Lifecycle_CreateUpdateDelete(t *testing.T) {
 		e.T.Logf("the read after the delete is refused: %s", firstLine(refused))
 	})
 }
+
+// TestFile_BlameMetadata_ReadsTheHeadersOfTheBlame commits a file on a
+// project shared by the surfaces and reads the HEAD of its blame at the
+// default branch on each, asserting the headers name the file and the commit
+// that last changed it, then asserts a path the branch does not hold is
+// refused.
+func TestFile_BlameMetadata_ReadsTheHeadersOfTheBlame(t *testing.T) {
+	e := harness.New(t)
+
+	harness.SurfacesWith(e, func(e *harness.Env) fixture.Project {
+		return fixture.NewProject(e, fixture.WithNamePrefix("blame-meta"))
+	}, func(e *harness.Env, surface harness.Surface, project fixture.Project) {
+		s := e.On(surface)
+		path := "blame-" + string(surface) + ".go"
+		commit := fixture.CommitFile(e, project, project.DefaultBranch, path, textFileContent, "chore: a file to blame")
+		params := map[string]any{"project_id": project.IDParam(), "ref": project.DefaultBranch}
+
+		meta := harness.Do[files.MetaDataOutput](s, actionRepositoryFileBlameMeta, withParams(params, map[string]any{"file_path": path}))
+		if meta.FilePath != path || meta.BlobID == "" || meta.LastCommitID != commit.SHA || meta.Size != int64(len(textFileContent)) {
+			e.T.Errorf("blame metadata answered %+v, want %s of %d bytes last changed by %s", meta, path, len(textFileContent), commit.ShortID)
+		}
+
+		refused := harness.Refused(s, actionRepositoryFileBlameMeta, withParams(params, map[string]any{"file_path": "no-such-" + path}), harness.FailureNotFound)
+		e.T.Logf("a path the branch does not hold is refused: %s", firstLine(refused))
+	})
+}

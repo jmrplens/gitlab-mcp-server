@@ -1,10 +1,10 @@
 # gitlab-mcp-server. Individual Tools Reference
 
-> Version 3.8.0 | up to 1145 tools | 34 base meta-tools; 51 self-managed enterprise meta-tools; 52 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
+> Version 3.8.0 | up to 1194 tools | 34 base meta-tools; 51 self-managed enterprise meta-tools; 52 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
 
 ## Individual Tools
 
-When `GITLAB_MCP_TOOL_SURFACE=individual`, up to 1145 individual tools are registered on GitLab.com Enterprise/Premium; self-managed Enterprise/Premium registers 1124.
+When `GITLAB_MCP_TOOL_SURFACE=individual`, up to 1194 individual tools are registered on GitLab.com Enterprise/Premium; self-managed Enterprise/Premium registers 1173.
 Grouped by domain:
 
 ### access (8 tools)
@@ -716,7 +716,7 @@ Update an issue board's name or list visibility, and on Premium and Ultimate its
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
-### branch (7 tools)
+### branch (10 tools)
 
 #### gitlab_branch_create
 
@@ -753,6 +753,17 @@ Delete all branches merged into the default branch. Returns: a success confirmat
 
 Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
 
+#### gitlab_branch_exists
+
+Check whether a branch exists without reading it (HEAD request). Returns: the project, the branch name and an exists flag. GitLab answers a project the token cannot see as not found too. See also: gitlab_branch_get, gitlab_branch_create, gitlab_branch_list.
+
+**Parameters:**
+
+- `branch_name` (string) (required): Branch name to check (param 'branch_name' not 'branch'). Names are case-sensitive
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
 #### gitlab_branch_get
 
 Get a single branch by name. Returns: the branch with protection, default, and merged flags, push/merge permissions, the head commit object, and web URL. See also: gitlab_branch_list, gitlab_branch_protect, gitlab_branch_unprotect.
@@ -763,6 +774,31 @@ Get a single branch by name. Returns: the branch with protection, default, and m
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_branch_legacy_protect
+
+Protect an existing branch through the branches API, letting Developers push or merge with developers_can_push and developers_can_merge (Maintainers only otherwise). Creates the rule of that exact name or updates it, and a given flag replaces the rule's push or merge access entries. Returns: the branch with its protected and developers_can_push/merge flags. See also: gitlab_branch_protect, gitlab_branch_legacy_unprotect, gitlab_protected_branch_get.
+
+**Parameters:**
+
+- `branch_name` (string) (required): Name of an existing branch, not a wildcard (branch.protect takes one)
+- `developers_can_merge` (boolean): When true, Developers and Maintainers may merge. When false, only Maintainers. On a new rule an omitted value means Maintainers. On an existing rule an omitted value leaves the merge access unchanged, and a given value replaces every merge access entry the rule had
+- `developers_can_push` (boolean): When true, Developers and Maintainers may push. When false, only Maintainers. On a new rule an omitted value means Maintainers. On an existing rule an omitted value leaves the push access unchanged, and a given value replaces every push access entry the rule had
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_branch_legacy_unprotect
+
+Remove the protection rule named exactly as an existing branch through the branches API (idempotent). A wildcard rule matching the branch is left in place. Returns: the branch with its protected and developers_can_push/merge flags. See also: gitlab_branch_unprotect, gitlab_branch_legacy_protect, gitlab_protected_branches_list.
+
+**Parameters:**
+
+- `branch_name` (string) (required): Name of an existing branch whose protection rule of the same name is removed
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+
+Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
 
 #### gitlab_branch_list
 
@@ -1015,7 +1051,7 @@ Update a CI/CD variable, selecting an environment-scoped instance via the filter
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
-### commit (13 tools)
+### commit (16 tools)
 
 #### gitlab_commit_cherry_pick
 
@@ -1098,6 +1134,31 @@ Get the file diffs of a single commit, optionally in unified-diff format. Return
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
+#### gitlab_commit_discussion_note_get
+
+Get one note of a commit discussion thread. Returns: the note (author, body, timestamps, system flag, resolvable and resolved state, diff position). See also: gitlab_commit_discussion_note_list, gitlab_update_commit_discussion_note, gitlab_delete_commit_discussion_note.
+
+**Parameters:**
+
+- `commit_sha` (string) (required): SHA of the commit the discussion is on (a branch or tag name naming it is also accepted)
+- `discussion_id` (string) (required): Discussion ID
+- `note_id` (integer) (required): Note ID to read
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_commit_discussion_note_list
+
+List the notes of a commit discussion thread. Returns: every note of the thread (author, body, system flag, resolvable and resolved state, diff position). See also: gitlab_commit_discussion_note_get, gitlab_get_commit_discussion, gitlab_add_commit_discussion_note.
+
+**Parameters:**
+
+- `commit_sha` (string) (required): SHA of the commit the discussion is on (a branch or tag name naming it is also accepted)
+- `discussion_id` (string) (required): Discussion ID
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
 #### gitlab_commit_get
 
 Get a single commit from a project by SHA (full, short, branch, or tag). Returns: full commit metadata, message, parent IDs, author/committer, dates, stats, trailers, project ID, and last pipeline. See also: gitlab_commit_list, gitlab_commit_diff, gitlab_commit_refs, gitlab_commit_statuses.
@@ -1175,6 +1236,18 @@ Revert a commit on a target branch, creating a new commit that undoes it. Return
 - `sha` (string) (required): Commit SHA to revert
 
 Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
+
+#### gitlab_commit_sequence
+
+Get the sequence number of a commit, the count of the commits in its history. Returns: the project, the commit and the count, with whether only first parents were followed. See also: gitlab_commit_get, gitlab_commit_list.
+
+**Parameters:**
+
+- `first_parent` (boolean): Count along the first parent of each merge commit only (default false: every parent)
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+- `sha` (string) (required): Commit SHA, or a branch or tag name naming the commit
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_commit_signature
 
@@ -3490,7 +3563,7 @@ Update a feature flag user list's name or user_xids by its user_list_iid. Return
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
-### file (8 tools)
+### file (9 tools)
 
 #### gitlab_file_blame
 
@@ -3503,6 +3576,18 @@ Get blame information for a file, optionally for a line range. Returns: file_pat
 - `range_end` (integer): End line number for blame range
 - `range_start` (integer): Start line number for blame range
 - `ref` (string) (required): Branch, tag, or commit SHA
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_file_blame_metadata
+
+Get a file's blame metadata without the blame (HEAD request to the blame endpoint). Returns: file_name, file_path, size, encoding, ref, blob_id, commit_id, last_commit_id, execute_filemode, and content_sha256. See also: gitlab_file_blame, gitlab_file_metadata.
+
+**Parameters:**
+
+- `file_path` (string) (required): Full path of the file in the repository, as written (e.g. src/main.go)
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+- `ref` (string) (required): Branch, tag, or commit SHA to read the file at
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -4616,7 +4701,7 @@ Get a single work item by namespace path and IID. Returns: id, iid, type, state,
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
-### group (120 tools)
+### group (122 tools)
 
 #### gitlab_group_access_token_create
 
@@ -5235,6 +5320,18 @@ Invite a user to a group by email or user ID with an access level. Returns: an i
 
 Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
 
+#### gitlab_group_invite_delete
+
+Delete a pending invitation to a group by the email it was sent to. Requires confirmation. Returns: a success confirmation. See also: gitlab_group_invite_list_pending, gitlab_group_invite_update.
+
+**Parameters:**
+
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `email` (string) (required): Email address the pending invitation was sent to
+- `group_id` (string or integer) (required): Group ID or URL-encoded path
+
+Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
 #### gitlab_group_invite_list_pending
 
 List a group's pending invitations. Returns: pending invitations with invite email, access level, creator, creation and expiry dates, plus pagination metadata. See also: gitlab_group_invite, gitlab_group_members_list.
@@ -5249,6 +5346,20 @@ List a group's pending invitations. Returns: pending invitations with invite ema
 - `sort` (string): Sort order: 'asc' or 'desc'
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_group_invite_update
+
+Update a pending invitation to a group: its access level, expiry date or custom role. Returns: the invitation with invite email, access level, creator, creation and expiry dates. See also: gitlab_group_invite_list_pending, gitlab_group_invite_delete, gitlab_group_invite.
+
+**Parameters:**
+
+- `access_level` (integer): Access level to grant once the invitation is accepted (5=Minimal access (only on a top-level group with a Premium or Ultimate license), 10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner). Left out, the invitation keeps its current level
+- `email` (string) (required): Email address the pending invitation was sent to
+- `expires_at` (string): Date the membership the invitation grants expires (YYYY-MM-DD). An empty string removes the expiry
+- `group_id` (string or integer) (required): Group ID or URL-encoded path
+- `member_role_id` (integer): Custom role to assign the invited user (Ultimate only)
+
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_group_invited_list
 
@@ -7396,7 +7507,7 @@ List weight events for an issue (Premium/Ultimate). Returns: weight events with 
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
-### job (17 tools)
+### job (18 tools)
 
 #### gitlab_job_artifacts
 
@@ -7407,6 +7518,21 @@ Download the full artifact archive for a CI job, or one report named by file_typ
 - `file_type` (string): Which of the job's artifacts to download: archive (the default, the zip of the job's artifacts:paths) or a report type such as junit, cobertura, sast or dotenv. GitLab reads it from 19.4, and an older instance ignores it and answers with the archive
 - `job_id` (integer) (required): Job ID whose artifacts to download
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_job_artifacts_tree
+
+List the files and directories of a CI job's artifacts archive, at one directory or recursively, with pagination. Returns: entries with name, path, type (file or directory), size and Unix mode. See also: gitlab_job_download_single_artifact, gitlab_job_artifacts, gitlab_job_get.
+
+**Parameters:**
+
+- `job_id` (integer) (required): Job ID whose artifacts archive to list
+- `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
+- `path` (string): Directory of the archive to list, such as coverage/reports. Defaults to the root of the archive
+- `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+- `recursive` (boolean): List every entry under path at any depth, instead of only its direct children
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -11085,7 +11211,7 @@ Update a project's CI/CD job token access settings. Returns: a confirmation that
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
-### personal (6 tools)
+### personal (7 tools)
 
 #### gitlab_personal_access_token_get
 
@@ -11163,6 +11289,18 @@ Rotate the personal access token used for the current request: GitLab revokes it
 - `expires_at` (string): New expiry date in YYYY-MM-DD format
 
 Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
+
+#### gitlab_personal_access_token_self_associations
+
+List the groups and projects the personal access token used for this request reaches. Returns: groups with their access level, visibility and parent, projects with the project and group access levels and their namespace, plus pagination metadata describing the projects. See also: gitlab_personal_access_token_list, gitlab_user_current.
+
+**Parameters:**
+
+- `min_access_level` (integer): Return only the groups and projects where the token's user has at least this access level (10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner)
+- `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
+- `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 ### pipeline (30 tools)
 
@@ -11598,7 +11736,7 @@ Preview how a project badge's link_url and image_url resolve after placeholder i
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
-### project (94 tools)
+### project (96 tools)
 
 #### gitlab_project_access_token_create
 
@@ -12390,6 +12528,18 @@ Invite a user to a project by email or user ID with an access level. Returns: an
 
 Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
 
+#### gitlab_project_invite_delete
+
+Delete a pending invitation to a project by the email it was sent to. Requires confirmation. Returns: a success confirmation. See also: gitlab_project_invite_list_pending, gitlab_project_invite_update.
+
+**Parameters:**
+
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `email` (string) (required): Email address the pending invitation was sent to
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+
+Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
 #### gitlab_project_invite_list_pending
 
 List a project's pending invitations. Returns: pending invitations with invite email, access level, creator, creation and expiry dates, plus pagination metadata. See also: gitlab_project_invite, gitlab_project_members_list.
@@ -12404,6 +12554,20 @@ List a project's pending invitations. Returns: pending invitations with invite e
 - `sort` (string): Sort order: 'asc' or 'desc'
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_project_invite_update
+
+Update a pending invitation to a project: its access level, expiry date or custom role. Returns: the invitation with invite email, access level, creator, creation and expiry dates. See also: gitlab_project_invite_list_pending, gitlab_project_invite_delete, gitlab_project_invite.
+
+**Parameters:**
+
+- `access_level` (integer): Access level to grant once the invitation is accepted (10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner). Left out, the invitation keeps its current level
+- `email` (string) (required): Email address the pending invitation was sent to
+- `expires_at` (string): Date the membership the invitation grants expires (YYYY-MM-DD). An empty string removes the expiry
+- `member_role_id` (integer): Custom role to assign the invited user (Ultimate only)
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_project_languages
 
@@ -13974,7 +14138,7 @@ Repair a Geo site's OAuth application. Returns: the repaired site (or a hint to 
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
-### repository (9 tools)
+### repository (16 tools)
 
 #### gitlab_repository_archive
 
@@ -13989,6 +14153,22 @@ Build the download URL for a repository archive. Returns: the project, ref/SHA, 
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
+#### gitlab_repository_archive_download
+
+Download a repository archive of a ref, optionally of one subdirectory and without some paths. Returns: the archive base64-encoded with its media type, format and size, up to 32 MiB. See also: gitlab_repository_archive, gitlab_repository_tree.
+
+**Parameters:**
+
+- `exclude_paths` (array of strings): Paths to leave out of the archive
+- `format` (string): Archive format: tar.gz, tar.bz2, tbz, tbz2, tb2, bz2, tar, gz, tgz or zip (default: tar.gz)
+- `include_lfs_blobs` (boolean): Include the objects of Git LFS files rather than their pointers (default true)
+- `path` (string): Subdirectory of the repository to archive (default: the whole repository)
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+- `ref_type` (string): Type of the ref in sha when a branch and a tag share its name: heads (the branch) or tags (the tag)
+- `sha` (string): Commit SHA, branch or tag to archive (default: the tip of the default branch)
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
 #### gitlab_repository_blob
 
 Get a git blob by SHA. Returns: blob SHA, byte size, decoded text content (or image data), and a content category (text/image/binary). See also: gitlab_repository_raw_blob, gitlab_repository_tree.
@@ -13997,6 +14177,32 @@ Get a git blob by SHA. Returns: blob SHA, byte size, decoded text content (or im
 
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `sha` (string) (required): Blob SHA (from tree listing or commit diff)
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_repository_blob_batch
+
+Read up to 20 files of a repository in one request. Returns: each found file's path, resolved ref, size, truncation flag, encoding and base64 content, and the paths not found. See also: gitlab_file_get, gitlab_repository_tree.
+
+**Parameters:**
+
+- `files` (array of objects) (required): The files to read, from 1 to 20
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_repository_changed_paths
+
+List the files changed between two refs. Returns: each file's change status, path, old path and old and new modes, with pagination metadata. See also: gitlab_repository_diff_stats, gitlab_repository_compare.
+
+**Parameters:**
+
+- `find_renames` (boolean): Detect renamed files, reported as RENAMED with their old path (default false)
+- `from` (string) (required): Commit SHA, branch or tag to compare from
+- `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
+- `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+- `to` (string) (required): Commit SHA, branch or tag to compare to
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -14064,6 +14270,44 @@ List repository contributors. Returns: each contributor's name, email, commit co
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
+#### gitlab_repository_diff_stats
+
+Get the diff statistics between two refs. Returns: each file's path, old path, added and deleted lines, with pagination metadata. See also: gitlab_repository_changed_paths, gitlab_repository_compare.
+
+**Parameters:**
+
+- `from` (string) (required): Commit SHA, branch or tag to compare from (at most 255 characters)
+- `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
+- `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+- `to` (string) (required): Commit SHA, branch or tag to compare to (at most 255 characters)
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_repository_diverging_commits
+
+Count the commits two refs have diverged by. Returns: the behind and ahead counts. See also: gitlab_repository_merge_base, gitlab_repository_compare.
+
+**Parameters:**
+
+- `from` (string) (required): Commit SHA, branch or tag to compare from
+- `max_count` (integer): Stop counting at this many commits (default 0: count them all)
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+- `to` (string) (required): Commit SHA, branch or tag to compare to
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_repository_health
+
+Get a repository's health statistics, optionally generating a fresh report. Returns: size, references, objects, commit-graph, bitmap, multi-pack-index, alternates, object pool flag, last full repack and update time. See also: gitlab_repository_tree.
+
+**Parameters:**
+
+- `generate` (boolean): Generate a new health report before answering (rate-limited by GitLab to 5 per hour per project). Set it when the read answers 404 because no report exists yet
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
 #### gitlab_repository_merge_base
 
 Find the common ancestor (merge base) of two or more refs. Returns: the merge-base commit with metadata and web URL. See also: gitlab_repository_compare, gitlab_branch_list.
@@ -14083,6 +14327,17 @@ Get the raw content of a git blob by SHA. Returns: blob SHA, byte size, decoded 
 
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `sha` (string) (required): Blob SHA (from tree listing or commit diff)
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_repository_snapshot_download
+
+Download a snapshot of a project's Git repository or wiki repository (administrator). Returns: the uncompressed tar base64-encoded with its media type and size, up to 32 MiB. See also: gitlab_repository_archive_download, gitlab_repository_health.
+
+**Parameters:**
+
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+- `wiki` (boolean): Download the snapshot of the project's wiki repository instead of its code repository
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -14279,7 +14534,7 @@ Revoke an impersonation token for a user by token id. Returns: a confirmation na
 
 Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
 
-### runner (36 tools)
+### runner (37 tools)
 
 #### gitlab_runner_controller_create
 
@@ -14604,6 +14859,18 @@ List runners assigned to a project, with type/status/tag/scope filters and pagin
 - `status` (string): Runner status filter: online, offline, stale, or never_contacted.
 - `tag_list` (array of strings): List of tags to filter by
 - `type` (string): Runner type filter: instance_type (instance-level shared runners), group_type (group runners), or project_type (project-specific runners).
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_runner_projects
+
+List the projects a runner is assigned to by runner_id, limited to those the caller can read, with pagination. Returns: projects with id, name, path, visibility, default branch, web URL and namespace, plus pagination metadata. See also: gitlab_runner_get, gitlab_runner_list_project, gitlab_runner_enable_project.
+
+**Parameters:**
+
+- `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
+- `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
+- `runner_id` (integer) (required): Runner ID
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -15735,6 +16002,20 @@ Mark a single to-do item as done. Returns: a confirmation naming the to-do item 
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
+### token (1 tool)
+
+#### gitlab_token_exchange
+
+Exchange this request's credential for a short-lived JWT of one modular service's audience. Returns: the access token, its type, issued token type and granted lifetime in seconds. See also: gitlab_personal_access_token_self_associations.
+
+**Parameters:**
+
+- `audience` (string) (required): Modular service the token is minted for, such as gitlab-artifact-registry. GitLab refuses an audience it does not know or does not serve the caller
+- `expires_in` (integer): Requested lifetime in seconds, from 1 to 43200 (default 300). GitLab may grant less, depending on the audience and the credential the request carries
+- `organization_id` (integer): ID of the organization to mint the token for. Needed for Artifact Registry when the caller belongs to more than one
+
+Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
+
 ### track (2 tools)
 
 #### gitlab_track_event
@@ -16194,7 +16475,64 @@ Upload the current user's avatar. Returns: the updated user profile including th
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
-### user (2 tools)
+### user (28 tools)
+
+#### gitlab_user_application_create
+
+Create an OAuth application for the current user. Returns: its ID, OAuth client ID, client secret, name, callback URL and scopes. See also: gitlab_user_application_list, gitlab_user_application_update.
+
+**Parameters:**
+
+- `confidential` (boolean): If true (the default), the application can store its client secret securely. Set false for a native mobile app or a single-page app, which cannot keep it
+- `name` (string) (required): Name of the application
+- `redirect_uri` (string) (required): Redirect URI of the application, an absolute URL such as https://example.com/callback. Several are written one per line, separated by a newline
+- `scopes` (string) (required): Scopes available to the application, separated by spaces, such as api read_user
+
+Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
+
+#### gitlab_user_application_delete
+
+Delete one of the current user's OAuth applications. Returns: a confirmation naming the deleted application. See also: gitlab_user_application_list, gitlab_user_application_get.
+
+**Parameters:**
+
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `id` (integer) (required): ID of the application, which differs from its application_id (the OAuth client ID)
+
+Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
+#### gitlab_user_application_get
+
+Read one of the current user's OAuth applications. Returns: its ID, OAuth client ID, name, callback URL, confidentiality and scopes. See also: gitlab_user_application_list, gitlab_user_application_update, gitlab_user_application_delete.
+
+**Parameters:**
+
+- `id` (integer) (required): ID of the application, which differs from its application_id (the OAuth client ID)
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_user_application_list
+
+List the current user's OAuth applications. Returns: each application's ID, OAuth client ID, name, callback URL, confidentiality and scopes, with pagination. See also: gitlab_user_application_get, gitlab_user_application_create.
+
+**Parameters:**
+
+- `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
+- `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_user_application_update
+
+Update one of the current user's OAuth applications. Returns: the application after the update. See also: gitlab_user_application_get, gitlab_user_application_list.
+
+**Parameters:**
+
+- `id` (integer) (required): ID of the application, which differs from its application_id (the OAuth client ID)
+- `name` (string): New name of the application
+- `scopes` (string): New scopes of the application, separated by spaces, replacing the ones it had
+
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_user_contribution_event_list
 
@@ -16214,11 +16552,240 @@ List the current user's contribution events. Returns: each event with action_nam
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
+#### gitlab_user_counts
+
+Read the current user's counts. Returns: assigned merge requests and issues, review requests and pending to-do items. See also: gitlab_user_current.
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
 #### gitlab_user_current
 
 Get the current authenticated user. Returns: account ID, username, name, state, avatar URL, and profile metadata. See also: gitlab_list_users, gitlab_current_user_status, gitlab_list_emails.
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_user_follow
+
+Follow a user. Returns: the user and whether the call changed anything. See also: gitlab_user_unfollow, gitlab_user_following, gitlab_get_user.
+
+**Parameters:**
+
+- `user_id` (integer) (required): ID of the user to follow or unfollow
+
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_user_followers
+
+List a user's followers. Returns: each follower's ID, username, name and state, with pagination. See also: gitlab_user_following, gitlab_user_follow, gitlab_get_user.
+
+**Parameters:**
+
+- `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
+- `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
+- `user_id` (integer) (required): ID of the user
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_user_following
+
+List the accounts a user follows. Returns: each account's ID, username, name and state, with pagination. See also: gitlab_user_followers, gitlab_user_unfollow, gitlab_get_user.
+
+**Parameters:**
+
+- `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
+- `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
+- `user_id` (integer) (required): ID of the user
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_user_preferences_get
+
+Read the current user's preferences. Returns: each preference with the mobile push working hours. See also: gitlab_user_preferences_update, gitlab_user_current.
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_user_preferences_update
+
+Update the current user's preferences. Returns: every preference after the update. See also: gitlab_user_preferences_get, gitlab_user_push_subscription_register.
+
+**Parameters:**
+
+- `emoji_skin_tone` (string): Default skin tone for emoji that have skin tone variants: default, light, medium_light, medium, medium_dark or dark
+- `mobile_push_working_days` (array of strings): Weekdays with working hours, such as monday and tuesday. The list sent replaces the whole set
+- `mobile_push_working_hours_enabled` (boolean): If true, mobile push notifications are sent only during the working hours. Requires a start, an end that differs from it, a time zone and at least one working day, in the same request or set before
+- `mobile_push_working_hours_end` (integer): End of the working hours as minutes after midnight, 0 to 1439. A value before the start means the window crosses midnight
+- `mobile_push_working_hours_start` (integer): Start of the working hours as minutes after midnight, 0 to 1439 (540 is 09:00)
+- `mobile_push_working_hours_time_zone` (string): IANA time zone the working hours are defined in, such as Europe/Berlin
+- `pass_user_identities_to_ci_jwt` (boolean): If true, passes the user's external identities to CI jobs as part of a JSON web token
+- `policy_advanced_editor` (boolean): If true, enables the advanced editor of security policies
+- `show_whitespace_in_diffs` (boolean): If true, the user sees whitespace changes in diffs
+- `view_diffs_file_by_file` (boolean): If true, the user sees only one file diff per page
+
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_user_push_subscription_register
+
+Register a mobile device for push notifications. Returns: the subscription's ID and creation time. See also: gitlab_user_push_subscription_unregister, gitlab_user_preferences_update.
+
+**Parameters:**
+
+- `apns_environment` (string): The APNs environment the token was issued for: production (the default) or sandbox
+- `app_version` (string): The installed application version
+- `bundle_id` (string): The application bundle identifier
+- `device_name` (string): A human-readable device name
+- `device_token` (string) (required): The hexadecimal APNs device token
+- `locale` (string): The device locale, such as en-US
+- `payload_mode` (string): full sends the notification content in the push payload, id_only sends only record identifiers. A new registration defaults to full
+- `platform` (string): The device platform: ios or macos. A new registration defaults to ios
+
+Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
+
+#### gitlab_user_push_subscription_unregister
+
+Unregister a mobile device from push notifications. Returns: a confirmation. See also: gitlab_user_push_subscription_register.
+
+**Parameters:**
+
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `device_token` (string) (required): The hexadecimal APNs device token to unregister
+
+Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
+#### gitlab_user_revoke_gpg_key
+
+Revoke a GPG key of the authenticated user, unverifying the commits it signed. Returns: a confirmation naming the revoked key ID. See also: gitlab_list_gpg_keys, gitlab_delete_gpg_key, gitlab_user_revoke_gpg_key_for_user.
+
+**Parameters:**
+
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `key_id` (integer) (required): The ID of the GPG key to revoke
+
+Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
+#### gitlab_user_revoke_gpg_key_for_user
+
+Revoke a specific user's GPG key (admin only), unverifying the commits it signed. Returns: a confirmation naming the revoked key and its owner. See also: gitlab_list_gpg_keys_for_user, gitlab_delete_gpg_key_for_user, gitlab_user_revoke_gpg_key.
+
+**Parameters:**
+
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `key_id` (integer) (required): The ID of the GPG key to revoke
+- `user_id` (integer) (required): The ID of the user who owns the key
+
+Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
+#### gitlab_user_support_pin_create
+
+Create a Support PIN for the current user. Returns: the PIN and when it expires. See also: gitlab_user_support_pin_get.
+
+Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
+
+#### gitlab_user_support_pin_get
+
+Read the current user's Support PIN. Returns: the PIN and when it expires. See also: gitlab_user_support_pin_create.
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_user_support_pin_get_for_user
+
+Read a user's Support PIN (admin only). Returns: the PIN and when it expires. See also: gitlab_user_support_pin_revoke_for_user, gitlab_get_user.
+
+**Parameters:**
+
+- `user_id` (integer) (required): ID of the user
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_user_support_pin_revoke_for_user
+
+Revoke a user's Support PIN (admin only). Returns: a confirmation naming the user. See also: gitlab_user_support_pin_get_for_user, gitlab_get_user.
+
+**Parameters:**
+
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `user_id` (integer) (required): ID of the user
+
+Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
+#### gitlab_user_unfollow
+
+Unfollow a user. Returns: the user and whether the call changed anything. See also: gitlab_user_follow, gitlab_user_following.
+
+**Parameters:**
+
+- `user_id` (integer) (required): ID of the user to follow or unfollow
+
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_user_update_status
+
+Update part of the current user's status. Returns: the emoji, message, availability and clear-status time after the update. See also: gitlab_set_user_status, gitlab_current_user_status, gitlab_get_user_status.
+
+**Parameters:**
+
+- `availability` (string): Availability: busy or not_set
+- `clear_status_after` (string): Time after which the status clears itself: 30_minutes, 3_hours, 8_hours, 1_day, 3_days, 7_days or 30_days
+- `emoji` (string): Name of the emoji to use as the status, such as coffee. Left out, the emoji stays as it is
+- `message` (string): Status message of at most 100 characters, which may contain emoji codes. Left out, the message stays as it is, and an empty string removes it
+
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_user_vscode_settings_delete_all
+
+Delete every synced VS Code setting of the current user. Returns: a confirmation. See also: gitlab_user_vscode_settings_manifest, gitlab_user_vscode_settings_update.
+
+**Parameters:**
+
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `settings_context_hash` (string): Settings context hash, which scopes the extensions resource to one Web IDE context. Left out, the routes without a context are used
+
+Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
+#### gitlab_user_vscode_settings_get
+
+Read a synced VS Code resource. Returns: its content, format version and machine ID, or the machines for the machines resource. See also: gitlab_user_vscode_settings_list, gitlab_user_vscode_settings_update.
+
+**Parameters:**
+
+- `id` (string) (required): ID of the stored version, the last segment of a reference url user.vscode_settings_list answers or the value the manifest maps the resource to. GitLab keeps one version of each resource and answers it whatever the ID
+- `resource_name` (string) (required): Name of the resource: settings, extensions, globalState, machines, keybindings, snippets, tasks or profiles
+- `settings_context_hash` (string): Settings context hash, which the extensions resource requires and the others ignore
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_user_vscode_settings_list
+
+List the stored versions of a VS Code resource. Returns: each version's URL and when it was stored. See also: gitlab_user_vscode_settings_get, gitlab_user_vscode_settings_manifest.
+
+**Parameters:**
+
+- `resource_name` (string) (required): Name of the resource: settings, extensions, globalState, machines, keybindings, snippets, tasks or profiles
+- `settings_context_hash` (string): Settings context hash, which the extensions resource requires and the others ignore
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_user_vscode_settings_manifest
+
+Read the VS Code Settings Sync manifest. Returns: the session and the latest version ID of each stored resource. See also: gitlab_user_vscode_settings_list, gitlab_user_vscode_settings_get.
+
+**Parameters:**
+
+- `settings_context_hash` (string): Settings context hash, which scopes the extensions resource to one Web IDE context. Left out, the routes without a context are used
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_user_vscode_settings_update
+
+Store a synced VS Code resource. Returns: a confirmation and the stored version's ID. See also: gitlab_user_vscode_settings_get, gitlab_user_vscode_settings_manifest.
+
+**Parameters:**
+
+- `content` (string) (required): The resource's content as VS Code syncs it, usually a JSON document serialized as a string
+- `resource_name` (string) (required): Name of the resource: settings, extensions, globalState, keybindings, snippets, tasks or profiles. GitLab stores nothing for machines
+- `settings_context_hash` (string): Settings context hash, which the extensions resource requires and the others ignore
+- `version` (integer) (required): Version of the resource's format as VS Code numbers it, such as 2 for settings
+
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
 ### vulnerability (1 tool)
 
@@ -16229,6 +16796,14 @@ Count a project's vulnerabilities grouped by severity. Returns: critical, high, 
 **Parameters:**
 
 - `project_path` (string) (required): Full path of the project (e.g. my-group/my-project)
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+### web (1 tool)
+
+#### gitlab_web_commit_public_key
+
+Get the public key GitLab signs web interface commits with. Returns: the public key. See also: gitlab_commit_signature, gitlab_commit_get.
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 

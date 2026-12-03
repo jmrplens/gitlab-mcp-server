@@ -77,6 +77,23 @@ func FormatInviteResultMarkdownString(out InviteResultOutput) string {
 	return b.String()
 }
 
+// FormatInvitationMarkdownString renders one updated invitation as a card.
+// The invitation token is left out for the reason
+// [FormatListPendingMarkdownString] gives: it is in the JSON, and a rendered
+// card would paste a live credential into the conversation.
+func FormatInvitationMarkdownString(out InvitationOutput) string {
+	var b strings.Builder
+	c := toolutil.NewCard(&b, "Invitation")
+	c.Field("Email", out.InviteEmail)
+	c.Field("Access Level", accessLevel(out.AccessLevel))
+	c.Field("User", out.UserName)
+	c.Field("Invited By", out.CreatedByName)
+	c.Time("Created", out.CreatedAt)
+	c.Time("Expires", out.ExpiresAt)
+	c.End("Use `access.invite_list_project` or `access.invite_list_group` to read the scope's pending invitations again")
+	return b.String()
+}
+
 // writeKeyedTable writes one of GitLab's keyed message maps as a nested
 // collection of the card, rows in key order.
 //
@@ -96,4 +113,5 @@ func writeKeyedTable(c *toolutil.Card, title, keyColumn string, entries map[stri
 func init() {
 	toolutil.RegisterMarkdown(FormatListPendingMarkdownString)
 	toolutil.RegisterMarkdown(FormatInviteResultMarkdownString)
+	toolutil.RegisterMarkdown(FormatInvitationMarkdownString)
 }

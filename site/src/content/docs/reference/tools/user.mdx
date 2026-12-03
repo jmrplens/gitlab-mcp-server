@@ -30,90 +30,116 @@ Project and group access tokens, deploy tokens and deploy keys are on [Access to
 
 Every tier serves the whole group, on self-managed instances and on GitLab.com alike.
 
-Read-only actions: 37 of 76, the ones a deployment in read-only mode keeps. A token with `read_api` and not `api` is served 37 of the 76.
+Read-only actions: 48 of 102, the ones a deployment in read-only mode keeps. A token with `read_api` and not `api` is served 48 of the 102.
 
 ## Actions
 
 The description of each action, and of each of its parameters, is the text the server serves for it on the default surface, quoted as served. The token lines say what GitLab 19.6.1 requires of a token for the requests each action sends; on an instance with Admin Mode turned on, an action only an administrator may run also needs `admin_mode`. A destructive action runs only once confirmed, unless `GITLAB_MCP_YOLO_MODE` (or `AUTOPILOT`) skips that step: the dynamic surface needs `confirm: true` on `gitlab_execute_action`, and the other two take a `confirm` parameter or the client's prompt ([Destructive actions](/gitlab-mcp-server/operations/security/#destructive-actions)). A parameter followed by a tier in parentheses is served only from that tier on.
 
-| Action                                                                   | Individual                               |
-| ------------------------------------------------------------------------ | ---------------------------------------- |
-| [`user.activate`](#useractivate)                                         | `gitlab_activate_user`                   |
-| [`user.activities`](#useractivities)                                     | `gitlab_get_user_activities`             |
-| [`user.add_email`](#useradd_email)                                       | `gitlab_add_email`                       |
-| [`user.add_email_for_user`](#useradd_email_for_user)                     | `gitlab_add_email_for_user`              |
-| [`user.add_gpg_key`](#useradd_gpg_key)                                   | `gitlab_add_gpg_key`                     |
-| [`user.add_gpg_key_for_user`](#useradd_gpg_key_for_user)                 | `gitlab_add_gpg_key_for_user`            |
-| [`user.add_ssh_key`](#useradd_ssh_key)                                   | `gitlab_add_ssh_key`                     |
-| [`user.add_ssh_key_for_user`](#useradd_ssh_key_for_user)                 | `gitlab_add_ssh_key_for_user`            |
-| [`user.approve`](#userapprove)                                           | `gitlab_approve_user`                    |
-| [`user.associations_count`](#userassociations_count)                     | `gitlab_get_user_associations_count`     |
-| [`user.avatar_get`](#useravatar_get)                                     | `gitlab_get_avatar`                      |
-| [`user.ban`](#userban)                                                   | `gitlab_ban_user`                        |
-| [`user.block`](#userblock)                                               | `gitlab_block_user`                      |
-| [`user.contribution_events`](#usercontribution_events)                   | `gitlab_list_user_contribution_events`   |
-| [`user.create`](#usercreate)                                             | `gitlab_create_user`                     |
-| [`user.create_current_user_pat`](#usercreate_current_user_pat)           | `gitlab_create_current_user_pat`         |
-| [`user.create_impersonation_token`](#usercreate_impersonation_token)     | `gitlab_create_impersonation_token`      |
-| [`user.create_personal_access_token`](#usercreate_personal_access_token) | `gitlab_create_personal_access_token`    |
-| [`user.create_runner`](#usercreate_runner)                               | `gitlab_create_user_runner`              |
-| [`user.create_service_account`](#usercreate_service_account)             | `gitlab_create_service_account`          |
-| [`user.current`](#usercurrent)                                           | `gitlab_user_current`                    |
-| [`user.current_user_status`](#usercurrent_user_status)                   | `gitlab_current_user_status`             |
-| [`user.deactivate`](#userdeactivate)                                     | `gitlab_deactivate_user`                 |
-| [`user.delete`](#userdelete)                                             | `gitlab_delete_user`                     |
-| [`user.delete_email`](#userdelete_email)                                 | `gitlab_delete_email`                    |
-| [`user.delete_email_for_user`](#userdelete_email_for_user)               | `gitlab_delete_email_for_user`           |
-| [`user.delete_gpg_key`](#userdelete_gpg_key)                             | `gitlab_delete_gpg_key`                  |
-| [`user.delete_gpg_key_for_user`](#userdelete_gpg_key_for_user)           | `gitlab_delete_gpg_key_for_user`         |
-| [`user.delete_identity`](#userdelete_identity)                           | `gitlab_delete_user_identity`            |
-| [`user.delete_ssh_key`](#userdelete_ssh_key)                             | `gitlab_delete_ssh_key`                  |
-| [`user.delete_ssh_key_for_user`](#userdelete_ssh_key_for_user)           | `gitlab_delete_ssh_key_for_user`         |
-| [`user.disable_two_factor`](#userdisable_two_factor)                     | `gitlab_disable_two_factor`              |
-| [`user.emails`](#useremails)                                             | `gitlab_list_emails`                     |
-| [`user.emails_for_user`](#useremails_for_user)                           | `gitlab_list_emails_for_user`            |
-| [`user.event_list_contributions`](#userevent_list_contributions)         | `gitlab_user_contribution_event_list`    |
-| [`user.event_list_project`](#userevent_list_project)                     | `gitlab_project_event_list`              |
-| [`user.get`](#userget)                                                   | `gitlab_get_user`                        |
-| [`user.get_email`](#userget_email)                                       | `gitlab_get_email`                       |
-| [`user.get_gpg_key`](#userget_gpg_key)                                   | `gitlab_get_gpg_key`                     |
-| [`user.get_gpg_key_for_user`](#userget_gpg_key_for_user)                 | `gitlab_get_gpg_key_for_user`            |
-| [`user.get_impersonation_token`](#userget_impersonation_token)           | `gitlab_get_impersonation_token`         |
-| [`user.get_ssh_key`](#userget_ssh_key)                                   | `gitlab_get_ssh_key`                     |
-| [`user.get_ssh_key_for_user`](#userget_ssh_key_for_user)                 | `gitlab_get_ssh_key_for_user`            |
-| [`user.get_status`](#userget_status)                                     | `gitlab_get_user_status`                 |
-| [`user.gpg_keys`](#usergpg_keys)                                         | `gitlab_list_gpg_keys`                   |
-| [`user.gpg_keys_for_user`](#usergpg_keys_for_user)                       | `gitlab_list_gpg_keys_for_user`          |
-| [`user.key_get_by_fingerprint`](#userkey_get_by_fingerprint)             | `gitlab_get_key_by_fingerprint`          |
-| [`user.key_get_with_user`](#userkey_get_with_user)                       | `gitlab_get_key_with_user`               |
-| [`user.list`](#userlist)                                                 | `gitlab_list_users`                      |
-| [`user.list_impersonation_tokens`](#userlist_impersonation_tokens)       | `gitlab_list_impersonation_tokens`       |
-| [`user.list_service_accounts`](#userlist_service_accounts)               | `gitlab_list_service_accounts`           |
-| [`user.me`](#userme)                                                     | `gitlab_user_current`                    |
-| [`user.memberships`](#usermemberships)                                   | `gitlab_get_user_memberships`            |
-| [`user.modify`](#usermodify)                                             | `gitlab_modify_user`                     |
-| [`user.namespace_exists`](#usernamespace_exists)                         | `gitlab_namespace_exists`                |
-| [`user.namespace_get`](#usernamespace_get)                               | `gitlab_namespace_get`                   |
-| [`user.namespace_list`](#usernamespace_list)                             | `gitlab_namespace_list`                  |
-| [`user.namespace_search`](#usernamespace_search)                         | `gitlab_namespace_search`                |
-| [`user.notification_global_get`](#usernotification_global_get)           | `gitlab_notification_global_get`         |
-| [`user.notification_global_update`](#usernotification_global_update)     | `gitlab_notification_global_update`      |
-| [`user.notification_group_get`](#usernotification_group_get)             | `gitlab_notification_group_get`          |
-| [`user.notification_group_update`](#usernotification_group_update)       | `gitlab_notification_group_update`       |
-| [`user.notification_project_get`](#usernotification_project_get)         | `gitlab_notification_project_get`        |
-| [`user.notification_project_update`](#usernotification_project_update)   | `gitlab_notification_project_update`     |
-| [`user.reject`](#userreject)                                             | `gitlab_reject_user`                     |
-| [`user.revoke_impersonation_token`](#userrevoke_impersonation_token)     | `gitlab_revoke_impersonation_token`      |
-| [`user.set_status`](#userset_status)                                     | `gitlab_set_user_status`                 |
-| [`user.ssh_keys`](#userssh_keys)                                         | `gitlab_list_ssh_keys`                   |
-| [`user.ssh_keys_for_user`](#userssh_keys_for_user)                       | `gitlab_list_ssh_keys_for_user`          |
-| [`user.todo_list`](#usertodo_list)                                       | `gitlab_todo_list`                       |
-| [`user.todo_mark_all_done`](#usertodo_mark_all_done)                     | `gitlab_todo_mark_all_done`              |
-| [`user.todo_mark_done`](#usertodo_mark_done)                             | `gitlab_todo_mark_done`                  |
-| [`user.unban`](#userunban)                                               | `gitlab_unban_user`                      |
-| [`user.unblock`](#userunblock)                                           | `gitlab_unblock_user`                    |
-| [`user.update_service_account`](#userupdate_service_account)             | `gitlab_update_instance_service_account` |
-| [`user.upload_avatar`](#userupload_avatar)                               | `gitlab_upload_user_avatar`              |
+| Action                                                                   | Individual                                 |
+| ------------------------------------------------------------------------ | ------------------------------------------ |
+| [`user.activate`](#useractivate)                                         | `gitlab_activate_user`                     |
+| [`user.activities`](#useractivities)                                     | `gitlab_get_user_activities`               |
+| [`user.add_email`](#useradd_email)                                       | `gitlab_add_email`                         |
+| [`user.add_email_for_user`](#useradd_email_for_user)                     | `gitlab_add_email_for_user`                |
+| [`user.add_gpg_key`](#useradd_gpg_key)                                   | `gitlab_add_gpg_key`                       |
+| [`user.add_gpg_key_for_user`](#useradd_gpg_key_for_user)                 | `gitlab_add_gpg_key_for_user`              |
+| [`user.add_ssh_key`](#useradd_ssh_key)                                   | `gitlab_add_ssh_key`                       |
+| [`user.add_ssh_key_for_user`](#useradd_ssh_key_for_user)                 | `gitlab_add_ssh_key_for_user`              |
+| [`user.application_create`](#userapplication_create)                     | `gitlab_user_application_create`           |
+| [`user.application_delete`](#userapplication_delete)                     | `gitlab_user_application_delete`           |
+| [`user.application_get`](#userapplication_get)                           | `gitlab_user_application_get`              |
+| [`user.application_list`](#userapplication_list)                         | `gitlab_user_application_list`             |
+| [`user.application_update`](#userapplication_update)                     | `gitlab_user_application_update`           |
+| [`user.approve`](#userapprove)                                           | `gitlab_approve_user`                      |
+| [`user.associations_count`](#userassociations_count)                     | `gitlab_get_user_associations_count`       |
+| [`user.avatar_get`](#useravatar_get)                                     | `gitlab_get_avatar`                        |
+| [`user.ban`](#userban)                                                   | `gitlab_ban_user`                          |
+| [`user.block`](#userblock)                                               | `gitlab_block_user`                        |
+| [`user.contribution_events`](#usercontribution_events)                   | `gitlab_list_user_contribution_events`     |
+| [`user.counts`](#usercounts)                                             | `gitlab_user_counts`                       |
+| [`user.create`](#usercreate)                                             | `gitlab_create_user`                       |
+| [`user.create_current_user_pat`](#usercreate_current_user_pat)           | `gitlab_create_current_user_pat`           |
+| [`user.create_impersonation_token`](#usercreate_impersonation_token)     | `gitlab_create_impersonation_token`        |
+| [`user.create_personal_access_token`](#usercreate_personal_access_token) | `gitlab_create_personal_access_token`      |
+| [`user.create_runner`](#usercreate_runner)                               | `gitlab_create_user_runner`                |
+| [`user.create_service_account`](#usercreate_service_account)             | `gitlab_create_service_account`            |
+| [`user.current`](#usercurrent)                                           | `gitlab_user_current`                      |
+| [`user.current_user_status`](#usercurrent_user_status)                   | `gitlab_current_user_status`               |
+| [`user.deactivate`](#userdeactivate)                                     | `gitlab_deactivate_user`                   |
+| [`user.delete`](#userdelete)                                             | `gitlab_delete_user`                       |
+| [`user.delete_email`](#userdelete_email)                                 | `gitlab_delete_email`                      |
+| [`user.delete_email_for_user`](#userdelete_email_for_user)               | `gitlab_delete_email_for_user`             |
+| [`user.delete_gpg_key`](#userdelete_gpg_key)                             | `gitlab_delete_gpg_key`                    |
+| [`user.delete_gpg_key_for_user`](#userdelete_gpg_key_for_user)           | `gitlab_delete_gpg_key_for_user`           |
+| [`user.delete_identity`](#userdelete_identity)                           | `gitlab_delete_user_identity`              |
+| [`user.delete_ssh_key`](#userdelete_ssh_key)                             | `gitlab_delete_ssh_key`                    |
+| [`user.delete_ssh_key_for_user`](#userdelete_ssh_key_for_user)           | `gitlab_delete_ssh_key_for_user`           |
+| [`user.disable_two_factor`](#userdisable_two_factor)                     | `gitlab_disable_two_factor`                |
+| [`user.emails`](#useremails)                                             | `gitlab_list_emails`                       |
+| [`user.emails_for_user`](#useremails_for_user)                           | `gitlab_list_emails_for_user`              |
+| [`user.event_list_contributions`](#userevent_list_contributions)         | `gitlab_user_contribution_event_list`      |
+| [`user.event_list_project`](#userevent_list_project)                     | `gitlab_project_event_list`                |
+| [`user.follow`](#userfollow)                                             | `gitlab_user_follow`                       |
+| [`user.followers`](#userfollowers)                                       | `gitlab_user_followers`                    |
+| [`user.following`](#userfollowing)                                       | `gitlab_user_following`                    |
+| [`user.get`](#userget)                                                   | `gitlab_get_user`                          |
+| [`user.get_email`](#userget_email)                                       | `gitlab_get_email`                         |
+| [`user.get_gpg_key`](#userget_gpg_key)                                   | `gitlab_get_gpg_key`                       |
+| [`user.get_gpg_key_for_user`](#userget_gpg_key_for_user)                 | `gitlab_get_gpg_key_for_user`              |
+| [`user.get_impersonation_token`](#userget_impersonation_token)           | `gitlab_get_impersonation_token`           |
+| [`user.get_ssh_key`](#userget_ssh_key)                                   | `gitlab_get_ssh_key`                       |
+| [`user.get_ssh_key_for_user`](#userget_ssh_key_for_user)                 | `gitlab_get_ssh_key_for_user`              |
+| [`user.get_status`](#userget_status)                                     | `gitlab_get_user_status`                   |
+| [`user.gpg_keys`](#usergpg_keys)                                         | `gitlab_list_gpg_keys`                     |
+| [`user.gpg_keys_for_user`](#usergpg_keys_for_user)                       | `gitlab_list_gpg_keys_for_user`            |
+| [`user.key_get_by_fingerprint`](#userkey_get_by_fingerprint)             | `gitlab_get_key_by_fingerprint`            |
+| [`user.key_get_with_user`](#userkey_get_with_user)                       | `gitlab_get_key_with_user`                 |
+| [`user.list`](#userlist)                                                 | `gitlab_list_users`                        |
+| [`user.list_impersonation_tokens`](#userlist_impersonation_tokens)       | `gitlab_list_impersonation_tokens`         |
+| [`user.list_service_accounts`](#userlist_service_accounts)               | `gitlab_list_service_accounts`             |
+| [`user.me`](#userme)                                                     | `gitlab_user_current`                      |
+| [`user.memberships`](#usermemberships)                                   | `gitlab_get_user_memberships`              |
+| [`user.modify`](#usermodify)                                             | `gitlab_modify_user`                       |
+| [`user.namespace_exists`](#usernamespace_exists)                         | `gitlab_namespace_exists`                  |
+| [`user.namespace_get`](#usernamespace_get)                               | `gitlab_namespace_get`                     |
+| [`user.namespace_list`](#usernamespace_list)                             | `gitlab_namespace_list`                    |
+| [`user.namespace_search`](#usernamespace_search)                         | `gitlab_namespace_search`                  |
+| [`user.notification_global_get`](#usernotification_global_get)           | `gitlab_notification_global_get`           |
+| [`user.notification_global_update`](#usernotification_global_update)     | `gitlab_notification_global_update`        |
+| [`user.notification_group_get`](#usernotification_group_get)             | `gitlab_notification_group_get`            |
+| [`user.notification_group_update`](#usernotification_group_update)       | `gitlab_notification_group_update`         |
+| [`user.notification_project_get`](#usernotification_project_get)         | `gitlab_notification_project_get`          |
+| [`user.notification_project_update`](#usernotification_project_update)   | `gitlab_notification_project_update`       |
+| [`user.preferences_get`](#userpreferences_get)                           | `gitlab_user_preferences_get`              |
+| [`user.preferences_update`](#userpreferences_update)                     | `gitlab_user_preferences_update`           |
+| [`user.push_subscription_register`](#userpush_subscription_register)     | `gitlab_user_push_subscription_register`   |
+| [`user.push_subscription_unregister`](#userpush_subscription_unregister) | `gitlab_user_push_subscription_unregister` |
+| [`user.reject`](#userreject)                                             | `gitlab_reject_user`                       |
+| [`user.revoke_gpg_key`](#userrevoke_gpg_key)                             | `gitlab_user_revoke_gpg_key`               |
+| [`user.revoke_gpg_key_for_user`](#userrevoke_gpg_key_for_user)           | `gitlab_user_revoke_gpg_key_for_user`      |
+| [`user.revoke_impersonation_token`](#userrevoke_impersonation_token)     | `gitlab_revoke_impersonation_token`        |
+| [`user.set_status`](#userset_status)                                     | `gitlab_set_user_status`                   |
+| [`user.ssh_keys`](#userssh_keys)                                         | `gitlab_list_ssh_keys`                     |
+| [`user.ssh_keys_for_user`](#userssh_keys_for_user)                       | `gitlab_list_ssh_keys_for_user`            |
+| [`user.support_pin_create`](#usersupport_pin_create)                     | `gitlab_user_support_pin_create`           |
+| [`user.support_pin_get`](#usersupport_pin_get)                           | `gitlab_user_support_pin_get`              |
+| [`user.support_pin_get_for_user`](#usersupport_pin_get_for_user)         | `gitlab_user_support_pin_get_for_user`     |
+| [`user.support_pin_revoke_for_user`](#usersupport_pin_revoke_for_user)   | `gitlab_user_support_pin_revoke_for_user`  |
+| [`user.todo_list`](#usertodo_list)                                       | `gitlab_todo_list`                         |
+| [`user.todo_mark_all_done`](#usertodo_mark_all_done)                     | `gitlab_todo_mark_all_done`                |
+| [`user.todo_mark_done`](#usertodo_mark_done)                             | `gitlab_todo_mark_done`                    |
+| [`user.unban`](#userunban)                                               | `gitlab_unban_user`                        |
+| [`user.unblock`](#userunblock)                                           | `gitlab_unblock_user`                      |
+| [`user.unfollow`](#userunfollow)                                         | `gitlab_user_unfollow`                     |
+| [`user.update_service_account`](#userupdate_service_account)             | `gitlab_update_instance_service_account`   |
+| [`user.update_status`](#userupdate_status)                               | `gitlab_user_update_status`                |
+| [`user.upload_avatar`](#userupload_avatar)                               | `gitlab_upload_user_avatar`                |
+| [`user.vscode_settings_delete_all`](#uservscode_settings_delete_all)     | `gitlab_user_vscode_settings_delete_all`   |
+| [`user.vscode_settings_get`](#uservscode_settings_get)                   | `gitlab_user_vscode_settings_get`          |
+| [`user.vscode_settings_list`](#uservscode_settings_list)                 | `gitlab_user_vscode_settings_list`         |
+| [`user.vscode_settings_manifest`](#uservscode_settings_manifest)         | `gitlab_user_vscode_settings_manifest`     |
+| [`user.vscode_settings_update`](#uservscode_settings_update)             | `gitlab_user_vscode_settings_update`       |
 
 ### `user.activate`
 
@@ -250,6 +276,87 @@ The description of each action, and of each of its parameters, is the text the s
 | `expires_at` | `string`                                         | no        | Expiry time, an ISO 8601 timestamp such as 2026-12-31T23:00:00Z. A date such as 2026-12-31 is read as midnight UTC           |
 | `usage_type` | `string` (`auth`, `signing`, `auth_and_signing`) | no        | SSH key usage scope: auth (authentication), signing (commit signing), or auth_and_signing (both). Default: auth_and_signing. |
 
+### `user.application_create`
+
+> Create an OAuth application for the current user. Returns: its ID, OAuth client ID, client secret, name, callback URL and scopes. See also: [`user.application_list`](#userapplication_list), [`user.application_update`](#userapplication_update).
+
+- **Meta-tool**: `gitlab_user`, action `application_create`
+- **Individual tool**: `gitlab_user_application_create`
+- **Tier**: Free
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: OAuth Application: Create at user ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
+- **Behavior**: writes, not idempotent
+
+| Parameter      | Type      | Mandatory | Description                                                                                                                                                                       |
+| -------------- | --------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`         | `string`  | yes       | Name of the application                                                                                                                                                           |
+| `redirect_uri` | `string`  | yes       | Redirect URI of the application, an absolute URL such as [`https://example.com/callback`](https://example.com/callback). Several are written one per line, separated by a newline |
+| `scopes`       | `string`  | yes       | Scopes available to the application, separated by spaces, such as api read_user                                                                                                   |
+| `confidential` | `boolean` | no        | If true (the default), the application can store its client secret securely. Set false for a native mobile app or a single-page app, which cannot keep it                         |
+
+### `user.application_delete`
+
+> Delete one of the current user's OAuth applications. Returns: a confirmation naming the deleted application. See also: [`user.application_list`](#userapplication_list), [`user.application_get`](#userapplication_get).
+
+- **Meta-tool**: `gitlab_user`, action `application_delete`
+- **Individual tool**: `gitlab_user_application_delete`
+- **Tier**: Free
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: OAuth Application: Delete at user ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
+- **Behavior**: writes, destructive (needs confirmation), idempotent
+
+| Parameter | Type      | Mandatory | Description                                                                        |
+| --------- | --------- | --------- | ---------------------------------------------------------------------------------- |
+| `id`      | `integer` | yes       | ID of the application, which differs from its application_id (the OAuth client ID) |
+
+### `user.application_get`
+
+> Read one of the current user's OAuth applications. Returns: its ID, OAuth client ID, name, callback URL, confidentiality and scopes. See also: [`user.application_list`](#userapplication_list), [`user.application_update`](#userapplication_update), [`user.application_delete`](#userapplication_delete).
+
+- **Meta-tool**: `gitlab_user`, action `application_get`
+- **Individual tool**: `gitlab_user_application_get`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: OAuth Application: Read at user ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
+- **Behavior**: read-only, idempotent
+
+| Parameter | Type      | Mandatory | Description                                                                        |
+| --------- | --------- | --------- | ---------------------------------------------------------------------------------- |
+| `id`      | `integer` | yes       | ID of the application, which differs from its application_id (the OAuth client ID) |
+
+### `user.application_list`
+
+> List the current user's OAuth applications. Returns: each application's ID, OAuth client ID, name, callback URL, confidentiality and scopes, with pagination. See also: [`user.application_get`](#userapplication_get), [`user.application_create`](#userapplication_create).
+
+- **Meta-tool**: `gitlab_user`, action `application_list`
+- **Individual tool**: `gitlab_user_application_list`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: OAuth Application: Read at user ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
+- **Behavior**: read-only, idempotent
+
+| Parameter  | Type      | Mandatory | Description                                                                                                           |
+| ---------- | --------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `page`     | `integer` | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page` | `integer` | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
+
+### `user.application_update`
+
+> Update one of the current user's OAuth applications. Returns: the application after the update. See also: [`user.application_get`](#userapplication_get), [`user.application_list`](#userapplication_list).
+
+- **Meta-tool**: `gitlab_user`, action `application_update`
+- **Individual tool**: `gitlab_user_application_update`
+- **Tier**: Free
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: OAuth Application: Update at user ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
+- **Behavior**: writes, idempotent
+
+| Parameter | Type      | Mandatory | Description                                                                        |
+| --------- | --------- | --------- | ---------------------------------------------------------------------------------- |
+| `id`      | `integer` | yes       | ID of the application, which differs from its application_id (the OAuth client ID) |
+| `name`    | `string`  | no        | New name of the application                                                        |
+| `scopes`  | `string`  | no        | New scopes of the application, separated by spaces, replacing the ones it had      |
+
 ### `user.approve`
 
 > Approve a pending user sign-up. Returns: confirmation with the user ID and action. See also: [`user.reject`](#userreject), [`user.get`](#userget), [`user.list`](#userlist).
@@ -349,6 +456,19 @@ The description of each action, and of each of its parameters, is the text the s
 | `scope`       | `string`                                                                                                                                                    | no        | Include all events across a user's projects (e.g. 'all')                                                                                                                                                                                                                                                |
 | `sort`        | `string` (`asc`, `desc`)                                                                                                                                    | no        | Sort order: asc or desc                                                                                                                                                                                                                                                                                 |
 | `target_type` | `string` (`issue`, `milestone`, `merge_request`, `note`, `project`, `snippet`, `user`, `wiki`, `design`)                                                    | no        | Filter by event target type, one of issue, milestone, merge_request, note, project, snippet, user, wiki, design. GitLab refuses any other value, epic included. Responses spell the type in model form (Issue, MergeRequest, WikiPage::Meta, DesignManagement::Design), which a filter does not accept. |
+
+### `user.counts`
+
+> Read the current user's counts. Returns: assigned merge requests and issues, review requests and pending to-do items. See also: [`user.me`](#userme).
+
+- **Meta-tool**: `gitlab_user`, action `counts`
+- **Individual tool**: `gitlab_user_counts`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Counts: Read at user ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
+- **Behavior**: read-only, idempotent
+
+No parameters.
 
 ### `user.create`
 
@@ -766,6 +886,55 @@ No parameters.
 | `per_page`    | `integer`                                                                                                                                                   | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.                                                                                                                                                                                   |
 | `sort`        | `string` (`asc`, `desc`)                                                                                                                                    | no        | Sort order (asc or desc, default desc)                                                                                                                                                                                                                                                                  |
 | `target_type` | `string` (`issue`, `milestone`, `merge_request`, `note`, `project`, `snippet`, `user`, `wiki`, `design`)                                                    | no        | Filter by event target type, one of issue, milestone, merge_request, note, project, snippet, user, wiki, design. GitLab refuses any other value, epic included. Responses spell the type in model form (Issue, MergeRequest, WikiPage::Meta, DesignManagement::Design), which a filter does not accept. |
+
+### `user.follow`
+
+> Follow a user. Returns: the user and whether the call changed anything. See also: [`user.unfollow`](#userunfollow), [`user.following`](#userfollowing), [`user.get`](#userget).
+
+- **Meta-tool**: `gitlab_user`, action `follow`
+- **Individual tool**: `gitlab_user_follow`
+- **Tier**: Free
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: User: Follow at user ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
+- **Behavior**: writes, idempotent
+
+| Parameter | Type      | Mandatory | Description                          |
+| --------- | --------- | --------- | ------------------------------------ |
+| `user_id` | `integer` | yes       | ID of the user to follow or unfollow |
+
+### `user.followers`
+
+> List a user's followers. Returns: each follower's ID, username, name and state, with pagination. See also: [`user.following`](#userfollowing), [`user.follow`](#userfollow), [`user.get`](#userget).
+
+- **Meta-tool**: `gitlab_user`, action `followers`
+- **Individual tool**: `gitlab_user_followers`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Follower: Read at user ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
+- **Behavior**: read-only, idempotent
+
+| Parameter  | Type      | Mandatory | Description                                                                                                           |
+| ---------- | --------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `user_id`  | `integer` | yes       | ID of the user                                                                                                        |
+| `page`     | `integer` | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page` | `integer` | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
+
+### `user.following`
+
+> List the accounts a user follows. Returns: each account's ID, username, name and state, with pagination. See also: [`user.followers`](#userfollowers), [`user.unfollow`](#userunfollow), [`user.get`](#userget).
+
+- **Meta-tool**: `gitlab_user`, action `following`
+- **Individual tool**: `gitlab_user_following`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Following: Read at user ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
+- **Behavior**: read-only, idempotent
+
+| Parameter  | Type      | Mandatory | Description                                                                                                           |
+| ---------- | --------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `user_id`  | `integer` | yes       | ID of the user                                                                                                        |
+| `page`     | `integer` | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page` | `integer` | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
 
 ### `user.get`
 
@@ -1320,6 +1489,80 @@ No parameters.
 | `reopen_merge_request`         | `boolean`                                                                      | no        | Notify on MR reopen                                                         |
 | `success_pipeline`             | `boolean`                                                                      | no        | Notify on pipeline success                                                  |
 
+### `user.preferences_get`
+
+> Read the current user's preferences. Returns: each preference with the mobile push working hours. See also: [`user.preferences_update`](#userpreferences_update), [`user.me`](#userme).
+
+- **Meta-tool**: `gitlab_user`, action `preferences_get`
+- **Individual tool**: `gitlab_user_preferences_get`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Preference: Read at user ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
+- **Behavior**: read-only, idempotent
+
+No parameters.
+
+### `user.preferences_update`
+
+> Update the current user's preferences. Returns: every preference after the update. See also: [`user.preferences_get`](#userpreferences_get), [`user.push_subscription_register`](#userpush_subscription_register).
+
+- **Meta-tool**: `gitlab_user`, action `preferences_update`
+- **Individual tool**: `gitlab_user_preferences_update`
+- **Tier**: Free
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Preference: Update at user ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
+- **Behavior**: writes, idempotent
+
+| Parameter                             | Type                                                                                      | Mandatory | Description                                                                                                                                                                                           |
+| ------------------------------------- | ----------------------------------------------------------------------------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `emoji_skin_tone`                     | `string` (`default`, `light`, `medium_light`, `medium`, `medium_dark`, `dark`)            | no        | Default skin tone for emoji that have skin tone variants: default, light, medium_light, medium, medium_dark or dark                                                                                   |
+| `mobile_push_working_days`            | `string[]` (`monday`, `tuesday`, `wednesday`, `thursday`, `friday`, `saturday`, `sunday`) | no        | Weekdays with working hours, such as monday and tuesday. The list sent replaces the whole set                                                                                                         |
+| `mobile_push_working_hours_enabled`   | `boolean`                                                                                 | no        | If true, mobile push notifications are sent only during the working hours. Requires a start, an end that differs from it, a time zone and at least one working day, in the same request or set before |
+| `mobile_push_working_hours_end`       | `integer`                                                                                 | no        | End of the working hours as minutes after midnight, 0 to 1439. A value before the start means the window crosses midnight                                                                             |
+| `mobile_push_working_hours_start`     | `integer`                                                                                 | no        | Start of the working hours as minutes after midnight, 0 to 1439 (540 is 09:00)                                                                                                                        |
+| `mobile_push_working_hours_time_zone` | `string`                                                                                  | no        | IANA time zone the working hours are defined in, such as Europe/Berlin                                                                                                                                |
+| `pass_user_identities_to_ci_jwt`      | `boolean`                                                                                 | no        | If true, passes the user's external identities to CI jobs as part of a JSON web token                                                                                                                 |
+| `policy_advanced_editor`              | `boolean`                                                                                 | no        | If true, enables the advanced editor of security policies                                                                                                                                             |
+| `show_whitespace_in_diffs`            | `boolean`                                                                                 | no        | If true, the user sees whitespace changes in diffs                                                                                                                                                    |
+| `view_diffs_file_by_file`             | `boolean`                                                                                 | no        | If true, the user sees only one file diff per page                                                                                                                                                    |
+
+### `user.push_subscription_register`
+
+> Register a mobile device for push notifications. Returns: the subscription's ID and creation time. See also: [`user.push_subscription_unregister`](#userpush_subscription_unregister), [`user.preferences_update`](#userpreferences_update).
+
+- **Meta-tool**: `gitlab_user`, action `push_subscription_register`
+- **Individual tool**: `gitlab_user_push_subscription_register`
+- **Tier**: Free
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Mobile Push Subscription: Create at user ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
+- **Behavior**: writes, not idempotent
+
+| Parameter          | Type                               | Mandatory | Description                                                                                                                         |
+| ------------------ | ---------------------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `device_token`     | `string`                           | yes       | The hexadecimal APNs device token                                                                                                   |
+| `apns_environment` | `string` (`production`, `sandbox`) | no        | The APNs environment the token was issued for: production (the default) or sandbox                                                  |
+| `app_version`      | `string`                           | no        | The installed application version                                                                                                   |
+| `bundle_id`        | `string`                           | no        | The application bundle identifier                                                                                                   |
+| `device_name`      | `string`                           | no        | A human-readable device name                                                                                                        |
+| `locale`           | `string`                           | no        | The device locale, such as en-US                                                                                                    |
+| `payload_mode`     | `string` (`full`, `id_only`)       | no        | full sends the notification content in the push payload, id_only sends only record identifiers. A new registration defaults to full |
+| `platform`         | `string` (`ios`, `macos`)          | no        | The device platform: ios or macos. A new registration defaults to ios                                                               |
+
+### `user.push_subscription_unregister`
+
+> Unregister a mobile device from push notifications. Returns: a confirmation. See also: [`user.push_subscription_register`](#userpush_subscription_register).
+
+- **Meta-tool**: `gitlab_user`, action `push_subscription_unregister`
+- **Individual tool**: `gitlab_user_push_subscription_unregister`
+- **Tier**: Free
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Mobile Push Subscription: Delete at user ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
+- **Behavior**: writes, destructive (needs confirmation), idempotent
+
+| Parameter      | Type     | Mandatory | Description                                     |
+| -------------- | -------- | --------- | ----------------------------------------------- |
+| `device_token` | `string` | yes       | The hexadecimal APNs device token to unregister |
+
 ### `user.reject`
 
 > Reject a pending user sign-up. Returns: confirmation with the user ID and action. Permanently deletes the pending user. See also: [`user.approve`](#userapprove), [`user.get`](#userget), [`user.list`](#userlist).
@@ -1334,6 +1577,37 @@ No parameters.
 | Parameter | Type      | Mandatory | Description        |
 | --------- | --------- | --------- | ------------------ |
 | `user_id` | `integer` | yes       | The ID of the user |
+
+### `user.revoke_gpg_key`
+
+> Revoke a GPG key of the authenticated user, unverifying the commits it signed. Returns: a confirmation naming the revoked key ID. See also: [`user.gpg_keys`](#usergpg_keys), [`user.delete_gpg_key`](#userdelete_gpg_key), [`user.revoke_gpg_key_for_user`](#userrevoke_gpg_key_for_user).
+
+- **Meta-tool**: `gitlab_user`, action `revoke_gpg_key`
+- **Individual tool**: `gitlab_user_revoke_gpg_key`
+- **Tier**: Free
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: GPG Key: Revoke at user ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
+- **Behavior**: writes, destructive (needs confirmation), idempotent
+
+| Parameter | Type      | Mandatory | Description                     |
+| --------- | --------- | --------- | ------------------------------- |
+| `key_id`  | `integer` | yes       | The ID of the GPG key to revoke |
+
+### `user.revoke_gpg_key_for_user`
+
+> Revoke a specific user's GPG key (admin only), unverifying the commits it signed. Returns: a confirmation naming the revoked key and its owner. See also: [`user.gpg_keys_for_user`](#usergpg_keys_for_user), [`user.delete_gpg_key_for_user`](#userdelete_gpg_key_for_user), [`user.revoke_gpg_key`](#userrevoke_gpg_key).
+
+- **Meta-tool**: `gitlab_user`, action `revoke_gpg_key_for_user`
+- **Individual tool**: `gitlab_user_revoke_gpg_key_for_user`
+- **Tier**: Free
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: GPG Key: Revoke at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
+- **Behavior**: writes, destructive (needs confirmation), idempotent
+
+| Parameter | Type      | Mandatory | Description                         |
+| --------- | --------- | --------- | ----------------------------------- |
+| `key_id`  | `integer` | yes       | The ID of the GPG key to revoke     |
+| `user_id` | `integer` | yes       | The ID of the user who owns the key |
 
 ### `user.revoke_impersonation_token`
 
@@ -1405,6 +1679,62 @@ No parameters.
 | `page`     | `integer`                | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
 | `per_page` | `integer`                | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
 | `sort`     | `string` (`asc`, `desc`) | no        | Sort order: asc or desc                                                                                               |
+
+### `user.support_pin_create`
+
+> Create a Support PIN for the current user. Returns: the PIN and when it expires. See also: [`user.support_pin_get`](#usersupport_pin_get).
+
+- **Meta-tool**: `gitlab_user`, action `support_pin_create`
+- **Individual tool**: `gitlab_user_support_pin_create`
+- **Tier**: Free
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Support PIN: Create at user ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
+- **Behavior**: writes, not idempotent
+
+No parameters.
+
+### `user.support_pin_get`
+
+> Read the current user's Support PIN. Returns: the PIN and when it expires. See also: [`user.support_pin_create`](#usersupport_pin_create).
+
+- **Meta-tool**: `gitlab_user`, action `support_pin_get`
+- **Individual tool**: `gitlab_user_support_pin_get`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Support PIN: Read at user ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
+- **Behavior**: read-only, idempotent
+
+No parameters.
+
+### `user.support_pin_get_for_user`
+
+> Read a user's Support PIN (admin only). Returns: the PIN and when it expires. See also: [`user.support_pin_revoke_for_user`](#usersupport_pin_revoke_for_user), [`user.get`](#userget).
+
+- **Meta-tool**: `gitlab_user`, action `support_pin_get_for_user`
+- **Individual tool**: `gitlab_user_support_pin_get_for_user`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Support PIN: Read at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
+- **Behavior**: read-only, idempotent
+
+| Parameter | Type      | Mandatory | Description    |
+| --------- | --------- | --------- | -------------- |
+| `user_id` | `integer` | yes       | ID of the user |
+
+### `user.support_pin_revoke_for_user`
+
+> Revoke a user's Support PIN (admin only). Returns: a confirmation naming the user. See also: [`user.support_pin_get_for_user`](#usersupport_pin_get_for_user), [`user.get`](#userget).
+
+- **Meta-tool**: `gitlab_user`, action `support_pin_revoke_for_user`
+- **Individual tool**: `gitlab_user_support_pin_revoke_for_user`
+- **Tier**: Free
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Support PIN: Revoke at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
+- **Behavior**: writes, destructive (needs confirmation), idempotent
+
+| Parameter | Type      | Mandatory | Description    |
+| --------- | --------- | --------- | -------------- |
+| `user_id` | `integer` | yes       | ID of the user |
 
 ### `user.todo_list`
 
@@ -1488,6 +1818,21 @@ No parameters.
 | --------- | --------- | --------- | ------------------ |
 | `user_id` | `integer` | yes       | The ID of the user |
 
+### `user.unfollow`
+
+> Unfollow a user. Returns: the user and whether the call changed anything. See also: [`user.follow`](#userfollow), [`user.following`](#userfollowing).
+
+- **Meta-tool**: `gitlab_user`, action `unfollow`
+- **Individual tool**: `gitlab_user_unfollow`
+- **Tier**: Free
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: User: Unfollow at user ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
+- **Behavior**: writes, idempotent
+
+| Parameter | Type      | Mandatory | Description                          |
+| --------- | --------- | --------- | ------------------------------------ |
+| `user_id` | `integer` | yes       | ID of the user to follow or unfollow |
+
 ### `user.update_service_account`
 
 > Update an instance-level service account. Returns: updated service account object including email and unconfirmed_email. Requires admin token. See also: [`user.create_service_account`](#usercreate_service_account), [`user.list_service_accounts`](#userlist_service_accounts).
@@ -1507,6 +1852,24 @@ No parameters.
 | `name`               | `string`  | no        | New name for the service account                                                                                                                  |
 | `username`           | `string`  | no        | New username for the service account                                                                                                              |
 
+### `user.update_status`
+
+> Update part of the current user's status. Returns: the emoji, message, availability and clear-status time after the update. See also: [`user.set_status`](#userset_status), [`user.current_user_status`](#usercurrent_user_status), [`user.get_status`](#userget_status).
+
+- **Meta-tool**: `gitlab_user`, action `update_status`
+- **Individual tool**: `gitlab_user_update_status`
+- **Tier**: Free
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Status: Update at user ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
+- **Behavior**: writes, idempotent
+
+| Parameter            | Type                                                                                  | Mandatory | Description                                                                                                                                   |
+| -------------------- | ------------------------------------------------------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `availability`       | `string` (`busy`, `not_set`)                                                          | no        | Availability: busy or not_set                                                                                                                 |
+| `clear_status_after` | `string` (`30_minutes`, `3_hours`, `8_hours`, `1_day`, `3_days`, `7_days`, `30_days`) | no        | Time after which the status clears itself: 30_minutes, 3_hours, 8_hours, 1_day, 3_days, 7_days or 30_days                                     |
+| `emoji`              | `string`                                                                              | no        | Name of the emoji to use as the status, such as coffee. Left out, the emoji stays as it is                                                    |
+| `message`            | `string`                                                                              | no        | Status message of at most 100 characters, which may contain emoji codes. Left out, the message stays as it is, and an empty string removes it |
+
 ### `user.upload_avatar`
 
 > Upload the current user's avatar. Returns: the updated user profile including the new avatar URL. GitLab 19 responds with only avatar_url, so other profile fields (including id) may be empty. Use user.current for the full profile. Provide filename and exactly one of file_path or content_base64. See also: [`user.me`](#userme), [`user.modify`](#usermodify).
@@ -1523,3 +1886,84 @@ No parameters.
 | `filename`       | `string` | yes       | Avatar filename (e.g. avatar.png)                                                                                                                                                                 |
 | `content_base64` | `string` | no        | Base64-encoded image content. Only one of file_path or content_base64 should be provided.                                                                                                         |
 | `file_path`      | `string` | no        | Absolute path to a local image file on the MCP server filesystem. Alternative to content_base64 for files too large to base64-encode. Only one of file_path or content_base64 should be provided. |
+
+### `user.vscode_settings_delete_all`
+
+> Delete every synced VS Code setting of the current user. Returns: a confirmation. See also: [`user.vscode_settings_manifest`](#uservscode_settings_manifest), [`user.vscode_settings_update`](#uservscode_settings_update).
+
+- **Meta-tool**: `gitlab_user`, action `vscode_settings_delete_all`
+- **Individual tool**: `gitlab_user_vscode_settings_delete_all`
+- **Tier**: Free
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: VSCode Setting: Delete at user ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
+- **Behavior**: writes, destructive (needs confirmation), idempotent
+
+| Parameter               | Type     | Mandatory | Description                                                                                                                         |
+| ----------------------- | -------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `settings_context_hash` | `string` | no        | Settings context hash, which scopes the extensions resource to one Web IDE context. Left out, the routes without a context are used |
+
+### `user.vscode_settings_get`
+
+> Read a synced VS Code resource. Returns: its content, format version and machine ID, or the machines for the machines resource. See also: [`user.vscode_settings_list`](#uservscode_settings_list), [`user.vscode_settings_update`](#uservscode_settings_update).
+
+- **Meta-tool**: `gitlab_user`, action `vscode_settings_get`
+- **Individual tool**: `gitlab_user_vscode_settings_get`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: VSCode Setting: Read at user ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
+- **Behavior**: read-only, idempotent
+
+| Parameter               | Type                                                                                                           | Mandatory | Description                                                                                                                                                                                                              |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `id`                    | `string`                                                                                                       | yes       | ID of the stored version, the last segment of a reference url user.vscode_settings_list answers or the value the manifest maps the resource to. GitLab keeps one version of each resource and answers it whatever the ID |
+| `resource_name`         | `string` (`settings`, `extensions`, `globalState`, `machines`, `keybindings`, `snippets`, `tasks`, `profiles`) | yes       | Name of the resource: settings, extensions, globalState, machines, keybindings, snippets, tasks or profiles                                                                                                              |
+| `settings_context_hash` | `string`                                                                                                       | no        | Settings context hash, which the extensions resource requires and the others ignore                                                                                                                                      |
+
+### `user.vscode_settings_list`
+
+> List the stored versions of a VS Code resource. Returns: each version's URL and when it was stored. See also: [`user.vscode_settings_get`](#uservscode_settings_get), [`user.vscode_settings_manifest`](#uservscode_settings_manifest).
+
+- **Meta-tool**: `gitlab_user`, action `vscode_settings_list`
+- **Individual tool**: `gitlab_user_vscode_settings_list`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: VSCode Setting: Read at user ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
+- **Behavior**: read-only, idempotent
+
+| Parameter               | Type                                                                                                           | Mandatory | Description                                                                                                 |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------- | --------- | ----------------------------------------------------------------------------------------------------------- |
+| `resource_name`         | `string` (`settings`, `extensions`, `globalState`, `machines`, `keybindings`, `snippets`, `tasks`, `profiles`) | yes       | Name of the resource: settings, extensions, globalState, machines, keybindings, snippets, tasks or profiles |
+| `settings_context_hash` | `string`                                                                                                       | no        | Settings context hash, which the extensions resource requires and the others ignore                         |
+
+### `user.vscode_settings_manifest`
+
+> Read the VS Code Settings Sync manifest. Returns: the session and the latest version ID of each stored resource. See also: [`user.vscode_settings_list`](#uservscode_settings_list), [`user.vscode_settings_get`](#uservscode_settings_get).
+
+- **Meta-tool**: `gitlab_user`, action `vscode_settings_manifest`
+- **Individual tool**: `gitlab_user_vscode_settings_manifest`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: VSCode Setting: Read at user ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
+- **Behavior**: read-only, idempotent
+
+| Parameter               | Type     | Mandatory | Description                                                                                                                         |
+| ----------------------- | -------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `settings_context_hash` | `string` | no        | Settings context hash, which scopes the extensions resource to one Web IDE context. Left out, the routes without a context are used |
+
+### `user.vscode_settings_update`
+
+> Store a synced VS Code resource. Returns: a confirmation and the stored version's ID. See also: [`user.vscode_settings_get`](#uservscode_settings_get), [`user.vscode_settings_manifest`](#uservscode_settings_manifest).
+
+- **Meta-tool**: `gitlab_user`, action `vscode_settings_update`
+- **Individual tool**: `gitlab_user_vscode_settings_update`
+- **Tier**: Free
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: VSCode Setting: Update at user ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
+- **Behavior**: writes, idempotent
+
+| Parameter               | Type                                                                                                           | Mandatory | Description                                                                                                                           |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `content`               | `string`                                                                                                       | yes       | The resource's content as VS Code syncs it, usually a JSON document serialized as a string                                            |
+| `resource_name`         | `string` (`settings`, `extensions`, `globalState`, `machines`, `keybindings`, `snippets`, `tasks`, `profiles`) | yes       | Name of the resource: settings, extensions, globalState, keybindings, snippets, tasks or profiles. GitLab stores nothing for machines |
+| `version`               | `integer`                                                                                                      | yes       | Version of the resource's format as VS Code numbers it, such as 2 for settings                                                        |
+| `settings_context_hash` | `string`                                                                                                       | no        | Settings context hash, which the extensions resource requires and the others ignore                                                   |

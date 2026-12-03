@@ -28,6 +28,8 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		commitCreateSpec("commit_revert", toolutil.RouteAction(client, Revert), "gitlab_commit_revert"),
 		commitReadSpec("commit_signature", toolutil.RouteAction(client, GetGPGSignature), "gitlab_commit_signature"),
 		commitReadSpec("file_history", toolutil.RouteAction(client, List), "gitlab_commit_list"),
+		commitReadSpec("commit_sequence", toolutil.RouteAction(client, GetSequence), "gitlab_commit_sequence"),
+		commitReadSpec("web_commit_public_key", toolutil.RouteAction(client, GetWebCommitPublicKey), "gitlab_web_commit_public_key"),
 	}
 }
 
@@ -191,6 +193,18 @@ func commitOptionsForAction(actionName, individualTool string) toolutil.ActionSp
 			ExampleBinding: `params.branch:"main"`,
 		}
 		options.IndividualTool.Description = "Revert a commit on a target branch, creating a new commit that undoes it. Returns: the newly created revert commit (SHA, title, author, dates, web URL) or a conflict error. See also: gitlab_commit_get, gitlab_branch_list, gitlab_commit_cherry_pick."
+	case "commit_sequence":
+		options.Usage = "Get a commit's sequence number: how many commits its history holds, the commit itself included, counted along its parent links. Set first_parent=true to follow only the first parent of each merge commit. Use it to number builds or to tell how far a commit is from the root."
+		options.Aliases = []string{"commit sequence number", "count commits in history", "commit depth", "git rev-list count"}
+		options.RelatedActions = []string{actionCommitGet, actionCommitList}
+		options.ParameterGuidance["sha"] = shaGuidance()
+		options.IndividualTool.Description = "Get the sequence number of a commit, the count of the commits in its history. Returns: the project, the commit and the count, with whether only first parents were followed. See also: gitlab_commit_get, gitlab_commit_list."
+	case "web_commit_public_key":
+		options.Usage = "Get the public key the GitLab instance signs commits made in its web interface with, for verifying such commits outside GitLab. Takes no parameters. GitLab answers 404 when the instance signs no web commits."
+		options.Aliases = []string{"web commit signing key", "gitlab commit signing public key", "verify web commits", "instance signing key"}
+		options.RelatedActions = []string{actionCommitSignature, actionCommitGet}
+		options.ParameterGuidance = nil
+		options.IndividualTool.Description = "Get the public key GitLab signs web interface commits with. Returns: the public key. See also: gitlab_commit_signature, gitlab_commit_get."
 	case "commit_signature":
 		options.Usage = "Get the GPG, X.509, or SSH signature of a commit. Use this to verify commit authenticity. A 404 is also returned for unsigned commits."
 		options.Aliases = []string{"commit signature", "gpg signature", "verify commit signature", "commit signing key"}

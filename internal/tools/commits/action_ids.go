@@ -27,6 +27,9 @@ const (
 	actionCommitStatusSet     = "repository.commit_status_set"
 	actionCommitCherryPick    = "repository.commit_cherry_pick"
 	actionCommitRevert        = "repository.commit_revert"
+	actionCommitSignature     = "repository.commit_signature"
+	actionCommitSequence      = "repository.commit_sequence"
+	actionWebCommitPublicKey  = "repository.web_commit_public_key"
 
 	actionRepositoryTree = "repository.tree"
 	actionFileGet        = "repository.file_get"
@@ -60,6 +63,9 @@ func publishedActionIDs() []string {
 		actionCommitStatusSet,
 		actionCommitCherryPick,
 		actionCommitRevert,
+		actionCommitSignature,
+		actionCommitSequence,
+		actionWebCommitPublicKey,
 		actionRepositoryTree,
 		actionFileGet,
 		actionBranchGet,

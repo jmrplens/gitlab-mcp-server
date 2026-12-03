@@ -5,7 +5,8 @@
 
 // jobs_test.go covers a pipeline's jobs through the server, beyond the list,
 // get and trace the pipeline lifecycle reads: the bridges a pipeline
-// triggers, the four shapes an artifact is downloaded in, the keep of an
+// triggers, the four shapes an artifact is downloaded in, the listing of an
+// archive's entries, the keep of an
 // archive and the delete of it, the play, cancel and retry of a manual job,
 // the erase of a finished one, the project-wide job listing and artifact
 // delete, and the CI job token scope with its two allowlists.
@@ -175,6 +176,40 @@ func stopRetriedJob(e *harness.Env, s *harness.Session, byJob map[string]any) {
 	e.T.Logf("the retried job %d settled as %q", last.ID, last.Status)
 }
 
+// assertArtifactsTreeHoldsTheFile lists the build job's artifacts archive
+// three ways and holds each to the one file the job wrote: the root holds
+// its directory, the directory named in path holds the file with its size,
+// and a recursive listing of the root holds both. The runner uploads the
+// archive with the metadata GitLab browses, so a 404 here would mean the
+// listing cannot read what every runner sends.
+func assertArtifactsTreeHoldsTheFile(e *harness.Env, s *harness.Session, byBuild map[string]any, jobID int64) {
+	e.T.Helper()
+	dir := strings.SplitN(jobLifecycleArtifactPath, "/", 2)[0] + "/"
+
+	root := harness.Do[jobs.ArtifactsTreeOutput](s, actionJobArtifactsTree, byBuild)
+	if !slices.ContainsFunc(root.Entries, func(entry jobs.ArtifactEntryOutput) bool {
+		return entry.Path == dir && entry.Type == "directory" && entry.Size == nil
+	}) {
+		e.T.Errorf("the root of job %d's artifacts lists %+v, want the directory %s with no size", jobID, root.Entries, dir)
+	}
+
+	inDir := harness.Do[jobs.ArtifactsTreeOutput](s, actionJobArtifactsTree, withParams(byBuild, map[string]any{"path": strings.TrimSuffix(dir, "/")}))
+	if len(inDir.Entries) != 1 || inDir.Entries[0].Path != jobLifecycleArtifactPath || inDir.Entries[0].Type != "file" ||
+		inDir.Entries[0].Size == nil || *inDir.Entries[0].Size != int64(len(jobLifecycleArtifactContent)+1) {
+		e.T.Errorf("the directory %s of job %d's artifacts lists %+v, want the one file %s of %d bytes (its content and a newline)",
+			dir, jobID, inDir.Entries, jobLifecycleArtifactPath, len(jobLifecycleArtifactContent)+1)
+	}
+
+	recursive := harness.Do[jobs.ArtifactsTreeOutput](s, actionJobArtifactsTree, withParams(byBuild, map[string]any{"recursive": true}))
+	paths := make([]string, 0, len(recursive.Entries))
+	for _, entry := range recursive.Entries {
+		paths = append(paths, entry.Path)
+	}
+	if !slices.Contains(paths, dir) || !slices.Contains(paths, jobLifecycleArtifactPath) {
+		e.T.Errorf("the recursive listing of job %d's artifacts holds %q, want both %s and %s", jobID, paths, dir, jobLifecycleArtifactPath)
+	}
+}
+
 // assertMeasuredOnlyWhenRun holds the listed jobs to what GitLab measured:
 // the build job ran, so it carries a duration; the manual job has not been
 // played, GitLab sends its durations as null, and the listing used to
@@ -193,7 +228,7 @@ func assertMeasuredOnlyWhenRun(e *harness.Env, ran, unplayed jobs.Output) {
 // pipeline per surface from a configuration with an artifact job, a manual
 // job and a bridge, then drives the job actions against it: the bridge
 // listing, the artifact archive by job and by ref, one file out of it by
-// job and by ref, the keep of the archive, the play of the manual job, its
+// job and by ref, the listing of its entries, the keep of the archive, the play of the manual job, its
 // cancel once the runner has it and its retry once the cancel settled, and
 // last the delete of the archive and the erase of the job that wrote it.
 //
@@ -256,6 +291,7 @@ func TestJob_Lifecycle_ArtifactsManualPlayCancelRetryAndErase(t *testing.T) {
 		if strings.TrimSpace(singleByRef.Content) != jobLifecycleArtifactContent {
 			e.T.Errorf("the single artifact by ref reads %q, want %q", singleByRef.Content, jobLifecycleArtifactContent)
 		}
+		assertArtifactsTreeHoldsTheFile(e, s, byBuild, build.ID)
 		kept := harness.Do[jobs.Output](s, actionJobKeepArtifacts, byBuild)
 		if kept.ID != build.ID {
 			e.T.Errorf("keep artifacts answered job %d, want %d", kept.ID, build.ID)

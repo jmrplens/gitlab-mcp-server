@@ -1,6 +1,6 @@
 # gitlab-mcp-server. Full Reference
 
-> Version 3.8.0 | up to 1145 tools | 34 base meta-tools; 51 self-managed enterprise meta-tools; 52 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
+> Version 3.8.0 | up to 1194 tools | 34 base meta-tools; 51 self-managed enterprise meta-tools; 52 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
 
 ## Dynamic Toolset
 
@@ -68,10 +68,14 @@ Action guidance:
 - deploy_token_list_all: List ALL deploy tokens across the whole GitLab instance in one call (admin only). Use this instead of deploy_token_list_project or deploy_token_list_group when you need every instance-wide token, not just those owned by a single project or group.
 - deploy_token_list_group: List the deploy tokens owned by one group. Use this to inventory a group's shared deploy credentials across its projects.
 - deploy_token_list_project: List the deploy tokens owned by one project. Use this to inventory a project's registry/repository deploy credentials before creating or revoking one.
+- invite_delete_group: Delete a pending (not yet accepted) invitation to a group, found by the email it was sent to, so the link already sent stops working. Destructive: confirm with the user first. An accepted invitation is a membership, removed with group.group_member_remove.
+- invite_delete_project: Delete a pending (not yet accepted) invitation to a project, found by the email it was sent to, so the link already sent stops working. Destructive: confirm with the user first. An accepted invitation is a membership, removed with project.member_delete.
 - invite_group: Invite a user to a group by email address or user_id with a chosen access_level. Use when adding someone who is not yet a group member, including external users invited by email. For users who already have an account prefer group.group_member_add.
 - invite_list_group: List the pending (not yet accepted) invitations for a group. Use to audit outstanding email invitations before resending or revoking them. This lists invitations, not current members.
 - invite_list_project: List the pending (not yet accepted) invitations for a project. Use to audit outstanding email invitations before resending or revoking them. This lists invitations, not current members.
 - invite_project: Invite a user to a project by email address or user_id with a chosen access_level. Use when adding someone who is not yet a project member, including external users invited by email. For users who already have an account prefer project.member_add.
+- invite_update_group: Change the access_level, expires_at or member_role_id of a pending (not yet accepted) invitation to a group, found by the email it was sent to. Provide at least one of the three. Use access.invite_list_group to find the address. An accepted invitation is a membership, changed with group.group_member_edit.
+- invite_update_project: Change the access_level, expires_at or member_role_id of a pending (not yet accepted) invitation to a project, found by the email it was sent to. Provide at least one of the three. Use access.invite_list_project to find the address. An accepted invitation is a membership, changed with project.member_edit.
 - request_group: Request membership access to a group for the authenticated user. Use to self-request joining a group. An owner must later approve or deny the request.
 - request_list_group: List pending group access requests. Use before approving or denying user access requests at group scope. Supports order_by, sort, and offset pagination.
 - request_list_project: List pending project access requests. Use before approving or denying user access requests at project scope. Supports order_by, sort, and offset pagination.
@@ -88,6 +92,7 @@ Action guidance:
 - token_personal_revoke_self: Use for GitLab personal access tokens: this action revokes the personal-scoped token that authenticates this request itself, with no token_id parameter.
 - token_personal_rotate: Use for GitLab personal access tokens: this action rotates a personal-scoped API token. Destructive: the current token stops working at once and only the new value returned here works from then on, so confirm with the user first.
 - token_personal_rotate_self: Use for GitLab personal access tokens: this action rotates the personal-scoped token that authenticates this request itself, with no token_id parameter. Destructive: the current token stops working at once and only the new value returned here works from then on, so confirm with the user first.
+- token_personal_self_associations: List the groups and projects the personal access token that authenticates this request reaches, with the user's access level in each. Use to see what the current token can act on before choosing a project or group. Takes no token_id. Without min_access_level GitLab also lists every public and internal group and project the user can see. Pass min_access_level (for example 10) to keep the memberships alone. GitLab answers it only for a personal access token.
 - token_project_create: Use for GitLab project access tokens: this action creates a project-scoped API token.
 - token_project_get: Use for GitLab project access tokens: this action gets a project-scoped API token.
 - token_project_list: Use for GitLab project access tokens: this action lists project-scoped API tokens.
@@ -128,6 +133,10 @@ Parameter guidance:
 - deploy_token_get_project.project_id: scope_project. Source: Project ID or path owning the deploy token.
 - deploy_token_list_group.group_id: scope_group. Source: Group ID or path owning the deploy token.
 - deploy_token_list_project.project_id: scope_project. Source: Project ID or path owning the deploy token.
+- invite_delete_group.email: invite_email. Source: The exact address the pending invitation was sent to, as the pending invitations listing shows it under invite_email. Avoid: One address only, not a comma-separated list. GitLab answers 404 for an invitation that was already accepted or deleted.
+- invite_delete_group.group_id: scope_group. Source: Group ID or full group path the pending invitation is to. Avoid: Use the group the invitation was sent for. Use project_id only with the project variant.
+- invite_delete_project.email: invite_email. Source: The exact address the pending invitation was sent to, as the pending invitations listing shows it under invite_email. Avoid: One address only, not a comma-separated list. GitLab answers 404 for an invitation that was already accepted or deleted.
+- invite_delete_project.project_id: scope_project. Source: Project ID or full namespace path the pending invitation is to. Avoid: Use the project the invitation was sent for. Use group_id only with the group variant.
 - invite_group.access_level: access_level. Source: Role to grant: 5=Minimal access (only on a top-level group with a Premium or Ultimate license), 10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner. Avoid: Pass the numeric access level, not a role name like 'developer'.
 - invite_group.email: invite_email. Source: Email address of the person to invite when they may not have an account yet, or several addresses separated by commas to invite each of them. Avoid: Provide either email or user_id. Supply email for people who are not yet GitLab users.
 - invite_group.expires_at: calendar_date. Source: Date the invitation should expire, when the user requests one. Avoid: Use YYYY-MM-DD date only. This invitation field is not an RFC3339 timestamp.
@@ -144,6 +153,14 @@ Parameter guidance:
 - invite_project.invite_source. Source: Name of the flow that started the invitation, recorded by GitLab for attribution. Avoid: This labels where the invitation came from. It does not change who is invited or what they get.
 - invite_project.project_id: scope_project. Source: Project ID or full namespace path the user is being invited to. Avoid: Use the target project here. Use group_id only with access.invite_group.
 - invite_project.user_id: user_id. Source: Numeric user ID when inviting an existing GitLab user. Avoid: Use user_id for existing accounts and email otherwise. Do not pass a username here.
+- invite_update_group.access_level: access_level. Source: New role the invitation grants once accepted: 5=Minimal access (only on a top-level group with a Premium or Ultimate license), 10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner. Avoid: Pass the numeric access level, not a role name. Leave it out to keep the current level.
+- invite_update_group.email: invite_email. Source: The exact address the pending invitation was sent to, as the pending invitations listing shows it under invite_email. Avoid: One address only, not a comma-separated list. GitLab answers 404 for an invitation that was already accepted or deleted.
+- invite_update_group.expires_at: calendar_date. Source: New date the membership the invitation grants expires, or an empty string to remove the expiry. Avoid: Use YYYY-MM-DD. Leaving it out keeps the current expiry, and an empty string removes it.
+- invite_update_group.group_id: scope_group. Source: Group ID or full group path the pending invitation is to. Avoid: Use the group the invitation was sent for. Use project_id only with the project variant.
+- invite_update_project.access_level: access_level. Source: New role the invitation grants once accepted: 10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner. Avoid: Pass the numeric access level, not a role name. Leave it out to keep the current level.
+- invite_update_project.email: invite_email. Source: The exact address the pending invitation was sent to, as the pending invitations listing shows it under invite_email. Avoid: One address only, not a comma-separated list. GitLab answers 404 for an invitation that was already accepted or deleted.
+- invite_update_project.expires_at: calendar_date. Source: New date the membership the invitation grants expires, or an empty string to remove the expiry. Avoid: Use YYYY-MM-DD. Leaving it out keeps the current expiry, and an empty string removes it.
+- invite_update_project.project_id: scope_project. Source: Project ID or full namespace path the pending invitation is to. Avoid: Use the project the invitation was sent for. Use group_id only with the group variant.
 - request_group.group_id: scope_group. Source: Group numeric ID or full path to request access to.
 - request_list_group.group_id: scope_group. Source: Group numeric ID or full path where requests are pending.
 - request_list_group.order_by. Source: Column to order results by (e.g. id). Avoid: Combine order_by with sort (asc/desc). Do not pass natural-language phrases as the field value.
@@ -163,6 +180,7 @@ Parameter guidance:
 - token_personal_list.user_id: scope_user. Source: Numeric user ID (the global GitLab user ID, not a username).
 - token_personal_revoke.token_id: access_token. Source: Access token ID returned by token_personal_list or token_personal_get. Avoid: Do not use project_id, group_id, or user_id as token_id. token_id identifies the access token itself.
 - token_personal_rotate.token_id: access_token. Source: Access token ID returned by token_personal_list or token_personal_get. Avoid: Do not use project_id, group_id, or user_id as token_id. token_id identifies the access token itself.
+- token_personal_self_associations.min_access_level: access_level. Source: Lowest access level a group or project must grant the token's user to be listed: 10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner. Avoid: Pass the numeric access level, not a role name. It filters both lists. Left out, GitLab lists every group and project the user can see, public and internal ones included.
 - token_project_create.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - token_project_get.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - token_project_get.token_id: access_token. Source: Access token ID returned by token_project_list or token_project_get. Avoid: Do not use project_id, group_id, or user_id as token_id. token_id identifies the access token itself.
@@ -408,6 +426,22 @@ Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
 
 </details>
 
+<details><summary>invite_delete_group</summary>
+
+```json
+{"additionalProperties":false,"properties":{"message":{"type":"string"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"status":{"type":"string"}},"required":["status","message"],"type":"object"}
+```
+
+</details>
+
+<details><summary>invite_delete_project</summary>
+
+```json
+{"additionalProperties":false,"properties":{"message":{"type":"string"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"status":{"type":"string"}},"required":["status","message"],"type":"object"}
+```
+
+</details>
+
 <details><summary>invite_group</summary>
 
 ```json
@@ -440,6 +474,22 @@ Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
 
 </details>
 
+<details><summary>invite_update_group</summary>
+
+```json
+{"additionalProperties":false,"properties":{"access_level":{"type":"integer"},"created_at":{"type":"string"},"created_by_name":{"type":"string"},"expires_at":{"type":"string"},"invite_email":{"type":"string"},"invite_token":{"type":"string"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"user_name":{"type":"string"}},"required":["invite_email","access_level"],"type":"object"}
+```
+
+</details>
+
+<details><summary>invite_update_project</summary>
+
+```json
+{"additionalProperties":false,"properties":{"access_level":{"type":"integer"},"created_at":{"type":"string"},"created_by_name":{"type":"string"},"expires_at":{"type":"string"},"invite_email":{"type":"string"},"invite_token":{"type":"string"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"user_name":{"type":"string"}},"required":["invite_email","access_level"],"type":"object"}
+```
+
+</details>
+
 <details><summary>request_group</summary>
 
 ```json
@@ -468,6 +518,14 @@ Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
 
 ```json
 {"additionalProperties":false,"properties":{"avatar_url":{"type":"string"},"id":{"type":"integer"},"locked":{"type":"boolean"},"name":{"type":"string"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"public_email":{"type":"string"},"requested_at":{"type":"string"},"state":{"type":"string"},"username":{"type":"string"},"web_url":{"type":"string"}},"required":["id","username","name","state","locked"],"type":"object"}
+```
+
+</details>
+
+<details><summary>token_exchange</summary>
+
+```json
+{"additionalProperties":false,"properties":{"access_token":{"type":"string"},"expires_in":{"type":"integer"},"issued_token_type":{"type":"string"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"token":{"type":"string"},"token_type":{"type":"string"}},"required":["access_token"],"type":"object"}
 ```
 
 </details>
@@ -564,6 +622,14 @@ Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
 
 ```json
 {"additionalProperties":false,"properties":{"access_level":{"type":"integer"},"active":{"type":"boolean"},"created_at":{"type":"string"},"description":{"type":"string"},"expires_at":{"type":"string"},"granular":{"type":"boolean"},"granular_scopes":{"items":{"additionalProperties":false,"properties":{"access":{"type":"string"},"group_id":{"type":"integer"},"permissions":{"items":{"type":"string"},"type":["null","array"]},"project_id":{"type":"integer"}},"required":["access","permissions"],"type":"object"},"type":["null","array"]},"id":{"type":"integer"},"last_used_at":{"type":"string"},"last_used_ips":{"items":{"type":"string"},"type":["null","array"]},"name":{"type":"string"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"resource_id":{"type":"integer"},"resource_type":{"type":"string"},"revoked":{"type":"boolean"},"scopes":{"items":{"type":"string"},"type":["null","array"]},"token":{"type":"string"},"user_id":{"type":"integer"}},"required":["id","name","revoked","active","granular"],"type":"object"}
+```
+
+</details>
+
+<details><summary>token_personal_self_associations</summary>
+
+```json
+{"additionalProperties":false,"properties":{"groups":{"items":{"additionalProperties":false,"properties":{"access_levels":{"type":["null","integer"]},"id":{"type":"integer"},"name":{"type":"string"},"organization_id":{"type":["null","integer"]},"parent_id":{"type":["null","integer"]},"visibility":{"type":"string"},"web_url":{"type":"string"}},"required":["id","name","web_url"],"type":"object"},"type":["null","array"]},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"pagination":{"additionalProperties":false,"properties":{"has_more":{"type":"boolean"},"next_page":{"type":"integer"},"next_page_token":{"type":"string"},"page":{"type":"integer"},"per_page":{"type":"integer"},"prev_page":{"type":"integer"},"total_items":{"type":"integer"},"total_pages":{"type":"integer"}},"required":["page","per_page","total_items","total_pages","next_page","prev_page","has_more"],"type":"object"},"projects":{"items":{"additionalProperties":false,"properties":{"access_levels":{"additionalProperties":false,"properties":{"group_access_level":{"type":["null","integer"]},"project_access_level":{"type":["null","integer"]}},"type":"object"},"created_at":{"type":"string"},"description":{"type":"string"},"id":{"type":"integer"},"name":{"type":"string"},"name_with_namespace":{"type":"string"},"namespace":{"additionalProperties":false,"properties":{"avatar_url":{"type":"string"},"full_path":{"type":"string"},"id":{"type":"integer"},"kind":{"type":"string"},"name":{"type":"string"},"parent_id":{"type":["null","integer"]},"path":{"type":"string"},"web_url":{"type":"string"}},"required":["id","name","path","full_path"],"type":["null","object"]},"path":{"type":"string"},"path_with_namespace":{"type":"string"},"visibility":{"type":"string"},"web_url":{"type":"string"}},"required":["id","name","name_with_namespace","path","path_with_namespace","access_levels","web_url"],"type":"object"},"type":["null","array"]}},"required":["groups","projects","pagination"],"type":"object"}
 ```
 
 </details>
@@ -1838,8 +1904,11 @@ Action guidance:
 - create: Create a branch from a source ref (branch/tag/commit). Use when preparing feature branches or release branches.
 - delete: Delete one branch by name. Use only for confirmed cleanup tasks when the branch is no longer needed.
 - delete_merged: Delete merged branches in a project. Use with caution for branch hygiene after confirming merge status requirements.
+- exists: Check whether one branch exists by project_id and branch_name without reading it. Use before creating, deleting or opening a merge request from a branch whose presence is uncertain. A project the token cannot see also answers exists=false. Use branch.get for the branch itself.
 - get: Get one branch by project_id and branch_name. Use when a specific branch is referenced and exact branch protection/default metadata is needed.
 - get_protected: Get one protected branch (or wildcard rule) by project_id and branch_name. Use to inspect current push/merge/unprotect access levels before updating or unprotecting.
+- legacy_protect: Protect one existing branch through the branches API with the two developers_can_push and developers_can_merge flags, and get the branch back. It creates the rule of that exact name or updates the one there, and a given flag replaces every push or merge access entry the rule had. Prefer branch.protect for access levels, wildcards, unprotect access or fine-grained entries.
+- legacy_unprotect: Remove the protection rule named exactly as one existing branch through the branches API, and get the branch back. Idempotent: succeeds when no such rule exists. A wildcard rule matching the branch stays, and the answer then still reads protected. Prefer branch.unprotect, which also removes a wildcard rule by its name.
 - list: List repository branches for one project with optional search and pagination. Use this before branch-level operations and when selecting refs for compare/MR flows.
 - list_protected: List protected branches (and wildcard rules) for one project with optional search and pagination. Use to audit branch protection coverage before changing rules.
 - protect: Protect a branch and set branch protection access levels. Use numeric integers for access levels: 0 means No access, 30 means Developer, 40 means Maintainer, and 60 means Admin (GitLab Self-Managed only).
@@ -1852,9 +1921,14 @@ Parameter guidance:
 - create.ref: git_ref. Source: Existing branch/tag/commit used as creation source.
 - delete.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - delete_merged.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
+- exists.branch_name: git_branch. Source: Branch name from task context. Names are case-sensitive.
+- exists.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - get.branch_name: git_branch. Source: Branch name from task context or branch list output.
 - get.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - get_protected.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
+- legacy_protect.branch_name: git_branch. Source: Name of a branch the repository holds. Verify it with branch.exists. Avoid: A wildcard such as release/* is refused as a missing branch. branch.protect takes one.
+- legacy_protect.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
+- legacy_unprotect.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - list.project_id: scope_project. Source: Project numeric ID or full path containing branches.
 - list_protected.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - protect.merge_access_level: branch_protection_merge_access_level. Source: Use integer access levels only: 0 for No access, 30 for Developer, 40 for Maintainer, 60 for Admin on GitLab Self-Managed. Avoid: Do not send labels such as maintainer or developers when an integer is possible.
@@ -1918,6 +1992,14 @@ Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
 
 </details>
 
+<details><summary>exists</summary>
+
+```json
+{"additionalProperties":false,"properties":{"branch_name":{"type":"string"},"exists":{"type":"boolean"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"project_id":{"type":"string"}},"required":["project_id","branch_name","exists"],"type":"object"}
+```
+
+</details>
+
 <details><summary>get</summary>
 
 ```json
@@ -1930,6 +2012,22 @@ Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
 
 ```json
 {"additionalProperties":false,"properties":{"allow_force_push":{"type":"boolean"},"code_owner_approval_required":{"type":"boolean"},"id":{"type":"integer"},"inherited":{"type":"boolean"},"merge_access_levels":{"items":{"additionalProperties":false,"properties":{"access_level":{"type":"integer"},"access_level_description":{"type":"string"},"deploy_key_id":{"type":"integer"},"group_id":{"type":"integer"},"id":{"type":"integer"},"member_role_id":{"type":"integer"},"member_role_name":{"type":"string"},"user_id":{"type":"integer"}},"required":["id","access_level","access_level_description"],"type":"object"},"type":["null","array"]},"name":{"type":"string"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"push_access_levels":{"items":{"additionalProperties":false,"properties":{"access_level":{"type":"integer"},"access_level_description":{"type":"string"},"deploy_key_id":{"type":"integer"},"group_id":{"type":"integer"},"id":{"type":"integer"},"member_role_id":{"type":"integer"},"member_role_name":{"type":"string"},"user_id":{"type":"integer"}},"required":["id","access_level","access_level_description"],"type":"object"},"type":["null","array"]},"unprotect_access_levels":{"items":{"additionalProperties":false,"properties":{"access_level":{"type":"integer"},"access_level_description":{"type":"string"},"deploy_key_id":{"type":"integer"},"group_id":{"type":"integer"},"id":{"type":"integer"},"member_role_id":{"type":"integer"},"member_role_name":{"type":"string"},"user_id":{"type":"integer"}},"required":["id","access_level","access_level_description"],"type":"object"},"type":["null","array"]}},"required":["id","name","allow_force_push","code_owner_approval_required","inherited"],"type":"object"}
+```
+
+</details>
+
+<details><summary>legacy_protect</summary>
+
+```json
+{"additionalProperties":false,"properties":{"can_push":{"type":"boolean"},"commit":{"additionalProperties":false,"properties":{"author_email":{"type":"string"},"author_name":{"type":"string"},"authored_date":{"type":"string"},"committed_date":{"type":"string"},"committer_email":{"type":"string"},"committer_name":{"type":"string"},"created_at":{"type":"string"},"extended_trailers":{"additionalProperties":{"items":{"type":"string"},"type":["null","array"]},"type":"object"},"id":{"type":"string"},"last_pipeline":{"additionalProperties":false,"properties":{"created_at":{"type":"string"},"id":{"type":"integer"},"iid":{"type":"integer"},"name":{"type":"string"},"project_id":{"type":"integer"},"ref":{"type":"string"},"sha":{"type":"string"},"source":{"type":"string"},"status":{"type":"string"},"updated_at":{"type":"string"},"web_url":{"type":"string"}},"required":["id"],"type":["null","object"]},"message":{"type":"string"},"parent_ids":{"items":{"type":"string"},"type":["null","array"]},"project_id":{"type":"integer"},"short_id":{"type":"string"},"stats":{"additionalProperties":false,"properties":{"additions":{"type":"integer"},"deletions":{"type":"integer"},"total":{"type":"integer"}},"required":["additions","deletions","total"],"type":["null","object"]},"status":{"type":"string"},"title":{"type":"string"},"trailers":{"additionalProperties":{"type":"string"},"type":"object"},"web_url":{"type":"string"}},"required":["id","short_id","title","author_name","author_email","committer_name","committer_email","web_url"],"type":["null","object"]},"default":{"type":"boolean"},"developers_can_merge":{"type":"boolean"},"developers_can_push":{"type":"boolean"},"merged":{"type":"boolean"},"name":{"type":"string"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"protected":{"type":"boolean"},"web_url":{"type":"string"}},"required":["name","merged","protected","default","web_url","can_push","developers_can_push","developers_can_merge"],"type":"object"}
+```
+
+</details>
+
+<details><summary>legacy_unprotect</summary>
+
+```json
+{"additionalProperties":false,"properties":{"can_push":{"type":"boolean"},"commit":{"additionalProperties":false,"properties":{"author_email":{"type":"string"},"author_name":{"type":"string"},"authored_date":{"type":"string"},"committed_date":{"type":"string"},"committer_email":{"type":"string"},"committer_name":{"type":"string"},"created_at":{"type":"string"},"extended_trailers":{"additionalProperties":{"items":{"type":"string"},"type":["null","array"]},"type":"object"},"id":{"type":"string"},"last_pipeline":{"additionalProperties":false,"properties":{"created_at":{"type":"string"},"id":{"type":"integer"},"iid":{"type":"integer"},"name":{"type":"string"},"project_id":{"type":"integer"},"ref":{"type":"string"},"sha":{"type":"string"},"source":{"type":"string"},"status":{"type":"string"},"updated_at":{"type":"string"},"web_url":{"type":"string"}},"required":["id"],"type":["null","object"]},"message":{"type":"string"},"parent_ids":{"items":{"type":"string"},"type":["null","array"]},"project_id":{"type":"integer"},"short_id":{"type":"string"},"stats":{"additionalProperties":false,"properties":{"additions":{"type":"integer"},"deletions":{"type":"integer"},"total":{"type":"integer"}},"required":["additions","deletions","total"],"type":["null","object"]},"status":{"type":"string"},"title":{"type":"string"},"trailers":{"additionalProperties":{"type":"string"},"type":"object"},"web_url":{"type":"string"}},"required":["id","short_id","title","author_name","author_email","committer_name","committer_email","web_url"],"type":["null","object"]},"default":{"type":"boolean"},"developers_can_merge":{"type":"boolean"},"developers_can_push":{"type":"boolean"},"merged":{"type":"boolean"},"name":{"type":"string"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"protected":{"type":"boolean"},"web_url":{"type":"string"}},"required":["name","merged","protected","default","web_url","can_push","developers_can_push","developers_can_merge"],"type":"object"}
 ```
 
 </details>
@@ -5407,11 +5505,12 @@ Use {"action":"list","params":{...}}. The only top-level keys are action and par
 Action params schema: gitlab://tools/gitlab_job.<action>. A domain.action ID below is the action after the dot on the gitlab_<domain> tool, or that tool itself where it takes no action, so job.list is {"action":"list"} on this one.
 Action guidance:
 - artifacts: Download the full artifact archive for a CI job by project_id and job_id. Use this to retrieve all build outputs as a base64-encoded archive, or one report the job produced (junit, cobertura, sast, dotenv and the rest) by naming it in file_type, which needs GitLab 19.4 or later: an older instance ignores file_type and answers with the archive. An artifact over 1 MB comes back with its size and no content, since a prefix of one cannot be opened. Prefer job.download_single_artifact for one file of the archive, taking its path from the job's artifacts:paths.
+- artifacts_tree: List the files and directories of a CI job's artifacts archive by project_id and job_id, with each entry's path, type, size and mode, without downloading the archive. Use it to find the artifact_path job.download_single_artifact takes. Name a directory in path to list it instead of the root, set recursive to list everything under it at any depth, and page with page and per_page. Needs GitLab 18.8 or later and an archive uploaded with its metadata, which GitLab Runner sends.
 - cancel: Cancel a running or pending CI job by project_id and job_id. Use force:true to cancel jobs already in a non-cancellable state (requires GitLab v17.2+).
 - delete_artifacts: Delete the artifacts for one CI job by project_id and job_id. Use this destructive action to free storage for a finished job. Requires Maintainer+ role.
 - delete_project_artifacts: Delete every eligible artifact across a project by project_id. Use this irreversible bulk action to reclaim storage across all jobs. Requires Maintainer+ role.
 - download_artifacts: Download the latest successful artifacts for a ref by project_id, ref_name, and job name. Use this to fetch the most recent build output for a branch or tag without knowing the job ID.
-- download_single_artifact: Download one artifact file path from a job by job_id and artifact_path. Use when the task requests one artifact file by explicit path. Prefer job.artifacts for full archives.
+- download_single_artifact: Download one artifact file path from a job by job_id and artifact_path. Use when the task requests one artifact file by explicit path, which job.artifacts_tree lists. Prefer job.artifacts for full archives.
 - download_single_artifact_by_ref: Download one artifact file by project_id, ref_name, job name, and artifact_path. Use this to fetch a single file from the latest successful job on a ref without knowing the job ID.
 - erase: Erase a finished CI job's trace log and artifacts by project_id and job_id. Use this destructive action to wipe sensitive output. The job must be in a finished state and requires Maintainer+.
 - get: Get one CI job by project_id and job_id. Use this when the task already references a specific job and needs state, stage, runner, failure reason, or timing details.
@@ -5435,6 +5534,10 @@ Parameter guidance:
 - artifacts.file_type: artifact_type. Source: Omit for the archive of the job's artifacts:paths. Name a report type only when the job declares it under artifacts:reports in .gitlab-ci.yml. Avoid: A report type the job did not produce answers 404, the same as a job whose artifacts expired.
 - artifacts.job_id: job_identifier. Source: Numeric CI job ID from pipeline/job list output or user-provided context. Avoid: job_id is the global database ID, not the per-pipeline index. Do not pass a pipeline ID as job_id.
 - artifacts.project_id: scope_project. Source: Project ID or full namespace path that owns the job. Avoid: Use project_id for project scope. pipeline_id and job_id are not substitutes for project_id.
+- artifacts_tree.job_id: job_identifier. Source: Numeric CI job ID from pipeline/job list output or user-provided context. Avoid: job_id is the global database ID, not the per-pipeline index. Do not pass a pipeline ID as job_id.
+- artifacts_tree.path: artifact_directory. Source: A directory of the archive, as the path of a directory entry an earlier listing answered. Leave it out to list the root. Avoid: path names a directory to list, not a file to read: a file's path goes to job.download_single_artifact as artifact_path.
+- artifacts_tree.project_id: scope_project. Source: Project ID or full namespace path that owns the job. Avoid: Use project_id for project scope. pipeline_id and job_id are not substitutes for project_id.
+- artifacts_tree.recursive: listing_depth. Source: true to list every entry under path at any depth. Leave it out for the direct children alone. Avoid: A recursive listing of a large archive spans many pages: page through it with page and per_page.
 - cancel.job_id: job_identifier. Source: Numeric CI job ID from pipeline/job list output or user-provided context. Avoid: job_id is the global database ID, not the per-pipeline index. Do not pass a pipeline ID as job_id.
 - cancel.project_id: scope_project. Source: Project ID or full namespace path that owns the job. Avoid: Use project_id for project scope. pipeline_id and job_id are not substitutes for project_id.
 - delete_artifacts.job_id: job_identifier. Source: Numeric CI job ID from pipeline/job list output or user-provided context. Avoid: job_id is the global database ID, not the per-pipeline index. Do not pass a pipeline ID as job_id.
@@ -5528,6 +5631,14 @@ Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
 
 ```json
 {"additionalProperties":false,"properties":{"content":{"type":"string"},"job_id":{"type":"integer"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"size":{"type":"integer"},"truncated":{"type":"boolean"}},"required":["size","content","truncated"],"type":"object"}
+```
+
+</details>
+
+<details><summary>artifacts_tree</summary>
+
+```json
+{"additionalProperties":false,"properties":{"entries":{"items":{"additionalProperties":false,"properties":{"mode":{"type":"string"},"name":{"type":"string"},"path":{"type":"string"},"size":{"type":["null","integer"]},"type":{"type":"string"}},"required":["name","path","type"],"type":"object"},"type":["null","array"]},"job_id":{"type":"integer"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"pagination":{"additionalProperties":false,"properties":{"has_more":{"type":"boolean"},"next_page":{"type":"integer"},"next_page_token":{"type":"string"},"page":{"type":"integer"},"per_page":{"type":"integer"},"prev_page":{"type":"integer"},"total_items":{"type":"integer"},"total_pages":{"type":"integer"}},"required":["page","per_page","total_items","total_pages","next_page","prev_page","has_more"],"type":"object"}},"required":["job_id","entries","pagination"],"type":"object"}
 ```
 
 </details>
@@ -9414,7 +9525,10 @@ Use {"action":"archive","params":{...}}. The only top-level keys are action and 
 Action params schema: gitlab://tools/gitlab_repository.<action>. A domain.action ID below is the action after the dot on the gitlab_<domain> tool, or that tool itself where it takes no action, so repository.archive is {"action":"archive"} on this one.
 Action guidance:
 - archive: Build a downloadable archive URL (zip/tar.gz/tar.bz2/tar) for a repository ref or SHA. Use to export a snapshot of the source tree at a point in time.
+- archive_download: Download a repository archive (tar.gz, zip, tar, tar.bz2...) of a ref or a subdirectory, returned base64-encoded up to 32 MiB. Narrow it with path or exclude_paths, and set include_lfs_blobs=false to keep LFS pointers. For a larger archive, repository.archive builds the URL instead.
 - blob: Get blob metadata/content for a specific file path and ref. Use when you need one file's content or metadata after locating its path.
+- blob_batch: Read the contents of up to 20 files in one request, each by path at a ref (the default branch when none). Each file comes back base64-encoded, the first megabyte at most, and a file the ref does not hold is listed as missing. Beta: GitLab serves it while the repository_blobs_batch_api feature flag is on, rate-limited to 5 a minute.
+- changed_paths: List the files that changed between two refs, each with its change status (ADDED, MODIFIED, DELETED, RENAMED, TYPE_CHANGED, COPIED), old path and file modes. Set find_renames=true to detect renames. Beta: GitLab serves it while the repository_changed_paths_api feature flag is on.
 - changelog_add: Create or append changelog entries in the repository for a version. Use in release workflows when structured changelog updates are requested.
 - changelog_generate: Render changelog notes for a version range from conventional commits without committing them. Use to preview release notes before writing them to a changelog file.
 - commit_cherry_pick: Cherry-pick a commit onto a target branch, optionally as a dry run to detect conflicts before creating the commit. Use this to port a single change to another branch.
@@ -9427,18 +9541,24 @@ Action guidance:
 - commit_discussion_delete_note: Permanently delete a note from a commit discussion thread (destructive, requires confirmation). Only the note author or a Maintainer can delete a note. Identify the note with discussion_id plus note_id.
 - commit_discussion_get: Fetch one discussion thread on a commit by its discussion_id, returning every note in the thread. Use this after repository.commit_discussion_list when the target thread is already known.
 - commit_discussion_list: List all discussion threads tied to a commit SHA, including inline diff comments, system notes, and threaded replies. Use this when the prompt asks for a commit's review conversation, or before replying to a thread. Supports order_by, sort, and offset pagination.
+- commit_discussion_note_get: Read one note of a commit discussion thread by commit_sha, discussion_id and note_id. Use this after repository.commit_discussion_note_list or repository.commit_discussion_get when the note is already known, for instance before editing it with repository.commit_discussion_update_note.
+- commit_discussion_note_list: List the notes of one discussion thread on a commit, identified by commit_sha and discussion_id. GitLab answers every note of the thread the caller can read in one list. Use this to read the replies of a known thread without the thread's own fields. repository.commit_discussion_get answers the thread with its notes.
 - commit_discussion_update_note: Edit the body of a note in a commit discussion thread. Only the note author can edit the body. Identify the note with discussion_id plus note_id. Supports overriding created_at for admins/owners.
 - commit_get: Get detailed commit information by sha. Use this when a specific commit is referenced and full metadata, message, stats, trailers, or last pipeline are needed. Set stats=true to force inclusion of line stats.
 - commit_list: List commits for a project/ref with date, path, and author filters plus offset or keyset pagination. Use this to inspect history before selecting a commit for diff, comments, statuses, or revert/cherry-pick workflows.
 - commit_merge_requests: List the merge requests that include a commit. Use this to trace which MR introduced or carries a commit.
 - commit_refs: List the branches and tags that contain a commit, filtered by type (branch, tag, or all) with pagination. Use this to discover where a commit has been merged or released.
 - commit_revert: Revert a commit on a target branch, creating a new commit that undoes its changes. Use this to back out a change that has already been merged.
+- commit_sequence: Get a commit's sequence number: how many commits its history holds, the commit itself included, counted along its parent links. Set first_parent=true to follow only the first parent of each merge commit. Use it to number builds or to tell how far a commit is from the root.
 - commit_signature: Get the GPG, X.509, or SSH signature of a commit. Use this to verify commit authenticity. A 404 is also returned for unsigned commits.
 - commit_status_set: Set the pipeline/check status of a commit SHA (pending, running, success, failed, canceled, skipped). Use this for external CI or reporting integrations that publish commit check results.
 - commit_statuses: List the pipeline/external statuses of a commit, filtered by ref, stage, name, or pipeline_id, with pagination. Use this to check CI/CD or integration check results for a commit.
 - compare: Diff two refs to see what changed between them. Set params.from to the base ref and params.to to the target ref. Use for release diffs or pre-merge review.
 - contributors: List who has committed to the repository and how much, with per-author commit counts and line stats. Use to surface top authors or attribute ownership of a codebase.
+- diff_stats: Count the lines added and deleted in each file that differs between two refs, without the diffs. Beta: GitLab serves it while the repository_diff_stats_api feature flag is on.
+- diverging_commits: Count the commits by which two refs have diverged: behind is the commits of from that to lacks, ahead the commits of to that from lacks. max_count stops counting early. Beta: GitLab serves it while the repository_diverging_commits_api feature flag is on.
 - file_blame: Get per-line blame for a file, optionally restricted to a line range with range_start and range_end. Use to find which commit and author last touched each line.
+- file_blame_metadata: Get the metadata of the file a blame is computed over, at ref, via a HEAD request to the blame endpoint, without the blame ranges. Use to check that a blame can be read, or which commit it would be read at, before reading it with repository.file_blame.
 - file_create: Create a new file at file_path on branch with content and a commit_message. Use start_branch to create the target branch from another ref.
 - file_delete: Delete a file at file_path on branch with a commit_message. Destructive: requires confirmation. Pass last_commit_id for optimistic locking.
 - file_get: Read one file's content and metadata by project_id, file_path and the ref (branch, tag or commit SHA) to read it at. Use when the user wants the contents of a known file. base64 content is decoded automatically.
@@ -9447,19 +9567,29 @@ Action guidance:
 - file_raw: Get a file's raw bytes from the raw endpoint at an optional ref. Set lfs to fetch the target of an LFS pointer instead of the pointer file.
 - file_raw_metadata: Get a raw file's metadata without content via a HEAD request to the raw endpoint. Set lfs to resolve an LFS pointer's target. Use to check existence efficiently.
 - file_update: Update an existing file at file_path on branch with new content and a commit_message. Pass last_commit_id for optimistic locking to avoid overwriting concurrent changes.
+- health: Read a repository's health report from Gitaly: size, references, objects and packfiles, commit-graph, bitmaps, multi-pack-index and the last full repack. GitLab answers 404 until a report exists, so set generate=true to make one (at most 5 per hour per project). Needs push access.
 - list_submodules: List the Git submodules declared in a repository's .gitmodules, each with its path, remote URL, the project on this GitLab instance it resolves to, and the commit SHA the parent currently pins. A relative URL resolves against the parent project's path, an absolute one when it is this instance's web or SSH clone URL of a project. A remote on another host is marked external, and any other remote naming no project here unresolved. Use when the prompt asks which submodules a project has or where a submodule points.
 - markdown_render: Render arbitrary Markdown text to HTML through GitLab's POST /markdown endpoint. Enable gfm for GitLab Flavored Markdown and set project to resolve issue/MR/user references against a project's context.
 - merge_base: Find the most recent common ancestor commit shared by two or more refs. Use to compute a fork point before diffing or to understand branch divergence.
 - raw_blob: Fetch the raw, unparsed bytes of a blob identified by its SHA. Use when you already have the blob SHA (e.g. from the tree) and want exact file content rather than metadata.
 - read_submodule_file: Read a file from inside a submodule at the exact commit the parent repository pins. Resolves the submodule project from its .gitmodules remote, finds the pinned commit SHA from the parent tree, then fetches the file from the submodule's project. A submodule whose remote names no project on this instance is refused, naming its remote, and one on another host is pointed at that host. Use when the prompt asks for content that lives inside a submodule rather than the parent repo.
+- snapshot_download: Download a snapshot of a project's Git repository (or of its wiki's, with wiki=true) as GitLab streams it: an uncompressed tar of the repository directory, for recovering what git clone no longer can. Administrator only, returned base64-encoded up to 32 MiB.
 - tree: List repository tree entries for a project/ref/path. Use this to browse directories and locate files before file/blob operations. Pass with_last_commit to see which commit last changed each entry of one directory (not with recursive).
 - update_submodule: Move a submodule pointer to a new commit SHA, creating a commit on the target branch in the parent repository. Provide project_id, the submodule path, branch, and commit_sha. Add commit_message to override the generated message. Use when bumping a submodule to a newer revision.
+- web_commit_public_key: Get the public key the GitLab instance signs commits made in its web interface with, for verifying such commits outside GitLab. Takes no parameters. GitLab answers 404 when the instance signs no web commits.
 Parameter guidance:
 - archive.path: path_component. Source: Path component relative to the project or repository root (no leading slash).
 - archive.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - archive.sha: commit_sha. Source: Full or short commit SHA that uniquely identifies a commit.
+- archive_download.path: path_component. Source: Path component relative to the project or repository root (no leading slash).
+- archive_download.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
+- archive_download.sha: commit_sha. Source: Full or short commit SHA that uniquely identifies a commit.
 - blob.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - blob.sha: commit_sha. Source: Full or short commit SHA that uniquely identifies a commit.
+- blob_batch.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
+- changed_paths.from: git_ref. Source: Branch, tag or commit SHA the comparison starts from, from branch.list, tag.list or repository.commit_list.
+- changed_paths.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
+- changed_paths.to: git_ref. Source: Branch, tag or commit SHA the comparison ends at.
 - changelog_add.branch: branch_name. Source: Branch name (without the "refs/heads/" prefix).
 - changelog_add.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - changelog_generate.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
@@ -9495,6 +9625,13 @@ Parameter guidance:
 - commit_discussion_list.commit_sha: commit_sha. Source: Commit SHA where the discussion lives, from a prior repository.commit_get or branch/tag response.
 - commit_discussion_list.order_by: discussion_list_sort_field. Source: Column requested for ordering threads, such as created_at or updated_at. Avoid: Combine order_by with sort. Do not pass natural-language phrases as the field value.
 - commit_discussion_list.project_id: scope_project. Source: Project ID or full namespace path that owns the commit.
+- commit_discussion_note_get.commit_sha: commit_sha. Source: Commit SHA where the discussion lives, from a prior repository.commit_get or branch/tag response.
+- commit_discussion_note_get.discussion_id: discussion_id. Source: Discussion thread id from a prior repository.commit_discussion_list response. Avoid: The discussion_id is the thread hash, not a note id. Pass note_id separately for note actions.
+- commit_discussion_note_get.note_id: note_id. Source: Numeric note id within the discussion thread, from a prior discussion response. Avoid: note_id is the numeric id of a single note. discussion_id is the thread hash.
+- commit_discussion_note_get.project_id: scope_project. Source: Project ID or full namespace path that owns the commit.
+- commit_discussion_note_list.commit_sha: commit_sha. Source: Commit SHA where the discussion lives, from a prior repository.commit_get or branch/tag response.
+- commit_discussion_note_list.discussion_id: discussion_id. Source: Discussion thread id from a prior repository.commit_discussion_list response. Avoid: The discussion_id is the thread hash, not a note id. Pass note_id separately for note actions.
+- commit_discussion_note_list.project_id: scope_project. Source: Project ID or full namespace path that owns the commit.
 - commit_discussion_update_note.body: comment_body. Source: New Markdown body that replaces the current note text.
 - commit_discussion_update_note.commit_sha: commit_sha. Source: Commit SHA where the discussion lives, from a prior repository.commit_get or branch/tag response.
 - commit_discussion_update_note.discussion_id: discussion_id. Source: Discussion thread id from a prior repository.commit_discussion_list response. Avoid: The discussion_id is the thread hash, not a note id. Pass note_id separately for note actions.
@@ -9511,6 +9648,8 @@ Parameter guidance:
 - commit_revert.branch: git_branch. Source: Target branch to receive the revert commit.
 - commit_revert.project_id: scope_project. Source: Project numeric ID or full path that owns the repository.
 - commit_revert.sha: commit_sha. Source: Commit SHA from list output, branch HEAD, or task context.
+- commit_sequence.project_id: scope_project. Source: Project numeric ID or full path that owns the repository.
+- commit_sequence.sha: commit_sha. Source: Commit SHA from list output, branch HEAD, or task context.
 - commit_signature.project_id: scope_project. Source: Project numeric ID or full path that owns the repository.
 - commit_signature.sha: commit_sha. Source: Commit SHA from list output, branch HEAD, or task context.
 - commit_status_set.project_id: scope_project. Source: Project numeric ID or full path that owns the repository.
@@ -9522,8 +9661,16 @@ Parameter guidance:
 - commit_statuses.sha: commit_sha. Source: Full commit SHA from list output or a pipeline's sha. A branch name or an abbreviated SHA lists no status.
 - compare.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - contributors.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
+- diff_stats.from: git_ref. Source: Branch, tag or commit SHA the comparison starts from, from branch.list, tag.list or repository.commit_list.
+- diff_stats.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
+- diff_stats.to: git_ref. Source: Branch, tag or commit SHA the comparison ends at.
+- diverging_commits.from: git_ref. Source: Branch, tag or commit SHA the comparison starts from, from branch.list, tag.list or repository.commit_list.
+- diverging_commits.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
+- diverging_commits.to: git_ref. Source: Branch, tag or commit SHA the comparison ends at.
 - file_blame.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - file_blame.ref: branch_or_tag. Source: Branch or tag name (without the "refs/heads/" or "refs/tags/" prefix).
+- file_blame_metadata.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
+- file_blame_metadata.ref: branch_or_tag. Source: Branch or tag name (without the "refs/heads/" or "refs/tags/" prefix).
 - file_create.branch: branch_name. Source: Branch name (without the "refs/heads/" prefix).
 - file_create.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - file_delete.branch: branch_name. Source: Branch name (without the "refs/heads/" prefix).
@@ -9540,6 +9687,7 @@ Parameter guidance:
 - file_raw_metadata.ref: branch_or_tag. Source: Branch or tag name (without the "refs/heads/" or "refs/tags/" prefix).
 - file_update.branch: branch_name. Source: Branch name (without the "refs/heads/" prefix).
 - file_update.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
+- health.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - list_submodules.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - list_submodules.ref: branch_or_tag. Source: Branch or tag name (without the "refs/heads/" or "refs/tags/" prefix).
 - merge_base.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
@@ -9547,6 +9695,7 @@ Parameter guidance:
 - raw_blob.sha: commit_sha. Source: Full or short commit SHA that uniquely identifies a commit.
 - read_submodule_file.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - read_submodule_file.ref: branch_or_tag. Source: Branch or tag name (without the "refs/heads/" or "refs/tags/" prefix).
+- snapshot_download.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - tree.path: path_component. Source: Path component relative to the project or repository root (no leading slash).
 - tree.project_id: scope_project. Source: Project ID or path containing the repository.
 - tree.ref: git_ref. Source: Branch/tag/commit to inspect. Default branch when omitted.
@@ -9634,10 +9783,34 @@ Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
 
 </details>
 
+<details><summary>archive_download</summary>
+
+```json
+{"additionalProperties":false,"properties":{"content_base64":{"type":"string"},"content_type":{"type":"string"},"exclude_paths":{"items":{"type":"string"},"type":["null","array"]},"format":{"type":"string"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"path":{"type":"string"},"project_id":{"type":"string"},"sha":{"type":"string"},"size_bytes":{"type":"integer"}},"required":["project_id","format","content_base64","size_bytes"],"type":"object"}
+```
+
+</details>
+
 <details><summary>blob</summary>
 
 ```json
 {"additionalProperties":false,"properties":{"content":{"type":"string"},"content_category":{"type":"string"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"sha":{"type":"string"},"size":{"type":"integer"}},"required":["sha","size","content","content_category"],"type":"object"}
+```
+
+</details>
+
+<details><summary>blob_batch</summary>
+
+```json
+{"additionalProperties":false,"properties":{"blobs":{"items":{"additionalProperties":false,"properties":{"content":{"type":"string"},"encoding":{"type":"string"},"path":{"type":"string"},"ref":{"type":"string"},"size":{"type":"integer"},"truncated":{"type":"boolean"}},"required":["path","ref","size","truncated","encoding","content"],"type":"object"},"type":["null","array"]},"missing":{"items":{"type":"string"},"type":["null","array"]},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"project_id":{"type":"string"}},"required":["project_id","blobs"],"type":"object"}
+```
+
+</details>
+
+<details><summary>changed_paths</summary>
+
+```json
+{"additionalProperties":false,"properties":{"changed_paths":{"items":{"additionalProperties":false,"properties":{"new_mode":{"type":"string"},"old_mode":{"type":"string"},"old_path":{"type":"string"},"path":{"type":"string"},"status":{"type":"string"}},"required":["status","path","old_path","old_mode","new_mode"],"type":"object"},"type":["null","array"]},"from":{"type":"string"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"pagination":{"additionalProperties":false,"properties":{"has_more":{"type":"boolean"},"next_page":{"type":"integer"},"next_page_token":{"type":"string"},"page":{"type":"integer"},"per_page":{"type":"integer"},"prev_page":{"type":"integer"},"total_items":{"type":"integer"},"total_pages":{"type":"integer"}},"required":["page","per_page","total_items","total_pages","next_page","prev_page","has_more"],"type":"object"},"to":{"type":"string"}},"required":["from","to","changed_paths","pagination"],"type":"object"}
 ```
 
 </details>
@@ -9738,6 +9911,22 @@ Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
 
 </details>
 
+<details><summary>commit_discussion_note_get</summary>
+
+```json
+{"additionalProperties":false,"properties":{"author":{"additionalProperties":false,"properties":{"avatar_url":{"type":"string"},"id":{"type":"integer"},"locked":{"type":"boolean"},"name":{"type":"string"},"public_email":{"type":"string"},"state":{"type":"string"},"username":{"type":"string"},"web_url":{"type":"string"}},"required":["id","username","name","locked"],"type":["null","object"]},"body":{"type":"string"},"commands_changes":{"additionalProperties":true,"type":"object"},"commit_id":{"type":"string"},"confidential":{"type":"boolean"},"created_at":{"type":"string"},"id":{"type":"integer"},"imported":{"type":"boolean"},"imported_from":{"type":"string"},"internal":{"type":"boolean"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"noteable_id":{"type":"integer"},"noteable_iid":{"type":"integer"},"noteable_type":{"type":"string"},"position":{"additionalProperties":false,"properties":{"base_sha":{"type":"string"},"head_sha":{"type":"string"},"line_range":{"additionalProperties":false,"properties":{"end":{"additionalProperties":false,"properties":{"line_code":{"type":"string"},"new_line":{"type":"integer"},"old_line":{"type":"integer"},"type":{"type":"string"}},"type":["null","object"]},"start":{"additionalProperties":false,"properties":{"line_code":{"type":"string"},"new_line":{"type":"integer"},"old_line":{"type":"integer"},"type":{"type":"string"}},"type":["null","object"]}},"type":["null","object"]},"new_line":{"type":"integer"},"new_path":{"type":"string"},"old_line":{"type":"integer"},"old_path":{"type":"string"},"position_type":{"type":"string"},"start_sha":{"type":"string"}},"type":["null","object"]},"project_id":{"type":"integer"},"resolvable":{"type":"boolean"},"resolved":{"type":"boolean"},"resolved_at":{"type":"string"},"resolved_by":{"additionalProperties":false,"properties":{"avatar_url":{"type":"string"},"id":{"type":"integer"},"locked":{"type":"boolean"},"name":{"type":"string"},"public_email":{"type":"string"},"state":{"type":"string"},"username":{"type":"string"},"web_url":{"type":"string"}},"required":["id","username","name","locked"],"type":["null","object"]},"suggestions":{"items":{"additionalProperties":false,"properties":{"appliable":{"type":"boolean"},"applied":{"type":"boolean"},"from_content":{"type":"string"},"from_line":{"type":"integer"},"id":{"type":"integer"},"to_content":{"type":"string"},"to_line":{"type":"integer"}},"required":["id","from_line","to_line","appliable","applied","from_content","to_content"],"type":"object"},"type":["null","array"]},"system":{"type":"boolean"},"type":{"type":"string"},"updated_at":{"type":"string"}},"required":["id","body","created_at","resolved","resolvable","system","internal","confidential","imported"],"type":"object"}
+```
+
+</details>
+
+<details><summary>commit_discussion_note_list</summary>
+
+```json
+{"additionalProperties":false,"properties":{"next_steps":{"items":{"type":"string"},"type":["null","array"]},"notes":{"items":{"additionalProperties":false,"properties":{"author":{"additionalProperties":false,"properties":{"avatar_url":{"type":"string"},"id":{"type":"integer"},"locked":{"type":"boolean"},"name":{"type":"string"},"public_email":{"type":"string"},"state":{"type":"string"},"username":{"type":"string"},"web_url":{"type":"string"}},"required":["id","username","name","locked"],"type":["null","object"]},"body":{"type":"string"},"commands_changes":{"additionalProperties":true,"type":"object"},"commit_id":{"type":"string"},"confidential":{"type":"boolean"},"created_at":{"type":"string"},"id":{"type":"integer"},"imported":{"type":"boolean"},"imported_from":{"type":"string"},"internal":{"type":"boolean"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"noteable_id":{"type":"integer"},"noteable_iid":{"type":"integer"},"noteable_type":{"type":"string"},"position":{"additionalProperties":false,"properties":{"base_sha":{"type":"string"},"head_sha":{"type":"string"},"line_range":{"additionalProperties":false,"properties":{"end":{"additionalProperties":false,"properties":{"line_code":{"type":"string"},"new_line":{"type":"integer"},"old_line":{"type":"integer"},"type":{"type":"string"}},"type":["null","object"]},"start":{"additionalProperties":false,"properties":{"line_code":{"type":"string"},"new_line":{"type":"integer"},"old_line":{"type":"integer"},"type":{"type":"string"}},"type":["null","object"]}},"type":["null","object"]},"new_line":{"type":"integer"},"new_path":{"type":"string"},"old_line":{"type":"integer"},"old_path":{"type":"string"},"position_type":{"type":"string"},"start_sha":{"type":"string"}},"type":["null","object"]},"project_id":{"type":"integer"},"resolvable":{"type":"boolean"},"resolved":{"type":"boolean"},"resolved_at":{"type":"string"},"resolved_by":{"additionalProperties":false,"properties":{"avatar_url":{"type":"string"},"id":{"type":"integer"},"locked":{"type":"boolean"},"name":{"type":"string"},"public_email":{"type":"string"},"state":{"type":"string"},"username":{"type":"string"},"web_url":{"type":"string"}},"required":["id","username","name","locked"],"type":["null","object"]},"suggestions":{"items":{"additionalProperties":false,"properties":{"appliable":{"type":"boolean"},"applied":{"type":"boolean"},"from_content":{"type":"string"},"from_line":{"type":"integer"},"id":{"type":"integer"},"to_content":{"type":"string"},"to_line":{"type":"integer"}},"required":["id","from_line","to_line","appliable","applied","from_content","to_content"],"type":"object"},"type":["null","array"]},"system":{"type":"boolean"},"type":{"type":"string"},"updated_at":{"type":"string"}},"required":["id","body","created_at","resolved","resolvable","system","internal","confidential","imported"],"type":"object"},"type":["null","array"]}},"required":["notes"],"type":"object"}
+```
+
+</details>
+
 <details><summary>commit_discussion_update_note</summary>
 
 ```json
@@ -9786,6 +9975,14 @@ Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
 
 </details>
 
+<details><summary>commit_sequence</summary>
+
+```json
+{"additionalProperties":false,"properties":{"count":{"type":"integer"},"first_parent":{"type":"boolean"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"project_id":{"type":"string"},"sha":{"type":"string"}},"required":["project_id","sha","first_parent","count"],"type":"object"}
+```
+
+</details>
+
 <details><summary>commit_signature</summary>
 
 ```json
@@ -9826,10 +10023,34 @@ Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
 
 </details>
 
+<details><summary>diff_stats</summary>
+
+```json
+{"additionalProperties":false,"properties":{"diff_stats":{"items":{"additionalProperties":false,"properties":{"additions":{"type":"integer"},"deletions":{"type":"integer"},"old_path":{"type":"string"},"path":{"type":"string"}},"required":["path","old_path","additions","deletions"],"type":"object"},"type":["null","array"]},"from":{"type":"string"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"pagination":{"additionalProperties":false,"properties":{"has_more":{"type":"boolean"},"next_page":{"type":"integer"},"next_page_token":{"type":"string"},"page":{"type":"integer"},"per_page":{"type":"integer"},"prev_page":{"type":"integer"},"total_items":{"type":"integer"},"total_pages":{"type":"integer"}},"required":["page","per_page","total_items","total_pages","next_page","prev_page","has_more"],"type":"object"},"to":{"type":"string"}},"required":["from","to","diff_stats","pagination"],"type":"object"}
+```
+
+</details>
+
+<details><summary>diverging_commits</summary>
+
+```json
+{"additionalProperties":false,"properties":{"ahead":{"type":"integer"},"behind":{"type":"integer"},"from":{"type":"string"},"max_count":{"type":"integer"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"to":{"type":"string"}},"required":["from","to","behind","ahead"],"type":"object"}
+```
+
+</details>
+
 <details><summary>file_blame</summary>
 
 ```json
 {"additionalProperties":false,"properties":{"file_path":{"type":"string"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"ranges":{"items":{"additionalProperties":false,"properties":{"commit":{"additionalProperties":false,"properties":{"author_email":{"type":"string"},"author_name":{"type":"string"},"authored_date":{"type":"string"},"committed_date":{"type":"string"},"id":{"type":"string"},"message":{"type":"string"}},"required":["id","message","author_name","author_email"],"type":"object"},"lines":{"items":{"type":"string"},"type":["null","array"]}},"required":["commit","lines"],"type":"object"},"type":["null","array"]}},"required":["file_path","ranges"],"type":"object"}
+```
+
+</details>
+
+<details><summary>file_blame_metadata</summary>
+
+```json
+{"additionalProperties":false,"properties":{"blob_id":{"type":"string"},"commit_id":{"type":"string"},"content":{"type":"string"},"content_sha256":{"type":"string"},"encoding":{"type":"string"},"execute_filemode":{"type":"boolean"},"file_name":{"type":"string"},"file_path":{"type":"string"},"last_commit_id":{"type":"string"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"ref":{"type":"string"},"size":{"type":"integer"}},"required":["file_name","file_path","size","encoding","ref","blob_id","commit_id","last_commit_id","execute_filemode","content_sha256"],"type":"object"}
 ```
 
 </details>
@@ -9898,6 +10119,14 @@ Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
 
 </details>
 
+<details><summary>health</summary>
+
+```json
+{"additionalProperties":false,"properties":{"alternates":{"additionalProperties":false,"properties":{"last_modified":{"type":"string"},"object_directories":{"items":{"type":"string"},"type":["null","array"]}},"type":["null","object"]},"bitmap":{"additionalProperties":false,"properties":{"has_hash_cache":{"type":"boolean"},"has_lookup_table":{"type":"boolean"},"version":{"type":"integer"}},"required":["has_hash_cache","has_lookup_table","version"],"type":["null","object"]},"commit_graph":{"additionalProperties":false,"properties":{"commit_graph_chain_length":{"type":"integer"},"has_bloom_filters":{"type":"boolean"},"has_generation_data":{"type":"boolean"},"has_generation_data_overflow":{"type":"boolean"}},"required":["commit_graph_chain_length","has_bloom_filters","has_generation_data","has_generation_data_overflow"],"type":["null","object"]},"is_object_pool":{"type":"boolean"},"last_full_repack":{"additionalProperties":false,"properties":{"nanos":{"type":"integer"},"seconds":{"type":"integer"}},"required":["seconds","nanos"],"type":["null","object"]},"multi_pack_index":{"additionalProperties":false,"properties":{"packfile_count":{"type":"integer"},"version":{"type":"integer"}},"required":["packfile_count","version"],"type":["null","object"]},"multi_pack_index_bitmap":{"additionalProperties":false,"properties":{"has_hash_cache":{"type":"boolean"},"has_lookup_table":{"type":"boolean"},"version":{"type":"integer"}},"required":["has_hash_cache","has_lookup_table","version"],"type":["null","object"]},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"objects":{"additionalProperties":false,"properties":{"cruft_count":{"type":"integer"},"keep_count":{"type":"integer"},"keep_size":{"type":"integer"},"loose_objects_count":{"type":"integer"},"loose_objects_garbage_count":{"type":"integer"},"packfile_count":{"type":"integer"},"recent_size":{"type":"integer"},"reverse_index_count":{"type":"integer"},"size":{"type":"integer"},"stale_loose_objects_count":{"type":"integer"},"stale_size":{"type":"integer"}},"required":["size","recent_size","stale_size","keep_size","packfile_count","reverse_index_count","cruft_count","keep_count","loose_objects_count","stale_loose_objects_count","loose_objects_garbage_count"],"type":["null","object"]},"project_id":{"type":"string"},"references":{"additionalProperties":false,"properties":{"loose_count":{"type":"integer"},"packed_size":{"type":"integer"},"reference_backend":{"type":"string"}},"required":["loose_count","packed_size","reference_backend"],"type":["null","object"]},"size":{"type":"integer"},"updated_at":{"type":"string"}},"required":["project_id","size","is_object_pool"],"type":"object"}
+```
+
+</details>
+
 <details><summary>list_submodules</summary>
 
 ```json
@@ -9938,6 +10167,14 @@ Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
 
 </details>
 
+<details><summary>snapshot_download</summary>
+
+```json
+{"additionalProperties":false,"properties":{"content_base64":{"type":"string"},"content_type":{"type":"string"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"project_id":{"type":"string"},"size_bytes":{"type":"integer"},"wiki":{"type":"boolean"}},"required":["project_id","wiki","content_base64","size_bytes"],"type":"object"}
+```
+
+</details>
+
 <details><summary>tree</summary>
 
 ```json
@@ -9950,6 +10187,14 @@ Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
 
 ```json
 {"additionalProperties":false,"properties":{"author_email":{"type":"string"},"author_name":{"type":"string"},"authored_date":{"type":"string"},"committed_date":{"type":"string"},"committer_email":{"type":"string"},"committer_name":{"type":"string"},"created_at":{"type":"string"},"extended_trailers":{"additionalProperties":{"items":{"type":"string"},"type":["null","array"]},"type":"object"},"id":{"type":"string"},"last_pipeline":{"additionalProperties":false,"properties":{"created_at":{"type":"string"},"id":{"type":"integer"},"iid":{"type":"integer"},"name":{"type":"string"},"project_id":{"type":"integer"},"ref":{"type":"string"},"sha":{"type":"string"},"source":{"type":"string"},"status":{"type":"string"},"updated_at":{"type":"string"},"web_url":{"type":"string"}},"required":["id"],"type":["null","object"]},"message":{"type":"string"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"parent_ids":{"items":{"type":"string"},"type":["null","array"]},"project_id":{"type":"integer"},"short_id":{"type":"string"},"status":{"type":"string"},"title":{"type":"string"},"trailers":{"additionalProperties":{"type":"string"},"type":"object"},"web_url":{"type":"string"}},"required":["id","short_id","title","author_name","author_email","message"],"type":"object"}
+```
+
+</details>
+
+<details><summary>web_commit_public_key</summary>
+
+```json
+{"additionalProperties":false,"properties":{"next_steps":{"items":{"type":"string"},"type":["null","array"]},"public_key":{"type":"string"}},"required":["public_key"],"type":"object"}
 ```
 
 </details>
@@ -9972,6 +10217,7 @@ Action guidance:
 - list_group: List the runners available to a group, identified by group_id, including group-specific and shared runners. Use type and status filters when the prompt scopes runners to a group or subgroup.
 - list_managers: List the managers (individual runner processes/hosts) of a runner by runner_id. Use to see each manager's system id, version, platform, architecture, status, and contact IP for a single runner.
 - list_project: List the runners assigned to a project, identified by project_id. Use when the prompt scopes runners to one project. Use runner.enable_project or runner.disable_project to change those assignments.
+- projects: List the projects a runner is assigned to, identified by runner_id, as full project rows with pagination. Use when the prompt asks which projects a project runner serves. Only projects the caller can read are listed, and an instance runner is assigned to none. runner.list_project goes the other way, from a project to its runners.
 - register: Register a new runner using a registration token. Provide the token plus optional description, tag_list, locked, run_untagged, and access_level. The response includes the runner's authentication token needed to configure the runner agent.
 - remove: Remove (unregister) a runner by its numeric runner_id. Use runner.list or runner.list_project to obtain the runner_id first. Destructive: the runner is permanently deleted.
 - reset_group_reg_token: Reset a group's runner registration token by group_id (deprecated registration flow). Destructive: the previous registration token stops working, so confirm with the user first. Use only for legacy group-scoped runner registration. Modern flows use runner.register with a created token.
@@ -9992,6 +10238,7 @@ Parameter guidance:
 - jobs.runner_id: runner_identifier. Source: Use runner.list, runner.list_project, runner.list_group, or runner.get. runner_id is the global runner ID. Avoid: Do not pass project_id as runner_id., For project assignment actions, project_id identifies the project scope while runner_id identifies the runner.
 - list_group.group_id: scope_owner_group. Source: Use group.get or group.list outputs. Accepts numeric ID or full group path.
 - list_project.project_id: scope_owner_project. Source: Use project.get or project.list outputs. Accepts numeric ID or namespace/project path. Avoid: project_id identifies the project scope, not the runner., Use runner_id for the runner to enable, disable, reset, or inspect.
+- projects.runner_id: runner_identifier. Source: Use runner.list, runner.list_project, runner.list_group, or runner.get. runner_id is the global runner ID. Avoid: Do not pass project_id as runner_id., For project assignment actions, project_id identifies the project scope while runner_id identifies the runner.
 - remove.runner_id: runner_identifier. Source: Use runner.list, runner.list_project, runner.list_group, or runner.get. runner_id is the global runner ID. Avoid: Do not pass project_id as runner_id., For project assignment actions, project_id identifies the project scope while runner_id identifies the runner.
 - reset_group_reg_token.group_id: scope_owner_group. Source: Use group.get or group.list outputs. Accepts numeric ID or full group path.
 - reset_project_reg_token.project_id: scope_owner_project. Source: Use project.get or project.list outputs. Accepts numeric ID or namespace/project path. Avoid: project_id identifies the project scope, not the runner., Use runner_id for the runner to enable, disable, reset, or inspect.
@@ -10261,6 +10508,14 @@ Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
 
 ```json
 {"additionalProperties":false,"properties":{"next_steps":{"items":{"type":"string"},"type":["null","array"]},"pagination":{"additionalProperties":false,"properties":{"has_more":{"type":"boolean"},"next_page":{"type":"integer"},"next_page_token":{"type":"string"},"page":{"type":"integer"},"per_page":{"type":"integer"},"prev_page":{"type":"integer"},"total_items":{"type":"integer"},"total_pages":{"type":"integer"}},"required":["page","per_page","total_items","total_pages","next_page","prev_page","has_more"],"type":"object"},"runners":{"items":{"additionalProperties":false,"properties":{"active":{"type":"boolean"},"created_at":{"type":"string"},"created_by":{"additionalProperties":false,"properties":{"avatar_url":{"type":"string"},"id":{"type":"integer"},"locked":{"type":"boolean"},"name":{"type":"string"},"public_email":{"type":"string"},"state":{"type":"string"},"username":{"type":"string"},"web_url":{"type":"string"}},"required":["id","username","name","locked"],"type":["null","object"]},"description":{"type":"string"},"id":{"type":"integer"},"ip_address":{"type":"string"},"is_shared":{"type":"boolean"},"job_execution_status":{"type":"string"},"name":{"type":"string"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"online":{"type":"boolean"},"paused":{"type":"boolean"},"runner_type":{"type":"string"},"status":{"type":"string"},"token":{"type":"string"},"token_expires_at":{"type":"string"},"uuid":{"type":"string"}},"required":["id","description","name","paused","is_shared","runner_type","online","status","active"],"type":"object"},"type":["null","array"]}},"required":["runners","pagination"],"type":"object"}
+```
+
+</details>
+
+<details><summary>projects</summary>
+
+```json
+{"additionalProperties":false,"properties":{"next_steps":{"items":{"type":"string"},"type":["null","array"]},"pagination":{"additionalProperties":false,"properties":{"has_more":{"type":"boolean"},"next_page":{"type":"integer"},"next_page_token":{"type":"string"},"page":{"type":"integer"},"per_page":{"type":"integer"},"prev_page":{"type":"integer"},"total_items":{"type":"integer"},"total_pages":{"type":"integer"}},"required":["page","per_page","total_items","total_pages","next_page","prev_page","has_more"],"type":"object"},"projects":{"items":{"additionalProperties":false,"properties":{"avatar_url":{"type":"string"},"created_at":{"type":"string"},"custom_attributes":{"items":{"additionalProperties":false,"properties":{"key":{"type":"string"},"value":{"type":"string"}},"required":["key","value"],"type":"object"},"type":["null","array"]},"default_branch":{"type":"string"},"description":{"type":"string"},"forks_count":{"type":"integer"},"http_url_to_repo":{"type":"string"},"id":{"type":"integer"},"last_activity_at":{"type":"string"},"license":{"additionalProperties":false,"properties":{"html_url":{"type":"string"},"key":{"type":"string"},"name":{"type":"string"},"nickname":{"type":"string"},"source_url":{"type":"string"}},"required":["key","name","nickname","html_url","source_url"],"type":["null","object"]},"license_url":{"type":"string"},"name":{"type":"string"},"name_with_namespace":{"type":"string"},"namespace":{"additionalProperties":false,"properties":{"avatar_url":{"type":"string"},"full_path":{"type":"string"},"id":{"type":"integer"},"kind":{"type":"string"},"name":{"type":"string"},"parent_id":{"type":"integer"},"path":{"type":"string"},"web_url":{"type":"string"}},"required":["id","name","path","kind","full_path","parent_id","avatar_url","web_url"],"type":["null","object"]},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"path":{"type":"string"},"path_with_namespace":{"type":"string"},"readme_url":{"type":"string"},"repository_storage":{"type":"string"},"ssh_url_to_repo":{"type":"string"},"star_count":{"type":"integer"},"tag_list":{"items":{"type":"string"},"type":["null","array"]},"topics":{"items":{"type":"string"},"type":["null","array"]},"visibility":{"type":"string"},"web_url":{"type":"string"}},"required":["id","name","path","path_with_namespace","description","visibility","default_branch","web_url","topics","created_at"],"type":"object"},"type":["null","array"]}},"required":["projects","pagination"],"type":"object"}
 ```
 
 </details>
@@ -11552,12 +11807,18 @@ Action guidance:
 - add_gpg_key_for_user: Add a GPG key to a specific user's account by user_id (admin only). The key must be an ASCII-armored OpenPGP public key block whose fingerprint is unique across GitLab.
 - add_ssh_key: Add an SSH public key to the authenticated user's account with a title and optional expiry and usage type. Use when the prompt asks to register a new key. Destructive: whoever holds the key's private half can read and write over Git as the user from then on, and deleting the key recalls nothing, so confirm with the user first.
 - add_ssh_key_for_user: Add an SSH public key to a specific user's account (admin only) with title and optional expiry. Use when the prompt asks to register a key on behalf of another user. Destructive: whoever holds the key's private half can read and write over Git as that user from then on, and deleting the key recalls nothing, so confirm with the user first.
+- application_create: Create an OAuth application owned by the authenticated user with a name, a redirect_uri and space-separated scopes. The confidential flag defaults to true. The answer carries the client secret, which GitLab shows only this once.
+- application_delete: Delete an OAuth application the authenticated user owns, by id. Destructive and irreversible: every token issued through the application stops working.
+- application_get: Read one OAuth application the authenticated user owns by id, the numeric ID user.application_list answers, not the application_id (the OAuth client ID).
+- application_list: List the OAuth applications the authenticated user owns, one page at a time with page and per_page. Use admin.application_list for the instance's applications.
+- application_update: Rename an OAuth application the authenticated user owns or replace its scopes, by id. Send name, scopes or both. What is left out keeps its value.
 - approve: Approve a pending user sign-up by user_id (admin only). Use when the prompt asks to approve a user awaiting admin approval.
 - associations_count: Get a user's association counts (groups, projects, issues, merge requests) by user_id. Use when the prompt asks how much a user owns or is involved in before deletion.
 - avatar_get: Resolve the avatar URL for a known email address. Use this when the task already provides an email. Do not use it to search for users by name or username.
 - ban: Ban a user by user_id (admin only). Reversible via unban. Use when the prompt asks to ban a user, hiding their content.
 - block: Block a user from signing in by user_id (admin only). Reversible via unblock. Use when the prompt asks to suspend a user's access.
 - contribution_events: List a user's recent contribution events (pushes, comments, merges) by user_id, the user's ID or username, filtered by action, target type, date range, and scope. Use when the prompt asks what a user has done recently.
+- counts: Read the authenticated user's counts: open merge requests and issues assigned, every merge request assigned, open merge requests awaiting the user's review, and pending to-do items. Takes no parameters.
 - create: Create a new user account with required fields email, name, and username. Add optional admin/external flags only when explicitly requested.
 - create_current_user_pat: Create a personal access token for the authenticated user with a name, exactly one of scopes (k8s_proxy or self_rotate, the only classic scopes this route takes) or granular_scopes (a fine-grained grant), and an optional description and expiry. Use when the prompt asks to mint a new token for the current account.
 - create_impersonation_token: Create an impersonation token for a user (admin token required). Use to mint a token that can act on behalf of the target user: a classic one with scopes or a fine-grained one with granular_scopes (exactly one of the two), with an optional description and expiry.
@@ -11580,6 +11841,9 @@ Action guidance:
 - emails_for_user: List the email addresses registered on a specific user's account by user_id. Use after resolving a user with user.get. Reading another user's emails requires an admin token. Supports offset pagination plus order_by and sort.
 - event_list_contributions: List the authenticated user's contribution events (pushes, comments, issue and merge request activity) across visible resources, with action/target filters and offset pagination.
 - event_list_project: List the visible activity events for one specific project (pushes, comments, member changes, issue and merge request actions), with action/target filters and offset pagination.
+- follow: Follow a user by user_id as the authenticated user, so their activity shows in the followed users' activity feed. Following a user already followed changes nothing and says so.
+- followers: List the accounts that follow a user, by user_id, one page at a time with page and per_page. A user whose profile is private is answered as not found.
+- following: List the accounts a user follows, by user_id, one page at a time with page and per_page. A user whose profile is private is answered as not found.
 - get: Get a single user by numeric user_id. Use this when the prompt already references a concrete user account and needs detailed profile fields.
 - get_email: Fetch a single email address belonging to the authenticated user by email_id. Use after listing emails when the exact email ID is known.
 - get_gpg_key: Fetch a single GPG key belonging to the authenticated user by key_id. Use after listing keys when the exact key ID is known and the full armored key is needed.
@@ -11608,18 +11872,35 @@ Action guidance:
 - notification_group_update: Update the authenticated user's notification settings for one group. Pass group_id plus level (disabled, participating, watch, global, mention, custom), notification_email, and event flags when level is custom. Only the fields you pass are changed.
 - notification_project_get: Read the authenticated user's notification settings for one project. Use when the prompt asks how a user is notified for a specific project, or before overriding them with the project update action. Requires project membership.
 - notification_project_update: Update the authenticated user's notification settings for one project. Pass project_id plus level (disabled, participating, watch, global, mention, custom), notification_email, and event flags when level is custom. Only the fields you pass are changed.
+- preferences_get: Read the authenticated user's preferences: diffs file by file, whitespace in diffs, identities passed to CI JWTs, the policy advanced editor, the emoji skin tone and the mobile push working hours. Takes no parameters.
+- preferences_update: Update the authenticated user's preferences. Send at least one of view_diffs_file_by_file, show_whitespace_in_diffs, pass_user_identities_to_ci_jwt, policy_advanced_editor, emoji_skin_tone or the mobile_push_working_* fields. What is left out keeps its value. Enabling the mobile push working hours needs a start, a different end, a time zone and a working day.
+- push_subscription_register: Register an Apple device for push notifications of the authenticated user's to-do items, by its hexadecimal APNs device_token. Registering a token again refreshes it. GitLab serves this only while the mobile_push_registration_api feature flag is on.
+- push_subscription_unregister: Unregister a device token from push notifications, removing every subscription of the token, another user's included. Destructive. GitLab serves this only while the mobile_push_registration_api feature flag is on.
 - reject: Reject a pending user sign-up by user_id (admin only). This permanently deletes the pending user. Use only when the prompt asks to reject a registration.
+- revoke_gpg_key: Revoke a GPG key on the authenticated user's own account by key_id. Unlike user.delete_gpg_key, a revoke also marks every commit the key signed as signed by an unknown key, so those commits stop showing as verified, and then removes the key. Use when the key was compromised. Destructive and irreversible.
+- revoke_gpg_key_for_user: Revoke a GPG key on a specific user's account by user_id and key_id (admin only). Unlike user.delete_gpg_key_for_user, a revoke also marks every commit the key signed as signed by an unknown key, so those commits stop showing as verified, and then removes the key. Destructive and irreversible.
 - revoke_impersonation_token: Revoke (delete) an impersonation token for a user by token id (admin token required, destructive). Use to invalidate a token that should no longer be usable.
 - set_status: Set the authenticated user's status with emoji, message, availability, and an optional auto-clear duration. Use when the prompt asks to update your own status.
 - ssh_keys: List the authenticated user's SSH keys with pagination. Use when the prompt asks which SSH keys are on the current account.
 - ssh_keys_for_user: List SSH keys belonging to a specific user by user_id, the user's ID or username, with pagination. Use when the prompt asks which keys another user has registered.
+- support_pin_create: Create a Support PIN for the authenticated user, replacing one it had. The PIN lasts seven days and is what GitLab Support asks for to verify the account. Takes no parameters.
+- support_pin_get: Read the authenticated user's Support PIN, which GitLab Support asks for to verify the account. GitLab answers not found when the user has none or it expired. Takes no parameters.
+- support_pin_get_for_user: Read a user's Support PIN by user_id (admin only), to check the PIN a user gave GitLab Support. GitLab answers not found when the user has none or it expired.
+- support_pin_revoke_for_user: Revoke a user's Support PIN by user_id before it expires (admin only). Destructive: the PIN stops working at once and the user has to create another.
 - todo_list: List the authenticated user's to-do items. Use filters such as action, state, project_id, group_id, author_id, type, order_by, sort, and pagination to narrow pending or done items.
 - todo_mark_all_done: Mark every pending to-do item for the authenticated user as done in one call. Destructive: no action marks an item pending again and the answer does not say which items were pending, so confirm with the user first.
 - todo_mark_done: Mark a single pending to-do item as done by its ID. Find the ID with user.todo_list first.
 - unban: Unban a previously banned user by user_id (admin only). Use when the prompt asks to lift a ban.
 - unblock: Unblock a previously blocked user by user_id (admin only). Use when the prompt asks to restore a blocked user's access.
+- unfollow: Unfollow a user by user_id as the authenticated user. Unfollowing a user not followed changes nothing and says so.
 - update_service_account: Update an instance-level service account. Allows updating name, username, and email. Returns: updated service account with id, username, name, email, and unconfirmed_email. Admin-only.
+- update_status: Change some fields of the authenticated user's status and keep the rest: send only emoji, message, availability or clear_status_after. Use user.set_status to replace the whole status instead.
 - upload_avatar: Set or replace the current authenticated user's avatar image. Provide a filename plus exactly one of file_path (a local image on the MCP server) or content_base64 (base64-encoded JPG/PNG/GIF under 200 KB). Targets the token's own user. There is no user_id parameter.
+- vscode_settings_delete_all: Delete every VS Code setting the authenticated user synced through GitLab, in every context, in one call. Destructive and irreversible: to change one resource, store it with user.vscode_settings_update instead of deleting them all.
+- vscode_settings_get: Read one synced VS Code resource by resource_name and id. GitLab keeps one version of each resource and answers it whatever the id. A resource never stored is answered as not found.
+- vscode_settings_list: List the references to the stored versions of one synced VS Code resource by resource_name: settings, extensions, globalState, machines, keybindings, snippets, tasks or profiles.
+- vscode_settings_manifest: Read the manifest of the VS Code settings the authenticated user syncs through GitLab: the latest stored version of each resource. settings_context_hash scopes the extensions resource to one Web IDE context.
+- vscode_settings_update: Store one synced VS Code resource by resource_name, with its content (usually a JSON document as a string) and format version, creating it or replacing its content. The extensions resource needs a settings_context_hash.
 Parameter guidance:
 - activate.user_id: scope_user. Source: Numeric user ID (the global GitLab user ID, not a username).
 - add_email_for_user.user_id: scope_user. Source: Numeric user ID (the global GitLab user ID, not a username).
@@ -11647,6 +11928,9 @@ Parameter guidance:
 - disable_two_factor.user_id: scope_user. Source: Numeric user ID (the global GitLab user ID, not a username).
 - emails_for_user.user_id: scope_user. Source: Numeric user ID (the global GitLab user ID, not a username).
 - event_list_project.project_id: scope_project. Source: Project ID or full namespace path whose activity events should be listed. Avoid: Use the project that owns the events. Do not pass a group path or user ID here.
+- follow.user_id: scope_user. Source: Numeric user ID (the global GitLab user ID, not a username).
+- followers.user_id: scope_user. Source: Numeric user ID (the global GitLab user ID, not a username).
+- following.user_id: scope_user. Source: Numeric user ID (the global GitLab user ID, not a username).
 - get.user_id: scope_user. Source: Numeric GitLab user ID from prior list/get output or explicit task input. Avoid: Use numeric user_id. Do not pass username where an ID is required.
 - get_gpg_key_for_user.user_id: scope_user. Source: Numeric user ID (the global GitLab user ID, not a username).
 - get_impersonation_token.user_id: scope_user. Source: Numeric user ID (the global GitLab user ID, not a username).
@@ -11665,12 +11949,16 @@ Parameter guidance:
 - notification_project_get.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - notification_project_update.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - reject.user_id: scope_user. Source: Numeric user ID (the global GitLab user ID, not a username).
+- revoke_gpg_key_for_user.user_id: scope_user. Source: Numeric user ID (the global GitLab user ID, not a username).
 - revoke_impersonation_token.user_id: scope_user. Source: Numeric user ID (the global GitLab user ID, not a username).
 - ssh_keys_for_user.user_id: scope_user. Source: Numeric user ID (the global GitLab user ID, not a username).
+- support_pin_get_for_user.user_id: scope_user. Source: Numeric user ID (the global GitLab user ID, not a username).
+- support_pin_revoke_for_user.user_id: scope_user. Source: Numeric user ID (the global GitLab user ID, not a username).
 - todo_list.group_id: scope_group. Source: Numeric group ID. This action does not take a URL-encoded path, so read the ID with group.get first.
 - todo_list.project_id: scope_project. Source: Numeric project ID. This action does not take a URL-encoded path, so read the ID with project.get first.
 - unban.user_id: scope_user. Source: Numeric user ID (the global GitLab user ID, not a username).
 - unblock.user_id: scope_user. Source: Numeric user ID (the global GitLab user ID, not a username).
+- unfollow.user_id: scope_user. Source: Numeric user ID (the global GitLab user ID, not a username).
 
 User management for GitLab: full user account CRUD plus SSH/GPG keys, emails, personal access tokens (PATs), impersonation tokens, user status, todos, contribution events, notification settings, namespaces, and avatars. This is the canonical user management tool. It covers the entire /users API surface. Delete / block / ban / reject actions are destructive.
 When to use: any user-management workflow such as user CRUD (create / modify / delete / block / unblock / ban / unban / approve / reject / activate / deactivate), SSH/GPG key management, personal access token (PAT) management, impersonation tokens (admin), todos, contribution events, notification settings, namespaces, avatars, current-user status. NOT for: deploy tokens or project/group access tokens (use gitlab_access), instance-wide admin operations (use gitlab_admin), project/group memberships (use gitlab_project / gitlab_group).
@@ -11828,6 +12116,46 @@ Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
 
 </details>
 
+<details><summary>application_create</summary>
+
+```json
+{"additionalProperties":false,"properties":{"application_id":{"type":"string"},"application_name":{"type":"string"},"callback_url":{"type":"string"},"confidential":{"type":"boolean"},"granular_scopes":{"items":{"additionalProperties":false,"properties":{"access":{"type":"string"},"group_id":{"type":"integer"},"permissions":{"items":{"type":"string"},"type":["null","array"]},"project_id":{"type":"integer"}},"required":["access","permissions"],"type":"object"},"type":["null","array"]},"id":{"type":"integer"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"scopes":{"items":{"type":"string"},"type":["null","array"]},"secret":{"type":"string"},"warnings":{"items":{"type":"string"},"type":["null","array"]}},"required":["id","application_id","application_name","callback_url","confidential"],"type":"object"}
+```
+
+</details>
+
+<details><summary>application_delete</summary>
+
+```json
+{"additionalProperties":false,"properties":{"message":{"type":"string"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"status":{"type":"string"}},"required":["status","message"],"type":"object"}
+```
+
+</details>
+
+<details><summary>application_get</summary>
+
+```json
+{"additionalProperties":false,"properties":{"application_id":{"type":"string"},"application_name":{"type":"string"},"callback_url":{"type":"string"},"confidential":{"type":"boolean"},"granular_scopes":{"items":{"additionalProperties":false,"properties":{"access":{"type":"string"},"group_id":{"type":"integer"},"permissions":{"items":{"type":"string"},"type":["null","array"]},"project_id":{"type":"integer"}},"required":["access","permissions"],"type":"object"},"type":["null","array"]},"id":{"type":"integer"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"scopes":{"items":{"type":"string"},"type":["null","array"]},"secret":{"type":"string"},"warnings":{"items":{"type":"string"},"type":["null","array"]}},"required":["id","application_id","application_name","callback_url","confidential"],"type":"object"}
+```
+
+</details>
+
+<details><summary>application_list</summary>
+
+```json
+{"additionalProperties":false,"properties":{"applications":{"items":{"additionalProperties":false,"properties":{"application_id":{"type":"string"},"application_name":{"type":"string"},"callback_url":{"type":"string"},"confidential":{"type":"boolean"},"granular_scopes":{"items":{"additionalProperties":false,"properties":{"access":{"type":"string"},"group_id":{"type":"integer"},"permissions":{"items":{"type":"string"},"type":["null","array"]},"project_id":{"type":"integer"}},"required":["access","permissions"],"type":"object"},"type":["null","array"]},"id":{"type":"integer"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"scopes":{"items":{"type":"string"},"type":["null","array"]},"secret":{"type":"string"},"warnings":{"items":{"type":"string"},"type":["null","array"]}},"required":["id","application_id","application_name","callback_url","confidential"],"type":"object"},"type":["null","array"]},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"pagination":{"additionalProperties":false,"properties":{"has_more":{"type":"boolean"},"next_page":{"type":"integer"},"next_page_token":{"type":"string"},"page":{"type":"integer"},"per_page":{"type":"integer"},"prev_page":{"type":"integer"},"total_items":{"type":"integer"},"total_pages":{"type":"integer"}},"required":["page","per_page","total_items","total_pages","next_page","prev_page","has_more"],"type":"object"}},"required":["applications","pagination"],"type":"object"}
+```
+
+</details>
+
+<details><summary>application_update</summary>
+
+```json
+{"additionalProperties":false,"properties":{"application_id":{"type":"string"},"application_name":{"type":"string"},"callback_url":{"type":"string"},"confidential":{"type":"boolean"},"granular_scopes":{"items":{"additionalProperties":false,"properties":{"access":{"type":"string"},"group_id":{"type":"integer"},"permissions":{"items":{"type":"string"},"type":["null","array"]},"project_id":{"type":"integer"}},"required":["access","permissions"],"type":"object"},"type":["null","array"]},"id":{"type":"integer"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"scopes":{"items":{"type":"string"},"type":["null","array"]},"secret":{"type":"string"},"warnings":{"items":{"type":"string"},"type":["null","array"]}},"required":["id","application_id","application_name","callback_url","confidential"],"type":"object"}
+```
+
+</details>
+
 <details><summary>approve</summary>
 
 ```json
@@ -11872,6 +12200,14 @@ Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
 
 ```json
 {"additionalProperties":false,"properties":{"events":{"items":{"additionalProperties":false,"properties":{"action_name":{"type":"string"},"author":{"additionalProperties":false,"properties":{"avatar_url":{"type":"string"},"created_at":{"type":"string"},"id":{"type":"integer"},"name":{"type":"string"},"state":{"type":"string"},"username":{"type":"string"},"web_url":{"type":"string"}},"required":["id"],"type":["null","object"]},"author_id":{"type":"integer"},"author_username":{"type":"string"},"created_at":{"type":"string"},"id":{"type":"integer"},"imported":{"type":"boolean"},"imported_from":{"type":"string"},"note":{"additionalProperties":false,"properties":{"attachment":{"type":"string"},"author":{"additionalProperties":false,"properties":{"avatar_url":{"type":"string"},"email":{"type":"string"},"id":{"type":"integer"},"name":{"type":"string"},"state":{"type":"string"},"username":{"type":"string"},"web_url":{"type":"string"}},"required":["id"],"type":["null","object"]},"body":{"type":"string"},"commit_id":{"type":"string"},"confidential":{"type":"boolean"},"created_at":{"type":"string"},"expires_at":{"type":"string"},"file_name":{"type":"string"},"id":{"type":"integer"},"internal":{"type":"boolean"},"noteable_id":{"type":"integer"},"noteable_iid":{"type":"integer"},"noteable_type":{"type":"string"},"position":{"additionalProperties":false,"properties":{"base_sha":{"type":"string"},"head_sha":{"type":"string"},"line_range":{"additionalProperties":false,"properties":{"end":{"additionalProperties":false,"properties":{"line_code":{"type":"string"},"new_line":{"type":"integer"},"old_line":{"type":"integer"},"type":{"type":"string"}},"type":["null","object"]},"start":{"additionalProperties":false,"properties":{"line_code":{"type":"string"},"new_line":{"type":"integer"},"old_line":{"type":"integer"},"type":{"type":"string"}},"type":["null","object"]}},"type":["null","object"]},"new_line":{"type":"integer"},"new_path":{"type":"string"},"old_line":{"type":"integer"},"old_path":{"type":"string"},"position_type":{"type":"string"},"start_sha":{"type":"string"}},"type":["null","object"]},"project_id":{"type":"integer"},"resolvable":{"type":"boolean"},"resolved":{"type":"boolean"},"resolved_at":{"type":"string"},"resolved_by":{"additionalProperties":false,"properties":{"avatar_url":{"type":"string"},"email":{"type":"string"},"id":{"type":"integer"},"name":{"type":"string"},"state":{"type":"string"},"username":{"type":"string"},"web_url":{"type":"string"}},"required":["id"],"type":["null","object"]},"system":{"type":"boolean"},"title":{"type":"string"},"type":{"type":"string"},"updated_at":{"type":"string"}},"required":["id","system","resolvable","resolved","internal","confidential"],"type":["null","object"]},"project_id":{"type":"integer"},"push_data":{"additionalProperties":false,"properties":{"action":{"type":"string"},"commit_count":{"type":"integer"},"commit_from":{"type":"string"},"commit_title":{"type":"string"},"commit_to":{"type":"string"},"ref":{"type":"string"},"ref_type":{"type":"string"}},"required":["commit_count"],"type":["null","object"]},"target_id":{"type":"integer"},"target_iid":{"type":"integer"},"target_title":{"type":"string"},"target_type":{"type":"string"},"target_url":{"type":"string"},"wiki_page":{"additionalProperties":false,"properties":{"format":{"type":"string"},"slug":{"type":"string"},"title":{"type":"string"},"wiki_page_meta_id":{"type":"integer"}},"type":["null","object"]}},"required":["id","project_id","action_name","author_id","imported"],"type":"object"},"type":["null","array"]},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"pagination":{"additionalProperties":false,"properties":{"has_more":{"type":"boolean"},"next_page":{"type":"integer"},"next_page_token":{"type":"string"},"page":{"type":"integer"},"per_page":{"type":"integer"},"prev_page":{"type":"integer"},"total_items":{"type":"integer"},"total_pages":{"type":"integer"}},"required":["page","per_page","total_items","total_pages","next_page","prev_page","has_more"],"type":"object"}},"required":["events","pagination"],"type":"object"}
+```
+
+</details>
+
+<details><summary>counts</summary>
+
+```json
+{"additionalProperties":false,"properties":{"assigned_issues":{"type":"integer"},"assigned_merge_requests":{"type":"integer"},"merge_requests":{"type":"integer"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"review_requested_merge_requests":{"type":"integer"},"todos":{"type":"integer"}},"required":["merge_requests","assigned_issues","assigned_merge_requests","review_requested_merge_requests","todos"],"type":"object"}
 ```
 
 </details>
@@ -12048,6 +12384,30 @@ Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
 
 ```json
 {"additionalProperties":false,"properties":{"events":{"items":{"additionalProperties":false,"properties":{"action_name":{"type":"string"},"author":{"additionalProperties":false,"properties":{"avatar_url":{"type":"string"},"created_at":{"type":"string"},"id":{"type":"integer"},"name":{"type":"string"},"state":{"type":"string"},"username":{"type":"string"},"web_url":{"type":"string"}},"required":["id"],"type":["null","object"]},"author_id":{"type":"integer"},"author_username":{"type":"string"},"created_at":{"type":"string"},"id":{"type":"integer"},"imported":{"type":"boolean"},"imported_from":{"type":"string"},"note":{"additionalProperties":false,"properties":{"attachment":{"type":"string"},"author":{"additionalProperties":false,"properties":{"avatar_url":{"type":"string"},"email":{"type":"string"},"id":{"type":"integer"},"name":{"type":"string"},"state":{"type":"string"},"username":{"type":"string"},"web_url":{"type":"string"}},"required":["id"],"type":["null","object"]},"body":{"type":"string"},"created_at":{"type":"string"},"id":{"type":"integer"},"noteable_id":{"type":"integer"},"noteable_iid":{"type":"integer"},"noteable_type":{"type":"string"},"system":{"type":"boolean"}},"required":["id","system"],"type":["null","object"]},"project_id":{"type":"integer"},"push_data":{"additionalProperties":false,"properties":{"action":{"type":"string"},"commit_count":{"type":"integer"},"commit_from":{"type":"string"},"commit_title":{"type":"string"},"commit_to":{"type":"string"},"ref":{"type":"string"},"ref_type":{"type":"string"}},"required":["commit_count"],"type":["null","object"]},"target_id":{"type":"integer"},"target_iid":{"type":"integer"},"target_title":{"type":"string"},"target_type":{"type":"string"},"target_url":{"type":"string"},"wiki_page":{"additionalProperties":false,"properties":{"format":{"type":"string"},"slug":{"type":"string"},"title":{"type":"string"},"wiki_page_meta_id":{"type":"integer"}},"type":["null","object"]}},"required":["id","project_id","action_name","author_id","imported"],"type":"object"},"type":["null","array"]},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"pagination":{"additionalProperties":false,"properties":{"has_more":{"type":"boolean"},"next_page":{"type":"integer"},"next_page_token":{"type":"string"},"page":{"type":"integer"},"per_page":{"type":"integer"},"prev_page":{"type":"integer"},"total_items":{"type":"integer"},"total_pages":{"type":"integer"}},"required":["page","per_page","total_items","total_pages","next_page","prev_page","has_more"],"type":"object"}},"required":["events","pagination"],"type":"object"}
+```
+
+</details>
+
+<details><summary>follow</summary>
+
+```json
+{"additionalProperties":false,"properties":{"changed":{"type":"boolean"},"following":{"type":"boolean"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"user":{"additionalProperties":false,"properties":{"avatar_path":{"type":"string"},"avatar_url":{"type":"string"},"id":{"type":"integer"},"locked":{"type":"boolean"},"name":{"type":"string"},"public_email":{"type":"string"},"state":{"type":"string"},"username":{"type":"string"},"web_url":{"type":"string"}},"required":["id","username","name","state","locked"],"type":"object"}},"required":["following","changed","user"],"type":"object"}
+```
+
+</details>
+
+<details><summary>followers</summary>
+
+```json
+{"additionalProperties":false,"properties":{"next_steps":{"items":{"type":"string"},"type":["null","array"]},"pagination":{"additionalProperties":false,"properties":{"has_more":{"type":"boolean"},"next_page":{"type":"integer"},"next_page_token":{"type":"string"},"page":{"type":"integer"},"per_page":{"type":"integer"},"prev_page":{"type":"integer"},"total_items":{"type":"integer"},"total_pages":{"type":"integer"}},"required":["page","per_page","total_items","total_pages","next_page","prev_page","has_more"],"type":"object"},"relation":{"type":"string"},"user_id":{"type":"integer"},"users":{"items":{"additionalProperties":false,"properties":{"avatar_path":{"type":"string"},"avatar_url":{"type":"string"},"id":{"type":"integer"},"locked":{"type":"boolean"},"name":{"type":"string"},"public_email":{"type":"string"},"state":{"type":"string"},"username":{"type":"string"},"web_url":{"type":"string"}},"required":["id","username","name","state","locked"],"type":"object"},"type":["null","array"]}},"required":["user_id","relation","users","pagination"],"type":"object"}
+```
+
+</details>
+
+<details><summary>following</summary>
+
+```json
+{"additionalProperties":false,"properties":{"next_steps":{"items":{"type":"string"},"type":["null","array"]},"pagination":{"additionalProperties":false,"properties":{"has_more":{"type":"boolean"},"next_page":{"type":"integer"},"next_page_token":{"type":"string"},"page":{"type":"integer"},"per_page":{"type":"integer"},"prev_page":{"type":"integer"},"total_items":{"type":"integer"},"total_pages":{"type":"integer"}},"required":["page","per_page","total_items","total_pages","next_page","prev_page","has_more"],"type":"object"},"relation":{"type":"string"},"user_id":{"type":"integer"},"users":{"items":{"additionalProperties":false,"properties":{"avatar_path":{"type":"string"},"avatar_url":{"type":"string"},"id":{"type":"integer"},"locked":{"type":"boolean"},"name":{"type":"string"},"public_email":{"type":"string"},"state":{"type":"string"},"username":{"type":"string"},"web_url":{"type":"string"}},"required":["id","username","name","state","locked"],"type":"object"},"type":["null","array"]}},"required":["user_id","relation","users","pagination"],"type":"object"}
 ```
 
 </details>
@@ -12276,10 +12636,58 @@ Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
 
 </details>
 
+<details><summary>preferences_get</summary>
+
+```json
+{"additionalProperties":false,"properties":{"emoji_skin_tone":{"type":"string"},"id":{"type":"integer"},"mobile_push_working_days":{"items":{"type":"string"},"type":["null","array"]},"mobile_push_working_hours_enabled":{"type":"boolean"},"mobile_push_working_hours_end":{"type":["null","integer"]},"mobile_push_working_hours_start":{"type":["null","integer"]},"mobile_push_working_hours_time_zone":{"type":"string"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"pass_user_identities_to_ci_jwt":{"type":"boolean"},"policy_advanced_editor":{"type":"boolean"},"show_whitespace_in_diffs":{"type":"boolean"},"user_id":{"type":"integer"},"view_diffs_file_by_file":{"type":"boolean"}},"required":["id","user_id","view_diffs_file_by_file","show_whitespace_in_diffs","pass_user_identities_to_ci_jwt","policy_advanced_editor","mobile_push_working_hours_enabled"],"type":"object"}
+```
+
+</details>
+
+<details><summary>preferences_update</summary>
+
+```json
+{"additionalProperties":false,"properties":{"emoji_skin_tone":{"type":"string"},"id":{"type":"integer"},"mobile_push_working_days":{"items":{"type":"string"},"type":["null","array"]},"mobile_push_working_hours_enabled":{"type":"boolean"},"mobile_push_working_hours_end":{"type":["null","integer"]},"mobile_push_working_hours_start":{"type":["null","integer"]},"mobile_push_working_hours_time_zone":{"type":"string"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"pass_user_identities_to_ci_jwt":{"type":"boolean"},"policy_advanced_editor":{"type":"boolean"},"show_whitespace_in_diffs":{"type":"boolean"},"user_id":{"type":"integer"},"view_diffs_file_by_file":{"type":"boolean"}},"required":["id","user_id","view_diffs_file_by_file","show_whitespace_in_diffs","pass_user_identities_to_ci_jwt","policy_advanced_editor","mobile_push_working_hours_enabled"],"type":"object"}
+```
+
+</details>
+
+<details><summary>push_subscription_register</summary>
+
+```json
+{"additionalProperties":false,"properties":{"created_at":{"type":"string"},"id":{"type":"integer"},"next_steps":{"items":{"type":"string"},"type":["null","array"]}},"required":["id"],"type":"object"}
+```
+
+</details>
+
+<details><summary>push_subscription_unregister</summary>
+
+```json
+{"additionalProperties":false,"properties":{"next_steps":{"items":{"type":"string"},"type":["null","array"]},"unregistered":{"type":"boolean"}},"required":["unregistered"],"type":"object"}
+```
+
+</details>
+
 <details><summary>reject</summary>
 
 ```json
 {"additionalProperties":false,"properties":{"action":{"type":"string"},"note":{"type":"string"},"success":{"type":"boolean"},"user_id":{"type":"integer"}},"required":["user_id","action","success"],"type":"object"}
+```
+
+</details>
+
+<details><summary>revoke_gpg_key</summary>
+
+```json
+{"additionalProperties":false,"properties":{"key_id":{"type":"integer"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"revoked":{"type":"boolean"},"user_id":{"type":"integer"}},"required":["key_id","revoked"],"type":"object"}
+```
+
+</details>
+
+<details><summary>revoke_gpg_key_for_user</summary>
+
+```json
+{"additionalProperties":false,"properties":{"key_id":{"type":"integer"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"revoked":{"type":"boolean"},"user_id":{"type":"integer"}},"required":["key_id","revoked"],"type":"object"}
 ```
 
 </details>
@@ -12312,6 +12720,38 @@ Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
 
 ```json
 {"additionalProperties":false,"properties":{"keys":{"items":{"additionalProperties":false,"properties":{"created_at":{"type":"string"},"expires_at":{"type":"string"},"id":{"type":"integer"},"key":{"type":"string"},"last_used_at":{"type":"string"},"title":{"type":"string"},"usage_type":{"type":"string"}},"required":["id","title","key"],"type":"object"},"type":["null","array"]},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"pagination":{"additionalProperties":false,"properties":{"has_more":{"type":"boolean"},"next_page":{"type":"integer"},"next_page_token":{"type":"string"},"page":{"type":"integer"},"per_page":{"type":"integer"},"prev_page":{"type":"integer"},"total_items":{"type":"integer"},"total_pages":{"type":"integer"}},"required":["page","per_page","total_items","total_pages","next_page","prev_page","has_more"],"type":"object"}},"required":["keys","pagination"],"type":"object"}
+```
+
+</details>
+
+<details><summary>support_pin_create</summary>
+
+```json
+{"additionalProperties":false,"properties":{"expires_at":{"type":"string"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"pin":{"type":"string"},"user_id":{"type":"integer"}},"required":["pin"],"type":"object"}
+```
+
+</details>
+
+<details><summary>support_pin_get</summary>
+
+```json
+{"additionalProperties":false,"properties":{"expires_at":{"type":"string"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"pin":{"type":"string"},"user_id":{"type":"integer"}},"required":["pin"],"type":"object"}
+```
+
+</details>
+
+<details><summary>support_pin_get_for_user</summary>
+
+```json
+{"additionalProperties":false,"properties":{"expires_at":{"type":"string"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"pin":{"type":"string"},"user_id":{"type":"integer"}},"required":["pin"],"type":"object"}
+```
+
+</details>
+
+<details><summary>support_pin_revoke_for_user</summary>
+
+```json
+{"additionalProperties":false,"properties":{"next_steps":{"items":{"type":"string"},"type":["null","array"]},"revoked":{"type":"boolean"},"user_id":{"type":"integer"}},"required":["user_id","revoked"],"type":"object"}
 ```
 
 </details>
@@ -12356,6 +12796,14 @@ Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
 
 </details>
 
+<details><summary>unfollow</summary>
+
+```json
+{"additionalProperties":false,"properties":{"changed":{"type":"boolean"},"following":{"type":"boolean"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"user":{"additionalProperties":false,"properties":{"avatar_path":{"type":"string"},"avatar_url":{"type":"string"},"id":{"type":"integer"},"locked":{"type":"boolean"},"name":{"type":"string"},"public_email":{"type":"string"},"state":{"type":"string"},"username":{"type":"string"},"web_url":{"type":"string"}},"required":["id","username","name","state","locked"],"type":"object"}},"required":["following","changed","user"],"type":"object"}
+```
+
+</details>
+
 <details><summary>update_service_account</summary>
 
 ```json
@@ -12364,10 +12812,58 @@ Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
 
 </details>
 
+<details><summary>update_status</summary>
+
+```json
+{"additionalProperties":false,"properties":{"availability":{"type":"string"},"clear_status_at":{"type":"string"},"emoji":{"type":"string"},"message":{"type":"string"},"message_html":{"type":"string"},"next_steps":{"items":{"type":"string"},"type":["null","array"]}},"type":"object"}
+```
+
+</details>
+
 <details><summary>upload_avatar</summary>
 
 ```json
 {"additionalProperties":false,"properties":{"avatar_url":{"type":"string"},"bio":{"type":"string"},"bio_html":{"type":"string"},"bot":{"type":"boolean"},"can_create_group":{"type":"boolean"},"can_create_project":{"type":"boolean"},"color_scheme_id":{"type":"integer"},"commit_email":{"type":"string"},"confirmed_at":{"type":"string"},"created_at":{"type":"string"},"created_by":{"additionalProperties":false,"properties":{"avatar_url":{"type":"string"},"created_at":{"type":"string"},"id":{"type":"integer"},"name":{"type":"string"},"state":{"type":"string"},"username":{"type":"string"},"web_url":{"type":"string"}},"required":["id","username","name","state"],"type":["null","object"]},"current_sign_in_at":{"type":"string"},"current_sign_in_ip":{"type":"string"},"custom_attributes":{"items":{"additionalProperties":false,"properties":{"key":{"type":"string"},"value":{"type":"string"}},"required":["key","value"],"type":"object"},"type":["null","array"]},"discord":{"type":"string"},"email":{"type":"string"},"enterprise_group_associated_at":{"type":"string"},"enterprise_group_id":{"type":["null","integer"]},"external":{"type":"boolean"},"extra_shared_runners_minutes_limit":{"type":"integer"},"followers":{"type":["null","integer"]},"following":{"type":["null","integer"]},"github":{"type":"string"},"id":{"type":"integer"},"identities":{"items":{"additionalProperties":false,"properties":{"extern_uid":{"type":"string"},"provider":{"type":"string"}},"required":["provider","extern_uid"],"type":"object"},"type":["null","array"]},"is_admin":{"type":"boolean"},"is_auditor":{"type":"boolean"},"is_followed":{"type":["null","boolean"]},"job_title":{"type":"string"},"last_activity_on":{"type":"string"},"last_sign_in_at":{"type":"string"},"last_sign_in_ip":{"type":"string"},"linkedin":{"type":"string"},"local_time":{"type":"string"},"location":{"type":"string"},"locked":{"type":"boolean"},"name":{"type":"string"},"namespace_id":{"type":"integer"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"note":{"type":"string"},"organization":{"type":"string"},"preferred_language":{"type":"string"},"private_profile":{"type":"boolean"},"projects_limit":{"type":"integer"},"pronouns":{"type":"string"},"provisioned_by_group_id":{"type":["null","integer"]},"provisioned_by_project_id":{"type":["null","integer"]},"public_email":{"type":"string"},"scim_identities":{"items":{"additionalProperties":false,"properties":{"active":{"type":"boolean"},"extern_uid":{"type":"string"},"group_id":{"type":"integer"}},"required":["extern_uid","group_id","active"],"type":"object"},"type":["null","array"]},"shared_runners_minutes_limit":{"type":"integer"},"state":{"type":"string"},"theme_id":{"type":"integer"},"twitter":{"type":"string"},"two_factor_enabled":{"type":"boolean"},"unconfirmed_email":{"type":"string"},"username":{"type":"string"},"using_license_seat":{"type":"boolean"},"web_url":{"type":"string"},"website_url":{"type":"string"},"work_information":{"type":"string"}},"required":["id","username","email","name","state","web_url","avatar_url","is_admin","is_auditor","bot","two_factor_enabled","external","locked","private_profile","projects_limit","can_create_project","can_create_group","using_license_seat"],"type":"object"}
+```
+
+</details>
+
+<details><summary>vscode_settings_delete_all</summary>
+
+```json
+{"additionalProperties":false,"properties":{"deleted":{"description":"True once GitLab has deleted every synced VS Code setting of the caller","type":"boolean"},"next_steps":{"items":{"type":"string"},"type":["null","array"]}},"required":["deleted"],"type":"object"}
+```
+
+</details>
+
+<details><summary>vscode_settings_get</summary>
+
+```json
+{"additionalProperties":false,"properties":{"content":{"type":"string"},"found":{"type":"boolean"},"machine_id":{"type":"string"},"machines":{"items":{"additionalProperties":false,"properties":{"id":{"type":"integer"},"name":{"type":"string"},"platform":{"type":"string"}},"required":["id","name","platform"],"type":"object"},"type":["null","array"]},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"resource_name":{"type":"string"},"version":{"type":"integer"}},"required":["resource_name","found"],"type":"object"}
+```
+
+</details>
+
+<details><summary>vscode_settings_list</summary>
+
+```json
+{"additionalProperties":false,"properties":{"next_steps":{"items":{"type":"string"},"type":["null","array"]},"references":{"items":{"additionalProperties":false,"properties":{"created":{"type":"integer"},"url":{"type":"string"}},"required":["url","created"],"type":"object"},"type":["null","array"]},"resource_name":{"type":"string"}},"required":["resource_name","references"],"type":"object"}
+```
+
+</details>
+
+<details><summary>vscode_settings_manifest</summary>
+
+```json
+{"additionalProperties":false,"properties":{"latest":{"additionalProperties":{"type":"string"},"type":"object"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"session":{"type":"string"}},"required":["session"],"type":"object"}
+```
+
+</details>
+
+<details><summary>vscode_settings_update</summary>
+
+```json
+{"additionalProperties":false,"properties":{"etag":{"type":"string"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"resource_name":{"type":"string"},"stored":{"type":"boolean"}},"required":["resource_name","stored"],"type":"object"}
 ```
 
 </details>
@@ -13963,7 +14459,7 @@ Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
 
 ## Individual Tools
 
-When `GITLAB_MCP_TOOL_SURFACE=individual`, up to 1145 individual tools are registered on GitLab.com Enterprise/Premium; self-managed Enterprise/Premium registers 1124.
+When `GITLAB_MCP_TOOL_SURFACE=individual`, up to 1194 individual tools are registered on GitLab.com Enterprise/Premium; self-managed Enterprise/Premium registers 1173.
 Grouped by domain:
 
 ### access (8 tools)
@@ -14675,7 +15171,7 @@ Update an issue board's name or list visibility, and on Premium and Ultimate its
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
-### branch (7 tools)
+### branch (10 tools)
 
 #### gitlab_branch_create
 
@@ -14712,6 +15208,17 @@ Delete all branches merged into the default branch. Returns: a success confirmat
 
 Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
 
+#### gitlab_branch_exists
+
+Check whether a branch exists without reading it (HEAD request). Returns: the project, the branch name and an exists flag. GitLab answers a project the token cannot see as not found too. See also: gitlab_branch_get, gitlab_branch_create, gitlab_branch_list.
+
+**Parameters:**
+
+- `branch_name` (string) (required): Branch name to check (param 'branch_name' not 'branch'). Names are case-sensitive
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
 #### gitlab_branch_get
 
 Get a single branch by name. Returns: the branch with protection, default, and merged flags, push/merge permissions, the head commit object, and web URL. See also: gitlab_branch_list, gitlab_branch_protect, gitlab_branch_unprotect.
@@ -14722,6 +15229,31 @@ Get a single branch by name. Returns: the branch with protection, default, and m
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_branch_legacy_protect
+
+Protect an existing branch through the branches API, letting Developers push or merge with developers_can_push and developers_can_merge (Maintainers only otherwise). Creates the rule of that exact name or updates it, and a given flag replaces the rule's push or merge access entries. Returns: the branch with its protected and developers_can_push/merge flags. See also: gitlab_branch_protect, gitlab_branch_legacy_unprotect, gitlab_protected_branch_get.
+
+**Parameters:**
+
+- `branch_name` (string) (required): Name of an existing branch, not a wildcard (branch.protect takes one)
+- `developers_can_merge` (boolean): When true, Developers and Maintainers may merge. When false, only Maintainers. On a new rule an omitted value means Maintainers. On an existing rule an omitted value leaves the merge access unchanged, and a given value replaces every merge access entry the rule had
+- `developers_can_push` (boolean): When true, Developers and Maintainers may push. When false, only Maintainers. On a new rule an omitted value means Maintainers. On an existing rule an omitted value leaves the push access unchanged, and a given value replaces every push access entry the rule had
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_branch_legacy_unprotect
+
+Remove the protection rule named exactly as an existing branch through the branches API (idempotent). A wildcard rule matching the branch is left in place. Returns: the branch with its protected and developers_can_push/merge flags. See also: gitlab_branch_unprotect, gitlab_branch_legacy_protect, gitlab_protected_branches_list.
+
+**Parameters:**
+
+- `branch_name` (string) (required): Name of an existing branch whose protection rule of the same name is removed
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+
+Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
 
 #### gitlab_branch_list
 
@@ -14974,7 +15506,7 @@ Update a CI/CD variable, selecting an environment-scoped instance via the filter
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
-### commit (13 tools)
+### commit (16 tools)
 
 #### gitlab_commit_cherry_pick
 
@@ -15057,6 +15589,31 @@ Get the file diffs of a single commit, optionally in unified-diff format. Return
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
+#### gitlab_commit_discussion_note_get
+
+Get one note of a commit discussion thread. Returns: the note (author, body, timestamps, system flag, resolvable and resolved state, diff position). See also: gitlab_commit_discussion_note_list, gitlab_update_commit_discussion_note, gitlab_delete_commit_discussion_note.
+
+**Parameters:**
+
+- `commit_sha` (string) (required): SHA of the commit the discussion is on (a branch or tag name naming it is also accepted)
+- `discussion_id` (string) (required): Discussion ID
+- `note_id` (integer) (required): Note ID to read
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_commit_discussion_note_list
+
+List the notes of a commit discussion thread. Returns: every note of the thread (author, body, system flag, resolvable and resolved state, diff position). See also: gitlab_commit_discussion_note_get, gitlab_get_commit_discussion, gitlab_add_commit_discussion_note.
+
+**Parameters:**
+
+- `commit_sha` (string) (required): SHA of the commit the discussion is on (a branch or tag name naming it is also accepted)
+- `discussion_id` (string) (required): Discussion ID
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
 #### gitlab_commit_get
 
 Get a single commit from a project by SHA (full, short, branch, or tag). Returns: full commit metadata, message, parent IDs, author/committer, dates, stats, trailers, project ID, and last pipeline. See also: gitlab_commit_list, gitlab_commit_diff, gitlab_commit_refs, gitlab_commit_statuses.
@@ -15134,6 +15691,18 @@ Revert a commit on a target branch, creating a new commit that undoes it. Return
 - `sha` (string) (required): Commit SHA to revert
 
 Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
+
+#### gitlab_commit_sequence
+
+Get the sequence number of a commit, the count of the commits in its history. Returns: the project, the commit and the count, with whether only first parents were followed. See also: gitlab_commit_get, gitlab_commit_list.
+
+**Parameters:**
+
+- `first_parent` (boolean): Count along the first parent of each merge commit only (default false: every parent)
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+- `sha` (string) (required): Commit SHA, or a branch or tag name naming the commit
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_commit_signature
 
@@ -17449,7 +18018,7 @@ Update a feature flag user list's name or user_xids by its user_list_iid. Return
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
-### file (8 tools)
+### file (9 tools)
 
 #### gitlab_file_blame
 
@@ -17462,6 +18031,18 @@ Get blame information for a file, optionally for a line range. Returns: file_pat
 - `range_end` (integer): End line number for blame range
 - `range_start` (integer): Start line number for blame range
 - `ref` (string) (required): Branch, tag, or commit SHA
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_file_blame_metadata
+
+Get a file's blame metadata without the blame (HEAD request to the blame endpoint). Returns: file_name, file_path, size, encoding, ref, blob_id, commit_id, last_commit_id, execute_filemode, and content_sha256. See also: gitlab_file_blame, gitlab_file_metadata.
+
+**Parameters:**
+
+- `file_path` (string) (required): Full path of the file in the repository, as written (e.g. src/main.go)
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+- `ref` (string) (required): Branch, tag, or commit SHA to read the file at
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -18575,7 +19156,7 @@ Get a single work item by namespace path and IID. Returns: id, iid, type, state,
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
-### group (120 tools)
+### group (122 tools)
 
 #### gitlab_group_access_token_create
 
@@ -19194,6 +19775,18 @@ Invite a user to a group by email or user ID with an access level. Returns: an i
 
 Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
 
+#### gitlab_group_invite_delete
+
+Delete a pending invitation to a group by the email it was sent to. Requires confirmation. Returns: a success confirmation. See also: gitlab_group_invite_list_pending, gitlab_group_invite_update.
+
+**Parameters:**
+
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `email` (string) (required): Email address the pending invitation was sent to
+- `group_id` (string or integer) (required): Group ID or URL-encoded path
+
+Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
 #### gitlab_group_invite_list_pending
 
 List a group's pending invitations. Returns: pending invitations with invite email, access level, creator, creation and expiry dates, plus pagination metadata. See also: gitlab_group_invite, gitlab_group_members_list.
@@ -19208,6 +19801,20 @@ List a group's pending invitations. Returns: pending invitations with invite ema
 - `sort` (string): Sort order: 'asc' or 'desc'
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_group_invite_update
+
+Update a pending invitation to a group: its access level, expiry date or custom role. Returns: the invitation with invite email, access level, creator, creation and expiry dates. See also: gitlab_group_invite_list_pending, gitlab_group_invite_delete, gitlab_group_invite.
+
+**Parameters:**
+
+- `access_level` (integer): Access level to grant once the invitation is accepted (5=Minimal access (only on a top-level group with a Premium or Ultimate license), 10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner). Left out, the invitation keeps its current level
+- `email` (string) (required): Email address the pending invitation was sent to
+- `expires_at` (string): Date the membership the invitation grants expires (YYYY-MM-DD). An empty string removes the expiry
+- `group_id` (string or integer) (required): Group ID or URL-encoded path
+- `member_role_id` (integer): Custom role to assign the invited user (Ultimate only)
+
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_group_invited_list
 
@@ -21355,7 +21962,7 @@ List weight events for an issue (Premium/Ultimate). Returns: weight events with 
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
-### job (17 tools)
+### job (18 tools)
 
 #### gitlab_job_artifacts
 
@@ -21366,6 +21973,21 @@ Download the full artifact archive for a CI job, or one report named by file_typ
 - `file_type` (string): Which of the job's artifacts to download: archive (the default, the zip of the job's artifacts:paths) or a report type such as junit, cobertura, sast or dotenv. GitLab reads it from 19.4, and an older instance ignores it and answers with the archive
 - `job_id` (integer) (required): Job ID whose artifacts to download
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_job_artifacts_tree
+
+List the files and directories of a CI job's artifacts archive, at one directory or recursively, with pagination. Returns: entries with name, path, type (file or directory), size and Unix mode. See also: gitlab_job_download_single_artifact, gitlab_job_artifacts, gitlab_job_get.
+
+**Parameters:**
+
+- `job_id` (integer) (required): Job ID whose artifacts archive to list
+- `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
+- `path` (string): Directory of the archive to list, such as coverage/reports. Defaults to the root of the archive
+- `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+- `recursive` (boolean): List every entry under path at any depth, instead of only its direct children
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -25044,7 +25666,7 @@ Update a project's CI/CD job token access settings. Returns: a confirmation that
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
-### personal (6 tools)
+### personal (7 tools)
 
 #### gitlab_personal_access_token_get
 
@@ -25122,6 +25744,18 @@ Rotate the personal access token used for the current request: GitLab revokes it
 - `expires_at` (string): New expiry date in YYYY-MM-DD format
 
 Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
+
+#### gitlab_personal_access_token_self_associations
+
+List the groups and projects the personal access token used for this request reaches. Returns: groups with their access level, visibility and parent, projects with the project and group access levels and their namespace, plus pagination metadata describing the projects. See also: gitlab_personal_access_token_list, gitlab_user_current.
+
+**Parameters:**
+
+- `min_access_level` (integer): Return only the groups and projects where the token's user has at least this access level (10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner)
+- `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
+- `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 ### pipeline (30 tools)
 
@@ -25557,7 +26191,7 @@ Preview how a project badge's link_url and image_url resolve after placeholder i
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
-### project (94 tools)
+### project (96 tools)
 
 #### gitlab_project_access_token_create
 
@@ -26349,6 +26983,18 @@ Invite a user to a project by email or user ID with an access level. Returns: an
 
 Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
 
+#### gitlab_project_invite_delete
+
+Delete a pending invitation to a project by the email it was sent to. Requires confirmation. Returns: a success confirmation. See also: gitlab_project_invite_list_pending, gitlab_project_invite_update.
+
+**Parameters:**
+
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `email` (string) (required): Email address the pending invitation was sent to
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+
+Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
 #### gitlab_project_invite_list_pending
 
 List a project's pending invitations. Returns: pending invitations with invite email, access level, creator, creation and expiry dates, plus pagination metadata. See also: gitlab_project_invite, gitlab_project_members_list.
@@ -26363,6 +27009,20 @@ List a project's pending invitations. Returns: pending invitations with invite e
 - `sort` (string): Sort order: 'asc' or 'desc'
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_project_invite_update
+
+Update a pending invitation to a project: its access level, expiry date or custom role. Returns: the invitation with invite email, access level, creator, creation and expiry dates. See also: gitlab_project_invite_list_pending, gitlab_project_invite_delete, gitlab_project_invite.
+
+**Parameters:**
+
+- `access_level` (integer): Access level to grant once the invitation is accepted (10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner). Left out, the invitation keeps its current level
+- `email` (string) (required): Email address the pending invitation was sent to
+- `expires_at` (string): Date the membership the invitation grants expires (YYYY-MM-DD). An empty string removes the expiry
+- `member_role_id` (integer): Custom role to assign the invited user (Ultimate only)
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_project_languages
 
@@ -27933,7 +28593,7 @@ Repair a Geo site's OAuth application. Returns: the repaired site (or a hint to 
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
-### repository (9 tools)
+### repository (16 tools)
 
 #### gitlab_repository_archive
 
@@ -27948,6 +28608,22 @@ Build the download URL for a repository archive. Returns: the project, ref/SHA, 
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
+#### gitlab_repository_archive_download
+
+Download a repository archive of a ref, optionally of one subdirectory and without some paths. Returns: the archive base64-encoded with its media type, format and size, up to 32 MiB. See also: gitlab_repository_archive, gitlab_repository_tree.
+
+**Parameters:**
+
+- `exclude_paths` (array of strings): Paths to leave out of the archive
+- `format` (string): Archive format: tar.gz, tar.bz2, tbz, tbz2, tb2, bz2, tar, gz, tgz or zip (default: tar.gz)
+- `include_lfs_blobs` (boolean): Include the objects of Git LFS files rather than their pointers (default true)
+- `path` (string): Subdirectory of the repository to archive (default: the whole repository)
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+- `ref_type` (string): Type of the ref in sha when a branch and a tag share its name: heads (the branch) or tags (the tag)
+- `sha` (string): Commit SHA, branch or tag to archive (default: the tip of the default branch)
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
 #### gitlab_repository_blob
 
 Get a git blob by SHA. Returns: blob SHA, byte size, decoded text content (or image data), and a content category (text/image/binary). See also: gitlab_repository_raw_blob, gitlab_repository_tree.
@@ -27956,6 +28632,32 @@ Get a git blob by SHA. Returns: blob SHA, byte size, decoded text content (or im
 
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `sha` (string) (required): Blob SHA (from tree listing or commit diff)
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_repository_blob_batch
+
+Read up to 20 files of a repository in one request. Returns: each found file's path, resolved ref, size, truncation flag, encoding and base64 content, and the paths not found. See also: gitlab_file_get, gitlab_repository_tree.
+
+**Parameters:**
+
+- `files` (array of objects) (required): The files to read, from 1 to 20
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_repository_changed_paths
+
+List the files changed between two refs. Returns: each file's change status, path, old path and old and new modes, with pagination metadata. See also: gitlab_repository_diff_stats, gitlab_repository_compare.
+
+**Parameters:**
+
+- `find_renames` (boolean): Detect renamed files, reported as RENAMED with their old path (default false)
+- `from` (string) (required): Commit SHA, branch or tag to compare from
+- `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
+- `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+- `to` (string) (required): Commit SHA, branch or tag to compare to
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -28023,6 +28725,44 @@ List repository contributors. Returns: each contributor's name, email, commit co
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
+#### gitlab_repository_diff_stats
+
+Get the diff statistics between two refs. Returns: each file's path, old path, added and deleted lines, with pagination metadata. See also: gitlab_repository_changed_paths, gitlab_repository_compare.
+
+**Parameters:**
+
+- `from` (string) (required): Commit SHA, branch or tag to compare from (at most 255 characters)
+- `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
+- `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+- `to` (string) (required): Commit SHA, branch or tag to compare to (at most 255 characters)
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_repository_diverging_commits
+
+Count the commits two refs have diverged by. Returns: the behind and ahead counts. See also: gitlab_repository_merge_base, gitlab_repository_compare.
+
+**Parameters:**
+
+- `from` (string) (required): Commit SHA, branch or tag to compare from
+- `max_count` (integer): Stop counting at this many commits (default 0: count them all)
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+- `to` (string) (required): Commit SHA, branch or tag to compare to
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_repository_health
+
+Get a repository's health statistics, optionally generating a fresh report. Returns: size, references, objects, commit-graph, bitmap, multi-pack-index, alternates, object pool flag, last full repack and update time. See also: gitlab_repository_tree.
+
+**Parameters:**
+
+- `generate` (boolean): Generate a new health report before answering (rate-limited by GitLab to 5 per hour per project). Set it when the read answers 404 because no report exists yet
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
 #### gitlab_repository_merge_base
 
 Find the common ancestor (merge base) of two or more refs. Returns: the merge-base commit with metadata and web URL. See also: gitlab_repository_compare, gitlab_branch_list.
@@ -28042,6 +28782,17 @@ Get the raw content of a git blob by SHA. Returns: blob SHA, byte size, decoded 
 
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `sha` (string) (required): Blob SHA (from tree listing or commit diff)
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_repository_snapshot_download
+
+Download a snapshot of a project's Git repository or wiki repository (administrator). Returns: the uncompressed tar base64-encoded with its media type and size, up to 32 MiB. See also: gitlab_repository_archive_download, gitlab_repository_health.
+
+**Parameters:**
+
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+- `wiki` (boolean): Download the snapshot of the project's wiki repository instead of its code repository
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -28238,7 +28989,7 @@ Revoke an impersonation token for a user by token id. Returns: a confirmation na
 
 Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
 
-### runner (36 tools)
+### runner (37 tools)
 
 #### gitlab_runner_controller_create
 
@@ -28563,6 +29314,18 @@ List runners assigned to a project, with type/status/tag/scope filters and pagin
 - `status` (string): Runner status filter: online, offline, stale, or never_contacted.
 - `tag_list` (array of strings): List of tags to filter by
 - `type` (string): Runner type filter: instance_type (instance-level shared runners), group_type (group runners), or project_type (project-specific runners).
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_runner_projects
+
+List the projects a runner is assigned to by runner_id, limited to those the caller can read, with pagination. Returns: projects with id, name, path, visibility, default branch, web URL and namespace, plus pagination metadata. See also: gitlab_runner_get, gitlab_runner_list_project, gitlab_runner_enable_project.
+
+**Parameters:**
+
+- `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
+- `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
+- `runner_id` (integer) (required): Runner ID
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -29694,6 +30457,20 @@ Mark a single to-do item as done. Returns: a confirmation naming the to-do item 
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
+### token (1 tool)
+
+#### gitlab_token_exchange
+
+Exchange this request's credential for a short-lived JWT of one modular service's audience. Returns: the access token, its type, issued token type and granted lifetime in seconds. See also: gitlab_personal_access_token_self_associations.
+
+**Parameters:**
+
+- `audience` (string) (required): Modular service the token is minted for, such as gitlab-artifact-registry. GitLab refuses an audience it does not know or does not serve the caller
+- `expires_in` (integer): Requested lifetime in seconds, from 1 to 43200 (default 300). GitLab may grant less, depending on the audience and the credential the request carries
+- `organization_id` (integer): ID of the organization to mint the token for. Needed for Artifact Registry when the caller belongs to more than one
+
+Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
+
 ### track (2 tools)
 
 #### gitlab_track_event
@@ -30153,7 +30930,64 @@ Upload the current user's avatar. Returns: the updated user profile including th
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
-### user (2 tools)
+### user (28 tools)
+
+#### gitlab_user_application_create
+
+Create an OAuth application for the current user. Returns: its ID, OAuth client ID, client secret, name, callback URL and scopes. See also: gitlab_user_application_list, gitlab_user_application_update.
+
+**Parameters:**
+
+- `confidential` (boolean): If true (the default), the application can store its client secret securely. Set false for a native mobile app or a single-page app, which cannot keep it
+- `name` (string) (required): Name of the application
+- `redirect_uri` (string) (required): Redirect URI of the application, an absolute URL such as https://example.com/callback. Several are written one per line, separated by a newline
+- `scopes` (string) (required): Scopes available to the application, separated by spaces, such as api read_user
+
+Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
+
+#### gitlab_user_application_delete
+
+Delete one of the current user's OAuth applications. Returns: a confirmation naming the deleted application. See also: gitlab_user_application_list, gitlab_user_application_get.
+
+**Parameters:**
+
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `id` (integer) (required): ID of the application, which differs from its application_id (the OAuth client ID)
+
+Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
+#### gitlab_user_application_get
+
+Read one of the current user's OAuth applications. Returns: its ID, OAuth client ID, name, callback URL, confidentiality and scopes. See also: gitlab_user_application_list, gitlab_user_application_update, gitlab_user_application_delete.
+
+**Parameters:**
+
+- `id` (integer) (required): ID of the application, which differs from its application_id (the OAuth client ID)
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_user_application_list
+
+List the current user's OAuth applications. Returns: each application's ID, OAuth client ID, name, callback URL, confidentiality and scopes, with pagination. See also: gitlab_user_application_get, gitlab_user_application_create.
+
+**Parameters:**
+
+- `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
+- `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_user_application_update
+
+Update one of the current user's OAuth applications. Returns: the application after the update. See also: gitlab_user_application_get, gitlab_user_application_list.
+
+**Parameters:**
+
+- `id` (integer) (required): ID of the application, which differs from its application_id (the OAuth client ID)
+- `name` (string): New name of the application
+- `scopes` (string): New scopes of the application, separated by spaces, replacing the ones it had
+
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_user_contribution_event_list
 
@@ -30173,11 +31007,240 @@ List the current user's contribution events. Returns: each event with action_nam
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
+#### gitlab_user_counts
+
+Read the current user's counts. Returns: assigned merge requests and issues, review requests and pending to-do items. See also: gitlab_user_current.
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
 #### gitlab_user_current
 
 Get the current authenticated user. Returns: account ID, username, name, state, avatar URL, and profile metadata. See also: gitlab_list_users, gitlab_current_user_status, gitlab_list_emails.
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_user_follow
+
+Follow a user. Returns: the user and whether the call changed anything. See also: gitlab_user_unfollow, gitlab_user_following, gitlab_get_user.
+
+**Parameters:**
+
+- `user_id` (integer) (required): ID of the user to follow or unfollow
+
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_user_followers
+
+List a user's followers. Returns: each follower's ID, username, name and state, with pagination. See also: gitlab_user_following, gitlab_user_follow, gitlab_get_user.
+
+**Parameters:**
+
+- `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
+- `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
+- `user_id` (integer) (required): ID of the user
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_user_following
+
+List the accounts a user follows. Returns: each account's ID, username, name and state, with pagination. See also: gitlab_user_followers, gitlab_user_unfollow, gitlab_get_user.
+
+**Parameters:**
+
+- `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
+- `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
+- `user_id` (integer) (required): ID of the user
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_user_preferences_get
+
+Read the current user's preferences. Returns: each preference with the mobile push working hours. See also: gitlab_user_preferences_update, gitlab_user_current.
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_user_preferences_update
+
+Update the current user's preferences. Returns: every preference after the update. See also: gitlab_user_preferences_get, gitlab_user_push_subscription_register.
+
+**Parameters:**
+
+- `emoji_skin_tone` (string): Default skin tone for emoji that have skin tone variants: default, light, medium_light, medium, medium_dark or dark
+- `mobile_push_working_days` (array of strings): Weekdays with working hours, such as monday and tuesday. The list sent replaces the whole set
+- `mobile_push_working_hours_enabled` (boolean): If true, mobile push notifications are sent only during the working hours. Requires a start, an end that differs from it, a time zone and at least one working day, in the same request or set before
+- `mobile_push_working_hours_end` (integer): End of the working hours as minutes after midnight, 0 to 1439. A value before the start means the window crosses midnight
+- `mobile_push_working_hours_start` (integer): Start of the working hours as minutes after midnight, 0 to 1439 (540 is 09:00)
+- `mobile_push_working_hours_time_zone` (string): IANA time zone the working hours are defined in, such as Europe/Berlin
+- `pass_user_identities_to_ci_jwt` (boolean): If true, passes the user's external identities to CI jobs as part of a JSON web token
+- `policy_advanced_editor` (boolean): If true, enables the advanced editor of security policies
+- `show_whitespace_in_diffs` (boolean): If true, the user sees whitespace changes in diffs
+- `view_diffs_file_by_file` (boolean): If true, the user sees only one file diff per page
+
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_user_push_subscription_register
+
+Register a mobile device for push notifications. Returns: the subscription's ID and creation time. See also: gitlab_user_push_subscription_unregister, gitlab_user_preferences_update.
+
+**Parameters:**
+
+- `apns_environment` (string): The APNs environment the token was issued for: production (the default) or sandbox
+- `app_version` (string): The installed application version
+- `bundle_id` (string): The application bundle identifier
+- `device_name` (string): A human-readable device name
+- `device_token` (string) (required): The hexadecimal APNs device token
+- `locale` (string): The device locale, such as en-US
+- `payload_mode` (string): full sends the notification content in the push payload, id_only sends only record identifiers. A new registration defaults to full
+- `platform` (string): The device platform: ios or macos. A new registration defaults to ios
+
+Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
+
+#### gitlab_user_push_subscription_unregister
+
+Unregister a mobile device from push notifications. Returns: a confirmation. See also: gitlab_user_push_subscription_register.
+
+**Parameters:**
+
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `device_token` (string) (required): The hexadecimal APNs device token to unregister
+
+Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
+#### gitlab_user_revoke_gpg_key
+
+Revoke a GPG key of the authenticated user, unverifying the commits it signed. Returns: a confirmation naming the revoked key ID. See also: gitlab_list_gpg_keys, gitlab_delete_gpg_key, gitlab_user_revoke_gpg_key_for_user.
+
+**Parameters:**
+
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `key_id` (integer) (required): The ID of the GPG key to revoke
+
+Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
+#### gitlab_user_revoke_gpg_key_for_user
+
+Revoke a specific user's GPG key (admin only), unverifying the commits it signed. Returns: a confirmation naming the revoked key and its owner. See also: gitlab_list_gpg_keys_for_user, gitlab_delete_gpg_key_for_user, gitlab_user_revoke_gpg_key.
+
+**Parameters:**
+
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `key_id` (integer) (required): The ID of the GPG key to revoke
+- `user_id` (integer) (required): The ID of the user who owns the key
+
+Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
+#### gitlab_user_support_pin_create
+
+Create a Support PIN for the current user. Returns: the PIN and when it expires. See also: gitlab_user_support_pin_get.
+
+Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
+
+#### gitlab_user_support_pin_get
+
+Read the current user's Support PIN. Returns: the PIN and when it expires. See also: gitlab_user_support_pin_create.
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_user_support_pin_get_for_user
+
+Read a user's Support PIN (admin only). Returns: the PIN and when it expires. See also: gitlab_user_support_pin_revoke_for_user, gitlab_get_user.
+
+**Parameters:**
+
+- `user_id` (integer) (required): ID of the user
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_user_support_pin_revoke_for_user
+
+Revoke a user's Support PIN (admin only). Returns: a confirmation naming the user. See also: gitlab_user_support_pin_get_for_user, gitlab_get_user.
+
+**Parameters:**
+
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `user_id` (integer) (required): ID of the user
+
+Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
+#### gitlab_user_unfollow
+
+Unfollow a user. Returns: the user and whether the call changed anything. See also: gitlab_user_follow, gitlab_user_following.
+
+**Parameters:**
+
+- `user_id` (integer) (required): ID of the user to follow or unfollow
+
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_user_update_status
+
+Update part of the current user's status. Returns: the emoji, message, availability and clear-status time after the update. See also: gitlab_set_user_status, gitlab_current_user_status, gitlab_get_user_status.
+
+**Parameters:**
+
+- `availability` (string): Availability: busy or not_set
+- `clear_status_after` (string): Time after which the status clears itself: 30_minutes, 3_hours, 8_hours, 1_day, 3_days, 7_days or 30_days
+- `emoji` (string): Name of the emoji to use as the status, such as coffee. Left out, the emoji stays as it is
+- `message` (string): Status message of at most 100 characters, which may contain emoji codes. Left out, the message stays as it is, and an empty string removes it
+
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_user_vscode_settings_delete_all
+
+Delete every synced VS Code setting of the current user. Returns: a confirmation. See also: gitlab_user_vscode_settings_manifest, gitlab_user_vscode_settings_update.
+
+**Parameters:**
+
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `settings_context_hash` (string): Settings context hash, which scopes the extensions resource to one Web IDE context. Left out, the routes without a context are used
+
+Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
+#### gitlab_user_vscode_settings_get
+
+Read a synced VS Code resource. Returns: its content, format version and machine ID, or the machines for the machines resource. See also: gitlab_user_vscode_settings_list, gitlab_user_vscode_settings_update.
+
+**Parameters:**
+
+- `id` (string) (required): ID of the stored version, the last segment of a reference url user.vscode_settings_list answers or the value the manifest maps the resource to. GitLab keeps one version of each resource and answers it whatever the ID
+- `resource_name` (string) (required): Name of the resource: settings, extensions, globalState, machines, keybindings, snippets, tasks or profiles
+- `settings_context_hash` (string): Settings context hash, which the extensions resource requires and the others ignore
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_user_vscode_settings_list
+
+List the stored versions of a VS Code resource. Returns: each version's URL and when it was stored. See also: gitlab_user_vscode_settings_get, gitlab_user_vscode_settings_manifest.
+
+**Parameters:**
+
+- `resource_name` (string) (required): Name of the resource: settings, extensions, globalState, machines, keybindings, snippets, tasks or profiles
+- `settings_context_hash` (string): Settings context hash, which the extensions resource requires and the others ignore
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_user_vscode_settings_manifest
+
+Read the VS Code Settings Sync manifest. Returns: the session and the latest version ID of each stored resource. See also: gitlab_user_vscode_settings_list, gitlab_user_vscode_settings_get.
+
+**Parameters:**
+
+- `settings_context_hash` (string): Settings context hash, which scopes the extensions resource to one Web IDE context. Left out, the routes without a context are used
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_user_vscode_settings_update
+
+Store a synced VS Code resource. Returns: a confirmation and the stored version's ID. See also: gitlab_user_vscode_settings_get, gitlab_user_vscode_settings_manifest.
+
+**Parameters:**
+
+- `content` (string) (required): The resource's content as VS Code syncs it, usually a JSON document serialized as a string
+- `resource_name` (string) (required): Name of the resource: settings, extensions, globalState, keybindings, snippets, tasks or profiles. GitLab stores nothing for machines
+- `settings_context_hash` (string): Settings context hash, which the extensions resource requires and the others ignore
+- `version` (integer) (required): Version of the resource's format as VS Code numbers it, such as 2 for settings
+
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
 ### vulnerability (1 tool)
 
@@ -30188,6 +31251,14 @@ Count a project's vulnerabilities grouped by severity. Returns: critical, high, 
 **Parameters:**
 
 - `project_path` (string) (required): Full path of the project (e.g. my-group/my-project)
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+### web (1 tool)
+
+#### gitlab_web_commit_public_key
+
+Get the public key GitLab signs web interface commits with. Returns: the public key. See also: gitlab_commit_signature, gitlab_commit_get.
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 

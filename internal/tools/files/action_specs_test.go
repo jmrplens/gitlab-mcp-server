@@ -35,6 +35,7 @@ func TestActionSpecs_CallRoutes(t *testing.T) {
 		{"gitlab_file_metadata", map[string]any{"project_id": "42", "file_path": "main.go"}},
 		{"gitlab_file_raw", map[string]any{"project_id": "42", "file_path": "main.go"}},
 		{"gitlab_file_raw_metadata", map[string]any{"project_id": "42", "file_path": "main.go"}},
+		{"gitlab_file_blame_metadata", map[string]any{"project_id": "42", "file_path": "main.go", "ref": "main"}},
 	}
 
 	for _, tt := range tests {

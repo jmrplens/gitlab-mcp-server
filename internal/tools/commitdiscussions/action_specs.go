@@ -25,6 +25,15 @@ const (
 	specAddNote    = "commit_discussion_add_note"
 	specUpdateNote = "commit_discussion_update_note"
 	specDeleteNote = "commit_discussion_delete_note"
+	specNoteList   = "commit_discussion_note_list"
+	specNoteGet    = "commit_discussion_note_get"
+)
+
+// The individual tools of the two note reads, named domain first as every
+// new action is.
+const (
+	noteListTool = "gitlab_commit_discussion_note_list"
+	noteGetTool  = "gitlab_commit_discussion_note_get"
 )
 
 // catalogDomain is the domain the commit discussion specs are published
@@ -55,6 +64,8 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		commitDiscussionCreateSpec(specAddNote, toolutil.RouteAction(client, AddNote), "gitlab_add_commit_discussion_note"),
 		commitDiscussionUpdateSpec(specUpdateNote, toolutil.RouteAction(client, UpdateNote), "gitlab_update_commit_discussion_note"),
 		commitDiscussionDeleteSpec(specDeleteNote, toolutil.DestructiveAction(client, DeleteNoteOutput), "gitlab_delete_commit_discussion_note"),
+		commitDiscussionReadSpec(specNoteList, toolutil.RouteAction(client, ListNotes), noteListTool),
+		commitDiscussionReadSpec(specNoteGet, toolutil.RouteAction(client, GetNote), noteGetTool),
 	}
 }
 
@@ -205,6 +216,21 @@ func decorateCommitDiscussionMeta(options *toolutil.ActionSpecOptions, individua
 		options.ParameterGuidance["discussion_id"] = discussionIDGuidance()
 		options.ParameterGuidance["note_id"] = noteIDGuidance()
 		options.IndividualTool.Description = "Delete a note from a commit discussion thread (destructive). Returns: a deletion confirmation message. See also: gitlab_update_commit_discussion_note, gitlab_get_commit_discussion, gitlab_list_commit_discussions."
+	case noteListTool:
+		options.Usage = "List the notes of one discussion thread on a commit, identified by commit_sha and discussion_id. GitLab answers every note of the thread the caller can read in one list. Use this to read the replies of a known thread without the thread's own fields. repository.commit_discussion_get answers the thread with its notes."
+		options.Aliases = []string{noteListTool, "list commit discussion notes", "show replies in commit thread", "list comments in commit discussion"}
+		options.RelatedActions = []string{canonicalID(specNoteGet), canonicalID(specGet), canonicalID(specAddNote), canonicalID(specList)}
+		options.ParameterGuidance = commitScopeGuidance()
+		options.ParameterGuidance["discussion_id"] = discussionIDGuidance()
+		options.IndividualTool.Description = "List the notes of a commit discussion thread. Returns: every note of the thread (author, body, system flag, resolvable and resolved state, diff position). See also: gitlab_commit_discussion_note_get, gitlab_get_commit_discussion, gitlab_add_commit_discussion_note."
+	case noteGetTool:
+		options.Usage = "Read one note of a commit discussion thread by commit_sha, discussion_id and note_id. Use this after repository.commit_discussion_note_list or repository.commit_discussion_get when the note is already known, for instance before editing it with repository.commit_discussion_update_note."
+		options.Aliases = []string{noteGetTool, "get commit discussion note", "show one reply in commit thread", "read commit discussion comment"}
+		options.RelatedActions = []string{canonicalID(specNoteList), canonicalID(specUpdateNote), canonicalID(specDeleteNote), canonicalID(specGet)}
+		options.ParameterGuidance = commitScopeGuidance()
+		options.ParameterGuidance["discussion_id"] = discussionIDGuidance()
+		options.ParameterGuidance["note_id"] = noteIDGuidance()
+		options.IndividualTool.Description = "Get one note of a commit discussion thread. Returns: the note (author, body, timestamps, system flag, resolvable and resolved state, diff position). See also: gitlab_commit_discussion_note_list, gitlab_update_commit_discussion_note, gitlab_delete_commit_discussion_note."
 	default:
 		options.Usage = "Manage commit discussions and discussion notes (list/get/create/add/update/delete). Use this for threaded review context tied to a commit SHA."
 		options.RelatedActions = []string{actionCommitGet, actionCommitDiff}

@@ -29,6 +29,7 @@ const (
 	toolRunnerListManagers     = "gitlab_runner_list_managers"
 	toolRunnerResetByToken     = "gitlab_runner_reset_token_by_token"
 	toolRunnerRouterDiscovery  = "gitlab_runner_router_discovery"
+	toolRunnerProjects         = "gitlab_runner_projects"
 )
 
 // Canonical catalog IDs, the one form every surface resolves: what a
@@ -75,6 +76,7 @@ const (
 	actionRunnerResetGroupReg     = "runner.reset_group_reg_token"
 	actionRunnerResetProjectReg   = "runner.reset_project_reg_token"
 	actionRunnerListManagers      = "runner.list_managers"
+	actionRunnerProjects          = "runner.projects"
 )
 
 // ActionSpecs returns canonical specs for runner and runner controller actions.
@@ -101,6 +103,7 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		runnerTokenResetSpec("reset_group_reg_token", toolutil.RouteAction(client, ResetGroupRegToken), toolRunnerResetGroupReg),
 		runnerTokenResetSpec("reset_project_reg_token", toolutil.RouteAction(client, ResetProjectRegToken), toolRunnerResetProjectReg),
 		runnerReadSpec("list_managers", toolutil.RouteAction(client, ListManagers), toolRunnerListManagers),
+		runnerReadSpec("projects", toolutil.RouteAction(client, ListProjects), toolRunnerProjects),
 	}
 	specs = append(specs, runnercontrollers.ActionSpecs(client)...)
 	specs = append(specs, runnercontrollerscopes.ActionSpecs(client)...)
@@ -449,6 +452,13 @@ var runnerActionMeta = map[string]runnerActionMetaEntry{
 		related:     []string{actionRunnerGet, actionRunnerList},
 		description: "List the managers of a runner by runner_id. Returns: runner managers with system id, version, revision, platform, architecture, status, and IP. See also: gitlab_runner_get, gitlab_runner_list.",
 	},
+	// Assignment inspection.
+	toolRunnerProjects: {
+		usage:       "List the projects a runner is assigned to, identified by runner_id, as full project rows with pagination. Use when the prompt asks which projects a project runner serves. Only projects the caller can read are listed, and an instance runner is assigned to none. runner.list_project goes the other way, from a project to its runners.",
+		aliases:     []string{"runner projects", "projects of runner", "projects assigned to runner", "which projects use runner"},
+		related:     []string{actionRunnerGet, actionRunnerListProject, actionRunnerEnableProject, actionRunnerDisableProject},
+		description: "List the projects a runner is assigned to by runner_id, limited to those the caller can read, with pagination. Returns: projects with id, name, path, visibility, default branch, web URL and namespace, plus pagination metadata. See also: gitlab_runner_get, gitlab_runner_list_project, gitlab_runner_enable_project.",
+	},
 }
 
 func runnerParameterGuidance(actionName string) map[string]toolutil.ParameterGuidance {
@@ -487,7 +497,7 @@ func runnerParameterGuidance(actionName string) map[string]toolutil.ParameterGui
 
 func runnerActionUsesRunnerID(actionName string) bool {
 	switch actionName {
-	case "get", "update", "remove", "jobs", "enable_project", "disable_project", "delete_registered", "reset_token":
+	case "get", "update", "remove", "jobs", "projects", "enable_project", "disable_project", "delete_registered", "reset_token":
 		return true
 	default:
 		return false

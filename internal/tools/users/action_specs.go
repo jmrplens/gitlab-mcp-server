@@ -117,7 +117,7 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		userReadSpec("list_service_accounts", toolutil.RouteAction(client, ListServiceAccounts), "gitlab_list_service_accounts"),
 		userUpdateSpec("update_service_account", toolutil.RouteAction(client, UpdateInstanceServiceAccount), "gitlab_update_instance_service_account"),
 	}
-	return specs
+	return append(specs, accountActionSpecs(client)...)
 }
 
 // userGetRoute wraps the canonical Get route to return a structured not-found output
@@ -391,7 +391,7 @@ func userOptionsForAction(actionName, individualTool string) toolutil.ActionSpec
 		IndividualTool: toolutil.IndividualToolSpec{Name: individualTool, Title: toolutil.TitleFromName(individualTool)},
 		// nil for a tool declaring no enum constraints, which is the field's
 		// zero value, so no guard is needed around it.
-		InputSchemaOverrides: userInputSchemaOverrides(individualTool),
+		InputSchemaOverrides: append(userInputSchemaOverrides(individualTool), accountInputSchemaOverrides(individualTool)...),
 	}
 
 	switch individualTool {
@@ -449,7 +449,11 @@ func userOptionsForAction(actionName, individualTool string) toolutil.ActionSpec
 		}
 		options.IndividualTool.Description = "Create a user account. Returns: created user identity and profile summary fields. See also: gitlab_get_user, gitlab_modify_user, gitlab_block_user."
 	default:
-		if meta, ok := userToolMetadata[individualTool]; ok {
+		meta, ok := userToolMetadata[individualTool]
+		if !ok {
+			meta, ok = accountToolMetadata[individualTool]
+		}
+		if ok {
 			options.Usage = meta.usage
 			options.Aliases = meta.aliases
 			options.RelatedActions = meta.relatedActions

@@ -1534,6 +1534,7 @@ var clearingDeclarations = map[string]clearingDeclaration{
 	"user.update_service_account.email":                    clearRequired(reasonServiceAccountEmail),
 	"user.update_service_account.name":                     clearRequired(reasonServiceAccount),
 	"user.update_service_account.username":                 clearRequired(reasonServiceAccount),
+	"user.vscode_settings_update.settings_context_hash":    clearNotStored("an optional path segment that scopes the extensions resource to a context, not a stored value: an empty one sends the route without a context"),
 	"wiki.update.title":                                    clearRequired("a wiki page has a title"),
 }
 

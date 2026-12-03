@@ -15,56 +15,62 @@ Esta tabla juzga solo los tokens de grano fino. El scope que necesita para cada 
 
 ## `access`
 
-| Acción                                | Necesita                                                                                                          | Se sirve vacío |
-| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | -------------- |
-| `access.approve_group`                | Access Request: Approve en grupo. Algunas llamadas también necesitan: Group: Read en grupo; Member: Read en grupo |                |
-| `access.approve_project`              | Access Request: Approve en proyecto                                                                               |                |
-| `access.deny_group`                   | Access Request: Delete en grupo o usuario                                                                         |                |
-| `access.deny_project`                 | Access Request: Delete en proyecto o usuario                                                                      |                |
-| `access.deploy_key_add`               | Deploy Key: Create en proyecto                                                                                    |                |
-| `access.deploy_key_add_instance`      | Deploy Key: Create en instancia                                                                                   |                |
-| `access.deploy_key_delete`            | Deploy Key: Delete en proyecto                                                                                    |                |
-| `access.deploy_key_enable`            | Deploy Key: Enable en proyecto                                                                                    |                |
-| `access.deploy_key_get`               | Deploy Key: Read en proyecto                                                                                      |                |
-| `access.deploy_key_list_all`          | Deploy Key: Read en instancia                                                                                     |                |
-| `access.deploy_key_list_project`      | Deploy Key: Read en proyecto                                                                                      |                |
-| `access.deploy_key_list_user_project` | Deploy Key: Read en usuario                                                                                       |                |
-| `access.deploy_key_update`            | Deploy Key: Update en proyecto                                                                                    |                |
-| `access.deploy_token_create_group`    | Deploy Token: Create en grupo                                                                                     |                |
-| `access.deploy_token_create_project`  | Deploy Token: Create en proyecto                                                                                  |                |
-| `access.deploy_token_delete_group`    | Deploy Token: Delete en grupo                                                                                     |                |
-| `access.deploy_token_delete_project`  | Deploy Token: Delete en proyecto                                                                                  |                |
-| `access.deploy_token_get_group`       | Deploy Token: Read en grupo                                                                                       |                |
-| `access.deploy_token_get_project`     | Deploy Token: Read en proyecto                                                                                    |                |
-| `access.deploy_token_list_all`        | Deploy Token: Read en instancia                                                                                   |                |
-| `access.deploy_token_list_group`      | Deploy Token: Read en grupo                                                                                       |                |
-| `access.deploy_token_list_project`    | Deploy Token: Read en proyecto                                                                                    |                |
-| `access.invite_group`                 | Invitation: Create en grupo                                                                                       |                |
-| `access.invite_list_group`            | Invitation: Read en grupo                                                                                         |                |
-| `access.invite_list_project`          | Invitation: Read en proyecto                                                                                      |                |
-| `access.invite_project`               | Invitation: Create en proyecto                                                                                    |                |
-| `access.request_group`                | Access Request: Create en usuario                                                                                 |                |
-| `access.request_list_group`           | Access Request: Read en grupo                                                                                     |                |
-| `access.request_list_project`         | Access Request: Read en proyecto                                                                                  |                |
-| `access.request_project`              | Access Request: Create en usuario                                                                                 |                |
-| `access.token_group_create`           | Resource Access Token: Create en grupo                                                                            |                |
-| `access.token_group_get`              | Resource Access Token: Read en grupo                                                                              |                |
-| `access.token_group_list`             | Resource Access Token: Read en grupo                                                                              |                |
-| `access.token_group_revoke`           | Resource Access Token: Delete en grupo                                                                            |                |
-| `access.token_group_rotate`           | Resource Access Token: Rotate en grupo                                                                            |                |
-| `access.token_group_rotate_self`      | Resource Access Token: Rotate en grupo                                                                            |                |
-| `access.token_personal_get`           | Personal Access Token: Read en usuario                                                                            |                |
-| `access.token_personal_list`          | Personal Access Token: Read en usuario                                                                            |                |
-| `access.token_personal_revoke`        | Personal Access Token: Revoke en usuario                                                                          |                |
-| `access.token_personal_revoke_self`   | Personal Access Token: Revoke en usuario                                                                          |                |
-| `access.token_personal_rotate`        | Personal Access Token: Rotate en usuario                                                                          |                |
-| `access.token_personal_rotate_self`   | Personal Access Token: Rotate en usuario                                                                          |                |
-| `access.token_project_create`         | Resource Access Token: Create en proyecto                                                                         |                |
-| `access.token_project_get`            | Resource Access Token: Read en proyecto                                                                           |                |
-| `access.token_project_list`           | Resource Access Token: Read en proyecto                                                                           |                |
-| `access.token_project_revoke`         | Resource Access Token: Delete en proyecto                                                                         |                |
-| `access.token_project_rotate`         | Resource Access Token: Rotate en proyecto                                                                         |                |
-| `access.token_project_rotate_self`    | Resource Access Token: Rotate en proyecto                                                                         |                |
+| Acción                                    | Necesita                                                                                                          | Se sirve vacío |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | -------------- |
+| `access.approve_group`                    | Access Request: Approve en grupo. Algunas llamadas también necesitan: Group: Read en grupo; Member: Read en grupo |                |
+| `access.approve_project`                  | Access Request: Approve en proyecto                                                                               |                |
+| `access.deny_group`                       | Access Request: Delete en grupo o usuario                                                                         |                |
+| `access.deny_project`                     | Access Request: Delete en proyecto o usuario                                                                      |                |
+| `access.deploy_key_add`                   | Deploy Key: Create en proyecto                                                                                    |                |
+| `access.deploy_key_add_instance`          | Deploy Key: Create en instancia                                                                                   |                |
+| `access.deploy_key_delete`                | Deploy Key: Delete en proyecto                                                                                    |                |
+| `access.deploy_key_enable`                | Deploy Key: Enable en proyecto                                                                                    |                |
+| `access.deploy_key_get`                   | Deploy Key: Read en proyecto                                                                                      |                |
+| `access.deploy_key_list_all`              | Deploy Key: Read en instancia                                                                                     |                |
+| `access.deploy_key_list_project`          | Deploy Key: Read en proyecto                                                                                      |                |
+| `access.deploy_key_list_user_project`     | Deploy Key: Read en usuario                                                                                       |                |
+| `access.deploy_key_update`                | Deploy Key: Update en proyecto                                                                                    |                |
+| `access.deploy_token_create_group`        | Deploy Token: Create en grupo                                                                                     |                |
+| `access.deploy_token_create_project`      | Deploy Token: Create en proyecto                                                                                  |                |
+| `access.deploy_token_delete_group`        | Deploy Token: Delete en grupo                                                                                     |                |
+| `access.deploy_token_delete_project`      | Deploy Token: Delete en proyecto                                                                                  |                |
+| `access.deploy_token_get_group`           | Deploy Token: Read en grupo                                                                                       |                |
+| `access.deploy_token_get_project`         | Deploy Token: Read en proyecto                                                                                    |                |
+| `access.deploy_token_list_all`            | Deploy Token: Read en instancia                                                                                   |                |
+| `access.deploy_token_list_group`          | Deploy Token: Read en grupo                                                                                       |                |
+| `access.deploy_token_list_project`        | Deploy Token: Read en proyecto                                                                                    |                |
+| `access.invite_delete_group`              | Invitation: Delete en grupo                                                                                       |                |
+| `access.invite_delete_project`            | Invitation: Delete en proyecto                                                                                    |                |
+| `access.invite_group`                     | Invitation: Create en grupo                                                                                       |                |
+| `access.invite_list_group`                | Invitation: Read en grupo                                                                                         |                |
+| `access.invite_list_project`              | Invitation: Read en proyecto                                                                                      |                |
+| `access.invite_project`                   | Invitation: Create en proyecto                                                                                    |                |
+| `access.invite_update_group`              | Invitation: Update en grupo                                                                                       |                |
+| `access.invite_update_project`            | Invitation: Update en proyecto                                                                                    |                |
+| `access.request_group`                    | Access Request: Create en usuario                                                                                 |                |
+| `access.request_list_group`               | Access Request: Read en grupo                                                                                     |                |
+| `access.request_list_project`             | Access Request: Read en proyecto                                                                                  |                |
+| `access.request_project`                  | Access Request: Create en usuario                                                                                 |                |
+| `access.token_exchange`                   | una petición que GitLab no juzga por la concesión                                                                 |                |
+| `access.token_group_create`               | Resource Access Token: Create en grupo                                                                            |                |
+| `access.token_group_get`                  | Resource Access Token: Read en grupo                                                                              |                |
+| `access.token_group_list`                 | Resource Access Token: Read en grupo                                                                              |                |
+| `access.token_group_revoke`               | Resource Access Token: Delete en grupo                                                                            |                |
+| `access.token_group_rotate`               | Resource Access Token: Rotate en grupo                                                                            |                |
+| `access.token_group_rotate_self`          | Resource Access Token: Rotate en grupo                                                                            |                |
+| `access.token_personal_get`               | Personal Access Token: Read en usuario                                                                            |                |
+| `access.token_personal_list`              | Personal Access Token: Read en usuario                                                                            |                |
+| `access.token_personal_revoke`            | Personal Access Token: Revoke en usuario                                                                          |                |
+| `access.token_personal_revoke_self`       | Personal Access Token: Revoke en usuario                                                                          |                |
+| `access.token_personal_rotate`            | Personal Access Token: Rotate en usuario                                                                          |                |
+| `access.token_personal_rotate_self`       | Personal Access Token: Rotate en usuario                                                                          |                |
+| `access.token_personal_self_associations` | Personal Access Token: Read en usuario                                                                            |                |
+| `access.token_project_create`             | Resource Access Token: Create en proyecto                                                                         |                |
+| `access.token_project_get`                | Resource Access Token: Read en proyecto                                                                           |                |
+| `access.token_project_list`               | Resource Access Token: Read en proyecto                                                                           |                |
+| `access.token_project_revoke`             | Resource Access Token: Delete en proyecto                                                                         |                |
+| `access.token_project_rotate`             | Resource Access Token: Rotate en proyecto                                                                         |                |
+| `access.token_project_rotate_self`        | Resource Access Token: Rotate en proyecto                                                                         |                |
 
 ## `achievement`
 
@@ -205,8 +211,11 @@ Esta tabla juzga solo los tokens de grano fino. El scope que necesita para cada 
 | `branch.create`           | Branch: Create en proyecto                                                                                                       |                |
 | `branch.delete`           | Branch: Delete en proyecto                                                                                                       |                |
 | `branch.delete_merged`    | Branch: Delete en proyecto                                                                                                       |                |
+| `branch.exists`           | Branch: Read en proyecto                                                                                                         |                |
 | `branch.get`              | Branch: Read en proyecto                                                                                                         |                |
 | `branch.get_protected`    | Protected Branch: Read en proyecto                                                                                               |                |
+| `branch.legacy_protect`   | Branch: Protect en proyecto                                                                                                      |                |
+| `branch.legacy_unprotect` | Branch: Protect en proyecto                                                                                                      |                |
 | `branch.list`             | Branch: Read en proyecto                                                                                                         |                |
 | `branch.list_protected`   | Protected Branch: Read en proyecto                                                                                               |                |
 | `branch.protect`          | Branch: Protect en proyecto. Algunas llamadas también necesitan: Protected Branch: Read en proyecto                              |                |
@@ -630,6 +639,7 @@ Esta tabla juzga solo los tokens de grano fino. El scope que necesita para cada 
 | Acción                                | Necesita                                                                                    | Se sirve vacío |
 | ------------------------------------- | ------------------------------------------------------------------------------------------- | -------------- |
 | `job.artifacts`                       | Job Artifact: Read en proyecto                                                              |                |
+| `job.artifacts_tree`                  | Job Artifact: Read en proyecto                                                              |                |
 | `job.cancel`                          | Job: Update en proyecto                                                                     |                |
 | `job.delete_artifacts`                | Job Artifact: Delete en proyecto                                                            |                |
 | `job.delete_project_artifacts`        | Artifact: Delete en proyecto                                                                |                |
@@ -1060,7 +1070,10 @@ Esta tabla juzga solo los tokens de grano fino. El scope que necesita para cada 
 | Acción                                     | Necesita                                                                                         | Se sirve vacío |
 | ------------------------------------------ | ------------------------------------------------------------------------------------------------ | -------------- |
 | `repository.archive`                       | ningún permiso                                                                                   |                |
+| `repository.archive_download`              | Repository: Read en proyecto                                                                     |                |
 | `repository.blob`                          | Repository: Read en proyecto                                                                     |                |
+| `repository.blob_batch`                    | Repository: Read en proyecto                                                                     |                |
+| `repository.changed_paths`                 | Repository: Read en proyecto                                                                     |                |
 | `repository.changelog_add`                 | Repository: Create en proyecto                                                                   |                |
 | `repository.changelog_generate`            | Repository: Read en proyecto                                                                     |                |
 | `repository.commit_cherry_pick`            | Commit: Create en proyecto                                                                       |                |
@@ -1073,18 +1086,24 @@ Esta tabla juzga solo los tokens de grano fino. El scope que necesita para cada 
 | `repository.commit_discussion_delete_note` | Commit: Delete en proyecto                                                                       |                |
 | `repository.commit_discussion_get`         | Commit: Read en proyecto                                                                         |                |
 | `repository.commit_discussion_list`        | Commit: Read en proyecto                                                                         |                |
+| `repository.commit_discussion_note_get`    | Commit: Read en proyecto                                                                         |                |
+| `repository.commit_discussion_note_list`   | Commit: Read en proyecto                                                                         |                |
 | `repository.commit_discussion_update_note` | Commit: Update en proyecto                                                                       |                |
 | `repository.commit_get`                    | Commit: Read en proyecto                                                                         |                |
 | `repository.commit_list`                   | Commit: Read en proyecto                                                                         |                |
 | `repository.commit_merge_requests`         | Commit: Read en proyecto                                                                         |                |
 | `repository.commit_refs`                   | Commit: Read en proyecto                                                                         |                |
 | `repository.commit_revert`                 | Commit: Create en proyecto                                                                       |                |
+| `repository.commit_sequence`               | Commit: Read en proyecto                                                                         |                |
 | `repository.commit_signature`              | Commit: Read en proyecto                                                                         |                |
 | `repository.commit_status_set`             | Commit Status: Create en proyecto                                                                |                |
 | `repository.commit_statuses`               | Commit: Read en proyecto                                                                         |                |
 | `repository.compare`                       | Repository: Read en proyecto                                                                     |                |
 | `repository.contributors`                  | Repository: Read en proyecto                                                                     |                |
+| `repository.diff_stats`                    | Repository: Read en proyecto                                                                     |                |
+| `repository.diverging_commits`             | Commit: Read en proyecto                                                                         |                |
 | `repository.file_blame`                    | Repository: Read en proyecto                                                                     |                |
+| `repository.file_blame_metadata`           | Repository: Read en proyecto                                                                     |                |
 | `repository.file_create`                   | Repository: Create en proyecto. Algunas llamadas también necesitan: Repository: Read en proyecto |                |
 | `repository.file_delete`                   | Repository: Delete en proyecto                                                                   |                |
 | `repository.file_get`                      | Repository: Read en proyecto                                                                     |                |
@@ -1093,13 +1112,16 @@ Esta tabla juzga solo los tokens de grano fino. El scope que necesita para cada 
 | `repository.file_raw`                      | Repository: Read en proyecto                                                                     |                |
 | `repository.file_raw_metadata`             | Repository: Read en proyecto                                                                     |                |
 | `repository.file_update`                   | Repository: Update en proyecto. Algunas llamadas también necesitan: Repository: Read en proyecto |                |
+| `repository.health`                        | Repository: Read en proyecto                                                                     |                |
 | `repository.list_submodules`               | Repository: Read en proyecto. Algunas llamadas también necesitan: Project: Read en proyecto      |                |
 | `repository.markdown_render`               | Markdown: Render en proyecto o usuario                                                           |                |
 | `repository.merge_base`                    | Repository: Read en proyecto                                                                     |                |
 | `repository.raw_blob`                      | Repository: Read en proyecto                                                                     |                |
 | `repository.read_submodule_file`           | Project: Read en proyecto; Repository: Read en proyecto                                          |                |
+| `repository.snapshot_download`             | Snapshot: Read en proyecto                                                                       |                |
 | `repository.tree`                          | Repository: Read en proyecto                                                                     |                |
 | `repository.update_submodule`              | Repository Submodule: Update en proyecto                                                         |                |
+| `repository.web_commit_public_key`         | una petición que GitLab no juzga por la concesión                                                |                |
 
 ## `runner`
 
@@ -1131,6 +1153,7 @@ Esta tabla juzga solo los tokens de grano fino. El scope que necesita para cada 
 | `runner.list_group`                       | Runner: Read en grupo                             |                |
 | `runner.list_managers`                    | Runner: Read en proyecto o grupo o instancia      |                |
 | `runner.list_project`                     | Runner: Read en proyecto                          |                |
+| `runner.projects`                         | Runner: Read en proyecto o grupo o instancia      |                |
 | `runner.register`                         | una petición que GitLab no juzga por la concesión |                |
 | `runner.remove`                           | Runner: Delete en proyecto o grupo o instancia    |                |
 | `runner.reset_group_reg_token`            | Runner Registration Token: Reset en grupo         |                |
@@ -1309,12 +1332,18 @@ Esta tabla juzga solo los tokens de grano fino. El scope que necesita para cada 
 | `user.add_gpg_key_for_user`         | GPG Key: Create en instancia                                                           |                |
 | `user.add_ssh_key`                  | SSH Key: Create en usuario                                                             |                |
 | `user.add_ssh_key_for_user`         | SSH Key: Create en instancia                                                           |                |
+| `user.application_create`           | OAuth Application: Create en usuario                                                   |                |
+| `user.application_delete`           | OAuth Application: Delete en usuario                                                   |                |
+| `user.application_get`              | OAuth Application: Read en usuario                                                     |                |
+| `user.application_list`             | OAuth Application: Read en usuario                                                     |                |
+| `user.application_update`           | OAuth Application: Update en usuario                                                   |                |
 | `user.approve`                      | User: Approve en instancia                                                             |                |
 | `user.associations_count`           | Association: Read en usuario                                                           |                |
 | `user.avatar_get`                   | Avatar: Read en usuario                                                                |                |
 | `user.ban`                          | User: Ban en instancia                                                                 |                |
 | `user.block`                        | User: Block en instancia                                                               |                |
 | `user.contribution_events`          | Event: Read en usuario. Algunas llamadas también necesitan: Project: Read en proyecto  |                |
+| `user.counts`                       | Counts: Read en usuario                                                                |                |
 | `user.create`                       | User: Create en instancia                                                              |                |
 | `user.create_current_user_pat`      | Personal Access Token: Create en usuario                                               |                |
 | `user.create_impersonation_token`   | Impersonation Token: Create en instancia                                               |                |
@@ -1337,6 +1366,9 @@ Esta tabla juzga solo los tokens de grano fino. El scope que necesita para cada 
 | `user.emails_for_user`              | Email: Read en instancia                                                               |                |
 | `user.event_list_contributions`     | Event: Read en usuario. Algunas llamadas también necesitan: Project: Read en proyecto  |                |
 | `user.event_list_project`           | Event: Read en proyecto. Algunas llamadas también necesitan: Project: Read en proyecto |                |
+| `user.follow`                       | User: Follow en usuario                                                                |                |
+| `user.followers`                    | Follower: Read en usuario                                                              |                |
+| `user.following`                    | Following: Read en usuario                                                             |                |
 | `user.get`                          | User: Read en usuario                                                                  |                |
 | `user.get_email`                    | Email: Read en usuario                                                                 |                |
 | `user.get_gpg_key`                  | GPG Key: Read en usuario                                                               |                |
@@ -1365,18 +1397,35 @@ Esta tabla juzga solo los tokens de grano fino. El scope que necesita para cada 
 | `user.notification_group_update`    | Notification Setting: Update en usuario                                                |                |
 | `user.notification_project_get`     | Notification Setting: Read en usuario                                                  |                |
 | `user.notification_project_update`  | Notification Setting: Update en usuario                                                |                |
+| `user.preferences_get`              | Preference: Read en usuario                                                            |                |
+| `user.preferences_update`           | Preference: Update en usuario                                                          |                |
+| `user.push_subscription_register`   | Mobile Push Subscription: Create en usuario                                            |                |
+| `user.push_subscription_unregister` | Mobile Push Subscription: Delete en usuario                                            |                |
 | `user.reject`                       | User: Reject en instancia                                                              |                |
+| `user.revoke_gpg_key`               | GPG Key: Revoke en usuario                                                             |                |
+| `user.revoke_gpg_key_for_user`      | GPG Key: Revoke en instancia                                                           |                |
 | `user.revoke_impersonation_token`   | Impersonation Token: Revoke en instancia                                               |                |
 | `user.set_status`                   | Status: Update en usuario                                                              |                |
 | `user.ssh_keys`                     | SSH Key: Read en usuario                                                               |                |
 | `user.ssh_keys_for_user`            | SSH Key: Read en usuario                                                               |                |
+| `user.support_pin_create`           | Support PIN: Create en usuario                                                         |                |
+| `user.support_pin_get`              | Support PIN: Read en usuario                                                           |                |
+| `user.support_pin_get_for_user`     | Support PIN: Read en instancia                                                         |                |
+| `user.support_pin_revoke_for_user`  | Support PIN: Revoke en instancia                                                       |                |
 | `user.todo_list`                    | Todo: Read en usuario                                                                  |                |
 | `user.todo_mark_all_done`           | Todo: Update en usuario                                                                |                |
 | `user.todo_mark_done`               | Todo: Update en usuario                                                                |                |
 | `user.unban`                        | User: Unban en instancia                                                               |                |
 | `user.unblock`                      | User: Unblock en instancia                                                             |                |
+| `user.unfollow`                     | User: Unfollow en usuario                                                              |                |
 | `user.update_service_account`       | Service Account: Update en instancia                                                   |                |
+| `user.update_status`                | Status: Update en usuario                                                              |                |
 | `user.upload_avatar`                | Avatar: Update en usuario                                                              |                |
+| `user.vscode_settings_delete_all`   | VSCode Setting: Delete en usuario                                                      |                |
+| `user.vscode_settings_get`          | VSCode Setting: Read en usuario                                                        |                |
+| `user.vscode_settings_list`         | VSCode Setting: Read en usuario                                                        |                |
+| `user.vscode_settings_manifest`     | VSCode Setting: Read en usuario                                                        |                |
+| `user.vscode_settings_update`       | VSCode Setting: Update en usuario                                                      |                |
 
 ## `vulnerability`
 

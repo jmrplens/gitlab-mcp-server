@@ -17,6 +17,7 @@ func init() {
 	toolutil.RegisterMarkdown(FormatMarkdownString)
 	toolutil.RegisterMarkdown(FormatListMarkdownString)
 	toolutil.RegisterMarkdown(FormatDeleteMarkdownString)
+	toolutil.RegisterMarkdown(FormatRevokeMarkdownString)
 }
 
 // FormatDeleteMarkdownString renders a GPG key deletion confirmation.

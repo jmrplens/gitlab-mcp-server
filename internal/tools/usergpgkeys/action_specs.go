@@ -17,6 +17,8 @@ const (
 	actionUserAddGPGKeyForUser    = "user.add_gpg_key_for_user"
 	actionUserGetGPGKeyForUser    = "user.get_gpg_key_for_user"
 	actionUserGPGKeys             = "user.gpg_keys"
+	actionUserRevokeGPGKey        = "user.revoke_gpg_key"
+	actionUserRevokeGPGKeyForUser = "user.revoke_gpg_key_for_user"
 )
 
 // ActionSpecs returns canonical specs for user GPG key actions exposed through gitlab_user.
@@ -38,6 +40,11 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		userGPGDeleteSpec("delete_gpg_key", toolutil.DestructiveAction(client, Delete), "gitlab_delete_gpg_key"),
 		// gitlab_delete_gpg_key_for_user — delete a GPG key from a specific user's account (admin-only).
 		userGPGDeleteSpec("delete_gpg_key_for_user", toolutil.DestructiveAction(client, DeleteForUser), "gitlab_delete_gpg_key_for_user"),
+		// gitlab_user_revoke_gpg_key: revoke one of the current user's GPG keys,
+		// which unverifies the commits it signed (destructive).
+		userGPGDeleteSpec("revoke_gpg_key", toolutil.DestructiveAction(client, Revoke), "gitlab_user_revoke_gpg_key"),
+		// gitlab_user_revoke_gpg_key_for_user: revoke a user's GPG key (admin-only, destructive).
+		userGPGDeleteSpec("revoke_gpg_key_for_user", toolutil.DestructiveAction(client, RevokeForUser), "gitlab_user_revoke_gpg_key_for_user"),
 	}
 }
 
@@ -115,6 +122,18 @@ var userGPGActionMeta = map[string]userGPGMeta{
 		aliases:     []string{"delete gpg key for user", "remove user gpg key", "revoke user gpg key"},
 		related:     []string{actionUserGPGKeysForUser, actionUserGetGPGKeyForUser, actionUserAddGPGKeyForUser, actionUserDeleteGPGKey},
 		description: "Delete a GPG key from a specific user's account (admin only). Returns: a confirmation naming the deleted key ID. See also: gitlab_list_gpg_keys_for_user, gitlab_get_gpg_key_for_user, gitlab_add_gpg_key_for_user, gitlab_delete_gpg_key.",
+	},
+	"gitlab_user_revoke_gpg_key": {
+		usage:       "Revoke a GPG key on the authenticated user's own account by key_id. Unlike user.delete_gpg_key, a revoke also marks every commit the key signed as signed by an unknown key, so those commits stop showing as verified, and then removes the key. Use when the key was compromised. Destructive and irreversible.",
+		aliases:     []string{"revoke gpg key", "compromised gpg key", "unverify commits signed by gpg key"},
+		related:     []string{actionUserGPGKeys, actionUserDeleteGPGKey, actionUserRevokeGPGKeyForUser},
+		description: "Revoke a GPG key of the authenticated user, unverifying the commits it signed. Returns: a confirmation naming the revoked key ID. See also: gitlab_list_gpg_keys, gitlab_delete_gpg_key, gitlab_user_revoke_gpg_key_for_user.",
+	},
+	"gitlab_user_revoke_gpg_key_for_user": {
+		usage:       "Revoke a GPG key on a specific user's account by user_id and key_id (admin only). Unlike user.delete_gpg_key_for_user, a revoke also marks every commit the key signed as signed by an unknown key, so those commits stop showing as verified, and then removes the key. Destructive and irreversible.",
+		aliases:     []string{"revoke gpg key for user", "compromised gpg key of a user", "unverify a user's gpg signed commits"},
+		related:     []string{actionUserGPGKeysForUser, actionUserDeleteGPGKeyForUser, actionUserRevokeGPGKey},
+		description: "Revoke a specific user's GPG key (admin only), unverifying the commits it signed. Returns: a confirmation naming the revoked key and its owner. See also: gitlab_list_gpg_keys_for_user, gitlab_delete_gpg_key_for_user, gitlab_user_revoke_gpg_key.",
 	},
 }
 

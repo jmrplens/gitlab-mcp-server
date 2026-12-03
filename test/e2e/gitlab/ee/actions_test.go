@@ -480,6 +480,12 @@ const (
 	actionAccessApproveGroup     harness.ActionID = "access.approve_group"
 )
 
+// The exchange of the request's credential for a short-lived JWT of one
+// modular service, a route only GitLab's EE codebase mounts (issue 1613).
+const (
+	actionAccessTokenExchange harness.ActionID = "access.token_exchange"
+)
+
 // The semantic code search, a search action GitLab serves on Premium and
 // Ultimate only.
 const (

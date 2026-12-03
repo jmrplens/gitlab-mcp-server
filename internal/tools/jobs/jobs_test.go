@@ -3934,8 +3934,8 @@ func TestActionSpecs_Metadata(t *testing.T) {
 	specs := ActionSpecs(client)
 	byTool := jobSpecsByTool(t, specs)
 
-	if len(specs) != 17 {
-		t.Fatalf("len(ActionSpecs) = %d, want 17", len(specs))
+	if len(specs) != 18 {
+		t.Fatalf("len(ActionSpecs) = %d, want 18", len(specs))
 	}
 	if len(byTool) != len(specs) {
 		t.Fatalf("unique individual tools = %d, want %d", len(byTool), len(specs))
@@ -3948,7 +3948,7 @@ func TestActionSpecs_Metadata(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// ActionSpecsCallAllRoutes: route coverage for all 17 tools
+// ActionSpecsCallAllRoutes: route coverage for all 18 tools
 // ---------------------------------------------------------------------------.
 
 // TestActionSpecs_CallAllRoutes validates job routes across multiple scenarios.
@@ -3971,6 +3971,7 @@ func TestActionSpecs_CallAllRoutes(t *testing.T) {
 		{"download_artifacts", "gitlab_job_download_artifacts", map[string]any{"project_id": "42", "ref_name": "main", "job": "build"}},
 		{"download_single_artifact", "gitlab_job_download_single_artifact", map[string]any{"project_id": "42", "job_id": 100, "artifact_path": "report.txt"}},
 		{"download_single_artifact_by_ref", "gitlab_job_download_single_artifact_by_ref", map[string]any{"project_id": "42", "ref_name": "main", "artifact_path": "report.txt", "job": "build"}},
+		{"artifacts_tree", "gitlab_job_artifacts_tree", map[string]any{"project_id": "42", "job_id": 100}},
 		{"erase", "gitlab_job_erase", map[string]any{"project_id": "42", "job_id": 100}},
 		{"keep_artifacts", "gitlab_job_keep_artifacts", map[string]any{"project_id": "42", "job_id": 100}},
 		{"play", "gitlab_job_play", map[string]any{"project_id": "42", "job_id": 100}},
@@ -4073,6 +4074,11 @@ func newJobsRouteSpecs(t *testing.T) map[string]toolutil.ActionSpec {
 	handler.HandleFunc("GET /api/v4/projects/42/jobs/artifacts/main/raw/report.txt", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte("ref report content"))
+	})
+
+	// List the entries of the artifacts archive
+	handler.HandleFunc("GET /api/v4/projects/42/jobs/100/artifacts/tree", func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, `[{"name":"report.txt","path":"report.txt","type":"file","size":14,"mode":"100644"}]`)
 	})
 
 	// Erase

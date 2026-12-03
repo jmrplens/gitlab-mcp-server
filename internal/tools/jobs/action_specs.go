@@ -28,8 +28,11 @@ const (
 	// actionJobDownloadSingleByRef is the one-file read by ref and job name,
 	// the next step of the by-ref download, whose caller has no job ID.
 	actionJobDownloadSingleByRef = "job.download_single_artifact_by_ref"
-	actionPipelineGet            = "pipeline.get"
-	actionPipelineList           = "pipeline.list"
+	// actionJobArtifactsTree lists the entries of a job's artifacts archive,
+	// where the path a one-file download takes is read.
+	actionJobArtifactsTree = "job.artifacts_tree"
+	actionPipelineGet      = "pipeline.get"
+	actionPipelineList     = "pipeline.list"
 	// Commits are routes on the gitlab_repository catalog group, so the ID is
 	// repository.commit_get and never commit.get, which resolves to nothing.
 	actionCommitGet = "repository.commit_get"
@@ -146,6 +149,8 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		jobReadSpec("download_single_artifact", toolutil.RouteAction(client, DownloadSingleArtifact), "gitlab_job_download_single_artifact", "artifact"),
 		// gitlab_job_download_single_artifact_by_ref — download one artifact path by ref.
 		jobReadSpec("download_single_artifact_by_ref", toolutil.RouteAction(client, DownloadSingleArtifactByRef), "gitlab_job_download_single_artifact_by_ref", "artifact"),
+		// gitlab_job_artifacts_tree: list the files and directories of a job's artifacts archive.
+		jobReadSpec("artifacts_tree", toolutil.RouteAction(client, ArtifactsTree), "gitlab_job_artifacts_tree", "artifact"),
 		// gitlab_job_erase — erase a job's trace and artifacts (destructive).
 		jobDeleteSpec("erase", toolutil.DestructiveAction(client, Erase), "gitlab_job_erase"),
 		// gitlab_job_keep_artifacts — prevent artifact expiration.
@@ -356,9 +361,9 @@ func jobOptionsForAction(individualTool string, extraTags ...string) toolutil.Ac
 		}
 		options.IndividualTool.Description = "Download the latest successful artifacts archive for a ref and job name, base64-encoded when it is 1 MB or less. Returns: archive size, content, and a truncated flag set when the archive was larger and no content came back. See also: gitlab_job_artifacts, gitlab_job_download_single_artifact, gitlab_job_get."
 	case "gitlab_job_download_single_artifact":
-		options.Usage = "Download one artifact file path from a job by job_id and artifact_path. Use when the task requests one artifact file by explicit path. Prefer job.artifacts for full archives."
+		options.Usage = "Download one artifact file path from a job by job_id and artifact_path. Use when the task requests one artifact file by explicit path, which job.artifacts_tree lists. Prefer job.artifacts for full archives."
 		options.Aliases = []string{"download single artifact", "get one artifact file", "fetch artifact by path"}
-		options.RelatedActions = []string{actionJobArtifacts, actionJobDownloadArtfct, actionJobGet}
+		options.RelatedActions = []string{actionJobArtifactsTree, actionJobArtifacts, actionJobDownloadArtfct, actionJobGet}
 		options.ParameterGuidance = map[string]toolutil.ParameterGuidance{
 			"project_id": guidanceProjectID(), "job_id": guidanceJobID(),
 			"artifact_path": {
@@ -368,6 +373,8 @@ func jobOptionsForAction(individualTool string, extraTags ...string) toolutil.Ac
 			},
 		}
 		options.IndividualTool.Description = "Download one artifact file from a job by job_id and artifact_path. Returns: file size, the encoding (text, or base64 for a file that is not text), the content, and a truncated flag. See also: gitlab_job_artifacts, gitlab_job_download_artifacts, gitlab_job_get."
+	case "gitlab_job_artifacts_tree":
+		decorateArtifactsTree(&options)
 	case "gitlab_job_download_single_artifact_by_ref":
 		options.Usage = "Download one artifact file by project_id, ref_name, job name, and artifact_path. Use this to fetch a single file from the latest successful job on a ref without knowing the job ID."
 		options.Aliases = []string{"download single artifact by ref", "get artifact file for ref", "fetch ref artifact path"}
@@ -405,4 +412,29 @@ func jobOptionsForAction(individualTool string, extraTags ...string) toolutil.Ac
 	}
 
 	return options
+}
+
+// decorateArtifactsTree writes the discovery metadata of job.artifacts_tree,
+// the listing of an artifacts archive, whose path and recursive params need
+// guidance of their own: path names a directory to list and never a file.
+func decorateArtifactsTree(options *toolutil.ActionSpecOptions) {
+	options.Usage = "List the files and directories of a CI job's artifacts archive by project_id and job_id, with each entry's path, type, size and mode, without downloading the archive. Use it to find the artifact_path job.download_single_artifact takes. Name a directory in path to list it instead of the root, set recursive to list everything under it at any depth, and page with page and per_page. Needs GitLab 18.8 or later and an archive uploaded with its metadata, which GitLab Runner sends."
+	options.Aliases = []string{"list job artifact files", "browse job artifacts", "show artifacts archive contents", "list files in artifacts archive"}
+	options.RelatedActions = []string{actionJobDownloadSingle, actionJobArtifacts, actionJobGet}
+	options.ParameterGuidance = map[string]toolutil.ParameterGuidance{
+		"project_id": guidanceProjectID(), "job_id": guidanceJobID(),
+		"path": {
+			SemanticRole:     "artifact_directory",
+			ValueSource:      "A directory of the archive, as the path of a directory entry an earlier listing answered. Leave it out to list the root.",
+			ExampleBinding:   `params.path:"coverage/reports"`,
+			CommonConfusions: []string{"path names a directory to list, not a file to read: a file's path goes to job.download_single_artifact as artifact_path."},
+		},
+		"recursive": {
+			SemanticRole:     "listing_depth",
+			ValueSource:      "true to list every entry under path at any depth. Leave it out for the direct children alone.",
+			ExampleBinding:   "params.recursive:true",
+			CommonConfusions: []string{"A recursive listing of a large archive spans many pages: page through it with page and per_page."},
+		},
+	}
+	options.IndividualTool.Description = "List the files and directories of a CI job's artifacts archive, at one directory or recursively, with pagination. Returns: entries with name, path, type (file or directory), size and Unix mode. See also: gitlab_job_download_single_artifact, gitlab_job_artifacts, gitlab_job_get."
 }

@@ -101,6 +101,31 @@ var declaredUndocumentedEndpoints = []endpointDeclaration{
 			"(client-go's GetRawFileMetaData) without downloading it.",
 	},
 	{
+		Shape:    "/projects/*/repository/branches/*",
+		Methods:  []string{"HEAD"},
+		Category: categoryUndocumentedMethod,
+		Reason: "branches.md documents the GET and the DELETE of one branch and not its HEAD. lib/api/branches.rb mounts " +
+			"HEAD on the same resource ('Check if a branch exists', 204 or 404 with no body), the live record holds it, " +
+			"and branch.exists sends it through NewRequest, since client-go has no method for it.",
+	},
+	{
+		Shape:    "/projects/*/repository/branches/*/protect",
+		Methods:  []string{"PUT"},
+		Category: categoryDeprecatedRoute,
+		Reason: "branches.md keeps a 'Protect repository branch' heading that only sends a reader to POST " +
+			"/projects/:id/protected_branches, and lib/api/branches.rb still mounts PUT :id/repository/branches/:branch/protect " +
+			"with developers_can_push and developers_can_merge, noting it will be deprecated in favor of the protected " +
+			"branches API. The live record holds it, and branch.legacy_protect sends it.",
+	},
+	{
+		Shape:    "/projects/*/repository/branches/*/unprotect",
+		Methods:  []string{"PUT"},
+		Category: categoryDeprecatedRoute,
+		Reason: "the unprotect half of the same pair: branches.md's 'Unprotect repository branch' heading sends a reader to " +
+			"DELETE /projects/:id/protected_branches/:name, lib/api/branches.rb still mounts PUT " +
+			":id/repository/branches/:branch/unprotect, the live record holds it, and branch.legacy_unprotect sends it.",
+	},
+	{
 		Shape:    "/projects/*/packages/generic/...",
 		Category: categoryDocumentedElsewhere,
 		Reason: "the generic package registry is documented under doc/user/packages/generic_packages, not under " +
@@ -160,6 +185,22 @@ var declaredUndocumentedEndpoints = []endpointDeclaration{
 		Category: categoryUndocumentedMethod,
 		Reason: "the GET of one note of a project snippet discussion, which discussions.md leaves out for the reason " +
 			"the declaration of the notes route above gives; snippet.discussion_note_get sends it.",
+	},
+	{
+		Shape:    "/projects/*/repository/commits/*/discussions/*/notes",
+		Methods:  []string{"GET"},
+		Category: categoryUndocumentedMethod,
+		Reason: "discussions.md documents the POST of a commit discussion's notes and the PUT and DELETE of one note, " +
+			"and not their GET. lib/api/discussions.rb mounts the GET of the notes and of one note for every noteable, " +
+			"the live record holds both for commits, and repository.commit_discussion_note_list and " +
+			"repository.commit_discussion_note_get send them.",
+	},
+	{
+		Shape:    "/projects/*/repository/commits/*/discussions/*/notes/*",
+		Methods:  []string{"GET"},
+		Category: categoryUndocumentedMethod,
+		Reason: "the GET of one note of a commit discussion, which discussions.md leaves out for the reason the " +
+			"declaration of the notes route above gives; repository.commit_discussion_note_get sends it.",
 	},
 	{
 		Shape:    "/projects/*/terraform/state/...",
@@ -241,6 +282,16 @@ var declaredUndocumentedEndpoints = []endpointDeclaration{
 			"model_registry.mlflow_artifact_download sends it, its file path spanning as many segments as the artifact's.",
 	},
 	{
+		Shape:    "/runners/*/projects",
+		Methods:  []string{"GET"},
+		Category: categoryDocumentedElsewhere,
+		Reason: "no page under doc/api spells the list of a runner's projects: runners.md documents the runner reads, " +
+			"its jobs and its managers, and goes the other way, from a project to its runners. GitLab mounts it " +
+			"(lib/api/ci/runners.rb, get ':id/projects'), the live record holds it, and " +
+			"doc/auth/tokens/fine_grained_access_tokens_rest.md lists it under read_runner at the instance, group and " +
+			"project boundaries. runner.projects sends it.",
+	},
+	{
 		Shape:    "/usage_data/track_events",
 		Category: categoryDocumentedInProse,
 		Reason: "usage_data.md documents it in a sentence and a curl example and never as an endpoint line, " +
@@ -256,6 +307,50 @@ var declaredUndocumentedEndpoints = []endpointDeclaration{
 			"to docs/development/orbit-responses.json, which cmd/gen_orbit_record records from GitLab.com; the answers of " +
 			"the actions added after them are not recorded yet, so what holds those that no entity of the live record " +
 			"judges is the answers GitLab.com gave on 2026-10-29, trimmed to the package's testdata.",
+	},
+	{
+		Shape:    "/projects/*/repository/archive.tar.gz",
+		Methods:  []string{"GET"},
+		Category: categoryDocumentedInProse,
+		Reason: "repositories.md documents GET /projects/:id/repository/archive[.format], the format an optional suffix " +
+			"of the last segment that the line comparison does not expand. client-go's StreamArchive appends it, and " +
+			"repository.archive_download sends the tar.gz and zip spellings its tests record.",
+	},
+	{
+		Shape:    "/projects/*/repository/archive.zip",
+		Methods:  []string{"GET"},
+		Category: categoryDocumentedInProse,
+		Reason:   "the zip spelling of the same documented archive[.format] route.",
+	},
+	{
+		Shape:    "/user/gpg_keys/*/revoke",
+		Methods:  []string{"POST"},
+		Category: categoryUndocumentedAPI,
+		Reason: "user_keys.md documents the GPG key routes of the caller and of a user except their revoke, which " +
+			"unverifies the commits the key signed. GitLab mounts it, the live record holds it, and user.revoke_gpg_key " +
+			"sends it through NewRequest, since client-go has no method for it.",
+	},
+	{
+		Shape:    "/users/*/gpg_keys/*/revoke",
+		Methods:  []string{"POST"},
+		Category: categoryUndocumentedAPI,
+		Reason: "the administrator's half of the same pair: GitLab mounts the revoke of a user's GPG key, the live " +
+			"record holds it, and user.revoke_gpg_key_for_user sends it.",
+	},
+	{
+		Shape:    "/token_exchange",
+		Methods:  []string{"POST"},
+		Category: categoryUndocumentedAPI,
+		Reason: "the experimental route GitLab's EE codebase mounts to exchange a personal access token for a short-lived " +
+			"JWT of one modular service's audience is spelled on no page under doc/api. The live record holds it, and " +
+			"access.token_exchange sends it through NewRequest.",
+	},
+	{
+		Shape:    "/vscode/settings_sync/...",
+		Category: categoryUndocumentedAPI,
+		Reason: "VS Code Settings Sync is the API GitLab serves the Web IDE's settings sync client, with or without a " +
+			"settings context hash after settings_sync, and no page under doc/api spells it. The live record holds its " +
+			"manifest, resource and collection routes, and the user.vscode_settings_* actions send them.",
 	},
 	{
 		Shape:    "//sidekiq/...",

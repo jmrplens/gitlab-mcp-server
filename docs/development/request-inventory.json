@@ -2096,6 +2096,17 @@
     {
       "package": "internal/tools/accesstokens",
       "kind": "rest",
+      "method": "GET",
+      "path": "/personal_access_tokens/self/associations",
+      "query": [
+        "min_access_level",
+        "page",
+        "per_page"
+      ]
+    },
+    {
+      "package": "internal/tools/accesstokens",
+      "kind": "rest",
       "method": "POST",
       "path": "/personal_access_tokens/self/rotate",
       "body": [
@@ -2187,6 +2198,17 @@
       "identifiers": {
         ":access_token_id": 1
       }
+    },
+    {
+      "package": "internal/tools/accesstokens",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/token_exchange",
+      "body": [
+        "audience",
+        "expires_in",
+        "organization_id"
+      ]
     },
     {
       "package": "internal/tools/achievements",
@@ -3534,8 +3556,41 @@
     {
       "package": "internal/tools/branches",
       "kind": "rest",
+      "method": "HEAD",
+      "path": "/projects/:project_id/repository/branches/:branch_id",
+      "identifiers": {
+        ":branch_id": 1,
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/branches",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/projects/:project_id/repository/branches/:branch_id/protect",
+      "body": [
+        "developers_can_merge",
+        "developers_can_push"
+      ],
+      "identifiers": {
+        ":branch_id": 2,
+        ":project_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/branches",
+      "kind": "rest",
       "method": "DELETE",
       "path": "/projects/:project_id/repository/branches/ghost",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/branches",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/projects/:project_id/repository/branches/gone/unprotect",
       "identifiers": {
         ":project_id": 1
       }
@@ -3554,6 +3609,36 @@
       "kind": "rest",
       "method": "GET",
       "path": "/projects/:project_id/repository/branches/main",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/branches",
+      "kind": "rest",
+      "method": "HEAD",
+      "path": "/projects/:project_id/repository/branches/main",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/branches",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/projects/:project_id/repository/branches/main/protect",
+      "body": [
+        "developers_can_push"
+      ],
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/branches",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/projects/:project_id/repository/branches/main/unprotect",
       "identifiers": {
         ":project_id": 1
       }
@@ -4044,6 +4129,36 @@
       "package": "internal/tools/commitdiscussions",
       "kind": "rest",
       "method": "GET",
+      "path": "/projects/:project_id/repository/commits/:commit_id/discussions/:discussion_id/notes",
+      "identifiers": {
+        ":commit_id": 1,
+        ":discussion_id": 1,
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/commitdiscussions",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/repository/commits/abc/discussions/d1/notes",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/commitdiscussions",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/repository/commits/abc/discussions/d1/notes/:note_id",
+      "identifiers": {
+        ":note_id": 1,
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/commitdiscussions",
+      "kind": "rest",
+      "method": "GET",
       "path": "/projects/:project_id/repository/commits/abc123/discussions",
       "query": [
         "order_by",
@@ -4090,6 +4205,15 @@
     {
       "package": "internal/tools/commitdiscussions",
       "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/repository/commits/abc123/discussions/d1/notes",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/commitdiscussions",
+      "kind": "rest",
       "method": "POST",
       "path": "/projects/:project_id/repository/commits/abc123/discussions/d1/notes",
       "body": [
@@ -4108,6 +4232,16 @@
       "identifiers": {
         ":note_id": 2,
         ":project_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/commitdiscussions",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/repository/commits/abc123/discussions/d1/notes/:note_id",
+      "identifiers": {
+        ":note_id": 1,
+        ":project_id": 1
       }
     },
     {
@@ -4168,6 +4302,19 @@
         "stats"
       ],
       "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/commits",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/repository/commits/:commit_id/sequence",
+      "query": [
+        "first_parent"
+      ],
+      "identifiers": {
+        ":commit_id": 1,
         ":project_id": 1
       }
     },
@@ -4291,6 +4438,15 @@
       "body": [
         "branch"
       ],
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/commits",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/repository/commits/abc/sequence",
       "identifiers": {
         ":project_id": 1
       }
@@ -4637,6 +4793,12 @@
       "identifiers": {
         ":project_id": 1
       }
+    },
+    {
+      "package": "internal/tools/commits",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/web_commits/public_key"
     },
     {
       "package": "internal/tools/compliancepolicy",
@@ -6989,6 +7151,19 @@
     {
       "package": "internal/tools/files",
       "kind": "rest",
+      "method": "HEAD",
+      "path": "/projects/:project_id/repository/files/:file_id/blame",
+      "query": [
+        "ref"
+      ],
+      "identifiers": {
+        ":file_id": 1,
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/files",
+      "kind": "rest",
       "method": "GET",
       "path": "/projects/:project_id/repository/files/:file_id/raw",
       "query": [
@@ -7009,6 +7184,18 @@
       ],
       "identifiers": {
         ":file_id": 1,
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/files",
+      "kind": "rest",
+      "method": "HEAD",
+      "path": "/projects/:project_id/repository/files/a/blame",
+      "query": [
+        "ref"
+      ],
+      "identifiers": {
         ":project_id": 1
       }
     },
@@ -7229,6 +7416,18 @@
       "query": [
         "range[end]",
         "range[start]",
+        "ref"
+      ],
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/files",
+      "kind": "rest",
+      "method": "HEAD",
+      "path": "/projects/:project_id/repository/files/main.go/blame",
+      "query": [
         "ref"
       ],
       "identifiers": {
@@ -11232,6 +11431,73 @@
     {
       "package": "internal/tools/invites",
       "kind": "rest",
+      "method": "DELETE",
+      "path": "/groups/:group_id/invitations/:invitation_id",
+      "identifiers": {
+        ":group_id": 1,
+        ":invitation_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/invites",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/groups/:group_id/invitations/a@example.com",
+      "identifiers": {
+        ":group_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/invites",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/groups/:group_id/invitations/a@example.com",
+      "body": [
+        "access_level",
+        "expires_at",
+        "member_role_id"
+      ],
+      "identifiers": {
+        ":group_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/invites",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/groups/:group_id/invitations/new@example.com",
+      "body": [
+        "access_level",
+        "expires_at"
+      ],
+      "identifiers": {
+        ":group_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/invites",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/groups/:group_id/invitations/test@example.com",
+      "identifiers": {
+        ":group_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/invites",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/groups/:group_id/invitations/test@example.com",
+      "body": [
+        "access_level"
+      ],
+      "identifiers": {
+        ":group_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/invites",
+      "kind": "rest",
       "method": "GET",
       "path": "/projects/:project_id/invitations",
       "query": [
@@ -11258,6 +11524,71 @@
         "invite_source",
         "member_role_id",
         "user_id"
+      ],
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/invites",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/projects/:project_id/invitations/:invitation_id",
+      "identifiers": {
+        ":invitation_id": 1,
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/invites",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/projects/:project_id/invitations/a@example.com",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/invites",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/projects/:project_id/invitations/a@example.com",
+      "body": [
+        "access_level"
+      ],
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/invites",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/projects/:project_id/invitations/new@example.com",
+      "body": [
+        "access_level",
+        "expires_at"
+      ],
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/invites",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/projects/:project_id/invitations/test@example.com",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/invites",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/projects/:project_id/invitations/test@example.com",
+      "body": [
+        "access_level"
       ],
       "identifiers": {
         ":project_id": 1
@@ -12149,6 +12480,22 @@
       "identifiers": {
         ":job_id": 1,
         ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/jobs",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/jobs/:job_id/artifacts/tree",
+      "query": [
+        "page",
+        "path",
+        "per_page",
+        "recursive"
+      ],
+      "identifiers": {
+        ":job_id": 1,
+        ":project_id": 2
       }
     },
     {
@@ -18116,6 +18463,31 @@
       "package": "internal/tools/repository",
       "kind": "rest",
       "method": "GET",
+      "path": "/projects/:project_id/repository/archive.tar.gz",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/repository",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/repository/archive.zip",
+      "query": [
+        "exclude_paths",
+        "include_lfs_blobs",
+        "path",
+        "ref_type",
+        "sha"
+      ],
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/repository",
+      "kind": "rest",
+      "method": "GET",
       "path": "/projects/:project_id/repository/blobs/abc",
       "identifiers": {
         ":project_id": 1
@@ -18164,6 +18536,34 @@
       "path": "/projects/:project_id/repository/blobs/bad/raw",
       "identifiers": {
         ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/repository",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/projects/:project_id/repository/blobs/batch",
+      "body": [
+        "files"
+      ],
+      "identifiers": {
+        ":project_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/repository",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/repository/changed_paths",
+      "query": [
+        "find_renames",
+        "from",
+        "page",
+        "per_page",
+        "to"
+      ],
+      "identifiers": {
+        ":project_id": 2
       }
     },
     {
@@ -18238,6 +18638,45 @@
       "package": "internal/tools/repository",
       "kind": "rest",
       "method": "GET",
+      "path": "/projects/:project_id/repository/diff_stats",
+      "query": [
+        "from",
+        "to"
+      ],
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/repository",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/repository/diverging_commits",
+      "query": [
+        "from",
+        "max_count",
+        "to"
+      ],
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/repository",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/repository/health",
+      "query": [
+        "generate"
+      ],
+      "identifiers": {
+        ":project_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/repository",
+      "kind": "rest",
+      "method": "GET",
       "path": "/projects/:project_id/repository/merge_base",
       "query": [
         "refs[]"
@@ -18262,6 +18701,18 @@
         "ref",
         "sort",
         "with_last_commit"
+      ],
+      "identifiers": {
+        ":project_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/repository",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/snapshot",
+      "query": [
+        "wiki"
       ],
       "identifiers": {
         ":project_id": 2
@@ -19007,6 +19458,19 @@
       "path": "/runners/:runner_id/managers",
       "identifiers": {
         ":runner_id": 3
+      }
+    },
+    {
+      "package": "internal/tools/runners",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/runners/:runner_id/projects",
+      "query": [
+        "page",
+        "per_page"
+      ],
+      "identifiers": {
+        ":runner_id": 1
       }
     },
     {
@@ -20698,6 +21162,15 @@
     {
       "package": "internal/tools/usergpgkeys",
       "kind": "rest",
+      "method": "POST",
+      "path": "/user/gpg_keys/:gpg_key_id/revoke",
+      "identifiers": {
+        ":gpg_key_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/usergpgkeys",
+      "kind": "rest",
       "method": "GET",
       "path": "/users/:user_id/gpg_keys",
       "query": [
@@ -20737,6 +21210,16 @@
       "path": "/users/:user_id/gpg_keys/:gpg_key_id",
       "identifiers": {
         ":gpg_key_id": 1,
+        ":user_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/usergpgkeys",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/users/:user_id/gpg_keys/:gpg_key_id/revoke",
+      "identifiers": {
+        ":gpg_key_id": 2,
         ":user_id": 2
       }
     },
@@ -20806,6 +21289,58 @@
         "order_by",
         "sort"
       ]
+    },
+    {
+      "package": "internal/tools/users",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/user/applications",
+      "query": [
+        "per_page"
+      ]
+    },
+    {
+      "package": "internal/tools/users",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/user/applications",
+      "body": [
+        "confidential",
+        "name",
+        "redirect_uri",
+        "scopes"
+      ]
+    },
+    {
+      "package": "internal/tools/users",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/user/applications/:application_id",
+      "identifiers": {
+        ":application_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/users",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/user/applications/:application_id",
+      "identifiers": {
+        ":application_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/users",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/user/applications/:application_id",
+      "body": [
+        "name",
+        "scopes"
+      ],
+      "identifiers": {
+        ":application_id": 1
+      }
     },
     {
       "package": "internal/tools/users",
@@ -20884,6 +21419,50 @@
     {
       "package": "internal/tools/users",
       "kind": "rest",
+      "method": "GET",
+      "path": "/user/preferences"
+    },
+    {
+      "package": "internal/tools/users",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/user/preferences",
+      "body": [
+        "emoji_skin_tone",
+        "mobile_push_working_days",
+        "mobile_push_working_hours_enabled",
+        "mobile_push_working_hours_end",
+        "mobile_push_working_hours_start",
+        "mobile_push_working_hours_time_zone",
+        "pass_user_identities_to_ci_jwt",
+        "policy_advanced_editor",
+        "show_whitespace_in_diffs",
+        "view_diffs_file_by_file"
+      ]
+    },
+    {
+      "package": "internal/tools/users",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/user/push_subscriptions",
+      "body": [
+        "device_token"
+      ]
+    },
+    {
+      "package": "internal/tools/users",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/user/push_subscriptions",
+      "body": [
+        "device_token",
+        "payload_mode",
+        "platform"
+      ]
+    },
+    {
+      "package": "internal/tools/users",
+      "kind": "rest",
       "method": "POST",
       "path": "/user/runners",
       "body": [
@@ -20909,6 +21488,17 @@
     {
       "package": "internal/tools/users",
       "kind": "rest",
+      "method": "PATCH",
+      "path": "/user/status",
+      "body": [
+        "availability",
+        "emoji",
+        "message"
+      ]
+    },
+    {
+      "package": "internal/tools/users",
+      "kind": "rest",
       "method": "PUT",
       "path": "/user/status",
       "body": [
@@ -20917,6 +21507,24 @@
         "emoji",
         "message"
       ]
+    },
+    {
+      "package": "internal/tools/users",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/user/support_pin"
+    },
+    {
+      "package": "internal/tools/users",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/user/support_pin"
+    },
+    {
+      "package": "internal/tools/users",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/user_counts"
     },
     {
       "package": "internal/tools/users",
@@ -21140,6 +21748,41 @@
     {
       "package": "internal/tools/users",
       "kind": "rest",
+      "method": "POST",
+      "path": "/users/:user_id/follow",
+      "identifiers": {
+        ":user_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/users",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/users/:user_id/followers",
+      "query": [
+        "page",
+        "per_page"
+      ],
+      "identifiers": {
+        ":user_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/users",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/users/:user_id/following",
+      "query": [
+        "page",
+        "per_page"
+      ],
+      "identifiers": {
+        ":user_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/users",
+      "kind": "rest",
       "method": "DELETE",
       "path": "/users/:user_id/identities/ldap",
       "identifiers": {
@@ -21225,6 +21868,24 @@
     {
       "package": "internal/tools/users",
       "kind": "rest",
+      "method": "GET",
+      "path": "/users/:user_id/support_pin",
+      "identifiers": {
+        ":user_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/users",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/users/:user_id/support_pin/revoke",
+      "identifiers": {
+        ":user_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/users",
+      "kind": "rest",
       "method": "POST",
       "path": "/users/:user_id/unban",
       "identifiers": {
@@ -21236,6 +21897,15 @@
       "kind": "rest",
       "method": "POST",
       "path": "/users/:user_id/unblock",
+      "identifiers": {
+        ":user_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/users",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/users/:user_id/unfollow",
       "identifiers": {
         ":user_id": 1
       }
@@ -21275,6 +21945,74 @@
       "kind": "rest",
       "method": "GET",
       "path": "/users/jdoe/status"
+    },
+    {
+      "package": "internal/tools/users",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/vscode/settings_sync/ctx/v1/resource/extensions/x"
+    },
+    {
+      "package": "internal/tools/users",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/vscode/settings_sync/v1/collection"
+    },
+    {
+      "package": "internal/tools/users",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/vscode/settings_sync/v1/manifest"
+    },
+    {
+      "package": "internal/tools/users",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/vscode/settings_sync/v1/resource/machines",
+      "body": [
+        "content",
+        "version"
+      ]
+    },
+    {
+      "package": "internal/tools/users",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/vscode/settings_sync/v1/resource/machines/:machine_id",
+      "identifiers": {
+        ":machine_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/users",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/vscode/settings_sync/v1/resource/settings"
+    },
+    {
+      "package": "internal/tools/users",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/vscode/settings_sync/v1/resource/settings",
+      "body": [
+        "content",
+        "version"
+      ]
+    },
+    {
+      "package": "internal/tools/users",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/vscode/settings_sync/v1/resource/settings/:setting_id",
+      "identifiers": {
+        ":setting_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/users",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/vscode/settings_sync/v1/resource/settings/uuid-1"
     },
     {
       "package": "internal/tools/vulnerabilities",

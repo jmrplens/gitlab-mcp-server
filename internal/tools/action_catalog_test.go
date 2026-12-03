@@ -861,7 +861,27 @@ func assertCatalogMissingAction(t *testing.T, catalog *actioncatalog.Catalog, ac
 
 const (
 	// expectedBaseDynamicCatalogActions identifies the expected base (Free tier)
-	// dynamic catalog actions. 897 = 881 + the sixteen Free actions of R-ROUTE
+	// dynamic catalog actions. 945 = 897 + the forty-eight Free actions of
+	// R-ROUTE wave 3: the twelve of the repository domain (issue 1610),
+	// repository.archive_download, repository.snapshot_download,
+	// repository.changed_paths, repository.diff_stats,
+	// repository.diverging_commits, repository.health,
+	// repository.blob_batch, repository.commit_discussion_note_list,
+	// repository.commit_discussion_note_get, repository.commit_sequence,
+	// repository.file_blame_metadata and repository.web_commit_public_key;
+	// branch.exists, branch.legacy_protect and branch.legacy_unprotect
+	// (issue 1611); the twenty-six of the user domain (issue 1612),
+	// user.revoke_gpg_key, user.revoke_gpg_key_for_user,
+	// user.preferences_get, user.preferences_update, user.update_status,
+	// user.counts, the four user.support_pin_* actions, user.follow,
+	// user.unfollow, user.followers, user.following, the five
+	// user.application_* actions, the two user.push_subscription_* actions
+	// and the five user.vscode_settings_* actions; the five Free ones of
+	// the access domain (issue 1613), access.invite_update_project,
+	// access.invite_update_group, access.invite_delete_project,
+	// access.invite_delete_group and access.token_personal_self_associations;
+	// job.artifacts_tree (issue 1620); and runner.projects (issue 1621). The
+	// 897 was 881 + the sixteen Free actions of R-ROUTE
 	// wave 2: snippet.discussion_note_list, snippet.discussion_note_get,
 	// snippet.project_file_content, snippet.user_agent_detail and
 	// snippet.project_user_agent_detail (issue 1623), wiki.note_list,
@@ -889,9 +909,11 @@ const (
 	// 858 was 872 −11 group webhooks −3 MR dependencies gated to Premium
 	// (group_webhooks.md and merge request dependencies are
 	// Premium/Ultimate). See cmd/audit_edition_tier.
-	expectedBaseDynamicCatalogActions = 897
+	expectedBaseDynamicCatalogActions = 945
 	// expectedEnterpriseDynamicCatalogActions identifies the expected enterprise dynamic catalog actions constant used by this package.
-	// 1128 = 1105 + the sixteen Free actions of R-ROUTE wave 2 (see the base
+	// 1177 = 1128 + the forty-eight Free actions of R-ROUTE wave 3 (see the
+	// base count) + access.token_exchange (Premium, issue 1613). The 1128
+	// was 1105 + the sixteen Free actions of R-ROUTE wave 2 (see the base
 	// count) + its seven paid ones: release.evidence_create (Premium, issue
 	// 1624), search.semantic_code (Premium, issue 1627), geo.proxy_graphql
 	// (Premium, issue 1628), member_role.list_admin,
@@ -916,9 +938,11 @@ const (
 	// 1069 + 7 work item saved view actions (get/list/create/update/
 	// delete/subscribe/unsubscribe, Free, client-go v2.62.0)
 	// + 1 Dependency Firewall package evaluation (Premium).
-	expectedEnterpriseDynamicCatalogActions = 1128
+	expectedEnterpriseDynamicCatalogActions = 1177
 	// expectedGitLabComEnterpriseCatalogActions identifies the expected GitLab com enterprise catalog actions constant used by this package.
-	// 1149 = 1126 + the twenty-three actions of R-ROUTE wave 2 (see the
+	// 1198 = 1149 + the forty-nine actions of R-ROUTE wave 3 (see the
+	// self-managed enterprise count). The 1149
+	// was 1126 + the twenty-three actions of R-ROUTE wave 2 (see the
 	// self-managed enterprise count). The 1126
 	// was 1124 + dependency.project_export_create and
 	// dependency.group_export_create (Ultimate, issue 1632). The 1124 was
@@ -946,7 +970,7 @@ const (
 	// + 12 achievement actions (Free, client-go v2.64.0), and the 1083 was
 	// 1075 + 7 work item saved view actions (Free, client-go v2.62.0)
 	// + 1 Dependency Firewall package evaluation (Premium).
-	expectedGitLabComEnterpriseCatalogActions = 1149
+	expectedGitLabComEnterpriseCatalogActions = 1198
 )
 
 // TestActionCatalog_BaselineCountsDoNotRegress covers ActionCatalog with table-driven subtests for baseline counts do not regress.
@@ -2256,6 +2280,9 @@ func TestPermissionRefusedWith401_EveryServedUnauthorizedRoute_CarriesAHint(t *t
 // input cannot leave a stale excuse behind.
 var notADateInput = map[string]string{
 	"repository.compare from":            "a branch, tag or commit SHA to compare from",
+	"repository.changed_paths from":      "a branch, tag or commit SHA to compare from",
+	"repository.diff_stats from":         "a branch, tag or commit SHA to compare from",
+	"repository.diverging_commits from":  "a branch, tag or commit SHA to compare from",
 	"repository.changelog_add from":      "the commit SHA or tag the changelog range starts at",
 	"repository.changelog_generate from": "the commit SHA or tag the changelog range starts at",
 	"search.glql after":                  "the endCursor of the previous GLQL page, a cursor the query's limit sizes rather than a first or last",
@@ -2640,6 +2667,7 @@ var membershipLevelParams = map[string]map[string]membershipLevels{
 	"project.member_edit":            {"access_level": membershipEveryRole},
 	"project.share_with_group":       {"group_access": membershipEveryRole},
 	"access.invite_project":          {"access_level": membershipEveryRole},
+	"access.invite_update_project":   {"access_level": membershipEveryRole},
 	"access.approve_project":         {"access_level": membershipEveryRole},
 	"group.group_member_add":         {"access_level": membershipGroupLevels},
 	"group.group_member_edit":        {"access_level": membershipGroupLevels},
@@ -2647,6 +2675,7 @@ var membershipLevelParams = map[string]map[string]membershipLevels{
 	"group.share_with_group":         {"group_access": membershipGroupLevels},
 	"group.saml_link_add":            {"access_level": membershipGroupLevels},
 	"access.invite_group":            {"access_level": membershipGroupLevels},
+	"access.invite_update_group":     {"access_level": membershipGroupLevels},
 	"access.approve_group":           {"access_level": membershipGroupLevels},
 	"group.ldap_link_add":            {"group_access": membershipLDAPLevels},
 	"access.token_project_create":    {"access_level": membershipEveryRole},
@@ -2655,6 +2684,9 @@ var membershipLevelParams = map[string]map[string]membershipLevels{
 	"admin.broadcast_message_update": {"target_access_levels": membershipBroadcastLevels},
 	"member_role.create_instance":    {"base_access_level": membershipCustomRoleLevels},
 	"member_role.create_group":       {"base_access_level": membershipCustomRoleLevels},
+
+	// The token's associations filter like the project and group listings.
+	"access.token_personal_self_associations": {"min_access_level": membershipEveryRole},
 }
 
 // TestBuildActionCatalog_MembershipAccessLevels_OfferOnlyWhatTheRouteAccepts

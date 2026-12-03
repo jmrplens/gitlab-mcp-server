@@ -4,8 +4,8 @@
 //go:build e2e
 
 // commitdiscussions_test.go covers the discussion threads a commit carries:
-// opening one, listing and reading it, replying to it, editing the reply
-// and deleting it.
+// opening one, listing and reading it, replying to it, listing its notes and
+// reading the reply alone, editing the reply and deleting it.
 
 package common
 
@@ -32,8 +32,9 @@ func commitNoteIDs(notes []*toolutil.DiscussionThreadNoteOutput) []int64 {
 
 // TestCommitDiscussion_Lifecycle_CreateListGetAddUpdateDeleteNote opens a
 // discussion on a commit of a shared project on every surface, finds it in
-// the listing and reads it back, replies to it, edits the reply, deletes it
-// and checks the thread is left with its opening note alone.
+// the listing and reads it back, replies to it, lists the thread's notes and
+// reads the reply by its note ID, edits the reply, deletes it and checks the
+// thread is left with its opening note alone.
 //
 // Replaces: TestMeta_CommitDiscussions
 func TestCommitDiscussion_Lifecycle_CreateListGetAddUpdateDeleteNote(t *testing.T) {
@@ -68,6 +69,19 @@ func TestCommitDiscussion_Lifecycle_CreateListGetAddUpdateDeleteNote(t *testing.
 			e.T.Fatalf("discussion add note answered %+v, want a note with an ID and the reply body", reply)
 		}
 		note := withParams(thread, map[string]any{"note_id": reply.ID})
+
+		notes := harness.Do[commitdiscussions.NoteListOutput](s, actionRepositoryCommitDiscussionNoteList, thread)
+		listedIDs := make([]int64, 0, len(notes.Notes))
+		for _, n := range notes.Notes {
+			listedIDs = append(listedIDs, n.ID)
+		}
+		if len(notes.Notes) != 2 || !containsID(listedIDs, reply.ID) {
+			e.T.Errorf("the notes of %s are %v, want the opening note and reply %d", created.ID, listedIDs, reply.ID)
+		}
+		read := harness.Do[commitdiscussions.NoteOutput](s, actionRepositoryCommitDiscussionNoteGet, note)
+		if read.ID != reply.ID || read.Body != "e2e reply" {
+			e.T.Errorf("discussion note get answered %+v, want note %d with the reply body", read, reply.ID)
+		}
 
 		edited := harness.Do[commitdiscussions.NoteOutput](s, actionRepositoryCommitDiscussionUpdateNote, withParams(note, map[string]any{"body": "e2e edited reply"}))
 		if edited.ID != reply.ID || edited.Body != "e2e edited reply" {
