@@ -1053,6 +1053,7 @@ var witnessDeclared = map[string]string{
 	"toolutil.DiscussionExtra.notes.confidential":                             "kept-for-value 1",
 	"toolutil.NoteExtra.confidential":                                         "kept-for-value 1",
 	"mrdraftnotes.capturedDraft.position":                                     "kept-for-value 1",
+	"invites.invitationResponse.expires_at":                                   "kept-for-value 1",
 	"dorametrics.capturedMetric.value":                                        "kept-for-null 1",
 	"mergetrains.trainMeasures.duration":                                      "kept-for-null 1",
 	"mergetrains.trainMeasures.pipeline.duration":                             "kept-for-null 1",

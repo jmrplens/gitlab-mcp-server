@@ -23,8 +23,9 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
 )
 
-// updatedInvitationJSON is the API::Entities::Invitation an update answers.
-const updatedInvitationJSON = `{"access_level":40,"created_at":"2026-11-01T10:00:00Z","expires_at":"2026-12-31T00:00:00Z",` +
+// updatedInvitationJSON is the API::Entities::Invitation an update answers,
+// with expires_at the date of the member's expiry as GitLab sends it.
+const updatedInvitationJSON = `{"access_level":40,"created_at":"2026-11-01T10:00:00Z","expires_at":"2026-12-31",` +
 	`"invite_email":"new@example.com","invite_token":"tok-1","user_name":"","created_by_name":"Admin"}`
 
 // TestUpdateInvitation_SendsThePutAndPublishesTheInvitation holds both
@@ -71,7 +72,7 @@ func TestUpdateInvitation_SendsThePutAndPublishesTheInvitation(t *testing.T) {
 			}
 			want := PendingInviteOutput{
 				InviteEmail: "new@example.com", InviteToken: "tok-1", AccessLevel: 40, CreatedByName: "Admin",
-				CreatedAt: "2026-11-01T10:00:00Z", ExpiresAt: "2026-12-31T00:00:00Z",
+				CreatedAt: "2026-11-01T10:00:00Z", ExpiresAt: "2026-12-31",
 			}
 			if !reflect.DeepEqual(out.PendingInviteOutput, want) {
 				t.Errorf("output = %+v, want %+v", out.PendingInviteOutput, want)

@@ -563,15 +563,6 @@ func tailReaderCases() []capturedReaderCase {
 				return len(e) == 1 && e[0].Locked && e[0].PublicEmail == "pub@example.com"
 			},
 		},
-		{
-			name: "pending invitation",
-			read: first(func(c *gitlabclient.ResponseCapture, n int) (any, error) { return CapturedPendingInvites(c, n) }),
-			body: `[{"invite_email":"invitee@example.com","invite_token":"abc123"}]`,
-			want: func(v any) bool {
-				e, _ := v.([]InvitationExtra)
-				return len(e) == 1 && e[0].InviteToken == "abc123"
-			},
-		},
 	}
 }
 
@@ -732,10 +723,6 @@ func TestCapturedTailListReaders_HoldTheCountToTheSDKs(t *testing.T) {
 		}},
 		{"billable members", func(c *gitlabclient.ResponseCapture, n int) (int, error) {
 			x, e := CapturedBillableMembers(c, n)
-			return len(x), e
-		}},
-		{"invitations", func(c *gitlabclient.ResponseCapture, n int) (int, error) {
-			x, e := CapturedPendingInvites(c, n)
 			return len(x), e
 		}},
 	} {

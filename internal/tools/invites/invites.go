@@ -110,101 +110,84 @@ type InviteResultOutput struct {
 
 // Handlers.
 
-// pendingInvitationsListArgs carries the resolved per-call inputs for the
-// shared runPendingInvitationsList helper. The query/order_by/sort/pagination
-// fields mirror the documented GitLab list-invitations query parameters
-// one-for-one. The &gl.ListPendingInvitationsOptions{} literal itself is built
-// by buildListPendingInvitationsOptions from the public
-// ListPendingProjectInvitationsInput / ListPendingGroupInvitationsInput structs,
-// which are the model-facing carriers and 1:1 source of these parameters.
-type pendingInvitationsListArgs struct {
-	scopeID       toolutil.StringOrInt
-	operation     string
-	requiredField string
-	notFoundHint  string
-	opts          *gl.ListPendingInvitationsOptions
-	list          func(any, *gl.ListPendingInvitationsOptions, ...gl.RequestOptionFunc) ([]*gl.PendingInvite, *gl.Response, error)
-}
-
-func runPendingInvitationsList(ctx context.Context, args pendingInvitationsListArgs) (ListPendingInvitationsOutput, error) {
-	if args.scopeID == "" {
-		return ListPendingInvitationsOutput{}, toolutil.WrapErrWithMessage(args.operation, toolutil.ErrFieldRequired(args.requiredField))
+// pendingInvitationsPage reads the page a pending listing answered off its
+// capture, into [invitationResponse], which decodes what client-go's
+// PendingInvite does and the two keys it cannot: the invite_token it does
+// not model and the expiry date it decodes into a time.Time. err is the SDK
+// call's, and one that is only client-go refusing that date is read past.
+func pendingInvitationsPage(captured *gitlabclient.ResponseCapture, resp *gl.Response, err error, operation, notFoundHint string) (ListPendingInvitationsOutput, error) {
+	if err != nil && !refusedExpiryDate(err) {
+		return ListPendingInvitationsOutput{}, toolutil.WrapErrWithStatusHint(operation, err, http.StatusNotFound, notFoundHint)
 	}
-
-	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	invites, resp, err := args.list(string(args.scopeID), args.opts, gl.WithContext(ctx))
-	if err != nil {
-		return ListPendingInvitationsOutput{}, toolutil.WrapErrWithStatusHint(args.operation, err, http.StatusNotFound, args.notFoundHint)
-	}
-	extras, err := toolutil.CapturedPendingInvites(captured, len(invites))
-	if err != nil {
-		return ListPendingInvitationsOutput{}, toolutil.WrapErr(args.operation, err)
+	var invites []invitationResponse
+	if err = captured.Decode(&invites); err != nil {
+		return ListPendingInvitationsOutput{}, toolutil.WrapErr(operation, err)
 	}
 
 	out := ListPendingInvitationsOutput{
 		Invitations: make([]PendingInviteOutput, 0, len(invites)),
 		Pagination:  toolutil.PaginationFromResponse(resp),
 	}
-	for i, inv := range invites {
-		out.Invitations = append(out.Invitations, toPendingInviteOutput(inv, extras[i]))
+	for i := range invites {
+		out.Invitations = append(out.Invitations, toPendingInviteOutput(&invites[i].PendingInvite, invites[i].ExpiresAt, invites[i].InviteToken))
 	}
 	return out, nil
 }
 
-// ListPendingProjectInvitations returns pending invitations for a project.
-//
-// The &gl.ListPendingInvitationsOptions{} literal is built here, in the handler
-// that takes the model-facing ListPendingProjectInvitationsInput, so every
+// refusedExpiryDate reports whether err is client-go refusing a page of
+// pending invitations only because one carries an expiry: it decodes
+// expires_at into a time.Time, which the date GitLab sends does not parse
+// as. GitLab answered the page, the capture holds it, and
+// [invitationResponse] reads it whole.
+func refusedExpiryDate(err error) bool {
+	var parseErr *time.ParseError
+	return errors.As(err, &parseErr)
+}
+
+// pendingInvitationsOptions builds the query of a pending listing out of the
+// fields a list handler hands it from its model-facing input, so every
 // documented list query parameter (query, order_by, sort, and the embedded
-// page/per_page/page_token/pagination) is mapped 1:1 from a public input field.
-func ListPendingProjectInvitations(ctx context.Context, client *gitlabclient.Client, input ListPendingProjectInvitationsInput) (ListPendingInvitationsOutput, error) {
+// page/per_page/page_token/pagination) is mapped 1:1 from a public input
+// field.
+func pendingInvitationsOptions(pagination toolutil.PaginationInput, orderBy, sort, query string) *gl.ListPendingInvitationsOptions {
 	opts := &gl.ListPendingInvitationsOptions{}
-	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	if input.OrderBy != "" {
-		opts.OrderBy = input.OrderBy
+	toolutil.ApplyListOptions(&opts.ListOptions, pagination, toolutil.KeysetPaginationInput{})
+	if orderBy != "" {
+		opts.OrderBy = orderBy
 	}
-	if input.Sort != "" {
-		opts.Sort = input.Sort
+	if sort != "" {
+		opts.Sort = sort
 	}
-	if input.Query != "" {
-		opts.Query = new(input.Query)
+	if query != "" {
+		opts.Query = new(query)
 	}
-	return runPendingInvitationsList(ctx, pendingInvitationsListArgs{
-		scopeID:       input.ProjectID,
-		operation:     "project_invite_list_pending",
-		requiredField: "project_id",
-		notFoundHint:  "verify project_id; listing pending invitations requires Maintainer or Owner role",
-		opts:          opts,
-		list:          client.GL().Invites.ListPendingProjectInvitations,
-	})
+	return opts
+}
+
+// ListPendingProjectInvitations returns pending invitations for a project.
+func ListPendingProjectInvitations(ctx context.Context, client *gitlabclient.Client, input ListPendingProjectInvitationsInput) (ListPendingInvitationsOutput, error) {
+	const operation = "project_invite_list_pending"
+	if input.ProjectID == "" {
+		return ListPendingInvitationsOutput{}, toolutil.WrapErrWithMessage(operation, toolutil.ErrFieldRequired("project_id"))
+	}
+	opts := pendingInvitationsOptions(input.PaginationInput, input.OrderBy, input.Sort, input.Query)
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
+	_, resp, err := client.GL().Invites.ListPendingProjectInvitations(string(input.ProjectID), opts, gl.WithContext(ctx))
+	return pendingInvitationsPage(captured, resp, err, operation,
+		"verify project_id; listing pending invitations requires Maintainer or Owner role")
 }
 
 // ListPendingGroupInvitations returns pending invitations for a group.
-//
-// The &gl.ListPendingInvitationsOptions{} literal is built here, in the handler
-// that takes the model-facing ListPendingGroupInvitationsInput, so every
-// documented list query parameter (query, order_by, sort, and the embedded
-// page/per_page/page_token/pagination) is mapped 1:1 from a public input field.
 func ListPendingGroupInvitations(ctx context.Context, client *gitlabclient.Client, input ListPendingGroupInvitationsInput) (ListPendingInvitationsOutput, error) {
-	opts := &gl.ListPendingInvitationsOptions{}
-	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	if input.OrderBy != "" {
-		opts.OrderBy = input.OrderBy
+	const operation = "group_invite_list_pending"
+	if input.GroupID == "" {
+		return ListPendingInvitationsOutput{}, toolutil.WrapErrWithMessage(operation, toolutil.ErrFieldRequired("group_id"))
 	}
-	if input.Sort != "" {
-		opts.Sort = input.Sort
-	}
-	if input.Query != "" {
-		opts.Query = new(input.Query)
-	}
-	return runPendingInvitationsList(ctx, pendingInvitationsListArgs{
-		scopeID:       input.GroupID,
-		operation:     "group_invite_list_pending",
-		requiredField: "group_id",
-		notFoundHint:  "verify group_id; listing pending invitations requires Owner role",
-		opts:          opts,
-		list:          client.GL().Invites.ListPendingGroupInvitations,
-	})
+	opts := pendingInvitationsOptions(input.PaginationInput, input.OrderBy, input.Sort, input.Query)
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
+	_, resp, err := client.GL().Invites.ListPendingGroupInvitations(string(input.GroupID), opts, gl.WithContext(ctx))
+	return pendingInvitationsPage(captured, resp, err, operation,
+		"verify group_id; listing pending invitations requires Owner role")
 }
 
 // applyInviteExpiresAt parses the invitation expires_at onto the SDK options,
@@ -389,13 +372,15 @@ func GroupInvites(ctx context.Context, client *gitlabclient.Client, input GroupI
 
 // Converters.
 
-// toPendingInviteOutput converts the GitLab API response to the tool output
-// format, filling from the decoded invitation and from what the capture read
-// beside it.
-func toPendingInviteOutput(inv *gl.PendingInvite, extra toolutil.InvitationExtra) PendingInviteOutput {
+// toPendingInviteOutput converts one invitation GitLab answered to the tool
+// output format, from what client-go's PendingInvite decodes and the two
+// keys [invitationResponse] reads beside it: the expiry, a date written as
+// GitLab sends it, and the invite token. PendingInvite's own ExpiresAt is
+// never filled, since the date does not decode into it.
+func toPendingInviteOutput(inv *gl.PendingInvite, expiresAt *gl.ISOTime, inviteToken string) PendingInviteOutput {
 	out := PendingInviteOutput{
 		InviteEmail:   inv.InviteEmail,
-		InviteToken:   extra.InviteToken,
+		InviteToken:   inviteToken,
 		AccessLevel:   int(inv.AccessLevel),
 		UserName:      inv.UserName,
 		CreatedByName: inv.CreatedByName,
@@ -403,8 +388,8 @@ func toPendingInviteOutput(inv *gl.PendingInvite, extra toolutil.InvitationExtra
 	if inv.CreatedAt != nil {
 		out.CreatedAt = inv.CreatedAt.Format(time.RFC3339)
 	}
-	if inv.ExpiresAt != nil {
-		out.ExpiresAt = inv.ExpiresAt.Format(time.RFC3339)
+	if expiresAt != nil {
+		out.ExpiresAt = expiresAt.String()
 	}
 	return out
 }

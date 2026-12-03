@@ -56,6 +56,55 @@ func TestListPendingProjectInvitations_Success(t *testing.T) {
 	}
 }
 
+// TestListPendingProjectInvitations_ExpiryDate_IsReadOffTheCapture verifies
+// that a page holding an invitation with an expiry is listed whole, with the
+// expiry as the date GitLab sends. API::Entities::Invitation exposes the
+// member's expires_at, a date column, and client-go decodes it into a
+// time.Time, which refuses 2099-12-31 and fails the SDK call; the page is
+// read off the captured answer instead. The undated invitation beside it
+// keeps no expiry, and the token client-go does not model is kept for both.
+func TestListPendingProjectInvitations_ExpiryDate_IsReadOffTheCapture(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v4/projects/42/invitations" {
+			http.NotFound(w, r)
+			return
+		}
+		testutil.RespondJSONWithPagination(w, http.StatusOK, `[
+			{"invite_email":"dated@example.com","access_level":40,"created_at":"2026-11-01T10:00:00.000Z","expires_at":"2099-12-31","invite_token":"tok-dated","created_by_name":"Admin"},
+			{"invite_email":"open@example.com","access_level":30,"created_at":"2026-11-02T10:00:00.000Z","expires_at":null,"invite_token":"tok-open","created_by_name":"Admin"}
+		]`, testutil.PaginationHeaders{Page: "1", PerPage: "20", Total: "2", TotalPages: "1"})
+	}))
+
+	out, err := ListPendingProjectInvitations(context.Background(), client, ListPendingProjectInvitationsInput{ProjectID: "42"})
+	if err != nil {
+		t.Fatalf(fmtUnexpErr, err)
+	}
+	want := []PendingInviteOutput{
+		{InviteEmail: "dated@example.com", InviteToken: "tok-dated", CreatedAt: "2026-11-01T10:00:00Z", AccessLevel: 40, ExpiresAt: "2099-12-31", CreatedByName: "Admin"},
+		{InviteEmail: "open@example.com", InviteToken: "tok-open", CreatedAt: "2026-11-02T10:00:00Z", AccessLevel: 30, CreatedByName: "Admin"},
+	}
+	if !slices.Equal(out.Invitations, want) {
+		t.Errorf("invitations = %+v, want %+v", out.Invitations, want)
+	}
+	if out.Pagination.TotalItems != 2 {
+		t.Errorf("pagination = %+v, want the two invitations counted", out.Pagination)
+	}
+}
+
+// TestListPendingProjectInvitations_UndecodableTimestamp_IsAnError verifies
+// that a created_at that is no timestamp still fails the listing: only the
+// expiry date is read past client-go, and the capture, which decodes
+// created_at the same way, refuses it too.
+func TestListPendingProjectInvitations_UndecodableTimestamp_IsAnError(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, `[{"invite_email":"a@example.com","created_at":"yesterday"}]`)
+	}))
+
+	if _, err := ListPendingProjectInvitations(context.Background(), client, ListPendingProjectInvitationsInput{ProjectID: "42"}); err == nil {
+		t.Fatal("ListPendingProjectInvitations() error = nil, want the timestamp refused")
+	}
+}
+
 // TestListPendingProjectInvitations_WithQuery verifies that the query filter
 // reaches GitLab as the query parameter of that name, and that the page it
 // answers with is published.
@@ -566,7 +615,7 @@ func TestGroupInvites_WithEmailAndExpiresAt(t *testing.T) {
 // itself as expiring on the day it was created.
 func TestToPendingInviteOutput_WithDates(t *testing.T) {
 	created := time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)
-	expires := time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC)
+	expires := gl.ISOTime(time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC))
 	inv := &gl.PendingInvite{
 		ID:            10,
 		InviteEmail:   "alice@example.com",
@@ -574,15 +623,14 @@ func TestToPendingInviteOutput_WithDates(t *testing.T) {
 		UserName:      "alice-invitee",
 		CreatedByName: "admin-inviter",
 		CreatedAt:     &created,
-		ExpiresAt:     &expires,
 	}
-	out := toPendingInviteOutput(inv, toolutil.InvitationExtra{InviteToken: "tok-alice"})
+	out := toPendingInviteOutput(inv, &expires, "tok-alice")
 	want := PendingInviteOutput{
 		InviteEmail:   "alice@example.com",
 		InviteToken:   "tok-alice",
 		CreatedAt:     "2026-06-01T12:00:00Z",
 		AccessLevel:   30,
-		ExpiresAt:     "2026-12-31T00:00:00Z",
+		ExpiresAt:     "2026-12-31",
 		UserName:      "alice-invitee",
 		CreatedByName: "admin-inviter",
 	}
@@ -621,7 +669,7 @@ func TestToPendingInviteOutput_NilDates(t *testing.T) {
 		InviteEmail: "bob@example.com",
 		AccessLevel: gl.ReporterPermissions,
 	}
-	out := toPendingInviteOutput(inv, toolutil.InvitationExtra{})
+	out := toPendingInviteOutput(inv, nil, "")
 	want := PendingInviteOutput{InviteEmail: "bob@example.com", AccessLevel: 20}
 	if out != want {
 		t.Errorf("toPendingInviteOutput = %+v, want %+v", out, want)

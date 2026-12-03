@@ -1078,21 +1078,6 @@ func CapturedBillableMembers(capture *gitlabclient.ResponseCapture, decoded int)
 	return capturedList[BillableMemberExtra](capture, decoded, "billable members")
 }
 
-// InvitationExtra is the token lib/api/entities/invitation.rb exposes under no
-// condition and client-go's PendingInvite does not model. It is what the
-// invitation URL a recipient follows is built from, so a caller allowed to
-// list a group's pending invitations can reissue one without the mail.
-type InvitationExtra struct {
-	InviteToken string `json:"invite_token"`
-}
-
-// CapturedPendingInvites reads it off the captured answer to a list of pending
-// invitations, one extra per invitation in order, the count held to what the
-// SDK decoded.
-func CapturedPendingInvites(capture *gitlabclient.ResponseCapture, decoded int) ([]InvitationExtra, error) {
-	return capturedList[InvitationExtra](capture, decoded, "invitations")
-}
-
 // MergeRequestExtra is what lib/api/entities/merge_request_basic.rb sends that
 // client-go's BasicMergeRequest does not carry.
 //
