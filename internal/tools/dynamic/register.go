@@ -2518,17 +2518,27 @@ func listedMatches(ctx context.Context, matches []scoredActionEntry) []scoredAct
 	})
 }
 
-// sortAndLimitMatches orders matches by score, highest first, then by action
-// ID, and keeps the first limit of them.
+// sortAndLimitMatches orders matches by score, highest first, then by the
+// number of words their action name has, fewest first, then by action ID, and
+// keeps the first limit of them. Between two actions a query scores alike, the
+// one with fewer action words is the more general one: the fuzzy pass, which
+// a misspelled query takes, carries no specificity penalty, so "brnch protect"
+// scores branch.protect and branch.legacy_protect alike, and the ID alone would
+// put the narrower one first.
 //
 // The order and the cut are written as comparisons that return a value rather
 // than as `>`, `<` and a length test. Every ID is unique and two matches only
-// reach the ID comparison when their scores are equal, so a strict and a loose
-// operator there sorted alike; cutting a slice to its own length changes
-// nothing. Each operator was therefore a mutant no test could kill.
+// reach the ID comparison when their scores and word counts are equal, so a
+// strict and a loose operator there sorted alike; cutting a slice to its own
+// length changes nothing. Each operator was therefore a mutant no test could
+// kill.
 func sortAndLimitMatches(matches []scoredActionEntry, limit int) []scoredActionEntry {
 	slices.SortFunc(matches, func(a, b scoredActionEntry) int {
-		return cmp.Or(cmp.Compare(b.score, a.score), strings.Compare(a.entry.ID, b.entry.ID))
+		return cmp.Or(
+			cmp.Compare(b.score, a.score),
+			cmp.Compare(len(documentForEntry(a.entry).ActionWords), len(documentForEntry(b.entry).ActionWords)),
+			strings.Compare(a.entry.ID, b.entry.ID),
+		)
 	})
 	return matches[:min(len(matches), limit)]
 }
