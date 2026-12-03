@@ -35,7 +35,8 @@ func TestNewFineGrainedToken_Granted_MintsItAsTheUserOnceItSeesItsProjects(t *te
 	stub.answers(http.MethodPost, "/api/v4/user/personal_access_tokens", stubCreated(map[string]any{
 		"id": 52, "name": "fgtok", "token": "glpat-granular", "granular": true,
 	}))
-	stub.answersUnder(http.MethodDelete, "/api/v4/personal_access_tokens/", stubNoContent())
+	stub.answers(http.MethodDelete, "/api/v4/personal_access_tokens/51", stubNoContent())
+	stub.answers(http.MethodDelete, "/api/v4/personal_access_tokens/52", stubNoContent())
 
 	got := NewFineGrainedToken(e, User{ID: 21, Username: "u21"},
 		GranularScope{Access: AccessSelectedMemberships, Permissions: []string{"read_project"}, ProjectIDs: []int64{7}},
