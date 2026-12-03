@@ -4,7 +4,6 @@
 package mrdiscussions
 
 import (
-	"fmt"
 	"strconv"
 	"strings"
 
@@ -110,15 +109,15 @@ func suggestionLines(from, to int64) string {
 // fenced blocks sized to what they hold.
 func FormatSuggestionMarkdown(s SuggestionOutput) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "## Suggestion %d\n\n", s.ID)
-	fmt.Fprintf(&b, "- **Lines**: %s\n", suggestionLines(s.FromLine, s.ToLine))
-	fmt.Fprintf(&b, "- **Applied**: %s\n", toolutil.BoolEmoji(s.Applied))
-	fmt.Fprintf(&b, "- **Appliable**: %s\n\n", toolutil.BoolEmoji(s.Appliable))
-	b.WriteString("### From\n\n")
+	card := toolutil.NewCard(&b, "Suggestion "+strconv.FormatInt(s.ID, 10))
+	card.Field("Lines", suggestionLines(s.FromLine, s.ToLine))
+	card.Bool("Applied", s.Applied)
+	card.Bool("Appliable", s.Appliable)
+	card.Section("From")
 	b.WriteString(toolutil.MarkdownFencedBlock("", s.FromContent))
-	b.WriteString("\n### To\n\n")
+	card.Section("To")
 	b.WriteString(toolutil.MarkdownFencedBlock("", s.ToContent))
-	toolutil.WriteHints(&b,
+	card.End(
 		toolutil.HintAction(actionDiscussionNoteGet, "read the diff note the suggestion belongs to"),
 		toolutil.HintAction(actionMRChangesGet, "read the merge request's diff with the suggestion committed"),
 	)
