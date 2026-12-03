@@ -80,7 +80,12 @@ FROM alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0
 # zlib is upgraded from Alpine's repository because alpine 3.24.4 carries
 # 1.3.2-r1 and CVE-2026-4738 is fixed in 1.4-r0, which no alpine image ships
 # yet. Drop the upgrade with the alpine bump that carries zlib 1.4.
-RUN apk upgrade --no-cache zlib && \
+# libcrypto3 and libssl3 are upgraded for the same reason: 3.24.4 carries
+# OpenSSL 3.5.9-r0, and CVE-2026-107494 and CVE-2026-124709 (HIGH) are fixed
+# in 3.5.10-r0. So are busybox, busybox-binsh and ssl_client: 3.24.4 carries
+# 1.37.0-r31, and CVE-2026-140044 (HIGH) is fixed in 1.37.0-r32. Drop each
+# with the alpine bump that carries its fixed release.
+RUN apk upgrade --no-cache zlib libcrypto3 libssl3 busybox busybox-binsh ssl_client && \
 	apk add --no-cache ca-certificates tzdata && \
 	addgroup -S -g 10001 appgroup && \
 	adduser -S -u 10001 -G appgroup -h /home/appuser appuser && \
