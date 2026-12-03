@@ -216,9 +216,11 @@ func TestFormatProjectListMarkdown_RendersTheTable(t *testing.T) {
 	}
 	md := FormatProjectListMarkdown(out)
 	for _, want := range []string{"Runner Projects", "[app &#124; prod](https://gitlab.example.com/team/app-prod)", "team/app-prod", "internal", actionRunnerListProject} {
-		if !strings.Contains(md, want) {
-			t.Errorf("markdown does not hold %q:\n%s", want, md)
-		}
+		t.Run(want, func(t *testing.T) {
+			if !strings.Contains(md, want) {
+				t.Errorf("markdown does not hold %q:\n%s", want, md)
+			}
+		})
 	}
 	if got := FormatProjectListMarkdown(ProjectListOutput{}); got != "No projects assigned to this runner found.\n" {
 		t.Errorf("empty markdown = %q", got)
