@@ -3,12 +3,14 @@
 
 //go:build e2e
 
-// uservscodesettings_test.go covers the run user's VS Code Settings Sync:
-// the scenario stores a settings resource, finds its version in the manifest
+// uservscodesettings_test.go covers a user's VS Code Settings Sync: the
+// scenario stores a settings resource, finds its version in the manifest
 // and among the resource's references, reads its content back, reads a
 // resource never stored as nothing, and deletes every resource, after which
-// the manifest names only the machine GitLab always reports. It holds the
-// current-user lock, since every session shares the run user's settings.
+// the manifest names only the machine GitLab always reports. It runs as a
+// user of its own, created for the test with a token of its own, since the
+// delete removes every resource the user has synced in every context, and on
+// a self-hosted instance the run user's are a person's real settings.
 
 package common
 
@@ -17,16 +19,18 @@ import (
 	"testing"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/users"
+	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/fixture"
 	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/harness"
 )
 
 // TestUserVSCodeSettings_StoreReadAndDeleteAll runs the settings resource's
-// life on every surface.
+// life on every surface, as a disposable user.
 func TestUserVSCodeSettings_StoreReadAndDeleteAll(t *testing.T) {
-	e := harness.New(t, harness.Locks(harness.LockCurrentUserState))
+	e := harness.New(t, harness.Needs(harness.NeedAdmin))
+	token := fixture.NewToken(e, fixture.NewUser(e, "vscode"), "api")
 
 	harness.EachSurface(e, func(e *harness.Env, surface harness.Surface) {
-		s := e.On(surface)
+		s := e.Session(harness.ServerConfig{Surface: surface, Token: token.Value})
 		content := `{"editor.fontSize":14,"e2e.surface":"` + string(surface) + `"}`
 		settings := map[string]any{"resource_name": "settings"}
 

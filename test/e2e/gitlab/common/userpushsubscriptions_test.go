@@ -14,6 +14,7 @@
 package common
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"testing"
@@ -40,6 +41,19 @@ func TestUserPushSubscriptions_RegisterRefreshAndUnregister(t *testing.T) {
 	harness.EachSurface(e, func(e *harness.Env, surface harness.Surface) {
 		s := e.On(surface)
 		token := map[string]any{"device_token": newDeviceToken(e)}
+		// The subscription is removed when the test ends if a step below
+		// ends it before the scenario's own unregister. The cleanup is
+		// registered after the flag is pinned, so it runs while the flag is
+		// still on, and it does nothing once that unregister has run, whose
+		// second call the scenario expects to be refused.
+		unregistered := false
+		e.Defer("the run user's push subscription for "+string(surface), func(ctx context.Context) error {
+			if unregistered {
+				return nil
+			}
+			_, err := harness.Undo[users.PushSubscriptionUnregisterOutput](ctx, s, actionUserPushSubscriptionUnregister, token)
+			return err
+		})
 
 		registered := harness.Do[users.PushSubscriptionOutput](s, actionUserPushSubscriptionRegister, withParams(token, map[string]any{
 			"platform": "ios", "apns_environment": "sandbox", "device_name": "e2e " + string(surface), "payload_mode": "id_only",
@@ -53,6 +67,7 @@ func TestUserPushSubscriptions_RegisterRefreshAndUnregister(t *testing.T) {
 		}
 
 		harness.DoVoid(s, actionUserPushSubscriptionUnregister, token)
+		unregistered = true
 		harness.ExpectToolError(s, actionUserPushSubscriptionUnregister, token, "no subscription holds this device token")
 	})
 }

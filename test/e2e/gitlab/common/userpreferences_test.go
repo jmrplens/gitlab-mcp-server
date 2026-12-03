@@ -13,6 +13,7 @@
 package common
 
 import (
+	"context"
 	"testing"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/users"
@@ -33,6 +34,15 @@ func TestUserPreferences_ReadFlipAndRestore(t *testing.T) {
 			e.T.Fatalf("preferences_get answered the preferences of user %d, want the run user %d", before.UserID, rt.UserID)
 		}
 
+		// The preference goes back when the test ends even if a step below
+		// ends it first. Putting it back is idempotent, so the restore the
+		// scenario asserts on below leaves this one nothing to change.
+		original := map[string]any{"view_diffs_file_by_file": before.ViewDiffsFileByFile}
+		e.Defer("the run user's view_diffs_file_by_file preference", func(ctx context.Context) error {
+			_, err := harness.Undo[users.PreferencesOutput](ctx, s, actionUserPreferencesUpdate, original)
+			return err
+		})
+
 		flipped := harness.Do[users.PreferencesOutput](s, actionUserPreferencesUpdate, map[string]any{"view_diffs_file_by_file": !before.ViewDiffsFileByFile})
 		if flipped.ViewDiffsFileByFile == before.ViewDiffsFileByFile {
 			e.T.Errorf("preferences_update answered view_diffs_file_by_file %t, want it flipped", flipped.ViewDiffsFileByFile)
@@ -42,7 +52,7 @@ func TestUserPreferences_ReadFlipAndRestore(t *testing.T) {
 			e.T.Errorf("a fresh read answered view_diffs_file_by_file %t, want %t", reread.ViewDiffsFileByFile, flipped.ViewDiffsFileByFile)
 		}
 
-		restored := harness.Do[users.PreferencesOutput](s, actionUserPreferencesUpdate, map[string]any{"view_diffs_file_by_file": before.ViewDiffsFileByFile})
+		restored := harness.Do[users.PreferencesOutput](s, actionUserPreferencesUpdate, original)
 		if restored.ViewDiffsFileByFile != before.ViewDiffsFileByFile {
 			e.T.Errorf("putting view_diffs_file_by_file back answered %t, want %t", restored.ViewDiffsFileByFile, before.ViewDiffsFileByFile)
 		}
