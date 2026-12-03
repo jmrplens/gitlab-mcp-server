@@ -148,6 +148,7 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/useremails"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/usergpgkeys"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/users"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/virtualregistry"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/vulnerabilities"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/wikis"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/workitems"
@@ -651,6 +652,13 @@ func buildUserActionSpecs(client *gitlabclient.Client) []ActionSpecGroup {
 	specs = append(specs, useremails.ActionSpecs(client)...)
 	specs = append(specs, impersonationtokens.ActionSpecs(client)...)
 	return actionSpecGroup("gitlab_user", specs)
+}
+
+// buildVirtualRegistryActionSpecs contributes the gitlab_virtual_registry
+// Enterprise catalog group: the container, Maven and npm virtual registries
+// of a top-level group, which GitLab sells from Premium.
+func buildVirtualRegistryActionSpecs(client *gitlabclient.Client) []ActionSpecGroup {
+	return actionSpecGroup("gitlab_virtual_registry", editionTaggedSpecs(virtualregistry.ActionSpecs(client), editionPremium))
 }
 
 // buildVulnerabilityActionSpecs contributes the gitlab_vulnerability

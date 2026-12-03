@@ -535,3 +535,82 @@ const (
 const (
 	actionSearchSemanticCode harness.ActionID = "search.semantic_code"
 )
+
+// The container virtual registries of a top-level group, their upstreams,
+// the links that order them, their caches and the connection tests.
+const (
+	actionVRContainerRegistryList           harness.ActionID = "virtual_registry.container_registry_list"
+	actionVRContainerRegistryCreate         harness.ActionID = "virtual_registry.container_registry_create"
+	actionVRContainerRegistryGet            harness.ActionID = "virtual_registry.container_registry_get"
+	actionVRContainerRegistryUpdate         harness.ActionID = "virtual_registry.container_registry_update"
+	actionVRContainerRegistryDelete         harness.ActionID = "virtual_registry.container_registry_delete"
+	actionVRContainerRegistryPurgeCache     harness.ActionID = "virtual_registry.container_registry_purge_cache"
+	actionVRContainerRegistryUpstreamList   harness.ActionID = "virtual_registry.container_registry_upstream_list"
+	actionVRContainerRegistryUpstreamAdd    harness.ActionID = "virtual_registry.container_registry_upstream_add"
+	actionVRContainerRegistryUpstreamMove   harness.ActionID = "virtual_registry.container_registry_upstream_move"
+	actionVRContainerRegistryUpstreamRemove harness.ActionID = "virtual_registry.container_registry_upstream_remove"
+	actionVRContainerUpstreamList           harness.ActionID = "virtual_registry.container_upstream_list"
+	actionVRContainerUpstreamCreate         harness.ActionID = "virtual_registry.container_upstream_create"
+	actionVRContainerUpstreamGet            harness.ActionID = "virtual_registry.container_upstream_get"
+	actionVRContainerUpstreamUpdate         harness.ActionID = "virtual_registry.container_upstream_update"
+	actionVRContainerUpstreamDelete         harness.ActionID = "virtual_registry.container_upstream_delete"
+	actionVRContainerUpstreamPurgeCache     harness.ActionID = "virtual_registry.container_upstream_purge_cache"
+	actionVRContainerUpstreamTest           harness.ActionID = "virtual_registry.container_upstream_test"
+	actionVRContainerUpstreamTestURL        harness.ActionID = "virtual_registry.container_upstream_test_url"
+	actionVRContainerCacheEntryList         harness.ActionID = "virtual_registry.container_cache_entry_list"
+	actionVRContainerCacheEntryDelete       harness.ActionID = "virtual_registry.container_cache_entry_delete"
+)
+
+// The Maven virtual registries, their remote and local upstreams, their
+// caches and the download through a registry.
+const (
+	actionVRMavenRegistryList           harness.ActionID = "virtual_registry.maven_registry_list"
+	actionVRMavenRegistryCreate         harness.ActionID = "virtual_registry.maven_registry_create"
+	actionVRMavenRegistryGet            harness.ActionID = "virtual_registry.maven_registry_get"
+	actionVRMavenRegistryUpdate         harness.ActionID = "virtual_registry.maven_registry_update"
+	actionVRMavenRegistryDelete         harness.ActionID = "virtual_registry.maven_registry_delete"
+	actionVRMavenRegistryPurgeCache     harness.ActionID = "virtual_registry.maven_registry_purge_cache"
+	actionVRMavenRegistryUpstreamList   harness.ActionID = "virtual_registry.maven_registry_upstream_list"
+	actionVRMavenRegistryUpstreamAdd    harness.ActionID = "virtual_registry.maven_registry_upstream_add"
+	actionVRMavenRegistryUpstreamMove   harness.ActionID = "virtual_registry.maven_registry_upstream_move"
+	actionVRMavenRegistryUpstreamRemove harness.ActionID = "virtual_registry.maven_registry_upstream_remove"
+	actionVRMavenUpstreamList           harness.ActionID = "virtual_registry.maven_upstream_list"
+	actionVRMavenUpstreamCreate         harness.ActionID = "virtual_registry.maven_upstream_create"
+	actionVRMavenUpstreamGet            harness.ActionID = "virtual_registry.maven_upstream_get"
+	actionVRMavenUpstreamUpdate         harness.ActionID = "virtual_registry.maven_upstream_update"
+	actionVRMavenUpstreamDelete         harness.ActionID = "virtual_registry.maven_upstream_delete"
+	actionVRMavenUpstreamPurgeCache     harness.ActionID = "virtual_registry.maven_upstream_purge_cache"
+	actionVRMavenUpstreamTest           harness.ActionID = "virtual_registry.maven_upstream_test"
+	actionVRMavenUpstreamTestStored     harness.ActionID = "virtual_registry.maven_upstream_test_stored"
+	actionVRMavenUpstreamTestURL        harness.ActionID = "virtual_registry.maven_upstream_test_url"
+	actionVRMavenLocalUpstreamCreate    harness.ActionID = "virtual_registry.maven_local_upstream_create"
+	actionVRMavenLocalUpstreamGet       harness.ActionID = "virtual_registry.maven_local_upstream_get"
+	actionVRMavenLocalUpstreamUpdate    harness.ActionID = "virtual_registry.maven_local_upstream_update"
+	actionVRMavenLocalUpstreamDelete    harness.ActionID = "virtual_registry.maven_local_upstream_delete"
+	actionVRMavenCacheEntryList         harness.ActionID = "virtual_registry.maven_cache_entry_list"
+	actionVRMavenCacheEntryDelete       harness.ActionID = "virtual_registry.maven_cache_entry_delete"
+	actionVRMavenDownload               harness.ActionID = "virtual_registry.maven_download"
+)
+
+// The npm virtual registries, behind a flag off by default.
+const (
+	actionVRNpmRegistryList           harness.ActionID = "virtual_registry.npm_registry_list"
+	actionVRNpmRegistryCreate         harness.ActionID = "virtual_registry.npm_registry_create"
+	actionVRNpmRegistryGet            harness.ActionID = "virtual_registry.npm_registry_get"
+	actionVRNpmRegistryUpdate         harness.ActionID = "virtual_registry.npm_registry_update"
+	actionVRNpmRegistryDelete         harness.ActionID = "virtual_registry.npm_registry_delete"
+	actionVRNpmRegistryPurgeCache     harness.ActionID = "virtual_registry.npm_registry_purge_cache"
+	actionVRNpmRegistryUpstreamAdd    harness.ActionID = "virtual_registry.npm_registry_upstream_add"
+	actionVRNpmRegistryUpstreamMove   harness.ActionID = "virtual_registry.npm_registry_upstream_move"
+	actionVRNpmRegistryUpstreamRemove harness.ActionID = "virtual_registry.npm_registry_upstream_remove"
+	actionVRNpmCacheEntryList         harness.ActionID = "virtual_registry.npm_cache_entry_list"
+	actionVRNpmCacheEntryDelete       harness.ActionID = "virtual_registry.npm_cache_entry_delete"
+)
+
+// The group's virtual registry cleanup policy.
+const (
+	actionVRCleanupPolicyGet    harness.ActionID = "virtual_registry.cleanup_policy_get"
+	actionVRCleanupPolicyCreate harness.ActionID = "virtual_registry.cleanup_policy_create"
+	actionVRCleanupPolicyUpdate harness.ActionID = "virtual_registry.cleanup_policy_update"
+	actionVRCleanupPolicyDelete harness.ActionID = "virtual_registry.cleanup_policy_delete"
+)

@@ -51,6 +51,7 @@ func actionSpecGroupBuilders() []actionSpecGroupBuilder {
 		buildTagActionSpecs,
 		buildTemplateActionSpecs,
 		buildUserActionSpecs,
+		buildVirtualRegistryActionSpecs,
 		buildVulnerabilityActionSpecs,
 		buildWikiActionSpecs,
 	}

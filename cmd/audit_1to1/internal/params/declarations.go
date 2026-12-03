@@ -173,6 +173,9 @@ func paramDeclarations() []paramDeclaration {
 		reasonUnmodeledGroups = "UpdateGroupOptions and CreateGroupOptions lack the group params GitLab 19.5 added"
 		reasonUnmodeledDuo    = "the project create, create-for-user and edit options lack duo_code_review_decisions_enabled"
 		reasonUnmodeledSearch = "SearchOptions lacks the merge request filters the group and project search routes take"
+		reasonUpstreamTest    = "ee/lib/api/virtual_registries/container/upstreams.rb and packages/maven/upstreams.rb declare " +
+			"use :pagination on the group resource both a group's upstream listing and its test of a URL sit under, " +
+			"and post :test builds one unsaved upstream and answers its verdict without paginate, so the test applies neither"
 	)
 	declared := []paramDeclaration{
 		{Route: "PUT /application/settings", Param: anyParam, Category: categoryMapInput, Reason: reasonSettingsMap},
@@ -222,6 +225,14 @@ func paramDeclarations() []paramDeclaration {
 			Route: "POST /projects/import", Param: "override_params[" + key + "]",
 			Category: categoryDeclaredNotApplied, Reason: reasonImportNotAssignable,
 		})
+	}
+	for _, route := range []string{
+		"POST /groups/:id/-/virtual_registries/container/upstreams/test",
+		"POST /groups/:id/-/virtual_registries/packages/maven/upstreams/test",
+	} {
+		for _, param := range []string{"page", "per_page"} {
+			declared = append(declared, paramDeclaration{Route: route, Param: param, Category: categoryDeclaredNotApplied, Reason: reasonUpstreamTest})
+		}
 	}
 	for _, param := range []string{
 		"action", "pull_request.base.ref", "pull_request.base.repo.full_name", "pull_request.base.sha",

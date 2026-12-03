@@ -6,9 +6,8 @@ package routes
 import "net/http"
 
 // The issues the tracked rows name, one per domain: thirty of the catalog's,
-// and the virtual registries and GitLab Duo, two domains the catalog does not
-// hold yet, whose issue opens it. Each tracks every route of its domain the
-// table declares tracked.
+// and GitLab Duo, a domain the catalog does not hold yet, whose issue opens
+// it. Each tracks every route of its domain the table declares tracked.
 const (
 	// issueGroupRoutes tracks the group routes no action reaches.
 	issueGroupRoutes = 1605
@@ -20,8 +19,6 @@ const (
 	issueAdminRoutes = 1614
 	// issuePackageRoutes tracks the package routes no action reaches.
 	issuePackageRoutes = 1615
-	// issueVirtualRegistryRoutes tracks the virtual registry routes no action reaches.
-	issueVirtualRegistryRoutes = 1616
 	// issueVulnerabilityRoutes tracks the vulnerability routes no action reaches.
 	issueVulnerabilityRoutes = 1617
 	// issueOrbitRoutes tracks the Orbit routes no action reaches.
@@ -557,27 +554,10 @@ var routeFamilies = []routeFamily{
 		"the tracking and model registry API: experiments, runs and their metrics, parameters and tags, registered models, their versions and aliases"),
 	protocol("MLflow", 1, on(http.MethodGet), "/projects/*/ml/mlflow/api/2.0/mlflow-artifacts/artifacts",
 		"the list of a model version's artifacts"),
-	// The virtual registry domain (issueVirtualRegistryRoutes).
-	tracked(issueVirtualRegistryRoutes, 16, on(), "/virtual_registries/container/**",
-		"manages the container virtual registries: a registry, its upstreams and their place in it, their caches and cache entries, and a test of an upstream's connection"),
-	tracked(issueVirtualRegistryRoutes, 9, on(), "/virtual_registries/packages/npm/**",
-		"manages the npm virtual registries: a registry, its upstreams and their place in it, their caches and cache entries"),
-	tracked(issueVirtualRegistryRoutes, 1, on(), "/virtual_registries/packages/maven/cache_entries/**",
-		"deletes a cache entry of a Maven virtual registry upstream"),
-	tracked(issueVirtualRegistryRoutes, 3, on(), "/virtual_registries/packages/maven/local/**",
-		"reads, updates and deletes a Maven virtual registry's local upstream"),
-	tracked(issueVirtualRegistryRoutes, 7, on(), "/virtual_registries/packages/maven/registries/**",
-		"reads, updates and deletes a Maven virtual registry, purges its cache and lists, adds and adds as local its upstreams"),
-	tracked(issueVirtualRegistryRoutes, 3, on(), "/virtual_registries/packages/maven/registry_upstreams/**",
-		"places an upstream in a Maven virtual registry, moves it and removes it"),
-	tracked(issueVirtualRegistryRoutes, 7, on(), "/virtual_registries/packages/maven/upstreams/**",
-		"reads, updates and deletes a Maven virtual registry upstream, purges its cache, lists its cache entries and tests its connection"),
-	download(issueVirtualRegistryRoutes, 1, "/virtual_registries/packages/maven/:id/*path",
-		"downloads a Maven package file through a Maven virtual registry"),
+	// The virtual registry domain: the virtual_registry.* actions send every
+	// route a token reaches (issue 1616), and the cache fill stays Workhorse's.
 	protocol("Maven", 1, on(http.MethodPost), "/virtual_registries/packages/maven/:id/*path/upload",
 		"the cache fill of a download through a Maven virtual registry, the file Workhorse fetched from the upstream, which only Workhorse may post (require_gitlab_workhorse!)"),
-	tracked(issueVirtualRegistryRoutes, 14, on(), "/groups/*/-/virtual_registries/**",
-		"lists and creates a group's container, Maven and npm virtual registries and upstreams, tests an upstream's connection and manages the group's virtual registry cleanup policy"),
 	// The vulnerability domain (issueVulnerabilityRoutes).
 	overGraphQL([]string{"vulnerability.confirm"}, 1, on(http.MethodPost), "/vulnerabilities/*/confirm",
 		"confirms a vulnerability, which vulnerability.confirm does over GraphQL"),

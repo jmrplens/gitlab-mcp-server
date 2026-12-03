@@ -233,7 +233,52 @@ var declaredUnpaginatedCollections = []paginationDeclaration{
 			"without paginate (lib/api/ci/runners.rb). The paginated endpoints of the package are the runner lists, " +
 			"GET /runners, GET /projects/:id/runners and GET /groups/:id/runners.",
 	},
+	{
+		Package:  virtualRegistryPackage,
+		Action:   "virtual_registry.container_registry_list",
+		Category: categoryEndpointNotPaginated,
+		Reason: "GET /groups/:id/-/virtual_registries/container/registries declares only the group, and its handler " +
+			"presents ::VirtualRegistries::Container::Registry.for_group(group) without paginate " +
+			"(ee/lib/api/virtual_registries/container/registries.rb). What put this on the list is the group's upstream " +
+			"listings and the upstreams' cache entry listings of the same package, which GitLab does paginate.",
+	},
+	{
+		Package:  virtualRegistryPackage,
+		Action:   "virtual_registry.maven_registry_list",
+		Category: categoryEndpointNotPaginated,
+		Reason: "GET /groups/:id/-/virtual_registries/packages/maven/registries declares only the group, and its handler " +
+			"presents the group's Maven registries without paginate (ee/lib/api/virtual_registries/packages/maven/" +
+			"registries.rb), as the container listing does.",
+	},
+	{
+		Package:  virtualRegistryPackage,
+		Action:   "virtual_registry.npm_registry_list",
+		Category: categoryEndpointNotPaginated,
+		Reason: "GET /groups/:id/-/virtual_registries/packages/npm/registries declares only the group, and its handler " +
+			"presents the group's npm registries without paginate (ee/lib/api/virtual_registries/packages/npm/" +
+			"registries.rb), as the container listing does.",
+	},
+	{
+		Package:  virtualRegistryPackage,
+		Action:   "virtual_registry.container_registry_upstream_list",
+		Category: categoryEndpointNotPaginated,
+		Reason: "GET /virtual_registries/container/registries/:id/upstreams declares only the registry, and its handler " +
+			"presents Upstream.eager_load_registry_upstream(registry:), every upstream of the registry in priority order, " +
+			"without paginate (ee/lib/api/virtual_registries/container/upstreams.rb); a registry holds at most twenty.",
+	},
+	{
+		Package:  virtualRegistryPackage,
+		Action:   "virtual_registry.maven_registry_upstream_list",
+		Category: categoryEndpointNotPaginated,
+		Reason: "GET /virtual_registries/packages/maven/registries/:id/upstreams declares only the registry, and its " +
+			"handler presents the registry's remote and local upstreams in priority order without paginate " +
+			"(ee/lib/api/virtual_registries/packages/maven/upstreams.rb), as the container one does.",
+	},
 }
+
+// virtualRegistryPackage is the package of the virtual registry listings
+// declared above.
+const virtualRegistryPackage = toolsDir + "/virtualregistry"
 
 // declaredUnpaginated finds the declaration covering one finding.
 func declaredUnpaginated(finding UnpaginatedCollection) (paginationDeclaration, bool) {

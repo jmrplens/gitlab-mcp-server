@@ -615,6 +615,12 @@ var upstreamWaits = []Entry{
 	},
 	{
 		Category:   CategoryUpstream,
+		Sites:      []string{"virtualregistry.send"},
+		Predicates: virtualRegistryPredicates(),
+		Reason:     "client-go models none of the virtual registries (ee/lib/api/virtual_registries): a top-level group's container, Maven and npm registries, their upstreams and the links that order them, their caches and cache entries, the connection tests, the cleanup policy and the download through a Maven registry. The virtual_registry.* actions send each route through NewRequest, the upstream and cache entry listings with upstream_name and search beside client-go's ListOptions, and decode the VirtualRegistries entities into types of their own",
+	},
+	{
+		Category:   CategoryUpstream,
 		Sites:      []string{"runners.ListProjects"},
 		Predicates: []Predicate{NoMethodFor{Route: "GET /runners/:/projects"}},
 		Reason:     "client-go's RunnersService lists a runner's jobs and managers but has no method for GET /runners/:id/projects, the projects a runner is assigned to, so runner.projects sends it through NewRequest and decodes the BasicProjectDetails entity into client-go's Project",
@@ -864,4 +870,83 @@ func takesNoOptions(methods ...string) []Predicate {
 		out = append(out, TakesNoOptions{Method: method})
 	}
 	return out
+}
+
+// virtualRegistryRoutes are the routes the virtual_registry.* actions send,
+// spelled as NoMethodFor spells a route: every route of
+// ee/lib/api/virtual_registries a token reaches, the Workhorse cache fill
+// left out.
+var virtualRegistryRoutes = []string{
+	"GET /groups/:/-/virtual_registries/container/registries",
+	"POST /groups/:/-/virtual_registries/container/registries",
+	"GET /groups/:/-/virtual_registries/container/upstreams",
+	"POST /groups/:/-/virtual_registries/container/upstreams/test",
+	"GET /groups/:/-/virtual_registries/packages/maven/registries",
+	"POST /groups/:/-/virtual_registries/packages/maven/registries",
+	"GET /groups/:/-/virtual_registries/packages/maven/upstreams",
+	"POST /groups/:/-/virtual_registries/packages/maven/upstreams/test",
+	"GET /groups/:/-/virtual_registries/packages/npm/registries",
+	"POST /groups/:/-/virtual_registries/packages/npm/registries",
+	"GET /groups/:/-/virtual_registries/cleanup/policy",
+	"POST /groups/:/-/virtual_registries/cleanup/policy",
+	"PATCH /groups/:/-/virtual_registries/cleanup/policy",
+	"DELETE /groups/:/-/virtual_registries/cleanup/policy",
+	"GET /virtual_registries/container/registries/:",
+	"PATCH /virtual_registries/container/registries/:",
+	"DELETE /virtual_registries/container/registries/:",
+	"DELETE /virtual_registries/container/registries/:/cache",
+	"GET /virtual_registries/container/registries/:/upstreams",
+	"POST /virtual_registries/container/registries/:/upstreams",
+	"POST /virtual_registries/container/registry_upstreams",
+	"PATCH /virtual_registries/container/registry_upstreams/:",
+	"DELETE /virtual_registries/container/registry_upstreams/:",
+	"GET /virtual_registries/container/upstreams/:",
+	"PATCH /virtual_registries/container/upstreams/:",
+	"DELETE /virtual_registries/container/upstreams/:",
+	"DELETE /virtual_registries/container/upstreams/:/cache",
+	"GET /virtual_registries/container/upstreams/:/cache_entries",
+	"POST /virtual_registries/container/upstreams/:/test",
+	"DELETE /virtual_registries/container/cache_entries/:",
+	"GET /virtual_registries/packages/maven/registries/:",
+	"PATCH /virtual_registries/packages/maven/registries/:",
+	"DELETE /virtual_registries/packages/maven/registries/:",
+	"DELETE /virtual_registries/packages/maven/registries/:/cache",
+	"GET /virtual_registries/packages/maven/registries/:/upstreams",
+	"POST /virtual_registries/packages/maven/registries/:/upstreams",
+	"POST /virtual_registries/packages/maven/registries/:/local/upstreams",
+	"POST /virtual_registries/packages/maven/registry_upstreams",
+	"PATCH /virtual_registries/packages/maven/registry_upstreams/:",
+	"DELETE /virtual_registries/packages/maven/registry_upstreams/:",
+	"GET /virtual_registries/packages/maven/upstreams/:",
+	"PATCH /virtual_registries/packages/maven/upstreams/:",
+	"DELETE /virtual_registries/packages/maven/upstreams/:",
+	"DELETE /virtual_registries/packages/maven/upstreams/:/cache",
+	"GET /virtual_registries/packages/maven/upstreams/:/cache_entries",
+	"GET /virtual_registries/packages/maven/upstreams/:/test",
+	"POST /virtual_registries/packages/maven/upstreams/:/test",
+	"GET /virtual_registries/packages/maven/local/upstreams/:",
+	"PATCH /virtual_registries/packages/maven/local/upstreams/:",
+	"DELETE /virtual_registries/packages/maven/local/upstreams/:",
+	"DELETE /virtual_registries/packages/maven/cache_entries/:",
+	"GET /virtual_registries/packages/maven/:/:",
+	"GET /virtual_registries/packages/npm/registries/:",
+	"PATCH /virtual_registries/packages/npm/registries/:",
+	"DELETE /virtual_registries/packages/npm/registries/:",
+	"DELETE /virtual_registries/packages/npm/registries/:/cache",
+	"POST /virtual_registries/packages/npm/registry_upstreams",
+	"PATCH /virtual_registries/packages/npm/registry_upstreams/:",
+	"DELETE /virtual_registries/packages/npm/registry_upstreams/:",
+	"GET /virtual_registries/packages/npm/remote/upstreams/:/cache_entries",
+	"DELETE /virtual_registries/packages/npm/remote/cache_entries/:",
+}
+
+// virtualRegistryPredicates holds the virtual registry actions' raw requests
+// to client-go sending none of their routes and modeling neither key the
+// upstream and cache entry listings send beside its ListOptions.
+func virtualRegistryPredicates() []Predicate {
+	out := make([]Predicate, 0, len(virtualRegistryRoutes)+2)
+	for _, route := range virtualRegistryRoutes {
+		out = append(out, NoMethodFor{Route: route})
+	}
+	return append(out, lacksKeys("ListOptions", "upstream_name", "search")...)
 }

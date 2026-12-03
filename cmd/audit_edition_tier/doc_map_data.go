@@ -126,6 +126,7 @@ func init() {
 		"attestations":         "attestations",
 		"auditevents":          "audit_events",
 		"compliancepolicy":     "compliance_policy_settings",
+		"virtualregistry":      "maven_virtual_registries",
 		"dependencies":         "dependencies",
 		"dependencyfirewall":   "dependency_firewall",
 		"enterpriseusers":      "group_enterprise_users",

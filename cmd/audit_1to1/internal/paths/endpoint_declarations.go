@@ -396,6 +396,30 @@ var declaredUndocumentedEndpoints = []endpointDeclaration{
 			"record holds it, and user.revoke_gpg_key_for_user sends it.",
 	},
 	{
+		Shape:    "/virtual_registries/packages/npm/...",
+		Category: categoryUndocumentedAPI,
+		Reason: "no page under doc/api documents the npm virtual registry, a feature still in development behind the " +
+			"npm_virtual_registry flag, off by default: container_virtual_registries.md and maven_virtual_registries.md " +
+			"document the other two kinds. ee/lib/api/virtual_registries/packages/npm mounts the registry, link and cache " +
+			"entry routes, the live record holds them, and the virtual_registry.npm_* actions send them through NewRequest.",
+	},
+	{
+		Shape:    "/groups/*/-/virtual_registries/packages/npm/...",
+		Category: categoryUndocumentedAPI,
+		Reason: "the group's listing and creation of npm virtual registries, which no page documents for the reason the " +
+			"declaration above gives; virtual_registry.npm_registry_list and npm_registry_create send them.",
+	},
+	{
+		Shape:    "/virtual_registries/packages/maven/*/...",
+		Methods:  []string{"GET"},
+		Category: categoryPlaceholderTakesASlash,
+		Reason: "maven_virtual_registries.md documents GET /virtual_registries/packages/maven/:id/*path, and " +
+			"ee/lib/api/virtual_registries/packages/maven/endpoints.rb mounts it with the file's path as a wildcard, so " +
+			"com/example/app/1.0/app-1.0.pom is sent as the segments virtual_registry.maven_download escapes one by one " +
+			"(toolutil.EscapePathSegments) and GitLab reads as one path. The recordings are the nested paths the " +
+			"handler's tests send.",
+	},
+	{
 		Shape:    "/projects/*/merge_requests/*/approval_settings",
 		Methods:  []string{"GET"},
 		Category: categoryUndocumentedAPI,

@@ -69,6 +69,13 @@ var actionDocOverrides = []struct {
 	// The policy store is documented on its own page, which the owner
 	// package's compliance_policy_settings page does not mention.
 	{prefix: "compliance_policy.store_", ref: docRef{area: "policy_store"}},
+	// The virtual registry package's page is the Maven one; the container
+	// registries and the cleanup policy have pages of their own. The npm
+	// registries have none yet and are graded by the Maven page, whose
+	// license, packages_virtual_registry, gates them too
+	// (ee/lib/api/concerns/virtual_registries/packages/npm/shared_setup.rb).
+	{prefix: "virtual_registry.container_", ref: docRef{area: "container_virtual_registries"}},
+	{prefix: "virtual_registry.cleanup_policy_", ref: docRef{area: "virtual_registries_cleanup_policies"}},
 }
 
 // docOverrideForAction returns the doc page override for a canonical action ID,

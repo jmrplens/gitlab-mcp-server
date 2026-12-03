@@ -1403,6 +1403,38 @@
 				]
 			}
 		},
+		"gitlab_virtual_registry": {
+			"category": "cicd",
+			"title": { "en": "Virtual registries", "es": "Registros virtuales" },
+			"description": {
+				"en": "The container, Maven and npm virtual registries of a top-level group: one address that asks its upstreams in order and caches what they answer, with the upstreams, their caches and the group's cleanup policy.",
+				"es": "Los registros virtuales de contenedores, Maven y npm de un grupo de nivel superior: una sola dirección que consulta a sus upstreams en orden y guarda en caché lo que responden, con los upstreams, sus cachés y la política de limpieza del grupo."
+			},
+			"overview": {
+				"en": [
+					"A virtual registry gives a top-level group one address for container images, Maven packages or npm packages. It asks its upstreams in the order they hold, from 1 to 20, and caches what the first one that has the file answers. These actions list, create, read, rename and delete the registries of each kind; create, read, change, test and delete their upstreams, including a Maven local upstream that serves the packages of a group or project of the instance; place an upstream in a registry, move it and take it out; list and delete cache entries or purge a whole cache; download a Maven file through a registry; and manage the group's cleanup policy for its caches.",
+					"Every action needs a Premium license, the instance's dependency proxy and a top-level group. Container and Maven virtual registries are in beta and their feature flags are on by default; npm virtual registries are still in development behind the `npm_virtual_registry` flag, which is off by default. GitLab answers 401 while a kind's flag is off for the group."
+				],
+				"es": [
+					"Un registro virtual da a un grupo de nivel superior una sola dirección para imágenes de contenedor, paquetes Maven o paquetes npm. Consulta a sus upstreams en el orden que ocupan, del 1 al 20, y guarda en caché lo que responde el primero que tiene el archivo. Estas acciones listan, crean, leen, renombran y borran los registros de cada tipo; crean, leen, cambian, prueban y borran sus upstreams, incluido un upstream local de Maven que sirve los paquetes de un grupo o de un proyecto de la instancia; colocan un upstream en un registro, lo mueven y lo retiran; listan y borran entradas de caché o vacían una caché entera; descargan un archivo Maven a través de un registro; y gestionan la política de limpieza de las cachés del grupo.",
+					"Cada acción necesita una licencia Premium, el proxy de dependencias de la instancia y un grupo de nivel superior. Los registros virtuales de contenedores y de Maven están en beta y sus feature flags están activados por defecto; los de npm siguen en desarrollo tras el flag `npm_virtual_registry`, desactivado por defecto. GitLab responde 401 mientras el flag de un tipo esté desactivado para el grupo."
+				]
+			},
+			"questions": {
+				"en": [
+					"List the Maven virtual registries of group platform",
+					"Add Maven Central as an upstream of registry 3",
+					"Is the Docker Hub upstream of our container registry reachable?",
+					"Purge the cache of Maven virtual registry 3"
+				],
+				"es": [
+					"Lista los registros virtuales de Maven del grupo platform",
+					"Añade Maven Central como upstream del registro 3",
+					"¿Se puede alcanzar el upstream de Docker Hub de nuestro registro de contenedores?",
+					"Vacía la caché del registro virtual de Maven 3"
+				]
+			}
+		},
 		"gitlab_vulnerability": {
 			"category": "security",
 			"title": { "en": "Vulnerabilities", "es": "Vulnerabilidades" },

@@ -1,0 +1,95 @@
+// Copyright (c) 2026 José M. Requena Plens
+// SPDX-License-Identifier: MIT
+
+package virtualregistry
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
+)
+
+// TestActionSpecs_EveryAction_IsPremiumAndDescribed asserts that the package
+// declares the sixty-one actions, each Premium, owned here, with its
+// individual tool, discovery metadata and a classification that fits what
+// it sends.
+func TestActionSpecs_EveryAction_IsPremiumAndDescribed(t *testing.T) {
+	specs := ActionSpecs(nil)
+	if len(specs) != 61 {
+		t.Fatalf("ActionSpecs() returned %d specs, want 61", len(specs))
+	}
+	seen := map[string]bool{}
+	for _, spec := range specs {
+		t.Run(spec.Name, func(t *testing.T) {
+			if seen[spec.Name] {
+				t.Errorf("action %s declared twice", spec.Name)
+			}
+			seen[spec.Name] = true
+			assertDescribed(t, spec)
+			assertClassified(t, spec)
+		})
+	}
+}
+
+// assertDescribed holds a spec to its individual tool, its tier and owner,
+// and the four kinds of discovery metadata.
+func assertDescribed(t *testing.T, spec toolutil.ActionSpec) {
+	t.Helper()
+	meta, ok := actionMetadata[spec.IndividualTool.Name]
+	if !ok {
+		t.Fatalf("no metadata for %s", spec.IndividualTool.Name)
+	}
+	if spec.IndividualTool.Name != "gitlab_virtual_registry_"+spec.Name {
+		t.Errorf("individual tool = %s, want gitlab_virtual_registry_%s", spec.IndividualTool.Name, spec.Name)
+	}
+	if spec.Edition != "premium" || spec.OwnerPackage != "virtualregistry" || !spec.OpenWorld {
+		t.Errorf("edition %q, owner %q, open world %t", spec.Edition, spec.OwnerPackage, spec.OpenWorld)
+	}
+	if meta.usage == "" || len(meta.aliases) < 3 || len(meta.related) == 0 || !strings.Contains(meta.description, "Returns:") ||
+		!strings.Contains(meta.description, "See also:") || len(spec.ParameterGuidance) == 0 {
+		t.Errorf("discovery metadata incomplete: %+v", meta)
+	}
+}
+
+// assertClassified holds a spec's destructive and read-only flags to what
+// its name says it does, and a destructive one's usage to saying so.
+func assertClassified(t *testing.T, spec toolutil.ActionSpec) {
+	t.Helper()
+	destructive := strings.HasSuffix(spec.Name, "_delete") || strings.HasSuffix(spec.Name, "_purge_cache") || strings.HasSuffix(spec.Name, "_remove")
+	if spec.Destructive != destructive {
+		t.Errorf("destructive = %t, want %t", spec.Destructive, destructive)
+	}
+	if destructive && !strings.Contains(spec.Usage, "Destructive") {
+		t.Errorf("a destructive action's usage does not say so: %s", spec.Usage)
+	}
+	read := strings.HasSuffix(spec.Name, "_list") || strings.HasSuffix(spec.Name, "_get") || spec.Name == "maven_upstream_test_stored" || spec.Name == "maven_download"
+	if spec.ReadOnly != read {
+		t.Errorf("read only = %t, want %t", spec.ReadOnly, read)
+	}
+}
+
+// TestActionSpecs_ConnectionTests_AreIdempotentWrites asserts that a test
+// sent as a POST is a write GitLab refuses a read_api token, and harmless to
+// repeat.
+func TestActionSpecs_ConnectionTests_AreIdempotentWrites(t *testing.T) {
+	for _, spec := range ActionSpecs(nil) {
+		if !strings.Contains(spec.Name, "_test") || spec.Name == "maven_upstream_test_stored" {
+			continue
+		}
+		t.Run(spec.Name, func(t *testing.T) {
+			if spec.ReadOnly || !spec.Idempotent || spec.Destructive {
+				t.Errorf("read only %t, idempotent %t, destructive %t; want an idempotent write", spec.ReadOnly, spec.Idempotent, spec.Destructive)
+			}
+		})
+	}
+}
+
+// TestGuidanceFor_UnknownParam_IsLeftOut asserts that only the identifiers
+// the guidance table holds are attached.
+func TestGuidanceFor_UnknownParam_IsLeftOut(t *testing.T) {
+	got := guidanceFor("registry_id", "unknown")
+	if len(got) != 1 || got["registry_id"].SemanticRole == "" {
+		t.Errorf("guidanceFor() = %v, want the registry guidance alone", got)
+	}
+}
