@@ -37,6 +37,7 @@ const (
 	exampleDuration    = "1h"
 	exampleFingerprint = "SHA256:ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8"
 	exampleVersion     = "1.0.0"
+	exampleUUID        = "01234567-89ab-cdef-0123-456789abcdef"
 	exampleProjectPath = "group/project"
 	// examplePathPattern starts with exampleProjectPath, as GitLab requires
 	// of a container repository path pattern. It is spelled out rather than
@@ -59,8 +60,8 @@ const (
 // color of a security attribute, the absolute URL of a release link, the
 // digest of an attestation's subject, the cron expression of a schedule or a
 // deploy freeze, the fingerprint of an SSH key, the semantic version of a
-// changelog).
-var patternExamples = []string{exampleHexColor, exampleURL, exampleDigest, exampleCron, exampleFingerprint, exampleVersion}
+// changelog, the UUID of an external agent's audit event).
+var patternExamples = []string{exampleHexColor, exampleURL, exampleDigest, exampleCron, exampleFingerprint, exampleVersion, exampleUUID}
 
 // exampleFor builds the gitlab_execute_action call find and describe offer for
 // an action: every parameter the schema's root requires and the first

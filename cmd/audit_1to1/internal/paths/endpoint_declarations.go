@@ -396,6 +396,52 @@ var declaredUndocumentedEndpoints = []endpointDeclaration{
 			"deprecation process, no doc/api page spells it out, the live record holds it, and vulnerability.occurrence_list sends it.",
 	},
 	{
+		Shape:    "/projects/*/security_scans/sast/*",
+		Methods:  []string{"POST"},
+		Category: categoryUndocumentedAPI,
+		Reason: "projects.md documents the experiment as POST /projects/:id/security_scans/sast/scan alone, while " +
+			"ee/lib/api/security_scans.rb mounts POST /projects/:id/security_scans/sast/:sast_endpoint for any endpoint " +
+			"name that contains scan, the live record holds that route, and vulnerability.sast_scan sends the endpoint " +
+			"the caller names (scan_v2 in its tests).",
+	},
+	{
+		Shape:    "/ai/duo_workflows/list_tools",
+		Methods:  []string{"GET"},
+		Category: categoryUndocumentedAPI,
+		Reason: "duo_agent_platform_flows.md documents creating a flow and not the tools it may call: " +
+			"ee/lib/api/ai/duo_workflows/workflows.rb mounts GET /ai/duo_workflows/list_tools, the live record holds it, " +
+			"and duo.workflow_tool_list sends it.",
+	},
+	{
+		Shape:    "/ai/duo_workflows/workflows/*/resume",
+		Methods:  []string{"POST"},
+		Category: categoryUndocumentedAPI,
+		Reason: "duo_agent_platform_flows.md documents creating a flow and not resuming one: ee/lib/api/ai/duo_workflows/workflows.rb " +
+			"mounts POST /ai/duo_workflows/workflows/:id/resume, the live record holds it, and duo.workflow_resume sends it.",
+	},
+	{
+		Shape:    "/ai/duo_workflows/workflows/*/session_files/...",
+		Category: categoryUndocumentedAPI,
+		Reason: "no doc/api page spells out a flow's session files: ee/lib/api/ai/duo_workflows/workflows.rb mounts the upload, " +
+			"the read and the raw download, the live record holds them, and duo.workflow_session_file_upload, " +
+			"workflow_session_file_get and workflow_session_file_download send them.",
+	},
+	{
+		Shape:    "/ai/llm/git_command",
+		Methods:  []string{"POST"},
+		Category: categoryUndocumentedAPI,
+		Reason: "no doc/api page spells out the Git command helper: ee/lib/api/ai/llm/git_command.rb mounts " +
+			"POST /ai/llm/git_command, the live record holds it, and duo.git_command sends it.",
+	},
+	{
+		Shape:    "/projects/*/ai_agent/...",
+		Category: categoryUndocumentedAPI,
+		Reason: "no doc/api page spells out what an external coding agent reports on a project: ee/lib/api/ai/external_agents/ " +
+			"mounts the identity (identities.rb), the sessions (sessions.rb) and their audit events (audit_events.rb), the " +
+			"live record holds them, and duo.agent_identity_register, agent_session_create, agent_session_list, " +
+			"agent_session_complete and agent_audit_event_create send them.",
+	},
+	{
 		Shape:    "/projects/*/repository/archive.tar.gz",
 		Methods:  []string{"GET"},
 		Category: categoryDocumentedInProse,
@@ -437,16 +483,6 @@ var declaredUndocumentedEndpoints = []endpointDeclaration{
 		Category: categoryUndocumentedAPI,
 		Reason: "the group's listing and creation of npm virtual registries, which no page documents for the reason the " +
 			"declaration above gives; virtual_registry.npm_registry_list and npm_registry_create send them.",
-	},
-	{
-		Shape:    "/virtual_registries/packages/maven/*/...",
-		Methods:  []string{"GET"},
-		Category: categoryPlaceholderTakesASlash,
-		Reason: "maven_virtual_registries.md documents GET /virtual_registries/packages/maven/:id/*path, and " +
-			"ee/lib/api/virtual_registries/packages/maven/endpoints.rb mounts it with the file's path as a wildcard, so " +
-			"com/example/app/1.0/app-1.0.pom is sent as the segments virtual_registry.maven_download escapes one by one " +
-			"(toolutil.EscapePathSegments) and GitLab reads as one path. The recordings are the nested paths the " +
-			"handler's tests send.",
 	},
 	{
 		Shape:    "/projects/*/merge_requests/*/approval_settings",

@@ -338,6 +338,9 @@ var duoMeta = map[string]duoActionMeta{
 		related:     []string{actionAgentSessionCreate, actionAgentSessionComplete},
 		description: "Ingest the audit events of an external agent session. Returns: how many events GitLab accepted. See also: gitlab_duo_agent_session_create.",
 		guidance:    map[string]toolutil.ParameterGuidance{"session_id": sessionGuidance},
-		enums:       []toolutil.InputSchemaOverride{toolutil.SchemaPatternOverride("events.cloud_event_id", uuidPattern)},
+		enums: []toolutil.InputSchemaOverride{
+			toolutil.SchemaPatternOverride("events.cloud_event_id", uuidPattern),
+			toolutil.SchemaFormatOverride("events.occurred_at", "date-time"),
+		},
 	},
 }

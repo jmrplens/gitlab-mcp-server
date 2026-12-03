@@ -382,7 +382,10 @@ var vulnerabilityActionMeta = map[string]vulnerabilityActionMetaEntry{
 		aliases:     []string{"export archived vulnerabilities", "vulnerability archive export", "download archived vulnerabilities"},
 		related:     []string{actionVulnArchiveExportGet, actionVulnArchiveExportDownload, actionProjectGet},
 		description: "Create an export of a project's archived vulnerabilities. Returns: the export with ID, format, status and download link. See also: gitlab_vulnerability_archive_export_get, gitlab_vulnerability_archive_export_download.",
-		overrides:   []toolutil.InputSchemaOverride{toolutil.SchemaEnumOverride("export_format", archiveExportFormats...)},
+		overrides: []toolutil.InputSchemaOverride{
+			toolutil.SchemaEnumOverride("export_format", archiveExportFormats...),
+			toolutil.SchemaFormatOverride("end_date", "date"),
+		},
 	},
 	toolVulnArchiveExportGet: {
 		usage:       "Read an archive export by export_id to see whether it finished, polling while its status is not finished.",

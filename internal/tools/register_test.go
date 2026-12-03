@@ -667,6 +667,7 @@ func TestMetaSurface_ToolNames(t *testing.T) {
 		"gitlab_dora_metrics":          true,
 		"gitlab_enterprise_user":       true,
 		"gitlab_environment":           true,
+		"gitlab_duo":                   true,
 		"gitlab_external_status_check": true,
 		"gitlab_feature_flags":         true,
 		"gitlab_geo":                   true,

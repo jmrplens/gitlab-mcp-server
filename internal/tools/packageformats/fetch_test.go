@@ -10,6 +10,7 @@ package packageformats
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"strings"
@@ -103,7 +104,7 @@ func TestFetch_Refusals_CarryTheirHint(t *testing.T) {
 			if tt.bearer {
 				client = testutil.NewOAuthTestClient(t, handler)
 			}
-			_, _, err := fetch(t.Context(), client, "projects/1/packages/x", tt.how)
+			_, _, err := fetch(t.Context(), client, fmt.Sprintf(rubygemPath, "1", "x.gem"), tt.how)
 			if err == nil || !strings.Contains(err.Error(), tt.wantText) {
 				t.Fatalf("fetch() error = %v, want one naming %q", err, tt.wantText)
 			}

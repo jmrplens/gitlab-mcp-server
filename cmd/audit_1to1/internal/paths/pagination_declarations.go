@@ -70,10 +70,6 @@ const (
 // declared below.
 const compliancePolicyPackage = toolsDir + "/compliancepolicy"
 
-// vulnerabilitiesPackage is the package of the two vulnerability listings
-// declared below.
-const vulnerabilitiesPackage = toolsDir + "/vulnerabilities"
-
 // declaredUnpaginatedCollections holds every collection-reading action the
 // package-grain join reports that GitLab does not paginate.
 //
@@ -163,25 +159,6 @@ var declaredUnpaginatedCollections = []paginationDeclaration{
 			"action refuses a numeric project ID. The record holds no REST route for them, so the eighteen paginated " +
 			"REST endpoints of the projects package are the only reason this was asked about. The connection returns " +
 			"every rule in one response, which ListTargetBranchRulesOutput's own comment records.",
-	},
-	{
-		Package:  vulnerabilitiesPackage,
-		Action:   "vulnerability.issue_link_list",
-		Category: categoryEndpointNotPaginated,
-		Reason: "the issues related to a vulnerability come from GET /vulnerabilities/:id/issue_links, which the record " +
-			"holds with no page and no per_page, and whose handler presents the related issues the caller can read, " +
-			"mapped to decorators, without paginate (ee/lib/api/vulnerability_issue_links.rb). What put this on the list " +
-			"is GET /projects/:id/vulnerabilities/:noteable_id/notes, the notes vulnerability.note_list reads from the " +
-			"same package, which GitLab does paginate.",
-	},
-	{
-		Package:  vulnerabilitiesPackage,
-		Action:   "vulnerability.occurrence_list",
-		Category: categoryEndpointNotPaginated,
-		Reason: "the vulnerabilities of a dependency occurrence come from GET /occurrences/vulnerabilities, which the " +
-			"record holds with the occurrence's id alone, and whose handler presents at most LIMIT (100) of them through " +
-			"DependenciesVulnerabilities without paginate (ee/lib/api/sbom/occurrences.rb). What put this on the list is " +
-			"the notes vulnerability.note_list reads from the same package, which GitLab does paginate.",
 	},
 	{
 		Package:  toolsDir + "/snippetdiscussions",
