@@ -936,9 +936,7 @@ func TestRun_Repository_HoldsTheRoutesClientGoLaterModels(t *testing.T) {
 // the list beside it is inherited from vulnerability.list. The five Orbit
 // routes GitLab.com removed were inherited SUPERSEDED_UPSTREAM, since GraphQL
 // and the Orbit MCP endpoint replaced them, until GitLab 19.6 stopped
-// mounting them; the record holds none of them now. A runner's managers and a job
-// request skip the fine-grained check for the reason the runner routes an
-// action sends carry, which therefore excludes neither. The integrations
+// mounting them; the record holds none of them now. The integrations
 // list no action sends is offered through its deprecated /services/
 // spelling, which its row's reason names.
 func TestRun_Repository_DeclaresTheRoutesADecisionDoesNotCarryOnto(t *testing.T) {
@@ -966,8 +964,6 @@ func TestRun_Repository_DeclaresTheRoutesADecisionDoesNotCarryOnto(t *testing.T)
 		"GET /projects/:id/terraform/state/:name/versions/:serial":       {decisions: none("TerraformStates.Download")},
 		"POST /projects/:id/merge_requests/:merge_request_iid/approvals": {decisions: none("MergeRequestApprovals.ChangeApprovalConfiguration")},
 		"POST /projects/:id/vulnerabilities":                             {decisions: "ProjectVulnerabilities.CreateVulnerability COVERED_GRAPHQL"},
-		"DELETE /runners/managers":                                       {reason: "runner_token_auth"},
-		"POST /jobs/request":                                             {reason: "runner_token_auth"},
 		"GET /projects/:id/integrations":                                 {reason: "GET /projects/:id/services"},
 	}
 	for name, want := range cases {
@@ -1006,6 +1002,29 @@ func TestRun_Repository_DeclaresTheRoutesADecisionDoesNotCarryOnto(t *testing.T)
 		t.Run(name, func(t *testing.T) {
 			if route, mounted := answered[name]; mounted {
 				t.Errorf("%s = %+v, want it absent: GitLab 19.6 mounts it no longer", name, route)
+			}
+		})
+	}
+}
+
+// TestRun_Repository_AnswersTheRunnerProcessRoutesAsClientProtocol fixes the
+// two routes the GitLab Runner process sends with its own authentication
+// token, the removal of a runner manager and the job request. Both skip the
+// fine-grained check for runner_token_auth, which excludes neither because
+// the runner routes an action sends carry it too, so a client-protocol row
+// answers each, under no issue, with a reason that names the skip reason.
+func TestRun_Repository_AnswersTheRunnerProcessRoutesAsClientProtocol(t *testing.T) {
+	report := repositoryReport(t)
+	answered := map[string]Route{}
+	for _, route := range report.Answered {
+		answered[route.Route] = route
+	}
+	for _, name := range []string{"DELETE /runners/managers", "POST /jobs/request"} {
+		t.Run(name, func(t *testing.T) {
+			route := answered[name]
+			if route.Class != ClassDeclared || route.Category != categoryClientProtocol || route.Issue != 0 ||
+				route.SkipReason != "runner_token_auth" || !strings.Contains(route.Reason, "runner_token_auth") {
+				t.Errorf("%s = %+v, want it client-protocol by a family row whose reason names runner_token_auth, the skip reason it carries", name, route)
 			}
 		})
 	}
@@ -1051,11 +1070,13 @@ func TestRun_Repository_HoldsTheDuoWorkflowRoutesToTheTokenThatCallsThem(t *test
 
 // protocolRoots are the paths a client-protocol route sits under: a package
 // manager's registry at the instance, a group or a project, MLflow's API,
-// and the cache fill of the Maven virtual registry's downloads. Each is the
+// the cache fill of the Maven virtual registry's downloads, and the two
+// routes the GitLab Runner process sends with its own token. Each is the
 // root of a client-protocol route, or it no longer describes the table.
 var protocolRoots = []string{
 	"/packages/", "/group/:id/-/packages/", "/groups/:id/-/packages/", "/projects/:id/packages/", "/projects/:id/ml/mlflow/",
 	"/virtual_registries/packages/maven/:id/*path/upload",
+	"/jobs/request", "/runners/managers",
 }
 
 // conanReference is the path of a Conan v1 recipe reference on the
@@ -1152,12 +1173,17 @@ var protocolDownloads = map[string]string{
 // (access.invite_update_project, invite_update_group, invite_delete_project
 // and invite_delete_group), the groups and projects the caller's token
 // reaches (access.token_personal_self_associations) and the token exchange
-// for a modular service's JWT (access.token_exchange).
+// for a modular service's JWT (access.token_exchange). It retired the
+// runner domain's issue too: the projects a runner is assigned to, which
+// client-go does not model and runner.projects sends through NewRequest, and
+// the job request and the removal of a runner manager, which the GitLab
+// Runner process sends with its own token and are client-protocol.
 // No route is left a finding: a REST route whose operation an
-// action does over GraphQL is covered-by-graphql, a package manager's or
-// MLflow's protocol is client-protocol, and the rest is tracked by the issue
-// of its domain, an administrator's, a GitLab.com and a tier's route among
-// them, under 14 issues: one for each of 12 domains of the catalog and one
+// action does over GraphQL is covered-by-graphql, a package manager's,
+// MLflow's or the GitLab Runner's protocol is client-protocol, and the rest
+// is tracked by the issue of its domain, an administrator's, a GitLab.com
+// and a tier's route among them, under 13 issues: one for each of 11
+// domains of the catalog and one
 // for each of the two it does not hold yet, the virtual registries and
 // GitLab Duo. A download is tracked even where its protocol is
 // client-protocol: a client-protocol route serves an index, a metadata
@@ -1189,9 +1215,9 @@ func TestRun_Repository_AdjudicatesEveryRouteNoActionReaches(t *testing.T) {
 			mislabeled = append(mislabeled, route.Route)
 		}
 	}
-	want := map[string]int{categoryTracked: 466, categoryClientProtocol: 150, categoryCoveredByGraphQL: 51}
-	if !reflect.DeepEqual(categories, want) || len(issues) != 14 || !issues[issueVirtualRegistryRoutes] || !issues[issueDuoRoutes] {
-		t.Errorf("declared %v under %d issues; want %v under one issue for each of 12 catalog domains and of the virtual registries and GitLab Duo, which it does not hold yet", categories, len(issues), want)
+	want := map[string]int{categoryTracked: 463, categoryClientProtocol: 152, categoryCoveredByGraphQL: 51}
+	if !reflect.DeepEqual(categories, want) || len(issues) != 13 || !issues[issueVirtualRegistryRoutes] || !issues[issueDuoRoutes] {
+		t.Errorf("declared %v under %d issues; want %v under one issue for each of 11 catalog domains and of the virtual registries and GitLab Duo, which it does not hold yet", categories, len(issues), want)
 	}
 	if len(public) != 13 || len(mislabeled) != 0 {
 		t.Errorf("%d public_endpoint routes tracked, want 13; routes whose reason says they are public and they are not, or the reverse: %q", len(public), mislabeled)

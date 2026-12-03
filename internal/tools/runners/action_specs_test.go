@@ -176,6 +176,7 @@ func TestMarkdownHints_ActionConstants_NameActionsTheCatalogHolds(t *testing.T) 
 		{actionRunnerResetGroupReg, runnerActions},
 		{actionRunnerResetProjectReg, runnerActions},
 		{actionRunnerListManagers, runnerActions},
+		{actionRunnerProjects, runnerActions},
 		{actionJobGet, jobActions},
 	}
 	for _, tt := range tests {
@@ -288,6 +289,7 @@ func TestActionSpecs_CallRunnerRoutes(t *testing.T) {
 		{"reset_group_reg_token", "gitlab_runner_reset_group_reg_token", map[string]any{"group_id": "42"}},
 		{"reset_project_reg_token", "gitlab_runner_reset_project_reg_token", map[string]any{"project_id": "99"}},
 		{"list_managers", "gitlab_runner_list_managers", map[string]any{"runner_id": 10}},
+		{"projects", "gitlab_runner_projects", map[string]any{"runner_id": 10}},
 	}
 
 	for _, tt := range tests {
@@ -500,6 +502,9 @@ func runnerActionHandler() http.Handler {
 	})
 	handler.HandleFunc("GET /api/v4/runners/10/managers", func(w http.ResponseWriter, _ *http.Request) {
 		testutil.RespondJSON(w, http.StatusOK, `[{"id":10,"system_id":"sys-01","version":"16.0","platform":"linux","architecture":"amd64","ip_address":"10.0.0.1","status":"online"}]`)
+	})
+	handler.HandleFunc("GET /api/v4/runners/10/projects", func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, runnerProjectsAnswer)
 	})
 	return handler
 }

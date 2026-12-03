@@ -322,16 +322,16 @@ func TestGitHubToken_TheWorkflowsTokenFirst(t *testing.T) {
 // the repository's own routes and sdk reports against a stand-in GitHub that
 // answers every issue open, and holds it to asking about each issue the
 // tracked rows name, once: the domain issues of R-ROUTE's family rows
-// (#1209, and #1604 to #1621 but #1610 to #1613 and #1620). The identifier
-// issue of the sdk scope (#1602) left the list when the three user inputs it
-// tracked were widened, which retired the last of its rows. R-ROUTE's waves
-// retired the domain issues as their last routes were reached: wave 1 the
-// feature flag (#1626), DORA metrics (#1630) and dependency (#1632) issues,
-// wave 2 the wiki (#1622), snippet (#1623), release (#1624), environment
-// (#1625), search (#1627), Geo (#1628), member role (#1629), CI/CD catalog
-// (#1631), enterprise user (#1633) and model registry (#1634) issues, and
-// wave 3 the repository (#1610), branch (#1611), user (#1612), access
-// (#1613) and job (#1620) issues.
+// (#1209, and #1604 to #1619 but #1610 to #1613). The identifier issue of
+// the sdk scope (#1602) left the list when the three user inputs it tracked
+// were widened, which retired the last of its rows. R-ROUTE's waves retired
+// the domain issues as their last routes were reached: wave 1 the feature
+// flag (#1626), DORA metrics (#1630) and dependency (#1632) issues, wave 2
+// the wiki (#1622), snippet (#1623), release (#1624), environment (#1625),
+// search (#1627), Geo (#1628), member role (#1629), CI/CD catalog (#1631),
+// enterprise user (#1633) and model registry (#1634) issues, and wave 3 the
+// repository (#1610), branch (#1611), user (#1612), access (#1613), job
+// (#1620) and runner (#1621) issues.
 // A report field the check reads under another name would leave those rows
 // unasked, which is what this catches. A change that tracks a row under a
 // new issue, or retires the last row of one, changes the list here.
@@ -346,8 +346,8 @@ func TestCheckTrackedIssues_TheTree_AsksAboutEveryTrackedIssue(t *testing.T) {
 		t.Fatalf("checkTrackedIssues on the tree: %v", err)
 	}
 	want := []int{1209}
-	for number := 1604; number <= 1621; number++ {
-		if (number >= 1610 && number <= 1613) || number == 1620 {
+	for number := 1604; number <= 1619; number++ {
+		if number >= 1610 && number <= 1613 {
 			continue
 		}
 		want = append(want, number)

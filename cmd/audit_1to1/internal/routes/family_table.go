@@ -36,8 +36,6 @@ const (
 	issueOrbitRoutes = 1209
 	// issueDuoRoutes tracks the GitLab Duo routes no action reaches.
 	issueDuoRoutes = 1619
-	// issueRunnerRoutes tracks the runner routes no action reaches.
-	issueRunnerRoutes = 1621
 )
 
 // on lists the verbs a row answers, every verb when it lists none.
@@ -72,8 +70,9 @@ func publicEndpoint(issue, routes int, methods []string, pattern, what string) r
 	return tracked(issue, routes, methods, pattern, what+publicTail)
 }
 
-// protocol builds a client-protocol row: the routes a package manager's or a
-// model registry's own client sends, named by the protocol.
+// protocol builds a client-protocol row: the routes a package manager's, a
+// model registry's or the GitLab Runner's own client sends, named by the
+// protocol.
 func protocol(client string, routes int, methods []string, pattern, what string) routeFamily {
 	return routeFamily{Methods: methods, Pattern: pattern, Category: categoryClientProtocol, Reason: "the " + client + " protocol: " + what, Routes: routes}
 }
@@ -99,6 +98,7 @@ const workItemPattern = "/*/*/-/work_items/*"
 const (
 	debianRepository        = "Debian repository"
 	terraformModuleRegistry = "Terraform module registry"
+	gitLabRunner            = "GitLab Runner"
 )
 
 // routeFamilies answers the routes no action reaches that no rule and no
@@ -681,11 +681,13 @@ var routeFamilies = []routeFamily{
 		"GitLab's own MCP server, a JSON-RPC handler and its SSE listener"),
 	tracked(issueDuoRoutes, 5, on(), "/projects/*/ai_agent/**",
 		"registers an external agent's identity on a project, creates, lists and completes its sessions and ingests its audit events"),
-	// The runner domain (issueRunnerRoutes).
-	tracked(issueRunnerRoutes, 1, on(http.MethodDelete), "/runners/managers",
-		"deletes a registered runner manager with the runner's authentication token, which runner actions already send, so runner_token_auth excludes none of its routes"),
-	tracked(issueRunnerRoutes, 1, on(http.MethodPost), "/jobs/request",
-		"requests a job for a runner with its authentication token, which runner actions already send, so runner_token_auth excludes none of its routes"),
-	tracked(issueRunnerRoutes, 1, on(http.MethodGet), "/runners/*/projects",
-		"lists the projects a project runner is assigned to"),
+	// The runner domain: what the GitLab Runner process sends with its own
+	// authentication token. Both skip the fine-grained check for
+	// runner_token_auth, which excludes neither because runner actions
+	// already send a runner's token, so the reason is this row's. The list of
+	// a runner's projects is reached by runner.projects.
+	protocol(gitLabRunner, 1, on(http.MethodDelete), "/runners/managers",
+		"a runner process unregisters its manager (its system_id) with the runner's authentication token when it shuts down; runner_token_auth, and no token-driven action has a manager of its own to remove"),
+	protocol(gitLabRunner, 1, on(http.MethodPost), "/jobs/request",
+		"a runner process polls for the next job to run with the runner's authentication token, and a job handed out is one the runner is then expected to run and report; runner_token_auth, and no token-driven action runs jobs"),
 }

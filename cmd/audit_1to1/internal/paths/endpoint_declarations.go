@@ -282,6 +282,16 @@ var declaredUndocumentedEndpoints = []endpointDeclaration{
 			"model_registry.mlflow_artifact_download sends it, its file path spanning as many segments as the artifact's.",
 	},
 	{
+		Shape:    "/runners/*/projects",
+		Methods:  []string{"GET"},
+		Category: categoryDocumentedElsewhere,
+		Reason: "no page under doc/api spells the list of a runner's projects: runners.md documents the runner reads, " +
+			"its jobs and its managers, and goes the other way, from a project to its runners. GitLab mounts it " +
+			"(lib/api/ci/runners.rb, get ':id/projects'), the live record holds it, and " +
+			"doc/auth/tokens/fine_grained_access_tokens_rest.md lists it under read_runner at the instance, group and " +
+			"project boundaries. runner.projects sends it.",
+	},
+	{
 		Shape:    "/usage_data/track_events",
 		Category: categoryDocumentedInProse,
 		Reason: "usage_data.md documents it in a sentence and a curl example and never as an endpoint line, " +

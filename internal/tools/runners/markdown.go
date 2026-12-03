@@ -273,6 +273,32 @@ func FormatManagerListMarkdown(out ManagerListOutput) string {
 	return b.String()
 }
 
+// FormatProjectListMarkdown renders the projects a runner is assigned to as
+// a Markdown table.
+func FormatProjectListMarkdown(out ProjectListOutput) string {
+	if len(out.Projects) == 0 {
+		return toolutil.EmptyMessage("projects assigned to this runner")
+	}
+	var b strings.Builder
+	toolutil.WriteListHeading(&b, "Runner Projects", len(out.Projects), out.Pagination)
+	b.WriteString(toolutil.MarkdownTableHeader("ID", "Name", "Path", "Visibility"))
+	for _, p := range out.Projects {
+		b.WriteString(toolutil.MarkdownTableRow(
+			strconv.FormatInt(p.ID, 10),
+			// The name carries the link, so a reader is never asked to click
+			// a column that says "View" and nothing about where it goes.
+			toolutil.MdTitleLink(p.Name, p.WebURL),
+			toolutil.EscapeMdTableCell(p.PathWithNamespace),
+			toolutil.EscapeMdTableCell(p.Visibility),
+		))
+	}
+	toolutil.WriteListFooter(&b, out.Pagination, true,
+		toolutil.HintAction(actionRunnerListProject, "see every runner one of these projects uses"),
+		toolutil.HintAction(actionRunnerDisableProject, "unassign the runner from a project"),
+	)
+	return b.String()
+}
+
 // FormatRouterDiscoveryMarkdown renders the Job Router discovery information
 // as a card. The URL is a code span because a runner's configuration copies
 // it exactly.
@@ -293,4 +319,5 @@ func init() {
 	toolutil.RegisterMarkdown(FormatRegTokenMarkdown)
 	toolutil.RegisterMarkdown(FormatManagerListMarkdown)
 	toolutil.RegisterMarkdown(FormatRouterDiscoveryMarkdown)
+	toolutil.RegisterMarkdown(FormatProjectListMarkdown)
 }

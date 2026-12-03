@@ -152,14 +152,15 @@ const (
 	actionWorkItemDelete   harness.ActionID = "issue.work_item_delete"
 )
 
-// The runner reads and the two project-scoped writes an instance runner
-// refuses.
+// The runner reads, the projects a project runner is assigned to, and the
+// two project-scoped writes an instance runner refuses.
 const (
 	actionRunnerListAll        harness.ActionID = "runner.list_all"
 	actionRunnerListProject    harness.ActionID = "runner.list_project"
 	actionRunnerListGroup      harness.ActionID = "runner.list_group"
 	actionRunnerGet            harness.ActionID = "runner.get"
 	actionRunnerListManagers   harness.ActionID = "runner.list_managers"
+	actionRunnerProjects       harness.ActionID = "runner.projects"
 	actionRunnerEnableProject  harness.ActionID = "runner.enable_project"
 	actionRunnerDisableProject harness.ActionID = "runner.disable_project"
 )

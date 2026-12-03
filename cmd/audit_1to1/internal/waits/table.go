@@ -569,6 +569,12 @@ var upstreamWaits = []Entry{
 		Reason:     "client-go's RepositoryFilesService reads a file's blame with GET and has no method for the HEAD of the same route, so repository.file_blame_metadata sends it through NewRequest and reads the X-Gitlab-* headers as GetFileMetaData reads a file's",
 	},
 	{
+		Category:   CategoryUpstream,
+		Sites:      []string{"runners.ListProjects"},
+		Predicates: []Predicate{NoMethodFor{Route: "GET /runners/:/projects"}},
+		Reason:     "client-go's RunnersService lists a runner's jobs and managers but has no method for GET /runners/:id/projects, the projects a runner is assigned to, so runner.projects sends it through NewRequest and decodes the BasicProjectDetails entity into client-go's Project",
+	},
+	{
 		Category: CategoryUpstream,
 		Sites:    []string{"dependencies.postNamespaceExport"},
 		Predicates: []Predicate{

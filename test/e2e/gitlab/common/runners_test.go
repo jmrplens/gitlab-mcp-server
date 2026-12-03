@@ -7,7 +7,9 @@
 // the Docker stack registers: list it at every scope, read it and its
 // managers, and show what happens when a project tries to claim it, which
 // an instance runner refuses, and to release it, which a runner never held
-// answers as a not-found.
+// answers as a not-found. It also lists the projects a runner is assigned
+// to: none for the instance runner, and the one project a project runner
+// was created for.
 
 package common
 
@@ -69,5 +71,46 @@ func TestRunners_DockerRunner_ListedReadAndNotClaimable(t *testing.T) {
 		e.T.Logf("claiming the instance runner for a project is refused: %s", firstLine(refused))
 		refused = harness.Refused(s, actionRunnerDisableProject, claim, harness.FailureNotFound)
 		e.T.Logf("releasing a runner the project never held is refused: %s", firstLine(refused))
+
+		ofInstanceRunner := harness.Do[runners.ProjectListOutput](s, actionRunnerProjects, map[string]any{"runner_id": runnerID})
+		if len(ofInstanceRunner.Projects) != 0 {
+			e.T.Errorf("the instance runner %d is assigned to %d project(s), want none: an instance runner serves every project without an assignment", runnerID, len(ofInstanceRunner.Projects))
+		}
 	})
 }
+
+// runnerOfProject is a project and the paused project runner created for it.
+type runnerOfProject struct {
+	project fixture.Project
+	runner  fixture.Runner
+}
+
+// TestRunners_ProjectRunner_ListsTheProjectItIsAssignedTo creates a project
+// runner for a fresh project on every surface and lists the projects the
+// runner is assigned to, which is that project alone, as the full project
+// row; a runner GitLab does not know is refused as not found.
+func TestRunners_ProjectRunner_ListsTheProjectItIsAssignedTo(t *testing.T) {
+	e := harness.New(t, harness.Needs(harness.NeedAdmin))
+
+	harness.SurfacesWith(e, func(e *harness.Env) runnerOfProject {
+		project := fixture.NewProject(e, fixture.WithNamePrefix("runner-projects"))
+		return runnerOfProject{project: project, runner: fixture.NewProjectRunner(e, project)}
+	}, func(e *harness.Env, surface harness.Surface, f runnerOfProject) {
+		s := e.On(surface)
+
+		got := harness.Do[runners.ProjectListOutput](s, actionRunnerProjects, map[string]any{"runner_id": f.runner.ID})
+		if len(got.Projects) != 1 {
+			e.T.Fatalf("runner %d is assigned to %d project(s), want the one it was created for, %s", f.runner.ID, len(got.Projects), f.project.Path)
+		}
+		if p := got.Projects[0]; p.ID != f.project.ID || p.PathWithNamespace != f.project.Path || p.WebURL == "" {
+			e.T.Errorf("runner %d lists project %+v, want %d (%s) with its web URL", f.runner.ID, p, f.project.ID, f.project.Path)
+		}
+
+		refused := harness.Refused(s, actionRunnerProjects, map[string]any{"runner_id": missingRunnerID}, harness.FailureNotFound)
+		e.T.Logf("the projects of a missing runner are refused: %s", firstLine(refused))
+	})
+}
+
+// missingRunnerID is a runner ID no instance of the suite reaches: GitLab
+// numbers runners from 1, and the Docker stack registers a handful.
+const missingRunnerID = 2147483000

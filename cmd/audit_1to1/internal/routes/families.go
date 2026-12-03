@@ -16,9 +16,10 @@ const (
 	// categoryClientProtocol: the protocol of a package manager's or a
 	// model registry's own client (npm, Maven, PyPI, NuGet, Conan,
 	// Composer, Helm, RubyGems, Go, Debian, Terraform modules, MLflow, the
-	// protocol side of the virtual registries), which a client of that
-	// protocol speaks and an action does not. A route client-go sends is
-	// R-ACTION's, never this.
+	// protocol side of the virtual registries), or of the GitLab Runner
+	// process (a job request and a manager's removal), which a client of
+	// that protocol speaks and an action does not. A route client-go sends
+	// is R-ACTION's, never this.
 	categoryClientProtocol = "client-protocol"
 	// categoryCoveredByGraphQL: the same operation is an action over
 	// GraphQL, whose Actions the row names.
