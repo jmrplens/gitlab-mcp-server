@@ -46,6 +46,32 @@ func TestCreateProjectDeployToken_Created_AsksForReadOnlyAndTakesGitLabsUsername
 	}
 }
 
+// TestNewProjectDeployToken_Created_ReturnsTheTokenAndRegistersDeletion drives
+// the whole builder against the stub: it creates the token through the create
+// route, returns what a case addresses it by, and registers a deletion the
+// stub answers at cleanup.
+func TestNewProjectDeployToken_Created_ReturnsTheTokenAndRegistersDeletion(t *testing.T) {
+	stub, e := detachedStub(t)
+	stub.answers(http.MethodPost, "/api/v4/projects/11/deploy_tokens", stubCreated(map[string]any{
+		"id": 4, "name": "e2e-token", "username": "gitlab+deploy-token-4", "token": "gldt-fixture",
+	}))
+	stub.answers(http.MethodDelete, "/api/v4/projects/11/deploy_tokens/4", stubNoContent())
+
+	token := NewProjectDeployToken(e, Project{ID: 11})
+	want := DeployToken{ID: 4, Name: "e2e-token", Username: "gitlab+deploy-token-4", Value: "gldt-fixture"}
+	if token != want {
+		t.Errorf("NewProjectDeployToken() = %+v, want %+v", token, want)
+	}
+
+	requests := stub.recordedRequests()
+	if len(requests) != 1 {
+		t.Fatalf("NewProjectDeployToken() sent %d requests before cleanup, want 1 (the create)", len(requests))
+	}
+	if requests[0].Method != http.MethodPost || requests[0].Path != "/api/v4/projects/11/deploy_tokens" {
+		t.Errorf("NewProjectDeployToken() created with %s %s, want POST of the deploy token route", requests[0].Method, requests[0].Path)
+	}
+}
+
 // TestDeleteProjectDeployToken_Endings_ToleratesOneACaseDeleted checks that a
 // token a case already deleted is not a cleanup failure and any other refusal
 // is.

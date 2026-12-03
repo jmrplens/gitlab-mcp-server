@@ -13,7 +13,27 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/harness"
 )
+
+// TestCachedEnterpriseLicense_Configured_ReadsTheKeyOrSkips checks the reader
+// over an Env: the key of the file the run names, trimmed, and a skip when
+// that file is not there.
+func TestCachedEnterpriseLicense_Configured_ReadsTheKeyOrSkips(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "license")
+	if err := os.WriteFile(path, []byte("  eyJsaWNlbnNl\n"), 0o600); err != nil {
+		t.Fatalf("writing the license: %v", err)
+	}
+
+	if got := CachedEnterpriseLicense(settingsEnv(t, map[string]string{SettingEnterpriseLicenseFile: path})); got != "eyJsaWNlbnNl" {
+		t.Errorf("CachedEnterpriseLicense() = %q, want the trimmed key", got)
+	}
+	missing := map[string]string{SettingEnterpriseLicenseFile: filepath.Join(t.TempDir(), "absent")}
+	if !skippedBy(t, missing, func(e *harness.Env) { CachedEnterpriseLicense(e) }) {
+		t.Error("CachedEnterpriseLicense() did not skip its test when no license is cached")
+	}
+}
 
 // TestLicenseCachePath_Configured_ResolvesAgainstTheRoot checks the three
 // spellings a cache path can have: none, which is the script's default under

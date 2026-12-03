@@ -14,7 +14,57 @@ import (
 	"testing"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
+
+	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/harness"
 )
+
+// TestGroupWrappers_Created_ApplyTheOptionsAndRegisterPermanentDeletion drives
+// the two exported builders against the stub: each creates one group with
+// the prefix and visibility its options asked for, under the parent when it
+// is a subgroup, and removes it through the two-step deletion at cleanup.
+func TestGroupWrappers_Created_ApplyTheOptionsAndRegisterPermanentDeletion(t *testing.T) {
+	cases := []struct {
+		name       string
+		run        func(e *harness.Env) Group
+		wantParent any
+	}{
+		{
+			name: "top-level group",
+			run: func(e *harness.Env) Group {
+				return NewGroup(e, WithGroupNamePrefix("team"), WithGroupVisibility(gl.InternalVisibility))
+			},
+		},
+		{
+			name: "subgroup",
+			run: func(e *harness.Env) Group {
+				return NewSubgroup(e, Group{ID: 1}, WithGroupNamePrefix("team"), WithGroupVisibility(gl.InternalVisibility))
+			},
+			wantParent: float64(1),
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			stub, e := detachedStub(t)
+			stub.addGroup(5, "team", "e2e/team")
+			stub.answers(http.MethodPost, "/api/v4/groups", stubCreated(map[string]any{
+				"id": 5, "name": "team", "full_path": "e2e/team", "parent_id": tc.wantParent,
+			}))
+			stub.expectDeletes("group 5 ", "group 5 full_path=e2e%2Fteam-deletion_scheduled-5&permanently_remove=true")
+
+			got := tc.run(e)
+
+			if got.ID != 5 || got.Path != "e2e/team" {
+				t.Errorf("the %s builder = %+v, want group 5 at e2e/team", tc.name, got)
+			}
+			requireSent(t, stub, "POST /api/v4/groups")
+			body := stub.recordedRequests()[0].Body
+			name, _ := body["name"].(string)
+			if !isScopedName(name, "team", e) || body["visibility"] != "internal" || body["parent_id"] != tc.wantParent {
+				t.Errorf("the %s was asked for with %v, want a run-scoped team name, internal, parent %v", tc.name, body, tc.wantParent)
+			}
+		})
+	}
+}
 
 // TestDeleteGroup_Unmarked_MarksThenRemovesUnderTheRenamedPath checks that a
 // group goes through the same two steps a project does: mark, re-read the

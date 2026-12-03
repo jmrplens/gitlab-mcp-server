@@ -15,6 +15,25 @@ import (
 	"testing"
 )
 
+// TestNewInstanceAuditEvent_Recorded_ReturnsTheEventOnceTheInstanceLogHasIt
+// drives the whole builder against the stub: the project edited, its newest
+// event read, and that event found in the instance log.
+func TestNewInstanceAuditEvent_Recorded_ReturnsTheEventOnceTheInstanceLogHasIt(t *testing.T) {
+	stub, e := detachedStub(t)
+	stub.addProject(2, "proj", "group/proj")
+	stub.answers(http.MethodGet, "/api/v4/projects/2/audit_events", stubOK([]any{
+		nil, map[string]any{"id": 0}, map[string]any{"id": 31, "entity_type": "Project", "entity_id": 2},
+	}))
+	stub.answers(http.MethodGet, "/api/v4/audit_events", stubOK([]any{map[string]any{"id": 30}, map[string]any{"id": 31}}))
+
+	got := NewInstanceAuditEvent(e, Project{ID: 2})
+
+	if got != (AuditEvent{ID: 31, EntityType: "Project", EntityID: 2}) {
+		t.Errorf("NewInstanceAuditEvent() = %+v, want event 31 of project 2", got)
+	}
+	requireSent(t, stub, "GET /api/v4/projects/2/audit_events", "GET /api/v4/audit_events")
+}
+
 // TestCauseProjectAuditEvent_Edit_ChangesTheDescription checks the builder
 // makes the change GitLab records, and reports a refused edit rather than
 // waiting for an event nothing caused.

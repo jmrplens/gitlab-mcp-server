@@ -14,6 +14,25 @@ import (
 	"testing"
 )
 
+// TestNewWikiPage_Created_ReturnsItAndRegistersDeletion drives the whole
+// builder against the stub: one create, the page under the slug GitLab
+// derived, and a deletion of that slug at cleanup.
+func TestNewWikiPage_Created_ReturnsItAndRegistersDeletion(t *testing.T) {
+	stub, e := detachedStub(t)
+	stub.answers(http.MethodPost, "/api/v4/projects/8/wikis", stubCreated(map[string]any{
+		"slug": "wiki-run-1-page", "title": "wiki run 1 page", "content": wikiContent,
+	}))
+	stub.answers(http.MethodDelete, "/api/v4/projects/8/wikis/wiki-run-1-page", stubNoContent())
+
+	got := NewWikiPage(e, Project{ID: 8})
+
+	want := WikiPage{Slug: "wiki-run-1-page", Title: "wiki run 1 page", Content: wikiContent}
+	if got != want {
+		t.Errorf("NewWikiPage() = %+v, want %+v", got, want)
+	}
+	requireSent(t, stub, "POST /api/v4/projects/8/wikis")
+}
+
 // TestCreateWikiPage_Created_TakesTheSlugGitLabDerived checks that the slug a
 // case addresses the page by comes out of the answer, even when GitLab spells
 // it differently from the title that was sent.

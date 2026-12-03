@@ -11,6 +11,7 @@ package harness
 import (
 	"context"
 	"errors"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -69,6 +70,83 @@ func TestNewDetached_Client_IsTheEnvsAndItsLedgerRunsAtTheEnd(t *testing.T) {
 
 	if undone != 1 {
 		t.Errorf("the ledger ran %d cleanups when the test ended, want the one registered", undone)
+	}
+}
+
+// TestNewDetachedWith_ToldFactsAndSettings_AnswersThemButNotTheAddress checks
+// that a detached Env told what a probe and a configuration would have said
+// answers with them, that the address stays the client's whatever the facts
+// say, and that changing the caller's map or scopes afterwards changes nothing
+// the Env holds.
+func TestNewDetachedWith_ToldFactsAndSettings_AnswersThemButNotTheAddress(t *testing.T) {
+	client, err := gitlabclient.NewClientWithToken("http://gitlab.test", stubToken, false)
+	if err != nil {
+		t.Fatalf("building a client: %v", err)
+	}
+	scopes := []string{"api"}
+	values := map[string]string{binaryEnv: "/bin/standin"}
+
+	e := NewDetachedWith(t, client, Detached{
+		Runtime:  Runtime{URL: "http://elsewhere.test", Admin: true, Username: "root", UserID: 1, Scopes: scopes},
+		Settings: values,
+	})
+	scopes[0] = "changed"
+	values[binaryEnv] = "changed"
+
+	runtime := e.Runtime()
+	cases := []struct {
+		name string
+		got  any
+		want any
+	}{
+		{name: "address", got: runtime.URL, want: "http://gitlab.test"},
+		{name: "admin", got: runtime.Admin, want: true},
+		{name: "user", got: runtime.Username, want: "root"},
+		{name: "scopes", got: strings.Join(runtime.Scopes, ","), want: "api"},
+		{name: "setting", got: e.Setting(binaryEnv), want: "/bin/standin"},
+		{name: "run", got: strings.HasSuffix(e.RunID(), "-"+detachedPackage), want: true},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			if testCase.got != testCase.want {
+				t.Errorf("%s = %v, want %v", testCase.name, testCase.got, testCase.want)
+			}
+		})
+	}
+}
+
+// TestNewDetachedWith_NoSettings_ReadsEverySettingAsUnset checks that a
+// detached Env given no settings map answers every setting with nothing rather
+// than failing on the missing map.
+func TestNewDetachedWith_NoSettings_ReadsEverySettingAsUnset(t *testing.T) {
+	e := NewDetachedWith(t, nil, Detached{})
+	if got := e.Setting(binaryEnv); got != "" {
+		t.Errorf("Setting(%s) = %q, want unset", binaryEnv, got)
+	}
+}
+
+// TestNewDetachedWith_WithoutTelemetry_StartsChildrenWithoutIt checks that a
+// detached Env told to run without telemetry starts its session children with
+// none of the telemetry variables, so their sessions never wait for a span,
+// and that one not told so still starts them with the run's receiver.
+func TestNewDetachedWith_WithoutTelemetry_StartsChildrenWithoutIt(t *testing.T) {
+	if len(telemetryVariables()) == 0 {
+		t.Skip("no OTLP receiver could start, so no child carries telemetry either way")
+	}
+	for _, without := range []bool{false, true} {
+		t.Run("without="+strconv.FormatBool(without), func(t *testing.T) {
+			e := NewDetachedWith(t, nil, Detached{Settings: map[string]string{binaryEnv: os.Args[0]}, WithoutTelemetry: without})
+
+			_, vars, err := newChild(e.inst, ServerConfig{Surface: SurfaceDynamic}, "glpat-detached", t.Name())
+			if err != nil {
+				t.Fatalf("newChild() error = %v", err)
+			}
+			for name := range telemetryVariables() {
+				if _, set := vars[name]; set == without {
+					t.Errorf("%s set = %t, want %t", name, set, !without)
+				}
+			}
+		})
 	}
 }
 

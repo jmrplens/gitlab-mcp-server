@@ -13,8 +13,44 @@ package fixture
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 )
+
+// TestNewGroupProtectedBranch_Created_ProtectsAWildcardAndRegistersRemoval
+// drives the whole builder against the stub: one protection of a run-scoped
+// wildcard, and its removal under that name at cleanup.
+func TestNewGroupProtectedBranch_Created_ProtectsAWildcardAndRegistersRemoval(t *testing.T) {
+	stub, e := detachedStub(t)
+	stub.answers(http.MethodPost, "/api/v4/groups/5/protected_branches", stubCreated(map[string]any{"id": 2, "name": "release/*"}))
+	stub.answersUnder(http.MethodDelete, "/api/v4/groups/5/protected_branches/", stubNoContent())
+
+	got := NewGroupProtectedBranch(e, Group{ID: 5})
+
+	if want := (GroupProtectedBranch{ID: 2, Name: "release/*"}); got != want {
+		t.Errorf("NewGroupProtectedBranch() = %+v, want %+v", got, want)
+	}
+	requireSent(t, stub, "POST /api/v4/groups/5/protected_branches")
+	if name, _ := stub.recordedRequests()[0].Body["name"].(string); !isScopedName(name, "protected", e) || !strings.HasSuffix(name, "/*") {
+		t.Errorf("the protection was asked for on %q, want a run-scoped wildcard", name)
+	}
+}
+
+// TestNewGroupLDAPLink_Created_ReturnsTheLinkAndRegistersItsDeletion drives
+// the whole builder against the stub: one link of a run-scoped CN on the
+// fixture provider, and its deletion at cleanup.
+func TestNewGroupLDAPLink_Created_ReturnsTheLinkAndRegistersItsDeletion(t *testing.T) {
+	stub, e := detachedStub(t)
+	stub.answers(http.MethodPost, "/api/v4/groups/5/ldap_group_links", stubCreated(map[string]any{"cn": "cn-1", "provider": LDAPProvider}))
+	stub.answers(http.MethodDelete, "/api/v4/groups/5/ldap_group_links", stubNoContent())
+
+	got := NewGroupLDAPLink(e, Group{ID: 5})
+
+	if want := (LDAPLink{CN: "cn-1", Provider: LDAPProvider}); got != want {
+		t.Errorf("NewGroupLDAPLink() = %+v, want %+v", got, want)
+	}
+	requireSent(t, stub, "POST /api/v4/groups/5/ldap_group_links")
+}
 
 // TestProtectGroupBranch_Created_SendsThePatternAndItsAccess checks that the
 // builder names the pattern and the access a protection grants.

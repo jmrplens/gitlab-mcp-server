@@ -9,13 +9,120 @@ package fixture
 
 import (
 	"bytes"
+	"encoding/base64"
 	"errors"
 	"image/png"
+	"net/http"
 	"strings"
 	"testing"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 )
+
+// The commit and file routes the repository builders' tests script.
+const (
+	commitsPath = "/api/v4/projects/2/repository/commits"
+	readmePath  = "/api/v4/projects/2/repository/files/README.md"
+)
+
+// fileAnswer is a file read GitLab answers with the given content, last
+// committed in the given commit.
+func fileAnswer(content, lastCommit string) scriptedAnswer {
+	return stubOK(map[string]any{
+		"file_path": "README.md", "content": base64.StdEncoding.EncodeToString([]byte(content)),
+		"encoding": "base64", "last_commit_id": lastCommit,
+	})
+}
+
+// TestCommitFile_Endings_CommitOnceOrSettleOnTheFileThere checks the four
+// ways the file builder ends without failing: a file it creates, one already
+// there with the content asked for, one there with other content it updates,
+// and one GitLab says the update would not change.
+func TestCommitFile_Endings_CommitOnceOrSettleOnTheFileThere(t *testing.T) {
+	exists := stubRefusal(http.StatusBadRequest, "A file with this name already exists")
+	created := stubCreated(map[string]any{"id": "0123456789abcdef", "short_id": "01234567"})
+	cases := []struct {
+		name    string
+		commits []scriptedAnswer
+		file    scriptedAnswer
+		want    Commit
+		sent    []string
+	}{
+		{
+			name: "created", commits: []scriptedAnswer{created},
+			want: Commit{SHA: "0123456789abcdef", ShortID: "01234567", Branch: "feature", FilePath: "README.md"},
+			sent: []string{"POST " + commitsPath},
+		},
+		{
+			name: "already there", commits: []scriptedAnswer{exists}, file: fileAnswer("hello\n", "fedcba9876543210"),
+			want: Commit{SHA: "fedcba9876543210", ShortID: "fedcba98", Branch: "feature", FilePath: "README.md"},
+			sent: []string{"POST " + commitsPath, "GET " + readmePath},
+		},
+		{
+			name: "updated", commits: []scriptedAnswer{exists, created}, file: fileAnswer("other\n", "fedcba9876543210"),
+			want: Commit{SHA: "0123456789abcdef", ShortID: "01234567", Branch: "feature", FilePath: "README.md"},
+			sent: []string{"POST " + commitsPath, "GET " + readmePath, "POST " + commitsPath},
+		},
+		{
+			name:    "unchanged",
+			commits: []scriptedAnswer{exists, stubRefusal(http.StatusBadRequest, "A file with this name has not been changed")},
+			file:    fileAnswer("other\n", "fedcba9876543210"),
+			want:    Commit{SHA: "fedcba9876543210", ShortID: "fedcba98", Branch: "feature", FilePath: "README.md"},
+			sent:    []string{"POST " + commitsPath, "GET " + readmePath, "POST " + commitsPath},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			stub, e := detachedStub(t)
+			stub.answers(http.MethodPost, commitsPath, tc.commits...)
+			if tc.file.status != 0 {
+				stub.answers(http.MethodGet, readmePath, tc.file)
+			}
+
+			got := CommitFile(e, Project{ID: 2, DefaultBranch: "main"}, "feature", "README.md", "hello\n", "add the readme")
+
+			if got != tc.want {
+				t.Errorf("CommitFile() = %+v, want %+v", got, tc.want)
+			}
+			requireSent(t, stub, tc.sent...)
+		})
+	}
+}
+
+// TestNewBranch_Created_BranchesFromTheDefaultBranch drives the branch
+// builder against the stub: one create from the project's default branch,
+// and the branch with the commit it points at.
+func TestNewBranch_Created_BranchesFromTheDefaultBranch(t *testing.T) {
+	stub, e := detachedStub(t)
+	stub.answers(http.MethodPost, "/api/v4/projects/2/repository/branches", stubCreated(map[string]any{
+		"name": "feature", "commit": map[string]any{"id": "abc123"},
+	}))
+
+	got := NewBranch(e, Project{ID: 2, DefaultBranch: "trunk"}, "feature")
+
+	if got != (Branch{Name: "feature", SHA: "abc123"}) {
+		t.Errorf("NewBranch() = %+v, want feature at abc123", got)
+	}
+	if body := stub.recordedRequests()[0].Body; body["ref"] != "trunk" {
+		t.Errorf("the branch was cut from %v, want the default branch", body["ref"])
+	}
+}
+
+// TestPNGBase64_Encoded_DecodesToTheFixtureImage checks the encoded image a
+// case uploads is the PNG the library generates.
+func TestPNGBase64_Encoded_DecodesToTheFixtureImage(t *testing.T) {
+	decoded, err := base64.StdEncoding.DecodeString(PNGBase64(settingsEnv(t, nil)))
+	if err != nil {
+		t.Fatalf("PNGBase64() is not base64: %v", err)
+	}
+	want, err := PNG()
+	if err != nil {
+		t.Fatalf("PNG() error = %v", err)
+	}
+	if !bytes.Equal(decoded, want) {
+		t.Error("PNGBase64() decodes to something other than the fixture image")
+	}
+}
 
 // TestCommitRetryable_BranchNotReady_NamesAStartBranchThenDropsIt walks the
 // two-step dance a commit on a fresh branch goes through: the first refusal

@@ -14,6 +14,34 @@ import (
 	"testing"
 )
 
+// TestNewCustomEmoji_Created_PointsAtTheFixtureImageAndRegistersDeletion
+// drives the whole builder against the stub: one create in the group, whose
+// image is the fixture service's, and the destroy mutation at cleanup.
+func TestNewCustomEmoji_Created_PointsAtTheFixtureImageAndRegistersDeletion(t *testing.T) {
+	stub, e := detachedStub(t)
+	stub.configure(func() {
+		stub.graphqlAnswers = []string{
+			`{"data":{"createCustomEmoji":{"customEmoji":{"id":"gid://gitlab/CustomEmoji/3","name":"` + customEmojiName + `","url":"u"},"errors":[]}}}`,
+			`{"data":{"destroyCustomEmoji":{"customEmoji":{"id":"gid://gitlab/CustomEmoji/3"},"errors":[]}}}`,
+		}
+	})
+
+	got := NewCustomEmoji(e, Group{Path: "e2e-group"})
+
+	if want := (CustomEmoji{ID: "gid://gitlab/CustomEmoji/3", Name: customEmojiName, URL: "u"}); got != want {
+		t.Errorf("NewCustomEmoji() = %+v, want %+v", got, want)
+	}
+	stub.configure(func() {
+		if len(stub.graphqlVariables) != 1 {
+			t.Fatalf("the builder sent %d documents before cleanup, want the one create", len(stub.graphqlVariables))
+		}
+		sent := stub.graphqlVariables[0]
+		if sent["groupPath"] != "e2e-group" || sent["url"] != DefaultFixtureURL+customEmojiImage {
+			t.Errorf("the emoji was asked for with %v, want the group and the fixture service's image", sent)
+		}
+	})
+}
+
 // TestCreateCustomEmoji_Created_ReadsTheGlobalIDBack checks that the builder
 // hands back the identifier every emoji action takes.
 func TestCreateCustomEmoji_Created_ReadsTheGlobalIDBack(t *testing.T) {

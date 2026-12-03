@@ -22,6 +22,53 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/harness"
 )
 
+// TestNewProject_Options_ReachTheCreateAndAProjectWithoutReadmeIsNotWaitedFor
+// drives the project builder with the three options a case gives most: the
+// group, the visibility and no README, which also means no wait for a default
+// branch nothing will write. The project's two-step deletion at cleanup is
+// held by expectDeletes.
+func TestNewProject_Options_ReachTheCreateAndAProjectWithoutReadmeIsNotWaitedFor(t *testing.T) {
+	stub, e := detachedStub(t)
+	stub.addProject(9, "proj", "team/proj")
+	stub.answers(http.MethodPost, "/api/v4/projects", stubCreated(map[string]any{
+		"id": 9, "name": "proj", "path_with_namespace": "team/proj", "namespace": map[string]any{"id": 4},
+	}))
+	stub.expectDeletes("project 9 ", "project 9 full_path=team%2Fproj-deletion_scheduled-9&permanently_remove=true")
+
+	got := NewProject(e, InGroup(Group{ID: 4}), WithVisibility(gl.InternalVisibility), WithoutReadme())
+
+	if got.ID != 9 || got.NamespaceID != 4 || got.DefaultBranch != "" {
+		t.Errorf("NewProject() = %+v, want project 9 in namespace 4 with no default branch", got)
+	}
+	requireSent(t, stub, "POST /api/v4/projects")
+	body := stub.recordedRequests()[0].Body
+	if body["namespace_id"] != float64(4) || body["visibility"] != "internal" || body["initialize_with_readme"] != false {
+		t.Errorf("the project was asked for with %v, want group 4, internal and no README", body)
+	}
+	if _, named := body["default_branch"]; named {
+		t.Errorf("a project without a README was given default branch %v", body["default_branch"])
+	}
+	if reads := stub.recordedBranchReads(); len(reads) != 0 {
+		t.Errorf("the builder read the default branch %d times, want none for a project without a README", len(reads))
+	}
+}
+
+// TestUnprotectBranch_StillProtectedAtFirst_WaitsUntilTheProtectionIsGone
+// drives the helper against the stub: the protection removed, then read back
+// until GitLab answers it gone.
+func TestUnprotectBranch_StillProtectedAtFirst_WaitsUntilTheProtectionIsGone(t *testing.T) {
+	stub, e := detachedStub(t)
+	protection := "/api/v4/projects/2/protected_branches/main"
+	stub.answers(http.MethodDelete, protection, stubNoContent())
+	stub.answers(http.MethodGet, protection,
+		stubOK(map[string]any{"id": 1, "name": "main"}),
+		stubRefusal(http.StatusNotFound, "404 Not found"))
+
+	UnprotectBranch(e, Project{ID: 2}, "main")
+
+	requireSent(t, stub, "DELETE "+protection, "GET "+protection, "GET "+protection)
+}
+
 // TestDeleteProject_Unmarked_MarksThenRemovesUnderTheRenamedPath checks the
 // dance a delayed-deletion instance demands: mark, re-read the renamed path,
 // remove permanently under it.

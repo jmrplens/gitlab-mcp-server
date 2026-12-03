@@ -16,6 +16,41 @@ import (
 	"testing"
 )
 
+// TestProbeWrappers_Token_SendTheProbeAsThatCredential drives the two
+// exported probes against the stub: the REST one answers the status and the
+// refusal's body, and the GraphQL one the data and the errors, each sent with
+// the token it was handed, or the run's own when the GraphQL one is handed
+// none.
+func TestProbeWrappers_Token_SendTheProbeAsThatCredential(t *testing.T) {
+	stub, e := detachedStub(t)
+	stub.answers(http.MethodGet, "/api/v4/projects/2/variables", stubRefusal(http.StatusForbidden, "403 Forbidden"))
+	token := Token{Value: "glpat-probe"}
+
+	rest := ProbeREST(e, token, http.MethodGet, "projects/2/variables", nil)
+	if rest.Status != http.StatusForbidden || !strings.Contains(rest.Body, "403 Forbidden") {
+		t.Errorf("ProbeREST() = %+v, want the 403 and its body", rest)
+	}
+	cases := []struct {
+		name  string
+		token Token
+	}{
+		{name: "its own token", token: token},
+		{name: "the run's token", token: Token{}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			graphStub, graphEnv := detachedStub(t)
+			graphStub.configure(func() {
+				graphStub.graphqlAnswers = []string{`{"data":{"project":null},"errors":[{"message":"denied"}]}`}
+			})
+			graph := ProbeGraphQL(graphEnv, tc.token, "query { project(fullPath: \"g/p\") { id } }", nil)
+			if len(graph.Errors) != 1 || graph.Errors[0] != "denied" || string(graph.Data["project"]) != "null" {
+				t.Errorf("ProbeGraphQL() with %s = %+v, want the null project and its refusal", tc.name, graph)
+			}
+		})
+	}
+}
+
 // TestProbeREST_StatusAndRefusalBody_AreWhatGitLabAnswered checks that a
 // probe answers the status of a success with no body, and the status and body
 // of a refusal, which is where GitLab names what it refused for.

@@ -14,6 +14,24 @@ import (
 	"testing"
 )
 
+// TestNewDraftNote_Created_ReturnsItAndRegistersDeletion drives the whole
+// builder against the stub: one create on the merge request, the note, and a
+// deletion at cleanup.
+func TestNewDraftNote_Created_ReturnsItAndRegistersDeletion(t *testing.T) {
+	stub, e := detachedStub(t)
+	stub.answers(http.MethodPost, "/api/v4/projects/5/merge_requests/3/draft_notes", stubCreated(map[string]any{
+		"id": 17, "note": draftNoteBody,
+	}))
+	stub.answers(http.MethodDelete, "/api/v4/projects/5/merge_requests/3/draft_notes/17", stubNoContent())
+
+	got := NewDraftNote(e, Project{ID: 5}, 3)
+
+	if want := (DraftNote{ID: 17, Note: draftNoteBody}); got != want {
+		t.Errorf("NewDraftNote() = %+v, want %+v", got, want)
+	}
+	requireSent(t, stub, "POST /api/v4/projects/5/merge_requests/3/draft_notes")
+}
+
 // TestCreateDraftNote_Created_SendsTheBodyAndReadsItBack checks that the
 // builder writes the note and returns what a case addresses it by.
 func TestCreateDraftNote_Created_SendsTheBodyAndReadsItBack(t *testing.T) {

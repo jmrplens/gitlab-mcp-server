@@ -12,7 +12,56 @@ package fixture
 import (
 	"net/http"
 	"testing"
+
+	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/harness"
 )
+
+// TestGroupCredentialWrappers_Created_ReturnWhatGitLabAnsweredAndRegisterDeletion
+// drives the three exported builders against the stub: each sends its one
+// create, returns what GitLab answered, and registers a deletion the stub
+// answers at cleanup.
+func TestGroupCredentialWrappers_Created_ReturnWhatGitLabAnsweredAndRegisterDeletion(t *testing.T) {
+	cases := []struct {
+		name    string
+		create  string
+		created map[string]any
+		remove  string
+		run     func(e *harness.Env) any
+		want    any
+	}{
+		{
+			name: "ssh certificate", create: "/api/v4/groups/9/ssh_certificates",
+			created: map[string]any{"id": 14, "title": "cert"}, remove: "/api/v4/groups/9/ssh_certificates/14",
+			run:  func(e *harness.Env) any { return NewGroupSSHCertificate(e, Group{ID: 9}) },
+			want: SSHCertificate{ID: 14, Title: "cert"},
+		},
+		{
+			name: "member role", create: "/api/v4/member_roles",
+			created: map[string]any{"id": 6, "name": "role"}, remove: "/api/v4/member_roles/6",
+			run:  func(e *harness.Env) any { return NewMemberRole(e) },
+			want: MemberRole{ID: 6, Name: "role"},
+		},
+		{
+			name: "group wiki page", create: "/api/v4/groups/9/wikis",
+			created: map[string]any{"slug": "eval-group-wiki", "title": "t", "content": wikiContent},
+			remove:  "/api/v4/groups/9/wikis/eval-group-wiki",
+			run:     func(e *harness.Env) any { return NewGroupWikiPage(e, Group{ID: 9}) },
+			want:    WikiPage{Slug: "eval-group-wiki", Title: "t", Content: wikiContent},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			stub, e := detachedStub(t)
+			stub.answers(http.MethodPost, tc.create, stubCreated(tc.created))
+			stub.answers(http.MethodDelete, tc.remove, stubNoContent())
+
+			if got := tc.run(e); got != tc.want {
+				t.Errorf("the %s builder = %+v, want %+v", tc.name, got, tc.want)
+			}
+			requireSent(t, stub, "POST "+tc.create)
+		})
+	}
+}
 
 // TestCreateGroupSSHCertificate_Created_SendsTheKeyAndItsTitle checks that the
 // builder sends the generated key rather than a constant, which is what keeps

@@ -29,6 +29,42 @@ func fastHookPolls(t *testing.T) {
 	t.Cleanup(func() { hookEventPollInterval = saved })
 }
 
+// TestNewProjectHook_Created_PointsAtTheFixtureServiceAndRegistersDeletion
+// drives the whole builder against the stub: the hook is created pointing at
+// the fixture service's receiver, which the run's settings name, and deleted
+// at cleanup.
+func TestNewProjectHook_Created_PointsAtTheFixtureServiceAndRegistersDeletion(t *testing.T) {
+	stub, e := configuredStub(t, map[string]string{SettingFixtureURL: "http://fixture.test:9090/"}, false)
+	stub.answers(http.MethodPost, "/api/v4/projects/1/hooks", stubCreated(map[string]any{
+		"id": 14, "url": "http://fixture.test:9090" + HookReceiverPath,
+	}))
+	stub.answers(http.MethodDelete, "/api/v4/projects/1/hooks/14", stubNoContent())
+
+	got := NewProjectHook(e, Project{ID: 1})
+
+	want := ProjectHook{ID: 14, URL: "http://fixture.test:9090" + HookReceiverPath}
+	if got != want {
+		t.Errorf("NewProjectHook() = %+v, want %+v", got, want)
+	}
+	requireSent(t, stub, "POST /api/v4/projects/1/hooks")
+	if sent := stub.recordedRequests()[0].Body["url"]; sent != want.URL {
+		t.Errorf("the hook was pointed at %v, want the fixture service's receiver %s", sent, want.URL)
+	}
+}
+
+// TestWaitForGroupHookEvent_Delivered_ReturnsTheFirstEvent drives the
+// exported wait against the stub: a listing that is not there yet, then one
+// with a delivery, and the wait returns that delivery's ID.
+func TestWaitForGroupHookEvent_Delivered_ReturnsTheFirstEvent(t *testing.T) {
+	fastHookPolls(t)
+	stub, e := detachedStub(t)
+	stub.configure(func() { stub.hookEventAnswers = []string{"not yet", `[{"id": 81}, {"id": 80}]`} })
+
+	if got := WaitForGroupHookEvent(e, Group{ID: 5}, 9); got != 81 {
+		t.Errorf("WaitForGroupHookEvent() = %d, want the newest delivery 81", got)
+	}
+}
+
 // TestCreateProjectHook_Created_SwitchesSSLVerificationOff checks the one
 // field a fixture hook cannot leave at its default: the fixture service
 // speaks plain HTTP, and GitLab refuses to deliver to an unverifiable

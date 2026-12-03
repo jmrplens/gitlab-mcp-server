@@ -14,6 +14,25 @@ import (
 	"testing"
 )
 
+// TestNewProjectPushRule_Created_ReturnsItAndRegistersDeletion drives the
+// whole builder against the stub: one create, the rule GitLab kept, and a
+// deletion of the project's one rule at cleanup.
+func TestNewProjectPushRule_Created_ReturnsItAndRegistersDeletion(t *testing.T) {
+	stub, e := detachedStub(t)
+	stub.answers(http.MethodPost, "/api/v4/projects/4/push_rule", stubCreated(map[string]any{
+		"id": 3, "branch_name_regex": pushRuleBranchPattern,
+	}))
+	stub.answers(http.MethodDelete, "/api/v4/projects/4/push_rule", stubNoContent())
+
+	got := NewProjectPushRule(e, Project{ID: 4, Path: "group/project"})
+
+	want := PushRule{ID: 3, BranchNameRegex: pushRuleBranchPattern}
+	if got != want {
+		t.Errorf("NewProjectPushRule() = %+v, want %+v", got, want)
+	}
+	requireSent(t, stub, "POST /api/v4/projects/4/push_rule")
+}
+
 // TestCreateProjectPushRule_Created_SendsThePatternAndReadsItBack checks that
 // the builder sends the branch pattern and returns what a case compares with.
 func TestCreateProjectPushRule_Created_SendsThePatternAndReadsItBack(t *testing.T) {

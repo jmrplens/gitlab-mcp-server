@@ -14,6 +14,82 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/harness"
 )
 
+// settingsEnv is a detached Env carrying the given settings, for the readers
+// that answer from the run's configuration and never reach GitLab.
+func settingsEnv(t *testing.T, settings map[string]string) *harness.Env {
+	t.Helper()
+	_, e := configuredStub(t, settings, false)
+	return e
+}
+
+// skippedBy runs read in a subtest of its own and reports whether that
+// subtest was skipped before read returned, which is how a reader says a run
+// lacks what it needs.
+func skippedBy(t *testing.T, settings map[string]string, read func(e *harness.Env)) bool {
+	t.Helper()
+	var inner *testing.T
+	returned := false
+	t.Run("reader", func(t *testing.T) {
+		inner = t
+		read(settingsEnv(t, settings))
+		returned = true
+	})
+	return inner.Skipped() && !returned
+}
+
+// TestSeedReaders_Provisioned_AnswerTheSlotOfThisPackageAndSurface checks the
+// seed readers over a run whose setup script wrote the slots: each answers
+// the value of the detached package's slot on the surface asked for.
+func TestSeedReaders_Provisioned_AnswerTheSlotOfThisPackageAndSurface(t *testing.T) {
+	surface := harness.SurfaceMeta
+	slot := func(seed Seed) string { return seedKey(seed, "detached", surface) }
+	e := settingsEnv(t, map[string]string{
+		slot(SeedRegistryProject):      "group/registry",
+		slot(SeedPendingApproveUserID): "41",
+		slot(SeedPendingRejectUserID):  "42",
+		SettingDBMigrationVersion:      "20261101000000",
+		SettingRootToken:               "glpat-root",
+	})
+
+	if value, ok := SeedValue(e, SeedRegistryProject, surface); value != "group/registry" || !ok {
+		t.Errorf("SeedValue() = %q, %t; want the registry project slot", value, ok)
+	}
+	if got := RegistryProject(e, surface); got != "group/registry" {
+		t.Errorf("RegistryProject() = %q, want group/registry", got)
+	}
+	if approve, reject := PendingApprovalUsers(e, surface); approve != 41 || reject != 42 {
+		t.Errorf("PendingApprovalUsers() = %d, %d; want 41 and 42", approve, reject)
+	}
+	if got := DBMigrationVersion(e); got != "20261101000000" {
+		t.Errorf("DBMigrationVersion() = %q, want the seeded version", got)
+	}
+	if got := RootToken(e); got != "glpat-root" {
+		t.Errorf("RootToken() = %q, want the recorded token", got)
+	}
+}
+
+// TestSeedReaders_Unprovisioned_SkipTheTestThatAsked checks that each reader
+// skips its test on a run whose setup script wrote nothing, rather than
+// handing back an empty value a case would act on.
+func TestSeedReaders_Unprovisioned_SkipTheTestThatAsked(t *testing.T) {
+	cases := []struct {
+		name string
+		read func(e *harness.Env)
+	}{
+		{name: "seed", read: func(e *harness.Env) { RequireSeed(e, SeedRegistryProject, harness.SurfaceDynamic) }},
+		{name: "pending users", read: func(e *harness.Env) { PendingApprovalUsers(e, harness.SurfaceDynamic) }},
+		{name: "migration", read: func(e *harness.Env) { DBMigrationVersion(e) }},
+		{name: "root token", read: func(e *harness.Env) { RootToken(e) }},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if !skippedBy(t, nil, tc.read) {
+				t.Errorf("the %s reader did not skip its test on a run with nothing seeded", tc.name)
+			}
+		})
+	}
+}
+
 // TestSeedKey_Slots_SpellTheShellSuffix checks that the key for a package
 // and surface is what the script's seed_slot_suffix produces for the slot
 // "package:surface": upper case, separators to underscores.

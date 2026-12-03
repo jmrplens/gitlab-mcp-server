@@ -48,6 +48,34 @@ func TestCreateDeployKey_Created_SendsTheGeneratedKeyReadOnly(t *testing.T) {
 	}
 }
 
+// TestNewDeployKey_Added_ReturnsTheKeyAndRegistersRemoval drives the whole
+// builder against the stub: it generates a key pair, adds the public half
+// through the create route, returns what a case addresses it by, and registers
+// a removal the stub answers at cleanup.
+func TestNewDeployKey_Added_ReturnsTheKeyAndRegistersRemoval(t *testing.T) {
+	stub, e := detachedStub(t)
+	stub.answers(http.MethodPost, "/api/v4/projects/5/deploy_keys", stubCreated(map[string]any{
+		"id": 9, "title": "e2e-key", "key": "ssh-ed25519 AAAAfixture",
+	}))
+	stub.answers(http.MethodDelete, "/api/v4/projects/5/deploy_keys/9", stubNoContent())
+
+	key := NewDeployKey(e, Project{ID: 5})
+	if key.ID != 9 || key.Title != "e2e-key" {
+		t.Errorf("NewDeployKey() = %+v, want the key GitLab answered with", key)
+	}
+
+	requests := stub.recordedRequests()
+	if len(requests) != 1 {
+		t.Fatalf("NewDeployKey() sent %d requests before cleanup, want 1 (the create)", len(requests))
+	}
+	if requests[0].Method != http.MethodPost || requests[0].Path != "/api/v4/projects/5/deploy_keys" {
+		t.Errorf("NewDeployKey() created with %s %s, want POST of the deploy key route", requests[0].Method, requests[0].Path)
+	}
+	if _, sentKey := requests[0].Body["key"].(string); !sentKey {
+		t.Errorf("NewDeployKey() sent no key in %v, want the generated public key", requests[0].Body)
+	}
+}
+
 // TestSSHPublicKey_TwoCalls_DifferSoTwoFixturesNeverCollide checks the reason
 // the key is generated rather than written down: GitLab holds a deploy key's
 // fingerprint unique across the instance.

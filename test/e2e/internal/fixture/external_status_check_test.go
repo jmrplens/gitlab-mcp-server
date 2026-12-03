@@ -14,6 +14,25 @@ import (
 	"testing"
 )
 
+// TestNewExternalStatusCheck_Created_ReturnsItAndRegistersDeletion drives the
+// whole builder against the stub: one create, the check GitLab answered, and
+// a deletion at cleanup.
+func TestNewExternalStatusCheck_Created_ReturnsItAndRegistersDeletion(t *testing.T) {
+	stub, e := detachedStub(t)
+	stub.answers(http.MethodPost, "/api/v4/projects/6/external_status_checks", stubCreated(map[string]any{
+		"id": 21, "name": "statuscheck", "external_url": externalStatusCheckURL,
+	}))
+	stub.answers(http.MethodDelete, "/api/v4/projects/6/external_status_checks/21", stubNoContent())
+
+	got := NewExternalStatusCheck(e, Project{ID: 6})
+
+	want := ExternalStatusCheck{ID: 21, Name: "statuscheck", ExternalURL: externalStatusCheckURL}
+	if got != want {
+		t.Errorf("NewExternalStatusCheck() = %+v, want %+v", got, want)
+	}
+	requireSent(t, stub, "POST /api/v4/projects/6/external_status_checks")
+}
+
 // TestCreateExternalStatusCheck_Created_SendsTheURLAndReadsItBack checks that
 // the builder names the check and the address GitLab would post to.
 func TestCreateExternalStatusCheck_Created_SendsTheURLAndReadsItBack(t *testing.T) {

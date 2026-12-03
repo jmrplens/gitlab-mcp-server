@@ -14,6 +14,29 @@ import (
 	"testing"
 )
 
+// TestNewPipelineSchedule_Created_ReturnsItAndRegistersDeletion drives the
+// whole builder against the stub: one create on the project's default branch,
+// the schedule GitLab answered with, and a deletion the stub answers at
+// cleanup.
+func TestNewPipelineSchedule_Created_ReturnsItAndRegistersDeletion(t *testing.T) {
+	stub, e := detachedStub(t)
+	stub.answers(http.MethodPost, "/api/v4/projects/6/pipeline_schedules", stubCreated(map[string]any{
+		"id": 21, "description": "nightly", "ref": "trunk", "cron": pipelineScheduleCron,
+	}))
+	stub.answers(http.MethodDelete, "/api/v4/projects/6/pipeline_schedules/21", stubNoContent())
+
+	got := NewPipelineSchedule(e, Project{ID: 6, DefaultBranch: "trunk"})
+
+	want := PipelineSchedule{ID: 21, Description: "nightly", Ref: "trunk", Cron: pipelineScheduleCron}
+	if got != want {
+		t.Errorf("NewPipelineSchedule() = %+v, want %+v", got, want)
+	}
+	requireSent(t, stub, "POST /api/v4/projects/6/pipeline_schedules")
+	if ref := stub.recordedRequests()[0].Body["ref"]; ref != "trunk" {
+		t.Errorf("the schedule was asked for on ref %v, want the project's default branch", ref)
+	}
+}
+
 // TestCreatePipelineSchedule_Created_IsInactiveAndOnTheGivenRef checks that
 // the builder asks for an inactive schedule on the ref it was handed, and
 // reads back what a case addresses it by.

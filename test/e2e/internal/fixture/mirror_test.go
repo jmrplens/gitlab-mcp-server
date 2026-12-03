@@ -13,6 +13,33 @@ import (
 	"testing"
 )
 
+// TestNewProjectMirror_Created_PushesToAFreshTargetOverTheInternalAddress
+// drives the whole builder against the stub: a target project made for it,
+// a disabled mirror of the source pointed at that target through the internal
+// address with the run's token, and both removed at cleanup.
+func TestNewProjectMirror_Created_PushesToAFreshTargetOverTheInternalAddress(t *testing.T) {
+	stub, e := configuredStub(t, map[string]string{
+		SettingGitLabToken:       "glpat-mirror",
+		SettingInternalGitLabURL: "http://gitlab.internal",
+	}, false)
+	stub.addProject(14, "mirrortarget", "root/mirrortarget")
+	stub.answers(http.MethodPost, "/api/v4/projects", stubCreated(map[string]any{
+		"id": 14, "name": "mirrortarget", "path_with_namespace": "root/mirrortarget", "default_branch": "main",
+	}))
+	stub.answers(http.MethodPost, "/api/v4/projects/13/remote_mirrors", stubCreated(map[string]any{"id": 4, "enabled": false}))
+	stub.answers(http.MethodDelete, "/api/v4/projects/13/remote_mirrors/4", stubNoContent())
+
+	got := NewProjectMirror(e, Project{ID: 13, Path: "root/source"})
+
+	if got != (Mirror{ID: 4}) {
+		t.Errorf("NewProjectMirror() = %+v, want disabled mirror 4", got)
+	}
+	requireSent(t, stub, "POST /api/v4/projects", "POST /api/v4/projects/13/remote_mirrors")
+	if target := stub.recordedRequests()[1].Body["url"]; target != "http://oauth2:glpat-mirror@gitlab.internal/root/mirrortarget.git" {
+		t.Errorf("the mirror pushes to %v, want the target over the internal address with the run's token", target)
+	}
+}
+
 // TestCreateProjectMirror_Created_IsDisabled pins the one decision the builder
 // makes: an enabled mirror starts pushing as soon as GitLab notices it, and
 // the timing of that background job would decide what a case reads back.

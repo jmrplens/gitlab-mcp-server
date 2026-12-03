@@ -15,8 +15,58 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 )
+
+// TestSharedWorld_AskedTwice_BuildsOnceAndHandsBothTheSameWorld drives the
+// process's World against the stub: the first ask builds it, as the test that
+// asked, and the second is handed the same World without a request.
+//
+// It is the one test in this process that builds the shared World, which is
+// built at most once per process; the branch where that build failed is
+// driven in a child process, which has a World of its own to fail. The test
+// starts from an unbuilt World of its own, so a second run in the process
+// (-count, or a -run set that reached it before) builds again and asks for
+// every request it scripts.
+func TestSharedWorld_AskedTwice_BuildsOnceAndHandsBothTheSameWorld(t *testing.T) {
+	shortWorldPipelineWaits(t)
+	unbuiltSharedWorld(t)
+	stub, e := detachedStub(t)
+	scriptWorldBuild(stub)
+
+	first := SharedWorld(e)
+	sent := len(stub.recordedRequests())
+	second := SharedWorld(e)
+
+	if first != second || first.Project.ID != 2 {
+		t.Errorf("SharedWorld() handed %p and %p, want one World holding project 2", first, second)
+	}
+	if again := len(stub.recordedRequests()); again != sent {
+		t.Errorf("the second ask sent %d more requests, want none", again-sent)
+	}
+}
+
+// unbuiltSharedWorld hands one test a process World nothing has built yet,
+// and puts back the one it found when the test ends: built, failed or still
+// unbuilt, as it was.
+//
+// A sync.Once cannot be copied, so the one put back is a fresh Once that is
+// spent again when the World it found had been asked for; builder is set
+// first thing inside the Once, which is how that is told.
+func unbuiltSharedWorld(t *testing.T) {
+	t.Helper()
+	world, err, builder := shared.world, shared.err, shared.builder
+	shared.once = sync.Once{}
+	shared.world, shared.err, shared.builder = nil, nil, ""
+	t.Cleanup(func() {
+		shared.once = sync.Once{}
+		if builder != "" {
+			shared.once.Do(func() {})
+		}
+		shared.world, shared.err, shared.builder = world, err, builder
+	})
+}
 
 // TestDigest_SameStateAnyOrder_HashesTheSame checks the digest is a
 // function of the state and not of the order the map was filled in, and

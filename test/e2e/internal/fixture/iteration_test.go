@@ -12,9 +12,89 @@ package fixture
 import (
 	"context"
 	"errors"
+	"maps"
 	"strings"
 	"testing"
+
+	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/harness"
 )
+
+// Answers the iteration builders' tests script, each the raw body of one
+// GraphQL response.
+const (
+	cadenceCreated   = `{"data":{"iterationCadenceCreate":{"iterationCadence":{"id":"gid://gitlab/Iterations::Cadence/4"},"errors":[]}}}`
+	iterationCreated = `{"data":{"iterationCreate":{"iteration":{"id":"gid://gitlab/Iteration/9","iid":"3"},"errors":[]}}}`
+	issueInIteration = `{"data":{"issueSetIteration":{"issue":{"iteration":{"id":"gid://gitlab/Iteration/9"}},"errors":[]}}}`
+)
+
+// TestNewIteration_Created_MakesTheCadenceThenTheIterationInIt drives the
+// whole builder against the stub: the cadence first, the iteration in it
+// second, two weeks from today, and the iteration GitLab answered.
+func TestNewIteration_Created_MakesTheCadenceThenTheIterationInIt(t *testing.T) {
+	stub, e := detachedStub(t)
+	stub.configure(func() { stub.graphqlAnswers = []string{cadenceCreated, iterationCreated} })
+
+	got := NewIteration(e, Group{ID: 5, Path: "e2e-group"})
+
+	if got.GID != "gid://gitlab/Iteration/9" || got.IID != 3 || got.GroupID != 5 || !isScopedName(got.Title, "iteration", e) {
+		t.Errorf("NewIteration() = %+v, want iteration 9 (iid 3) of group 5 under a run-scoped title", got)
+	}
+	stub.configure(func() {
+		if len(stub.graphqlVariables) != 2 {
+			t.Fatalf("the builder sent %d documents, want the cadence and the iteration", len(stub.graphqlVariables))
+		}
+		iteration := stub.graphqlVariables[1]
+		if iteration["cadenceId"] != "gid://gitlab/Iterations::Cadence/4" || iteration["groupPath"] != "e2e-group" {
+			t.Errorf("the iteration was asked for with %v, want it in the cadence just made", iteration)
+		}
+	})
+}
+
+// TestNewIteration_CadenceRefused_SkipsTheTestThatAsked checks that a cadence
+// GitLab refuses, which is how an instance without iterations answers, skips
+// the test rather than failing it, and asks for no iteration.
+func TestNewIteration_CadenceRefused_SkipsTheTestThatAsked(t *testing.T) {
+	var skipped *testing.T
+	var stub *stubGitLab
+	returned := false
+
+	t.Run("refused", func(t *testing.T) {
+		skipped = t
+		var e *harness.Env
+		stub, e = detachedStub(t)
+		stub.configure(func() {
+			stub.graphqlAnswers = []string{`{"data":{"iterationCadenceCreate":{"iterationCadence":null,"errors":["Iterations are not available"]}}}`}
+		})
+		NewIteration(e, Group{ID: 5, Path: "e2e-group"})
+		returned = true
+	})
+
+	if !skipped.Skipped() || returned {
+		t.Errorf("the test was skipped = %t and the builder returned = %t, want it skipped before returning", skipped.Skipped(), returned)
+	}
+	stub.configure(func() {
+		if len(stub.graphqlDocuments) != 1 {
+			t.Errorf("the builder sent %d documents, want only the cadence", len(stub.graphqlDocuments))
+		}
+	})
+}
+
+// TestAssignIssueIteration_Kept_SendsTheIssueAndTheIteration drives the
+// assignment against the stub: one mutation naming the project, the issue's
+// IID and the iteration, answered with the issue in it.
+func TestAssignIssueIteration_Kept_SendsTheIssueAndTheIteration(t *testing.T) {
+	stub, e := detachedStub(t)
+	stub.configure(func() { stub.graphqlAnswers = []string{issueInIteration} })
+
+	AssignIssueIteration(e, Project{Path: "group/project"}, Issue{IID: 4}, Iteration{GID: "gid://gitlab/Iteration/9"})
+
+	stub.configure(func() {
+		want := map[string]any{"projectPath": "group/project", "iid": "4", "iterationId": "gid://gitlab/Iteration/9"}
+		if len(stub.graphqlVariables) != 1 || !maps.Equal(stub.graphqlVariables[0], want) {
+			t.Errorf("the assignment sent %v, want one mutation with %v", stub.graphqlVariables, want)
+		}
+	})
+}
 
 // TestRunGraphQL_Answers_AreDecodedFromTheDataHalf checks the happy path:
 // the document is sent exactly once and the data half lands in the caller's
