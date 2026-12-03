@@ -19,6 +19,7 @@ func actionSpecGroupBuilders() []actionSpecGroupBuilder {
 		buildCustomEmojiActionSpecs,
 		buildDORAMetricsActionSpecs,
 		buildDependencyActionSpecs,
+		buildDuoActionSpecs,
 		buildEnterpriseUserActionSpecs,
 		buildEnvironmentActionSpecs,
 		buildExternalStatusCheckActionSpecs,

@@ -42,6 +42,7 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/deploytokens"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/dockerfiletemplates"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/dorametrics"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/duo"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/enterpriseusers"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/environments"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/epicdiscussions"
@@ -308,6 +309,13 @@ func buildDependencyActionSpecs(client *gitlabclient.Client) []ActionSpecGroup {
 // Enterprise catalog group.
 func buildDORAMetricsActionSpecs(client *gitlabclient.Client) []ActionSpecGroup {
 	return actionSpecGroup("gitlab_dora_metrics", editionTaggedSpecs(dorametrics.ActionSpecs(client), editionUltimate))
+}
+
+// buildDuoActionSpecs contributes the gitlab_duo Enterprise catalog group:
+// the flows of the GitLab Duo Agent Platform, Duo Chat, Code Suggestions,
+// the Git command helper and external agent sessions, all Premium.
+func buildDuoActionSpecs(client *gitlabclient.Client) []ActionSpecGroup {
+	return actionSpecGroup("gitlab_duo", editionTaggedSpecs(duo.ActionSpecs(client), editionPremium))
 }
 
 // buildEnvironmentActionSpecs contributes the gitlab_environment catalog

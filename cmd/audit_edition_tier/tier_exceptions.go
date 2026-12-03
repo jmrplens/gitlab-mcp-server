@@ -40,6 +40,9 @@ const (
 	docIncidentMetricImagesPremium = "incident metric images: mounted only by ee/lib/ee/api/issues.rb (404 on CE) and gated on incident_metric_upload, a PREMIUM_FEATURES entry"
 
 	docDependencyProxyPackagesPremium = "dependency proxy for packages: mounted only by ee/lib/api/dependency_proxy/packages (404 on CE) and gated on dependency_proxy_for_packages, a PREMIUM_FEATURES entry"
+
+	docDuoEERoute        = "a GitLab Duo route mounted only by GitLab's EE codebase (ee/lib/api/chat.rb, ee/lib/api/code_suggestions.rb, ee/lib/api/ai/llm/git_command.rb): 404 on CE, and GitLab Duo needs Premium or Ultimate"
+	docDuoExternalAgents = "the external agent routes are mounted only by ee/lib/api/ai/external_agents/ and declare route_setting :tier, :premium, behind the ai_catalog licensed feature: 404 on CE"
 )
 
 var acceptedTierExceptions = map[string]tierException{
@@ -178,4 +181,20 @@ var acceptedTierExceptions = map[string]tierException{
 	// Semantic code search: search.md is page-Free but its 'Semantic search'
 	// section carries a Premium, Ultimate badge with a GitLab Duo add-on.
 	"search.semantic_code": {tierPremium, "search.md 'Semantic search' section = Premium override (GitLab Duo Core, Pro or Enterprise add-on)"},
+
+	// The GitLab Duo actions are owned by duo (duo_agent_platform_flows.md =
+	// Premium, Ultimate). The routes that page does not document are each
+	// mounted only by GitLab's EE codebase, so a CE instance answers 404:
+	// chat.md and code_suggestions.md carry no tier badge at all, the Git
+	// command helper and the external agent sessions have no doc/api page,
+	// and the external agent routes declare route_setting :tier, :premium.
+	"duo.chat_completion":          {tierPremium, docDuoEERoute},
+	"duo.git_command":              {tierPremium, docDuoEERoute},
+	"duo.code_completion":          {tierPremium, docDuoEERoute},
+	"duo.code_suggestions_enabled": {tierPremium, docDuoEERoute},
+	"duo.agent_identity_register":  {tierPremium, docDuoExternalAgents},
+	"duo.agent_session_create":     {tierPremium, docDuoExternalAgents},
+	"duo.agent_session_list":       {tierPremium, docDuoExternalAgents},
+	"duo.agent_session_complete":   {tierPremium, docDuoExternalAgents},
+	"duo.agent_audit_event_create": {tierPremium, docDuoExternalAgents},
 }

@@ -641,3 +641,26 @@ const (
 	actionDependencyProxyMavenDownload harness.ActionID = "package.dependency_proxy_maven_download"
 	actionDependencyProxyNpmDownload   harness.ActionID = "package.dependency_proxy_npm_download"
 )
+
+// GitLab Duo (issue 1619): the Duo Agent Platform's flows, Duo Chat, the Git
+// command helper, Code Suggestions and an external agent's sessions.
+const (
+	actionDuoWorkflowCreate          harness.ActionID = "duo.workflow_create"
+	actionDuoWorkflowRestart         harness.ActionID = "duo.workflow_restart"
+	actionDuoWorkflowResume          harness.ActionID = "duo.workflow_resume"
+	actionDuoWorkflowTrace           harness.ActionID = "duo.workflow_trace"
+	actionDuoWorkflowToolList        harness.ActionID = "duo.workflow_tool_list"
+	actionDuoWorkflowAgentPrivileges harness.ActionID = "duo.workflow_agent_privilege_list"
+	actionDuoSessionFileUpload       harness.ActionID = "duo.workflow_session_file_upload"
+	actionDuoSessionFileGet          harness.ActionID = "duo.workflow_session_file_get"
+	actionDuoSessionFileDownload     harness.ActionID = "duo.workflow_session_file_download"
+	actionDuoChatCompletion          harness.ActionID = "duo.chat_completion"
+	actionDuoGitCommand              harness.ActionID = "duo.git_command"
+	actionDuoCodeCompletion          harness.ActionID = "duo.code_completion"
+	actionDuoCodeSuggestionsEnabled  harness.ActionID = "duo.code_suggestions_enabled"
+	actionDuoAgentIdentityRegister   harness.ActionID = "duo.agent_identity_register"
+	actionDuoAgentSessionCreate      harness.ActionID = "duo.agent_session_create"
+	actionDuoAgentSessionList        harness.ActionID = "duo.agent_session_list"
+	actionDuoAgentSessionComplete    harness.ActionID = "duo.agent_session_complete"
+	actionDuoAgentAuditEventCreate   harness.ActionID = "duo.agent_audit_event_create"
+)

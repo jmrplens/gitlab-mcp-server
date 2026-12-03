@@ -387,6 +387,36 @@
 				]
 			}
 		},
+		"gitlab_duo": {
+			"category": "code",
+			"title": { "en": "GitLab Duo", "es": "GitLab Duo" },
+			"description": {
+				"en": "GitLab Duo: the Duo Agent Platform's flows, Duo Chat, Code Suggestions, the Git command helper and the sessions an external coding agent reports on a project.",
+				"es": "GitLab Duo: los flujos de Duo Agent Platform, Duo Chat, Code Suggestions, el asistente de comandos de Git y las sesiones que un agente de código externo registra en un proyecto."
+			},
+			"overview": {
+				"en": [
+					"Every action needs GitLab Premium or Ultimate with GitLab Duo on for the namespace and a Duo seat or Duo Core access for the caller. `duo.workflow_create` creates and starts a Duo Agent Platform flow for a project or a namespace, with the privileges `duo.workflow_agent_privilege_list` names; `duo.workflow_trace` reads what the agent did, `duo.workflow_resume` answers it when it pauses and `duo.workflow_restart` starts a failed or stopped one again as a new session. Images attached to a session are uploaded and read with the `duo.workflow_session_file_*` actions.",
+					"`duo.chat_completion` asks Duo Chat a question, `duo.git_command` turns a description into Git commands and `duo.code_completion` asks Code Suggestions to complete a file, which `duo.code_suggestions_enabled` says is on for a project. The `duo.agent_*` actions register an external coding agent such as Claude Code or Codex on a project and record its sessions and their audit events. The flow's own plumbing, its WebSocket and the tokens Duo's IDE clients mint are not actions: they are the protocol of those clients."
+				],
+				"es": [
+					"Todas las acciones necesitan GitLab Premium o Ultimate con GitLab Duo activado en el espacio de nombres y un puesto de Duo o acceso a Duo Core para quien llama. `duo.workflow_create` crea e inicia un flujo de Duo Agent Platform para un proyecto o un espacio de nombres, con los privilegios que nombra `duo.workflow_agent_privilege_list`; `duo.workflow_trace` lee lo que hizo el agente, `duo.workflow_resume` le responde cuando se detiene y `duo.workflow_restart` vuelve a iniciar uno fallido o detenido como una sesión nueva. Las imágenes adjuntas a una sesión se suben y se leen con las acciones `duo.workflow_session_file_*`.",
+					"`duo.chat_completion` hace una pregunta a Duo Chat, `duo.git_command` convierte una descripción en comandos de Git y `duo.code_completion` pide a Code Suggestions que complete un archivo, cosa que `duo.code_suggestions_enabled` dice si está activada en un proyecto. Las acciones `duo.agent_*` registran un agente de código externo como Claude Code o Codex en un proyecto y anotan sus sesiones y sus eventos de auditoría. La fontanería del propio flujo, su WebSocket y los tokens que emiten los clientes de Duo para el IDE no son acciones: son el protocolo de esos clientes."
+				]
+			},
+			"questions": {
+				"en": [
+					"Start a Duo flow that fixes the failing pipeline of project 42",
+					"What did the Duo agent do in session 1234?",
+					"Which Git command squashes my last three commits?"
+				],
+				"es": [
+					"Inicia un flujo de Duo que arregle el pipeline fallido del proyecto 42",
+					"¿Qué hizo el agente de Duo en la sesión 1234?",
+					"¿Qué comando de Git une mis tres últimos commits?"
+				]
+			}
+		},
 		"gitlab_enterprise_user": {
 			"category": "projects",
 			"title": { "en": "Enterprise users", "es": "Usuarios empresariales" },

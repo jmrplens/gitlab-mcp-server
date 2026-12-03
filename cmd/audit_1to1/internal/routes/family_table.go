@@ -5,9 +5,8 @@ package routes
 
 import "net/http"
 
-// The issues the tracked rows name, one per domain: thirty of the catalog's,
-// and GitLab Duo, a domain the catalog does not hold yet, whose issue opens
-// it. Each tracks every route of its domain the table declares tracked.
+// The issues the tracked rows name, one per domain of the catalog. Each
+// tracks every route of its domain the table declares tracked.
 const (
 	// issueGroupRoutes tracks the group routes no action reaches.
 	issueGroupRoutes = 1605
@@ -23,8 +22,6 @@ const (
 	issueVulnerabilityRoutes = 1617
 	// issueOrbitRoutes tracks the Orbit routes no action reaches.
 	issueOrbitRoutes = 1209
-	// issueDuoRoutes tracks the GitLab Duo routes no action reaches.
-	issueDuoRoutes = 1619
 )
 
 // on lists the verbs a row answers, every verb when it lists none.
@@ -88,6 +85,7 @@ const (
 	debianRepository        = "Debian repository"
 	terraformModuleRegistry = "Terraform module registry"
 	gitLabRunner            = "GitLab Runner"
+	duoAgentPlatform        = "GitLab Duo clients'"
 )
 
 // routeFamilies answers the routes no action reaches that no rule and no
@@ -537,23 +535,21 @@ var routeFamilies = []routeFamily{
 	// of the MCP endpoint instead.
 	tracked(issueOrbitRoutes, 1, on(http.MethodGet), "/orbit/mcp",
 		"the SSE listener of Orbit's MCP endpoint; orbit.tools, orbit.dsl, orbit.schema, orbit.command_list and orbit.response_format send its JSON-RPC POST through orbit.callMCP and read the one answer it gives"),
-	// The GitLab Duo domain (issueDuoRoutes).
-	tracked(issueDuoRoutes, 27, on(), "/ai/duo_workflows/**",
-		"the GitLab Duo Agent Platform's flows: creates, reads, updates, restarts, resumes and executes a workflow, writes and reads its checkpoints and events, uploads its session files and reads them and their raw content, reads its catalog items and its trace, the tools and agent privileges it may use and the connection details of its service and WebSocket, reads the Duo Code Review custom instructions, ingests audit events and revokes the workflow's token. Fifteen skip the fine-grained check for ai_workflows_oauth_auth or ai_workflows_token_auth, which a user's token with the api scope calls"),
-	tracked(issueDuoRoutes, 1, on(http.MethodPost), "/ai/billable_usage/**",
-		"posts GitLab Duo billing events as a Snowplow tracker payload, a route the record leaves without a fine-grained permission"),
-	tracked(issueDuoRoutes, 1, on(http.MethodPost), "/ai/llm/git_command",
-		"generates Git commands from a description in natural language"),
-	tracked(issueDuoRoutes, 1, on(http.MethodPost), "/ai/third_party_agents/direct_access",
-		"returns the connection details a third-party agent reaches the Duo Agent Platform with"),
-	tracked(issueDuoRoutes, 1, on(http.MethodPost), "/chat/completions",
-		"asks GitLab Duo Chat for a response"),
-	tracked(issueDuoRoutes, 4, on(http.MethodPost), "/code_suggestions/*",
-		"GitLab Duo Code Suggestions: generates completions, returns the connection details and the direct access to the AI gateway, and checks that code suggestions are enabled"),
-	tracked(issueDuoRoutes, 2, on(), "/mcp",
-		"GitLab's own MCP server, a JSON-RPC handler and its SSE listener"),
-	tracked(issueDuoRoutes, 5, on(), "/projects/*/ai_agent/**",
-		"registers an external agent's identity on a project, creates, lists and completes its sessions and ingests its audit events"),
+	// The GitLab Duo domain. R-ROUTE's fifth wave retired its issue (1619):
+	// the duo.* actions reach the flows a caller starts, restarts, resumes
+	// and reads, Duo Chat, the Git command helper, Code Suggestions' two
+	// reads and an external agent's sessions, and what is left is the
+	// protocol of Duo's own clients.
+	protocol(duoAgentPlatform, 18, on(), "/ai/duo_workflows/**",
+		"the service-to-service plumbing of a running flow, which skips the fine-grained check for ai_workflows_oauth_auth or ai_workflows_token_auth and which the flow's ai_workflows token or a user's api token calls (its details, checkpoints, events and catalog items read and written, its status patched, the Duo Code Review custom instructions read, a flow persisted by an agent, its audit events ingested and its token revoked), the WebSocket connection details GET /ws and the server-side execution POST /workflows/:workflow_id/execute, both Workhorse pre-authorizations (require_gitlab_workhorse!) that Workhorse turns into the client's WebSocket or its gRPC stream, and POST /direct_access, which mints the OAuth token and the AI gateway headers the GitLab Language Server and the Duo CLI open a session with (ee/lib/api/ai/duo_workflows/). An action gets no usable answer from the stream routes and would only put a credential minted for an IDE client in a model's context; duo.workflow_create, workflow_restart, workflow_resume, workflow_trace and the session file actions drive a flow"),
+	protocol(duoAgentPlatform, 2, on(http.MethodPost), "/code_suggestions/*",
+		"POST /code_suggestions/connection_details and /direct_access return the AI gateway's address, headers and a short-lived token an IDE extension completes code with directly (ee/lib/api/code_suggestions.rb); duo.code_completion asks GitLab for completions and duo.code_suggestions_enabled checks the project"),
+	protocol(duoAgentPlatform, 1, on(http.MethodPost), "/ai/third_party_agents/direct_access",
+		"returns the tokens a third-party agent's client reaches the Duo Agent Platform with (ee/lib/api/ai/third_party_agents.rb), a credential an action would only hand a model"),
+	protocol("MCP client", 2, on(), "/mcp",
+		"GitLab's own MCP server, its JSON-RPC POST handler and its SSE listener (lib/api/mcp/base.rb), which an MCP client speaks with a token carrying the mcp scope; this server is an MCP server of its own, not a client of GitLab's"),
+	protocol("Snowplow collector", 1, on(http.MethodPost), "/ai/billable_usage/**",
+		"a self-hosted AI gateway on an air-gapped instance posts its Duo billing events as a Snowplow tracker payload with a service account's token carrying the ai_features scope, and GitLab refuses any other user (forbidden! unless current_user.service_account?, ee/lib/api/ai/billable_usage/events.rb); the route is hidden and behind the local_billing_persistence feature flag"),
 	// The runner domain: what the GitLab Runner process sends with its own
 	// authentication token. Both skip the fine-grained check for
 	// runner_token_auth, which excludes neither because runner actions

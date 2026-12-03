@@ -131,6 +131,7 @@ func init() {
 		"virtualregistry":      "maven_virtual_registries",
 		"dependencies":         "dependencies",
 		"dependencyfirewall":   "dependency_firewall",
+		"duo":                  "duo_agent_platform_flows",
 		"enterpriseusers":      "group_enterprise_users",
 		"epicissues":           "epic_issues",
 		"epics":                "epics",

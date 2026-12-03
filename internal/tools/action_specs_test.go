@@ -1376,6 +1376,7 @@ var clearingDeclarations = map[string]clearingDeclaration{
 	"branch.update_protected.name":                         clearRequired("a protected branch rule names a branch or a wildcard"),
 	"ci_variable.group_update.environment_scope":           clearRequired("a variable has an environment scope, * for every environment"),
 	"ci_variable.update.environment_scope":                 clearRequired("a variable has an environment scope, * for every environment"),
+	"duo.agent_session_complete.jsonl_sha256":              clearRequired("GitLab refuses a blank transcript hash (allow_blank: false and a 64-hex regexp, ee/lib/api/ai/external_agents/sessions.rb), so the hash an ended session records is never cleared"),
 	"environment.freeze_update.cron_timezone":              clearRequired("Ci::FreezePeriod validates the presence of its cron time zone (app/models/ci/freeze_period.rb)"),
 	"environment.freeze_update.freeze_end":                 clearRequired("a freeze period has a cron end"),
 	"environment.freeze_update.freeze_start":               clearRequired("a freeze period has a cron start"),

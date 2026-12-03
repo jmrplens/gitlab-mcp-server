@@ -91,6 +91,16 @@ var declaredUnpaginatedCollections = []paginationDeclaration{
 		Reason:   "the attributes of a user, a group or a project come from GET /users/:id/custom_attributes and its two siblings, which the record holds with no page and no per_page, and whose handler presents resource.custom_attributes without paginate (lib/api/custom_attributes_endpoints.rb at v19.5.0-ee). What put this on the list is GET /users, the read of the same action that finds the one user a username names, which GitLab does paginate.",
 	},
 	{
+		Package:  toolsDir + "/duo",
+		Action:   "duo.workflow_agent_privilege_list",
+		Category: categoryEndpointNotPaginated,
+		Reason: "GET /ai/duo_workflows/workflows/agent_privileges declares no param at all, and its handler presents " +
+			"the constant ::Ai::DuoWorkflows::Workflow::AgentPrivileges with its entity, whose all_privileges maps " +
+			"ALL_PRIVILEGES, without paginate (ee/lib/api/ai/duo_workflows/workflows.rb). What put this on the list " +
+			"is the external agent session listing of the same package, GET /projects/:id/ai_agent/sessions, which " +
+			"GitLab does paginate.",
+	},
+	{
 		Package:  toolsDir + "/epics",
 		Action:   "group.epic_get_links",
 		Category: categoryEndpointNotPaginated,
