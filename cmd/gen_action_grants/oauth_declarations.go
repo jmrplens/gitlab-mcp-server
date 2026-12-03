@@ -28,14 +28,14 @@ type oauthDeclaration struct {
 // them on the action's token lines. An entry naming a route the table holds no
 // operation for is a finding, so an entry cannot outlive the last action that
 // sends its route.
-//
-// GET /personal_access_tokens/self/associations is refused by the same class,
-// and is not declared here: no action sends it yet (issue 1613), and the
-// layer that starts sending it declares it.
 var oauthRefusedRoutes = []oauthDeclaration{
 	{
 		Route:  "GET /personal_access_tokens/self",
 		Reason: "lib/api/personal_access_tokens/self_information.rb:19-23 at v19.5.0-ee answers 400 to a token that is not a personal access token, for every route of the class",
+	},
+	{
+		Route:  "GET /personal_access_tokens/self/associations",
+		Reason: "lib/api/personal_access_tokens/self_information.rb:19-23 at v19.5.0-ee answers 400 to a token that is not a personal access token, for every route of the class; access.token_personal_self_associations sends it (issue 1613)",
 	},
 	{
 		Route:  "DELETE /personal_access_tokens/self",

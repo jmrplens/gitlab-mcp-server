@@ -5,13 +5,15 @@
 
 // invites_test.go covers invitations by email to a project and to a group:
 // each is sent to an address nobody holds, on a domain that delivers
-// nowhere, and then found pending in the listing. An invitation to an
-// unregistered address is a membership waiting for a sign-up, and it goes
-// away with the project or group the fixture library deletes.
+// nowhere, and then found pending in the listing, and a pending invitation is
+// updated and deleted. An invitation to an unregistered address is a
+// membership waiting for a sign-up, and it goes away with the project or
+// group the fixture library deletes.
 
 package common
 
 import (
+	"strings"
 	"testing"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
@@ -77,13 +79,100 @@ func TestInvites_ProjectAndGroup_InviteByEmailAndListPending(t *testing.T) {
 	})
 }
 
+// invitedLevelAfterUpdate is the level a pending invitation is raised to,
+// and invitedExpiryAfterUpdate the expiry it is given, by the update
+// scenario below.
+const (
+	invitedLevelAfterUpdate  = int(gl.MaintainerPermissions)
+	invitedExpiryAfterUpdate = "2099-12-31"
+)
+
+// TestInvites_PendingInvitation_UpdateThenDelete invites one fresh address
+// per surface to the project and one to the group as developers, raises each
+// pending invitation to maintainer with an expiry, finds the change in the
+// pending listing, deletes it, and checks the listing no longer holds it.
+func TestInvites_PendingInvitation_UpdateThenDelete(t *testing.T) {
+	e := harness.New(t)
+
+	harness.SurfacesWith(e, func(e *harness.Env) inviteFixture {
+		return inviteFixture{
+			project: fixture.NewProject(e, fixture.WithNamePrefix("invupd")),
+			group:   fixture.NewGroup(e, fixture.WithGroupNamePrefix("invupd")),
+		}
+	}, func(e *harness.Env, surface harness.Surface, f inviteFixture) {
+		s := e.On(surface)
+		updateThenDeleteInvitation(e, s, invitationScope{
+			name: "project", param: "project_id", id: f.project.IDParam(),
+			invite: actionAccessInviteProject, list: actionAccessInviteListProject,
+			update: actionAccessInviteUpdateProject, remove: actionAccessInviteDeleteProject,
+		})
+		updateThenDeleteInvitation(e, s, invitationScope{
+			name: "group", param: "group_id", id: f.group.IDParam(),
+			invite: actionAccessInviteGroup, list: actionAccessInviteListGroup,
+			update: actionAccessInviteUpdateGroup, remove: actionAccessInviteDeleteGroup,
+		})
+	})
+}
+
+// invitationScope names the scope an invitation is sent in and the four
+// actions that send, list, update and delete it there.
+type invitationScope struct {
+	name   string
+	param  string
+	id     any
+	invite harness.ActionID
+	list   harness.ActionID
+	update harness.ActionID
+	remove harness.ActionID
+}
+
+// updateThenDeleteInvitation invites a fresh address in scope as a
+// developer, raises the pending invitation to maintainer with an expiry,
+// finds the change in the pending listing, deletes it and checks the listing
+// no longer holds it.
+func updateThenDeleteInvitation(e *harness.Env, s *harness.Session, scope invitationScope) {
+	e.T.Helper()
+	email := uniqueAddress("uinv")
+	e.T.Logf("inviting %s to the %s, then updating and deleting the invitation", email, scope.name)
+	sent := harness.Do[invites.InviteResultOutput](s, scope.invite, map[string]any{
+		scope.param: scope.id, "email": email, "access_level": int(gl.DeveloperPermissions),
+	})
+	if sent.Status != inviteStatusSuccess {
+		e.T.Fatalf("the %s invitation answered status %q with message %v, want %q", scope.name, sent.Status, sent.Message, inviteStatusSuccess)
+	}
+
+	updated := harness.Do[invites.InvitationOutput](s, scope.update, map[string]any{
+		scope.param: scope.id, "email": email, "access_level": invitedLevelAfterUpdate, "expires_at": invitedExpiryAfterUpdate,
+	})
+	if updated.InviteEmail != email || updated.AccessLevel != invitedLevelAfterUpdate || !strings.HasPrefix(updated.ExpiresAt, invitedExpiryAfterUpdate) {
+		e.T.Errorf("the %s invitation update answered %+v, want %s at level %d expiring %s", scope.name, updated.PendingInviteOutput, email, invitedLevelAfterUpdate, invitedExpiryAfterUpdate)
+	}
+	pending := harness.Do[invites.ListPendingInvitationsOutput](s, scope.list, map[string]any{scope.param: scope.id, "query": email})
+	if listed, ok := pendingInvitation(pending.Invitations, email); !ok || listed.AccessLevel != invitedLevelAfterUpdate {
+		e.T.Errorf("the %s pending invitations hold %+v for %s, want it at level %d", scope.name, listed, email, invitedLevelAfterUpdate)
+	}
+
+	harness.DoVoid(s, scope.remove, map[string]any{scope.param: scope.id, "email": email})
+	after := harness.Do[invites.ListPendingInvitationsOutput](s, scope.list, map[string]any{scope.param: scope.id})
+	if invitesAddress(after.Invitations, email) {
+		e.T.Errorf("the %s pending invitations still hold %s after its delete", scope.name, email)
+	}
+}
+
 // invitesAddress reports whether a pending listing holds an invitation to
 // the given address.
 func invitesAddress(listed []invites.PendingInviteOutput, email string) bool {
+	_, ok := pendingInvitation(listed, email)
+	return ok
+}
+
+// pendingInvitation returns the invitation a pending listing holds for the
+// given address.
+func pendingInvitation(listed []invites.PendingInviteOutput, email string) (invites.PendingInviteOutput, bool) {
 	for _, invitation := range listed {
 		if invitation.InviteEmail == email {
-			return true
+			return invitation, true
 		}
 	}
-	return false
+	return invites.PendingInviteOutput{}, false
 }

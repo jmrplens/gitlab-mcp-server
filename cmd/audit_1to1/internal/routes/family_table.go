@@ -26,8 +26,6 @@ const (
 	issueRepositoryRoutes = 1610
 	// issueUserRoutes tracks the user routes no action reaches.
 	issueUserRoutes = 1612
-	// issueAccessRoutes tracks the access routes no action reaches.
-	issueAccessRoutes = 1613
 	// issueAdminRoutes tracks the administration routes no action reaches.
 	issueAdminRoutes = 1614
 	// issuePackageRoutes tracks the package routes no action reaches.
@@ -408,13 +406,6 @@ var routeFamilies = []routeFamily{
 		"lists the users a user follows"),
 	tracked(issueUserRoutes, 5, on(), "/vscode/settings_sync/**",
 		"reads, writes and deletes the VS Code settings the caller syncs through GitLab: the manifest, a resource's references and one resource"),
-	// The access domain (issueAccessRoutes).
-	tracked(issueAccessRoutes, 4, on(http.MethodPut, http.MethodDelete), "/*/*/invitations/*",
-		"updates and deletes a pending invitation to a group or a project, which access.invite_group and access.invite_project send and access.invite_list_* list"),
-	tracked(issueAccessRoutes, 1, on(http.MethodGet), "/personal_access_tokens/self/associations",
-		"lists the groups and projects the caller's token reaches"),
-	tracked(issueAccessRoutes, 1, on(http.MethodPost), "/token_exchange",
-		"exchanges a personal access token for a short-lived JWT of one modular service's audience; every personal access token may call it, which GitLab only keeps out of the fine-grained permissions (modular_service_token_exchange)"),
 	// The administration domain (issueAdminRoutes).
 	tracked(issueAdminRoutes, 7, on(), "/admin/active_context/**",
 		"an administrator manages ActiveContext, the index of code embeddings GitLab Duo searches: lists its connections and activates or deactivates one, updates a collection's options and the namespaces it indexes, and clears or replays its dead queue"),

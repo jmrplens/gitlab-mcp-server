@@ -2644,6 +2644,7 @@ var membershipLevelParams = map[string]map[string]membershipLevels{
 	"project.member_edit":            {"access_level": membershipEveryRole},
 	"project.share_with_group":       {"group_access": membershipEveryRole},
 	"access.invite_project":          {"access_level": membershipEveryRole},
+	"access.invite_update_project":   {"access_level": membershipEveryRole},
 	"access.approve_project":         {"access_level": membershipEveryRole},
 	"group.group_member_add":         {"access_level": membershipGroupLevels},
 	"group.group_member_edit":        {"access_level": membershipGroupLevels},
@@ -2651,6 +2652,7 @@ var membershipLevelParams = map[string]map[string]membershipLevels{
 	"group.share_with_group":         {"group_access": membershipGroupLevels},
 	"group.saml_link_add":            {"access_level": membershipGroupLevels},
 	"access.invite_group":            {"access_level": membershipGroupLevels},
+	"access.invite_update_group":     {"access_level": membershipGroupLevels},
 	"access.approve_group":           {"access_level": membershipGroupLevels},
 	"group.ldap_link_add":            {"group_access": membershipLDAPLevels},
 	"access.token_project_create":    {"access_level": membershipEveryRole},
@@ -2659,6 +2661,9 @@ var membershipLevelParams = map[string]map[string]membershipLevels{
 	"admin.broadcast_message_update": {"target_access_levels": membershipBroadcastLevels},
 	"member_role.create_instance":    {"base_access_level": membershipCustomRoleLevels},
 	"member_role.create_group":       {"base_access_level": membershipCustomRoleLevels},
+
+	// The token's associations filter like the project and group listings.
+	"access.token_personal_self_associations": {"min_access_level": membershipEveryRole},
 }
 
 // TestBuildActionCatalog_MembershipAccessLevels_OfferOnlyWhatTheRouteAccepts

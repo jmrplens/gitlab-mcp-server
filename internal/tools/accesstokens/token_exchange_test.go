@@ -1,0 +1,175 @@
+// Copyright (c) 2026 José M. Requena Plens
+// SPDX-License-Identifier: MIT
+
+// token_exchange_test.go covers the exchange of the request's credential for
+// a short-lived JWT, POST /token_exchange: the body it sends and what it
+// leaves out, every field it publishes, the refusals before any request and
+// the hints a GitLab refusal carries, the context the request carries, the
+// card it renders and the tier its spec declares.
+package accesstokens
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"reflect"
+	"strings"
+	"sync/atomic"
+	"testing"
+
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
+)
+
+// tokenExchangeJSON is the API::Entities::Authn::TokenExchange GitLab answers.
+const tokenExchangeJSON = `{"access_token":"eyJhbGciOi.jwt","issued_token_type":"urn:ietf:params:oauth:token-type:jwt",` +
+	`"token_type":"Bearer","expires_in":600,"token":"eyJhbGciOi.jwt"}`
+
+// TestTokenExchange_SendsThePostAndPublishesTheToken holds the exchange to its
+// route, to a body naming exactly what the caller set, and to every field of
+// the entity.
+func TestTokenExchange_SendsThePostAndPublishesTheToken(t *testing.T) {
+	tests := []struct {
+		name     string
+		input    TokenExchangeInput
+		wantBody map[string]any
+	}{
+		{
+			name: "audience alone", input: TokenExchangeInput{Audience: " gitlab-artifact-registry "},
+			wantBody: map[string]any{"audience": "gitlab-artifact-registry"},
+		},
+		{
+			name: "every field", input: TokenExchangeInput{Audience: "gitlab-artifact-registry", ExpiresIn: 600, OrganizationID: 2},
+			wantBody: map[string]any{"audience": "gitlab-artifact-registry", "expires_in": float64(600), "organization_id": float64(2)},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var gotMethod, gotPath string
+			var gotBody map[string]any
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				gotMethod, gotPath = r.Method, r.URL.Path
+				raw, _ := io.ReadAll(r.Body)
+				if err := json.Unmarshal(raw, &gotBody); err != nil {
+					t.Errorf("decode body %q: %v", raw, err)
+				}
+				testutil.RespondJSON(w, http.StatusCreated, tokenExchangeJSON)
+			}))
+			out, err := TokenExchange(t.Context(), client, tt.input)
+			if err != nil {
+				t.Fatalf(fmtUnexpErr, err)
+			}
+			if gotMethod != http.MethodPost || gotPath != "/api/v4/token_exchange" {
+				t.Errorf("request = %s %s, want POST /api/v4/token_exchange", gotMethod, gotPath)
+			}
+			if !reflect.DeepEqual(gotBody, tt.wantBody) {
+				t.Errorf("body = %v, want %v", gotBody, tt.wantBody)
+			}
+			want := TokenExchangeOutput{
+				AccessToken: "eyJhbGciOi.jwt", IssuedTokenType: "urn:ietf:params:oauth:token-type:jwt",
+				TokenType: "Bearer", ExpiresIn: 600, Token: "eyJhbGciOi.jwt",
+			}
+			if !reflect.DeepEqual(out, want) {
+				t.Errorf("output = %+v, want %+v", out, want)
+			}
+		})
+	}
+}
+
+// TestTokenExchange_Errors covers the refusals: a blank audience and a
+// lifetime out of range before any request, and each status the route
+// documents with its own hint.
+func TestTokenExchange_Errors(t *testing.T) {
+	tests := []struct {
+		name     string
+		input    TokenExchangeInput
+		status   int
+		wantText string
+	}{
+		{name: "blank audience", input: TokenExchangeInput{Audience: "  "}, wantText: "audience"},
+		{name: "negative lifetime", input: TokenExchangeInput{Audience: "a", ExpiresIn: -1}, wantText: "expires_in must be from 1 to 43200"},
+		{name: "lifetime too long", input: TokenExchangeInput{Audience: "a", ExpiresIn: 43201}, wantText: "expires_in must be from 1 to 43200"},
+		{name: "bad request", input: TokenExchangeInput{Audience: "nope"}, status: http.StatusBadRequest, wantText: "gitlab-artifact-registry"},
+		{name: "conflict", input: TokenExchangeInput{Audience: "a"}, status: http.StatusConflict, wantText: "pass organization_id"},
+		{name: "not found", input: TokenExchangeInput{Audience: "a"}, status: http.StatusNotFound, wantText: "Enterprise Edition"},
+		{name: "forbidden", input: TokenExchangeInput{Audience: "a"}, status: http.StatusForbidden, wantText: "token_exchange"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var requests atomic.Int32
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				requests.Add(1)
+				testutil.RespondJSON(w, tt.status, `{"message":"refused"}`)
+			}))
+			_, err := TokenExchange(t.Context(), client, tt.input)
+			if err == nil || !strings.Contains(err.Error(), tt.wantText) {
+				t.Fatalf("error = %v, want one naming %q", err, tt.wantText)
+			}
+			if tt.status == 0 && requests.Load() != 0 {
+				t.Errorf("sent %d requests for an input the exchange refuses", requests.Load())
+			}
+		})
+	}
+	t.Run("already cancelled", func(t *testing.T) {
+		var requests atomic.Int32
+		client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			requests.Add(1)
+			testutil.RespondJSON(w, http.StatusCreated, tokenExchangeJSON)
+		}))
+		if _, err := TokenExchange(testutil.CancelledCtx(t), client, TokenExchangeInput{Audience: "a"}); !errors.Is(err, context.Canceled) {
+			t.Fatalf("error = %v, want context.Canceled", err)
+		}
+		if requests.Load() != 0 {
+			t.Errorf("sent %d requests on a cancelled context", requests.Load())
+		}
+	})
+}
+
+// TestTokenExchange_CarriesTheCallersContext holds the request to the
+// handler's context: a context that ends when the request arrives ends the
+// call.
+func TestTokenExchange_CarriesTheCallersContext(t *testing.T) {
+	ctx, client := testutil.CancelOnArrival(t, func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusCreated, tokenExchangeJSON)
+	})
+	if _, err := TokenExchange(ctx, client, TokenExchangeInput{Audience: "gitlab-artifact-registry"}); !errors.Is(err, context.Canceled) {
+		t.Fatalf("error = %v after the context was cancelled mid-flight, want context.Canceled", err)
+	}
+}
+
+// TestFormatTokenExchangeMarkdown verifies the card: the token written once,
+// as a secret with the hint to store it, and the lifetime in seconds.
+func TestFormatTokenExchangeMarkdown(t *testing.T) {
+	got := FormatTokenExchangeMarkdown(TokenExchangeOutput{
+		AccessToken: "eyJ.jwt", Token: "eyJ.jwt", TokenType: "Bearer", IssuedTokenType: "urn:ietf:params:oauth:token-type:jwt", ExpiresIn: 600,
+	})
+	for _, want := range []string{"## Exchanged Token", "Bearer", "600 seconds", "`eyJ.jwt`"} {
+		t.Run(want, func(t *testing.T) {
+			if !strings.Contains(got, want) {
+				t.Errorf("card lacks %q:\n%s", want, got)
+			}
+		})
+	}
+	if n := strings.Count(got, "eyJ.jwt"); n != 1 {
+		t.Errorf("card writes the token %d times, want once:\n%s", n, got)
+	}
+}
+
+// TestTokenExchangeSpec_IsAPremiumCreate holds the spec to the tier the route
+// needs, since only GitLab's EE codebase mounts it, and to a create that is
+// neither read-only nor destructive.
+func TestTokenExchangeSpec_IsAPremiumCreate(t *testing.T) {
+	byTool := accessTokenSpecsByTool(t, ActionSpecs(nil))
+	spec, ok := byTool["gitlab_token_exchange"]
+	if !ok {
+		t.Fatal("no spec projects gitlab_token_exchange")
+	}
+	if spec.Name != "token_exchange" || spec.Edition != "premium" || spec.ReadOnly || spec.Destructive {
+		t.Errorf("spec = %s edition %q read-only %t destructive %t, want token_exchange, premium, neither", spec.Name, spec.Edition, spec.ReadOnly, spec.Destructive)
+	}
+	associations := byTool["gitlab_personal_access_token_self_associations"]
+	if associations.Name != "token_personal_self_associations" || associations.Edition != "" || !associations.ReadOnly {
+		t.Errorf("associations spec = %s edition %q read-only %t, want a Free read", associations.Name, associations.Edition, associations.ReadOnly)
+	}
+}

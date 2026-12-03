@@ -2034,8 +2034,8 @@ func TestActionSpecs_Metadata(t *testing.T) {
 	specs := ActionSpecs(client)
 	byTool := accessTokenSpecsByTool(t, specs)
 
-	if len(specs) != 18 {
-		t.Fatalf("len(ActionSpecs) = %d, want 18", len(specs))
+	if len(specs) != 20 {
+		t.Fatalf("len(ActionSpecs) = %d, want 20", len(specs))
 	}
 	if len(byTool) != len(specs) {
 		t.Fatalf("unique individual tools = %d, want %d", len(byTool), len(specs))
@@ -2076,6 +2076,8 @@ func TestActionSpecs_CallAllRoutes(t *testing.T) {
 		{"personal_revoke", "gitlab_personal_access_token_revoke", map[string]any{"token_id": 50}},
 		{"personal_rotate_self", "gitlab_personal_access_token_rotate_self", map[string]any{}},
 		{"personal_revoke_self", "gitlab_personal_access_token_revoke_self", map[string]any{}},
+		{"personal_self_associations", "gitlab_personal_access_token_self_associations", map[string]any{"min_access_level": 30}},
+		{"token_exchange", "gitlab_token_exchange", map[string]any{"audience": "gitlab-artifact-registry"}},
 	}
 
 	for _, tt := range tools {
@@ -2170,6 +2172,12 @@ func newAccessTokenRouteSpecs(t *testing.T) map[string]toolutil.ActionSpec {
 	})
 	handler.HandleFunc("DELETE /api/v4/personal_access_tokens/self", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
+	})
+	handler.HandleFunc("GET /api/v4/personal_access_tokens/self/associations", func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, selfAssociationsJSON)
+	})
+	handler.HandleFunc("POST /api/v4/token_exchange", func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusCreated, tokenExchangeJSON)
 	})
 
 	client := testutil.NewTestClient(t, handler)

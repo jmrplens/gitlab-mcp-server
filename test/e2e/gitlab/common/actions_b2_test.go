@@ -198,3 +198,18 @@ const (
 	actionAccessInviteGroup       harness.ActionID = "access.invite_group"
 	actionAccessInviteListGroup   harness.ActionID = "access.invite_list_group"
 )
+
+// The update and the delete of one pending invitation, which issue 1613
+// added.
+const (
+	actionAccessInviteUpdateProject harness.ActionID = "access.invite_update_project"
+	actionAccessInviteUpdateGroup   harness.ActionID = "access.invite_update_group"
+	actionAccessInviteDeleteProject harness.ActionID = "access.invite_delete_project"
+	actionAccessInviteDeleteGroup   harness.ActionID = "access.invite_delete_group"
+)
+
+// The groups and projects the calling personal access token reaches, which
+// issue 1613 added.
+const (
+	actionAccessTokenPersonalSelfAssociations harness.ActionID = "access.token_personal_self_associations"
+)

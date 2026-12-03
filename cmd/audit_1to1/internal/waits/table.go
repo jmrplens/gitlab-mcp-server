@@ -436,6 +436,33 @@ var upstreamWaits = []Entry{
 	},
 	{
 		Category: CategoryUpstream,
+		Sites:    []string{"invites.updateInvitation", "invites.deleteInvitation"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "PUT /projects/:/invitations/:"},
+			NoMethodFor{Route: "PUT /groups/:/invitations/:"},
+			NoMethodFor{Route: "DELETE /projects/:/invitations/:"},
+			NoMethodFor{Route: "DELETE /groups/:/invitations/:"},
+			LacksKey{Type: "PendingInvite", Key: "invite_token"},
+		},
+		Reason: "client-go's InvitesService lists and sends invitations but has no method for PUT and DELETE /projects/:id/invitations/:email and /groups/:id/invitations/:email, so access.invite_update_project, invite_update_group, invite_delete_project and invite_delete_group send their request through NewRequest and decode the Invitation entity into client-go's PendingInvite and the invite_token it does not model beside it",
+	},
+	{
+		Category: CategoryUpstream,
+		Sites:    []string{"accesstokens.PersonalSelfAssociations"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "GET /personal_access_tokens/self/associations"},
+			LacksKey{Type: "ListOptions", Key: "min_access_level"},
+		},
+		Reason: "client-go's PersonalAccessTokensService reads, rotates and revokes the calling token but has no method for GET /personal_access_tokens/self/associations, so access.token_personal_self_associations sends it through NewRequest, with client-go's ListOptions for the page and the min_access_level filter beside it",
+	},
+	{
+		Category:   CategoryUpstream,
+		Sites:      []string{"accesstokens.TokenExchange"},
+		Predicates: []Predicate{NoMethodFor{Route: "POST /token_exchange"}},
+		Reason:     "client-go has no method for POST /token_exchange, the experimental route GitLab's EE codebase mounts to mint a short-lived JWT for a modular service, so access.token_exchange sends it through NewRequest",
+	},
+	{
+		Category: CategoryUpstream,
 		Sites:    []string{"dependencies.postNamespaceExport"},
 		Predicates: []Predicate{
 			NoMethodFor{Route: "POST /projects/:/dependency_list_exports"},

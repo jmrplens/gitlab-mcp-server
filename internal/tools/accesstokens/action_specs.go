@@ -33,7 +33,95 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		accessTokenRotateSpec("token_personal_rotate_self", toolutil.RouteAction(client, PersonalRotateSelf), "gitlab_personal_access_token_rotate_self"),
 		accessTokenDeleteSpec("token_personal_revoke", toolutil.RouteAction(client, PersonalRevokeOutput), "gitlab_personal_access_token_revoke"),
 		accessTokenDeleteSpec("token_personal_revoke_self", toolutil.RouteAction(client, PersonalRevokeSelfOutput), "gitlab_personal_access_token_revoke_self"),
+		personalSelfAssociationsSpec(client),
+		tokenExchangeSpec(client),
 	}
+}
+
+// personalSelfAssociationsSpec builds the read of the groups and projects the
+// personal access token authenticating the request reaches. It is built apart
+// from the token_personal_* family, whose options read the operation off the
+// action name, because it reads what a token reaches rather than a token.
+func personalSelfAssociationsSpec(client *gitlabclient.Client) toolutil.ActionSpec {
+	const individualTool = "gitlab_personal_access_token_self_associations"
+	options := toolutil.ActionSpecOptions{
+		Usage: "List the groups and projects the personal access token that authenticates this request reaches, with the user's access level in each. " +
+			"Use to see what the current token can act on before choosing a project or group. Takes no token_id. " +
+			"Without min_access_level GitLab also lists every public and internal group and project the user can see. Pass min_access_level (for example 10) to keep the memberships alone. " +
+			"GitLab answers it only for a personal access token.",
+		Aliases: []string{
+			individualTool, "what can my token access", "list groups and projects my token reaches",
+			"personal access token associations", "token memberships",
+		},
+		Tags:           []string{"access", "access_token", "token", "personal_access_tokens"},
+		RelatedActions: []string{"user.current", "access.token_personal_list", "project.list", "group.list"},
+		OpenWorld:      true,
+		OwnerPackage:   "accesstokens",
+		IndividualTool: toolutil.IndividualToolSpec{
+			Name:  individualTool,
+			Title: toolutil.TitleFromName(individualTool),
+			Description: "List the groups and projects the personal access token used for this request reaches. " +
+				"Returns: groups with their access level, visibility and parent, projects with the project and group access levels and their namespace, plus pagination metadata describing the projects. " +
+				"See also: gitlab_personal_access_token_list, gitlab_user_current.",
+		},
+		InputSchemaOverrides: []toolutil.InputSchemaOverride{toolutil.FilterAccessLevels.SchemaOverride("min_access_level")},
+		ParameterGuidance: map[string]toolutil.ParameterGuidance{
+			"min_access_level": {
+				SemanticRole:     "access_level",
+				ValueSource:      "Lowest access level a group or project must grant the token's user to be listed: " + toolutil.FilterAccessLevels.Choices() + ".",
+				ExampleBinding:   "params.min_access_level:30",
+				CommonConfusions: []string{"Pass the numeric access level, not a role name. It filters both lists. Left out, GitLab lists every group and project the user can see, public and internal ones included."},
+			},
+		},
+	}
+	return toolutil.NewReadActionSpec("token_personal_self_associations", toolutil.RouteAction(client, PersonalSelfAssociations), options)
+}
+
+// tokenExchangeSpec builds the exchange of the request's credential for a
+// short-lived JWT of one modular service. It mints a new credential, so it is
+// a create, and it needs GitLab's EE codebase, which alone mounts the route.
+func tokenExchangeSpec(client *gitlabclient.Client) toolutil.ActionSpec {
+	const individualTool = "gitlab_token_exchange"
+	options := toolutil.ActionSpecOptions{
+		Usage: "Exchange the credential of this request for a short-lived JWT scoped to one GitLab modular service, such as the Artifact Registry (audience gitlab-artifact-registry). " +
+			"Use only when a client of that service needs a bearer token. The JWT is a credential, returned once. GitLab marks the route experimental.",
+		Aliases: []string{
+			individualTool, "exchange token", "mint artifact registry token", "get short-lived jwt", "token exchange",
+		},
+		Tags:           []string{"access", "token", "token_exchange"},
+		RelatedActions: []string{"access.token_personal_self_associations", "access.token_personal_list"},
+		OpenWorld:      true,
+		Edition:        "premium",
+		OwnerPackage:   "accesstokens",
+		IndividualTool: toolutil.IndividualToolSpec{
+			Name:  individualTool,
+			Title: toolutil.TitleFromName(individualTool),
+			Description: "Exchange this request's credential for a short-lived JWT of one modular service's audience. " +
+				"Returns: the access token, its type, issued token type and granted lifetime in seconds. " +
+				"See also: gitlab_personal_access_token_self_associations.",
+		},
+		InputSchemaOverrides: []toolutil.InputSchemaOverride{
+			toolutil.SchemaPropertyOverride("expires_in", map[string]any{"minimum": 1, "maximum": tokenExchangeMaxExpiresIn}),
+		},
+		ParameterGuidance: map[string]toolutil.ParameterGuidance{
+			"audience": {
+				ValueSource:      "Name of the modular service the token is for: gitlab-artifact-registry, or gitlab-autoflow where its feature flag is on.",
+				ExampleBinding:   `params.audience:"gitlab-artifact-registry"`,
+				CommonConfusions: []string{"This names the service that will verify the token, not a GitLab project or group."},
+			},
+			"expires_in": {
+				ValueSource:      "Lifetime to request, in seconds. GitLab defaults to 300 and grants no more than the audience allows.",
+				ExampleBinding:   "params.expires_in:600",
+				CommonConfusions: []string{"Seconds, not a date. The granted lifetime is in the answer's expires_in and may be shorter."},
+			},
+			"organization_id": {
+				ValueSource:      "Numeric ID of the organization to mint for, when the caller belongs to more than one with Artifact Registry.",
+				ExampleBinding:   "params.organization_id:1",
+				CommonConfusions: []string{"An organization ID, not a group or namespace ID. Leave it out unless GitLab answers that the organization is ambiguous."},
+			},
+		},
+	}
+	return toolutil.NewCreateActionSpec("token_exchange", toolutil.RouteAction(client, TokenExchange), options)
 }
 
 // ProjectRevokeOutput revokes a project access token and returns the legacy success message shape.

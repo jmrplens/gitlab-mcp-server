@@ -130,6 +130,13 @@ var acceptedTierExceptions = map[string]tierException{
 	"issue.event_issue_iteration_list": {tierPremium, "issue iterations = Premium"},
 	"issue.event_issue_weight_list":    {tierPremium, "issue weight = Premium"},
 
+	// The token exchange is owned by accesstokens (project_access_tokens.md =
+	// Free) and documented on no doc/api page: GitLab marks the route an
+	// experiment and mounts it only from ee/lib/ee/api/api.rb, so a CE
+	// instance answers 404. The route the CE build does not mount is labeled
+	// Premium, as merge_request.approval_state is.
+	"access.token_exchange": {tierPremium, "POST /token_exchange is mounted only by ee/lib/ee/api/api.rb (API::Authn::TokenExchange, an experiment no doc/api page documents): 404 on CE"},
+
 	// Semantic code search: search.md is page-Free but its 'Semantic search'
 	// section carries a Premium, Ultimate badge with a GitLab Duo add-on.
 	"search.semantic_code": {tierPremium, "search.md 'Semantic search' section = Premium override (GitLab Duo Core, Pro or Enterprise add-on)"},

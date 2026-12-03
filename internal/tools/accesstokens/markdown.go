@@ -109,7 +109,67 @@ func expiryCell(expiresAt string) string {
 	return toolutil.FormatTime(expiresAt)
 }
 
+// FormatSelfAssociationsMarkdown renders the groups and projects a token
+// reaches as two linked tables under one heading. The heading counts both
+// lists, and the pagination GitLab sent, which describes the projects, closes
+// the result.
+func FormatSelfAssociationsMarkdown(out PersonalSelfAssociationsOutput) string {
+	if len(out.Groups) == 0 && len(out.Projects) == 0 {
+		return toolutil.EmptyMessage("groups or projects this token reaches")
+	}
+	var b strings.Builder
+	toolutil.WriteListHeading(&b, "Token Associations", len(out.Groups)+len(out.Projects), out.Pagination)
+	if len(out.Groups) > 0 {
+		fmt.Fprintf(&b, "### Groups (%d)\n\n", len(out.Groups))
+		b.WriteString(toolutil.MarkdownTableHeader("ID", "Group", "Access Level", "Visibility"))
+		for _, group := range out.Groups {
+			b.WriteString(toolutil.MarkdownTableRow(
+				strconv.FormatInt(group.ID, 10),
+				toolutil.MdTitleLink(group.Name, group.WebURL),
+				accessLevelCell(group.AccessLevels),
+				toolutil.EscapeMdTableCell(group.Visibility),
+			))
+		}
+		b.WriteString("\n")
+	}
+	if len(out.Projects) > 0 {
+		fmt.Fprintf(&b, "### Projects (%d)\n\n", len(out.Projects))
+		b.WriteString(toolutil.MarkdownTableHeader("ID", "Project", "Project Access", "Group Access", "Visibility"))
+		for _, project := range out.Projects {
+			b.WriteString(toolutil.MarkdownTableRow(
+				strconv.FormatInt(project.ID, 10),
+				toolutil.MdTitleLink(project.PathWithNamespace, project.WebURL),
+				accessLevelCell(project.AccessLevels.ProjectAccessLevel),
+				accessLevelCell(project.AccessLevels.GroupAccessLevel),
+				toolutil.EscapeMdTableCell(project.Visibility),
+			))
+		}
+	}
+	toolutil.WriteListFooter(&b, out.Pagination, true,
+		toolutil.HintPreserveLinks,
+		"Use `project.get` or `group.get` with an ID listed here to read the project or group in full",
+	)
+	return b.String()
+}
+
+// FormatTokenExchangeMarkdown renders the minted JWT as a card, the token
+// written once as a secret, since GitLab hands it out only in this answer.
+func FormatTokenExchangeMarkdown(out TokenExchangeOutput) string {
+	var b strings.Builder
+	c := toolutil.NewCard(&b, "Exchanged Token")
+	c.Field("Token Type", out.TokenType)
+	c.Field("Issued Token Type", out.IssuedTokenType)
+	if out.ExpiresIn > 0 {
+		c.Field("Expires In", strconv.Itoa(out.ExpiresIn)+" seconds")
+	}
+	c.Secret("Access Token", out.AccessToken)
+	c.End("Present the access token as a Bearer token to the service its audience names, before it expires")
+	return b.String()
+}
+
 func init() {
 	toolutil.RegisterMarkdown(FormatOutputMarkdown)
 	toolutil.RegisterMarkdown(FormatListMarkdown)
+	toolutil.RegisterMarkdown(FormatSelfAssociationsMarkdown)
+	toolutil.RegisterMarkdown(FormatTokenExchangeMarkdown)
 }

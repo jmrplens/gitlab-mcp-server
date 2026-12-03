@@ -259,6 +259,49 @@ func TestAccessTokens_Personal_AdminAndSelfOperations(t *testing.T) {
 	})
 }
 
+// TestAccessTokens_SelfAssociations_ListWhatTheCallingTokenReaches makes a
+// fresh user a developer of one project, starts a session on a token of that
+// user's, and lists the token's associations on every surface: at the
+// developer level the project is the one it reaches, and a filter above that
+// level leaves it out. The filter is what pins the listing: unfiltered,
+// GitLab's finders answer every public and internal group and project the
+// user can see, whatever else the suite has made, and the run's own token
+// reaches all of that as well.
+func TestAccessTokens_SelfAssociations_ListWhatTheCallingTokenReaches(t *testing.T) {
+	e := harness.New(t, harness.Needs(harness.NeedAdmin))
+
+	type associationsFixture struct {
+		user    fixture.User
+		project fixture.Project
+	}
+	harness.SurfacesWith(e, func(e *harness.Env) associationsFixture {
+		f := associationsFixture{user: fixture.NewUser(e, "assoc"), project: fixture.NewProject(e, fixture.WithNamePrefix("assoc"))}
+		fixture.AddProjectMember(e, f.project, f.user, gl.DeveloperPermissions)
+		return f
+	}, func(e *harness.Env, surface harness.Surface, f associationsFixture) {
+		token := fixture.NewToken(e, f.user, accessTokenScope)
+		s := e.Session(harness.ServerConfig{Surface: surface, Token: token.Value, Private: true})
+
+		reached := harness.Do[accesstokens.PersonalSelfAssociationsOutput](s, actionAccessTokenPersonalSelfAssociations, map[string]any{
+			"min_access_level": int(gl.DeveloperPermissions),
+		})
+		if len(reached.Projects) != 1 || reached.Projects[0].ID != f.project.ID || len(reached.Groups) != 0 {
+			e.T.Fatalf("the token of user %d reaches projects %+v and groups %+v as a developer, want only project %d", f.user.ID, reached.Projects, reached.Groups, f.project.ID)
+		}
+		access := reached.Projects[0].AccessLevels.ProjectAccessLevel
+		if access == nil || *access != int(gl.DeveloperPermissions) {
+			e.T.Errorf("project %d answers project access level %v, want %d", f.project.ID, access, gl.DeveloperPermissions)
+		}
+
+		above := harness.Do[accesstokens.PersonalSelfAssociationsOutput](s, actionAccessTokenPersonalSelfAssociations, map[string]any{
+			"min_access_level": int(gl.MaintainerPermissions),
+		})
+		if len(above.Projects) != 0 {
+			e.T.Errorf("a filter at maintainer still lists projects %+v for a developer", above.Projects)
+		}
+	})
+}
+
 // accessTokenExpiry spells the expiry every token minted or rotated here is
 // given, in the date form the actions take.
 func accessTokenExpiry() string {
