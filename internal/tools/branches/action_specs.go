@@ -16,6 +16,7 @@ const (
 	actionBranchProtect         = "branch.protect"
 	actionBranchGetProtected    = "branch.get_protected"
 	actionBranchUpdateProtected = "branch.update_protected"
+	actionBranchListProtected   = "branch.list_protected"
 	actionBranchLegacyProtect   = "branch.legacy_protect"
 	actionBranchLegacyUnprotect = "branch.legacy_unprotect"
 	paramBranchName             = "branch_name"
@@ -132,7 +133,7 @@ func branchSpec(name string, route toolutil.ActionRoute, individualTool string, 
 	case "get_protected":
 		options.Usage = "Get one protected branch (or wildcard rule) by project_id and branch_name. Use to inspect current push/merge/unprotect access levels before updating or unprotecting."
 		options.Aliases = []string{"get protected branch", "show branch protection", "protected branch details"}
-		options.RelatedActions = []string{"branch.list_protected", actionBranchUpdateProtected, actionBranchUnprotect}
+		options.RelatedActions = []string{actionBranchListProtected, actionBranchUpdateProtected, actionBranchUnprotect}
 		options.IndividualTool.Description = "Get a single protected branch or wildcard rule by name. Returns: the rule with push, merge, and unprotect access-level arrays, allow-force-push, and CODEOWNERS-approval flags. See also: gitlab_protected_branches_list, gitlab_protected_branch_update, gitlab_branch_unprotect."
 	case "list_protected":
 		options.Usage = "List protected branches (and wildcard rules) for one project with optional search and pagination. Use to audit branch protection coverage before changing rules."
@@ -142,7 +143,7 @@ func branchSpec(name string, route toolutil.ActionRoute, individualTool string, 
 	case "update_protected":
 		options.Usage = "Update an existing protected branch rule by project_id and branch_name. Use to change allow-force-push, CODEOWNERS approval, rename the rule, or replace fine-grained push/merge/unprotect access entries."
 		options.Aliases = []string{"update protected branch", "change branch protection", "edit branch protection"}
-		options.RelatedActions = []string{actionBranchGetProtected, "branch.list_protected", actionBranchProtect}
+		options.RelatedActions = []string{actionBranchGetProtected, actionBranchListProtected, actionBranchProtect}
 		options.IndividualTool.Description = "Update an existing protected branch rule: allow-force-push, CODEOWNERS approval, rename, or fine-grained allowed_to_push/merge/unprotect entries. Returns: the updated rule with its access-level arrays. See also: gitlab_protected_branch_get, gitlab_protected_branches_list, gitlab_branch_protect."
 	case "exists":
 		options.Usage = "Check whether one branch exists by project_id and branch_name without reading it. Use before creating, deleting or opening a merge request from a branch whose presence is uncertain. A project the token cannot see also answers exists=false. Use branch.get for the branch itself."
@@ -174,7 +175,7 @@ func branchSpec(name string, route toolutil.ActionRoute, individualTool string, 
 		options.Tags = append(options.Tags, "protected_branch")
 		options.Usage = "Remove the protection rule named exactly as one existing branch through the branches API, and get the branch back. Idempotent: succeeds when no such rule exists. A wildcard rule matching the branch stays, and the answer then still reads protected. Prefer branch.unprotect, which also removes a wildcard rule by its name."
 		options.Aliases = []string{"legacy unprotect branch", "unprotect branch via branches api"}
-		options.RelatedActions = []string{actionBranchUnprotect, actionBranchLegacyProtect, "branch.list_protected"}
+		options.RelatedActions = []string{actionBranchUnprotect, actionBranchLegacyProtect, actionBranchListProtected}
 		options.IndividualTool.Description = "Remove the protection rule named exactly as an existing branch through the branches API (idempotent). A wildcard rule matching the branch is left in place. Returns: the branch with its protected and developers_can_push/merge flags. See also: gitlab_branch_unprotect, gitlab_branch_legacy_protect, gitlab_protected_branches_list."
 	}
 

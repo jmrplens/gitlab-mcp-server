@@ -208,7 +208,7 @@ func downstreamCell(br BridgeOutput) string {
 func FormatArtifactsMarkdown(out ArtifactsOutput) string {
 	var b strings.Builder
 	c := toolutil.NewCard(&b, artifactsHeading(out))
-	c.Int("Size (bytes)", int64(out.Size))
+	c.Int(labelSizeBytes, int64(out.Size))
 	c.Warn(withheldWarning, out.Truncated)
 	c.Note(artifactsNote(out))
 	c.End(artifactsNextStep(out))
@@ -228,6 +228,9 @@ func artifactsNextStep(out ArtifactsOutput) string {
 
 // withheldWarning marks an artifact returned with no content for its size.
 const withheldWarning = "Over the 1 MB one response carries, so no content is returned"
+
+// labelSizeBytes names an artifact's size, on a card field and a table column.
+const labelSizeBytes = "Size (bytes)"
 
 // artifactsHeading names the job when the caller asked for one, since the
 // by-ref download answers for a ref rather than for a job ID.
@@ -267,7 +270,7 @@ func FormatSingleArtifactMarkdown(out SingleArtifactOutput) string {
 	// The artifact path is echoed from the caller's own argument: an entry
 	// name in a zip, authored by whoever wrote the CI job.
 	c := toolutil.NewCard(&b, singleArtifactHeading(out))
-	c.Int("Size (bytes)", int64(out.Size))
+	c.Int(labelSizeBytes, int64(out.Size))
 	c.Field("Encoding", out.Encoding)
 	switch out.Encoding {
 	case "":
@@ -303,7 +306,7 @@ func FormatArtifactsTreeMarkdown(out ArtifactsTreeOutput) string {
 	}
 	var b strings.Builder
 	toolutil.WriteListHeading(&b, fmt.Sprintf("Job #%d Artifact Entries", out.JobID), len(out.Entries), out.Pagination)
-	b.WriteString(toolutil.MarkdownTableHeader("Path", "Type", "Size (bytes)", "Mode"))
+	b.WriteString(toolutil.MarkdownTableHeader("Path", "Type", labelSizeBytes, "Mode"))
 	for _, e := range out.Entries {
 		b.WriteString(toolutil.MarkdownTableRow(
 			toolutil.EscapeMdTableCell(e.Path),

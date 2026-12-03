@@ -27,6 +27,7 @@ import (
 // no method for any of them.
 const (
 	vscodeSettingsRoot   = "vscode/settings_sync"
+	vscodeResourcePath   = "v1/resource/"
 	opVSCodeManifest     = "user_vscode_settings_manifest"
 	opVSCodeList         = "user_vscode_settings_list"
 	opVSCodeGet          = "user_vscode_settings_get"
@@ -187,7 +188,7 @@ func VSCodeSettingsList(ctx context.Context, client *gitlabclient.Client, input 
 		return VSCodeReferenceListOutput{}, err
 	}
 	var refs []VSCodeReferenceOutput
-	path := vscodePath(input.SettingsContextHash, "v1/resource/"+gl.PathEscape(input.ResourceName))
+	path := vscodePath(input.SettingsContextHash, vscodeResourcePath+gl.PathEscape(input.ResourceName))
 	if _, err := accountGet(ctx, client, path, nil, &refs); err != nil {
 		return VSCodeReferenceListOutput{}, toolutil.WrapErrWithStatusHint(opVSCodeList, err, http.StatusBadRequest, vscodeResourceHint)
 	}
@@ -210,7 +211,7 @@ func VSCodeSettingsGet(ctx context.Context, client *gitlabclient.Client, input V
 		return VSCodeSettingOutput{}, toolutil.WrapErrWithMessage(opVSCodeGet, toolutil.ErrFieldRequired("id"))
 	}
 	var answer vscodeSettingAnswer
-	path := vscodePath(input.SettingsContextHash, "v1/resource/"+gl.PathEscape(input.ResourceName)+"/"+gl.PathEscape(input.ID))
+	path := vscodePath(input.SettingsContextHash, vscodeResourcePath+gl.PathEscape(input.ResourceName)+"/"+gl.PathEscape(input.ID))
 	resp, err := accountGet(ctx, client, path, nil, &answer)
 	if err != nil {
 		return VSCodeSettingOutput{}, toolutil.WrapErrWithStatusHint(opVSCodeGet, err, http.StatusBadRequest, vscodeResourceHint)
@@ -239,7 +240,7 @@ func VSCodeSettingsUpdate(ctx context.Context, client *gitlabclient.Client, inpu
 			return VSCodeUpdateOutput{}, toolutil.ErrRequiredInt64(opVSCodeUpdate, "version")
 		}
 	}
-	path := vscodePath(input.SettingsContextHash, "v1/resource/"+gl.PathEscape(input.ResourceName))
+	path := vscodePath(input.SettingsContextHash, vscodeResourcePath+gl.PathEscape(input.ResourceName))
 	var answer json.RawMessage
 	resp, err := accountPost(ctx, client, path, vscodeUpdateBody{Content: input.Content, Version: input.Version}, &answer)
 	if err != nil {

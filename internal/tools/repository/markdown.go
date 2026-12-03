@@ -311,7 +311,7 @@ func FormatArchiveDownloadMarkdown(out ArchiveDownloadOutput) string {
 	for _, p := range out.ExcludePaths {
 		c.Code("Excluded", p)
 	}
-	c.Field("Content Type", out.ContentType)
+	c.Field(labelContentType, out.ContentType)
 	c.Field("Size", strconv.Itoa(out.SizeBytes)+" bytes")
 	c.Field("Content", "base64-encoded in the structured JSON output (content_base64)")
 	c.End(toolutil.HintAction(actionArchive, "build the archive's URL instead, for one too large to return"))
@@ -323,7 +323,7 @@ func FormatSnapshotDownloadMarkdown(out SnapshotDownloadOutput) string {
 	var b strings.Builder
 	c := toolutil.NewCard(&b, "Repository Snapshot: "+out.ProjectID)
 	c.Bool("Wiki Repository", out.Wiki)
-	c.Field("Content Type", out.ContentType)
+	c.Field(labelContentType, out.ContentType)
 	c.Field("Size", strconv.Itoa(out.SizeBytes)+" bytes")
 	c.Field("Content", "an uncompressed tar of the Git repository, base64-encoded in the structured JSON output (content_base64)")
 	c.End(toolutil.HintAction(actionArchiveDownload, "download the files of one ref instead"))
