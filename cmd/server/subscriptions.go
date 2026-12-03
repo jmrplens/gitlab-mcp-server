@@ -242,16 +242,38 @@ type watchLock struct {
 }
 
 // lock takes the lock of key's watch and returns the function that gives it
-// back, or ctx's error if ctx ends first, having taken nothing. A caller that
-// must not give up, such as an unsubscribe whose listen has already ended,
-// passes a context that does not end. It never runs while sessionBridge.mu is
-// held, which is taken inside it.
+// back, or ctx's error if ctx ends first, having taken nothing. Neither it nor
+// [watchLocks.lockToTheEnd] runs while sessionBridge.mu is held, which is
+// taken inside them.
 func (w *watchLocks) lock(ctx context.Context, key watchHold) (unlock func(), err error) {
+	l, leave := w.enter(key)
+	select {
+	case l.held <- struct{}{}:
+		return l.unlocker(leave), nil
+	case <-ctx.Done():
+		leave()
+		return nil, ctx.Err()
+	}
+}
+
+// lockToTheEnd takes the lock of key's watch however long that takes, for a
+// caller that must not give up, such as an unsubscribe whose listen has
+// already ended, and returns the function that gives it back.
+func (w *watchLocks) lockToTheEnd(key watchHold) (unlock func()) {
+	l, leave := w.enter(key)
+	l.held <- struct{}{}
+	return l.unlocker(leave)
+}
+
+// enter counts the caller among the contenders of key's watch, creating its
+// lock if nobody holds or wants it, and returns that lock and the function
+// that stops counting the caller.
+func (w *watchLocks) enter(key watchHold) (l *watchLock, leave func()) {
 	w.mu.Lock()
 	if w.locks == nil {
 		w.locks = make(map[watchHold]*watchLock)
 	}
-	l := w.locks[key]
+	l = w.locks[key]
 	if l == nil {
 		l = &watchLock{held: make(chan struct{}, 1)}
 		w.locks[key] = l
@@ -259,7 +281,7 @@ func (w *watchLocks) lock(ctx context.Context, key watchHold) (unlock func(), er
 	l.contenders++
 	w.mu.Unlock()
 
-	leave := func() {
+	return l, func() {
 		w.mu.Lock()
 		l.contenders--
 		if l.contenders == 0 {
@@ -267,16 +289,15 @@ func (w *watchLocks) lock(ctx context.Context, key watchHold) (unlock func(), er
 		}
 		w.mu.Unlock()
 	}
-	select {
-	case l.held <- struct{}{}:
-	case <-ctx.Done():
-		leave()
-		return nil, ctx.Err()
-	}
+}
+
+// unlocker returns the function that gives a taken lock back and stops
+// counting its holder.
+func (l *watchLock) unlocker(leave func()) func() {
 	return func() {
 		<-l.held
 		leave()
-	}, nil
+	}
 }
 
 // contenders reports how many callers hold or wait for the lock of key's
@@ -573,11 +594,7 @@ func wireSubscribeError(err error) error {
 func (b *sessionBridge) Unsubscribe(ctx context.Context, req *mcp.UnsubscribeRequest) error {
 	// The listen's context has usually ended by now, and its teardown has to
 	// run all the same, so the wait does not end with it.
-	unlock, err := b.watchLocks.lock(context.WithoutCancel(ctx), watchHold{session: req.Session, uri: req.Params.URI})
-	if err != nil {
-		return err
-	}
-	defer unlock()
+	defer b.watchLocks.lockToTheEnd(watchHold{session: req.Session, uri: req.Params.URI})()
 	if !b.release(req.Session, req.Params.URI, listenStreamOf(ctx)) {
 		return nil
 	}
