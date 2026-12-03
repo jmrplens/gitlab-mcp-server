@@ -116,15 +116,56 @@ func spellGroup(head, inner, rest string) []string {
 
 // PathSegments splits a path into segments, each identifier or splat
 // collapsed to the placeholder ":", so two spellings of one endpoint that
-// name their parameters differently meet.
+// name their parameters differently meet. An identifier that a literal
+// extension follows keeps it (":module_version.mod" is ":.mod"), since
+// GitLab mounts routes that differ by that extension alone: the Go module
+// proxy's .info, .mod and .zip.
 func PathSegments(path string) []string {
 	segments := strings.Split(strings.Trim(path, "/"), "/")
 	for i, segment := range segments {
 		if strings.HasPrefix(segment, ":") || strings.HasPrefix(segment, "*") {
-			segments[i] = ":"
+			segments[i] = ":" + Extension(segment)
 		}
 	}
 	return segments
+}
+
+// Extension is the literal extension a placeholder segment ends with, its
+// dot included: ".mod" for ":module_version.mod", and nothing for a segment
+// whose last dot leaves anything but letters and digits after it, or none.
+func Extension(segment string) string {
+	dot := strings.LastIndexByte(segment, '.')
+	if dot <= 0 || dot == len(segment)-1 {
+		return ""
+	}
+	for _, r := range segment[dot+1:] {
+		if (r < 'a' || r > 'z') && (r < 'A' || r > 'Z') && (r < '0' || r > '9') {
+			return ""
+		}
+	}
+	return segment[dot:]
+}
+
+// SegmentMeets reports whether one segment of a record spelling meets the
+// same segment of a requested path, and whether the meeting is literal: an
+// equal segment that is no bare placeholder, or a requested segment ending
+// with the extension a record placeholder carries. A bare record placeholder
+// stands for any segment, and so does a bare requested placeholder for a
+// record placeholder with an extension, since nothing says which extension
+// it took; a requested placeholder never stands for a record literal.
+func SegmentMeets(record, requested string) (literal, meets bool) {
+	switch {
+	case record == requested:
+		return record != ":", true
+	case record == ":":
+		return false, true
+	case strings.HasPrefix(record, ":."):
+		if requested == ":" {
+			return false, true
+		}
+		return true, strings.HasSuffix(requested, record[1:]) && !strings.HasPrefix(requested, ":")
+	}
+	return false, false
 }
 
 // Match finds the record route a request's path is: the one spelling whose
@@ -239,7 +280,8 @@ func across(record []string, wide []bool, requested []string) bool {
 		return len(record) == len(requested)
 	}
 	if !wide[0] {
-		return (record[0] == requested[0] || record[0] == ":") && across(record[1:], wide[1:], requested[1:])
+		_, meets := SegmentMeets(record[0], requested[0])
+		return meets && across(record[1:], wide[1:], requested[1:])
 	}
 	for taken := 1; taken <= len(requested); taken++ {
 		if across(record[1:], wide[1:], requested[taken:]) {
@@ -293,14 +335,12 @@ func agree(record, requested []string) (int, bool) {
 	}
 	score := 0
 	for i := range record {
-		switch record[i] {
-		case requested[i]:
-			if record[i] != ":" {
-				score++
-			}
-		case ":":
-		default:
+		literal, meets := SegmentMeets(record[i], requested[i])
+		if !meets {
 			return 0, false
+		}
+		if literal {
+			score++
 		}
 	}
 	return score, true

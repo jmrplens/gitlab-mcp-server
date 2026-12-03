@@ -284,17 +284,25 @@ func (j *judge) derives(action, method, path string) bool {
 
 // derivedMeets reports whether a derived spelling meets a record spelling:
 // segment by segment the same, a placeholder of the derived one standing for
-// any segment.
+// any segment, and a derived placeholder with an extension standing for a
+// bare record placeholder, which takes it.
 func derivedMeets(derived, record []string) bool {
 	if len(derived) != len(record) {
 		return false
 	}
 	for index := range derived {
-		if derived[index] != ":" && derived[index] != record[index] {
+		if derived[index] != ":" && derived[index] != record[index] && !extensionTaken(derived[index], record[index]) {
 			return false
 		}
 	}
 	return true
+}
+
+// extensionTaken reports whether a derived placeholder that carries an
+// extension (":.zip") meets a bare record placeholder, which takes any
+// segment, the extension included.
+func extensionTaken(derived, record string) bool {
+	return record == ":" && strings.HasPrefix(derived, ":.")
 }
 
 // slugProblems lists what is wrong with the slug rules: a rule that names an

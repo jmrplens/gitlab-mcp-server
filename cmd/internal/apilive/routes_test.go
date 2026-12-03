@@ -79,6 +79,27 @@ func TestPathSegments_CollapsesEveryIdentifier(t *testing.T) {
 	}
 }
 
+// TestPathSegments_KeepsTheExtensionAPlaceholderCarries verifies the Go module
+// proxy's routes stay three: a placeholder followed by a literal extension
+// keeps it, and a dot that ends the segment or precedes anything but letters
+// and digits is no extension.
+func TestPathSegments_KeepsTheExtensionAPlaceholderCarries(t *testing.T) {
+	cases := map[string][]string{
+		"/projects/:id/packages/go/*module_name/@v/:module_version.mod": {"projects", ":", "packages", "go", ":", "@v", ":.mod"},
+		"/projects/:id/packages/helm/:channel/charts/:file_name.tgz":    {"projects", ":", "packages", "helm", ":", "charts", ":.tgz"},
+		"/projects/:id/archive/:sha.":                                   {"projects", ":", "archive", ":"},
+		"/projects/:id/archive/:sha.tar-gz":                             {"projects", ":", "archive", ":"},
+		"/projects/:id/archive/:sha":                                    {"projects", ":", "archive", ":"},
+	}
+	for path, want := range cases {
+		t.Run(path, func(t *testing.T) {
+			if got := PathSegments(path); !slices.Equal(got, want) {
+				t.Errorf("PathSegments(%q) = %q, want %q", path, got, want)
+			}
+		})
+	}
+}
+
 // TestAgree_ARecordPlaceholderStandsForARequestedLiteral verifies the match
 // rule: a record placeholder may stand for a literal the request carries, a
 // requested placeholder never stands for a record literal, and two spellings
@@ -95,6 +116,12 @@ func TestAgree_ARecordPlaceholderStandsForARequestedLiteral(t *testing.T) {
 		{name: "requested placeholder", record: []string{"projects", ":", "slack"}, requested: []string{"projects", ":", ":"}},
 		{name: "literal differs", record: []string{"groups", ":"}, requested: []string{"projects", ":"}},
 		{name: "length differs", record: []string{"projects"}, requested: []string{"projects", ":"}},
+		{name: "extension derived", record: []string{"go", ":.mod"}, requested: []string{"go", ":.mod"}, score: 2, ok: true},
+		{name: "extension concrete", record: []string{"go", ":.mod"}, requested: []string{"go", "v1.0.0.mod"}, score: 2, ok: true},
+		{name: "extension unknown", record: []string{"go", ":.mod"}, requested: []string{"go", ":"}, score: 1, ok: true},
+		{name: "extension differs", record: []string{"go", ":.info"}, requested: []string{"go", ":.mod"}},
+		{name: "extension missing", record: []string{"go", ":.mod"}, requested: []string{"go", "v1.0.0.zip"}},
+		{name: "bare record placeholder", record: []string{"go", ":"}, requested: []string{"go", ":.zip"}, score: 1, ok: true},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {

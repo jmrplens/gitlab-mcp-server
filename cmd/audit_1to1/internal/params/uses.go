@@ -143,13 +143,15 @@ func reachedRoutes(request actionrequests.RecordRequest, routes map[string]*apil
 
 // derivedMeets reports whether a derived spelling meets a record spelling:
 // segment by segment the same, a placeholder of the derived one standing for
-// any segment.
+// any segment, and a derived placeholder with an extension (":.zip") standing
+// for a bare record placeholder, which takes it.
 func derivedMeets(derived, record []string) bool {
 	if len(derived) != len(record) {
 		return false
 	}
 	for i := range derived {
-		if derived[i] != ":" && derived[i] != record[i] {
+		extensionTaken := record[i] == ":" && strings.HasPrefix(derived[i], ":.")
+		if derived[i] != ":" && derived[i] != record[i] && !extensionTaken {
 			return false
 		}
 	}
