@@ -29,6 +29,7 @@ func TestNewUser_Administrator_CreatesItConfirmedAndRegistersHardDeletion(t *tes
 	stub.answers(http.MethodPost, "/api/v4/users", stubCreated(map[string]any{
 		"id": 7, "username": "u7", "email": "u7" + userEmailDomain,
 	}))
+	stub.expectDeletes("user 7")
 
 	got := NewUser(e, "member", AsAdmin(), AsExternal())
 

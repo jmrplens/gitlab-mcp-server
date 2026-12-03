@@ -49,6 +49,7 @@ func TestGroupWrappers_Created_ApplyTheOptionsAndRegisterPermanentDeletion(t *te
 			stub.answers(http.MethodPost, "/api/v4/groups", stubCreated(map[string]any{
 				"id": 5, "name": "team", "full_path": "e2e/team", "parent_id": tc.wantParent,
 			}))
+			stub.expectDeletes("group 5 ", "group 5 full_path=e2e%2Fteam-deletion_scheduled-5&permanently_remove=true")
 
 			got := tc.run(e)
 

@@ -93,6 +93,11 @@ type stubGitLab struct {
 	snippets map[int64]stubSnippet
 	// deletes records every DELETE the stub answered, as "kind id params".
 	deletes []string
+	// wantDeletes, when set by expectDeletes, is what deletes must hold once
+	// the cleanups have run: the deletion a builder registered for an object
+	// the stub keeps in state (a project, a group, a user), which no script
+	// answers and requireScriptsAsked would otherwise not see.
+	wantDeletes []string
 	// listings records every listing the stub answered, which is how a test
 	// sees what a sweep searched by.
 	listings []stubRequest
@@ -142,6 +147,12 @@ type stubGitLab struct {
 	// graphqlAnswers are answered one per document, the last repeating,
 	// each the raw body of a GraphQL response.
 	graphqlAnswers []string
+	// graphqlLastAnswered is the element of graphqlAnswers that answered once
+	// it was the only one left, the one that repeats. requireScriptsAsked
+	// reads it to tell a last answer that answered from one nothing asked
+	// for; it is the element's address rather than a flag so a test that
+	// queues new answers is not taken to have been asked for them.
+	graphqlLastAnswered *string
 	// graphqlDocuments records every document the stub was sent, and
 	// graphqlVariables the variables each carried, in the same order.
 	graphqlDocuments []string
@@ -311,6 +322,17 @@ func (s *stubGitLab) addSnippet(id int64, title string, projectID int64) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.snippets[id] = stubSnippet{Title: title, ProjectID: projectID}
+}
+
+// expectDeletes says what the stub must have been asked to delete, in order,
+// once the cleanups have run, for a builder that registers the deletion of an
+// object the stub keeps in state. requireScriptsAsked checks it after the
+// Env's ledger, which is where the deletion is sent; an assertion in the test
+// body would run before it.
+func (s *stubGitLab) expectDeletes(want ...string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.wantDeletes = want
 }
 
 // recordedDeletes returns what the stub was asked to delete, in order.
@@ -759,6 +781,9 @@ func (s *stubGitLab) graphql(w http.ResponseWriter, r *http.Request) {
 	}
 	s.graphqlDocuments = append(s.graphqlDocuments, document.Query)
 	s.graphqlVariables = append(s.graphqlVariables, document.Variables)
+	if len(s.graphqlAnswers) == 1 {
+		s.graphqlLastAnswered = &s.graphqlAnswers[0]
+	}
 	body := nextStatus(&s.graphqlAnswers)
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
@@ -845,7 +870,9 @@ func (s *stubGitLab) consume(key string, scripted []scriptedAnswer) scriptedAnsw
 	return answer
 }
 
-// requireScriptsAsked fails the test for every script nothing asked for.
+// requireScriptsAsked fails the test for every script nothing asked for: a
+// REST script, a GraphQL answer still queued, and a deletion expectDeletes
+// named that the stub was not asked for.
 //
 // A script is what a test says the builder sends, and the success tests leave
 // the cleanup a builder registers to be checked here rather than by an
@@ -858,6 +885,14 @@ func (s *stubGitLab) requireScriptsAsked() {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	// Every GraphQL answer still queued is one nothing asked for, except the
+	// last once it has answered: it repeats rather than being popped.
+	if unasked := len(s.graphqlAnswers); unasked > 0 && (unasked > 1 || &s.graphqlAnswers[0] != s.graphqlLastAnswered) {
+		s.t.Errorf("stub GitLab: GraphQL answers scripted and never asked for: %d, the first %.120s", unasked, s.graphqlAnswers[0])
+	}
+	if s.wantDeletes != nil && !slices.Equal(s.deletes, s.wantDeletes) {
+		s.t.Errorf("stub GitLab: was asked to delete %q by the end of the test, want %q", s.deletes, s.wantDeletes)
+	}
 	for _, key := range slices.Sorted(maps.Keys(s.scripted)) {
 		if !s.askedExact[key] {
 			s.t.Errorf("stub GitLab: %s was scripted and never asked for", key)
