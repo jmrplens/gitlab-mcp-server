@@ -62,6 +62,9 @@ var actionDocOverrides = []struct {
 	{prefix: "merge_request.blockees_", ref: docRef{area: "user/project/merge_requests/dependencies", userDoc: true}},
 	// Code Review Analytics has no API page; its feature page carries the badge.
 	{prefix: "merge_request.code_review_analytics", ref: docRef{area: "user/analytics/code_review_analytics", userDoc: true}},
+	// The policy store is documented on its own page, which the owner
+	// package's compliance_policy_settings page does not mention.
+	{prefix: "compliance_policy.store_", ref: docRef{area: "policy_store"}},
 }
 
 // docOverrideForAction returns the doc page override for a canonical action ID,

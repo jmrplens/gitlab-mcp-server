@@ -111,6 +111,24 @@ const (
 	actionCompliancePolicyUpdate harness.ActionID = "compliance_policy.update"
 )
 
+// The policy store: its three catalogs and the policies of an organization
+// and of a group.
+const (
+	actionPolicyStoreTriggerList        harness.ActionID = "compliance_policy.store_trigger_list"
+	actionPolicyStoreActionList         harness.ActionID = "compliance_policy.store_action_list"
+	actionPolicyStoreRuleList           harness.ActionID = "compliance_policy.store_rule_list"
+	actionPolicyStoreGroupList          harness.ActionID = "compliance_policy.store_group_list"
+	actionPolicyStoreGroupGet           harness.ActionID = "compliance_policy.store_group_get"
+	actionPolicyStoreGroupCreate        harness.ActionID = "compliance_policy.store_group_create"
+	actionPolicyStoreGroupUpdate        harness.ActionID = "compliance_policy.store_group_update"
+	actionPolicyStoreGroupDelete        harness.ActionID = "compliance_policy.store_group_delete"
+	actionPolicyStoreOrganizationList   harness.ActionID = "compliance_policy.store_organization_list"
+	actionPolicyStoreOrganizationGet    harness.ActionID = "compliance_policy.store_organization_get"
+	actionPolicyStoreOrganizationCreate harness.ActionID = "compliance_policy.store_organization_create"
+	actionPolicyStoreOrganizationUpdate harness.ActionID = "compliance_policy.store_organization_update"
+	actionPolicyStoreOrganizationDelete harness.ActionID = "compliance_policy.store_organization_delete"
+)
+
 // Project aliases.
 const (
 	actionProjectAliasList   harness.ActionID = "project_alias.list"

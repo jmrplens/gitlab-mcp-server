@@ -24,8 +24,6 @@ const (
 	issueVirtualRegistryRoutes = 1616
 	// issueVulnerabilityRoutes tracks the vulnerability routes no action reaches.
 	issueVulnerabilityRoutes = 1617
-	// issueCompliancePolicyRoutes tracks the security policy routes no action reaches.
-	issueCompliancePolicyRoutes = 1618
 	// issueOrbitRoutes tracks the Orbit routes no action reaches.
 	issueOrbitRoutes = 1209
 	// issueDuoRoutes tracks the GitLab Duo routes no action reaches.
@@ -618,11 +616,6 @@ var routeFamilies = []routeFamily{
 		"creates an export of a group's or a project's vulnerabilities"),
 	tracked(issueVulnerabilityRoutes, 1, on(http.MethodPost), "/security/*/*/vulnerability_archive_exports",
 		"creates an export of a project's archived vulnerabilities"),
-	// The security policy domain (issueCompliancePolicyRoutes).
-	tracked(issueCompliancePolicyRoutes, 10, on(), "/*/*/security/policy_store/**",
-		"lists, reads, creates, updates and deletes the security policies a group or an organization stores"),
-	tracked(issueCompliancePolicyRoutes, 3, on(http.MethodGet), "/security/policy_store/*",
-		"lists the actions, rules and triggers a security policy is built from"),
 	// The Orbit domain (issueOrbitRoutes). The status, schema, tool, query
 	// DSL and index routes the orbit.* actions sent until GitLab.com removed
 	// them inherit SUPERSEDED_UPSTREAM; the actions read GraphQL and the POST

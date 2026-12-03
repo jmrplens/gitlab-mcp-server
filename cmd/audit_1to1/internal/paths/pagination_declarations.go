@@ -168,6 +168,29 @@ var declaredUnpaginatedCollections = []paginationDeclaration{
 			"which GitLab does paginate.",
 	},
 	{
+		Package:  toolsDir + "/compliancepolicy",
+		Action:   "compliance_policy.store_trigger_list",
+		Category: categoryEndpointNotPaginated,
+		Reason: "GET /security/policy_store/triggers declares no param at all, and its handler presents the constant " +
+			"::Gitlab::PolicyStore::Triggers::ALL with API::Entities::Govern::Trigger, without paginate " +
+			"(ee/lib/api/govern/policies.rb at v19.6.1-ee). What put this on the list is the group and organization " +
+			"policy listings of the same package, which GitLab does paginate.",
+	},
+	{
+		Package:  toolsDir + "/compliancepolicy",
+		Action:   "compliance_policy.store_action_list",
+		Category: categoryEndpointNotPaginated,
+		Reason: "GET /security/policy_store/actions declares no param, and its handler presents the constant " +
+			"::Gitlab::PolicyStore::Actions::ALL without paginate (ee/lib/api/govern/policies.rb), as the triggers' does.",
+	},
+	{
+		Package:  toolsDir + "/compliancepolicy",
+		Action:   "compliance_policy.store_rule_list",
+		Category: categoryEndpointNotPaginated,
+		Reason: "GET /security/policy_store/rules declares no param, and its handler presents the constant " +
+			"::Gitlab::PolicyStore::Rules::ALL without paginate (ee/lib/api/govern/policies.rb), as the triggers' does.",
+	},
+	{
 		Package:  toolsDir + "/commitdiscussions",
 		Action:   "repository.commit_discussion_note_list",
 		Category: categoryEndpointNotPaginated,
