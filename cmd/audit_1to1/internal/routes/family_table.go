@@ -24,8 +24,6 @@ const (
 	issueMRReviewRoutes = 1609
 	// issueRepositoryRoutes tracks the repository routes no action reaches.
 	issueRepositoryRoutes = 1610
-	// issueUserRoutes tracks the user routes no action reaches.
-	issueUserRoutes = 1612
 	// issueAdminRoutes tracks the administration routes no action reaches.
 	issueAdminRoutes = 1614
 	// issuePackageRoutes tracks the package routes no action reaches.
@@ -377,35 +375,6 @@ var routeFamilies = []routeFamily{
 		"downloads a snapshot of a project's Git repository as a tar archive: a download is an action to implement, bounded by toolutil.MaxDownloadBytes"),
 	publicEndpoint(issueRepositoryRoutes, 1, on(http.MethodGet), "/web_commits/public_key",
 		"reads the public key GitLab signs commits made in the web interface with"),
-	// The user domain (issueUserRoutes).
-	tracked(issueUserRoutes, 5, on(), "/user/applications/**",
-		"lists, reads, creates, updates and deletes the OAuth applications the caller owns; admin.application_* manage the instance's"),
-	tracked(issueUserRoutes, 1, on(http.MethodPost), "/user/gpg_keys/*/revoke",
-		"revokes one of the caller's GPG keys, which unverifies the commits it signed; user.delete_gpg_key deletes it"),
-	tracked(issueUserRoutes, 1, on(http.MethodPost), "/users/*/gpg_keys/*/revoke",
-		"an administrator revokes a user's GPG key; user.delete_gpg_key_for_user deletes it"),
-	tracked(issueUserRoutes, 2, on(), "/user/preferences",
-		"reads and updates the caller's preferences"),
-	tracked(issueUserRoutes, 2, on(), "/user/push_subscriptions",
-		"registers and unregisters a mobile device for push notifications"),
-	tracked(issueUserRoutes, 1, on(http.MethodPatch), "/user/status",
-		"updates the caller's status, leaving what it does not send as it is; user.set_status sends the PUT that replaces it"),
-	tracked(issueUserRoutes, 2, on(), "/user/support_pin",
-		"reads and creates the caller's Support PIN, which GitLab Support asks for to identify them"),
-	tracked(issueUserRoutes, 2, on(), "/users/*/support_pin/**",
-		"an administrator (assignable_when admin) reads a user's Support PIN and revokes it"),
-	tracked(issueUserRoutes, 1, on(http.MethodGet), "/user_counts",
-		"reads the caller's counts of assigned issues and merge requests, review requests and to-do items"),
-	tracked(issueUserRoutes, 1, on(http.MethodPost), "/users/*/follow",
-		"follows a user"),
-	tracked(issueUserRoutes, 1, on(http.MethodPost), "/users/*/unfollow",
-		"unfollows a user"),
-	tracked(issueUserRoutes, 1, on(http.MethodGet), "/users/*/followers",
-		"lists a user's followers"),
-	tracked(issueUserRoutes, 1, on(http.MethodGet), "/users/*/following",
-		"lists the users a user follows"),
-	tracked(issueUserRoutes, 5, on(), "/vscode/settings_sync/**",
-		"reads, writes and deletes the VS Code settings the caller syncs through GitLab: the manifest, a resource's references and one resource"),
 	// The administration domain (issueAdminRoutes).
 	tracked(issueAdminRoutes, 7, on(), "/admin/active_context/**",
 		"an administrator manages ActiveContext, the index of code embeddings GitLab Duo searches: lists its connections and activates or deactivates one, updates a collection's options and the namespaces it indexes, and clears or replays its dead queue"),

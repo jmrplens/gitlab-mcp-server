@@ -32,6 +32,53 @@ const (
 	actionUserCreateCurrentUserPAT harness.ActionID = "user.create_current_user_pat"
 )
 
+// The run user's own account settings no client-go method reaches: its
+// preferences, the PATCH of its status, its counts and its Support PIN, and
+// the administrator's read and revoke of a user's PIN.
+const (
+	actionUserPreferencesGet         harness.ActionID = "user.preferences_get"
+	actionUserPreferencesUpdate      harness.ActionID = "user.preferences_update"
+	actionUserUpdateStatus           harness.ActionID = "user.update_status"
+	actionUserCounts                 harness.ActionID = "user.counts"
+	actionUserSupportPinGet          harness.ActionID = "user.support_pin_get"
+	actionUserSupportPinCreate       harness.ActionID = "user.support_pin_create"
+	actionUserSupportPinGetForUser   harness.ActionID = "user.support_pin_get_for_user"
+	actionUserSupportPinRevokeForUsr harness.ActionID = "user.support_pin_revoke_for_user"
+)
+
+// Following another user and the two follow lists.
+const (
+	actionUserFollow    harness.ActionID = "user.follow"
+	actionUserUnfollow  harness.ActionID = "user.unfollow"
+	actionUserFollowers harness.ActionID = "user.followers"
+	actionUserFollowing harness.ActionID = "user.following"
+)
+
+// The OAuth applications the run user owns.
+const (
+	actionUserApplicationList   harness.ActionID = "user.application_list"
+	actionUserApplicationGet    harness.ActionID = "user.application_get"
+	actionUserApplicationCreate harness.ActionID = "user.application_create"
+	actionUserApplicationUpdate harness.ActionID = "user.application_update"
+	actionUserApplicationDelete harness.ActionID = "user.application_delete"
+)
+
+// The run user's mobile push subscriptions, behind a feature flag GitLab
+// ships off.
+const (
+	actionUserPushSubscriptionRegister   harness.ActionID = "user.push_subscription_register"
+	actionUserPushSubscriptionUnregister harness.ActionID = "user.push_subscription_unregister"
+)
+
+// The run user's VS Code Settings Sync.
+const (
+	actionUserVSCodeSettingsManifest  harness.ActionID = "user.vscode_settings_manifest"
+	actionUserVSCodeSettingsList      harness.ActionID = "user.vscode_settings_list"
+	actionUserVSCodeSettingsGet       harness.ActionID = "user.vscode_settings_get"
+	actionUserVSCodeSettingsUpdate    harness.ActionID = "user.vscode_settings_update"
+	actionUserVSCodeSettingsDeleteAll harness.ActionID = "user.vscode_settings_delete_all"
+)
+
 // The administrator's operations on another account: its whole life, the
 // pending sign-ups, the identity, the runner and the two-factor reset.
 const (
@@ -84,6 +131,8 @@ const (
 	actionUserAddGPGKeyForUser    harness.ActionID = "user.add_gpg_key_for_user"
 	actionUserGetGPGKeyForUser    harness.ActionID = "user.get_gpg_key_for_user"
 	actionUserDeleteGPGKeyForUser harness.ActionID = "user.delete_gpg_key_for_user"
+	actionUserRevokeGPGKey        harness.ActionID = "user.revoke_gpg_key"
+	actionUserRevokeGPGKeyForUser harness.ActionID = "user.revoke_gpg_key_for_user"
 )
 
 // Impersonation tokens of another user, and the personal token an

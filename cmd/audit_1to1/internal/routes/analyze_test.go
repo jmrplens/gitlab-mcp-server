@@ -1119,7 +1119,20 @@ var protocolDownloads = map[string]string{
 // three branch routes client-go does not model, retiring the branch domain's
 // issue: the existence check (branch.exists, a HEAD) and the protect and
 // unprotect of the branches API (branch.legacy_protect and legacy_unprotect),
-// each sent through NewRequest.
+// each sent through NewRequest. It took the
+// 26 routes of the user domain, none of which client-go models, retiring its
+// issue: the two GPG key revokes (user.revoke_gpg_key and
+// revoke_gpg_key_for_user), the caller's preferences (user.preferences_get
+// and preferences_update), the PATCH of its status (user.update_status), its
+// counts (user.counts), the four Support PIN routes (user.support_pin_get,
+// support_pin_create, support_pin_get_for_user and
+// support_pin_revoke_for_user), following (user.follow, unfollow, followers
+// and following), the caller's OAuth applications (user.application_list,
+// application_get, application_create, application_update and
+// application_delete), its mobile push subscriptions
+// (user.push_subscription_register and push_subscription_unregister) and its
+// VS Code Settings Sync (user.vscode_settings_manifest, vscode_settings_list,
+// vscode_settings_get, vscode_settings_update and vscode_settings_delete_all).
 // No route is left a finding: a REST route whose operation an
 // action does over GraphQL is covered-by-graphql, a package manager's or
 // MLflow's protocol is client-protocol, and the rest is tracked by the issue
@@ -1156,7 +1169,7 @@ func TestRun_Repository_AdjudicatesEveryRouteNoActionReaches(t *testing.T) {
 			mislabeled = append(mislabeled, route.Route)
 		}
 	}
-	want := map[string]int{categoryTracked: 511, categoryClientProtocol: 150, categoryCoveredByGraphQL: 51}
+	want := map[string]int{categoryTracked: 485, categoryClientProtocol: 150, categoryCoveredByGraphQL: 51}
 	if !reflect.DeepEqual(categories, want) || len(issues) != 18 || !issues[issueVirtualRegistryRoutes] || !issues[issueDuoRoutes] {
 		t.Errorf("declared %v under %d issues; want %v under one issue for each of 16 catalog domains and of the virtual registries and GitLab Duo, which it does not hold yet", categories, len(issues), want)
 	}
