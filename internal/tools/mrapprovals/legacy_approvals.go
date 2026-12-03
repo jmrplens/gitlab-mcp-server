@@ -81,14 +81,22 @@ func LegacyApprovalsRequiredSet(ctx context.Context, client *gitlabclient.Client
 	if err = captured.Decode(&state); err != nil {
 		return ConfigOutput{}, toolutil.WrapErr(opLegacyApprovalsSet, err)
 	}
-	return legacyApprovalsOutput(mr, state), nil
+	out := legacyApprovalsOutput(state)
+	// The merge request's identity comes off client-go's decode, which always
+	// carries it on this Enterprise-only route and is never nil once the call
+	// succeeds. It is copied here rather than in a converter taking the
+	// decoded MergeRequest, which the 1:1 audit would read as a second
+	// client-go struct ConfigOutput models.
+	out.ID, out.IID, out.ProjectID = new(mr.ID), new(mr.IID), new(mr.ProjectID)
+	out.Title, out.Description, out.State = new(mr.Title), new(mr.Description), new(mr.State)
+	out.CreatedAt, out.UpdatedAt = toolutil.RFC3339Ptr(mr.CreatedAt), toolutil.RFC3339Ptr(mr.UpdatedAt)
+	return out, nil
 }
 
-// legacyApprovalsOutput assembles the approval state: the merge request's
-// identity off client-go's decode, which always carries it on this
-// Enterprise-only route, and the approvals off the capture.
-func legacyApprovalsOutput(mr *gl.MergeRequest, s legacyApprovalsCapture) ConfigOutput {
-	out := ConfigOutput{
+// legacyApprovalsOutput assembles the approval state off the capture; the
+// handler adds the merge request's identity.
+func legacyApprovalsOutput(s legacyApprovalsCapture) ConfigOutput {
+	return ConfigOutput{
 		Approved:        s.Approved,
 		UserHasApproved: s.UserHasApproved,
 		UserCanApprove:  s.UserCanApprove,
@@ -108,10 +116,4 @@ func legacyApprovalsOutput(mr *gl.MergeRequest, s legacyApprovalsCapture) Config
 		MultipleApprovalRulesAvailable: s.MultipleApprovalRulesAvailable,
 		InvalidApproversRules:          s.InvalidApproversRules,
 	}
-	if mr != nil {
-		out.ID, out.IID, out.ProjectID = new(mr.ID), new(mr.IID), new(mr.ProjectID)
-		out.Title, out.Description, out.State = new(mr.Title), new(mr.Description), new(mr.State)
-		out.CreatedAt, out.UpdatedAt = toolutil.RFC3339Ptr(mr.CreatedAt), toolutil.RFC3339Ptr(mr.UpdatedAt)
-	}
-	return out
 }

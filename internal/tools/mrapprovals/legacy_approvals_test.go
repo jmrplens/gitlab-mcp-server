@@ -138,10 +138,11 @@ func TestLegacyApprovalsRequiredSet_PassesTheCallersContext(t *testing.T) {
 	}
 }
 
-// TestLegacyApprovalsOutput_NoMergeRequest_KeepsTheCapture asserts that a nil
-// decode leaves the identity absent and the approvals as captured.
-func TestLegacyApprovalsOutput_NoMergeRequest_KeepsTheCapture(t *testing.T) {
-	out := legacyApprovalsOutput(nil, legacyApprovalsCapture{Approved: true})
+// TestLegacyApprovalsOutput_Capture_LeavesTheIdentityToTheHandler asserts
+// that the capture alone fills the approvals and no identity, which the
+// handler copies from client-go's decode.
+func TestLegacyApprovalsOutput_Capture_LeavesTheIdentityToTheHandler(t *testing.T) {
+	out := legacyApprovalsOutput(legacyApprovalsCapture{Approved: true})
 	if out.ID != nil || !out.Approved {
 		t.Errorf("output = %+v, want no identity and approved", out)
 	}
