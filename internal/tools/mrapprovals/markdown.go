@@ -272,7 +272,41 @@ func FormatRuleMarkdown(r RuleOutput) string {
 	return b.String()
 }
 
+// FormatMRSettingsMarkdown renders a merge request's approval rules as the
+// approval settings API answers them: the card of one object, with the rules
+// as a nested collection that says which are satisfied and by whom.
+func FormatMRSettingsMarkdown(s MRSettingsOutput) string {
+	var b strings.Builder
+	c := toolutil.NewCard(&b, "MR Approval Settings")
+	c.Bool("Rules overwritten", s.ApprovalRulesOverwritten)
+	c.Int("Rules", int64(len(s.Rules)))
+	if len(s.Rules) == 0 {
+		c.Note("No approval rules apply to this merge request.")
+		c.End(toolutil.HintAction(actionApprovalRuleCreate, "add an approval rule"))
+		return b.String()
+	}
+	t := c.Table("Rules", "ID", "Name", "Type", "Required", "Approved", "Code Owner", "Approved By", "Commented By")
+	for _, r := range s.Rules {
+		t.Row(
+			strconv.FormatInt(r.ID, 10),
+			toolutil.EscapeMdTableCell(r.Name),
+			toolutil.EscapeMdTableCell(r.RuleType),
+			strconv.FormatInt(r.ApprovalsRequired, 10),
+			toolutil.BoolEmoji(r.Approved),
+			toolutil.BoolEmoji(r.CodeOwner),
+			userList(r.ApprovedBy),
+			userList(r.CommentedBy),
+		)
+	}
+	c.End(
+		toolutil.HintAction(actionApprovalRuleGet, "read one of these rules in full"),
+		toolutil.HintAction(actionMRApprove, "approve this merge request"),
+	)
+	return b.String()
+}
+
 func init() {
+	toolutil.RegisterMarkdown(FormatMRSettingsMarkdown)
 	toolutil.RegisterMarkdown(FormatStateMarkdown)
 	toolutil.RegisterMarkdown(FormatRulesMarkdown)
 	toolutil.RegisterMarkdown(FormatConfigMarkdown)

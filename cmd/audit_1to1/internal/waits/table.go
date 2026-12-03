@@ -589,6 +589,42 @@ var upstreamWaits = []Entry{
 	},
 	{
 		Category: CategoryUpstream,
+		Sites:    []string{"mergerequests.ListBlockees", "mergerequests.GetDependency"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "GET /projects/:/merge_requests/:/blockees"},
+			NoMethodFor{Route: "GET /projects/:/merge_requests/:/blocks/:"},
+		},
+		Reason: "client-go's MergeRequestsService lists, creates and deletes a merge request's dependencies but has no method for GET /projects/:id/merge_requests/:merge_request_iid/blockees nor for the GET of one dependency at .../blocks/:block_id, so merge_request.blockees_list and merge_request.dependency_get send them through NewRequest and decode the MergeRequestDependency entity into client-go's, with the blocked merge request it does not model read off the capture",
+	},
+	{
+		Category:   CategoryUpstream,
+		Sites:      []string{"mergerequests.MergeRef"},
+		Predicates: []Predicate{NoMethodFor{Route: "GET /projects/:/merge_requests/:/merge_ref"}},
+		Reason:     "client-go has no method for GET /projects/:id/merge_requests/:merge_request_iid/merge_ref, which merges the source branch into refs/merge-requests/:iid/merge and answers its HEAD, so merge_request.merge_ref sends it through NewRequest",
+	},
+	{
+		Category: CategoryUpstream,
+		Sites:    []string{"mergerequests.CodeReviewAnalytics"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "GET /analytics/code_review"},
+			LacksKey{Type: "ListOptions", Key: "project_id"},
+			LacksKey{Type: "ListOptions", Key: "label_name"},
+			LacksKey{Type: "ListOptions", Key: "milestone_title"},
+			LacksKey{Type: "ListOptions", Key: "not"},
+		},
+		Reason: "client-go has no method for GET /analytics/code_review, the Code Review Analytics list GitLab's EE codebase mounts, so merge_request.code_review_analytics sends it through NewRequest with the project, the label and milestone filters and their not[] negations beside client-go's ListOptions",
+	},
+	{
+		Category: CategoryUpstream,
+		Sites:    []string{"mrapprovals.rawGetApprovalRule", "mrapprovals.GetMRSettings"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "GET /projects/:/merge_requests/:/approval_rules/:"},
+			NoMethodFor{Route: "GET /projects/:/merge_requests/:/approval_settings"},
+		},
+		Reason: "client-go's MergeRequestApprovalsService lists, creates, updates and deletes a merge request's approval rules but has no method for the GET of one rule nor for GET /projects/:id/merge_requests/:merge_request_iid/approval_settings, so merge_request.approval_rule_get and merge_request.approval_settings_mr_get send them through NewRequest, the rule decoding into mrapprovals' own rule as the list does",
+	},
+	{
+		Category: CategoryUpstream,
 		Sites:    []string{"dependencies.postNamespaceExport"},
 		Predicates: []Predicate{
 			NoMethodFor{Route: "POST /projects/:/dependency_list_exports"},

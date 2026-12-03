@@ -919,16 +919,18 @@ func TestRun_Repository_HoldsTheRoutesClientGoLaterModels(t *testing.T) {
 // TestRun_Repository_DeclaresTheRoutesADecisionDoesNotCarryOnto fixes the
 // routes no action reaches whose client-go method no decision carries onto
 // them: whatever decision there is stays on the route and does not carry,
-// and a tracked row answers the route. Six were decided COVERED_GENERIC,
+// and a tracked row answers the route. Five were decided COVERED_GENERIC,
 // which says another route covers the capability, the question this scope
 // asks: a group's and a project's direct members, a group's subgroups, the
-// delete of an LDAP link by its cn, a merge request's changes and the PUT of
-// the error tracking settings. Ten were decided INTENTIONAL_SKIP_*: nine
-// downloads (a group's avatar, its relations export, the Markdown uploads of
-// a group and of a project, a secure file and two Terraform states) and the
-// deprecated write of a merge request's approvals; an eleventh, the streamed
-// repository archive, is no longer here since repository.archive_download
-// sends it. An action still to
+// delete of an LDAP link by its cn and the PUT of the error tracking
+// settings; a sixth, a merge request's changes, is no longer here since
+// merge_request.legacy_changes sends it. Nine were decided
+// INTENTIONAL_SKIP_*, all downloads (a group's avatar, its relations export,
+// the Markdown uploads of a group and of a project, a secure file and two
+// Terraform states); two more, the streamed repository archive and the
+// deprecated write of a merge request's approvals, are no longer here since
+// repository.archive_download and merge_request.legacy_approvals_required_set
+// send them. An action still to
 // implement is no method R-ACTION may settle, so those seventeen entries left
 // acceptedMissingMethods and their methods are decided by nothing, R-ACTION's
 // backlog. The creation of a vulnerability from a finding is decided
@@ -947,24 +949,22 @@ func TestRun_Repository_DeclaresTheRoutesADecisionDoesNotCarryOnto(t *testing.T)
 	}
 	none := func(method string) string { return method + " " + adjudicationNone }
 	cases := map[string]struct{ decisions, reason string }{
-		"GET /groups/:id/members":                                        {decisions: none("Groups.ListGroupMembers")},
-		"GET /projects/:id/members":                                      {decisions: none("ProjectMembers.ListProjectMembers")},
-		"GET /groups/:id/subgroups":                                      {decisions: none("Groups.ListSubGroups")},
-		"DELETE /groups/:id/ldap_group_links/:cn":                        {decisions: none("Groups.DeleteGroupLDAPLink")},
-		"GET /projects/:id/merge_requests/:merge_request_iid/changes":    {decisions: none("MergeRequests.GetMergeRequestChanges")},
-		"PUT /projects/:id/error_tracking/settings":                      {decisions: none("ErrorTracking.CreateErrorTrackingSettings")},
-		"GET /groups/:id/avatar":                                         {decisions: none("Groups.DownloadAvatar")},
-		"GET /groups/:id/export_relations/download":                      {decisions: none("GroupRelationsExport.ExportDownload")},
-		"GET /groups/:id/uploads/:upload_id":                             {decisions: none("GroupMarkdownUploads.DownloadGroupMarkdownUploadByID")},
-		"GET /groups/:id/uploads/:secret/:filename":                      {decisions: none("GroupMarkdownUploads.DownloadGroupMarkdownUploadBySecretAndFilename")},
-		"GET /projects/:id/uploads/:upload_id":                           {decisions: none("ProjectMarkdownUploads.DownloadProjectMarkdownUploadByID")},
-		"GET /projects/:id/uploads/:secret/:filename":                    {decisions: none("ProjectMarkdownUploads.DownloadProjectMarkdownUploadBySecretAndFilename")},
-		"GET /projects/:id/secure_files/:secure_file_id/download":        {decisions: none("SecureFiles.DownloadSecureFile")},
-		"GET /projects/:id/terraform/state/:name":                        {decisions: none("TerraformStates.DownloadLatest")},
-		"GET /projects/:id/terraform/state/:name/versions/:serial":       {decisions: none("TerraformStates.Download")},
-		"POST /projects/:id/merge_requests/:merge_request_iid/approvals": {decisions: none("MergeRequestApprovals.ChangeApprovalConfiguration")},
-		"POST /projects/:id/vulnerabilities":                             {decisions: "ProjectVulnerabilities.CreateVulnerability COVERED_GRAPHQL"},
-		"GET /projects/:id/integrations":                                 {reason: "GET /projects/:id/services"},
+		"GET /groups/:id/members":                                  {decisions: none("Groups.ListGroupMembers")},
+		"GET /projects/:id/members":                                {decisions: none("ProjectMembers.ListProjectMembers")},
+		"GET /groups/:id/subgroups":                                {decisions: none("Groups.ListSubGroups")},
+		"DELETE /groups/:id/ldap_group_links/:cn":                  {decisions: none("Groups.DeleteGroupLDAPLink")},
+		"PUT /projects/:id/error_tracking/settings":                {decisions: none("ErrorTracking.CreateErrorTrackingSettings")},
+		"GET /groups/:id/avatar":                                   {decisions: none("Groups.DownloadAvatar")},
+		"GET /groups/:id/export_relations/download":                {decisions: none("GroupRelationsExport.ExportDownload")},
+		"GET /groups/:id/uploads/:upload_id":                       {decisions: none("GroupMarkdownUploads.DownloadGroupMarkdownUploadByID")},
+		"GET /groups/:id/uploads/:secret/:filename":                {decisions: none("GroupMarkdownUploads.DownloadGroupMarkdownUploadBySecretAndFilename")},
+		"GET /projects/:id/uploads/:upload_id":                     {decisions: none("ProjectMarkdownUploads.DownloadProjectMarkdownUploadByID")},
+		"GET /projects/:id/uploads/:secret/:filename":              {decisions: none("ProjectMarkdownUploads.DownloadProjectMarkdownUploadBySecretAndFilename")},
+		"GET /projects/:id/secure_files/:secure_file_id/download":  {decisions: none("SecureFiles.DownloadSecureFile")},
+		"GET /projects/:id/terraform/state/:name":                  {decisions: none("TerraformStates.DownloadLatest")},
+		"GET /projects/:id/terraform/state/:name/versions/:serial": {decisions: none("TerraformStates.Download")},
+		"POST /projects/:id/vulnerabilities":                       {decisions: "ProjectVulnerabilities.CreateVulnerability COVERED_GRAPHQL"},
+		"GET /projects/:id/integrations":                           {reason: "GET /projects/:id/services"},
 	}
 	for name, want := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -1184,12 +1184,22 @@ var protocolDownloads = map[string]string{
 // NewRequest, the read of one pipeline schedule variable
 // (pipeline.schedule_get_variable) and the merge request that adds a CI/CD
 // configuration, which only the EE codebase mounts
-// (merge_request.create_ci_config).
+// (merge_request.create_ci_config). It took the eight routes of the merge
+// request domain and retired its issue: the deprecated changes read through client-go's
+// GetMergeRequestChanges (merge_request.legacy_changes) and the deprecated
+// approvals write through its ChangeApprovalConfiguration
+// (merge_request.legacy_approvals_required_set), and, through NewRequest,
+// one approval rule (merge_request.approval_rule_get), the approval
+// settings of a merge request (merge_request.approval_settings_mr_get), the
+// merge requests one blocks (merge_request.blockees_list), one dependency
+// (merge_request.dependency_get), the merge ref
+// (merge_request.merge_ref) and Code Review Analytics
+// (merge_request.code_review_analytics).
 // No route is left a finding: a REST route whose operation an
 // action does over GraphQL is covered-by-graphql, a package manager's,
 // MLflow's or the GitLab Runner's protocol is client-protocol, and the rest
 // is tracked by the issue of its domain, an administrator's, a GitLab.com
-// and a tier's route among them, under 12 issues: one for each of 10
+// and a tier's route among them, under 11 issues: one for each of 9
 // domains of the catalog and one
 // for each of the two it does not hold yet, the virtual registries and
 // GitLab Duo. A download is tracked even where its protocol is
@@ -1222,9 +1232,9 @@ func TestRun_Repository_AdjudicatesEveryRouteNoActionReaches(t *testing.T) {
 			mislabeled = append(mislabeled, route.Route)
 		}
 	}
-	want := map[string]int{categoryTracked: 460, categoryClientProtocol: 152, categoryCoveredByGraphQL: 51}
-	if !reflect.DeepEqual(categories, want) || len(issues) != 12 || !issues[issueVirtualRegistryRoutes] || !issues[issueDuoRoutes] {
-		t.Errorf("declared %v under %d issues; want %v under one issue for each of 10 catalog domains and of the virtual registries and GitLab Duo, which it does not hold yet", categories, len(issues), want)
+	want := map[string]int{categoryTracked: 452, categoryClientProtocol: 152, categoryCoveredByGraphQL: 51}
+	if !reflect.DeepEqual(categories, want) || len(issues) != 11 || !issues[issueVirtualRegistryRoutes] || !issues[issueDuoRoutes] {
+		t.Errorf("declared %v under %d issues; want %v under one issue for each of 9 catalog domains and of the virtual registries and GitLab Duo, which it does not hold yet", categories, len(issues), want)
 	}
 	if len(public) != 13 || len(mislabeled) != 0 {
 		t.Errorf("%d public_endpoint routes tracked, want 13; routes whose reason says they are public and they are not, or the reverse: %q", len(public), mislabeled)

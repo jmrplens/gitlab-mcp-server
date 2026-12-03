@@ -126,6 +126,24 @@ var declaredUndocumentedEndpoints = []endpointDeclaration{
 			":id/repository/branches/:branch/unprotect, the live record holds it, and branch.legacy_unprotect sends it.",
 	},
 	{
+		Shape:    "/projects/*/merge_requests/*/blocks/*",
+		Methods:  []string{"GET"},
+		Category: categoryUndocumentedMethod,
+		Reason: "merge_requests.md documents the DELETE of one merge request dependency and the list and POST of the " +
+			"dependencies, and not the GET of one. GitLab's EE codebase mounts it ('Retrieve a merge request dependency', " +
+			"presenting the dependency entity the list presents), the live record holds it, and merge_request.dependency_get " +
+			"sends it through NewRequest, since client-go has no method for it.",
+	},
+	{
+		Shape:    "/projects/*/merge_requests/*/approvals",
+		Methods:  []string{"POST"},
+		Category: categoryDeprecatedRoute,
+		Reason: "merge_request_approvals.md documents the GET of a merge request's approvals and no longer its POST, the " +
+			"'Change approval-related configuration' write GitLab deprecated in 16.0 for the merge request's approval " +
+			"rules. GitLab's EE codebase still mounts it, the live record holds it, and " +
+			"merge_request.legacy_approvals_required_set sends it through client-go's ChangeApprovalConfiguration.",
+	},
+	{
 		Shape:    "/projects/*/packages/generic/...",
 		Category: categoryDocumentedElsewhere,
 		Reason: "the generic package registry is documented under doc/user/packages/generic_packages, not under " +
@@ -336,6 +354,25 @@ var declaredUndocumentedEndpoints = []endpointDeclaration{
 		Category: categoryUndocumentedAPI,
 		Reason: "the administrator's half of the same pair: GitLab mounts the revoke of a user's GPG key, the live " +
 			"record holds it, and user.revoke_gpg_key_for_user sends it.",
+	},
+	{
+		Shape:    "/projects/*/merge_requests/*/approval_settings",
+		Methods:  []string{"GET"},
+		Category: categoryUndocumentedAPI,
+		Reason: "no page under doc/api spells the approval settings of one merge request: " +
+			"merge_request_approval_settings.md documents a group's and a project's, and merge_request_approvals.md the " +
+			"rules and the state of a merge request. GitLab's EE codebase mounts it ('List approval rules for merge " +
+			"request', with target_branch), the live record holds it, and merge_request.approval_settings_mr_get sends it " +
+			"through NewRequest.",
+	},
+	{
+		Shape:    "/analytics/code_review",
+		Methods:  []string{"GET"},
+		Category: categoryUndocumentedAPI,
+		Reason: "Code Review Analytics is documented as a feature (doc/user/analytics/code_review_analytics.md, Premium) " +
+			"and its API on no page under doc/api. GitLab's EE codebase mounts it ('List code review information about " +
+			"project', for the project_id in the query), the live record holds it, and merge_request.code_review_analytics " +
+			"sends it through NewRequest.",
 	},
 	{
 		Shape:    "/token_exchange",

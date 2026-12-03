@@ -420,6 +420,18 @@ const (
 // only GitLab's EE codebase mounts (issue 1604).
 const actionMRCreateCIConfig harness.ActionID = "merge_request.create_ci_config"
 
+// The licensed merge request routes R-ROUTE added (issue 1608): one approval
+// rule, a merge request's approval settings, the deprecated approvals write,
+// the merge requests one blocks, one dependency, and Code Review Analytics.
+const (
+	actionMRApprovalRuleGet       harness.ActionID = "merge_request.approval_rule_get"
+	actionMRApprovalSettingsMRGet harness.ActionID = "merge_request.approval_settings_mr_get"
+	actionMRLegacyApprovalsSet    harness.ActionID = "merge_request.legacy_approvals_required_set"
+	actionMRBlockeesList          harness.ActionID = "merge_request.blockees_list"
+	actionMRDependencyGet         harness.ActionID = "merge_request.dependency_get"
+	actionMRCodeReviewAnalytics   harness.ActionID = "merge_request.code_review_analytics"
+)
+
 // The reviewers of a merge request, Free in the catalog and paged here
 // because a list of two reviewers is a licensed one: Community Edition keeps
 // a single reviewer per request.

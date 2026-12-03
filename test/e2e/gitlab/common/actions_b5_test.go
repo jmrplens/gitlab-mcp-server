@@ -91,6 +91,13 @@ const (
 	actionMergeRequestStateEventList harness.ActionID = "merge_request.event_mr_state_list"
 )
 
+// The two merge request reads every edition serves that R-ROUTE added
+// (issue 1608): the deprecated changes route and the merge ref.
+const (
+	actionMergeRequestLegacyChanges harness.ActionID = "merge_request.legacy_changes"
+	actionMergeRequestMergeRef      harness.ActionID = "merge_request.merge_ref"
+)
+
 // The Free half of a merge request's approval and merge lifecycle: the
 // approve and unapprove GitLab serves every edition, the configuration read
 // that shows them, the rebase, the pipelines listing and the merge itself.

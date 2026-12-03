@@ -584,25 +584,153 @@ func FormatDependenciesMarkdown(out DependenciesOutput) string {
 	if len(out.Dependencies) == 0 {
 		return toolutil.EmptyMessage("dependencies")
 	}
+	return dependencyTable("MR Dependencies", "Blocking MR", out.Dependencies, out.Pagination,
+		func(d DependencyOutput) *BlockingMergeRequestOutput { return d.BlockingMergeRequest },
+		toolutil.HintAction(actionMRGet, "view a blocking merge request"),
+		toolutil.HintAction(actionMRMerge, "merge a blocker to clear the dependency"),
+	)
+}
+
+// FormatBlockeesMarkdown renders the merge requests a merge request blocks as
+// a Markdown table, each row naming the blocked end of the dependency.
+func FormatBlockeesMarkdown(out BlockeesOutput) string {
+	if len(out.Blockees) == 0 {
+		return toolutil.EmptyMessage("merge requests blocked by this one")
+	}
+	return dependencyTable("Blocked MRs", "Blocked MR", out.Blockees, out.Pagination,
+		func(d DependencyOutput) *BlockingMergeRequestOutput { return d.BlockedMergeRequest },
+		toolutil.HintAction(actionMRDependencyGet, "read one of these dependencies in full"),
+		toolutil.HintAction(actionMRMerge, "merge this merge request to unblock them"),
+	)
+}
+
+// dependencyTable renders a page of dependencies as a table of the end each
+// row is about, which end picks: the blocking merge request of a
+// dependencies list, the blocked one of a blockees list.
+func dependencyTable(heading, column string, deps []DependencyOutput, page toolutil.PaginationOutput, end func(DependencyOutput) *BlockingMergeRequestOutput, hints ...string) string {
 	var b strings.Builder
-	toolutil.WriteListHeading(&b, "MR Dependencies", len(out.Dependencies), out.Pagination)
-	b.WriteString(toolutil.MarkdownTableHeader("ID", "Blocking MR", "Title", "State"))
-	for _, d := range out.Dependencies {
+	toolutil.WriteListHeading(&b, heading, len(deps), page)
+	b.WriteString(toolutil.MarkdownTableHeader("ID", column, "Title", "State"))
+	for _, d := range deps {
 		reference, title, state := "", "", ""
-		if bmr := d.BlockingMergeRequest; bmr != nil {
-			reference = toolutil.MdTitleLink(fmt.Sprintf("!%d", bmr.IID), bmr.WebURL)
-			title, state = toolutil.EscapeMdTableCell(bmr.Title), mrStateCell(bmr.State)
+		if mr := end(d); mr != nil {
+			reference = toolutil.MdTitleLink(fmt.Sprintf("!%d", mr.IID), mr.WebURL)
+			title, state = toolutil.EscapeMdTableCell(mr.Title), mrStateCell(mr.State)
 		}
 		b.WriteString(toolutil.MarkdownTableRow(strconv.FormatInt(d.ID, 10), reference, title, state))
 	}
-	toolutil.WriteListFooter(&b, out.Pagination, true,
-		toolutil.HintAction(actionMRGet, "view a blocking merge request"),
-		toolutil.HintAction(actionMRMerge, "merge a blocker to clear the dependency"),
+	toolutil.WriteListFooter(&b, page, true, hints...)
+	return b.String()
+}
+
+// FormatLegacyChangesMarkdown renders a merge request with its changes: the
+// merge request's own card, then the changed files as a table, then each
+// diff in a fence sized to its content.
+func FormatLegacyChangesMarkdown(out LegacyChangesOutput) string {
+	var b strings.Builder
+	b.WriteString(FormatMarkdown(out.MergeRequest))
+	c := toolutil.NewCard(&b, fmt.Sprintf("Changes of !%d", out.MergeRequest.IID))
+	c.Int("Files", int64(len(out.Changes)))
+	c.Warn("Diff limits cut the list short (pass access_raw_diffs)", out.Overflow)
+	if len(out.Changes) > 0 {
+		t := c.Table("Files", "Path", "Status")
+		for _, d := range out.Changes {
+			t.Row(toolutil.EscapeMdTableCell(d.NewPath), legacyChangeStatus(d))
+		}
+		for _, d := range out.Changes {
+			c.Fence(d.NewPath, "diff", d.Diff)
+		}
+	}
+	c.End(
+		toolutil.HintAction(actionChangesGet, "page through the diffs with the current diffs list"),
+		toolutil.HintAction(actionMRGet, "read the merge request alone"),
 	)
 	return b.String()
 }
 
+// legacyChangeStatus names what happened to a file.
+func legacyChangeStatus(d LegacyChangeOutput) string {
+	switch {
+	case d.NewFile:
+		return "added"
+	case d.DeletedFile:
+		return "deleted"
+	case d.RenamedFile:
+		return "renamed from " + toolutil.EscapeMdTableCell(d.OldPath)
+	default:
+		return "modified"
+	}
+}
+
+// FormatMergeRefMarkdown renders the merge ref's HEAD as the card of one
+// object.
+func FormatMergeRefMarkdown(out MergeRefOutput) string {
+	var b strings.Builder
+	c := toolutil.NewCard(&b, fmt.Sprintf("Merge Ref of !%d", out.MergeRequestIID))
+	c.Code("Commit", out.CommitID)
+	c.Note("The source branch merges cleanly into the target: this commit is what the merge would produce.")
+	c.End(
+		toolutil.HintAction(actionCommitGet, "read the merge commit"),
+		toolutil.HintAction(actionMRMerge, "merge the merge request"),
+	)
+	return b.String()
+}
+
+// FormatCodeReviewAnalyticsMarkdown renders a project's open merge requests
+// with their review metrics as a Markdown table.
+func FormatCodeReviewAnalyticsMarkdown(out CodeReviewAnalyticsOutput) string {
+	if len(out.MergeRequests) == 0 {
+		return toolutil.EmptyMessage("open merge requests with code review metrics")
+	}
+	var b strings.Builder
+	toolutil.WriteListHeading(&b, "Code Review Analytics", len(out.MergeRequests), out.Pagination)
+	b.WriteString(toolutil.MarkdownTableHeader("MR", "Title", "Author", "Notes", "Approvals", "Review Hours", "Changes"))
+	for _, mr := range out.MergeRequests {
+		author := ""
+		if mr.Author != nil {
+			author = toolutil.MdUserLink(mr.Author.Username, mr.Author.WebURL)
+		}
+		review := "-"
+		if mr.ReviewTime != nil {
+			review = strconv.FormatInt(*mr.ReviewTime, 10)
+		}
+		b.WriteString(toolutil.MarkdownTableRow(
+			toolutil.MdTitleLink(fmt.Sprintf("!%d", mr.IID), mr.WebURL),
+			toolutil.EscapeMdTableCell(mr.Title),
+			author,
+			strconv.FormatInt(mr.NotesCount, 10),
+			strconv.Itoa(len(mr.ApprovedBy)),
+			review,
+			codeReviewDiffCell(mr.DiffStats),
+		))
+	}
+	toolutil.WriteListFooter(&b, out.Pagination, true,
+		toolutil.HintAction(actionMRGet, "read one of these merge requests"),
+	)
+	return b.String()
+}
+
+// codeReviewDiffCell renders a change's size as +additions/-deletions, or a
+// dash when GitLab sent no counts.
+func codeReviewDiffCell(s *CodeReviewDiffStatsOutput) string {
+	if s == nil || (s.Additions == nil && s.Deletions == nil) {
+		return "-"
+	}
+	var additions, deletions int64
+	if s.Additions != nil {
+		additions = *s.Additions
+	}
+	if s.Deletions != nil {
+		deletions = *s.Deletions
+	}
+	return fmt.Sprintf("+%d/-%d", additions, deletions)
+}
+
 func init() {
+	toolutil.RegisterMarkdown(FormatBlockeesMarkdown)
+	toolutil.RegisterMarkdown(FormatLegacyChangesMarkdown)
+	toolutil.RegisterMarkdown(FormatMergeRefMarkdown)
+	toolutil.RegisterMarkdown(FormatCodeReviewAnalyticsMarkdown)
 	toolutil.RegisterMarkdownResult(formatMergeRequestNotFound)
 	toolutil.RegisterMarkdown(FormatMarkdown)
 	toolutil.RegisterMarkdown(FormatListMarkdown)

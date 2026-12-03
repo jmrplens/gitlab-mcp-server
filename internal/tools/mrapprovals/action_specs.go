@@ -23,8 +23,20 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		approvalPremiumSpec(approvalCreateSpec("approval_rule_create", toolutil.RouteAction(client, CreateRule), "gitlab_mr_approval_rule_create")),
 		approvalPremiumSpec(approvalUpdateSpec("approval_rule_update", toolutil.RouteAction(client, UpdateRule), "gitlab_mr_approval_rule_update")),
 		approvalPremiumSpec(approvalDeleteSpec("approval_rule_delete", toolutil.DestructiveAction(client, deleteRuleOutput), "gitlab_mr_approval_rule_delete")),
+		approvalPremiumSpec(approvalReadSpec("approval_rule_get", toolutil.RouteAction(client, GetRule), toolApprovalRuleGet)),
+		approvalPremiumSpec(approvalReadSpec("approval_settings_mr_get", toolutil.RouteAction(client, GetMRSettings), toolApprovalSettingsMRGet)),
+		// The deprecated write of the approvals a merge request requires, which
+		// only GitLab's EE codebase mounts.
+		approvalPremiumSpec(approvalUpdateSpec("legacy_approvals_required_set", toolutil.RouteAction(client, LegacyApprovalsRequiredSet), toolLegacyApprovalsSet)),
 	}
 }
+
+// Individual tool names of the actions R-ROUTE added (issue 1608).
+const (
+	toolApprovalRuleGet       = "gitlab_mr_approval_rule_get"
+	toolApprovalSettingsMRGet = "gitlab_mr_approval_settings_get"
+	toolLegacyApprovalsSet    = "gitlab_mr_legacy_approvals_required_set"
+)
 
 func resetOutput(ctx context.Context, client *gitlabclient.Client, input ResetInput) (toolutil.DeleteOutput, error) {
 	if err := Reset(ctx, client, input); err != nil {
@@ -54,6 +66,9 @@ const (
 	actionApprovalRuleDelete = "merge_request.approval_rule_delete"
 	actionMRApprove          = "merge_request.approve"
 	actionMRUnapprove        = "merge_request.unapprove"
+
+	actionApprovalRuleGet            = "merge_request.approval_rule_get"
+	actionApprovalSettingsProjectGet = "merge_request.approval_settings_project_get"
 )
 
 // approvalPremiumSpec marks an MR approval action as Premium/Ultimate so the
@@ -218,5 +233,42 @@ var approvalActionMeta = map[string]toolutil.ActionMetaEntry{
 			"approval_rule_id":  ruleIDGuidance,
 		},
 		Description: "Delete an approval rule from a merge request. Returns: a success confirmation. See also: gitlab_mr_approval_rules, gitlab_mr_approval_rule_update, gitlab_mr_approval_rule_create.",
+	},
+	toolApprovalRuleGet: {
+		Usage:   "Read one approval rule of a merge request by its approval_rule_id: its type, required approvals, eligible approvers, users, groups and the project rule it came from. Use it to check a single rule before updating it. Requires Premium/Ultimate.",
+		Aliases: []string{"get mr approval rule", "show merge request approval rule", "read one approval rule of a merge request"},
+		Related: []string{actionApprovalRules, actionApprovalRuleUpdate, actionApprovalRuleDelete},
+		Guidance: map[string]toolutil.ParameterGuidance{
+			"project_id":        projectScopeGuidance,
+			"merge_request_iid": mrIIDGuidance,
+			"approval_rule_id":  ruleIDGuidance,
+		},
+		Description: "Get one approval rule of a merge request. Returns: the rule with its type, required count, overridden flag, eligible approvers, users, groups, and source rule. See also: gitlab_mr_approval_rules, gitlab_mr_approval_rule_update, gitlab_mr_approval_rule_delete.",
+	},
+	toolApprovalSettingsMRGet: {
+		Usage:   "Read a merge request's approval rules through the approval settings API, which adds to each rule whether it is approved, who approved it, who commented, its approvers and whether it is a code owner rule. Pass target_branch to read the rules scoped to another branch. Requires Premium/Ultimate. For a project's or a group's approval settings (author approval, retention on push), use the project or group approval settings instead.",
+		Aliases: []string{"merge request approval settings", "mr approval rules with status", "who approved each rule of this mr"},
+		Related: []string{actionApprovalState, actionApprovalRules, actionApprovalSettingsProjectGet},
+		Guidance: map[string]toolutil.ParameterGuidance{
+			"project_id":        projectScopeGuidance,
+			"merge_request_iid": mrIIDGuidance,
+		},
+		Description: "Get a merge request's approval rules as the approval settings API renders them. Returns: whether the project rules were overwritten, and each rule with its type, required count, approved flag, code owner flag, users, groups, approvers, approved-by and commented-by users. See also: gitlab_mr_approval_state, gitlab_mr_approval_rules, gitlab_get_project_mr_approval_settings.",
+	},
+	toolLegacyApprovalsSet: {
+		Usage:   "Set how many approvals a merge request requires through the approvals write GitLab deprecated in 16.0. Prefer the merge request's approval rules (create or update one with approvals_required), and use this only where a workflow still relies on the deprecated route. GitLab refuses it when the project forbids overriding approvals per merge request. Requires Premium/Ultimate.",
+		Aliases: []string{"set mr approvals required", "change required approvals of merge request", "legacy merge request approvals"},
+		Related: []string{actionApprovalRuleCreate, actionApprovalRuleUpdate, actionApprovalConfig},
+		Guidance: map[string]toolutil.ParameterGuidance{
+			"project_id":        projectScopeGuidance,
+			"merge_request_iid": mrIIDGuidance,
+			"approvals_required": {
+				SemanticRole:     "approvals_required",
+				ValueSource:      "Number of approvals the merge request is to require.",
+				ExampleBinding:   "params.approvals_required:2",
+				CommonConfusions: []string{"This is the deprecated whole-request count. An approval rule's approvals_required is set through the rule actions."},
+			},
+		},
+		Description: "Set the approvals a merge request requires through the deprecated approvals write. Returns: the approval state it left, with the approved flag, approvers, approvals required and left, and the rules left to satisfy. See also: gitlab_mr_approval_rule_create, gitlab_mr_approval_rule_update, gitlab_mr_approval_config.",
 	},
 }

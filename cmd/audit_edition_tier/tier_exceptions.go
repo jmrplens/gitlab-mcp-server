@@ -51,6 +51,14 @@ var acceptedTierExceptions = map[string]tierException{
 	"merge_request.approval_rule_create": {tierPremium, docMRApprovalRulesPremium},
 	"merge_request.approval_rule_update": {tierPremium, docMRApprovalRulesPremium},
 	"merge_request.approval_rule_delete": {tierPremium, docMRApprovalRulesPremium},
+	"merge_request.approval_rule_get":    {tierPremium, docMRApprovalRulesPremium},
+
+	// The approval settings of one merge request and the deprecated write of
+	// its approvals are documented on no doc/api page and mounted only by
+	// GitLab's EE codebase, so a CE instance answers 404 for both. The rules
+	// the settings render are the Premium per-MR approval rules.
+	"merge_request.approval_settings_mr_get":      {tierPremium, "GET .../approval_settings renders the per-MR approval rules (merge_request_approvals.md Premium override) and only the EE codebase mounts it: 404 on CE"},
+	"merge_request.legacy_approvals_required_set": {tierPremium, "POST .../approvals, deprecated in 16.0 and dropped from merge_request_approvals.md, is mounted only by the EE codebase: 404 on CE"},
 
 	// Per-MR approval state — merge_request_approvals.md lists 'Retrieve
 	// approval state for a merge request' among its Free endpoints, but live

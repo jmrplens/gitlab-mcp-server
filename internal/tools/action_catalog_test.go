@@ -861,12 +861,17 @@ func assertCatalogMissingAction(t *testing.T, catalog *actioncatalog.Catalog, ac
 
 const (
 	// expectedBaseDynamicCatalogActions identifies the expected base (Free tier)
-	// dynamic catalog actions. 948 = 946 + the two Free actions of R-ROUTE
-	// wave 4 (issue 1604): pipeline.list_mine and
-	// pipeline.schedule_get_variable. The 946 was 945 +
-	// project.clear_runner_cache (Free, client-go v3.60.0). The 945 was 897 +
-	// the forty-eight Free actions of R-ROUTE wave 3: the twelve of the
-	// repository domain (issue 1610),
+	// dynamic catalog actions. 959 = 946 + the thirteen Free actions of
+	// R-ROUTE wave 4: pipeline.list_mine and pipeline.schedule_get_variable
+	// (issue 1604); merge_request.legacy_changes and merge_request.merge_ref
+	// (issue 1608); mr_review.discussion_note_list,
+	// mr_review.discussion_note_get, mr_review.suggestion_apply and
+	// mr_review.suggestion_batch_apply (issue 1609); and issue.clone,
+	// issue.user_agent_detail, issue.discussion_note_list,
+	// issue.discussion_note_get and issue.discussion_resolve (issue 1940).
+	// The 946 was 945 + project.clear_runner_cache (Free, client-go
+	// v3.60.0). The 945 was 897 + the forty-eight Free
+	// actions of R-ROUTE wave 3: the twelve of the repository domain (issue 1610),
 	// repository.archive_download, repository.snapshot_download,
 	// repository.changed_paths, repository.diff_stats,
 	// repository.diverging_commits, repository.health,
@@ -913,13 +918,23 @@ const (
 	// 858 was 872 −11 group webhooks −3 MR dependencies gated to Premium
 	// (group_webhooks.md and merge request dependencies are
 	// Premium/Ultimate). See cmd/audit_edition_tier.
-	expectedBaseDynamicCatalogActions = 948
+	expectedBaseDynamicCatalogActions = 959
 	// expectedEnterpriseDynamicCatalogActions identifies the expected enterprise dynamic catalog actions constant used by this package.
-	// 1181 = 1178 + the three actions of R-ROUTE wave 4 (issue 1604): the two
-	// Free ones the base count names and merge_request.create_ci_config
-	// (Premium, a route only the EE codebase mounts). The 1178 was 1177 +
-	// project.clear_runner_cache (Free, client-go v3.60.0). The 1177
-	// was 1128 + the forty-eight Free actions of R-ROUTE wave 3 (see the
+	// 1216 = 1178 + the thirty-eight actions of R-ROUTE wave 4: its thirteen
+	// Free ones (see the base count); merge_request.create_ci_config
+	// (Premium, a route only the EE codebase mounts, issue 1604); six
+	// Premium ones of the merge request domain (issue 1608),
+	// merge_request.approval_rule_get,
+	// merge_request.approval_settings_mr_get,
+	// merge_request.legacy_approvals_required_set,
+	// merge_request.blockees_list, merge_request.dependency_get and
+	// merge_request.code_review_analytics; the thirteen
+	// compliance_policy.store_* actions of the policy store (Ultimate, issue
+	// 1618); and five Premium ones of the issue domain (issue 1940),
+	// issue.event_issue_weight_get and the four issue.metric_image_* actions
+	// of an incident. The 1178 was 1177 + project.clear_runner_cache (Free,
+	// client-go v3.60.0). The 1177 was 1128 + the
+	// forty-eight Free actions of R-ROUTE wave 3 (see the
 	// base count) + access.token_exchange (Premium, issue 1613). The 1128
 	// was 1105 + the sixteen Free actions of R-ROUTE wave 2 (see the base
 	// count) + its seven paid ones: release.evidence_create (Premium, issue
@@ -946,12 +961,12 @@ const (
 	// 1069 + 7 work item saved view actions (get/list/create/update/
 	// delete/subscribe/unsubscribe, Free, client-go v2.62.0)
 	// + 1 Dependency Firewall package evaluation (Premium).
-	expectedEnterpriseDynamicCatalogActions = 1181
+	expectedEnterpriseDynamicCatalogActions = 1216
 	// expectedGitLabComEnterpriseCatalogActions identifies the expected GitLab com enterprise catalog actions constant used by this package.
-	// 1202 = 1199 + the three actions of R-ROUTE wave 4 (see the self-managed
-	// enterprise count). The 1199 was 1198 + project.clear_runner_cache
-	// (Free, client-go v3.60.0). The 1198
-	// was 1149 + the forty-nine actions of R-ROUTE wave 3 (see the
+	// 1237 = 1199 + the thirty-eight actions of R-ROUTE wave 4 (see the
+	// self-managed enterprise count). The 1199 was 1198 +
+	// project.clear_runner_cache (Free, client-go v3.60.0). The 1198 was 1149 +
+	// the forty-nine actions of R-ROUTE wave 3 (see the
 	// self-managed enterprise count). The 1149
 	// was 1126 + the twenty-three actions of R-ROUTE wave 2 (see the
 	// self-managed enterprise count). The 1126
@@ -981,7 +996,7 @@ const (
 	// + 12 achievement actions (Free, client-go v2.64.0), and the 1083 was
 	// 1075 + 7 work item saved view actions (Free, client-go v2.62.0)
 	// + 1 Dependency Firewall package evaluation (Premium).
-	expectedGitLabComEnterpriseCatalogActions = 1202
+	expectedGitLabComEnterpriseCatalogActions = 1237
 )
 
 // TestActionCatalog_BaselineCountsDoNotRegress covers ActionCatalog with table-driven subtests for baseline counts do not regress.

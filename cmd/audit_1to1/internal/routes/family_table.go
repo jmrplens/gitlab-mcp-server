@@ -16,8 +16,6 @@ const (
 	issueProjectRoutes = 1606
 	// issueIssueRoutes tracks the issue and work item routes no action reaches.
 	issueIssueRoutes = 1607
-	// issueMergeRequestRoutes tracks the merge request routes no action reaches.
-	issueMergeRequestRoutes = 1608
 	// issueMRReviewRoutes tracks the merge request review routes no action reaches.
 	issueMRReviewRoutes = 1609
 	// issueAdminRoutes tracks the administration routes no action reaches.
@@ -317,23 +315,6 @@ var routeFamilies = []routeFamily{
 		"lists the branches related to a work item through the REST API GitLab serves behind the work_item_rest_api flag"),
 	tracked(issueIssueRoutes, 3, on(http.MethodGet), "/*/*/-/work_items/*/related_merge_requests",
 		"lists the merge requests related to a work item through the REST API GitLab serves behind the work_item_rest_api flag"),
-	// The merge request domain (issueMergeRequestRoutes).
-	tracked(issueMergeRequestRoutes, 1, on(http.MethodGet), "/projects/*/merge_requests/*/changes",
-		"reads a merge request with its changes, through MergeRequests.GetMergeRequestChanges, which GitLab deprecates for the list of its diffs; mr_review.changes_get lists the diffs (GET /projects/:id/merge_requests/:merge_request_iid/diffs), another route"),
-	tracked(issueMergeRequestRoutes, 1, on(http.MethodPost), "/projects/*/merge_requests/*/approvals",
-		"changes the approvals a merge request requires, through MergeRequestApprovals.ChangeApprovalConfiguration, which GitLab deprecated in 16.0 for its approval rules (merge_request.approval_rule_*) and still serves"),
-	tracked(issueMergeRequestRoutes, 1, on(http.MethodGet), "/projects/*/merge_requests/*/approval_rules/*",
-		"reads one approval rule of a merge request, which merge_request.approval_rules lists"),
-	tracked(issueMergeRequestRoutes, 1, on(http.MethodGet), "/projects/*/merge_requests/*/approval_settings",
-		"lists a merge request's approval rules through the approval settings API"),
-	tracked(issueMergeRequestRoutes, 1, on(http.MethodGet), "/projects/*/merge_requests/*/blockees",
-		"lists the merge requests a merge request blocks; merge_request.dependencies_list lists those that block it"),
-	tracked(issueMergeRequestRoutes, 1, on(http.MethodGet), "/projects/*/merge_requests/*/blocks/*",
-		"reads one dependency of a merge request, which merge_request.dependency_create and merge_request.dependency_delete create and delete"),
-	tracked(issueMergeRequestRoutes, 1, on(http.MethodGet), "/projects/*/merge_requests/*/merge_ref",
-		"merges a merge request's changes into its merge ref (refs/merge-requests/:iid/merge) when they merge, which shows whether they do"),
-	tracked(issueMergeRequestRoutes, 1, on(http.MethodGet), "/analytics/code_review",
-		"lists a project's open merge requests with their review metrics (Code Review Analytics)"),
 	// The merge request review domain (issueMRReviewRoutes).
 	tracked(issueMRReviewRoutes, 2, on(http.MethodGet), "/projects/*/merge_requests/*/discussions/*/notes/**",
 		"lists the comments of a merge request discussion and reads one; mr_review.discussion_get reads the discussion with its notes"),
