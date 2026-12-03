@@ -11954,13 +11954,13 @@ Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
 
 #### gitlab_project_clear_runner_cache
 
-Clear a project's CI/CD runner caches. Returns: a success confirmation naming the project. See also: gitlab_pipeline_create, gitlab_project_get.
+Clear a project's CI/CD runner caches by moving it to a new cache index, which deletes no stored cache. Returns: a success confirmation naming the project. See also: gitlab_pipeline_create, gitlab_project_get.
 
 **Parameters:**
 
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 
-Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
+Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
 
 #### gitlab_project_create
 

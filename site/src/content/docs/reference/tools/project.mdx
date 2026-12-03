@@ -636,14 +636,14 @@ The description of each action, and of each of its parameters, is the text the s
 
 ### `project.clear_runner_cache`
 
-> Clear a project's CI/CD runner caches. Returns: a success confirmation naming the project. See also: [`pipeline.create`](/gitlab-mcp-server/reference/tools/pipeline/#pipelinecreate), [`project.get`](#projectget).
+> Clear a project's CI/CD runner caches by moving it to a new cache index, which deletes no stored cache. Returns: a success confirmation naming the project. See also: [`pipeline.create`](/gitlab-mcp-server/reference/tools/pipeline/#pipelinecreate), [`project.get`](#projectget).
 
 - **Meta-tool**: `gitlab_project`, action `clear_runner_cache`
 - **Individual tool**: `gitlab_project_clear_runner_cache`
 - **Tier**: Free
 - **Classic or OAuth token**: `api`
 - **Fine-grained token**: Runner: Update at project. Some calls also need: Project: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#project))
-- **Behavior**: writes, idempotent
+- **Behavior**: writes, not idempotent
 
 | Parameter    | Type             | Mandatory | Description                    |
 | ------------ | ---------------- | --------- | ------------------------------ |

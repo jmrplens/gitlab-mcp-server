@@ -1294,7 +1294,7 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1195 tools, one per operation
 - gitlab_project_approval_rule_list: List a project's approval rules.
 - gitlab_project_approval_rule_update: Update a project approval rule.
 - gitlab_project_archive: Archive a project, making it read-only in GitLab.
-- gitlab_project_clear_runner_cache: Clear a project's CI/CD runner caches.
+- gitlab_project_clear_runner_cache: Clear a project's CI/CD runner caches by moving it to a new cache index, which deletes no stored cache.
 - gitlab_project_create: Create a new GitLab project.
 - gitlab_project_create_for_user: Create a project on behalf of a user (admin).
 - gitlab_project_create_fork_relation: Create a fork relationship to an upstream project.

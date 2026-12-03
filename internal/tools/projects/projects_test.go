@@ -5133,8 +5133,13 @@ func TestActionSpecs_Metadata(t *testing.T) {
 	if !byTool["gitlab_project_transfer"].Destructive {
 		t.Fatal("gitlab_project_transfer should be destructive for confirmation prompts")
 	}
-	if cacheClear := byTool["gitlab_project_clear_runner_cache"]; cacheClear.Destructive || cacheClear.ReadOnly {
-		t.Fatal("gitlab_project_clear_runner_cache should be a write that asks no confirmation: GitLab deletes no cache, it moves the project to a new cache index")
+	cacheClear, ok := byTool["gitlab_project_clear_runner_cache"]
+	if !ok {
+		t.Fatal("gitlab_project_clear_runner_cache is missing from the project specs")
+	}
+	if cacheClear.Destructive || cacheClear.ReadOnly || cacheClear.Idempotent {
+		t.Fatalf("gitlab_project_clear_runner_cache = destructive %t, read-only %t, idempotent %t; want a write that asks no confirmation, since GitLab deletes no cache, and is not idempotent, since each call moves the project to a new cache index",
+			cacheClear.Destructive, cacheClear.ReadOnly, cacheClear.Idempotent)
 	}
 }
 

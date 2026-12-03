@@ -181867,7 +181867,7 @@
   },
   {
     "name": "gitlab_project_clear_runner_cache",
-    "description": "Clear a project's CI/CD runner caches. Returns: a success confirmation naming the project. See also: gitlab_pipeline_create, gitlab_project_get.",
+    "description": "Clear a project's CI/CD runner caches by moving it to a new cache index, which deletes no stored cache. Returns: a success confirmation naming the project. See also: gitlab_pipeline_create, gitlab_project_get.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -181911,7 +181911,7 @@
     },
     "annotations": {
       "destructiveHint": false,
-      "idempotentHint": true,
+      "idempotentHint": false,
       "openWorldHint": true,
       "readOnlyHint": false
     }

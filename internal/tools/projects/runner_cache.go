@@ -31,9 +31,9 @@ type ClearRunnerCacheInput struct {
 
 // ClearRunnerCache clears the CI/CD runner caches of a project, the "Clear
 // runner caches" button of its pipelines page. GitLab moves the project to a
-// new cache index rather than deleting anything, so the next job of every
-// pipeline starts without the caches the earlier jobs saved, and the old
-// ones expire on the runners' own schedule.
+// new cache index rather than deleting anything: jobs stop using the caches
+// saved before the clear and save new ones under the new index, and the old
+// ones expire on the runners' own schedule. Each call moves the index again.
 //
 // client-go's Projects.ClearRunnerCache sends GitLab's runnerCacheClear
 // mutation and takes the project's numeric ID, so a path is read into its ID

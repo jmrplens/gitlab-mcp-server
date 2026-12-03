@@ -7727,7 +7727,7 @@ Action guidance:
 - board_list_list: Enumerate the columns of an issue board in order to see how the kanban workflow stages are arranged.
 - board_list_update: Move an issue board column to a new position to reorder the kanban workflow stages.
 - board_update: Rename an issue board or toggle its Open and Closed columns, and on Premium and Ultimate retune its assignee, milestone, label, and weight scope.
-- clear_runner_cache: Clear a project's CI/CD runner caches, as the Clear runner caches button of its pipelines page does. Send project_id. GitLab moves the project to a new cache index and deletes nothing, so the next job of every pipeline starts without the caches earlier jobs saved. Requires the Maintainer or Owner role.
+- clear_runner_cache: Clear a project's CI/CD runner caches, as the Clear runner caches button of its pipelines page does. Send project_id. GitLab moves the project to a new cache index and deletes no stored cache: jobs stop using the caches saved before the clear and save new ones under the new index. Each call moves the index again, so do not repeat it to retry. Requires the Maintainer or Owner role.
 - create: Create a new project in a namespace you can write to. Provide name, path or both (GitLab derives the one left out), and optionally namespace_id, visibility, description. Use create_for_user to create on behalf of another user as admin.
 - create_for_user: Create a project owned by a specific user (admin only). Provide user_id and name. The project is created in that user's personal namespace.
 - create_fork_relation: Create a fork relationship linking a project to an upstream source project. Send project_id and the upstream fork_id (or forked_from_id). The response is the downstream project itself.
