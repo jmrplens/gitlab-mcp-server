@@ -1834,7 +1834,7 @@ sync-npm-version:
 	go run ./cmd/release_packages/ npm --sync-only --version "$$(tr -d '[:space:]' < VERSION)"
 
 ## validate-npm: build the npm packages and validate them inside a clean
-## node:24 container, so the check never installs anything on the host. Runs
+## node:26 container, so the check never installs anything on the host. Runs
 ## structural checks on all 7 packages plus a real install + MCP handshake for
 ## the container's native platform (linux-x64).
 ##   make validate-npm NPM_BINARIES=dist
@@ -1845,7 +1845,7 @@ validate-npm: release-packages-tool-linux
 	BINARIES=$$(CDPATH= cd -- "$(NPM_BINARIES)" && pwd) || exit 1; \
 	docker run --rm \
 		-v "$(CURDIR):/work" -v "$$BINARIES:/binaries:ro" \
-		-w /work node:24 sh -euc ' \
+		-w /work node:26 sh -euc ' \
 			$(RELEASE_PACKAGES_LINUX) npm --binaries /binaries --version '"$$VER"' && \
 			$(RELEASE_PACKAGES_LINUX) validate-npm --version '"$$VER"
 
