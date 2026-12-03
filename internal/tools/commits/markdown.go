@@ -443,7 +443,32 @@ func writeSigner(c *toolutil.Card, sig GPGSignatureOutput) {
 	c.Code("Primary Key ID", sig.KeyPrimaryKeyID)
 }
 
+// FormatSequenceMarkdown renders a commit's sequence number as a card: the
+// commit, the count of its history and whether merges were followed by their
+// first parent alone.
+func FormatSequenceMarkdown(out SequenceOutput) string {
+	var b strings.Builder
+	c := toolutil.NewCard(&b, "Commit Sequence: "+out.SHA)
+	c.Field("Project", out.ProjectID)
+	c.Int("Count", out.Count)
+	c.Bool("First Parent Only", out.FirstParent)
+	c.End(toolutil.HintAction(actionCommitGet, "read the commit itself"))
+	return b.String()
+}
+
+// FormatWebCommitPublicKeyMarkdown renders the web commit signing key as a
+// card, the key as a code span so it is copied whole.
+func FormatWebCommitPublicKeyMarkdown(out WebCommitPublicKeyOutput) string {
+	var b strings.Builder
+	c := toolutil.NewCard(&b, "Web Commit Signing Key")
+	c.Code("Public Key", out.PublicKey)
+	c.End(toolutil.HintAction(actionCommitSignature, "check the signature of a commit made in the web interface"))
+	return b.String()
+}
+
 func init() {
+	toolutil.RegisterMarkdown(FormatSequenceMarkdown)
+	toolutil.RegisterMarkdown(FormatWebCommitPublicKeyMarkdown)
 	toolutil.RegisterMarkdown(FormatOutputMarkdown)
 	toolutil.RegisterMarkdown(FormatListMarkdown)
 	toolutil.RegisterMarkdown(FormatDetailMarkdown)

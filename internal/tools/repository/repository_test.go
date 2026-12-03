@@ -1734,8 +1734,8 @@ func TestActionSpecs_Metadata(t *testing.T) {
 	specs := ActionSpecs(client)
 	byTool := repositorySpecsByTool(t, specs)
 
-	if len(specs) != 9 {
-		t.Fatalf("len(ActionSpecs) = %d, want 9", len(specs))
+	if len(specs) != 16 {
+		t.Fatalf("len(ActionSpecs) = %d, want 16", len(specs))
 	}
 	if len(byTool) != len(specs) {
 		t.Fatalf("unique individual tools = %d, want %d", len(byTool), len(specs))
@@ -2292,6 +2292,15 @@ func TestActionSpecs_RelatedActionsAreCanonicalIDs(t *testing.T) {
 		"actionTagCreate":         "tag.create",
 		"actionReleaseCreate":     "release.create",
 		"actionReleaseList":       "release.list",
+		"actionArchive":           "repository.archive",
+		"actionArchiveDownload":   "repository.archive_download",
+		"actionSnapshotDownload":  "repository.snapshot_download",
+		"actionChangedPaths":      "repository.changed_paths",
+		"actionDiffStats":         "repository.diff_stats",
+		"actionDivergingCommits":  "repository.diverging_commits",
+		"actionHealth":            "repository.health",
+		"actionBlobBatch":         "repository.blob_batch",
+		"actionProjectGet":        "project.get",
 	}
 	declared := map[string]string{
 		"actionTree": actionTree, "actionCompare": actionCompare, "actionBlob": actionBlob,
@@ -2300,6 +2309,10 @@ func TestActionSpecs_RelatedActionsAreCanonicalIDs(t *testing.T) {
 		"actionFileGet": actionFileGet, "actionCommitGet": actionCommitGet, "actionCommitList": actionCommitList,
 		"actionBranchList": actionBranchList, "actionTagList": actionTagList, "actionTagCreate": actionTagCreate,
 		"actionReleaseCreate": actionReleaseCreate, "actionReleaseList": actionReleaseList,
+		"actionArchive": actionArchive, "actionArchiveDownload": actionArchiveDownload,
+		"actionSnapshotDownload": actionSnapshotDownload, "actionChangedPaths": actionChangedPaths,
+		"actionDiffStats": actionDiffStats, "actionDivergingCommits": actionDivergingCommits,
+		"actionHealth": actionHealth, "actionBlobBatch": actionBlobBatch, "actionProjectGet": actionProjectGet,
 	}
 	known := make(map[string]bool, len(canonical))
 	for name, want := range canonical {

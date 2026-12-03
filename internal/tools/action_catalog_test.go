@@ -861,17 +861,27 @@ func assertCatalogMissingAction(t *testing.T, catalog *actioncatalog.Catalog, ac
 
 const (
 	// expectedBaseDynamicCatalogActions identifies the expected base (Free tier)
-	// dynamic catalog actions. 927 = 897 + the Free actions of R-ROUTE
-	// wave 3: branch.exists, branch.legacy_protect and
-	// branch.legacy_unprotect (issue 1611), the twenty-six of the
-	// user domain (issue 1612): user.revoke_gpg_key,
-	// user.revoke_gpg_key_for_user, user.preferences_get,
-	// user.preferences_update, user.update_status, user.counts, the four
-	// user.support_pin_* actions, user.follow, user.unfollow, user.followers,
-	// user.following, the five user.application_* actions, the two
-	// user.push_subscription_* actions and the five user.vscode_settings_*
-	// actions, and job.artifacts_tree (issue 1620). The 897 was 881 + the
-	// sixteen Free actions of R-ROUTE
+	// dynamic catalog actions. 944 = 897 + the forty-seven Free actions of
+	// R-ROUTE wave 3: the twelve of the repository domain (issue 1610),
+	// repository.archive_download, repository.snapshot_download,
+	// repository.changed_paths, repository.diff_stats,
+	// repository.diverging_commits, repository.health,
+	// repository.blob_batch, repository.commit_discussion_note_list,
+	// repository.commit_discussion_note_get, repository.commit_sequence,
+	// repository.file_blame_metadata and repository.web_commit_public_key;
+	// branch.exists, branch.legacy_protect and branch.legacy_unprotect
+	// (issue 1611); the twenty-six of the user domain (issue 1612),
+	// user.revoke_gpg_key, user.revoke_gpg_key_for_user,
+	// user.preferences_get, user.preferences_update, user.update_status,
+	// user.counts, the four user.support_pin_* actions, user.follow,
+	// user.unfollow, user.followers, user.following, the five
+	// user.application_* actions, the two user.push_subscription_* actions
+	// and the five user.vscode_settings_* actions; the five Free ones of
+	// the access domain (issue 1613), access.invite_update_project,
+	// access.invite_update_group, access.invite_delete_project,
+	// access.invite_delete_group and access.token_personal_self_associations;
+	// and job.artifacts_tree (issue 1620). The 897 was 881 + the sixteen
+	// Free actions of R-ROUTE
 	// wave 2: snippet.discussion_note_list, snippet.discussion_note_get,
 	// snippet.project_file_content, snippet.user_agent_detail and
 	// snippet.project_user_agent_detail (issue 1623), wiki.note_list,
@@ -899,10 +909,10 @@ const (
 	// 858 was 872 −11 group webhooks −3 MR dependencies gated to Premium
 	// (group_webhooks.md and merge request dependencies are
 	// Premium/Ultimate). See cmd/audit_edition_tier.
-	expectedBaseDynamicCatalogActions = 927
+	expectedBaseDynamicCatalogActions = 944
 	// expectedEnterpriseDynamicCatalogActions identifies the expected enterprise dynamic catalog actions constant used by this package.
-	// 1158 = 1128 + the Free actions of R-ROUTE wave 3 (see the base
-	// count). The 1128
+	// 1176 = 1128 + the forty-seven Free actions of R-ROUTE wave 3 (see the
+	// base count) + access.token_exchange (Premium, issue 1613). The 1128
 	// was 1105 + the sixteen Free actions of R-ROUTE wave 2 (see the base
 	// count) + its seven paid ones: release.evidence_create (Premium, issue
 	// 1624), search.semantic_code (Premium, issue 1627), geo.proxy_graphql
@@ -928,10 +938,10 @@ const (
 	// 1069 + 7 work item saved view actions (get/list/create/update/
 	// delete/subscribe/unsubscribe, Free, client-go v2.62.0)
 	// + 1 Dependency Firewall package evaluation (Premium).
-	expectedEnterpriseDynamicCatalogActions = 1158
+	expectedEnterpriseDynamicCatalogActions = 1176
 	// expectedGitLabComEnterpriseCatalogActions identifies the expected GitLab com enterprise catalog actions constant used by this package.
-	// 1179 = 1149 + the Free actions of R-ROUTE wave 3 (see the base
-	// count). The 1149
+	// 1197 = 1149 + the forty-eight actions of R-ROUTE wave 3 (see the
+	// self-managed enterprise count). The 1149
 	// was 1126 + the twenty-three actions of R-ROUTE wave 2 (see the
 	// self-managed enterprise count). The 1126
 	// was 1124 + dependency.project_export_create and
@@ -960,7 +970,7 @@ const (
 	// + 12 achievement actions (Free, client-go v2.64.0), and the 1083 was
 	// 1075 + 7 work item saved view actions (Free, client-go v2.62.0)
 	// + 1 Dependency Firewall package evaluation (Premium).
-	expectedGitLabComEnterpriseCatalogActions = 1179
+	expectedGitLabComEnterpriseCatalogActions = 1197
 )
 
 // TestActionCatalog_BaselineCountsDoNotRegress covers ActionCatalog with table-driven subtests for baseline counts do not regress.
@@ -2270,6 +2280,9 @@ func TestPermissionRefusedWith401_EveryServedUnauthorizedRoute_CarriesAHint(t *t
 // input cannot leave a stale excuse behind.
 var notADateInput = map[string]string{
 	"repository.compare from":            "a branch, tag or commit SHA to compare from",
+	"repository.changed_paths from":      "a branch, tag or commit SHA to compare from",
+	"repository.diff_stats from":         "a branch, tag or commit SHA to compare from",
+	"repository.diverging_commits from":  "a branch, tag or commit SHA to compare from",
 	"repository.changelog_add from":      "the commit SHA or tag the changelog range starts at",
 	"repository.changelog_generate from": "the commit SHA or tag the changelog range starts at",
 	"search.glql after":                  "the endCursor of the previous GLQL page, a cursor the query's limit sizes rather than a first or last",

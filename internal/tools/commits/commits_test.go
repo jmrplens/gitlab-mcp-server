@@ -2864,11 +2864,11 @@ func TestActionSpecs_Metadata(t *testing.T) {
 	specs := ActionSpecs(client)
 	byTool := commitSpecsByTool(t, specs)
 
-	if len(specs) != 14 {
-		t.Fatalf("len(ActionSpecs) = %d, want 14", len(specs))
+	if len(specs) != 16 {
+		t.Fatalf("len(ActionSpecs) = %d, want 16", len(specs))
 	}
-	if len(byTool) != 13 {
-		t.Fatalf("unique individual tools = %d, want 13", len(byTool))
+	if len(byTool) != 15 {
+		t.Fatalf("unique individual tools = %d, want 15", len(byTool))
 	}
 	for _, spec := range specs {
 		if spec.OwnerPackage != "commits" {

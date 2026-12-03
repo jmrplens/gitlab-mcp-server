@@ -1135,7 +1135,18 @@ var protocolDownloads = map[string]string{
 // vscode_settings_get, vscode_settings_update and vscode_settings_delete_all).
 // It took the listing of a job's artifacts archive, which client-go does not
 // model and job.artifacts_tree sends through NewRequest, retiring the job
-// domain's issue.
+// domain's issue. It took the
+// twelve routes of the repository domain and retired its issue: the archive
+// download through client-go's StreamArchive (repository.archive_download),
+// and, through NewRequest, the snapshot download (repository.snapshot_download),
+// the three comparisons GitLab serves behind feature flags
+// (repository.changed_paths, diff_stats and diverging_commits), the health
+// report (repository.health), the batch file read (repository.blob_batch),
+// the notes of a commit discussion (repository.commit_discussion_note_list
+// and commit_discussion_note_get), a commit's sequence number
+// (repository.commit_sequence), the HEAD of a file's blame
+// (repository.file_blame_metadata) and the web commit signing key
+// (repository.web_commit_public_key).
 // No route is left a finding: a REST route whose operation an
 // action does over GraphQL is covered-by-graphql, a package manager's or
 // MLflow's protocol is client-protocol, and the rest is tracked by the issue
@@ -1147,7 +1158,7 @@ var protocolDownloads = map[string]string{
 // document, the URL or the location of the content, or takes an upload, and
 // what a package or a model version holds is served by a tracked route, so
 // the client-protocol routes whose summary says download are the ones
-// protocolDownloads names. The fourteen public_endpoint routes are tracked,
+// protocolDownloads names. The thirteen public_endpoint routes are tracked,
 // and a route's reason says it is public exactly when it is. It is sensitive
 // to the version on purpose: the client-go bump and a re-pin move its counts,
 // and that change is the evidence the triage was run again.
@@ -1172,12 +1183,12 @@ func TestRun_Repository_AdjudicatesEveryRouteNoActionReaches(t *testing.T) {
 			mislabeled = append(mislabeled, route.Route)
 		}
 	}
-	want := map[string]int{categoryTracked: 484, categoryClientProtocol: 150, categoryCoveredByGraphQL: 51}
+	want := map[string]int{categoryTracked: 472, categoryClientProtocol: 150, categoryCoveredByGraphQL: 51}
 	if !reflect.DeepEqual(categories, want) || len(issues) != 18 || !issues[issueVirtualRegistryRoutes] || !issues[issueDuoRoutes] {
 		t.Errorf("declared %v under %d issues; want %v under one issue for each of 16 catalog domains and of the virtual registries and GitLab Duo, which it does not hold yet", categories, len(issues), want)
 	}
-	if len(public) != 14 || len(mislabeled) != 0 {
-		t.Errorf("%d public_endpoint routes tracked, want 14; routes whose reason says they are public and they are not, or the reverse: %q", len(public), mislabeled)
+	if len(public) != 13 || len(mislabeled) != 0 {
+		t.Errorf("%d public_endpoint routes tracked, want 13; routes whose reason says they are public and they are not, or the reverse: %q", len(public), mislabeled)
 	}
 	if astray, unused := protocolProblems(report); len(astray) != 0 || len(unused) != 0 {
 		t.Errorf("client-protocol routes no protocol root holds or whose summary says download unlisted: %q; roots and listed downloads no client-protocol route answers: %q", astray, unused)

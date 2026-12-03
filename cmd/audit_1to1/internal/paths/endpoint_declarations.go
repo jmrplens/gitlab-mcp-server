@@ -187,6 +187,22 @@ var declaredUndocumentedEndpoints = []endpointDeclaration{
 			"the declaration of the notes route above gives; snippet.discussion_note_get sends it.",
 	},
 	{
+		Shape:    "/projects/*/repository/commits/*/discussions/*/notes",
+		Methods:  []string{"GET"},
+		Category: categoryUndocumentedMethod,
+		Reason: "discussions.md documents the POST of a commit discussion's notes and the PUT and DELETE of one note, " +
+			"and not their GET. lib/api/discussions.rb mounts the GET of the notes and of one note for every noteable, " +
+			"the live record holds both for commits, and repository.commit_discussion_note_list and " +
+			"repository.commit_discussion_note_get send them.",
+	},
+	{
+		Shape:    "/projects/*/repository/commits/*/discussions/*/notes/*",
+		Methods:  []string{"GET"},
+		Category: categoryUndocumentedMethod,
+		Reason: "the GET of one note of a commit discussion, which discussions.md leaves out for the reason the " +
+			"declaration of the notes route above gives; repository.commit_discussion_note_get sends it.",
+	},
+	{
 		Shape:    "/projects/*/terraform/state/...",
 		Category: categoryDocumentedElsewhere,
 		Reason: "the Terraform state backend is documented under doc/administration/terraform_state and " +

@@ -508,6 +508,67 @@ var upstreamWaits = []Entry{
 		Reason: "client-go has no method for the account routes of the user domain: the caller's preferences, the PATCH of its status (UsersService.SetUserStatus sends the PUT that replaces it), its counts, the Support PIN routes, following and the follow lists, the caller's own OAuth applications (ApplicationsService manages the instance's), the mobile push subscriptions and VS Code Settings Sync. Each of the 24 actions sends its verb through the matching account helper, a NewRequest of the package's own, and the push unregister gives its DELETE a JSON body NewRequest would turn into a query",
 	},
 	{
+		Category:   CategoryUpstream,
+		Sites:      []string{"repository.archiveQueryOption"},
+		Predicates: lacksKeys("ArchiveOptions", "exclude_paths", "include_lfs_blobs", "ref_type"),
+		Reason:     "ArchiveOptions models sha and path only, so repository.archive_download adds ref_type, exclude_paths (comma-separated, as GitLab coerces it) and include_lfs_blobs to the StreamArchive query through a request option, each only when set",
+	},
+	{
+		Category:   CategoryUpstream,
+		Sites:      []string{"repository.DownloadSnapshot"},
+		Predicates: []Predicate{NoMethodFor{Route: "GET /projects/:/snapshot"}},
+		Reason:     "client-go has no method for GET /projects/:id/snapshot, the administrator's tar of a project's Git repository, so repository.snapshot_download sends it through NewRequest under the shared download ceiling",
+	},
+	{
+		Category: CategoryUpstream,
+		Sites:    []string{"repository.ChangedPaths", "repository.DiffStats", "repository.DivergingCommits"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "GET /projects/:/repository/changed_paths"},
+			NoMethodFor{Route: "GET /projects/:/repository/diff_stats"},
+			NoMethodFor{Route: "GET /projects/:/repository/diverging_commits"},
+			LacksKey{Type: "ListOptions", Key: "from"},
+			LacksKey{Type: "ListOptions", Key: "to"},
+			LacksKey{Type: "ListOptions", Key: "find_renames"},
+		},
+		Reason: "client-go has no method for GET /projects/:id/repository/changed_paths, diff_stats or diverging_commits, the comparisons GitLab 19.3 and 19.4 added behind feature flags, so repository.changed_paths, repository.diff_stats and repository.diverging_commits send their request through NewRequest, the two paged ones with from, to and find_renames beside client-go's ListOptions",
+	},
+	{
+		Category:   CategoryUpstream,
+		Sites:      []string{"repository.Health"},
+		Predicates: []Predicate{NoMethodFor{Route: "GET /projects/:/repository/health"}},
+		Reason:     "client-go has no method for GET /projects/:id/repository/health, so repository.health sends it through NewRequest and decodes the RepositoryHealth entity into a type of its own",
+	},
+	{
+		Category:   CategoryUpstream,
+		Sites:      []string{"repository.BlobBatch"},
+		Predicates: []Predicate{NoMethodFor{Route: "POST /projects/:/repository/blobs/batch"}},
+		Reason:     "client-go has no method for POST /projects/:id/repository/blobs/batch, which reads up to 20 files in one request behind the repository_blobs_batch_api feature flag, so repository.blob_batch sends it through NewRequest",
+	},
+	{
+		Category: CategoryUpstream,
+		Sites:    []string{"commitdiscussions.ListNotes", "commitdiscussions.GetNote"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "GET /projects/:/repository/commits/:/discussions/:/notes"},
+			NoMethodFor{Route: "GET /projects/:/repository/commits/:/discussions/:/notes/:"},
+		},
+		Reason: "client-go models the writes of a commit discussion's notes and neither read, GET /projects/:id/repository/commits/:noteable_id/discussions/:discussion_id/notes and its /:note_id, so repository.commit_discussion_note_list and repository.commit_discussion_note_get send their request through NewRequest",
+	},
+	{
+		Category: CategoryUpstream,
+		Sites:    []string{"commits.GetSequence", "commits.GetWebCommitPublicKey"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "GET /projects/:/repository/commits/:/sequence"},
+			NoMethodFor{Route: "GET /web_commits/public_key"},
+		},
+		Reason: "client-go has no method for GET /projects/:id/repository/commits/:sha/sequence nor for GET /web_commits/public_key, so repository.commit_sequence and repository.web_commit_public_key send their request through NewRequest",
+	},
+	{
+		Category:   CategoryUpstream,
+		Sites:      []string{"files.GetBlameMetaData"},
+		Predicates: []Predicate{NoMethodFor{Route: "HEAD /projects/:/repository/files/:/blame"}},
+		Reason:     "client-go's RepositoryFilesService reads a file's blame with GET and has no method for the HEAD of the same route, so repository.file_blame_metadata sends it through NewRequest and reads the X-Gitlab-* headers as GetFileMetaData reads a file's",
+	},
+	{
 		Category: CategoryUpstream,
 		Sites:    []string{"dependencies.postNamespaceExport"},
 		Predicates: []Predicate{

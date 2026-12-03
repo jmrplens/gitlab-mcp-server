@@ -22,8 +22,6 @@ const (
 	issueMergeRequestRoutes = 1608
 	// issueMRReviewRoutes tracks the merge request review routes no action reaches.
 	issueMRReviewRoutes = 1609
-	// issueRepositoryRoutes tracks the repository routes no action reaches.
-	issueRepositoryRoutes = 1610
 	// issueAdminRoutes tracks the administration routes no action reaches.
 	issueAdminRoutes = 1614
 	// issuePackageRoutes tracks the package routes no action reaches.
@@ -350,29 +348,6 @@ var routeFamilies = []routeFamily{
 		"lists the comments of a merge request discussion and reads one; mr_review.discussion_get reads the discussion with its notes"),
 	tracked(issueMRReviewRoutes, 2, on(http.MethodPut), "/suggestions/**",
 		"applies a suggestion of a merge request comment, or several in one commit"),
-	// The repository domain (issueRepositoryRoutes).
-	tracked(issueRepositoryRoutes, 1, on(http.MethodGet), "/projects/*/repository/archive",
-		"downloads a repository's archive; repository.archive builds this route's URL for the caller to fetch and sends nothing (the url-built waits entry), and no action calls Repositories.StreamArchive, which streams it: a download is an action to implement, bounded by toolutil.MaxDownloadBytes"),
-	tracked(issueRepositoryRoutes, 1, on(http.MethodGet), "/projects/*/repository/changed_paths",
-		"lists the files changed between two commits"),
-	tracked(issueRepositoryRoutes, 1, on(http.MethodGet), "/projects/*/repository/diff_stats",
-		"reads the diff statistics between two commits"),
-	tracked(issueRepositoryRoutes, 1, on(http.MethodGet), "/projects/*/repository/diverging_commits",
-		"counts the commits by which two refs diverge"),
-	tracked(issueRepositoryRoutes, 1, on(http.MethodGet), "/projects/*/repository/health",
-		"reads a repository's health statistics"),
-	tracked(issueRepositoryRoutes, 2, on(http.MethodGet), "/projects/*/repository/commits/*/discussions/*/notes/**",
-		"lists the comments of a commit discussion and reads one; repository.commit_discussion_get reads the discussion with its notes"),
-	tracked(issueRepositoryRoutes, 1, on(http.MethodGet), "/projects/*/repository/commits/*/sequence",
-		"reads a commit's sequence number, counted along its parent links"),
-	tracked(issueRepositoryRoutes, 1, on(http.MethodHead), "/projects/*/repository/files/*/blame",
-		"reads a file's blame metadata without the body; repository.file_blame reads the blame"),
-	tracked(issueRepositoryRoutes, 1, on(http.MethodPost), "/projects/*/repository/blobs/batch",
-		"reads the contents of several files in one request"),
-	tracked(issueRepositoryRoutes, 1, on(http.MethodGet), "/projects/*/snapshot",
-		"downloads a snapshot of a project's Git repository as a tar archive: a download is an action to implement, bounded by toolutil.MaxDownloadBytes"),
-	publicEndpoint(issueRepositoryRoutes, 1, on(http.MethodGet), "/web_commits/public_key",
-		"reads the public key GitLab signs commits made in the web interface with"),
 	// The administration domain (issueAdminRoutes).
 	tracked(issueAdminRoutes, 7, on(), "/admin/active_context/**",
 		"an administrator manages ActiveContext, the index of code embeddings GitLab Duo searches: lists its connections and activates or deactivates one, updates a collection's options and the namespaces it indexes, and clears or replays its dead queue"),

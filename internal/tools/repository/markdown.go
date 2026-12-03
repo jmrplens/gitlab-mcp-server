@@ -34,6 +34,16 @@ const (
 	actionTagCreate         = "tag.create"
 	actionReleaseCreate     = "release.create"
 	actionReleaseList       = "release.list"
+
+	actionArchive          = "repository.archive"
+	actionArchiveDownload  = "repository.archive_download"
+	actionSnapshotDownload = "repository.snapshot_download"
+	actionChangedPaths     = "repository.changed_paths"
+	actionDiffStats        = "repository.diff_stats"
+	actionDivergingCommits = "repository.diverging_commits"
+	actionHealth           = "repository.health"
+	actionBlobBatch        = "repository.blob_batch"
+	actionProjectGet       = "project.get"
 )
 
 // imageNote is the sentence a card writes where the bytes themselves are
@@ -289,7 +299,179 @@ func FormatChangelogDataMarkdown(out ChangelogDataOutput) string {
 	return b.String()
 }
 
+// FormatArchiveDownloadMarkdown renders a downloaded archive as a card: what
+// it was asked by, its media type and size, and where the bytes are, since
+// the card never carries them.
+func FormatArchiveDownloadMarkdown(out ArchiveDownloadOutput) string {
+	var b strings.Builder
+	c := toolutil.NewCard(&b, "Repository Archive: "+out.ProjectID)
+	c.Code("Ref", out.SHA)
+	c.Field("Format", out.Format)
+	c.Code("Path", out.Path)
+	for _, p := range out.ExcludePaths {
+		c.Code("Excluded", p)
+	}
+	c.Field("Content Type", out.ContentType)
+	c.Field("Size", strconv.Itoa(out.SizeBytes)+" bytes")
+	c.Field("Content", "base64-encoded in the structured JSON output (content_base64)")
+	c.End(toolutil.HintAction(actionArchive, "build the archive's URL instead, for one too large to return"))
+	return b.String()
+}
+
+// FormatSnapshotDownloadMarkdown renders a downloaded snapshot as a card.
+func FormatSnapshotDownloadMarkdown(out SnapshotDownloadOutput) string {
+	var b strings.Builder
+	c := toolutil.NewCard(&b, "Repository Snapshot: "+out.ProjectID)
+	c.Bool("Wiki Repository", out.Wiki)
+	c.Field("Content Type", out.ContentType)
+	c.Field("Size", strconv.Itoa(out.SizeBytes)+" bytes")
+	c.Field("Content", "an uncompressed tar of the Git repository, base64-encoded in the structured JSON output (content_base64)")
+	c.End(toolutil.HintAction(actionArchiveDownload, "download the files of one ref instead"))
+	return b.String()
+}
+
+// FormatChangedPathsMarkdown renders the files changed between two refs as a
+// table, one row per file with the kind of change and both modes.
+func FormatChangedPathsMarkdown(out ChangedPathsOutput) string {
+	if len(out.ChangedPaths) == 0 {
+		return toolutil.EmptyMessage("changed paths between the two refs")
+	}
+	var b strings.Builder
+	toolutil.WriteListHeading(&b, "Changed Paths: "+out.From+".."+out.To, len(out.ChangedPaths), out.Pagination)
+	b.WriteString(toolutil.MarkdownTableHeader("Status", "Path", "Old Path", "Old Mode", "New Mode"))
+	for _, p := range out.ChangedPaths {
+		b.WriteString(toolutil.MarkdownTableRow(
+			toolutil.EscapeMdTableCell(p.Status),
+			toolutil.EscapeMdTableCell(p.Path),
+			toolutil.EscapeMdTableCell(p.OldPath),
+			toolutil.EscapeMdTableCell(p.OldMode),
+			toolutil.EscapeMdTableCell(p.NewMode),
+		))
+	}
+	toolutil.WriteListFooter(&b, out.Pagination, false,
+		toolutil.HintAction(actionDiffStats, "count the lines added and deleted in each file"),
+		toolutil.HintAction(actionCompare, "read the diffs themselves"),
+	)
+	return b.String()
+}
+
+// FormatDiffStatsMarkdown renders the diff statistics between two refs as a
+// table, one row per file with its added and deleted lines.
+func FormatDiffStatsMarkdown(out DiffStatsOutput) string {
+	if len(out.DiffStats) == 0 {
+		return toolutil.EmptyMessage("diff statistics between the two refs")
+	}
+	var b strings.Builder
+	toolutil.WriteListHeading(&b, "Diff Statistics: "+out.From+".."+out.To, len(out.DiffStats), out.Pagination)
+	b.WriteString(toolutil.MarkdownTableHeader("Path", "Old Path", "Additions", "Deletions"))
+	for _, s := range out.DiffStats {
+		b.WriteString(toolutil.MarkdownTableRow(
+			toolutil.EscapeMdTableCell(s.Path),
+			toolutil.EscapeMdTableCell(s.OldPath),
+			strconv.FormatInt(s.Additions, 10),
+			strconv.FormatInt(s.Deletions, 10),
+		))
+	}
+	toolutil.WriteListFooter(&b, out.Pagination, false,
+		toolutil.HintAction(actionChangedPaths, "list the kind of each change and the file modes"),
+		toolutil.HintAction(actionCompare, "read the diffs themselves"),
+	)
+	return b.String()
+}
+
+// FormatDivergingCommitsMarkdown renders how far two refs have diverged.
+func FormatDivergingCommitsMarkdown(out DivergingCommitsOutput) string {
+	var b strings.Builder
+	c := toolutil.NewCard(&b, "Diverging Commits: "+out.From+".."+out.To)
+	c.Int("Behind", out.Behind)
+	c.Int("Ahead", out.Ahead)
+	c.Count("Max Count", out.MaxCount)
+	c.Field("Reading", "behind counts the commits of from that to lacks; ahead counts the commits of to that from lacks")
+	c.End(
+		toolutil.HintAction(actionMergeBase, "find the commit the two refs share"),
+		toolutil.HintAction(actionCompare, "list the commits and diffs between them"),
+	)
+	return b.String()
+}
+
+// FormatHealthMarkdown renders a repository's health report as a card, one
+// section per part of the repository Gitaly reports on.
+func FormatHealthMarkdown(out HealthOutput) string {
+	var b strings.Builder
+	c := toolutil.NewCard(&b, "Repository Health: "+out.ProjectID)
+	c.Int("Size", out.Size)
+	c.Bool("Object Pool", out.IsObjectPool)
+	c.Time("Updated", out.UpdatedAt)
+	if r := out.References; r != nil {
+		s := c.Section("References")
+		s.Int("Loose Count", r.LooseCount)
+		s.Int("Packed Size", r.PackedSize)
+		s.Field("Backend", r.ReferenceBackend)
+	}
+	if o := out.Objects; o != nil {
+		s := c.Section("Objects")
+		s.Int("Size", o.Size)
+		s.Int("Recent Size", o.RecentSize)
+		s.Int("Stale Size", o.StaleSize)
+		s.Int("Packfiles", o.PackfileCount)
+		s.Int("Loose Objects", o.LooseObjectsCount)
+		s.Int("Stale Loose Objects", o.StaleLooseObjectsCount)
+		s.Int("Garbage Loose Objects", o.LooseObjectsGarbageCount)
+		s.Int("Cruft Packs", o.CruftCount)
+		s.Int("Keep Packs", o.KeepCount)
+	}
+	if g := out.CommitGraph; g != nil {
+		s := c.Section("Commit Graph")
+		s.Int("Chain Length", g.CommitGraphChainLength)
+		s.Bool("Bloom Filters", g.HasBloomFilters)
+		s.Bool("Generation Data", g.HasGenerationData)
+	}
+	if m := out.MultiPackIndex; m != nil {
+		s := c.Section("Multi-Pack Index")
+		s.Int("Packfiles", m.PackfileCount)
+		s.Int("Version", m.Version)
+	}
+	if r := out.LastFullRepack; r != nil && r.Seconds > 0 {
+		c.Section("Last Full Repack").Int("Unix Seconds", r.Seconds)
+	}
+	c.End(toolutil.HintAction(actionHealth, "generate a fresh report with generate=true (5 per hour per project)"))
+	return b.String()
+}
+
+// FormatBlobBatchMarkdown renders a batch read as a table, one row per file
+// found, and names the files the refs did not hold.
+func FormatBlobBatchMarkdown(out BlobBatchOutput) string {
+	var b strings.Builder
+	if len(out.Blobs) == 0 {
+		b.WriteString(toolutil.EmptyMessage("files at the requested refs"))
+	} else {
+		toolutil.WriteListHeading(&b, "Files", len(out.Blobs), toolutil.PaginationOutput{})
+		b.WriteString(toolutil.MarkdownTableHeader("Path", "Ref", "Size", "Truncated"))
+		for _, blob := range out.Blobs {
+			b.WriteString(toolutil.MarkdownTableRow(
+				toolutil.EscapeMdTableCell(blob.Path),
+				toolutil.EscapeMdTableCell(blob.Ref),
+				strconv.FormatInt(blob.Size, 10),
+				toolutil.BoolEmoji(blob.Truncated),
+			))
+		}
+		b.WriteString("\nThe contents are base64-encoded in the structured JSON output (blobs[].content), the first megabyte of each file at most.\n")
+	}
+	for _, path := range out.Missing {
+		b.WriteString("- Not found: " + toolutil.EscapeMdTableCell(path) + "\n")
+	}
+	toolutil.WriteHints(&b, toolutil.HintAction(actionFileGet, "read one file whole, beyond the first megabyte"))
+	return b.String()
+}
+
 func init() {
+	toolutil.RegisterMarkdown(FormatArchiveDownloadMarkdown)
+	toolutil.RegisterMarkdown(FormatSnapshotDownloadMarkdown)
+	toolutil.RegisterMarkdown(FormatChangedPathsMarkdown)
+	toolutil.RegisterMarkdown(FormatDiffStatsMarkdown)
+	toolutil.RegisterMarkdown(FormatDivergingCommitsMarkdown)
+	toolutil.RegisterMarkdown(FormatHealthMarkdown)
+	toolutil.RegisterMarkdown(FormatBlobBatchMarkdown)
 	toolutil.RegisterMarkdown(FormatTreeMarkdown)
 	toolutil.RegisterMarkdown(FormatCompareMarkdown)
 	toolutil.RegisterMarkdown(FormatContributorsMarkdown)

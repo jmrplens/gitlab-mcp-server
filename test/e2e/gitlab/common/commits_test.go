@@ -250,3 +250,38 @@ func TestCommit_Rewrite_CherryPicksRevertsAndFindsMergeRequests(t *testing.T) {
 		e.T.Logf("commit %s is associated with %d merge request(s), among them !%d", head.ShortID, len(associated.MergeRequests), mr.IID)
 	})
 }
+
+// TestCommit_SequenceAndWebCommitKey_CountsHistoryAndReadsTheSigningKey makes
+// two commits on a project of each surface and reads the sequence number of
+// both, asserting the second counts one commit more than the first, and
+// then reads the key GitLab signs web commits with. A Docker instance runs
+// Gitaly with no signing key unless one was configured, so the key read
+// answers either the key or the refusal that names the missing
+// configuration, and both are what the action promises.
+func TestCommit_SequenceAndWebCommitKey_CountsHistoryAndReadsTheSigningKey(t *testing.T) {
+	e := harness.New(t)
+
+	harness.EachSurface(e, func(e *harness.Env, surface harness.Surface) {
+		s := e.On(surface)
+		project := fixture.NewProject(e, fixture.WithNamePrefix("commit-seq"))
+		first := fixture.CommitFile(e, project, project.DefaultBranch, "seq-1.txt", "one", "chore: first counted commit")
+		second := fixture.CommitFile(e, project, project.DefaultBranch, "seq-2.txt", "two", "chore: second counted commit")
+		params := map[string]any{"project_id": project.IDParam()}
+
+		before := harness.Do[commits.SequenceOutput](s, actionRepositoryCommitSequence, withParams(params, map[string]any{"sha": first.SHA}))
+		after := harness.Do[commits.SequenceOutput](s, actionRepositoryCommitSequence, withParams(params, map[string]any{"sha": second.SHA, "first_parent": true}))
+		if before.Count < 1 || after.Count != before.Count+1 || !after.FirstParent {
+			e.T.Errorf("sequence of %s is %d and of %s is %d, want the second one more than the first", first.ShortID, before.Count, second.ShortID, after.Count)
+		}
+
+		key, err := harness.Try[commits.WebCommitPublicKeyOutput](s, actionRepositoryWebCommitPublicKey, map[string]any{})
+		switch {
+		case err == nil && key.PublicKey == "":
+			e.T.Errorf("web commit public key answered an empty key")
+		case err == nil:
+			e.T.Logf("this instance signs web commits with a key of %d characters", len(key.PublicKey))
+		default:
+			assertMentions(e, "the refusal of the web commit key", err.Error(), "signing")
+		}
+	})
+}
