@@ -11886,7 +11886,7 @@ Action guidance:
 - update_service_account: Update an instance-level service account. Allows updating name, username, and email. Returns: updated service account with id, username, name, email, and unconfirmed_email. Admin-only.
 - update_status: Change some fields of the authenticated user's status and keep the rest: send only emoji, message, availability or clear_status_after. Use user.set_status to replace the whole status instead.
 - upload_avatar: Set or replace the current authenticated user's avatar image. Provide a filename plus exactly one of file_path (a local image on the MCP server) or content_base64 (base64-encoded JPG/PNG/GIF under 200 KB). Targets the token's own user. There is no user_id parameter.
-- vscode_settings_delete_all: Delete every VS Code setting the authenticated user synced through GitLab, in every context. Destructive and irreversible.
+- vscode_settings_delete_all: Delete every VS Code setting the authenticated user synced through GitLab, in every context, in one call. Destructive and irreversible: to change one resource, store it with user.vscode_settings_update instead of deleting them all.
 - vscode_settings_get: Read one synced VS Code resource by resource_name and id. GitLab keeps one version of each resource and answers it whatever the id. A resource never stored is answered as not found.
 - vscode_settings_list: List the references to the stored versions of one synced VS Code resource by resource_name: settings, extensions, globalState, machines, keybindings, snippets, tasks or profiles.
 - vscode_settings_manifest: Read the manifest of the VS Code settings the authenticated user syncs through GitLab: the latest stored version of each resource. settings_context_hash scopes the extensions resource to one Web IDE context.
@@ -12821,7 +12821,7 @@ Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
 <details><summary>vscode_settings_delete_all</summary>
 
 ```json
-{"additionalProperties":false,"properties":{"deleted":{"type":"boolean"},"next_steps":{"items":{"type":"string"},"type":["null","array"]}},"required":["deleted"],"type":"object"}
+{"additionalProperties":false,"properties":{"deleted":{"description":"True once GitLab has deleted every synced VS Code setting of the caller","type":"boolean"},"next_steps":{"items":{"type":"string"},"type":["null","array"]}},"required":["deleted"],"type":"object"}
 ```
 
 </details>

@@ -251387,6 +251387,7 @@
       "additionalProperties": false,
       "properties": {
         "deleted": {
+          "description": "True once GitLab has deleted every synced VS Code setting of the caller",
           "type": "boolean"
         },
         "next_steps": {
