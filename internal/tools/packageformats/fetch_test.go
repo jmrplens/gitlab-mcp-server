@@ -176,10 +176,10 @@ func TestOwnerBasicAuth_RefusedOwnerRead_StopsBeforeTheDownload(t *testing.T) {
 // slash kept between segments and escaped inside one, and an empty value or
 // a dot segment refused.
 func TestSegments_RefuseWhatNamesAnotherRoute(t *testing.T) {
-	if got, err := segments("op", "path", "/com/my co/app/1.0/"); err != nil || got != "com/my%20co/app/1.0" {
+	if got, err := segments("op", "path", "/com/my co/app/1.0/"); err != nil || got.String() != "com/my%20co/app/1.0" {
 		t.Errorf("segments() = %q, %v", got, err)
 	}
-	if got, err := segment("op", "f", "a/b"); err != nil || got != "a%2Fb" {
+	if got, err := segment("op", "f", "a/b"); err != nil || got.String() != "a%2Fb" {
 		t.Errorf("segment() = %q, %v", got, err)
 	}
 	for _, value := range []string{"", " ", "a/../b", ".."} {

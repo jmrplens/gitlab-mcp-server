@@ -144,6 +144,7 @@ func refusal(client *gitlabclient.Client, how fetchOptions, err error) error {
 // HTTP Basic under its owner's username, which the Debian, NuGet, RPM and
 // Terraform module routes hold the username to. The owner is read first.
 func ownerBasicAuth(ctx context.Context, client *gitlabclient.Client, op string) ([]gl.RequestOptionFunc, error) {
+	//gitlab:request mandatory: these routes hold the Basic username to the token's owner, so the owner is read before the file on every call
 	owner, err := client.CurrentUser(ctx)
 	if err != nil {
 		return nil, toolutil.WrapErr(op, err)
@@ -163,28 +164,38 @@ func bearerAuth(client *gitlabclient.Client) []gl.RequestOptionFunc {
 	return []gl.RequestOptionFunc{client.BearerToken()}
 }
 
+// piece is a value checked and escaped for its place in a route: what the
+// caller gave, never literal route text. It is a type of its own so that an
+// unchecked string cannot pass for one where a helper returns one, and so
+// that R-GRANT's walk reads a path formatted from pieces as the route's
+// literals with an identifier in each place.
+type piece struct{ escaped string }
+
+// String returns the escaped text a route's format verb writes.
+func (p piece) String() string { return p.escaped }
+
 // segments escapes a value a route takes across several segments, after
 // refusing a "." or ".." segment that would name another route, and refuses
 // an empty one.
-func segments(op, field, value string) (string, error) {
+func segments(op, field, value string) (piece, error) {
 	value = strings.Trim(value, "/")
 	if strings.TrimSpace(value) == "" {
-		return "", toolutil.ErrRequiredString(op, field)
+		return piece{}, toolutil.ErrRequiredString(op, field)
 	}
 	if err := toolutil.RejectTraversalArg(op, field, value); err != nil {
-		return "", err
+		return piece{}, err
 	}
-	return toolutil.EscapePathSegments(value), nil
+	return piece{toolutil.EscapePathSegments(value)}, nil
 }
 
 // segment escapes a value a route takes as one segment, refusing an empty
 // one and a "." or "..".
-func segment(op, field, value string) (string, error) {
+func segment(op, field, value string) (piece, error) {
 	if strings.TrimSpace(value) == "" {
-		return "", toolutil.ErrRequiredString(op, field)
+		return piece{}, toolutil.ErrRequiredString(op, field)
 	}
 	if err := toolutil.RejectTraversalArg(op, field, value); err != nil {
-		return "", err
+		return piece{}, err
 	}
-	return toolutil.EscapePathSegment(value), nil
+	return piece{toolutil.EscapePathSegment(value)}, nil
 }

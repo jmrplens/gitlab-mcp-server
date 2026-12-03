@@ -247,16 +247,16 @@ func GroupNugetSymbolFileDownload(ctx context.Context, client *gitlabclient.Clie
 
 // symbolCoordinates escapes a symbol file's name and signature and builds
 // the Symbolchecksum header from its checksum.
-func symbolCoordinates(f NugetSymbolFields) (file, signature string, headers []gl.RequestOptionFunc, err error) {
+func symbolCoordinates(f NugetSymbolFields) (file, signature piece, headers []gl.RequestOptionFunc, err error) {
 	if file, err = segment(opNugetSymbol, fieldFileName, f.FileName); err != nil {
-		return "", "", nil, err
+		return piece{}, piece{}, nil, err
 	}
 	if signature, err = segment(opNugetSymbol, "signature", f.Signature); err != nil {
-		return "", "", nil, err
+		return piece{}, piece{}, nil, err
 	}
 	checksum := strings.TrimSpace(f.Checksum)
 	if checksum == "" {
-		return "", "", nil, toolutil.ErrRequiredString(opNugetSymbol, "checksum")
+		return piece{}, piece{}, nil, toolutil.ErrRequiredString(opNugetSymbol, "checksum")
 	}
 	if !strings.HasPrefix(strings.ToUpper(checksum), "SHA256:") {
 		checksum = "SHA256:" + checksum

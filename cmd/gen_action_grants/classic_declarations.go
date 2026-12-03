@@ -146,6 +146,18 @@ var annotationDisagreements = []classicDeclaration{
 		Reason: "it posts the list of files to read to /projects/:id/repository/blobs/batch, and lib/api/api.rb grants read_api on a GET or a HEAD alone (allow_access_with_scope :read_api, if: request.get? || request.head?), while lib/api/repositories.rb grants the route no scope of its own. GitLab lists it under read_repository_blob for a fine-grained token and the handler only reads the blobs, so it stays a read that a classic token needs api for",
 	},
 	{
+		Action: "duo.git_command", Category: categoryRequiresAPIForARead,
+		Reason: "it posts the prompt to /ai/llm/git_command, whose class grants no scope (ee/lib/api/ai/llm/git_command.rb at v19.6.1-ee), and lib/api/api.rb:57-58 grants read_api on a GET or a HEAD alone. The answer is generated and nothing is stored on the instance, so it stays a read that a classic token needs api for. Not measured with a read_api token",
+	},
+	{
+		Action: "duo.code_completion", Category: categoryRequiresAPIForARead,
+		Reason: "it posts the code to complete to /code_suggestions/completions, whose class grants ai_features beside api (ee/lib/api/code_suggestions.rb:17 at v19.6.1-ee), and lib/api/api.rb:57-58 grants read_api on a GET or a HEAD alone. The answer is generated and nothing is stored on the instance, so it stays a read that a classic token needs api for. Not measured with a read_api token",
+	},
+	{
+		Action: "duo.code_suggestions_enabled", Category: categoryRequiresAPIForARead,
+		Reason: "it posts the project to check to /code_suggestions/enabled, whose class grants ai_features beside api (ee/lib/api/code_suggestions.rb:17 at v19.6.1-ee), and lib/api/api.rb:57-58 grants read_api on a GET or a HEAD alone. GitLab lists the route as a read under read_code_suggestion_enabled for a fine-grained token, so it stays a read that a classic token needs api for. Not measured with a read_api token",
+	},
+	{
 		Action: "package.download", Category: categoryWritesOnlyLocally,
 		Reason: "it sends GitLab GETs only and writes the package file to output_path on the machine the server runs on",
 	},

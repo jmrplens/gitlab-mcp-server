@@ -130,9 +130,9 @@ func InstanceMavenFileDownload(ctx context.Context, client *gitlabclient.Client,
 }
 
 // mavenCoordinates escapes a Maven path and file name.
-func mavenCoordinates(path, fileName string) (escapedPath, file string, err error) {
+func mavenCoordinates(path, fileName string) (escapedPath, file piece, err error) {
 	if escapedPath, err = segments(opMaven, "path", path); err != nil {
-		return "", "", err
+		return piece{}, piece{}, err
 	}
 	file, err = segment(opMaven, fieldFileName, fileName)
 	return escapedPath, file, err
@@ -181,9 +181,9 @@ func GroupPypiFileDownload(ctx context.Context, client *gitlabclient.Client, inp
 }
 
 // pypiCoordinates escapes a PyPI file's digest and name.
-func pypiCoordinates(sha256, fileIdentifier string) (sha, file string, err error) {
+func pypiCoordinates(sha256, fileIdentifier string) (sha, file piece, err error) {
 	if sha, err = segment(opPypi, "sha256", sha256); err != nil {
-		return "", "", err
+		return piece{}, piece{}, err
 	}
 	file, err = segments(opPypi, "file_identifier", fileIdentifier)
 	return sha, file, err
@@ -214,9 +214,9 @@ func NpmTarballDownload(ctx context.Context, client *gitlabclient.Client, input 
 
 // npmCoordinates escapes an npm package name and tarball name, each of which
 // the route takes across segments.
-func npmCoordinates(op, packageName, fileName string) (name, file string, err error) {
+func npmCoordinates(op, packageName, fileName string) (name, file piece, err error) {
 	if name, err = segments(op, fieldPackageName, packageName); err != nil {
-		return "", "", err
+		return piece{}, piece{}, err
 	}
 	file, err = segments(op, fieldFileName, fileName)
 	return name, file, err
@@ -307,12 +307,12 @@ func GoModuleSourceDownload(ctx context.Context, client *gitlabclient.Client, in
 }
 
 // goCoordinates escapes a Go module's project, path and version.
-func goCoordinates(ctx context.Context, input GoModuleInput) (project, module, version string, err error) {
+func goCoordinates(ctx context.Context, input GoModuleInput) (project, module, version piece, err error) {
 	if project, err = container(ctx, opGo, fieldProjectID, input.ProjectID); err != nil {
-		return "", "", "", err
+		return piece{}, piece{}, piece{}, err
 	}
 	if module, err = segments(opGo, "module_name", input.ModuleName); err != nil {
-		return "", "", "", err
+		return piece{}, piece{}, piece{}, err
 	}
 	version, err = segment(opGo, "module_version", input.ModuleVersion)
 	return project, module, version, err
@@ -506,8 +506,8 @@ func GroupDebianFileDownload(ctx context.Context, client *gitlabclient.Client, i
 const hintDebianNotFound = "GitLab serves a Debian pool only while the debian_packages feature flag (debian_group_packages for a group) is on, which it is not by default; otherwise verify the distribution, the letter, the package and the file name"
 
 // debianCoordinates escapes the five pool coordinates in route order.
-func debianCoordinates(f DebianPoolFields) ([5]string, error) {
-	var out [5]string
+func debianCoordinates(f DebianPoolFields) ([5]piece, error) {
+	var out [5]piece
 	for i, field := range []struct{ name, value string }{
 		{"distribution", f.Distribution},
 		{"letter", f.Letter},
@@ -585,12 +585,12 @@ func TerraformModuleVersionDownload(ctx context.Context, client *gitlabclient.Cl
 }
 
 // terraformCoordinates escapes a module's project, name and system.
-func terraformCoordinates(ctx context.Context, input TerraformModuleInput) (project, name, system string, err error) {
+func terraformCoordinates(ctx context.Context, input TerraformModuleInput) (project, name, system piece, err error) {
 	if project, err = container(ctx, opTerraform, fieldProjectID, input.ProjectID); err != nil {
-		return "", "", "", err
+		return piece{}, piece{}, piece{}, err
 	}
 	if name, err = segment(opTerraform, "module_name", input.ModuleName); err != nil {
-		return "", "", "", err
+		return piece{}, piece{}, piece{}, err
 	}
 	system, err = segment(opTerraform, "module_system", input.ModuleSystem)
 	return project, name, system, err
@@ -661,33 +661,33 @@ func ProxyNpmDownload(ctx context.Context, client *gitlabclient.Client, input Pr
 
 // container refuses, before any request, a call that has ended or names no
 // project or group, and escapes the one it names.
-func container(ctx context.Context, op, field string, id toolutil.StringOrInt) (string, error) {
+func container(ctx context.Context, op, field string, id toolutil.StringOrInt) (piece, error) {
 	if err := ctx.Err(); err != nil {
-		return "", err
+		return piece{}, err
 	}
 	if strings.TrimSpace(id.String()) == "" {
-		return "", toolutil.ErrRequiredString(op, field)
+		return piece{}, toolutil.ErrRequiredString(op, field)
 	}
-	return gl.PathEscape(id.String()), nil
+	return piece{gl.PathEscape(id.String())}, nil
 }
 
 // numericProject is container for the NuGet routes, which take a project by
 // its numeric ID alone.
-func numericProject(ctx context.Context, op string, id toolutil.StringOrInt) (string, error) {
+func numericProject(ctx context.Context, op string, id toolutil.StringOrInt) (piece, error) {
 	project, err := container(ctx, op, fieldProjectID, id)
 	if err != nil {
-		return "", err
+		return piece{}, err
 	}
-	if strings.Trim(project, "0123456789") != "" {
-		return "", fmt.Errorf("%s: project_id must be the numeric project ID, which GitLab's NuGet routes require; read it with project.get", op)
+	if strings.Trim(project.escaped, "0123456789") != "" {
+		return piece{}, fmt.Errorf("%s: project_id must be the numeric project ID, which GitLab's NuGet routes require; read it with project.get", op)
 	}
 	return project, nil
 }
 
 // nameAndVersion escapes a package name and version, each one segment.
-func nameAndVersion(op, name, version string) (escapedName, escapedVersion string, err error) {
+func nameAndVersion(op, name, version string) (escapedName, escapedVersion piece, err error) {
 	if escapedName, err = segment(op, fieldPackageName, name); err != nil {
-		return "", "", err
+		return piece{}, piece{}, err
 	}
 	escapedVersion, err = segment(op, fieldVersion, version)
 	return escapedName, escapedVersion, err

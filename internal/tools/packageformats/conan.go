@@ -277,8 +277,8 @@ func revisionOrDefault(revision string) string {
 
 // conanCoordinates escapes a recipe reference, its revision and a file name
 // in route order.
-func conanCoordinates(ref ConanReference, revision, fileName string) ([6]string, error) {
-	var out [6]string
+func conanCoordinates(ref ConanReference, revision, fileName string) ([6]piece, error) {
+	var out [6]piece
 	for i, field := range []struct{ name, value string }{
 		{fieldPackageName, ref.PackageName},
 		{fieldVersion, ref.PackageVersion},
@@ -297,11 +297,11 @@ func conanCoordinates(ref ConanReference, revision, fileName string) ([6]string,
 }
 
 // conanPackage escapes a package reference and its revision.
-func conanPackage(reference, revision string) ([2]string, error) {
+func conanPackage(reference, revision string) ([2]piece, error) {
 	ref, err := segment(opConan, "conan_package_reference", reference)
 	if err != nil {
-		return [2]string{}, err
+		return [2]piece{}, err
 	}
 	rev, err := segment(opConan, "package_revision", revision)
-	return [2]string{ref, rev}, err
+	return [2]piece{ref, rev}, err
 }
