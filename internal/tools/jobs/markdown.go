@@ -5,6 +5,7 @@ package jobs
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -293,6 +294,40 @@ func singleArtifactHeading(out SingleArtifactOutput) string {
 	return out.ArtifactPath
 }
 
+// FormatArtifactsTreeMarkdown renders a page of the entries of a job's
+// artifacts archive as a table. Every cell but the size is text the archive
+// carries, written by whoever wrote the CI job, so each is escaped.
+func FormatArtifactsTreeMarkdown(out ArtifactsTreeOutput) string {
+	if len(out.Entries) == 0 {
+		return toolutil.EmptyMessage("artifact entries")
+	}
+	var b strings.Builder
+	toolutil.WriteListHeading(&b, fmt.Sprintf("Job #%d Artifact Entries", out.JobID), len(out.Entries), out.Pagination)
+	b.WriteString(toolutil.MarkdownTableHeader("Path", "Type", "Size (bytes)", "Mode"))
+	for _, e := range out.Entries {
+		b.WriteString(toolutil.MarkdownTableRow(
+			toolutil.EscapeMdTableCell(e.Path),
+			toolutil.EscapeMdTableCell(e.Type),
+			artifactEntrySize(e),
+			toolutil.EscapeMdTableCell(e.Mode),
+		))
+	}
+	toolutil.WriteListFooter(&b, out.Pagination, false,
+		toolutil.HintAction(actionJobDownloadSingle, "read one of these files, passing its path as artifact_path"),
+		toolutil.HintAction(actionJobArtifactsTree, "list one of these directories, passing its path as path"),
+	)
+	return b.String()
+}
+
+// artifactEntrySize is the size of a file entry, and nothing for a
+// directory, which GitLab sends no size for.
+func artifactEntrySize(e ArtifactEntryOutput) string {
+	if e.Size == nil {
+		return ""
+	}
+	return strconv.FormatInt(*e.Size, 10)
+}
+
 // FormatWaitMarkdown renders the job wait result as the card of the job that
 // was waited for: the wait's own rows, then the job's fields under one H3,
 // and one guidance section at the end.
@@ -371,5 +406,6 @@ func init() {
 	toolutil.RegisterMarkdown(FormatBridgeListMarkdown)
 	toolutil.RegisterMarkdown(FormatArtifactsMarkdown)
 	toolutil.RegisterMarkdown(FormatSingleArtifactMarkdown)
+	toolutil.RegisterMarkdown(FormatArtifactsTreeMarkdown)
 	toolutil.RegisterMarkdownResult(formatWaitResult)
 }

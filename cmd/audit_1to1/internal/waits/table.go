@@ -425,6 +425,12 @@ var upstreamWaits = []Entry{
 		Reason:     "client-go's EnterpriseUsersService lists, reads, deletes and disables two-factor authentication for an enterprise user but has no method for PATCH /groups/:id/enterprise_users/:user_id, so enterprise_user.update sends its request through NewRequest and decodes the UserPublic entity into client-go's User",
 	},
 	{
+		Category:   CategoryUpstream,
+		Sites:      []string{"jobs.ArtifactsTree"},
+		Predicates: []Predicate{NoMethodFor{Route: "GET /projects/:/jobs/:/artifacts/tree"}},
+		Reason:     "client-go's JobsService downloads a job's artifacts archive and one file of it but has no method for GET /projects/:id/jobs/:job_id/artifacts/tree, which GitLab 18.8 added, so job.artifacts_tree sends it through NewRequest and decodes the JobArtifactEntry entity into jobs.ArtifactEntryOutput",
+	},
+	{
 		Category: CategoryUpstream,
 		Sites:    []string{"branches.Exists", "branches.sendLegacyProtection"},
 		Predicates: []Predicate{

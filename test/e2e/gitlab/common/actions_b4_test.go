@@ -178,6 +178,7 @@ const (
 	actionJobDownloadArtifacts           harness.ActionID = "job.download_artifacts"
 	actionJobDownloadSingleArtifact      harness.ActionID = "job.download_single_artifact"
 	actionJobDownloadSingleArtifactByRef harness.ActionID = "job.download_single_artifact_by_ref"
+	actionJobArtifactsTree               harness.ActionID = "job.artifacts_tree"
 	actionJobKeepArtifacts               harness.ActionID = "job.keep_artifacts"
 	actionJobPlay                        harness.ActionID = "job.play"
 	actionJobCancel                      harness.ActionID = "job.cancel"

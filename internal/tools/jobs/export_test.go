@@ -30,6 +30,7 @@ func PublishedActionIDs() []string {
 		actionJobWait,
 		actionJobDownloadArtfct,
 		actionJobDownloadSingle,
+		actionJobArtifactsTree,
 		actionPipelineGet,
 		actionPipelineList,
 		actionCommitGet,

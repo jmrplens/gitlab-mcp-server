@@ -38,8 +38,6 @@ const (
 	issueOrbitRoutes = 1209
 	// issueDuoRoutes tracks the GitLab Duo routes no action reaches.
 	issueDuoRoutes = 1619
-	// issueJobRoutes tracks the job routes no action reaches.
-	issueJobRoutes = 1620
 	// issueRunnerRoutes tracks the runner routes no action reaches.
 	issueRunnerRoutes = 1621
 )
@@ -708,9 +706,6 @@ var routeFamilies = []routeFamily{
 		"GitLab's own MCP server, a JSON-RPC handler and its SSE listener"),
 	tracked(issueDuoRoutes, 5, on(), "/projects/*/ai_agent/**",
 		"registers an external agent's identity on a project, creates, lists and completes its sessions and ingests its audit events"),
-	// The job domain (issueJobRoutes).
-	tracked(issueJobRoutes, 1, on(http.MethodGet), "/projects/*/jobs/*/artifacts/tree",
-		"lists the files in a job's artifacts archive; job.download_single_artifact downloads one"),
 	// The runner domain (issueRunnerRoutes).
 	tracked(issueRunnerRoutes, 1, on(http.MethodDelete), "/runners/managers",
 		"deletes a registered runner manager with the runner's authentication token, which runner actions already send, so runner_token_auth excludes none of its routes"),

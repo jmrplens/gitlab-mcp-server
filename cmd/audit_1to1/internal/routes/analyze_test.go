@@ -1133,6 +1133,9 @@ var protocolDownloads = map[string]string{
 // (user.push_subscription_register and push_subscription_unregister) and its
 // VS Code Settings Sync (user.vscode_settings_manifest, vscode_settings_list,
 // vscode_settings_get, vscode_settings_update and vscode_settings_delete_all).
+// It took the listing of a job's artifacts archive, which client-go does not
+// model and job.artifacts_tree sends through NewRequest, retiring the job
+// domain's issue.
 // No route is left a finding: a REST route whose operation an
 // action does over GraphQL is covered-by-graphql, a package manager's or
 // MLflow's protocol is client-protocol, and the rest is tracked by the issue
@@ -1169,7 +1172,7 @@ func TestRun_Repository_AdjudicatesEveryRouteNoActionReaches(t *testing.T) {
 			mislabeled = append(mislabeled, route.Route)
 		}
 	}
-	want := map[string]int{categoryTracked: 485, categoryClientProtocol: 150, categoryCoveredByGraphQL: 51}
+	want := map[string]int{categoryTracked: 484, categoryClientProtocol: 150, categoryCoveredByGraphQL: 51}
 	if !reflect.DeepEqual(categories, want) || len(issues) != 18 || !issues[issueVirtualRegistryRoutes] || !issues[issueDuoRoutes] {
 		t.Errorf("declared %v under %d issues; want %v under one issue for each of 16 catalog domains and of the virtual registries and GitLab Duo, which it does not hold yet", categories, len(issues), want)
 	}
