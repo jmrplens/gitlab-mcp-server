@@ -32,6 +32,7 @@ const (
 	actionScheduleRun            = "pipeline.schedule_run"
 	actionScheduleTakeOwnership  = "pipeline.schedule_take_ownership"
 	actionScheduleCreateVariable = "pipeline.schedule_create_variable"
+	actionScheduleGetVariable    = "pipeline.schedule_get_variable"
 	actionScheduleEditVariable   = "pipeline.schedule_edit_variable"
 	actionScheduleDeleteVariable = "pipeline.schedule_delete_variable"
 	actionScheduleListTriggered  = "pipeline.schedule_list_triggered_pipelines"
@@ -56,6 +57,7 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		pipelineScheduleUpdateSpec("schedule_run", toolutil.RouteAction(client, Run), "gitlab_pipeline_schedule_run"),
 		pipelineScheduleConfirmedUpdateSpec("schedule_take_ownership", toolutil.RouteAction(client, TakeOwnership), "gitlab_pipeline_schedule_take_ownership"),
 		pipelineScheduleCreateSpec("schedule_create_variable", toolutil.RouteAction(client, CreateVariable), "gitlab_pipeline_schedule_create_variable"),
+		pipelineScheduleReadSpec("schedule_get_variable", toolutil.RouteAction(client, GetVariable), "gitlab_pipeline_schedule_get_variable"),
 		pipelineScheduleConfirmedUpdateSpec("schedule_edit_variable", toolutil.RouteAction(client, EditVariable), "gitlab_pipeline_schedule_edit_variable"),
 		pipelineScheduleDeleteSpec("schedule_delete_variable", toolutil.DestructiveAction(client, deleteVariableOutput), "gitlab_pipeline_schedule_delete_variable"),
 		pipelineScheduleReadSpec("schedule_list_triggered_pipelines", toolutil.RouteAction(client, ListTriggeredPipelines), "gitlab_pipeline_schedule_list_triggered_pipelines"),
@@ -230,7 +232,7 @@ var scheduleActionMeta = map[string]scheduleActionMetaEntry{
 	"gitlab_pipeline_schedule_create_variable": {
 		usage:   "Create a pipeline schedule variable. Provide key and value. Value is always required. Only the schedule owner can manage variables.",
 		aliases: []string{"create pipeline schedule variable", "add schedule variable", "set schedule env var"},
-		related: []string{actionScheduleGet, actionScheduleEditVariable, actionScheduleDeleteVariable},
+		related: []string{actionScheduleGet, actionScheduleGetVariable, actionScheduleEditVariable, actionScheduleDeleteVariable},
 		guidance: map[string]toolutil.ParameterGuidance{
 			"key": {
 				SemanticRole:     "ci_variable_key",
@@ -240,6 +242,19 @@ var scheduleActionMeta = map[string]scheduleActionMetaEntry{
 			},
 		},
 		description: "Create a pipeline schedule variable. Returns: the created variable with key, value, variable_type, and raw. See also: gitlab_pipeline_schedule_edit_variable, gitlab_pipeline_schedule_delete_variable.",
+	},
+	"gitlab_pipeline_schedule_get_variable": {
+		usage:   "Read one pipeline schedule variable by key, its value included. Only the schedule owner or a Maintainer can read it. pipeline.schedule_get lists the keys of every variable without their values.",
+		aliases: []string{"get pipeline schedule variable", "read schedule variable", "show schedule env var value"},
+		related: []string{actionScheduleGet, actionScheduleEditVariable, actionScheduleDeleteVariable},
+		guidance: map[string]toolutil.ParameterGuidance{
+			"key": {
+				SemanticRole:   "ci_variable_key",
+				ValueSource:    "Existing variable name on the schedule, as pipeline.schedule_get lists it.",
+				ExampleBinding: `params.key:"DEPLOY_ENV"`,
+			},
+		},
+		description: "Get one pipeline schedule variable. Returns: the variable with key, value, variable_type, and raw. See also: gitlab_pipeline_schedule_get, gitlab_pipeline_schedule_edit_variable, gitlab_pipeline_schedule_delete_variable.",
 	},
 	"gitlab_pipeline_schedule_edit_variable": {
 		usage:   "Edit an existing pipeline schedule variable by key. Provide the new value. Value is always required. Only the schedule owner can manage variables. Destructive: every call replaces the value the variable holds, which no call restores, so confirm with the user first.",

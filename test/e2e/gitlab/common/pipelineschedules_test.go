@@ -67,6 +67,10 @@ func scheduleVariableLifecycle(e *harness.Env, s *harness.Session, byID map[stri
 	if edited.Key != key || edited.Value != "edited" {
 		e.T.Errorf("schedule variable edit answered %+v, want %s=edited", edited, key)
 	}
+	read := harness.Do[pipelineschedules.VariableOutput](s, actionPipelineScheduleGetVariable, withParams(byID, map[string]any{"key": key}))
+	if read.Key != key || read.Value != "edited" || read.VariableType != "env_var" {
+		e.T.Errorf("schedule variable get answered %+v, want %s=edited, an env_var", read, key)
+	}
 	withVariable := harness.Do[pipelineschedules.Output](s, actionPipelineScheduleGet, byID)
 	if !slices.Contains(scheduleVariableKeys(withVariable.Variables), key) {
 		e.T.Errorf("schedule %d does not carry the variable %s: %v", scheduleID, key, scheduleVariableKeys(withVariable.Variables))
@@ -76,6 +80,7 @@ func scheduleVariableLifecycle(e *harness.Env, s *harness.Session, byID map[stri
 	if slices.Contains(scheduleVariableKeys(withoutVariable.Variables), key) {
 		e.T.Errorf("schedule %d still carries the variable %s after its delete: %v", scheduleID, key, scheduleVariableKeys(withoutVariable.Variables))
 	}
+	harness.Refused(s, actionPipelineScheduleGetVariable, withParams(byID, map[string]any{"key": key}), harness.FailureNotFound)
 }
 
 // TestPipelineSchedule_Lifecycle_VariablesOwnershipRunDelete creates a

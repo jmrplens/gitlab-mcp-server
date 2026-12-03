@@ -416,6 +416,10 @@ const (
 	actionMRDependencyDelete            harness.ActionID = "merge_request.dependency_delete"
 )
 
+// The merge request that adds a CI/CD configuration to a project, a route
+// only GitLab's EE codebase mounts (issue 1604).
+const actionMRCreateCIConfig harness.ActionID = "merge_request.create_ci_config"
+
 // The reviewers of a merge request, Free in the catalog and paged here
 // because a list of two reviewers is a licensed one: Community Edition keeps
 // a single reviewer per request.

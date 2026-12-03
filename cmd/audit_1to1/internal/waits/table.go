@@ -576,6 +576,18 @@ var upstreamWaits = []Entry{
 		Reason:     "client-go's RunnersService lists a runner's jobs and managers but has no method for GET /runners/:id/projects, the projects a runner is assigned to, so runner.projects sends it through NewRequest and decodes the BasicProjectDetails entity into client-go's Project",
 	},
 	{
+		Category:   CategoryUpstream,
+		Sites:      []string{"pipelineschedules.GetVariable"},
+		Predicates: []Predicate{NoMethodFor{Route: "GET /projects/:/pipeline_schedules/:/variables/:"}},
+		Reason:     "client-go's PipelineSchedulesService creates, edits and deletes a schedule variable but has no method for GET /projects/:id/pipeline_schedules/:pipeline_schedule_id/variables/:key, so pipeline.schedule_get_variable sends it through NewRequest and decodes the Ci::Variable entity into client-go's PipelineVariable",
+	},
+	{
+		Category:   CategoryUpstream,
+		Sites:      []string{"mergerequests.CreateCIConfig"},
+		Predicates: []Predicate{NoMethodFor{Route: "POST /projects/:/create_ci_config"}},
+		Reason:     "client-go has no method for POST /projects/:id/create_ci_config, the route GitLab's EE codebase mounts to open a merge request adding a CI/CD configuration, so merge_request.create_ci_config sends it through NewRequest and decodes the MergeRequest entity into client-go's MergeRequest, the keys it does not model read from the captured response",
+	},
+	{
 		Category: CategoryUpstream,
 		Sites:    []string{"dependencies.postNamespaceExport"},
 		Predicates: []Predicate{

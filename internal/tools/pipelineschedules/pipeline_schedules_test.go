@@ -9,6 +9,7 @@ package pipelineschedules
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"reflect"
@@ -2500,6 +2501,125 @@ func TestEditVariable_Key_IsEscapedAsOneSegment(t *testing.T) {
 			assertKeyPath(t, recorder, tc.escaped)
 		})
 	}
+}
+
+// TestGetVariable_Success_ReadsTheVariableWithItsValue holds the read of one
+// schedule variable to GET /projects/:id/pipeline_schedules/:id/variables/
+// :key and its output to every key the entity sends for it.
+func TestGetVariable_Success_ReadsTheVariableWithItsValue(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/v4/projects/42/pipeline_schedules/7/variables/DEPLOY_ENV", func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, `{"key":"DEPLOY_ENV","value":"staging","variable_type":"file","raw":true}`)
+	})
+	client := testutil.NewTestClient(t, mux)
+
+	out, err := GetVariable(t.Context(), client, GetVariableInput{ProjectID: "42", ScheduleID: 7, Key: "DEPLOY_ENV"})
+	if err != nil {
+		t.Fatalf("GetVariable() error: %v", err)
+	}
+	if out.Key != "DEPLOY_ENV" || out.Value != "staging" || out.VariableType != "file" || !out.Raw {
+		t.Errorf("output = %+v, want DEPLOY_ENV=staging, a raw file variable", out)
+	}
+}
+
+// TestGetVariable_Key_IsEscapedAsOneSegment asserts the read escapes the key
+// as one path segment, as the edit and the delete do.
+func TestGetVariable_Key_IsEscapedAsOneSegment(t *testing.T) {
+	for _, tc := range keyEncodings {
+		t.Run(tc.name, func(t *testing.T) {
+			client, recorder := testutil.RecordQueries(t, `{"key":"DEPLOY_ENV","value":"staging","variable_type":"env_var"}`)
+			if _, err := GetVariable(t.Context(), client, GetVariableInput{ProjectID: "group/proj", ScheduleID: 3, Key: tc.key}); err != nil {
+				t.Fatalf("GetVariable(%q) = %v, want it sent", tc.key, err)
+			}
+			assertKeyPath(t, recorder, tc.escaped)
+		})
+	}
+}
+
+// TestGetVariable_DotSegmentKey_IsRefused asserts the read refuses a key that
+// is a dot segment before any request, as the edit and the delete do.
+func TestGetVariable_DotSegmentKey_IsRefused(t *testing.T) {
+	for _, tc := range pathArgCases {
+		t.Run(tc.name, func(t *testing.T) {
+			client, recorder := testutil.RecordQueries(t, `{"key":"v1.2","value":"staging","variable_type":"env_var"}`)
+			_, err := GetVariable(t.Context(), client, GetVariableInput{ProjectID: "42", ScheduleID: 1, Key: tc.value})
+			assertPathArgOutcome(t, err, opGetScheduleVariable, tc.segment, recorder.Requests())
+		})
+	}
+}
+
+// TestGetVariable_MissingArguments_SendNothing verifies each required
+// argument is refused, by name, before any request.
+func TestGetVariable_MissingArguments_SendNothing(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	tests := []struct {
+		name  string
+		input GetVariableInput
+		want  string
+	}{
+		{name: "project_id", input: GetVariableInput{ScheduleID: 1, Key: "K"}, want: "project_id"},
+		{name: "schedule_id", input: GetVariableInput{ProjectID: "42", Key: "K"}, want: "schedule_id"},
+		{name: "key", input: GetVariableInput{ProjectID: "42", ScheduleID: 1}, want: "key"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := GetVariable(t.Context(), client, tt.input)
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Errorf("error = %v, want one naming %s", err, tt.want)
+			}
+		})
+	}
+}
+
+// TestGetVariable_Refusals_CarryTheirHints drives the read against the
+// refusals it names a hint for.
+func TestGetVariable_Refusals_CarryTheirHints(t *testing.T) {
+	tests := []struct {
+		name   string
+		status int
+		want   string
+	}{
+		{name: "not the owner", status: http.StatusForbidden, want: "Maintainer role"},
+		{name: "unknown key", status: http.StatusNotFound, want: "pipeline.schedule_get"},
+		{name: "server error", status: http.StatusInternalServerError, want: opGetScheduleVariable},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, tt.status, `{"message":"refused"}`)
+			}))
+			_, err := GetVariable(t.Context(), client, GetVariableInput{ProjectID: "42", ScheduleID: 1, Key: "K"})
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Errorf("error = %v, want it to say %q", err, tt.want)
+			}
+		})
+	}
+}
+
+// TestGetVariable_Request_CarriesTheHandlersContext proves the read sends its
+// request with the caller's context, and that a context already cancelled
+// sends nothing.
+func TestGetVariable_Request_CarriesTheHandlersContext(t *testing.T) {
+	t.Run("cancelled in flight", func(t *testing.T) {
+		ctx, client := testutil.CancelOnArrival(t, func(w http.ResponseWriter, _ *http.Request) {
+			testutil.RespondJSON(w, http.StatusOK, `{"key":"K","value":"V"}`)
+		})
+		if _, err := GetVariable(ctx, client, GetVariableInput{ProjectID: "42", ScheduleID: 1, Key: "K"}); !errors.Is(err, context.Canceled) {
+			t.Fatalf("error = %v after the context was cancelled mid-flight, want context.Canceled", err)
+		}
+	})
+	t.Run("cancelled before", func(t *testing.T) {
+		client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
+			w.WriteHeader(http.StatusInternalServerError)
+		}))
+		if _, err := GetVariable(testutil.CancelledCtx(t), client, GetVariableInput{ProjectID: "42", ScheduleID: 1, Key: "K"}); !errors.Is(err, context.Canceled) {
+			t.Errorf("error = %v, want context.Canceled", err)
+		}
+	})
 }
 
 // TestDeleteVariable_Key_IsEscapedAsOneSegment asserts the same on the delete

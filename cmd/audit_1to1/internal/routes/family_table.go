@@ -10,8 +10,6 @@ import "net/http"
 // hold yet, whose issue opens it. Each tracks every route of its domain the
 // table declares tracked.
 const (
-	// issuePipelineRoutes tracks the pipeline routes no action reaches.
-	issuePipelineRoutes = 1604
 	// issueGroupRoutes tracks the group routes no action reaches.
 	issueGroupRoutes = 1605
 	// issueProjectRoutes tracks the project routes no action reaches.
@@ -110,13 +108,6 @@ const (
 // route, so every action still to implement stays a row whose issue names
 // it.
 var routeFamilies = []routeFamily{
-	// The pipeline domain (issuePipelineRoutes).
-	tracked(issuePipelineRoutes, 1, on(http.MethodGet), "/pipelines",
-		"lists the pipelines the authenticated user triggered, across every project; client-go sends it from v3.37.0 (Pipelines.ListUserPipelines), and no action lists them"),
-	tracked(issuePipelineRoutes, 1, on(http.MethodPost), "/projects/*/create_ci_config",
-		"opens a merge request that adds a CI/CD configuration to a project"),
-	tracked(issuePipelineRoutes, 1, on(http.MethodGet), "/projects/*/pipeline_schedules/*/variables/*",
-		"reads one variable of a pipeline schedule, which pipeline.schedule_create_variable, pipeline.schedule_edit_variable and pipeline.schedule_delete_variable write"),
 	// The group domain (issueGroupRoutes).
 	tracked(issueGroupRoutes, 3, on(), "/groups/*/approval_rules/**",
 		"lists, creates and updates a group's merge request approval rules; project.approval_rule_* manage a project's"),

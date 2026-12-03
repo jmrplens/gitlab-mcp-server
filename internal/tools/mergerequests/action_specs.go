@@ -153,6 +153,11 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		mergeRequestPremiumSpec(mergeRequestDeleteSpec("dependency_delete", toolutil.RouteAction(client, DeleteDependencyOutput), "gitlab_mr_dependency_delete")),
 		// gitlab_mr_dependencies_list — list blocking dependencies (Premium/Ultimate).
 		mergeRequestPremiumSpec(mergeRequestReadSpec("dependencies_list", toolutil.RouteAction(client, GetDependencies), "gitlab_mr_dependencies_list")),
+		// gitlab_mr_create_ci_config: open the merge request that adds a CI/CD
+		// configuration to a project. Only GitLab's EE codebase mounts the
+		// route, so a CE instance answers 404 and the spec is Premium, as the
+		// token exchange is.
+		mergeRequestPremiumSpec(mergeRequestCreateSpec("create_ci_config", toolutil.RouteAction(client, CreateCIConfig), "gitlab_mr_create_ci_config")),
 	}
 }
 
@@ -395,6 +400,12 @@ func mergeRequestActionMetadataTable() map[string]mergeRequestActionMetadata {
 			aliases:     []string{"delete merge request dependency", "remove mr dependency", "unblock mr"},
 			related:     []string{"merge_request.dependency_create", actionMRDependencies},
 			description: "Remove a blocking dependency from a merge request. Returns: a success confirmation naming the dependency, the MR, and the project. See also: gitlab_mr_dependency_create, gitlab_mr_dependencies_list.",
+		},
+		"create_ci_config": {
+			usage:       "Open a merge request that adds a CI/CD configuration to a project whose default branch has none. GitLab branches add-ci-config- plus a random suffix off the default branch, commits its Getting-Started .gitlab-ci.yml template to the project's CI configuration path and opens the merge request into the default branch. Refused when the project has no default branch or already has a CI configuration on it.",
+			aliases:     []string{"create ci config merge request", "add gitlab-ci.yml", "set up ci for project", "add ci configuration"},
+			related:     []string{actionMRGet, actionMRMerge, "repository.file_get"},
+			description: "Open a merge request that adds GitLab's Getting-Started CI/CD configuration to a project without one. Returns: the created MR with IID, title, source and target branches, state, and web URL. See also: gitlab_mr_get, gitlab_mr_merge.",
 		},
 		"dependencies_list": {
 			usage:       "List the blocking dependencies of a merge request (the MRs that must merge first), one page at a time with page and per_page.",

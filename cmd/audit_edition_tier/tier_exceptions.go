@@ -136,6 +136,12 @@ var acceptedTierExceptions = map[string]tierException{
 	// instance answers 404. The route the CE build does not mount is labeled
 	// Premium, as merge_request.approval_state is.
 	"access.token_exchange": {tierPremium, "POST /token_exchange is mounted only by ee/lib/ee/api/api.rb (API::Authn::TokenExchange, an experiment no doc/api page documents): 404 on CE"},
+	// The CI configuration merge request is owned by mergerequests
+	// (merge_requests.md = Free) and documented on no doc/api page: GitLab
+	// mounts the route only from ee/lib/ee/api/merge_requests.rb, with no
+	// licensed feature behind it, so a CE instance answers 404 and the action
+	// is labeled Premium on the same terms as the token exchange.
+	"merge_request.create_ci_config": {tierPremium, "POST /projects/:id/create_ci_config is mounted only by ee/lib/ee/api/merge_requests.rb (ComplianceManagement::Projects::CreateCiConfigService, no doc/api page documents it): 404 on CE"},
 
 	// Semantic code search: search.md is page-Free but its 'Semantic search'
 	// section carries a Premium, Ultimate badge with a GitLab Duo add-on.

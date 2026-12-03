@@ -346,6 +346,15 @@ var declaredUndocumentedEndpoints = []endpointDeclaration{
 			"access.token_exchange sends it through NewRequest.",
 	},
 	{
+		Shape:    "/projects/*/create_ci_config",
+		Methods:  []string{"POST"},
+		Category: categoryUndocumentedAPI,
+		Reason: "no page under doc/api spells the route GitLab's EE codebase mounts to open a merge request adding the " +
+			"Getting-Started CI/CD configuration to a project (ee/lib/ee/api/merge_requests.rb, 'Create a CI configuration " +
+			"merge request'). The live record holds it under create_merge_request, and merge_request.create_ci_config " +
+			"sends it through NewRequest.",
+	},
+	{
 		Shape:    "/vscode/settings_sync/...",
 		Category: categoryUndocumentedAPI,
 		Reason: "VS Code Settings Sync is the API GitLab serves the Web IDE's settings sync client, with or without a " +

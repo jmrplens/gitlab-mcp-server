@@ -5,8 +5,9 @@
 
 // mergerequests_test.go covers the licensed half of the merge request
 // group: the approval settings of a project and of a group, a request's
-// approval state and rules, the reset of its approvals, and the blocking
-// dependencies between two requests.
+// approval state and rules, the reset of its approvals, the blocking
+// dependencies between two requests, and the merge request that adds a CI/CD
+// configuration, a route only the EE codebase mounts.
 //
 // The approval reset is the one scenario that needs a second credential.
 // GitLab allows that call to a bot user alone, one holding a project or a
@@ -17,6 +18,7 @@
 package ee
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -275,6 +277,31 @@ func TestMRDependencies_Lifecycle_BlocksThenUnblocksARequest(t *testing.T) {
 		if len(unblocked.Dependencies) != 0 {
 			e.T.Errorf("the request lists %d dependencies after the delete: %+v", len(unblocked.Dependencies), unblocked.Dependencies)
 		}
+	})
+}
+
+// TestMRCreateCIConfig_ProjectWithoutCI_OpensTheMergeRequest asks GitLab, on
+// every surface, to open the merge request that adds its Getting-Started
+// CI/CD configuration to a fresh project, whose default branch holds only a
+// README, and holds the answer to a merge request from an add-ci-config
+// branch into that branch. A project whose default branch already holds a
+// configuration is refused with the hint that names the reason.
+func TestMRCreateCIConfig_ProjectWithoutCI_OpensTheMergeRequest(t *testing.T) {
+	e := harness.New(t)
+
+	harness.EachSurface(e, func(e *harness.Env, surface harness.Surface) {
+		s := e.On(surface)
+		bare := fixture.NewProject(e, fixture.WithNamePrefix("ciconfig"))
+
+		opened := harness.Do[mergerequests.Output](s, actionMRCreateCIConfig, map[string]any{"project_id": bare.IDParam()})
+		if opened.IID == 0 || opened.TargetBranch != bare.DefaultBranch || !strings.HasPrefix(opened.SourceBranch, "add-ci-config-") || opened.State != "opened" {
+			e.T.Errorf("create_ci_config answered %+v, want an open merge request from add-ci-config-* into %s", opened, bare.DefaultBranch)
+		}
+
+		configured := fixture.NewProject(e, fixture.WithNamePrefix("ciconfigured"))
+		fixture.CIFile(e, configured)
+		refused := harness.ExpectToolError(s, actionMRCreateCIConfig, map[string]any{"project_id": configured.IDParam()}, "already holds a CI configuration")
+		e.T.Logf("a project that already has a CI configuration is refused: %s", firstLine(refused))
 	})
 }
 

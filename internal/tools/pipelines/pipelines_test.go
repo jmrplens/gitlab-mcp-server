@@ -1926,8 +1926,8 @@ func TestActionSpecs_Metadata(t *testing.T) {
 	specs := ActionSpecs(client)
 	byTool := pipelineSpecsByTool(t, specs)
 
-	if len(specs) != 12 {
-		t.Fatalf("len(ActionSpecs) = %d, want 12", len(specs))
+	if len(specs) != 13 {
+		t.Fatalf("len(ActionSpecs) = %d, want 13", len(specs))
 	}
 	if len(byTool) != len(specs) {
 		t.Fatalf("unique individual tools = %d, want %d", len(byTool), len(specs))
@@ -1953,6 +1953,7 @@ func TestActionSpecs_CallAllRoutes(t *testing.T) {
 		args map[string]any
 	}{
 		{"list", "gitlab_pipeline_list", map[string]any{"project_id": "1"}},
+		{"list_mine", "gitlab_pipeline_list_mine", map[string]any{}},
 		{"get", "gitlab_pipeline_get", map[string]any{"project_id": "1", "pipeline_id": 1}},
 		{"cancel", "gitlab_pipeline_cancel", map[string]any{"project_id": "1", "pipeline_id": 1}},
 		{"retry", "gitlab_pipeline_retry", map[string]any{"project_id": "1", "pipeline_id": 1}},
@@ -1998,6 +1999,11 @@ func newPipelinesRouteSpecs(t *testing.T) map[string]toolutil.ActionSpec {
 			testutil.RespondJSON(w, http.StatusOK, pipelineJSON)
 			return
 		}
+		testutil.RespondJSON(w, http.StatusOK, `[`+pipelineJSON+`]`)
+	})
+
+	// The caller's pipelines across projects
+	handler.HandleFunc("GET /api/v4/pipelines", func(w http.ResponseWriter, r *http.Request) {
 		testutil.RespondJSON(w, http.StatusOK, `[`+pipelineJSON+`]`)
 	})
 

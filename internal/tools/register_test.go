@@ -358,8 +358,11 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 		if err != nil {
 			t.Fatalf(fmtListToolsErr, err)
 		}
-		// 1174 = 1173 + project.clear_runner_cache (Free, client-go v3.60.0).
-		// The 1173 was 1124 + the forty-nine actions of R-ROUTE wave 3, forty-eight
+		// 1177 = 1174 + the three actions of R-ROUTE wave 4, two Free and
+		// merge_request.create_ci_config (Premium; issue 1604,
+		// expectedEnterpriseDynamicCatalogActions names them). The 1174 was
+		// 1173 + project.clear_runner_cache (Free, client-go v3.60.0). The 1173
+		// was 1124 + the forty-nine actions of R-ROUTE wave 3, forty-eight
 		// Free and access.token_exchange (Premium; issues 1610 to 1613, 1620
 		// and 1621, expectedBaseDynamicCatalogActions names them). The 1124 was
 		// 1101 + the twenty-three actions of R-ROUTE wave 2, sixteen
@@ -385,7 +388,7 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 		// 1073 was 1065 + 7 work item saved view actions (get/list/create/
 		// update/delete/subscribe/unsubscribe, Free, client-go v2.62.0)
 		// + 1 Dependency Firewall package evaluation (Premium).
-		const expectedTools = 1174
+		const expectedTools = 1177
 		if len(result.Tools) != expectedTools {
 			t.Errorf("tool count = %d, want %d", len(result.Tools), expectedTools)
 			for _, tool := range result.Tools {
@@ -401,7 +404,8 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 			t.Fatalf(fmtListToolsErr, err)
 		}
 		t.Logf("CE tool count: %d", len(result.Tools))
-		// 942 = 941 + project.clear_runner_cache (Free, client-go v3.60.0).
+		// 944 = 942 + the two Free actions of R-ROUTE wave 4 (issue 1604).
+		// The 942 was 941 + project.clear_runner_cache (Free, client-go v3.60.0).
 		// The 941 was 893 + the forty-eight Free actions of R-ROUTE wave 3 (issues
 		// 1610 to 1613, 1620 and 1621). The 893 was 877 + the sixteen Free
 		// actions of R-ROUTE wave 2
@@ -425,7 +429,7 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 		// (group_webhooks.md and merge request dependencies are
 		// Premium/Ultimate). See cmd/audit_edition_tier. The base moved from
 		// 861 with the 7 work item saved view actions, which are Free.
-		const expectedTools = 942
+		const expectedTools = 944
 		if len(result.Tools) != expectedTools {
 			t.Errorf("tool count = %d, want %d", len(result.Tools), expectedTools)
 			for _, tool := range result.Tools {

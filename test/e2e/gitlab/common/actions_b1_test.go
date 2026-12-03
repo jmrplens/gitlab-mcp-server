@@ -187,13 +187,14 @@ const (
 // The CI pipeline and job lifecycle reads and writes. pipeline.create lives
 // in actions_test.go.
 const (
-	actionPipelineGet    harness.ActionID = "pipeline.get"
-	actionPipelineList   harness.ActionID = "pipeline.list"
-	actionPipelineRetry  harness.ActionID = "pipeline.retry"
-	actionPipelineDelete harness.ActionID = "pipeline.delete"
-	actionJobList        harness.ActionID = "job.list"
-	actionJobGet         harness.ActionID = "job.get"
-	actionJobTrace       harness.ActionID = "job.trace"
+	actionPipelineGet      harness.ActionID = "pipeline.get"
+	actionPipelineList     harness.ActionID = "pipeline.list"
+	actionPipelineListMine harness.ActionID = "pipeline.list_mine"
+	actionPipelineRetry    harness.ActionID = "pipeline.retry"
+	actionPipelineDelete   harness.ActionID = "pipeline.delete"
+	actionJobList          harness.ActionID = "job.list"
+	actionJobGet           harness.ActionID = "job.get"
+	actionJobTrace         harness.ActionID = "job.trace"
 )
 
 // The job-token scope read and the project job listing.

@@ -372,6 +372,7 @@ func formatWaitResult(out WaitOutput) *mcp.CallToolResult {
 func init() {
 	toolutil.RegisterMarkdownResult(formatPipelineNotFound)
 	toolutil.RegisterMarkdown(FormatListMarkdown)
+	toolutil.RegisterMarkdown(FormatListMineMarkdown)
 	toolutil.RegisterMarkdown(FormatDetailMarkdown)
 	toolutil.RegisterMarkdown(FormatLatestMarkdown)
 	toolutil.RegisterMarkdown(FormatVariablesMarkdown)

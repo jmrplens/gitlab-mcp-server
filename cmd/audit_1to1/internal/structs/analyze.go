@@ -927,6 +927,7 @@ var acceptedMissingInputs = &declarationTable{name: "acceptedMissingInputs", ent
 	"epics.ListInput.include_ancestor_groups":   "exposed as include_ancestors (wired to opts.IncludeAncestorGroups)",
 	"epics.ListInput.include_descendant_groups": "exposed as include_descendants (wired to opts.IncludeDescendantGroups)",
 	"epics.ListInput.labels":                    "exposed as label_name []string (wired to opts.Labels)",
+	"pipelines.ListMineInput.cursor":            "exposed as page_token, the next_page_token a page publishes: a next link is applied whole by toolutil.KeysetContinuation, its cursor included, and a bare cursor is wired to opts.Cursor",
 
 	// Phantom widget inputs: gl.*WorkItemOptions is the options struct of every
 	// work item type, and an Epic carries neither the STATUS, ITERATION nor
