@@ -21,9 +21,11 @@ func TestFormatListMarkdown(t *testing.T) {
 	t.Run("rows", func(t *testing.T) {
 		got := FormatListMarkdown(ListOutput{Distributions: []Output{{ID: 5, Codename: "sid|x", Suite: "unstable", Components: []string{"main"}, Architectures: []string{"all", "amd64"}}}})
 		for _, want := range []string{"Debian Distributions", "sid&#124;x", "all, amd64", "package.debian_distribution_get"} {
-			if !strings.Contains(got, want) {
-				t.Errorf("table lacks %q:\n%s", want, got)
-			}
+			t.Run(want, func(t *testing.T) {
+				if !strings.Contains(got, want) {
+					t.Errorf("table lacks %q:\n%s", want, got)
+				}
+			})
 		}
 	})
 }

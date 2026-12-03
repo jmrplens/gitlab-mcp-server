@@ -145,9 +145,11 @@ func TestFormatPipelineListMarkdown(t *testing.T) {
 		}
 		got := FormatPipelineListMarkdown(out)
 		for _, want := range []string{"Package 9 Pipelines", "[#31](https://gitlab.example.com/g/p/-/pipelines/31)", "alice", "success", "package.get"} {
-			if !strings.Contains(got, want) {
-				t.Errorf("table lacks %q:\n%s", want, got)
-			}
+			t.Run(want, func(t *testing.T) {
+				if !strings.Contains(got, want) {
+					t.Errorf("table lacks %q:\n%s", want, got)
+				}
+			})
 		}
 	})
 }

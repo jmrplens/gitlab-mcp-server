@@ -614,3 +614,10 @@ const (
 	actionVRCleanupPolicyUpdate harness.ActionID = "virtual_registry.cleanup_policy_update"
 	actionVRCleanupPolicyDelete harness.ActionID = "virtual_registry.cleanup_policy_delete"
 )
+
+// The two downloads of the dependency proxy for packages, which GitLab's
+// EE codebase mounts behind a Premium licensed feature.
+const (
+	actionDependencyProxyMavenDownload harness.ActionID = "package.dependency_proxy_maven_download"
+	actionDependencyProxyNpmDownload   harness.ActionID = "package.dependency_proxy_npm_download"
+)

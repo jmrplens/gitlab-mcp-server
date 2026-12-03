@@ -2248,6 +2248,51 @@ func TestClient_BearerToken_SendsTheTokenAsBearerOnTheOneRequest(t *testing.T) {
 	}
 }
 
+// TestClient_BasicAuth_SendsTheTokenAsTheBasicPasswordOnTheOneRequest
+// verifies that the request option [Client.BasicAuth] puts the username it is
+// given and the client's own token in "Authorization: Basic" on the request it
+// is handed and on no other, beside the PRIVATE-TOKEN the legacy client keeps
+// sending.
+func TestClient_BasicAuth_SendsTheTokenAsTheBasicPasswordOnTheOneRequest(t *testing.T) {
+	type seen struct{ user, password, private string }
+	var requests []seen
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		user, password, _ := r.BasicAuth()
+		requests = append(requests, seen{user, password, r.Header.Get("PRIVATE-TOKEN")})
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, `{}`)
+	}))
+	defer srv.Close()
+
+	client, err := NewClientWithToken(srv.URL, testValidToken, false)
+	if err != nil {
+		t.Fatalf("constructor error: %v", err)
+	}
+	// sequential: the two requests are recorded in order and judged together below
+	for _, withOption := range []bool{true, false} {
+		options := []gl.RequestOptionFunc{gl.WithContext(t.Context())}
+		if withOption {
+			options = append(options, client.BasicAuth("alice"))
+		}
+		req, reqErr := client.GL().NewRequest(http.MethodGet, "projects/1", nil, options)
+		if reqErr != nil {
+			t.Fatalf("NewRequest error: %v", reqErr)
+		}
+		if _, doErr := client.GL().Do(req, nil); doErr != nil {
+			t.Fatalf("Do error: %v", doErr)
+		}
+	}
+	if len(requests) != 2 {
+		t.Fatalf("requests = %+v, want the two the test sent", requests)
+	}
+	if with := requests[0]; with.user != "alice" || with.password != testValidToken || with.private != testValidToken {
+		t.Errorf("request with the option carried %+v, want alice and the token as Basic beside PRIVATE-TOKEN", with)
+	}
+	if without := requests[1]; without.user != "" || without.password != "" {
+		t.Errorf("request without the option carried Basic credentials %+v", without)
+	}
+}
+
 // assertAuthScheme checks one probed request carried exactly the expected
 // authentication scheme and nothing else.
 func assertAuthScheme(t *testing.T, path, bearer, private, token string, wantBearer, wantPrivate bool) {

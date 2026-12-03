@@ -134,7 +134,7 @@ var metadata = map[string]specMeta{
 		description: "Create a Debian distribution in a project. Returns: the created distribution with its components and architectures. See also: gitlab_package_debian_distribution_update, gitlab_package_debian_distribution_list.",
 	},
 	nameUpdate: {
-		usage:       "Change the attributes of a project's Debian distribution named by its codename, which itself cannot change. A field left out stays as it is; components and architectures given replace the lists." + flagNote,
+		usage:       "Change the attributes of a project's Debian distribution named by its codename, which itself cannot change. A field left out stays as it is, and components and architectures given replace the lists." + flagNote,
 		aliases:     []string{"update debian distribution", "edit apt distribution", "change debian suite", "set debian distribution components"},
 		related:     []string{actionGet, actionCreate, actionDelete},
 		description: "Update a project's Debian distribution. Returns: the updated distribution. See also: gitlab_package_debian_distribution_get, gitlab_package_debian_distribution_delete.",
@@ -170,7 +170,7 @@ var metadata = map[string]specMeta{
 		description: "Create a Debian distribution in a group. Returns: the created distribution with its components and architectures. See also: gitlab_package_group_debian_distribution_update, gitlab_package_group_debian_distribution_list.",
 	},
 	nameGroupUpdate: {
-		usage:       "Change the attributes of a group's Debian distribution named by its codename, which itself cannot change. A field left out stays as it is; components and architectures given replace the lists." + flagNote,
+		usage:       "Change the attributes of a group's Debian distribution named by its codename, which itself cannot change. A field left out stays as it is, and components and architectures given replace the lists." + flagNote,
 		aliases:     []string{"update group debian distribution", "edit group apt distribution", "change group debian suite", "set group debian distribution components"},
 		related:     []string{actionGroupGet, actionGroupCreate, actionGroupDelete},
 		description: "Update a group's Debian distribution. Returns: the updated distribution. See also: gitlab_package_group_debian_distribution_get, gitlab_package_group_debian_distribution_delete.",

@@ -67,21 +67,21 @@ type Fields struct {
 	Description              string   `json:"description,omitempty"                 url:"description,omitempty"                 jsonschema:"The description of the distribution"`
 	ValidTimeDurationSeconds int64    `json:"valid_time_duration_seconds,omitempty" url:"valid_time_duration_seconds,omitempty" jsonschema:"Seconds before a client considers the Release file expired, at least 86400"`
 	Components               []string `json:"components,omitempty"                  url:"components,comma,omitempty"            jsonschema:"The components of the distribution, such as main and contrib"`
-	Architectures            []string `json:"architectures,omitempty"               url:"architectures,comma,omitempty"         jsonschema:"The architectures of the distribution, such as amd64 and arm64; GitLab adds all to every distribution"`
+	Architectures            []string `json:"architectures,omitempty"               url:"architectures,comma,omitempty"         jsonschema:"The architectures of the distribution, such as amd64 and arm64. GitLab adds all to every distribution"`
 }
 
 // UpdateFields are the attributes an update changes. Each is a pointer, so
 // presence decides what is sent: a field left out stays as it is, and one
 // given empty is sent empty for GitLab to clear or refuse.
 type UpdateFields struct {
-	Suite                    *string   `json:"suite,omitempty"                       jsonschema:"The Debian suite (unstable, stable), letters, digits, dots and dashes; empty clears it"`
-	Origin                   *string   `json:"origin,omitempty"                      jsonschema:"The Debian origin written to the Release file; empty clears it"`
-	Label                    *string   `json:"label,omitempty"                       jsonschema:"The Debian label written to the Release file; empty clears it"`
-	Version                  *string   `json:"version,omitempty"                     jsonschema:"The Debian version of the distribution, such as 12; empty clears it"`
-	Description              *string   `json:"description,omitempty"                 jsonschema:"The description of the distribution; empty clears it"`
+	Suite                    *string   `json:"suite,omitempty"                       jsonschema:"The Debian suite (unstable, stable), letters, digits, dots and dashes. Empty clears it"`
+	Origin                   *string   `json:"origin,omitempty"                      jsonschema:"The Debian origin written to the Release file. Empty clears it"`
+	Label                    *string   `json:"label,omitempty"                       jsonschema:"The Debian label written to the Release file. Empty clears it"`
+	Version                  *string   `json:"version,omitempty"                     jsonschema:"The Debian version of the distribution, such as 12. Empty clears it"`
+	Description              *string   `json:"description,omitempty"                 jsonschema:"The description of the distribution. Empty clears it"`
 	ValidTimeDurationSeconds *int64    `json:"valid_time_duration_seconds,omitempty" jsonschema:"Seconds before a client considers the Release file expired, at least 86400"`
 	Components               *[]string `json:"components,omitempty"                  jsonschema:"The components of the distribution, which replace the current ones"`
-	Architectures            *[]string `json:"architectures,omitempty"               jsonschema:"The architectures of the distribution, which replace the current ones; GitLab keeps all on every distribution"`
+	Architectures            *[]string `json:"architectures,omitempty"               jsonschema:"The architectures of the distribution, which replace the current ones. GitLab keeps all on every distribution"`
 }
 
 // listOptions is the query of the list: the page, the codename and the

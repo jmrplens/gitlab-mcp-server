@@ -110,6 +110,7 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/namespaces"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/notifications"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/orbit"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/packageformats"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/packages"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/pages"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/pipelines"
@@ -477,6 +478,7 @@ func buildPackageActionSpecs(client *gitlabclient.Client) []ActionSpecGroup {
 	specs = append(specs, containerregistry.ActionSpecs(client)...)
 	specs = append(specs, protectedpackages.ActionSpecs(client)...)
 	specs = append(specs, debiandistributions.ActionSpecs(client)...)
+	specs = append(specs, packageformats.ActionSpecs(client)...)
 	return actionSpecGroup("gitlab_package", specs)
 }
 

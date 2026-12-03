@@ -464,6 +464,115 @@ var declaredUndocumentedEndpoints = []endpointDeclaration{
 			"The live record holds it, and package.file_download sends it through NewRequest.",
 	},
 	{
+		Shape:    "/projects/*/packages/composer/archives/*/*",
+		Methods:  []string{"GET"},
+		Category: categoryPlaceholderTakesASlash,
+		Reason: "packages/composer.md documents GET /projects/:id/packages/composer/archives/:package_name, and " +
+			"lib/api/composer_packages.rb mounts it as archives/*package_name, since a Composer package is named " +
+			"vendor/name: package.composer_archive_download sends the two segments and GitLab reads one name.",
+	},
+	{
+		Shape:    "/projects/*/packages/go/...",
+		Methods:  []string{"GET"},
+		Category: categoryPlaceholderTakesASlash,
+		Reason: "packages/go_proxy.md documents GET /projects/:id/packages/go/:module_name/@v/:module_version.mod and " +
+			".zip, and lib/api/go_proxy.rb mounts them under *module_name, since a module path such as " +
+			"gitlab.example.com/group/project holds slashes: package.go_module_file_download and " +
+			"go_module_source_download send its segments and GitLab reads one module.",
+	},
+	{
+		Shape:    "/projects/*/packages/cargo/*/*/download",
+		Methods:  []string{"GET"},
+		Category: categoryUndocumentedAPI,
+		Reason: "no page under doc/api spells the Cargo registry GitLab mounts in lib/api/cargo_project_packages.rb " +
+			"('Download a Cargo crate'). The live record holds it, and package.cargo_crate_download sends it.",
+	},
+	{
+		Shape:    "/projects/*/packages/rpm/*/*",
+		Methods:  []string{"GET"},
+		Category: categoryUndocumentedAPI,
+		Reason: "no page under doc/api spells the RPM repository GitLab mounts in lib/api/rpm_project_packages.rb " +
+			"('Download RPM package files'). The live record holds it, and package.rpm_file_download sends it.",
+	},
+	{
+		Shape:    "/groups/*/-/packages/debian/pool/*/*/*/*/*/*",
+		Methods:  []string{"GET"},
+		Category: categoryUndocumentedAPI,
+		Reason: "packages/debian.md documents a project's pool download and not a group's, which " +
+			"lib/api/debian_group_packages.rb mounts ('Download Debian package', with the project ID in the path). The " +
+			"live record holds it, and package.group_debian_file_download sends it.",
+	},
+	{
+		Shape:    "/projects/*/packages/terraform/modules/*/*",
+		Methods:  []string{"GET"},
+		Category: categoryUndocumentedAPI,
+		Reason: "packages/terraform-modules.md documents the download of one version of a project's module and not " +
+			"of its latest version, which lib/api/terraform/modules/v1/project_packages.rb mounts ('Download the " +
+			"latest version of a module'). The live record holds it, and package.terraform_module_download sends it.",
+	},
+	{
+		Shape:    "/projects/*/dependency_proxy/packages/...",
+		Methods:  []string{"GET"},
+		Category: categoryUndocumentedAPI,
+		Reason: "no page under doc/api spells the dependency proxy for packages GitLab's EE codebase mounts in " +
+			"ee/lib/api/dependency_proxy/packages (the Maven file and npm tarball downloads). The live record holds " +
+			"both, and package.dependency_proxy_maven_download and dependency_proxy_npm_download send them.",
+	},
+	{
+		Shape:    "/projects/*/packages/nuget/index",
+		Methods:  []string{"GET"},
+		Category: categoryUndocumentedAPI,
+		Reason: "packages/nuget.md documents the push, the download and the metadata of a project's feed and not " +
+			"its V3 service index, which lib/api/concerns/packages/nuget/public_endpoints.rb mounts. The live record " +
+			"holds it, and package.nuget_index sends it.",
+	},
+	{
+		Shape:    "/groups/*/-/packages/nuget/index",
+		Methods:  []string{"GET"},
+		Category: categoryUndocumentedAPI,
+		Reason:   "the group's V3 service index, mounted by the same concern and left out for the same reason; package.group_nuget_index sends it.",
+	},
+	{
+		Shape:    "/projects/*/packages/nuget/v2",
+		Methods:  []string{"GET"},
+		Category: categoryUndocumentedAPI,
+		Reason: "the V2 service index of a project's feed, mounted by lib/api/concerns/packages/nuget/" +
+			"public_endpoints.rb and spelled on no page under doc/api; package.nuget_v2_index sends it.",
+	},
+	{
+		Shape:    "/projects/*/packages/nuget/v2/*",
+		Methods:  []string{"GET"},
+		Category: categoryUndocumentedAPI,
+		Reason: "the OData documents of a project's V2 feed ($metadata, FindPackagesById(), Packages() and " +
+			"Packages(Id,Version)), mounted by the public endpoints concern and lib/api/nuget_project_packages.rb and " +
+			"spelled on no page under doc/api; the package.nuget_v2_* actions send them.",
+	},
+	{
+		Shape:    "/groups/*/-/packages/nuget/v2",
+		Methods:  []string{"GET"},
+		Category: categoryUndocumentedAPI,
+		Reason:   "the V2 service index of a group's feed, left out for the reason above; package.group_nuget_v2_index sends it.",
+	},
+	{
+		Shape:    "/groups/*/-/packages/nuget/v2/*",
+		Methods:  []string{"GET"},
+		Category: categoryUndocumentedAPI,
+		Reason:   "the $metadata document of a group's V2 feed, left out for the reason above; package.group_nuget_v2_metadata sends it.",
+	},
+	{
+		Shape:    "/projects/*/packages/nuget/symbolfiles/*/*/*",
+		Methods:  []string{"GET"},
+		Category: categoryUndocumentedAPI,
+		Reason: "the symbol file download of a project's NuGet symbol server, mounted by the public endpoints " +
+			"concern and spelled on no page under doc/api; package.nuget_symbol_file_download sends it.",
+	},
+	{
+		Shape:    "/groups/*/-/packages/nuget/symbolfiles/*/*/*",
+		Methods:  []string{"GET"},
+		Category: categoryUndocumentedAPI,
+		Reason:   "the group's symbol file download, left out for the same reason; package.group_nuget_symbol_file_download sends it.",
+	},
+	{
 		Shape:    "/vscode/settings_sync/...",
 		Category: categoryUndocumentedAPI,
 		Reason: "VS Code Settings Sync is the API GitLab serves the Web IDE's settings sync client, with or without a " +

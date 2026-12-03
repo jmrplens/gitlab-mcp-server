@@ -62,6 +62,7 @@ func init() {
 		"mrnotes":                 "notes",
 		"namespaces":              "namespaces",
 		"notifications":           "notification_settings",
+		"packageformats":          "packages",
 		"packages":                "packages",
 		"pages":                   "pages",
 		"pipelines":               "pipelines",

@@ -38,6 +38,8 @@ const (
 	docMRApprovalRulesPremium = "merge_request_approvals.md per-MR approval-rule sections = Premium override"
 
 	docIncidentMetricImagesPremium = "incident metric images: mounted only by ee/lib/ee/api/issues.rb (404 on CE) and gated on incident_metric_upload, a PREMIUM_FEATURES entry"
+
+	docDependencyProxyPackagesPremium = "dependency proxy for packages: mounted only by ee/lib/api/dependency_proxy/packages (404 on CE) and gated on dependency_proxy_for_packages, a PREMIUM_FEATURES entry"
 )
 
 var acceptedTierExceptions = map[string]tierException{
@@ -151,6 +153,14 @@ var acceptedTierExceptions = map[string]tierException{
 	"issue.metric_image_upload": {tierPremium, docIncidentMetricImagesPremium},
 	"issue.metric_image_update": {tierPremium, docIncidentMetricImagesPremium},
 	"issue.metric_image_delete": {tierPremium, docIncidentMetricImagesPremium},
+
+	// The two downloads of the dependency proxy for packages are owned by
+	// packageformats, which the packages page grades (packages.md = Free).
+	// GitLab mounts both routes only from its Enterprise Edition and serves
+	// them behind the dependency_proxy_for_packages licensed feature, which
+	// GitlabSubscriptions::Features lists under PREMIUM_FEATURES.
+	"package.dependency_proxy_maven_download": {tierPremium, docDependencyProxyPackagesPremium},
+	"package.dependency_proxy_npm_download":   {tierPremium, docDependencyProxyPackagesPremium},
 
 	// The token exchange is owned by accesstokens (project_access_tokens.md =
 	// Free) and documented on no doc/api page: GitLab marks the route an

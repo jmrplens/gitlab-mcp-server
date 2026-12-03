@@ -6,6 +6,7 @@ package gitlab
 import (
 	"context"
 	"crypto/tls"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -520,6 +521,24 @@ func (c *Client) GL() *gl.Client {
 // nothing.
 func (c *Client) BearerToken() gl.RequestOptionFunc {
 	return gl.WithToken(gl.OAuthToken, c.token)
+}
+
+// BasicAuth returns a request option that sends this client's token as the
+// password of HTTP Basic authentication, under username, on the one request
+// it is handed.
+//
+// It is for the package registry routes whose authenticate_with block reads a
+// token through HTTP Basic alone (the Conan, Helm, RubyGems, RPM, Debian,
+// NuGet and Terraform module downloads among them): the PRIVATE-TOKEN header
+// a personal access token client sends everywhere else is none of their
+// locators, so the request would reach them unauthenticated. Several of them
+// hold the username to the token's owner, which is why the caller names it.
+// Like [Client.BearerToken] it adds a header beside the client's own rather
+// than replacing its scheme. An OAuth access token sent this way is no
+// personal access token, so those routes refuse it.
+func (c *Client) BasicAuth(username string) gl.RequestOptionFunc {
+	credentials := base64.StdEncoding.EncodeToString([]byte(username + ":" + c.token))
+	return gl.WithHeader("Authorization", "Basic "+credentials)
 }
 
 // SendsBearer reports whether every request this client makes carries its
