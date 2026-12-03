@@ -44,6 +44,18 @@ func accountPost(ctx context.Context, client *gitlabclient.Client, path string, 
 	return doAccount(client, req, out)
 }
 
+// accountPostAs sends a POST of path with body encoded as JSON, like
+// accountPost, under the Content-Type given in place of the application/json
+// NewRequest sets, for a route that accepts another.
+func accountPostAs(ctx context.Context, client *gitlabclient.Client, path, contentType string, body, out any) (*gl.Response, error) {
+	req, err := client.GL().NewRequest(http.MethodPost, path, body, []gl.RequestOptionFunc{gl.WithContext(ctx)})
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", contentType)
+	return doAccount(client, req, out)
+}
+
 // accountPut sends a PUT of path with body.
 func accountPut(ctx context.Context, client *gitlabclient.Client, path string, body, out any) (*gl.Response, error) {
 	req, err := client.GL().NewRequest(http.MethodPut, path, body, []gl.RequestOptionFunc{gl.WithContext(ctx)})

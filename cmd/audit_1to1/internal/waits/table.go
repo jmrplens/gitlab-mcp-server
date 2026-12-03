@@ -479,7 +479,7 @@ var upstreamWaits = []Entry{
 	},
 	{
 		Category: CategoryUpstream,
-		Sites:    []string{"users.accountGet", "users.accountPost", "users.accountPut", "users.accountPatch", "users.accountDelete"},
+		Sites:    []string{"users.accountGet", "users.accountPost", "users.accountPostAs", "users.accountPut", "users.accountPatch", "users.accountDelete"},
 		Predicates: []Predicate{
 			NoMethodFor{Route: "GET /user/preferences"},
 			NoMethodFor{Route: "PUT /user/preferences"},

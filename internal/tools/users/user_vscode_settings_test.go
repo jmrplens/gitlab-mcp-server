@@ -73,11 +73,15 @@ func TestVSCodeSettingsGet_Machines_ReadsTheMachines(t *testing.T) {
 }
 
 // TestVSCodeSettingsUpdate_SendsContentAndVersion holds the store to a body
-// of the content and version GitLab reads, and to the ETag it answers.
+// of the content and version GitLab reads, sent as text/plain, the one
+// Content-Type the settings_sync resource accepts (it answers
+// application/json with 415), and to the ETag it answers.
 func TestVSCodeSettingsUpdate_SendsContentAndVersion(t *testing.T) {
 	var body map[string]any
+	var contentType string
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /api/v4/vscode/settings_sync/v1/resource/settings", func(w http.ResponseWriter, r *http.Request) {
+		contentType = r.Header.Get("Content-Type")
 		w.Header().Set("Etag", `"uuid-2"`)
 		recordBody(t, &body, http.StatusOK, `"OK"`)(w, r)
 	})
@@ -87,6 +91,9 @@ func TestVSCodeSettingsUpdate_SendsContentAndVersion(t *testing.T) {
 	}
 	if body["content"] != "{}" || body["version"] != float64(2) {
 		t.Errorf("body = %v, want the content and version", body)
+	}
+	if contentType != "text/plain" {
+		t.Errorf("Content-Type = %q, want text/plain", contentType)
 	}
 	if !out.Stored || out.ETag != "uuid-2" {
 		t.Errorf("output = %+v, want stored as uuid-2", out)
