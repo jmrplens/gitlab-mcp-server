@@ -9219,7 +9219,7 @@ Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
 Use {"action":"list","params":{...}}. The only top-level keys are action and params.
 Action params schema: gitlab://tools/gitlab_release.<action>. A domain.action ID below is the action after the dot on the gitlab_<domain> tool, or that tool itself where it takes no action, so release.list is {"action":"list"} on this one.
 Action guidance:
-- asset_download: Downloads the file a release link points at, by project_id, tag_name and the link's direct_asset_path (the path the link was created with, such as /binaries/app.zip, listed by release.link_list). GitLab redirects to the link's URL and the file comes back base64-encoded, up to 32 MiB.
+- asset_download: Downloads the file a release link points at, by project_id, tag_name and the link's direct_asset_path (the part after /downloads of the direct_asset_url of a link from release.link_list, such as /binaries/app.zip). GitLab redirects to the link's URL and the file comes back base64-encoded, up to 32 MiB.
 - create: Create a release for a tag (and optionally ref when creating a new tag). Use this for publishing release notes and lifecycle artifacts.
 - delete: Delete a release identified by project_id and tag_name. Use this to remove a release record. The underlying Git tag is not deleted.
 - get: Get a release by project_id and tag_name. Use this when a specific tag is known and detailed release notes/assets are needed.

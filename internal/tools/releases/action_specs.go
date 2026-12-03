@@ -64,7 +64,7 @@ const (
 func assetDownloadSpec(route toolutil.ActionRoute) toolutil.ActionSpec {
 	return toolutil.NewReadActionSpec("asset_download", route, toolutil.ActionSpecOptions{
 		Usage: "Downloads the file a release link points at, by project_id, tag_name and the link's direct_asset_path " +
-			"(the path the link was created with, such as /binaries/app.zip, listed by release.link_list). " +
+			"(the part after /downloads of the direct_asset_url of a link from release.link_list, such as /binaries/app.zip). " +
 			"GitLab redirects to the link's URL and the file comes back base64-encoded, up to 32 MiB.",
 		Aliases: []string{
 			assetDownloadTool,
