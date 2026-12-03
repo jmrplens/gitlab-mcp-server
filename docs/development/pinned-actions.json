@@ -2,7 +2,7 @@
   "schema": 1,
   "about": "What each action the workflows pin holds at its commit: the metadata file of every action a step reaches, and the files a credentialed job's steps read from an action's own directory. Written by go run ./cmd/audit_supply_chain -record, which reads them from raw.githubusercontent.com; read offline by make check-supply-chain, which judges a composite action's steps from it and refuses a pin it holds no entry for. Every file is kept as its lines, in ASCII.",
   "actions": {
-    "DavidAnson/markdownlint-cli2-action@696eb3f2509270d7b882d2aa68347bc676e7af34": {
+    "DavidAnson/markdownlint-cli2-action@3ce8f712b5d8f31acd8e201be6d97e3d2bb23eb7": {
       "metadata": "action.yml",
       "lines": [
         "name: markdownlint-cli2-action",
@@ -67,7 +67,7 @@
         ""
       ]
     },
-    "SonarSource/sonarqube-scan-action@59202af334b4ba7b5db01b701b8e79f8b3bef0f4": {
+    "SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16": {
       "metadata": "action.yml",
       "lines": [
         "name: Official SonarQube Scan",
@@ -91,7 +91,7 @@
         "    description: Version of the Sonar Scanner CLI to use",
         "    required: false",
         "    # to be kept in sync with sonar-scanner-version",
-        "    default: 8.4.0.16527",
+        "    default: 8.5.0.16571",
         "  scannerBinariesUrl:",
         "    description: URL to download the Sonar Scanner CLI binaries from",
         "    required: false",
@@ -822,7 +822,7 @@
         "  post-if: success()"
       ]
     },
-    "actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e": {
+    "actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5": {
       "metadata": "action.yml",
       "lines": [
         "name: 'Setup Go environment'",
@@ -830,7 +830,7 @@
         "author: 'GitHub'",
         "inputs:",
         "  go-version:",
-        "    description: 'The Go version to download (if necessary) and use. Supports semver spec and ranges. Be sure to enclose this option in single quotation marks.'",
+        "    description: 'The Go version to download (if necessary) and use. Supports native Go versions (e.g. go1.21.5), semver specs and ranges. Be sure to enclose this option in single quotation marks.'",
         "  go-version-file:",
         "    description: 'Path to the go.mod, go.work, .go-version, or .tool-versions file.'",
         "  check-latest:",
@@ -853,6 +853,24 @@
         "    description: 'The installed Go version. Useful when given a version range as input.'",
         "  cache-hit:",
         "    description: 'A boolean value to indicate if a cache was hit'",
+        "  GOPATH:",
+        "    description: 'The value of `go env GOPATH`.'",
+        "  GOBIN:",
+        "    description: 'The value of `go env GOBIN`.'",
+        "  go-bin-path:",
+        "    description: 'The base Go binary directory: the `GOBIN` value, otherwise `bin` under the first `GOPATH` entry when `GOBIN` is empty.'",
+        "  GOROOT:",
+        "    description: 'The value of `go env GOROOT`.'",
+        "  GOCACHE:",
+        "    description: 'The value of `go env GOCACHE`, the build cache directory.'",
+        "  GOMODCACHE:",
+        "    description: 'The value of `go env GOMODCACHE`, the module cache directory.'",
+        "  GOOS:",
+        "    description: 'The value of `go env GOOS`, the target OS in Go notation (linux, darwin, windows).'",
+        "  GOARCH:",
+        "    description: 'The value of `go env GOARCH`, the target architecture in Go notation (amd64, arm64).'",
+        "  GOTOOLDIR:",
+        "    description: 'The value of `go env GOTOOLDIR`, the directory holding the toolchain binaries.'",
         "runs:",
         "  using: 'node24'",
         "  main: 'dist/setup/index.js'",
@@ -1528,7 +1546,7 @@
         ""
       ]
     },
-    "github/codeql-action/analyze@33d7b85da1a04171e211befe2c739303b9a4c066": {
+    "github/codeql-action/analyze@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea": {
       "metadata": "action.yml",
       "lines": [
         "name: \"CodeQL: Finish\"",
@@ -1633,7 +1651,7 @@
         ""
       ]
     },
-    "github/codeql-action/init@33d7b85da1a04171e211befe2c739303b9a4c066": {
+    "github/codeql-action/init@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea": {
       "metadata": "action.yml",
       "lines": [
         "name: \"CodeQL: Init\"",
@@ -1824,7 +1842,7 @@
         ""
       ]
     },
-    "github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066": {
+    "github/codeql-action/upload-sarif@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea": {
       "metadata": "action.yml",
       "lines": [
         "name: \"Code Scanning : Upload SARIF\"",
@@ -2139,7 +2157,7 @@
         }
       }
     },
-    "ossf/scorecard-action@fa7117db83c52d787ae5a89f350999701505d78e": {
+    "ossf/scorecard-action@23f22cd43608bae7a1f1fa2603d7314dee9538a5": {
       "metadata": "action.yaml",
       "lines": [
         "# Copyright 2021 Security Scorecard Authors",
@@ -2186,6 +2204,11 @@
         "    required: false",
         "    default: archive",
         "",
+        "  fail_on_publish_error:",
+        "    description: \"INPUT: Fail the step when the Scorecard API rejects published results. Network errors, 408, 429 and 5xx responses are retried and only produce a warning.\"",
+        "    required: false",
+        "    default: false",
+        "",
         "  internal_publish_base_url:",
         "    description: \"INPUT: Base URL for publishing results. Used for testing.\"",
         "    required: false",
@@ -2196,13 +2219,20 @@
         "    required: false",
         "    default: ${{ github.token }}",
         "",
+        "outputs:",
+        "  results_published:",
+        "    description: \"Whether the results were published to the Scorecard API: true or false\"",
+        "",
+        "  publication_status:",
+        "    description: \"HTTP status code of the final publish attempt, `error` if no response was received, or `skipped` if publishing was not attempted\"",
+        "",
         "branding:",
         "  icon: \"mic\"",
         "  color: \"white\"",
         "",
         "runs:",
         "  using: \"docker\"",
-        "  image: \"docker://ghcr.io/ossf/scorecard-action:v2.5.0\"",
+        "  image: \"docker://ghcr.io/ossf/scorecard-action:v2.6.0\"",
         ""
       ]
     },
