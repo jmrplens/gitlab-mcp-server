@@ -92,19 +92,20 @@ type invitationResponse struct {
 
 // invitationScope carries what differs between the project and the group
 // variant of a write: the operation it is reported under, the field naming the
-// scope, the route and the hint for a permission refusal.
+// scope and the hint for a permission refusal. The route is passed beside it
+// as a constant, so the request derivation of cmd/gen_action_grants reads
+// which one each action sends.
 type invitationScope struct {
 	operation      string
 	scopeField     string
-	pathFormat     string
 	permissionHint string
 }
 
 var (
-	projectInvitationUpdate = invitationScope{"project_invite_update", "project_id", projectInvitationPathFormat, invitationProjectPermissionHint}
-	groupInvitationUpdate   = invitationScope{"group_invite_update", "group_id", groupInvitationPathFormat, invitationGroupPermissionHint}
-	projectInvitationDelete = invitationScope{"project_invite_delete", "project_id", projectInvitationPathFormat, invitationProjectPermissionHint}
-	groupInvitationDelete   = invitationScope{"group_invite_delete", "group_id", groupInvitationPathFormat, invitationGroupPermissionHint}
+	projectInvitationUpdate = invitationScope{"project_invite_update", "project_id", invitationProjectPermissionHint}
+	groupInvitationUpdate   = invitationScope{"group_invite_update", "group_id", invitationGroupPermissionHint}
+	projectInvitationDelete = invitationScope{"project_invite_delete", "project_id", invitationProjectPermissionHint}
+	groupInvitationDelete   = invitationScope{"group_invite_delete", "group_id", invitationGroupPermissionHint}
 )
 
 // invitationChange is what an update asks for, shared by the project and the
@@ -119,7 +120,7 @@ type invitationChange struct {
 // role of a pending invitation to a project, through
 // PUT /projects/:id/invitations/:email.
 func UpdateProjectInvitation(ctx context.Context, client *gitlabclient.Client, input UpdateProjectInvitationInput) (InvitationOutput, error) {
-	return updateInvitation(ctx, client, projectInvitationUpdate, input.ProjectID, input.Email,
+	return updateInvitation(ctx, client, projectInvitationUpdate, projectInvitationPathFormat, input.ProjectID, input.Email,
 		invitationChange{accessLevel: input.AccessLevel, expiresAt: input.ExpiresAt, memberRoleID: input.MemberRoleID})
 }
 
@@ -127,26 +128,26 @@ func UpdateProjectInvitation(ctx context.Context, client *gitlabclient.Client, i
 // role of a pending invitation to a group, through
 // PUT /groups/:id/invitations/:email.
 func UpdateGroupInvitation(ctx context.Context, client *gitlabclient.Client, input UpdateGroupInvitationInput) (InvitationOutput, error) {
-	return updateInvitation(ctx, client, groupInvitationUpdate, input.GroupID, input.Email,
+	return updateInvitation(ctx, client, groupInvitationUpdate, groupInvitationPathFormat, input.GroupID, input.Email,
 		invitationChange{accessLevel: input.AccessLevel, expiresAt: input.ExpiresAt, memberRoleID: input.MemberRoleID})
 }
 
 // DeleteProjectInvitation deletes a pending invitation to a project, through
 // DELETE /projects/:id/invitations/:email.
 func DeleteProjectInvitation(ctx context.Context, client *gitlabclient.Client, input DeleteProjectInvitationInput) error {
-	return deleteInvitation(ctx, client, projectInvitationDelete, input.ProjectID, input.Email)
+	return deleteInvitation(ctx, client, projectInvitationDelete, projectInvitationPathFormat, input.ProjectID, input.Email)
 }
 
 // DeleteGroupInvitation deletes a pending invitation to a group, through
 // DELETE /groups/:id/invitations/:email.
 func DeleteGroupInvitation(ctx context.Context, client *gitlabclient.Client, input DeleteGroupInvitationInput) error {
-	return deleteInvitation(ctx, client, groupInvitationDelete, input.GroupID, input.Email)
+	return deleteInvitation(ctx, client, groupInvitationDelete, groupInvitationPathFormat, input.GroupID, input.Email)
 }
 
 // updateInvitation checks the call, refusing one that names nothing to change
 // before anything is sent, since GitLab answers such a body 400, and sends the
 // update.
-func updateInvitation(ctx context.Context, client *gitlabclient.Client, scope invitationScope, scopeID toolutil.StringOrInt, email string, change invitationChange) (InvitationOutput, error) {
+func updateInvitation(ctx context.Context, client *gitlabclient.Client, scope invitationScope, pathFormat string, scopeID toolutil.StringOrInt, email string, change invitationChange) (InvitationOutput, error) {
 	if err := ctx.Err(); err != nil {
 		return InvitationOutput{}, err
 	}
@@ -161,7 +162,7 @@ func updateInvitation(ctx context.Context, client *gitlabclient.Client, scope in
 		return InvitationOutput{}, errors.New(scope.operation + ": provide at least one of access_level, expires_at or member_role_id")
 	}
 	body := invitationUpdateBody{AccessLevel: change.accessLevel, ExpiresAt: expiresAt, MemberRoleID: change.memberRoleID}
-	req, err := client.GL().NewRequest(http.MethodPut, invitationPath(scope, scopeID, email), body, []gl.RequestOptionFunc{gl.WithContext(ctx)})
+	req, err := client.GL().NewRequest(http.MethodPut, invitationPath(pathFormat, scopeID, email), body, []gl.RequestOptionFunc{gl.WithContext(ctx)})
 	if err != nil {
 		return InvitationOutput{}, toolutil.WrapErrWithMessage(scope.operation, err)
 	}
@@ -175,14 +176,14 @@ func updateInvitation(ctx context.Context, client *gitlabclient.Client, scope in
 
 // deleteInvitation checks the call and sends the delete, which GitLab answers
 // with 204.
-func deleteInvitation(ctx context.Context, client *gitlabclient.Client, scope invitationScope, scopeID toolutil.StringOrInt, email string) error {
+func deleteInvitation(ctx context.Context, client *gitlabclient.Client, scope invitationScope, pathFormat string, scopeID toolutil.StringOrInt, email string) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
 	if err := checkInvitationTarget(scope, scopeID, email); err != nil {
 		return err
 	}
-	req, err := client.GL().NewRequest(http.MethodDelete, invitationPath(scope, scopeID, email), nil, []gl.RequestOptionFunc{gl.WithContext(ctx)})
+	req, err := client.GL().NewRequest(http.MethodDelete, invitationPath(pathFormat, scopeID, email), nil, []gl.RequestOptionFunc{gl.WithContext(ctx)})
 	if err != nil {
 		return toolutil.WrapErrWithMessage(scope.operation, err)
 	}
@@ -204,10 +205,10 @@ func checkInvitationTarget(scope invitationScope, scopeID toolutil.StringOrInt, 
 	return nil
 }
 
-// invitationPath spells the route of one invitation, the scope's identifier
-// and the address each escaped as one path segment.
-func invitationPath(scope invitationScope, scopeID toolutil.StringOrInt, email string) string {
-	return fmt.Sprintf(scope.pathFormat, gl.PathEscape(string(scopeID)), gl.PathEscape(email))
+// invitationPath spells the route of one invitation from its format, the
+// scope's identifier and the address each escaped as one path segment.
+func invitationPath(pathFormat string, scopeID toolutil.StringOrInt, email string) string {
+	return fmt.Sprintf(pathFormat, gl.PathEscape(string(scopeID)), gl.PathEscape(email))
 }
 
 // invitationWriteError names a refusal of either write: a permission refusal
