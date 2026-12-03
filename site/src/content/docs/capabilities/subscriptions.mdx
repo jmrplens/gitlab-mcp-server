@@ -256,7 +256,7 @@ An ending **you** caused carries no reason, because you caused it, and the resul
 
 ## Error codes
 
-A refused legacy `resources/subscribe` carries a deliberate JSON-RPC code, never the generic `-32603` (internal error) a plain error would go out as:
+A refused legacy `resources/subscribe` carries a JSON-RPC code chosen for its refusal. Only a transient GitLab failure on the first read is answered `-32603` (internal error), the generic code a plain error would go out as; every other refusal has a code of its own:
 
 | Refusal                                                              | Code                                                                           | Retry later?                                      |
 | -------------------------------------------------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------- |

@@ -256,7 +256,7 @@ Un final que causas **tú** no lleva motivo, precisamente porque lo causaste tú
 
 ## Códigos de error
 
-Un `resources/subscribe` heredado rechazado lleva un código JSON-RPC deliberado, nunca el `-32603` genérico (error interno) con el que saldría un error plano:
+Un `resources/subscribe` heredado rechazado lleva un código JSON-RPC elegido para su rechazo. Solo un fallo transitorio de GitLab en la primera lectura se responde con `-32603` (error interno), el código genérico con el que saldría un error plano; cualquier otro rechazo tiene un código propio:
 
 | Rechazo                                                                          | Código                                                                               | ¿Reintentar más tarde?                            |
 | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------- |

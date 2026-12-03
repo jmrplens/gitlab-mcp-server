@@ -943,7 +943,7 @@ func TestSubscribe_StatelessHTTP_LegacyPathIsRefused(t *testing.T) {
 	}
 	var rpcErr *jsonrpc.Error
 	if !errors.As(err, &rpcErr) || rpcErr.Code != jsonrpc.CodeInvalidRequest {
-		t.Errorf("refusal error = %v, want *jsonrpc.Error with code %d — a plain error reaches the wire as code 0", err, jsonrpc.CodeInvalidRequest)
+		t.Errorf("refusal error = %v, want *jsonrpc.Error with code %d: a plain error reaches the wire as the generic -32603", err, jsonrpc.CodeInvalidRequest)
 	}
 	if runtime.manager.Len() != 0 {
 		t.Errorf("watchers = %d after a refused subscribe, want 0", runtime.manager.Len())
@@ -2053,8 +2053,8 @@ func listPrompts(ctx context.Context, s *mcp.ClientSession) error {
 
 // TestWireSubscribeError_MapsSentinelsToCodes verifies each manager
 // sentinel leaves the subscribe boundary as a *jsonrpc.Error with a
-// deliberate code instead of the accidental code 0 the SDK marshals for a
-// plain error, with the message preserved verbatim. A refusal that says the
+// deliberate code instead of the generic -32603 the SDK sends for a plain
+// error (code 0 up to go-sdk v1.8.0), with the message preserved verbatim. A refusal that says the
 // caller made too many requests carries 429's code, and one that says the
 // server cannot serve it right now 503's (issue 956); neither is the legacy
 // -32000 any longer.
@@ -2102,9 +2102,9 @@ func TestWireSubscribeError_MapsSentinelsToCodes(t *testing.T) {
 
 // TestSubscribe_MissingResource_RefusedWithInvalidParamsCode verifies
 // the boundary end to end: a stateful subscribe whose authorization read
-// finds the resource gone reaches the SDK as invalid params — the code the
-// SDK itself answers an unknown resources/read with — not as a plain error
-// the wire would carry as code 0.
+// finds the resource gone reaches the SDK as invalid params, the code the
+// SDK itself answers an unknown resources/read with, not as a plain error
+// the wire would carry as the generic -32603.
 func TestSubscribe_MissingResource_RefusedWithInvalidParamsCode(t *testing.T) {
 	backend, gitlab := newPipelineBackend(t, "running")
 	backend.setMissing()
@@ -2186,6 +2186,78 @@ func TestSessionBridge_OneListenTeardownKeepsAnothersWatch(t *testing.T) {
 	}
 	if got := runtime.manager.Len(); got != 0 {
 		t.Errorf("watchers = %d after every listen ended, want 0: the watch outlived its subscribers", got)
+	}
+}
+
+// TestSessionBridge_ResubscribeDuringTeardown_KeepsTheWatch pins the order of a
+// session subscribing to a URI again while its earlier listen on that URI is
+// being torn down, which go-sdk v1.9.0 lets a client do since it keeps one
+// delivery entry per listen.
+//
+// The earlier listen's unsubscribe releases the last hold and then stops the
+// watch. A resubscribe that joined the watch between the two would be
+// acknowledged and held on a watch the teardown then stopped, and never fire.
+// The hook runs in that gap and starts the resubscribe there: it must wait for
+// the teardown, so it is still waiting on the watch's lock when the hook
+// returns, and the watch it then starts is the one left running.
+func TestSessionBridge_ResubscribeDuringTeardown_KeepsTheWatch(t *testing.T) {
+	_, gitlab := newPipelineBackend(t, "running")
+	runtime := newTestRuntime(subscriptionGitLabClient(t, gitlab.URL),
+		subscriptionCfg(config.CapabilitySurfaceFull), fastOptions())
+	t.Cleanup(runtime.manager.Close)
+	bridge := newSessionBridge(runtime.manager)
+	session, _ := connectedSessions(t)
+
+	const uri = "gitlab://project/42/pipeline/99"
+	key := watchHold{session: session, uri: uri}
+	subscribe := func(stream *listenStream) error {
+		return bridge.Subscribe(withListenStream(context.Background(), stream), &mcp.SubscribeRequest{
+			Session: session,
+			Params:  &mcp.SubscribeParams{URI: uri},
+		})
+	}
+	earlier := &listenStream{cancel: func() {}}
+	later := &listenStream{cancel: func() {}}
+	if err := subscribe(earlier); err != nil {
+		t.Fatalf("Subscribe(earlier): %v", err)
+	}
+
+	resubscribed := make(chan error, 1)
+	bridge.beforeWatchStops = func() {
+		go func() { resubscribed <- subscribe(later) }()
+		deadline := time.Now().Add(10 * time.Second)
+		for bridge.watchLocks.contenders(key) < 2 {
+			select {
+			case err := <-resubscribed:
+				resubscribed <- err
+				t.Errorf("the resubscribe ran inside the earlier listen's teardown, after it found the watch unheld and before it stopped it")
+				return
+			default:
+			}
+			if time.Now().After(deadline) {
+				t.Errorf("the resubscribe neither ran nor waited on the watch's lock within 10s")
+				return
+			}
+			time.Sleep(time.Millisecond)
+		}
+	}
+	if err := bridge.Unsubscribe(withListenStream(context.Background(), earlier),
+		&mcp.UnsubscribeRequest{Session: session, Params: &mcp.UnsubscribeParams{URI: uri}}); err != nil {
+		t.Fatalf("Unsubscribe(earlier): %v", err)
+	}
+	bridge.beforeWatchStops = nil
+	if err := <-resubscribed; err != nil {
+		t.Fatalf("Subscribe(later): %v", err)
+	}
+
+	if got := runtime.manager.Len(); got != 1 {
+		t.Errorf("watchers = %d after the resubscribe, want 1: the later listen is acknowledged on a watch that was stopped", got)
+	}
+	bridge.mu.Lock()
+	_, held := bridge.holds[key][later]
+	bridge.mu.Unlock()
+	if !held {
+		t.Errorf("the later listen holds no watch after its subscribe succeeded")
 	}
 }
 
@@ -2824,7 +2896,7 @@ func TestWatcherCeiling_IsTheSameNumberAsTheStreamCeiling(t *testing.T) {
 // API call, and a project access token is one for a Maintainer of the project),
 // so this is the ceiling that actually bounds the process. The refusal is
 // checked as the client would see it, since a sentinel the wire renders as
-// code 0 would reach a client as "unknown error".
+// the generic -32603 would tell a client only that something failed.
 func TestSubscriptionShape_TheWatcherCeilingBindsAcrossCredentials(t *testing.T) {
 	_, gitlab := newPipelineBackend(t, "running")
 	client := subscriptionGitLabClient(t, gitlab.URL)
