@@ -711,6 +711,34 @@ var upstreamWaits = []Entry{
 	},
 	{
 		Category: CategoryUpstream,
+		Sites:    []string{"packages.PipelineList", "packages.FileDownload"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "GET /projects/:/packages/:/pipelines"},
+			NoMethodFor{Route: "GET /projects/:/packages/:/package_files/:/download"},
+		},
+		Reason: "client-go's PackagesService lists a package's files and deletes them but has no method for GET /projects/:id/packages/:package_id/pipelines, nor for the download of a package file by its ID, GET /projects/:id/packages/:package_id/package_files/:package_file_id/download, so package.pipeline_list and package.file_download send their request through NewRequest",
+	},
+	{
+		Category: CategoryUpstream,
+		Sites:    []string{"debiandistributions.list", "debiandistributions.send", "debiandistributions.readKey", "debiandistributions.remove"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "GET /projects/:/debian_distributions"},
+			NoMethodFor{Route: "POST /projects/:/debian_distributions"},
+			NoMethodFor{Route: "GET /projects/:/debian_distributions/:"},
+			NoMethodFor{Route: "PUT /projects/:/debian_distributions/:"},
+			NoMethodFor{Route: "DELETE /projects/:/debian_distributions/:"},
+			NoMethodFor{Route: "GET /projects/:/debian_distributions/:/key.asc"},
+			NoMethodFor{Route: "GET /groups/:/-/debian_distributions"},
+			NoMethodFor{Route: "POST /groups/:/-/debian_distributions"},
+			NoMethodFor{Route: "GET /groups/:/-/debian_distributions/:"},
+			NoMethodFor{Route: "PUT /groups/:/-/debian_distributions/:"},
+			NoMethodFor{Route: "DELETE /groups/:/-/debian_distributions/:"},
+			NoMethodFor{Route: "GET /groups/:/-/debian_distributions/:/key.asc"},
+		},
+		Reason: "client-go models none of the twelve Debian distribution routes of a project and a group, so the package.debian_distribution_* and package.group_debian_distribution_* actions send each request through NewRequest, the distribution decoding into the package's own type and the key read as the plain text GitLab answers",
+	},
+	{
+		Category: CategoryUpstream,
 		Sites:    []string{"dependencies.postNamespaceExport"},
 		Predicates: []Predicate{
 			NoMethodFor{Route: "POST /projects/:/dependency_list_exports"},

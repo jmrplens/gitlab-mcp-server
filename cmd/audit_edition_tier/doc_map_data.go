@@ -24,6 +24,7 @@ func init() {
 		"commitdiscussions":       "discussions",
 		"commits":                 "commits",
 		"containerregistry":       "container_registry",
+		"debiandistributions":     "packages/debian_project_distributions",
 		"deploykeys":              "deploy_keys",
 		"deploymentmergerequests": "deployments",
 		"deployments":             "deployments",

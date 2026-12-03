@@ -393,4 +393,6 @@ func init() {
 	toolutil.RegisterMarkdown(FormatFileListMarkdown)
 	toolutil.RegisterMarkdown(FormatPublishAndLinkMarkdown)
 	toolutil.RegisterMarkdown(FormatPublishDirMarkdown)
+	toolutil.RegisterMarkdown(FormatPipelineListMarkdown)
+	toolutil.RegisterMarkdown(FormatFileDownloadMarkdown)
 }

@@ -33,6 +33,7 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/compliancepolicy"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/containerregistry"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/customemoji"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/debiandistributions"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/dependencies"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/dependencyfirewall"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/deploykeys"
@@ -468,12 +469,14 @@ func buildMRReviewActionSpecs(client *gitlabclient.Client) []ActionSpecGroup {
 }
 
 // buildPackageActionSpecs contributes the gitlab_package catalog group by
-// merging package, container registry, and protected package specs.
+// merging package, container registry, protected package and Debian
+// distribution specs.
 func buildPackageActionSpecs(client *gitlabclient.Client) []ActionSpecGroup {
-	specs := make([]toolutil.ActionSpec, 0, 24)
+	specs := make([]toolutil.ActionSpec, 0, 48)
 	specs = append(specs, packages.ActionSpecs(client)...)
 	specs = append(specs, containerregistry.ActionSpecs(client)...)
 	specs = append(specs, protectedpackages.ActionSpecs(client)...)
+	specs = append(specs, debiandistributions.ActionSpecs(client)...)
 	return actionSpecGroup("gitlab_package", specs)
 }
 

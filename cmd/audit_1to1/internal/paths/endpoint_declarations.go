@@ -456,6 +456,14 @@ var declaredUndocumentedEndpoints = []endpointDeclaration{
 			"sends it through NewRequest.",
 	},
 	{
+		Shape:    "/projects/*/packages/*/package_files/*/download",
+		Methods:  []string{"GET"},
+		Category: categoryUndocumentedAPI,
+		Reason: "packages.md documents the list and the deletion of a package's files and not the download of one by its " +
+			"ID, which lib/api/package_files.rb has mounted since GitLab 18.4 ('Download a package file', with download_mode). " +
+			"The live record holds it, and package.file_download sends it through NewRequest.",
+	},
+	{
 		Shape:    "/vscode/settings_sync/...",
 		Category: categoryUndocumentedAPI,
 		Reason: "VS Code Settings Sync is the API GitLab serves the Web IDE's settings sync client, with or without a " +

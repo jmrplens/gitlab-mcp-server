@@ -513,10 +513,8 @@ var routeFamilies = []routeFamily{
 		"downloads a symbol file from a project's NuGet feed"),
 	publicEndpoint(issuePackageRoutes, 5, on(http.MethodGet), "/projects/*/packages/nuget/v2/**",
 		"reads the NuGet V2 feed of a project: its service index, its $metadata document, the packages it holds and one package's metadata by ID and version"),
-	tracked(issuePackageRoutes, 1, on(http.MethodGet), "/projects/*/packages/*/package_files/*/download",
-		"downloads a file of a package by its ID; package.file_list lists them, and package.download downloads a generic package's file: a download is an action to implement, bounded by toolutil.MaxDownloadBytes"),
-	tracked(issuePackageRoutes, 1, on(http.MethodGet), "/projects/*/packages/*/pipelines",
-		"lists the pipelines that built a package, which package.get reads"),
+	// The download of a package file by its ID and the pipelines that built
+	// a package are reached: package.file_download and package.pipeline_list.
 	download(issuePackageRoutes, 1, "/projects/*/packages/pypi/files/**",
 		"downloads a PyPI package file from a project's index"),
 	protocol("PyPI", 2, on(http.MethodGet), "/projects/*/packages/pypi/simple/**",
@@ -543,10 +541,9 @@ var routeFamilies = []routeFamily{
 		"the upload of a module version"),
 	download(issuePackageRoutes, 2, "/projects/*/dependency_proxy/packages/**",
 		"downloads a Maven package file or an npm tarball through a project's dependency proxy for packages, which fetches it from the upstream registry"),
-	tracked(issuePackageRoutes, 6, on(), "/projects/*/debian_distributions/**",
-		"lists, reads, creates, updates and deletes a project's Debian distributions and reads one's signing key, the API that configures the repository apt reads"),
-	tracked(issuePackageRoutes, 6, on(), "/groups/*/-/debian_distributions/**",
-		"lists, reads, creates, updates and deletes a group's Debian distributions and reads one's signing key, the API that configures the repository apt reads"),
+	// The Debian distributions of a project and of a group are reached: the
+	// package.debian_distribution_* and package.group_debian_distribution_*
+	// actions list, read, create, update and delete them and read one's key.
 	// The model registry domain: what the MLflow client speaks. The one
 	// artifact file download, GET .../mlflow-artifacts/artifacts/:model_version/*file_path,
 	// is reached by model_registry.mlflow_artifact_download.

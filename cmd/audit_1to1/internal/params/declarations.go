@@ -240,6 +240,24 @@ func paramDeclarations() []paramDeclaration {
 	} {
 		declared = append(declared, paramDeclaration{Route: "POST /projects/:id/mirror/pull", Param: param, Category: categoryWebhookPayload, Reason: reasonMirrorWebhook})
 	}
+	declared = append(declared, paramDeclaration{
+		Route: "GET /projects/:id/packages/:package_id/pipelines", Param: "page", Category: categoryDeclaredNotApplied,
+		Reason: "lib/api/project_packages.rb declares the shared pagination params on the route and then sets params[:pagination] " +
+			"to keyset, the only pagination it serves, before paginate_with_strategies, which pages by cursor and per_page alone, " +
+			"so page is never read; package.pipeline_list offers page_token and per_page",
+	})
+	for _, route := range []string{"DELETE /projects/:id/debian_distributions/:codename", "DELETE /groups/:id/-/debian_distributions/:codename"} {
+		for _, param := range []string{
+			"architectures", "components", "description", "label", "origin", "suite", "valid_time_duration_seconds", "version",
+		} {
+			declared = append(declared, paramDeclaration{
+				Route: route, Param: param, Category: categoryDeclaredNotApplied,
+				Reason: "lib/api/concerns/packages/debian_distribution_endpoints.rb declares optional_distribution_params on the " +
+					"DELETE of a distribution as on its update, and the handler reads only the codename, finding the distribution " +
+					"by it and destroying it, so none of the attributes is applied",
+			})
+		}
+	}
 	unmodeled := func(route, reason string, params ...string) {
 		for _, param := range params {
 			declared = append(declared, paramDeclaration{Route: route, Param: param, Category: categoryUpstream, Reason: reason})

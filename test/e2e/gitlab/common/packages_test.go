@@ -178,6 +178,38 @@ func TestPackage_GenericLifecycle_PublishListDownloadDelete(t *testing.T) {
 	})
 }
 
+// TestPackage_FileByID_DownloadsTheFileAndListsNoPipelines publishes a
+// generic package per surface into a shared project, finds its one file in
+// the listing, downloads it by its package and file IDs and compares the
+// bytes, and lists the pipelines that built the package, which are none for
+// a package published through the API rather than by a CI job.
+func TestPackage_FileByID_DownloadsTheFileAndListsNoPipelines(t *testing.T) {
+	e := harness.New(t)
+
+	harness.SurfacesWith(e, func(e *harness.Env) fixture.Project {
+		return fixture.NewProject(e, fixture.WithNamePrefix("pkgfileid"))
+	}, func(e *harness.Env, surface harness.Surface, project fixture.Project) {
+		s := e.On(surface)
+		name := "e2e-pkg-fileid-" + string(surface)
+		published := publishPackage(e, s, project, name)
+
+		downloaded := harness.Do[packages.FileDownloadOutput](s, actionPackageFileDownload, map[string]any{
+			"project_id": project.IDParam(), "package_id": published.PackageID, "package_file_id": published.PackageFileID,
+		})
+		content, err := base64.StdEncoding.DecodeString(downloaded.ContentBase64)
+		if err != nil || string(content) != packageFileContent || downloaded.SizeBytes != len(packageFileContent) {
+			e.T.Errorf("file_download answered %+v (%v), want the %d bytes reading %q", downloaded, err, len(packageFileContent), packageFileContent)
+		}
+
+		pipelines := harness.Do[packages.PipelineListOutput](s, actionPackagePipelineList, map[string]any{
+			"project_id": project.IDParam(), "package_id": published.PackageID,
+		})
+		if pipelines.PackageID != published.PackageID || len(pipelines.Pipelines) != 0 {
+			e.T.Errorf("pipeline_list answered %+v, want no pipeline for a package the API published", pipelines)
+		}
+	})
+}
+
 // groupPackageFixture is a group and a project inside it, since the group
 // listings need a project with a group namespace.
 type groupPackageFixture struct {
