@@ -25,7 +25,7 @@ which is the ground the boundary test sanctions it on.
 | ---------------------- | ----------: |
 | Cases                  |         258 |
 | Steps declared         |         464 |
-| Catalog actions named  | 313 of 1123 |
+| Catalog actions named  | 313 of 1171 |
 | Catalog domains named  |    42 of 46 |
 | Standalone tools named |           5 |
 | Worlds asked for       |    74 of 74 |
@@ -34,11 +34,11 @@ which is the ground the boundary test sanctions it on.
 
 | Domain                | Actions named | Actions in the catalog |
 | --------------------- | ------------: | ---------------------: |
-| access                |            11 |                     48 |
+| access                |            11 |                     54 |
 | admin                 |             5 |                     92 |
 | attestation           |             2 |                      2 |
 | audit_event           |             3 |                      6 |
-| branch                |             7 |                     11 |
+| branch                |             7 |                     14 |
 | ci_catalog            |             1 |                      3 |
 | ci_variable           |            10 |                     15 |
 | compliance_policy     |             2 |                      2 |
@@ -53,7 +53,7 @@ which is the ground the boundary test sanctions it on.
 | group                 |            61 |                    160 |
 | group_scim            |             3 |                      4 |
 | issue                 |            19 |                     71 |
-| job                   |             8 |                     25 |
+| job                   |             8 |                     26 |
 | member_role           |             4 |                      9 |
 | merge_request         |            11 |                     58 |
 | merge_train           |             3 |                      4 |
@@ -64,7 +64,7 @@ which is the ground the boundary test sanctions it on.
 | project               |            37 |                    146 |
 | project_alias         |             4 |                      4 |
 | release               |            10 |                     14 |
-| repository            |             6 |                     41 |
+| repository            |             6 |                     53 |
 | runner                |             4 |                     36 |
 | search                |             2 |                     13 |
 | security_finding      |             1 |                      1 |
@@ -73,7 +73,7 @@ which is the ground the boundary test sanctions it on.
 | storage_move          |             5 |                     18 |
 | tag                   |             3 |                      9 |
 | template              |             1 |                     12 |
-| user                  |             5 |                     76 |
+| user                  |             5 |                    102 |
 | vulnerability         |             5 |                      8 |
 | wiki                  |             5 |                     11 |
 

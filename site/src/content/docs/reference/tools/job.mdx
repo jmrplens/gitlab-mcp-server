@@ -30,7 +30,7 @@ The CI/CD job token scope is here too: which projects and groups may use this pr
 
 Every tier serves the whole group, on self-managed instances and on GitLab.com alike.
 
-Read-only actions: 13 of 25, the ones a deployment in read-only mode keeps. A token with `read_api` and not `api` is served 13 of the 25.
+Read-only actions: 14 of 26, the ones a deployment in read-only mode keeps. A token with `read_api` and not `api` is served 14 of the 26.
 
 ## Actions
 
@@ -39,6 +39,7 @@ The description of each action, and of each of its parameters, is the text the s
 | Action                                                                       | Individual                                   |
 | ---------------------------------------------------------------------------- | -------------------------------------------- |
 | [`job.artifacts`](#jobartifacts)                                             | `gitlab_job_artifacts`                       |
+| [`job.artifacts_tree`](#jobartifacts_tree)                                   | `gitlab_job_artifacts_tree`                  |
 | [`job.cancel`](#jobcancel)                                                   | `gitlab_job_cancel`                          |
 | [`job.delete_artifacts`](#jobdelete_artifacts)                               | `gitlab_job_delete_artifacts`                |
 | [`job.delete_project_artifacts`](#jobdelete_project_artifacts)               | `gitlab_job_delete_project_artifacts`        |
@@ -80,6 +81,26 @@ The description of each action, and of each of its parameters, is the text the s
 | `job_id`     | `integer`                                                                                                                                                                                                                                                                                                                                                                          | yes       | Job ID whose artifacts to download                                                                                                                                                                                                                        |
 | `project_id` | `string/integer`                                                                                                                                                                                                                                                                                                                                                                   | yes       | Project ID or URL-encoded path                                                                                                                                                                                                                            |
 | `file_type`  | `string` (`archive`, `accessibility`, `api_fuzzing`, `browser_performance`, `cluster_image_scanning`, `cobertura`, `codequality`, `container_scanning`, `cyclonedx`, `dast`, `dependency_scanning`, `dotenv`, `jacoco`, `junit`, `license_scanning`, `load_performance`, `lsif`, `metrics`, `performance`, `requirements`, `requirements_v2`, `sarif`, `sast`, `secret_detection`) | no        | Which of the job's artifacts to download: archive (the default, the zip of the job's artifacts:paths) or a report type such as junit, cobertura, sast or dotenv. GitLab reads it from 19.4, and an older instance ignores it and answers with the archive |
+
+### `job.artifacts_tree`
+
+> List the files and directories of a CI job's artifacts archive, at one directory or recursively, with pagination. Returns: entries with name, path, type (file or directory), size and Unix mode. See also: [`job.download_single_artifact`](#jobdownload_single_artifact), [`job.artifacts`](#jobartifacts), [`job.get`](#jobget).
+
+- **Meta-tool**: `gitlab_job`, action `artifacts_tree`
+- **Individual tool**: `gitlab_job_artifacts_tree`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Job Artifact: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#job))
+- **Behavior**: read-only, idempotent
+
+| Parameter    | Type             | Mandatory | Description                                                                                                           |
+| ------------ | ---------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `job_id`     | `integer`        | yes       | Job ID whose artifacts archive to list                                                                                |
+| `project_id` | `string/integer` | yes       | Project ID or URL-encoded path                                                                                        |
+| `page`       | `integer`        | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `path`       | `string`         | no        | Directory of the archive to list, such as coverage/reports. Defaults to the root of the archive                       |
+| `per_page`   | `integer`        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
+| `recursive`  | `boolean`        | no        | List every entry under path at any depth, instead of only its direct children                                         |
 
 ### `job.cancel`
 

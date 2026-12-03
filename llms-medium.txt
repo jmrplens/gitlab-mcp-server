@@ -1,6 +1,6 @@
 # gitlab-mcp-server. Medium Reference
 
-> Version 3.8.0 | up to 1145 tools | 34 base meta-tools; 51 self-managed enterprise meta-tools; 52 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
+> Version 3.8.0 | up to 1193 tools | 34 base meta-tools; 51 self-managed enterprise meta-tools; 52 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
 
 Every tool and action with its description, without the per-action JSON schemas.
 Fetch the exact schema for one action from `gitlab://tools/{id}`, or read llms-full.txt for the complete schemas.
@@ -47,7 +47,7 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=meta`. Each groups related operations unde
 
 Manage GitLab access credentials: access tokens (project/group/personal), deploy tokens, deploy keys, access requests, and invitations.
 
-Actions (48): approve_group, approve_project, deny_group, deny_project, deploy_key_add, deploy_key_add_instance, deploy_key_delete, deploy_key_enable, deploy_key_get, deploy_key_list_all, deploy_key_list_project, deploy_key_list_user_project, deploy_key_update, deploy_token_create_group, deploy_token_create_project, deploy_token_delete_group, deploy_token_delete_project, deploy_token_get_group, deploy_token_get_project, deploy_token_list_all, deploy_token_list_group, deploy_token_list_project, invite_group, invite_list_group, invite_list_project, invite_project, request_group, request_list_group, request_list_project, request_project, token_group_create, token_group_get, token_group_list, token_group_revoke, token_group_rotate, token_group_rotate_self, token_personal_get, token_personal_list, token_personal_revoke, token_personal_revoke_self, token_personal_rotate, token_personal_rotate_self, token_project_create, token_project_get, token_project_list, token_project_revoke, token_project_rotate, token_project_rotate_self
+Actions (54): approve_group, approve_project, deny_group, deny_project, deploy_key_add, deploy_key_add_instance, deploy_key_delete, deploy_key_enable, deploy_key_get, deploy_key_list_all, deploy_key_list_project, deploy_key_list_user_project, deploy_key_update, deploy_token_create_group, deploy_token_create_project, deploy_token_delete_group, deploy_token_delete_project, deploy_token_get_group, deploy_token_get_project, deploy_token_list_all, deploy_token_list_group, deploy_token_list_project, invite_delete_group, invite_delete_project, invite_group, invite_list_group, invite_list_project, invite_project, invite_update_group, invite_update_project, request_group, request_list_group, request_list_project, request_project, token_exchange, token_group_create, token_group_get, token_group_list, token_group_revoke, token_group_rotate, token_group_rotate_self, token_personal_get, token_personal_list, token_personal_revoke, token_personal_revoke_self, token_personal_rotate, token_personal_rotate_self, token_personal_self_associations, token_project_create, token_project_get, token_project_list, token_project_revoke, token_project_rotate, token_project_rotate_self
 
 ### gitlab_achievement
 
@@ -71,7 +71,7 @@ Actions (92): alert_metric_image_delete, alert_metric_image_list, alert_metric_i
 
 Manage Git branches and branch protections in a project, plus aggregated branch rules (GraphQL).
 
-Actions (11): create, delete, delete_merged, get, get_protected, list, list_protected, protect, rule_list, unprotect, update_protected
+Actions (14): create, delete, delete_merged, exists, get, get_protected, legacy_protect, legacy_unprotect, list, list_protected, protect, rule_list, unprotect, update_protected
 
 ### gitlab_ci_catalog
 
@@ -165,7 +165,7 @@ Actions (71): create, create_todo, delete, discussion_add_note, discussion_creat
 
 Manage GitLab CI/CD jobs and the CI/CD job token scope: lifecycle, manual play, log/artifact retrieval, and inbound trust boundaries.
 
-Actions (25): artifacts, cancel, delete_artifacts, delete_project_artifacts, download_artifacts, download_single_artifact, download_single_artifact_by_ref, erase, get, keep_artifacts, list, list_bridges, list_project, play, retry, token_scope_add_group, token_scope_add_project, token_scope_get, token_scope_list_groups, token_scope_list_inbound, token_scope_patch, token_scope_remove_group, token_scope_remove_project, trace, wait
+Actions (26): artifacts, artifacts_tree, cancel, delete_artifacts, delete_project_artifacts, download_artifacts, download_single_artifact, download_single_artifact_by_ref, erase, get, keep_artifacts, list, list_bridges, list_project, play, retry, token_scope_add_group, token_scope_add_project, token_scope_get, token_scope_list_groups, token_scope_list_inbound, token_scope_patch, token_scope_remove_group, token_scope_remove_project, trace, wait
 
 ### gitlab_merge_request
 
@@ -229,7 +229,7 @@ Actions (14): asset_download, create, delete, evidence_create, get, get_latest, 
 
 Browse and manage GitLab repository content: file tree, read/write/delete files, commits, diffs, cherry-pick, revert, blame, compare branches, contributors, archives, changelogs, submodules, render markdown, and commit discussions.
 
-Actions (41): archive, blob, changelog_add, changelog_generate, commit_cherry_pick, commit_comment_create, commit_comments, commit_create, commit_diff, commit_discussion_add_note, commit_discussion_create, commit_discussion_delete_note, commit_discussion_get, commit_discussion_list, commit_discussion_update_note, commit_get, commit_list, commit_merge_requests, commit_refs, commit_revert, commit_signature, commit_status_set, commit_statuses, compare, contributors, file_blame, file_create, file_delete, file_get, file_history, file_metadata, file_raw, file_raw_metadata, file_update, list_submodules, markdown_render, merge_base, raw_blob, read_submodule_file, tree, update_submodule
+Actions (53): archive, archive_download, blob, blob_batch, changed_paths, changelog_add, changelog_generate, commit_cherry_pick, commit_comment_create, commit_comments, commit_create, commit_diff, commit_discussion_add_note, commit_discussion_create, commit_discussion_delete_note, commit_discussion_get, commit_discussion_list, commit_discussion_note_get, commit_discussion_note_list, commit_discussion_update_note, commit_get, commit_list, commit_merge_requests, commit_refs, commit_revert, commit_sequence, commit_signature, commit_status_set, commit_statuses, compare, contributors, diff_stats, diverging_commits, file_blame, file_blame_metadata, file_create, file_delete, file_get, file_history, file_metadata, file_raw, file_raw_metadata, file_update, health, list_submodules, markdown_render, merge_base, raw_blob, read_submodule_file, snapshot_download, tree, update_submodule, web_commit_public_key
 
 ### gitlab_runner
 
@@ -291,7 +291,7 @@ Actions (12): ci_yml_get, ci_yml_list, dockerfile_get, dockerfile_list, gitignor
 
 User management for GitLab: full user account CRUD plus SSH/GPG keys, emails, personal access tokens (PATs), impersonation tokens, user status, todos, contribution events, notification settings, namespaces, and avatars.
 
-Actions (76): activate, activities, add_email, add_email_for_user, add_gpg_key, add_gpg_key_for_user, add_ssh_key, add_ssh_key_for_user, approve, associations_count, avatar_get, ban, block, contribution_events, create, create_current_user_pat, create_impersonation_token, create_personal_access_token, create_runner, create_service_account, current, current_user_status, deactivate, delete, delete_email, delete_email_for_user, delete_gpg_key, delete_gpg_key_for_user, delete_identity, delete_ssh_key, delete_ssh_key_for_user, disable_two_factor, emails, emails_for_user, event_list_contributions, event_list_project, get, get_email, get_gpg_key, get_gpg_key_for_user, get_impersonation_token, get_ssh_key, get_ssh_key_for_user, get_status, gpg_keys, gpg_keys_for_user, key_get_by_fingerprint, key_get_with_user, list, list_impersonation_tokens, list_service_accounts, me, memberships, modify, namespace_exists, namespace_get, namespace_list, namespace_search, notification_global_get, notification_global_update, notification_group_get, notification_group_update, notification_project_get, notification_project_update, reject, revoke_impersonation_token, set_status, ssh_keys, ssh_keys_for_user, todo_list, todo_mark_all_done, todo_mark_done, unban, unblock, update_service_account, upload_avatar
+Actions (102): activate, activities, add_email, add_email_for_user, add_gpg_key, add_gpg_key_for_user, add_ssh_key, add_ssh_key_for_user, application_create, application_delete, application_get, application_list, application_update, approve, associations_count, avatar_get, ban, block, contribution_events, counts, create, create_current_user_pat, create_impersonation_token, create_personal_access_token, create_runner, create_service_account, current, current_user_status, deactivate, delete, delete_email, delete_email_for_user, delete_gpg_key, delete_gpg_key_for_user, delete_identity, delete_ssh_key, delete_ssh_key_for_user, disable_two_factor, emails, emails_for_user, event_list_contributions, event_list_project, follow, followers, following, get, get_email, get_gpg_key, get_gpg_key_for_user, get_impersonation_token, get_ssh_key, get_ssh_key_for_user, get_status, gpg_keys, gpg_keys_for_user, key_get_by_fingerprint, key_get_with_user, list, list_impersonation_tokens, list_service_accounts, me, memberships, modify, namespace_exists, namespace_get, namespace_list, namespace_search, notification_global_get, notification_global_update, notification_group_get, notification_group_update, notification_project_get, notification_project_update, preferences_get, preferences_update, push_subscription_register, push_subscription_unregister, reject, revoke_gpg_key, revoke_gpg_key_for_user, revoke_impersonation_token, set_status, ssh_keys, ssh_keys_for_user, support_pin_create, support_pin_get, support_pin_get_for_user, support_pin_revoke_for_user, todo_list, todo_mark_all_done, todo_mark_done, unban, unblock, unfollow, update_service_account, update_status, upload_avatar, vscode_settings_delete_all, vscode_settings_get, vscode_settings_list, vscode_settings_manifest, vscode_settings_update
 
 ### gitlab_wiki
 
@@ -447,7 +447,7 @@ Actions (8): confirm, dismiss, get, list, pipeline_security_summary, resolve, re
 
 ## Individual Tools
 
-Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1145 tools, one per operation.
+Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1193 tools, one per operation.
 
 - gitlab_access_request_approve_group: Approve a pending group access request, granting the user membership at access_level, or Developer when it is left out.
 - gitlab_access_request_approve_project: Approve a pending project access request, granting the user membership at access_level, or Developer when it is left out.
@@ -505,7 +505,10 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1145 tools, one per operation
 - gitlab_branch_create: Create a branch from a source ref (branch, tag, or commit SHA).
 - gitlab_branch_delete: Delete a single branch by name.
 - gitlab_branch_delete_merged: Delete all branches merged into the default branch.
+- gitlab_branch_exists: Check whether a branch exists without reading it (HEAD request).
 - gitlab_branch_get: Get a single branch by name.
+- gitlab_branch_legacy_protect: Protect an existing branch through the branches API, letting Developers push or merge with developers_can_push and developers_can_merge (Maintainers only otherw...
+- gitlab_branch_legacy_unprotect: Remove the protection rule named exactly as an existing branch through the branches API (idempotent).
 - gitlab_branch_list: List repository branches in one project with optional search/regex filtering, ordering, and offset or keyset pagination.
 - gitlab_branch_protect: Protect a branch or wildcard with push/merge/unprotect access levels and optional fine-grained allowed_to_push/merge/unprotect entries.
 - gitlab_branch_unprotect: Remove protection from a branch (idempotent).
@@ -526,11 +529,14 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1145 tools, one per operation
 - gitlab_commit_comments: List the comments on a commit.
 - gitlab_commit_create: Create a commit with multiple file actions (create/update/delete/move/chmod) on a branch in one call.
 - gitlab_commit_diff: Get the file diffs of a single commit, optionally in unified-diff format.
+- gitlab_commit_discussion_note_get: Get one note of a commit discussion thread.
+- gitlab_commit_discussion_note_list: List the notes of a commit discussion thread.
 - gitlab_commit_get: Get a single commit from a project by SHA (full, short, branch, or tag).
 - gitlab_commit_list: List repository commits for a project, optionally filtered by ref_name, since/until, path, or author.
 - gitlab_commit_merge_requests: List merge requests associated with a commit.
 - gitlab_commit_refs: List branches and tags that reference (contain) a commit, optionally filtered by ref type.
 - gitlab_commit_revert: Revert a commit on a target branch, creating a new commit that undoes it.
+- gitlab_commit_sequence: Get the sequence number of a commit, the count of the commits in its history.
 - gitlab_commit_signature: Get the signature (GPG/X.509/SSH) of a commit for authenticity verification.
 - gitlab_commit_status_set: Set or update the pipeline status of a commit (used by external CI/reporting integrations).
 - gitlab_commit_statuses: List the statuses of a commit (CI jobs and external integrations), filtered by ref, stage, name, or pipeline.
@@ -697,6 +703,7 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1145 tools, one per operation
 - gitlab_ff_user_list_list: List feature flag user lists for a project with search, ordering, and offset pagination.
 - gitlab_ff_user_list_update: Update a feature flag user list's name or user_xids by its user_list_iid.
 - gitlab_file_blame: Get blame information for a file, optionally for a line range.
+- gitlab_file_blame_metadata: Get a file's blame metadata without the blame (HEAD request to the blame endpoint).
 - gitlab_file_create: Create a new file in a repository in a single commit.
 - gitlab_file_delete: Delete a file from a repository in a single commit.
 - gitlab_file_get: Get a single file's decoded content and metadata from a repository.
@@ -836,7 +843,9 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1145 tools, one per operation
 - gitlab_group_hook_set_url_variable: Set a URL variable on a GitLab group webhook.
 - gitlab_group_hook_test: Trigger a test event for a GitLab group webhook.
 - gitlab_group_invite: Invite a user to a group by email or user ID with an access level.
+- gitlab_group_invite_delete: Delete a pending invitation to a group by the email it was sent to.
 - gitlab_group_invite_list_pending: List a group's pending invitations.
+- gitlab_group_invite_update: Update a pending invitation to a group: its access level, expiry date or custom role.
 - gitlab_group_invited_list: List groups invited to a GitLab group.
 - gitlab_group_label_create: Create a new group label.
 - gitlab_group_label_delete: Delete a group label permanently.
@@ -981,6 +990,7 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1145 tools, one per operation
 - gitlab_issue_update: Update a GitLab issue.
 - gitlab_issue_weight_event_list: List weight events for an issue (Premium/Ultimate).
 - gitlab_job_artifacts: Download the full artifact archive for a CI job, or one report named by file_type (GitLab 19.4 or later), base64-encoded when it is 1 MB or less.
+- gitlab_job_artifacts_tree: List the files and directories of a CI job's artifacts archive, at one directory or recursively, with pagination.
 - gitlab_job_cancel: Cancel a CI job.
 - gitlab_job_delete_artifacts: Delete the artifacts for one CI job (destructive).
 - gitlab_job_delete_project_artifacts: Delete every eligible artifact across a project (destructive, irreversible).
@@ -1236,6 +1246,7 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1145 tools, one per operation
 - gitlab_personal_access_token_revoke_self: Revoke the personal access token used for the current request. This action cannot be undone.
 - gitlab_personal_access_token_rotate: Rotate a personal access token: GitLab revokes it and issues a new token value in one step, so the old token stops working at once.
 - gitlab_personal_access_token_rotate_self: Rotate the personal access token used for the current request: GitLab revokes it and issues a new value in one step, so this token stops working at once.
+- gitlab_personal_access_token_self_associations: List the groups and projects the personal access token used for this request reaches.
 - gitlab_pipeline_cancel: Cancel a running pipeline.
 - gitlab_pipeline_create: Create a new pipeline.
 - gitlab_pipeline_delete: Delete a pipeline and all its jobs.
@@ -1310,7 +1321,9 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1145 tools, one per operation
 - gitlab_project_hook_set_url_variable: Set a URL variable on a project webhook.
 - gitlab_project_hook_test: Trigger a test event for a project webhook.
 - gitlab_project_invite: Invite a user to a project by email or user ID with an access level.
+- gitlab_project_invite_delete: Delete a pending invitation to a project by the email it was sent to.
 - gitlab_project_invite_list_pending: List a project's pending invitations.
+- gitlab_project_invite_update: Update a pending invitation to a project: its access level, expiry date or custom role.
 - gitlab_project_languages: Get a project's detected languages.
 - gitlab_project_list: List projects accessible to the user with filtering and pagination.
 - gitlab_project_list_forks: List a project's forks.
@@ -1412,13 +1425,20 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1145 tools, one per operation
 - gitlab_renew_application_secret: Renew an instance OAuth application secret.
 - gitlab_repair_geo_site: Repair a Geo site's OAuth application.
 - gitlab_repository_archive: Build the download URL for a repository archive.
+- gitlab_repository_archive_download: Download a repository archive of a ref, optionally of one subdirectory and without some paths.
 - gitlab_repository_blob: Get a git blob by SHA.
+- gitlab_repository_blob_batch: Read up to 20 files of a repository in one request. Returns: each found file's path, resolved ref, size, truncation flag, encoding and base64 content, and the p...
+- gitlab_repository_changed_paths: List the files changed between two refs.
 - gitlab_repository_changelog_add: Add changelog data to a changelog file by committing the generated entries.
 - gitlab_repository_changelog_generate: Generate changelog notes for a version range without committing.
 - gitlab_repository_compare: Compare two refs (branches, tags, or commits) in a project.
 - gitlab_repository_contributors: List repository contributors.
+- gitlab_repository_diff_stats: Get the diff statistics between two refs.
+- gitlab_repository_diverging_commits: Count the commits two refs have diverged by.
+- gitlab_repository_health: Get a repository's health statistics, optionally generating a fresh report.
 - gitlab_repository_merge_base: Find the common ancestor (merge base) of two or more refs.
 - gitlab_repository_raw_blob: Get the raw content of a git blob by SHA.
+- gitlab_repository_snapshot_download: Download a snapshot of a project's Git repository or wiki repository (administrator).
 - gitlab_repository_tree: List repository tree items.
 - gitlab_resolve_vulnerability: Resolve a vulnerability after it is fixed.
 - gitlab_resource_group_current_job: Get the CI job that currently holds one resource group's lock by key (GitLab 18.6 or later).
@@ -1542,6 +1562,7 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1145 tools, one per operation
 - gitlab_todo_list: List the authenticated user's to-do items with optional filtering and pagination.
 - gitlab_todo_mark_all_done: Mark all pending to-do items as done.
 - gitlab_todo_mark_done: Mark a single to-do item as done.
+- gitlab_token_exchange: Exchange this request's credential for a short-lived JWT of one modular service's audience.
 - gitlab_track_event: Track one usage event.
 - gitlab_track_events: Track multiple usage events.
 - gitlab_unban_user: Unban a previously banned user.
@@ -1573,9 +1594,36 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1145 tools, one per operation
 - gitlab_update_work_item: Update an existing work item by namespace path and IID.
 - gitlab_upload_alert_metric_image: Upload an alert metric image.
 - gitlab_upload_user_avatar: Upload the current user's avatar.
+- gitlab_user_application_create: Create an OAuth application for the current user.
+- gitlab_user_application_delete: Delete one of the current user's OAuth applications.
+- gitlab_user_application_get: Read one of the current user's OAuth applications.
+- gitlab_user_application_list: List the current user's OAuth applications.
+- gitlab_user_application_update: Update one of the current user's OAuth applications.
 - gitlab_user_contribution_event_list: List the current user's contribution events.
+- gitlab_user_counts: Read the current user's counts.
 - gitlab_user_current: Get the current authenticated user.
+- gitlab_user_follow: Follow a user.
+- gitlab_user_followers: List a user's followers.
+- gitlab_user_following: List the accounts a user follows.
+- gitlab_user_preferences_get: Read the current user's preferences.
+- gitlab_user_preferences_update: Update the current user's preferences.
+- gitlab_user_push_subscription_register: Register a mobile device for push notifications.
+- gitlab_user_push_subscription_unregister: Unregister a mobile device from push notifications.
+- gitlab_user_revoke_gpg_key: Revoke a GPG key of the authenticated user, unverifying the commits it signed.
+- gitlab_user_revoke_gpg_key_for_user: Revoke a specific user's GPG key (admin only), unverifying the commits it signed.
+- gitlab_user_support_pin_create: Create a Support PIN for the current user.
+- gitlab_user_support_pin_get: Read the current user's Support PIN.
+- gitlab_user_support_pin_get_for_user: Read a user's Support PIN (admin only).
+- gitlab_user_support_pin_revoke_for_user: Revoke a user's Support PIN (admin only).
+- gitlab_user_unfollow: Unfollow a user.
+- gitlab_user_update_status: Update part of the current user's status.
+- gitlab_user_vscode_settings_delete_all: Delete every synced VS Code setting of the current user.
+- gitlab_user_vscode_settings_get: Read a synced VS Code resource.
+- gitlab_user_vscode_settings_list: List the stored versions of a VS Code resource.
+- gitlab_user_vscode_settings_manifest: Read the VS Code Settings Sync manifest. Returns: the session and the latest version ID of each stored resource.
+- gitlab_user_vscode_settings_update: Store a synced VS Code resource.
 - gitlab_vulnerability_severity_count: Count a project's vulnerabilities grouped by severity.
+- gitlab_web_commit_public_key: Get the public key GitLab signs web interface commits with.
 - gitlab_wiki_create: Create a new wiki page.
 - gitlab_wiki_delete: Delete a wiki page permanently.
 - gitlab_wiki_get: Get a single wiki page by slug.

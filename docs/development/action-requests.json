@@ -674,6 +674,60 @@
       ]
     },
     {
+      "id": "access.invite_delete_group",
+      "handlers": [
+        "invites.DeleteGroupInvitation"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /groups/:id/invitations/:email",
+          "placeholders": {
+            "email": "email",
+            "id": "group_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "invites.deleteInvitation"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "access.invite_delete_project",
+      "handlers": [
+        "invites.DeleteProjectInvitation"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /projects/:id/invitations/:email",
+          "placeholders": {
+            "email": "email",
+            "id": "project_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "invites.deleteInvitation"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "access.invite_group",
       "handlers": [
         "invites.GroupInvites"
@@ -765,6 +819,60 @@
             "invites.postInvitation"
           ],
           "declaration": "path-function-value"
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "access.invite_update_group",
+      "handlers": [
+        "invites.UpdateGroupInvitation"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PUT /groups/:id/invitations/:email",
+          "placeholders": {
+            "email": "email",
+            "id": "group_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "invites.updateInvitation"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "access.invite_update_project",
+      "handlers": [
+        "invites.UpdateProjectInvitation"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PUT /projects/:id/invitations/:email",
+          "placeholders": {
+            "email": "email",
+            "id": "project_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "invites.updateInvitation"
+          ]
         }
       ],
       "paths": [
@@ -880,6 +988,29 @@
           ],
           "sdk_methods": [
             "AccessRequests.RequestProjectAccess"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "access.token_exchange",
+      "handlers": [
+        "accesstokens.TokenExchange"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /token_exchange",
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "accesstokens.TokenExchange"
           ]
         }
       ],
@@ -1228,6 +1359,29 @@
           ],
           "sdk_methods": [
             "PersonalAccessTokens.RotatePersonalAccessTokenSelf"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "access.token_personal_self_associations",
+      "handlers": [
+        "accesstokens.PersonalSelfAssociations"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /personal_access_tokens/self/associations",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "accesstokens.PersonalSelfAssociations"
           ]
         }
       ],
@@ -5475,6 +5629,36 @@
       ]
     },
     {
+      "id": "branch.exists",
+      "handlers": [
+        "branches.Exists",
+        "branches.Exists",
+        "branches.Exists",
+        "branches.Exists"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "HEAD /projects/:id/repository/branches/:branch",
+          "placeholders": {
+            "branch": "branch_name",
+            "id": "project_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "branches.Exists"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "branch.get",
       "handlers": [
         "branches.func literal",
@@ -5535,6 +5719,66 @@
           ],
           "sdk_methods": [
             "ProtectedBranches.GetProtectedBranch"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "branch.legacy_protect",
+      "handlers": [
+        "branches.LegacyProtect",
+        "branches.LegacyProtect",
+        "branches.LegacyProtect",
+        "branches.LegacyProtect"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PUT /projects/:id/repository/branches/:branch/protect",
+          "placeholders": {
+            "branch": "branch_name",
+            "id": "project_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "branches.sendLegacyProtection"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "branch.legacy_unprotect",
+      "handlers": [
+        "branches.LegacyUnprotect",
+        "branches.LegacyUnprotect",
+        "branches.LegacyUnprotect",
+        "branches.LegacyUnprotect"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PUT /projects/:id/repository/branches/:branch/unprotect",
+          "placeholders": {
+            "branch": "branch_name",
+            "id": "project_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "branches.sendLegacyProtection"
           ]
         }
       ],
@@ -16757,6 +17001,33 @@
           ],
           "sdk_methods": [
             "Jobs.GetJobArtifactsWithOptions"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "job.artifacts_tree",
+      "handlers": [
+        "jobs.ArtifactsTree"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/jobs/:job_id/artifacts/tree",
+          "placeholders": {
+            "id": "project_id",
+            "job_id": "job_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "jobs.ArtifactsTree"
           ]
         }
       ],
@@ -29111,6 +29382,35 @@
       ]
     },
     {
+      "id": "repository.archive_download",
+      "handlers": [
+        "repository.DownloadArchive"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/repository/archive",
+          "placeholders": {
+            "id": "project_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "repository.DownloadArchive"
+          ],
+          "sdk_methods": [
+            "Repositories.StreamArchive"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "repository.blob",
       "handlers": [
         "repository.Blob"
@@ -29131,6 +29431,58 @@
           ],
           "sdk_methods": [
             "Repositories.Blob"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "repository.blob_batch",
+      "handlers": [
+        "repository.BlobBatch"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /projects/:id/repository/blobs/batch",
+          "placeholders": {
+            "id": "project_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "repository.BlobBatch"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "repository.changed_paths",
+      "handlers": [
+        "repository.ChangedPaths"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/repository/changed_paths",
+          "placeholders": {
+            "id": "project_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "repository.ChangedPaths"
           ]
         }
       ],
@@ -29502,6 +29854,63 @@
       ]
     },
     {
+      "id": "repository.commit_discussion_note_get",
+      "handlers": [
+        "commitdiscussions.GetNote"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/repository/commits/:noteable_id/discussions/:discussion_id/notes/:note_id",
+          "placeholders": {
+            "discussion_id": "discussion_id",
+            "id": "project_id",
+            "note_id": "note_id",
+            "noteable_id": "commit_sha"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "commitdiscussions.GetNote"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "repository.commit_discussion_note_list",
+      "handlers": [
+        "commitdiscussions.ListNotes"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/repository/commits/:noteable_id/discussions/:discussion_id/notes",
+          "placeholders": {
+            "discussion_id": "discussion_id",
+            "id": "project_id",
+            "noteable_id": "commit_sha"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "commitdiscussions.ListNotes"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "repository.commit_discussion_update_note",
       "handlers": [
         "commitdiscussions.UpdateNote"
@@ -29683,6 +30092,33 @@
       ]
     },
     {
+      "id": "repository.commit_sequence",
+      "handlers": [
+        "commits.GetSequence"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/repository/commits/:sha/sequence",
+          "placeholders": {
+            "id": "project_id",
+            "sha": "sha"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "commits.GetSequence"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "repository.commit_signature",
       "handlers": [
         "commits.GetGPGSignature"
@@ -29828,6 +30264,58 @@
       ]
     },
     {
+      "id": "repository.diff_stats",
+      "handlers": [
+        "repository.DiffStats"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/repository/diff_stats",
+          "placeholders": {
+            "id": "project_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "repository.DiffStats"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "repository.diverging_commits",
+      "handlers": [
+        "repository.DivergingCommits"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/repository/diverging_commits",
+          "placeholders": {
+            "id": "project_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "repository.DivergingCommits"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "repository.file_blame",
       "handlers": [
         "files.Blame"
@@ -29848,6 +30336,33 @@
           ],
           "sdk_methods": [
             "RepositoryFiles.GetFileBlame"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "repository.file_blame_metadata",
+      "handlers": [
+        "files.GetBlameMetaData"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "HEAD /projects/:id/repository/files/:file_path/blame",
+          "placeholders": {
+            "file_path": "file_path",
+            "id": "project_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "files.GetBlameMetaData"
           ]
         }
       ],
@@ -30127,6 +30642,32 @@
       ]
     },
     {
+      "id": "repository.health",
+      "handlers": [
+        "repository.Health"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/repository/health",
+          "placeholders": {
+            "id": "project_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "repository.Health"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "repository.list_submodules",
       "handlers": [
         "repositorysubmodules.List"
@@ -30340,6 +30881,32 @@
       ]
     },
     {
+      "id": "repository.snapshot_download",
+      "handlers": [
+        "repository.DownloadSnapshot"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/snapshot",
+          "placeholders": {
+            "id": "project_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "repository.DownloadSnapshot"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "repository.tree",
       "handlers": [
         "repository.Tree"
@@ -30389,6 +30956,29 @@
           ],
           "sdk_methods": [
             "RepositorySubmodules.UpdateSubmodule"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "repository.web_commit_public_key",
+      "handlers": [
+        "commits.GetWebCommitPublicKey"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /web_commits/public_key",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "commits.GetWebCommitPublicKey"
           ]
         }
       ],
@@ -35165,6 +35755,130 @@
       ]
     },
     {
+      "id": "user.application_create",
+      "handlers": [
+        "users.UserApplicationCreate"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /user/applications",
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "users.accountPost"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "user.application_delete",
+      "handlers": [
+        "users.UserApplicationDelete"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /user/applications/:id",
+          "placeholders": {
+            "id": "id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "users.accountDelete"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "user.application_get",
+      "handlers": [
+        "users.UserApplicationGet"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /user/applications/:id",
+          "placeholders": {
+            "id": "id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "users.accountGet"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "user.application_list",
+      "handlers": [
+        "users.UserApplicationList"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /user/applications",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "users.accountGet"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "user.application_update",
+      "handlers": [
+        "users.UserApplicationUpdate"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PUT /user/applications/:id",
+          "placeholders": {
+            "id": "id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "users.accountPut"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "user.approve",
       "handlers": [
         "users.ApproveUser"
@@ -35338,6 +36052,29 @@
           ],
           "sdk_methods": [
             "Projects.GetProject"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "user.counts",
+      "handlers": [
+        "users.Counts"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /user_counts",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "users.accountGet"
           ]
         }
       ],
@@ -35980,6 +36717,84 @@
           ],
           "sdk_methods": [
             "Projects.GetProject"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "user.follow",
+      "handlers": [
+        "users.Follow"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /users/:id/follow",
+          "placeholders": {
+            "id": "user_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "users.accountPost"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "user.followers",
+      "handlers": [
+        "users.Followers"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /users/:id/followers",
+          "placeholders": {
+            "id": "user_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "users.accountGet"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "user.following",
+      "handlers": [
+        "users.Following"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /users/:id/following",
+          "placeholders": {
+            "id": "user_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "users.accountGet"
           ]
         }
       ],
@@ -36779,6 +37594,98 @@
       ]
     },
     {
+      "id": "user.preferences_get",
+      "handlers": [
+        "users.PreferencesGet"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /user/preferences",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "users.accountGet"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "user.preferences_update",
+      "handlers": [
+        "users.PreferencesUpdate"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PUT /user/preferences",
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "users.accountPut"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "user.push_subscription_register",
+      "handlers": [
+        "users.PushSubscriptionRegister"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /user/push_subscriptions",
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "users.accountPost"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "user.push_subscription_unregister",
+      "handlers": [
+        "users.PushSubscriptionUnregister"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /user/push_subscriptions",
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "users.accountDelete"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "user.reject",
       "handlers": [
         "users.RejectUser"
@@ -36798,6 +37705,59 @@
           ],
           "sdk_methods": [
             "Users.RejectUser"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "user.revoke_gpg_key",
+      "handlers": [
+        "usergpgkeys.Revoke"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /user/gpg_keys/:key_id/revoke",
+          "placeholders": {
+            "key_id": "key_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "usergpgkeys.Revoke"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "user.revoke_gpg_key_for_user",
+      "handlers": [
+        "usergpgkeys.RevokeForUser"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /users/:id/gpg_keys/:key_id/revoke",
+          "placeholders": {
+            "id": "user_id",
+            "key_id": "key_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "usergpgkeys.RevokeForUser"
           ]
         }
       ],
@@ -36909,6 +37869,104 @@
           ],
           "sdk_methods": [
             "Users.ListSSHKeysForUser"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "user.support_pin_create",
+      "handlers": [
+        "users.SupportPinCreate"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /user/support_pin",
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "users.accountPost"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "user.support_pin_get",
+      "handlers": [
+        "users.SupportPinGet"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /user/support_pin",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "users.accountGet"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "user.support_pin_get_for_user",
+      "handlers": [
+        "users.SupportPinGetForUser"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /users/:id/support_pin",
+          "placeholders": {
+            "id": "user_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "users.accountGet"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "user.support_pin_revoke_for_user",
+      "handlers": [
+        "users.SupportPinRevokeForUser"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /users/:id/support_pin/revoke",
+          "placeholders": {
+            "id": "user_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "users.accountPost"
           ]
         }
       ],
@@ -37058,6 +38116,32 @@
       ]
     },
     {
+      "id": "user.unfollow",
+      "handlers": [
+        "users.Unfollow"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /users/:id/unfollow",
+          "placeholders": {
+            "id": "user_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "users.accountPost"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "user.update_service_account",
       "handlers": [
         "users.UpdateInstanceServiceAccount"
@@ -37077,6 +38161,29 @@
           ],
           "sdk_methods": [
             "Users.UpdateInstanceServiceAccount"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "user.update_status",
+      "handlers": [
+        "users.UpdateStatus"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PATCH /user/status",
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "users.accountPatch"
           ]
         }
       ],
@@ -37109,6 +38216,210 @@
       "paths": [
         [
           0
+        ]
+      ]
+    },
+    {
+      "id": "user.vscode_settings_delete_all",
+      "handlers": [
+        "users.VSCodeSettingsDeleteAll"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /vscode/settings_sync(/:settings_context_hash)/v1/collection",
+          "class": "alternative",
+          "classic": "api",
+          "sites": [
+            "users.accountDelete"
+          ]
+        },
+        {
+          "kind": "rest",
+          "route": "DELETE /vscode/settings_sync(/:settings_context_hash)/v1/collection",
+          "placeholders": {
+            "settings_context_hash": "settings_context_hash"
+          },
+          "class": "alternative",
+          "classic": "api",
+          "sites": [
+            "users.accountDelete"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ],
+        [
+          1
+        ]
+      ]
+    },
+    {
+      "id": "user.vscode_settings_get",
+      "handlers": [
+        "users.VSCodeSettingsGet"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /vscode/settings_sync(/:settings_context_hash)/v1/resource/:resource_name/:id",
+          "placeholders": {
+            "id": "id",
+            "resource_name": "resource_name"
+          },
+          "class": "alternative",
+          "classic": "read_api",
+          "sites": [
+            "users.accountGet"
+          ]
+        },
+        {
+          "kind": "rest",
+          "route": "GET /vscode/settings_sync(/:settings_context_hash)/v1/resource/:resource_name/:id",
+          "placeholders": {
+            "id": "id",
+            "resource_name": "resource_name",
+            "settings_context_hash": "settings_context_hash"
+          },
+          "class": "alternative",
+          "classic": "read_api",
+          "sites": [
+            "users.accountGet"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ],
+        [
+          1
+        ]
+      ]
+    },
+    {
+      "id": "user.vscode_settings_list",
+      "handlers": [
+        "users.VSCodeSettingsList"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /vscode/settings_sync(/:settings_context_hash)/v1/resource/:resource_name",
+          "placeholders": {
+            "resource_name": "resource_name"
+          },
+          "class": "alternative",
+          "classic": "read_api",
+          "sites": [
+            "users.accountGet"
+          ]
+        },
+        {
+          "kind": "rest",
+          "route": "GET /vscode/settings_sync(/:settings_context_hash)/v1/resource/:resource_name",
+          "placeholders": {
+            "resource_name": "resource_name",
+            "settings_context_hash": "settings_context_hash"
+          },
+          "class": "alternative",
+          "classic": "read_api",
+          "sites": [
+            "users.accountGet"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ],
+        [
+          1
+        ]
+      ]
+    },
+    {
+      "id": "user.vscode_settings_manifest",
+      "handlers": [
+        "users.VSCodeSettingsManifest"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /vscode/settings_sync(/:settings_context_hash)/v1/manifest",
+          "class": "alternative",
+          "classic": "read_api",
+          "sites": [
+            "users.accountGet"
+          ]
+        },
+        {
+          "kind": "rest",
+          "route": "GET /vscode/settings_sync(/:settings_context_hash)/v1/manifest",
+          "placeholders": {
+            "settings_context_hash": "settings_context_hash"
+          },
+          "class": "alternative",
+          "classic": "read_api",
+          "sites": [
+            "users.accountGet"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ],
+        [
+          1
+        ]
+      ]
+    },
+    {
+      "id": "user.vscode_settings_update",
+      "handlers": [
+        "users.VSCodeSettingsUpdate"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /vscode/settings_sync(/:settings_context_hash)/v1/resource/:resource_name",
+          "placeholders": {
+            "resource_name": "resource_name"
+          },
+          "class": "alternative",
+          "classic": "api",
+          "sites": [
+            "users.accountPost"
+          ]
+        },
+        {
+          "kind": "rest",
+          "route": "POST /vscode/settings_sync(/:settings_context_hash)/v1/resource/:resource_name",
+          "placeholders": {
+            "resource_name": "resource_name",
+            "settings_context_hash": "settings_context_hash"
+          },
+          "class": "alternative",
+          "classic": "api",
+          "sites": [
+            "users.accountPost"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ],
+        [
+          1
         ]
       ]
     },
