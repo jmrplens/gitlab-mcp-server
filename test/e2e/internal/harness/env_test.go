@@ -11,6 +11,7 @@ package harness
 import (
 	"context"
 	"errors"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -121,6 +122,31 @@ func TestNewDetachedWith_NoSettings_ReadsEverySettingAsUnset(t *testing.T) {
 	e := NewDetachedWith(t, nil, Detached{})
 	if got := e.Setting(binaryEnv); got != "" {
 		t.Errorf("Setting(%s) = %q, want unset", binaryEnv, got)
+	}
+}
+
+// TestNewDetachedWith_WithoutTelemetry_StartsChildrenWithoutIt checks that a
+// detached Env told to run without telemetry starts its session children with
+// none of the telemetry variables, so their sessions never wait for a span,
+// and that one not told so still starts them with the run's receiver.
+func TestNewDetachedWith_WithoutTelemetry_StartsChildrenWithoutIt(t *testing.T) {
+	if len(telemetryVariables()) == 0 {
+		t.Skip("no OTLP receiver could start, so no child carries telemetry either way")
+	}
+	for _, without := range []bool{false, true} {
+		t.Run("without="+strconv.FormatBool(without), func(t *testing.T) {
+			e := NewDetachedWith(t, nil, Detached{Settings: map[string]string{binaryEnv: os.Args[0]}, WithoutTelemetry: without})
+
+			_, vars, err := newChild(e.inst, ServerConfig{Surface: SurfaceDynamic}, "glpat-detached", t.Name())
+			if err != nil {
+				t.Fatalf("newChild() error = %v", err)
+			}
+			for name := range telemetryVariables() {
+				if _, set := vars[name]; set == without {
+					t.Errorf("%s set = %t, want %t", name, set, !without)
+				}
+			}
+		})
 	}
 }
 

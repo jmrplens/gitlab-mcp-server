@@ -120,7 +120,11 @@ func TestPinFeature_Pinned_SetsTheValueAndPutsTheFormerStateBack(t *testing.T) {
 				stub, e = detachedStub(t)
 				stub.answers(http.MethodGet, "/api/v4/features", stubOK(tc.listed))
 				stub.answers(http.MethodPost, "/api/v4/features/"+flag, stubCreated(map[string]any{"name": flag}))
-				stub.answers(http.MethodDelete, "/api/v4/features/"+flag, stubNoContent())
+				// Only the restore the case expects is scripted, so the other
+				// one would fail the test at the stub.
+				if tc.restored == http.MethodDelete {
+					stub.answers(http.MethodDelete, "/api/v4/features/"+flag, stubNoContent())
+				}
 
 				if before := PinFeature(e, flag, true); before != tc.want {
 					t.Errorf("PinFeature() = %+v, want the state before %+v", before, tc.want)

@@ -109,6 +109,9 @@ func standinEnv(t *testing.T) *harness.Env {
 	return harness.NewDetachedWith(t, client, harness.Detached{
 		Runtime:  harness.Runtime{Version: "19.6.0", Enterprise: true, Username: "root", UserID: 1, Scopes: []string{"api"}},
 		Settings: map[string]string{"E2E_SERVER_BINARY": binary, "GITLAB_TOKEN": standinToken},
+		// The stand-in exports no spans, so a session left with telemetry on
+		// would wait the flush's whole budget for one before saying so.
+		WithoutTelemetry: true,
 	})
 }
 

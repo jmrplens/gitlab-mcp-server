@@ -1006,6 +1006,11 @@ func newChild(inst *instance, cfg ServerConfig, token, label string) (*serverPro
 	// does not start. The map childVariables returns is a fresh one per call,
 	// so writing into it changes nobody else's child.
 	childVars := cfg.childVariables()
+	if inst.withoutTelemetry {
+		for name := range telemetryVariables() {
+			delete(childVars, name)
+		}
+	}
 	coverage, err := coverageVariables(inst.settings)
 	if err != nil {
 		return nil, nil, err

@@ -149,6 +149,11 @@ type Detached struct {
 	// the program a session runs, which is how a library's own test drives a
 	// session against a stand-in rather than the server.
 	Settings map[string]string
+	// WithoutTelemetry starts every session the Env opens without the
+	// telemetry variables, for a stand-in that exports no spans: its calls are
+	// then recorded as unobserved at once, rather than after the flush has
+	// waited its whole budget for a span that cannot come.
+	WithoutTelemetry bool
 }
 
 // NewDetachedWith is [NewDetached] told what the probe and the configuration
@@ -173,6 +178,8 @@ func NewDetachedWith(t *testing.T, client *gitlabclient.Client, detached Detache
 		runID:       configuredRunID(time.Now(), "", detachedPackage),
 		facts:       facts,
 		client:      client,
+
+		withoutTelemetry: detached.WithoutTelemetry,
 	})
 }
 

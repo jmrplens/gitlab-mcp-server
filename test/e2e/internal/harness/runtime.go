@@ -152,6 +152,10 @@ type instance struct {
 	runID       string
 	facts       runtimeFacts
 	client      *gitlabclient.Client
+	// withoutTelemetry starts every session child without the telemetry
+	// variables. Only a detached Env sets it, for a stand-in that exports no
+	// spans; see [Detached.WithoutTelemetry].
+	withoutTelemetry bool
 
 	runnerOnce sync.Once
 	runner     bool

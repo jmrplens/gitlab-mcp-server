@@ -159,6 +159,11 @@ type stubGitLab struct {
 	// made up (a variable key, a tag, an alias) and a test cannot spell ahead.
 	// An exact script wins over one of these.
 	scriptedUnder map[string][]scriptedAnswer
+	// askedExact and askedUnder record which keys of scripted and of
+	// scriptedUnder answered at least one request, so a script nothing asked
+	// for fails its test once the cleanups have run.
+	askedExact map[string]bool
+	askedUnder map[string]bool
 	// requests records what the catch-all route was sent, in order.
 	requests []stubRequest
 
@@ -201,6 +206,8 @@ func newStubGitLab(t *testing.T) (*stubGitLab, *gitlabclient.Client) {
 		state:         map[string]any{},
 		scripted:      map[string][]scriptedAnswer{},
 		scriptedUnder: map[string][]scriptedAnswer{},
+		askedExact:    map[string]bool{},
+		askedUnder:    map[string]bool{},
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/v4/projects", stub.listProjects)
@@ -240,6 +247,12 @@ func newStubGitLab(t *testing.T) (*stubGitLab, *gitlabclient.Client) {
 	})
 	stub.server = httptest.NewServer(mux)
 	t.Cleanup(stub.server.Close)
+	// Registered after the server's close and before any Env the test builds
+	// on the stub, so it runs after that Env's ledger (cleanups run last in,
+	// first out) and before the server goes away: a deletion a builder
+	// registered has been sent by then, and a script for it that nothing asked
+	// for means the builder stopped registering it.
+	t.Cleanup(stub.requireScriptsAsked)
 
 	client, err := gitlabclient.NewClientWithTokenRetries(stub.server.URL, stubToken, false, true)
 	if err != nil {
@@ -783,6 +796,19 @@ func (s *stubGitLab) answersUnder(method, prefix string, answers ...scriptedAnsw
 	s.scriptedUnder[method+" "+prefix] = answers
 }
 
+// unscript drops what a shared script helper told the stub to answer one
+// method and path with, for a test that expects the request never to be sent:
+// sending it then fails the test, and an answer nothing asked for does not.
+func (s *stubGitLab) unscript(method, path string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	key := method + " " + path
+	if _, known := s.scripted[key]; !known {
+		s.t.Errorf("stub GitLab: unscripting %s, which nothing scripted", key)
+	}
+	delete(s.scripted, key)
+}
+
 // scriptFor returns the answers scripted for one request key and the key they
 // are held under: the exact script when there is one, and otherwise the one
 // under the longest prefix of the path. The caller holds the lock.
@@ -803,14 +829,45 @@ func (s *stubGitLab) scriptFor(key string) ([]scriptedAnswer, string) {
 // last one. The caller holds the lock.
 func (s *stubGitLab) consume(key string, scripted []scriptedAnswer) scriptedAnswer {
 	answer := scripted[0]
+	_, exact := s.scripted[key]
+	if exact {
+		s.askedExact[key] = true
+	} else {
+		s.askedUnder[key] = true
+	}
 	if len(scripted) > 1 {
-		if _, exact := s.scripted[key]; exact {
+		if exact {
 			s.scripted[key] = scripted[1:]
 		} else {
 			s.scriptedUnder[key] = scripted[1:]
 		}
 	}
 	return answer
+}
+
+// requireScriptsAsked fails the test for every script nothing asked for.
+//
+// A script is what a test says the builder sends, and the success tests leave
+// the cleanup a builder registers to be checked here rather than by an
+// assertion of their own, since it runs after them. A test that already failed
+// or skipped is left alone: the script it never reached is a consequence of
+// how it ended, not a second finding.
+func (s *stubGitLab) requireScriptsAsked() {
+	if s.t.Failed() || s.t.Skipped() {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, key := range slices.Sorted(maps.Keys(s.scripted)) {
+		if !s.askedExact[key] {
+			s.t.Errorf("stub GitLab: %s was scripted and never asked for", key)
+		}
+	}
+	for _, key := range slices.Sorted(maps.Keys(s.scriptedUnder)) {
+		if !s.askedUnder[key] {
+			s.t.Errorf("stub GitLab: every %s... was scripted and none was asked for", key)
+		}
+	}
 }
 
 // recordedRequests returns what the scripted route was sent, in order.

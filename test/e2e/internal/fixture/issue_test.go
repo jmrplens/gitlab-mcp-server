@@ -27,28 +27,30 @@ func TestTrackerBuilders_Created_ReturnWhatGitLabAnswered(t *testing.T) {
 		created map[string]any
 		run     func(e *harness.Env) any
 		want    any
-		named   string
+		// scoped is the field the builder names the object in with the run's
+		// scoping; empty for the issue, whose title is sent as given, since
+		// it lives in a project the run already scoped.
+		scoped string
 	}{
 		{
 			name: "issue", path: "/api/v4/projects/2/issues",
 			created: map[string]any{"id": 40, "iid": 4, "title": "a bug"},
 			run:     func(e *harness.Env) any { return NewIssue(e, Project{ID: 2}, "a bug") },
 			want:    Issue{IID: 4, ID: 40, Title: "a bug"},
-			named:   "title",
 		},
 		{
 			name: "label", path: "/api/v4/projects/2/labels",
 			created: map[string]any{"id": 5, "name": "triage", "color": labelColor},
 			run:     func(e *harness.Env) any { return NewLabel(e, Project{ID: 2}, "triage") },
 			want:    Label{ID: 5, Name: "triage", Color: labelColor},
-			named:   "name",
+			scoped:  "name",
 		},
 		{
 			name: "milestone", path: "/api/v4/projects/2/milestones",
 			created: map[string]any{"id": 6, "iid": 1, "title": "sprint"},
 			run:     func(e *harness.Env) any { return NewMilestone(e, Project{ID: 2}, "sprint") },
 			want:    Milestone{ID: 6, IID: 1, Title: "sprint"},
-			named:   "title",
+			scoped:  "title",
 		},
 	}
 	for _, tc := range cases {
@@ -64,10 +66,14 @@ func TestTrackerBuilders_Created_ReturnWhatGitLabAnswered(t *testing.T) {
 			if description, _ := body["description"].(string); !strings.Contains(description, t.Name()) {
 				t.Errorf("the %s was described as %q, want it to name the test %s", tc.name, description, t.Name())
 			}
-			if tc.name != "issue" {
-				if name, _ := body[tc.named].(string); !isScopedName(name, tc.created[tc.named].(string), e) {
-					t.Errorf("the %s was asked for as %q, want a run-scoped name", tc.name, name)
+			if tc.scoped == "" {
+				if title := body["title"]; title != tc.created["title"] {
+					t.Errorf("the %s was asked for as %v, want the title as given, %v", tc.name, title, tc.created["title"])
 				}
+				return
+			}
+			if name, _ := body[tc.scoped].(string); !isScopedName(name, tc.created[tc.scoped].(string), e) {
+				t.Errorf("the %s was asked for as %q, want a run-scoped name", tc.name, name)
 			}
 		})
 	}

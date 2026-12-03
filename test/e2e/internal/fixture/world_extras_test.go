@@ -84,6 +84,17 @@ func scriptWorldExtras(stub *stubGitLab) {
 	stub.answers(http.MethodPost, "/api/v4/groups/1/milestones", stubCreated(map[string]any{
 		"id": stubGroupMilestoneID, "iid": stubGroupMilestoneIn, "title": "world-group-milestone-run",
 	}))
+	stub.configure(func() {
+		stub.graphqlAnswers = []string{`{"data":{"createBoard":{"board":{"id":"gid://gitlab/Board/8"},"errors":[]}}}`}
+	})
+	scriptWorldPipeline(stub)
+}
+
+// scriptWorldPipeline tells the stub to accept the World pipeline's sequence,
+// the pipeline settling as canceled, for a test that drives the pipeline
+// alone: the stub fails a test for every script it never asked for, so the
+// other extras are scripted only where they are made.
+func scriptWorldPipeline(stub *stubGitLab) {
 	stub.answers(http.MethodPost, "/api/v4/projects/2/repository/commits", stubCreated(map[string]any{"id": "ci-sha", "short_id": "ci-sha"}))
 	stub.answers(http.MethodPost, "/api/v4/projects/2/pipeline", stubCreated(map[string]any{
 		"id": stubPipelineID, "ref": "main", "sha": "ci-sha", "status": "created",
@@ -93,10 +104,7 @@ func scriptWorldExtras(stub *stubGitLab) {
 		{"id": stubJobID, "name": worldJobName, "status": "pending"},
 	}))
 	stub.answers(http.MethodPost, "/api/v4/projects/2/pipelines/77/cancel", stubOK(map[string]any{"id": stubPipelineID, "status": "canceling"}))
-	stub.configure(func() {
-		stub.graphqlAnswers = []string{`{"data":{"createBoard":{"board":{"id":"gid://gitlab/Board/8"},"errors":[]}}}`}
-		stub.pipelineStatuses = []string{"canceling", "canceled"}
-	})
+	stub.configure(func() { stub.pipelineStatuses = []string{"canceling", "canceled"} })
 }
 
 // shortWorldPipelineWaits makes the World pipeline's waits short enough for a
@@ -268,6 +276,9 @@ func TestBuildWorldExtras_StandsOnOneNotMade_IsNotAttempted(t *testing.T) {
 	scriptWorldExtras(stub)
 	stub.answers(http.MethodPost, "/api/v4/projects/2/repository/tags", stubRefusal(http.StatusForbidden, "403 Forbidden"))
 	stub.answers(http.MethodPost, "/api/v4/projects/2/environments", stubRefusal(http.StatusForbidden, "403 Forbidden"))
+	// Unscripted, so asking for either fails the test at the stub as well.
+	stub.unscript(http.MethodPost, "/api/v4/projects/2/releases")
+	stub.unscript(http.MethodPost, "/api/v4/projects/2/deployments")
 	world := extrasWorld()
 
 	buildWorldExtras(t.Context(), t, client, extrasRunID, world)
@@ -302,7 +313,7 @@ func TestBuildWorldExtras_StandsOnOneNotMade_IsNotAttempted(t *testing.T) {
 func TestCreateWorldPipeline_Cancelled_BindsPipelineAndJob(t *testing.T) {
 	shortWorldPipelineWaits(t)
 	stub, client := newStubGitLab(t)
-	scriptWorldExtras(stub)
+	scriptWorldPipeline(stub)
 	world := extrasWorld()
 
 	if err := createWorldPipeline(t.Context(), t, client, extrasRunID, world); err != nil {
@@ -363,7 +374,7 @@ func TestCreateWorldPipeline_Cancelled_BindsPipelineAndJob(t *testing.T) {
 func TestCreateWorldPipeline_NeverSettles_LeavesBothUnbound(t *testing.T) {
 	shortWorldPipelineWaits(t)
 	stub, client := newStubGitLab(t)
-	scriptWorldExtras(stub)
+	scriptWorldPipeline(stub)
 	stub.configure(func() { stub.pipelineStatuses = []string{"canceling"} })
 	world := extrasWorld()
 
@@ -386,8 +397,9 @@ func TestCreateWorldPipeline_NeverSettles_LeavesBothUnbound(t *testing.T) {
 func TestCreateWorldPipeline_NoJob_StopsBeforeTheCancel(t *testing.T) {
 	shortWorldPipelineWaits(t)
 	stub, client := newStubGitLab(t)
-	scriptWorldExtras(stub)
+	scriptWorldPipeline(stub)
 	stub.answers(http.MethodGet, "/api/v4/projects/2/pipelines/77/jobs", stubOK([]map[string]any{{"id": 87, "name": "some-other-job"}}))
+	stub.unscript(http.MethodPost, "/api/v4/projects/2/pipelines/77/cancel")
 	world := extrasWorld()
 
 	err := createWorldPipeline(t.Context(), t, client, extrasRunID, world)
@@ -411,20 +423,35 @@ func TestCreateWorldPipeline_NoJob_StopsBeforeTheCancel(t *testing.T) {
 // GitLab's answer and binds nothing, and the project is recorded as holding a
 // pipeline exactly when the refusal came after GitLab created it.
 func TestCreateWorldPipeline_StepRefused_StopsThereWithGitLabsReason(t *testing.T) {
+	const (
+		pipelineJobs   = http.MethodGet + " /api/v4/projects/2/pipelines/77/jobs"
+		pipelineCancel = http.MethodPost + " /api/v4/projects/2/pipelines/77/cancel"
+	)
 	cases := []struct {
-		name, method, path, later string
-		holds                     bool
+		name, method, path string
+		// later are the requests of the sequence after the refused one, each
+		// as "METHOD path": unscripted, so that the stub fails the test for
+		// any of them as well as the assertion below.
+		later []string
+		holds bool
 	}{
-		{name: "commit", method: http.MethodPost, path: "/api/v4/projects/2/repository/commits", later: "/api/v4/projects/2/pipeline"},
-		{name: "create", method: http.MethodPost, path: "/api/v4/projects/2/pipeline", later: "/api/v4/projects/2/pipelines/77/jobs"},
+		{
+			name: "commit", method: http.MethodPost, path: "/api/v4/projects/2/repository/commits",
+			later: []string{http.MethodPost + " /api/v4/projects/2/pipeline", pipelineJobs, pipelineCancel},
+		},
+		{name: "create", method: http.MethodPost, path: "/api/v4/projects/2/pipeline", later: []string{pipelineJobs, pipelineCancel}},
 		{name: "cancel", method: http.MethodPost, path: "/api/v4/projects/2/pipelines/77/cancel", holds: true},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
 			shortWorldPipelineWaits(t)
 			stub, client := newStubGitLab(t)
-			scriptWorldExtras(stub)
+			scriptWorldPipeline(stub)
 			stub.answers(testCase.method, testCase.path, stubRefusal(http.StatusForbidden, "403 Forbidden"))
+			for _, later := range testCase.later {
+				method, path, _ := strings.Cut(later, " ")
+				stub.unscript(method, path)
+			}
 			world := extrasWorld()
 
 			err := createWorldPipeline(t.Context(), t, client, extrasRunID, world)
@@ -433,7 +460,7 @@ func TestCreateWorldPipeline_StepRefused_StopsThereWithGitLabsReason(t *testing.
 				t.Errorf("createWorldPipeline() error = %v, want GitLab's 403", err)
 			}
 			for _, sent := range sentPaths(stub) {
-				if testCase.later != "" && strings.HasSuffix(sent, " "+testCase.later) {
+				if slices.Contains(testCase.later, sent) {
 					t.Errorf("%s was sent after the %s was refused", sent, testCase.name)
 				}
 			}
@@ -955,12 +982,18 @@ func TestWorldState_ExtraGone_FailsNamingIt(t *testing.T) {
 		{extra: "group milestone", method: http.MethodGet, path: "/api/v4/groups/1/milestones/12", want: "reading milestone 12 of group 1"},
 		{extra: "job", method: http.MethodGet, path: "/api/v4/projects/2/jobs/88", want: "reading job 88"},
 	}
-	for _, testCase := range cases {
+	// The cases are in the order the digest reads the extras, and it stops at
+	// the first it cannot read, so each case unscripts the reads after its
+	// own: a read the digest still asked for would then fail at the stub.
+	for i, testCase := range cases {
 		t.Run(testCase.extra, func(t *testing.T) {
 			stub, client := newStubGitLab(t)
 			world := madeStubWorld(stub)
 			stubExtraState(stub)
 			stub.answers(testCase.method, testCase.path, stubRefusal(http.StatusNotFound, "404 Not Found"))
+			for _, later := range cases[i+1:] {
+				stub.unscript(later.method, later.path)
+			}
 
 			_, err := worldState(t.Context(), client, world)
 			if err == nil || !strings.Contains(err.Error(), testCase.want) {
@@ -976,6 +1009,8 @@ func TestWorldState_ExtraGone_FailsNamingIt(t *testing.T) {
 			delete(stub.state, "/api/v4/projects/2/pipelines/77")
 			stub.pipelineFailures = 1
 		})
+		// The pipeline is read before its job, the last of the reads.
+		stub.unscript(http.MethodGet, "/api/v4/projects/2/jobs/88")
 
 		_, err := worldState(t.Context(), client, world)
 		if err == nil || !strings.Contains(err.Error(), "reading pipeline 77") {
