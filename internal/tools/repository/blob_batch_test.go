@@ -22,15 +22,17 @@ import (
 )
 
 // TestBlobBatch_Success_SendsTheFilesAndNamesTheMissing holds the read to a
-// POST of the route with each file's path and, when given, its ref, and to
-// the blobs GitLab answers, naming the asked file it left out.
+// POST of the route with each file's path as given, spaces included, since
+// GitLab does not strip them, and its ref when one that is not blank was
+// given, and to the blobs GitLab answers, naming the asked file it left out
+// by the path that was sent.
 func TestBlobBatch_Success_SendsTheFilesAndNamesTheMissing(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost || r.URL.EscapedPath() != "/api/v4/projects/group%2Fproject/repository/blobs/batch" {
 			t.Errorf("request = %s %s, want POST blobs/batch", r.Method, r.URL.EscapedPath())
 		}
 		raw, _ := io.ReadAll(r.Body)
-		if want := `{"files":[{"path":"README.md"},{"path":"src/a.go","ref":"main"},{"path":"gone.txt"}]}`; strings.TrimSpace(string(raw)) != want {
+		if want := `{"files":[{"path":"README.md"},{"path":"src/a.go","ref":"main"},{"path":" gone.txt"}]}`; strings.TrimSpace(string(raw)) != want {
 			t.Errorf("body = %s, want %s", raw, want)
 		}
 		testutil.RespondJSON(w, http.StatusOK, `[
@@ -39,7 +41,7 @@ func TestBlobBatch_Success_SendsTheFilesAndNamesTheMissing(t *testing.T) {
 		]`)
 	}))
 	out, err := BlobBatch(t.Context(), client, BlobBatchInput{ProjectID: "group/project", Files: []BlobBatchFileInput{
-		{Path: "README.md"}, {Path: " src/a.go ", Ref: "main"}, {Path: "gone.txt"},
+		{Path: "README.md", Ref: " "}, {Path: "src/a.go", Ref: "main"}, {Path: " gone.txt"},
 	}})
 	if err != nil {
 		t.Fatalf("BlobBatch() error: %v", err)
@@ -47,8 +49,8 @@ func TestBlobBatch_Success_SendsTheFilesAndNamesTheMissing(t *testing.T) {
 	if len(out.Blobs) != 2 || out.Blobs[0].Content != "aGVsbG8=" || !out.Blobs[1].Truncated || out.Blobs[1].Size != 2000000 {
 		t.Errorf("Blobs = %+v, want the two blobs GitLab answered", out.Blobs)
 	}
-	if !slices.Equal(out.Missing, []string{"gone.txt"}) {
-		t.Errorf("Missing = %v, want [gone.txt]", out.Missing)
+	if !slices.Equal(out.Missing, []string{" gone.txt"}) {
+		t.Errorf("Missing = %q, want [\" gone.txt\"]", out.Missing)
 	}
 }
 

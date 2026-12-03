@@ -93,12 +93,20 @@ func BlobBatch(ctx context.Context, client *gitlabclient.Client, input BlobBatch
 		return BlobBatchOutput{}, fmt.Errorf("%s: GitLab reads at most %d files in one request, got %d; split them across calls", opBlobBatch, maxBatchBlobFiles, len(input.Files))
 	}
 	body := blobBatchBody{Files: make([]blobBatchFile, 0, len(input.Files))}
+	// A path and a ref are sent as given: Grape does not strip a JSON body
+	// string, so " a.txt" names another file than "a.txt", and the path
+	// sent is the one missingBlobs matches the answer against. Spaces only
+	// decide whether a value is blank: a blank path is refused and a blank
+	// ref left out, which GitLab reads as the default branch.
 	for i, f := range input.Files {
-		path := strings.TrimSpace(f.Path)
-		if path == "" {
+		if strings.TrimSpace(f.Path) == "" {
 			return BlobBatchOutput{}, fmt.Errorf("%s: files[%d].path is required", opBlobBatch, i)
 		}
-		body.Files = append(body.Files, blobBatchFile{Path: path, Ref: strings.TrimSpace(f.Ref)})
+		file := blobBatchFile{Path: f.Path}
+		if strings.TrimSpace(f.Ref) != "" {
+			file.Ref = f.Ref
+		}
+		body.Files = append(body.Files, file)
 	}
 	req, err := client.GL().NewRequest(http.MethodPost, fmt.Sprintf(blobBatchPathFormat, gl.PathEscape(string(input.ProjectID))),
 		&body, []gl.RequestOptionFunc{gl.WithContext(ctx)})
