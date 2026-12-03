@@ -1,6 +1,6 @@
 # gitlab-mcp-server. Medium Reference
 
-> Version 3.8.0 | up to 1193 tools | 34 base meta-tools; 51 self-managed enterprise meta-tools; 52 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
+> Version 3.8.0 | up to 1194 tools | 34 base meta-tools; 51 self-managed enterprise meta-tools; 52 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
 
 Every tool and action with its description, without the per-action JSON schemas.
 Fetch the exact schema for one action from `gitlab://tools/{id}`, or read llms-full.txt for the complete schemas.
@@ -237,7 +237,7 @@ Actions (53): archive, archive_download, blob, blob_batch, changed_paths, change
 
 Manage GitLab CI/CD runners (instance, group, project) and runner controllers (admin, experimental): CRUD, registration tokens, and job assignments.
 
-Actions (36): controller_create, controller_delete, controller_get, controller_list, controller_scope_add_instance, controller_scope_add_runner, controller_scope_list, controller_scope_remove_instance, controller_scope_remove_runner, controller_token_create, controller_token_get, controller_token_list, controller_token_revoke, controller_token_rotate, controller_update, delete_by_token, delete_registered, disable_project, enable_project, get, jobs, list, list_all, list_group, list_managers, list_project, register, remove, reset_group_reg_token, reset_instance_reg_token, reset_project_reg_token, reset_token, reset_token_by_token, router_discovery, update, verify
+Actions (37): controller_create, controller_delete, controller_get, controller_list, controller_scope_add_instance, controller_scope_add_runner, controller_scope_list, controller_scope_remove_instance, controller_scope_remove_runner, controller_token_create, controller_token_get, controller_token_list, controller_token_revoke, controller_token_rotate, controller_update, delete_by_token, delete_registered, disable_project, enable_project, get, jobs, list, list_all, list_group, list_managers, list_project, projects, register, remove, reset_group_reg_token, reset_instance_reg_token, reset_project_reg_token, reset_token, reset_token_by_token, router_discovery, update, verify
 
 ### gitlab_search
 
@@ -447,7 +447,7 @@ Actions (8): confirm, dismiss, get, list, pipeline_security_summary, resolve, re
 
 ## Individual Tools
 
-Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1193 tools, one per operation.
+Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1194 tools, one per operation.
 
 - gitlab_access_request_approve_group: Approve a pending group access request, granting the user membership at access_level, or Developer when it is left out.
 - gitlab_access_request_approve_project: Approve a pending project access request, granting the user membership at access_level, or Developer when it is left out.
@@ -1479,6 +1479,7 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1193 tools, one per operation
 - gitlab_runner_list_group: List runners available in a group (specific and shared), with type/status/tag filters and pagination.
 - gitlab_runner_list_managers: List the managers of a runner by runner_id.
 - gitlab_runner_list_project: List runners assigned to a project, with type/status/tag/scope filters and pagination.
+- gitlab_runner_projects: List the projects a runner is assigned to by runner_id, limited to those the caller can read, with pagination.
 - gitlab_runner_register: Register a new runner with a registration token, optional info hashmap, tags, and configuration.
 - gitlab_runner_remove: Remove (unregister) a runner by numeric runner_id.
 - gitlab_runner_reset_group_reg_token: Reset a group's runner registration token by group_id (deprecated).

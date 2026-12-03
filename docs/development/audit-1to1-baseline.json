@@ -3748,6 +3748,7 @@
       "internal/tools/runners | ListOutput | pagination",
       "internal/tools/runners | ListOutput | runners",
       "internal/tools/runners | ManagerListOutput | managers",
+      "internal/tools/runners | ProjectListOutput | pagination",
       "internal/tools/search | CodeOutput | blobs",
       "internal/tools/search | CodeOutput | pagination",
       "internal/tools/search | CommitsOutput | commits",

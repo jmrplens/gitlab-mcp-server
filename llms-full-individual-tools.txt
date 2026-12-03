@@ -1,10 +1,10 @@
 # gitlab-mcp-server. Individual Tools Reference
 
-> Version 3.8.0 | up to 1193 tools | 34 base meta-tools; 51 self-managed enterprise meta-tools; 52 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
+> Version 3.8.0 | up to 1194 tools | 34 base meta-tools; 51 self-managed enterprise meta-tools; 52 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
 
 ## Individual Tools
 
-When `GITLAB_MCP_TOOL_SURFACE=individual`, up to 1193 individual tools are registered on GitLab.com Enterprise/Premium; self-managed Enterprise/Premium registers 1172.
+When `GITLAB_MCP_TOOL_SURFACE=individual`, up to 1194 individual tools are registered on GitLab.com Enterprise/Premium; self-managed Enterprise/Premium registers 1173.
 Grouped by domain:
 
 ### access (8 tools)
@@ -14534,7 +14534,7 @@ Revoke an impersonation token for a user by token id. Returns: a confirmation na
 
 Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
 
-### runner (36 tools)
+### runner (37 tools)
 
 #### gitlab_runner_controller_create
 
@@ -14859,6 +14859,18 @@ List runners assigned to a project, with type/status/tag/scope filters and pagin
 - `status` (string): Runner status filter: online, offline, stale, or never_contacted.
 - `tag_list` (array of strings): List of tags to filter by
 - `type` (string): Runner type filter: instance_type (instance-level shared runners), group_type (group runners), or project_type (project-specific runners).
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_runner_projects
+
+List the projects a runner is assigned to by runner_id, limited to those the caller can read, with pagination. Returns: projects with id, name, path, visibility, default branch, web URL and namespace, plus pagination metadata. See also: gitlab_runner_get, gitlab_runner_list_project, gitlab_runner_enable_project.
+
+**Parameters:**
+
+- `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
+- `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
+- `runner_id` (integer) (required): Runner ID
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 

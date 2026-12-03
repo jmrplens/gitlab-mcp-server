@@ -19463,6 +19463,19 @@
     {
       "package": "internal/tools/runners",
       "kind": "rest",
+      "method": "GET",
+      "path": "/runners/:runner_id/projects",
+      "query": [
+        "page",
+        "per_page"
+      ],
+      "identifiers": {
+        ":runner_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/runners",
+      "kind": "rest",
       "method": "POST",
       "path": "/runners/:runner_id/reset_authentication_token",
       "identifiers": {

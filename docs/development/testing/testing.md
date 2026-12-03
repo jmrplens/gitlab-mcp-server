@@ -20,11 +20,11 @@
 
 | Metric                                                |  Value |
 | ----------------------------------------------------- | -----: |
-| Total test functions                                  | 24,855 |
-| Unit test functions                                   | 22,998 |
-| E2E test functions                                    |  1,857 |
-| cmd test functions                                    |  6,258 |
-| Test files (internal/)                                |    826 |
+| Total test functions                                  | 24,864 |
+| Unit test functions                                   | 23,006 |
+| E2E test functions                                    |  1,858 |
+| cmd test functions                                    |  6,259 |
+| Test files (internal/)                                |    827 |
 | Test files (cmd/)                                     |    529 |
 | Test files (test/e2e/)                                |    469 |
 | Tool sub-packages tested                              |    182 |
@@ -37,9 +37,9 @@
 
 | Pattern                                |  Count |     % |
 | -------------------------------------- | -----: | ----: |
-| `TestFunc_Scenario` (2-part)           | 14,012 | 56.4% |
+| `TestFunc_Scenario` (2-part)           | 14,017 | 56.4% |
 | `TestFunc` (no underscore)             |    923 |  3.7% |
-| `TestFunc_Scenario_Expected` (3+ part) |  9,920 | 39.9% |
+| `TestFunc_Scenario_Expected` (3+ part) |  9,924 | 39.9% |
 
 ## Test Distribution
 
@@ -49,10 +49,10 @@
 | ----------------------- | -------------: | ---------: | ----------------------------------------------------------------------------------------------- |
 | Core packages           |          4,399 |        274 | shared runtime packages such as config, GitLab client, OAuth, resources, prompts, and utilities |
 | Tools orchestration     |            459 |         17 | registration, meta-tool dispatch, safe mode, validation, markdown, and routing tests            |
-| Tool sub-packages (182) |         11,882 |        535 | domain-specific GitLab tool handlers                                                            |
-| E2E integration         |          1,857 |        469 | build-tagged; only test/e2e/gitlab and test/e2e/orbit need a real instance                      |
-| cmd packages            |          6,258 |        529 | server entry point and developer command utilities                                              |
-| **Total**               |     **24,855** |  **1,824** |                                                                                                 |
+| Tool sub-packages (182) |         11,889 |        536 | domain-specific GitLab tool handlers                                                            |
+| E2E integration         |          1,858 |        469 | build-tagged; only test/e2e/gitlab and test/e2e/orbit need a real instance                      |
+| cmd packages            |          6,259 |        529 | server entry point and developer command utilities                                              |
+| **Total**               |     **24,864** |  **1,825** |                                                                                                 |
 
 ### Core Packages
 
@@ -112,14 +112,14 @@
 | orbit             |   176 |    99.9% |    21 |
 | commits           |   164 |   100.0% |    15 |
 | pipelines         |   151 |   100.0% |    12 |
+| runners           |   150 |   100.0% |    22 |
 | workitems         |   147 |   100.0% |     6 |
-| runners           |   144 |   100.0% |    21 |
 | resourceevents    |   131 |   100.0% |    17 |
 | awardemoji        |   130 |   100.0% |    24 |
 | snippets          |   127 |   100.0% |    18 |
 | branches          |   125 |   100.0% |    13 |
 | containerregistry |   124 |   100.0% |    16 |
-| accesstokens      |   122 |   100.0% |    20 |
+| accesstokens      |   123 |   100.0% |    20 |
 | repository        |   116 |   100.0% |    16 |
 | groupmilestones   |   111 |   100.0% |     8 |
 | pipelineschedules |   111 |   100.0% |    11 |
@@ -134,7 +134,7 @@
 | Sub-package             |      Tests | Test Files | Coverage |     Tools |
 | ----------------------- | ---------: | ---------: | -------: | --------: |
 | accessrequests          |         66 |          4 |   100.0% |         8 |
-| accesstokens            |        122 |          4 |   100.0% |        20 |
+| accesstokens            |        123 |          4 |   100.0% |        20 |
 | achievements            |         67 |          3 |   100.0% |        12 |
 | actioncatalog           |         82 |         10 |   100.0% |         0 |
 | actioncompat            |         62 |          3 |   100.0% |         1 |
@@ -283,7 +283,7 @@
 | runnercontrollers       |         39 |          2 |   100.0% |         5 |
 | runnercontrollerscopes  |         40 |          2 |   100.0% |         5 |
 | runnercontrollertokens  |         48 |          2 |   100.0% |         5 |
-| runners                 |        144 |          2 |   100.0% |        21 |
+| runners                 |        150 |          3 |   100.0% |        22 |
 | search                  |        197 |          7 |   100.0% |        13 |
 | securefiles             |         33 |          1 |   100.0% |         4 |
 | securityattributes      |         42 |          1 |   100.0% |         5 |
@@ -315,7 +315,7 @@
 | wikis                   |         91 |          3 |   100.0% |        11 |
 | workitems               |        147 |          6 |   100.0% |         6 |
 | workitemsavedviews      |         63 |          4 |   100.0% |         7 |
-| **Total**               | **11,882** |    **535** |          | **1,289** |
+| **Total**               | **11,889** |    **536** |          | **1,290** |
 
 </details>
 

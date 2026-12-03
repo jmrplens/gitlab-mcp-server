@@ -1,6 +1,6 @@
 # gitlab-mcp-server. Full Reference
 
-> Version 3.8.0 | up to 1193 tools | 34 base meta-tools; 51 self-managed enterprise meta-tools; 52 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
+> Version 3.8.0 | up to 1194 tools | 34 base meta-tools; 51 self-managed enterprise meta-tools; 52 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
 
 ## Dynamic Toolset
 
@@ -10217,6 +10217,7 @@ Action guidance:
 - list_group: List the runners available to a group, identified by group_id, including group-specific and shared runners. Use type and status filters when the prompt scopes runners to a group or subgroup.
 - list_managers: List the managers (individual runner processes/hosts) of a runner by runner_id. Use to see each manager's system id, version, platform, architecture, status, and contact IP for a single runner.
 - list_project: List the runners assigned to a project, identified by project_id. Use when the prompt scopes runners to one project. Use runner.enable_project or runner.disable_project to change those assignments.
+- projects: List the projects a runner is assigned to, identified by runner_id, as full project rows with pagination. Use when the prompt asks which projects a project runner serves. Only projects the caller can read are listed, and an instance runner is assigned to none. runner.list_project goes the other way, from a project to its runners.
 - register: Register a new runner using a registration token. Provide the token plus optional description, tag_list, locked, run_untagged, and access_level. The response includes the runner's authentication token needed to configure the runner agent.
 - remove: Remove (unregister) a runner by its numeric runner_id. Use runner.list or runner.list_project to obtain the runner_id first. Destructive: the runner is permanently deleted.
 - reset_group_reg_token: Reset a group's runner registration token by group_id (deprecated registration flow). Destructive: the previous registration token stops working, so confirm with the user first. Use only for legacy group-scoped runner registration. Modern flows use runner.register with a created token.
@@ -10237,6 +10238,7 @@ Parameter guidance:
 - jobs.runner_id: runner_identifier. Source: Use runner.list, runner.list_project, runner.list_group, or runner.get. runner_id is the global runner ID. Avoid: Do not pass project_id as runner_id., For project assignment actions, project_id identifies the project scope while runner_id identifies the runner.
 - list_group.group_id: scope_owner_group. Source: Use group.get or group.list outputs. Accepts numeric ID or full group path.
 - list_project.project_id: scope_owner_project. Source: Use project.get or project.list outputs. Accepts numeric ID or namespace/project path. Avoid: project_id identifies the project scope, not the runner., Use runner_id for the runner to enable, disable, reset, or inspect.
+- projects.runner_id: runner_identifier. Source: Use runner.list, runner.list_project, runner.list_group, or runner.get. runner_id is the global runner ID. Avoid: Do not pass project_id as runner_id., For project assignment actions, project_id identifies the project scope while runner_id identifies the runner.
 - remove.runner_id: runner_identifier. Source: Use runner.list, runner.list_project, runner.list_group, or runner.get. runner_id is the global runner ID. Avoid: Do not pass project_id as runner_id., For project assignment actions, project_id identifies the project scope while runner_id identifies the runner.
 - reset_group_reg_token.group_id: scope_owner_group. Source: Use group.get or group.list outputs. Accepts numeric ID or full group path.
 - reset_project_reg_token.project_id: scope_owner_project. Source: Use project.get or project.list outputs. Accepts numeric ID or namespace/project path. Avoid: project_id identifies the project scope, not the runner., Use runner_id for the runner to enable, disable, reset, or inspect.
@@ -10506,6 +10508,14 @@ Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
 
 ```json
 {"additionalProperties":false,"properties":{"next_steps":{"items":{"type":"string"},"type":["null","array"]},"pagination":{"additionalProperties":false,"properties":{"has_more":{"type":"boolean"},"next_page":{"type":"integer"},"next_page_token":{"type":"string"},"page":{"type":"integer"},"per_page":{"type":"integer"},"prev_page":{"type":"integer"},"total_items":{"type":"integer"},"total_pages":{"type":"integer"}},"required":["page","per_page","total_items","total_pages","next_page","prev_page","has_more"],"type":"object"},"runners":{"items":{"additionalProperties":false,"properties":{"active":{"type":"boolean"},"created_at":{"type":"string"},"created_by":{"additionalProperties":false,"properties":{"avatar_url":{"type":"string"},"id":{"type":"integer"},"locked":{"type":"boolean"},"name":{"type":"string"},"public_email":{"type":"string"},"state":{"type":"string"},"username":{"type":"string"},"web_url":{"type":"string"}},"required":["id","username","name","locked"],"type":["null","object"]},"description":{"type":"string"},"id":{"type":"integer"},"ip_address":{"type":"string"},"is_shared":{"type":"boolean"},"job_execution_status":{"type":"string"},"name":{"type":"string"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"online":{"type":"boolean"},"paused":{"type":"boolean"},"runner_type":{"type":"string"},"status":{"type":"string"},"token":{"type":"string"},"token_expires_at":{"type":"string"},"uuid":{"type":"string"}},"required":["id","description","name","paused","is_shared","runner_type","online","status","active"],"type":"object"},"type":["null","array"]}},"required":["runners","pagination"],"type":"object"}
+```
+
+</details>
+
+<details><summary>projects</summary>
+
+```json
+{"additionalProperties":false,"properties":{"next_steps":{"items":{"type":"string"},"type":["null","array"]},"pagination":{"additionalProperties":false,"properties":{"has_more":{"type":"boolean"},"next_page":{"type":"integer"},"next_page_token":{"type":"string"},"page":{"type":"integer"},"per_page":{"type":"integer"},"prev_page":{"type":"integer"},"total_items":{"type":"integer"},"total_pages":{"type":"integer"}},"required":["page","per_page","total_items","total_pages","next_page","prev_page","has_more"],"type":"object"},"projects":{"items":{"additionalProperties":false,"properties":{"avatar_url":{"type":"string"},"created_at":{"type":"string"},"custom_attributes":{"items":{"additionalProperties":false,"properties":{"key":{"type":"string"},"value":{"type":"string"}},"required":["key","value"],"type":"object"},"type":["null","array"]},"default_branch":{"type":"string"},"description":{"type":"string"},"forks_count":{"type":"integer"},"http_url_to_repo":{"type":"string"},"id":{"type":"integer"},"last_activity_at":{"type":"string"},"license":{"additionalProperties":false,"properties":{"html_url":{"type":"string"},"key":{"type":"string"},"name":{"type":"string"},"nickname":{"type":"string"},"source_url":{"type":"string"}},"required":["key","name","nickname","html_url","source_url"],"type":["null","object"]},"license_url":{"type":"string"},"name":{"type":"string"},"name_with_namespace":{"type":"string"},"namespace":{"additionalProperties":false,"properties":{"avatar_url":{"type":"string"},"full_path":{"type":"string"},"id":{"type":"integer"},"kind":{"type":"string"},"name":{"type":"string"},"parent_id":{"type":"integer"},"path":{"type":"string"},"web_url":{"type":"string"}},"required":["id","name","path","kind","full_path","parent_id","avatar_url","web_url"],"type":["null","object"]},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"path":{"type":"string"},"path_with_namespace":{"type":"string"},"readme_url":{"type":"string"},"repository_storage":{"type":"string"},"ssh_url_to_repo":{"type":"string"},"star_count":{"type":"integer"},"tag_list":{"items":{"type":"string"},"type":["null","array"]},"topics":{"items":{"type":"string"},"type":["null","array"]},"visibility":{"type":"string"},"web_url":{"type":"string"}},"required":["id","name","path","path_with_namespace","description","visibility","default_branch","web_url","topics","created_at"],"type":"object"},"type":["null","array"]}},"required":["projects","pagination"],"type":"object"}
 ```
 
 </details>
@@ -14449,7 +14459,7 @@ Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
 
 ## Individual Tools
 
-When `GITLAB_MCP_TOOL_SURFACE=individual`, up to 1193 individual tools are registered on GitLab.com Enterprise/Premium; self-managed Enterprise/Premium registers 1172.
+When `GITLAB_MCP_TOOL_SURFACE=individual`, up to 1194 individual tools are registered on GitLab.com Enterprise/Premium; self-managed Enterprise/Premium registers 1173.
 Grouped by domain:
 
 ### access (8 tools)
@@ -28979,7 +28989,7 @@ Revoke an impersonation token for a user by token id. Returns: a confirmation na
 
 Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
 
-### runner (36 tools)
+### runner (37 tools)
 
 #### gitlab_runner_controller_create
 
@@ -29304,6 +29314,18 @@ List runners assigned to a project, with type/status/tag/scope filters and pagin
 - `status` (string): Runner status filter: online, offline, stale, or never_contacted.
 - `tag_list` (array of strings): List of tags to filter by
 - `type` (string): Runner type filter: instance_type (instance-level shared runners), group_type (group runners), or project_type (project-specific runners).
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_runner_projects
+
+List the projects a runner is assigned to by runner_id, limited to those the caller can read, with pagination. Returns: projects with id, name, path, visibility, default branch, web URL and namespace, plus pagination metadata. See also: gitlab_runner_get, gitlab_runner_list_project, gitlab_runner_enable_project.
+
+**Parameters:**
+
+- `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
+- `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
+- `runner_id` (integer) (required): Runner ID
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 

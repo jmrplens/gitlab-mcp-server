@@ -25,7 +25,7 @@ which is the ground the boundary test sanctions it on.
 | ---------------------- | ----------: |
 | Cases                  |         258 |
 | Steps declared         |         464 |
-| Catalog actions named  | 313 of 1171 |
+| Catalog actions named  | 313 of 1172 |
 | Catalog domains named  |    42 of 46 |
 | Standalone tools named |           5 |
 | Worlds asked for       |    74 of 74 |
@@ -65,7 +65,7 @@ which is the ground the boundary test sanctions it on.
 | project_alias         |             4 |                      4 |
 | release               |            10 |                     14 |
 | repository            |             6 |                     53 |
-| runner                |             4 |                     36 |
+| runner                |             4 |                     37 |
 | search                |             2 |                     13 |
 | security_finding      |             1 |                      1 |
 | server                |             1 |                      2 |

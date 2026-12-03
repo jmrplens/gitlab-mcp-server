@@ -31729,6 +31729,32 @@
       ]
     },
     {
+      "id": "runner.projects",
+      "handlers": [
+        "runners.ListProjects"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /runners/:id/projects",
+          "placeholders": {
+            "id": "runner_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "runners.ListProjects"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "runner.register",
       "handlers": [
         "runners.Register"
