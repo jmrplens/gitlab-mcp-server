@@ -52,9 +52,9 @@ type Include struct {
 }
 
 // Output represents the result of a CI lint operation: what
-// [gitlab.ProjectLintResult] decodes, plus the jobs array GitLab sends when
-// include_jobs is set and the SDK does not carry, read from the captured
-// response (ADR-0021).
+// [gitlab.ProjectLintResult] decodes, with each job of the array GitLab
+// sends when include_jobs is set completed by the fields the SDK's
+// ProjectLintJob does not carry, read from the captured response (ADR-0021).
 type Output struct {
 	toolutil.HintableOutput
 	Valid      bool                     `json:"valid"`
@@ -70,8 +70,8 @@ type Output struct {
 // ---------------------------------------------------------------------------.
 
 // toOutput converts the GitLab API response to the tool output format, and
-// takes the jobs the capture read beside the SDK.
-func toOutput(r *gitlab.ProjectLintResult, extra toolutil.LintExtra) Output {
+// takes the jobs it joins to the part the capture read beside the SDK.
+func toOutput(r *gitlab.ProjectLintResult, jobs []toolutil.LintJobOutput) Output {
 	includes := make([]Include, 0, len(r.Includes))
 	for _, inc := range r.Includes {
 		includes = append(includes, Include{
@@ -86,8 +86,18 @@ func toOutput(r *gitlab.ProjectLintResult, extra toolutil.LintExtra) Output {
 		Warnings:   r.Warnings,
 		MergedYaml: r.MergedYaml,
 		Includes:   includes,
-		Jobs:       extra.Jobs,
+		Jobs:       jobs,
 	}
+}
+
+// capturedJobs reads the part of each job the SDK does not model off the
+// capture and joins it to the jobs the SDK decoded.
+func capturedJobs(r *gitlab.ProjectLintResult, captured *gitlabclient.ResponseCapture) ([]toolutil.LintJobOutput, error) {
+	extra, err := toolutil.CapturedLint(captured)
+	if err != nil {
+		return nil, err
+	}
+	return toolutil.LintJobs(r.Jobs, extra)
 }
 
 // ---------------------------------------------------------------------------
@@ -126,11 +136,11 @@ func LintProject(ctx context.Context, client *gitlabclient.Client, input Project
 		return Output{}, toolutil.WrapErrWithStatusHint(opLintProject, err, http.StatusNotFound,
 			"verify project_id with project.get; project must have a .gitlab-ci.yml at the specified ref; ref/content_ref must be a valid branch or tag")
 	}
-	extra, err := toolutil.CapturedLint(captured)
+	jobs, err := capturedJobs(result, captured)
 	if err != nil {
 		return Output{}, toolutil.WrapErr(opLintProject, err)
 	}
-	return toOutput(result, extra), nil
+	return toOutput(result, jobs), nil
 }
 
 // LintContent validates content for the cilint package.
@@ -164,9 +174,9 @@ func LintContent(ctx context.Context, client *gitlabclient.Client, input Content
 		return Output{}, toolutil.WrapErrWithStatusHint(opLintContent, err, http.StatusBadRequest,
 			"content must be valid YAML; verify project_id provides namespace context for resolving includes; ref must be a valid branch or tag")
 	}
-	extra, err := toolutil.CapturedLint(captured)
+	jobs, err := capturedJobs(result, captured)
 	if err != nil {
 		return Output{}, toolutil.WrapErr(opLintContent, err)
 	}
-	return toOutput(result, extra), nil
+	return toOutput(result, jobs), nil
 }

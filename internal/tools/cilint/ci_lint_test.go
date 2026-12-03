@@ -52,11 +52,11 @@ func TestLintProject_IncludeJobs_ReadsTheJobs(t *testing.T) {
 
 // TestHandlers_ACapturedFieldTheTypeCannotHold_IsReported verifies the one
 // failure the captured response adds to both lint handlers: GitLab's answer
-// decodes for the SDK and not for the jobs read beside it, and the handler
-// reports it rather than swallowing it.
+// decodes for the SDK and not for the part of each job read beside it, and
+// the handler reports it rather than swallowing it.
 func TestHandlers_ACapturedFieldTheTypeCannotHold_IsReported(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		testutil.RespondJSON(w, http.StatusOK, `{"valid":true,"jobs":"not-a-list"}`)
+		testutil.RespondJSON(w, http.StatusOK, `{"valid":true,"jobs":[{"name":"job","allow_failure":"sometimes"}]}`)
 	}))
 	testutil.AssertCapturedDecodeFailures(t, []testutil.CapturedCase{
 		{Name: "project", Call: func() error {

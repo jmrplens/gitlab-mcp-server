@@ -278,15 +278,17 @@ func TestGet_Plan_IsReadOffTheCaptureAndLeftOutWhenNullOrAbsent(t *testing.T) {
 	}
 }
 
-// TestGet_APlanTheTypeCannotHold_IsReported verifies a plan in a shape the
-// extra cannot hold is reported rather than published as no plan.
+// TestGet_APlanTheTypeCannotHold_IsReported verifies a plan in a shape
+// client-go's Metadata cannot hold is reported rather than published as no
+// plan.
 func TestGet_APlanTheTypeCannotHold_IsReported(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		testutil.RespondJSON(w, http.StatusOK, `{"version":"19.6.1","plan":7}`)
 	}))
-	testutil.AssertCapturedDecodeFailures(t, []testutil.CapturedCase{
-		{Name: "get", Call: func() error { _, err := Get(t.Context(), client, GetInput{}); return err }},
-	})
+	out, err := Get(t.Context(), client, GetInput{})
+	if err == nil {
+		t.Fatalf("Get() = %+v, want the decode failure of the plan", out)
+	}
 }
 
 // TestGet_ReadsTheWholeMetadataObject verifies that the handler surfaces the
