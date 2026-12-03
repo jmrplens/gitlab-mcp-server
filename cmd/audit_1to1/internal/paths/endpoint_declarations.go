@@ -367,6 +367,35 @@ var declaredUndocumentedEndpoints = []endpointDeclaration{
 			"judges is the answers GitLab.com gave on 2026-10-29, trimmed to the package's testdata.",
 	},
 	{
+		Shape:    "/vulnerabilities/*/issue_links/...",
+		Category: categoryUndocumentedAPI,
+		Reason: "vulnerabilities.md documents the read and the state changes of a vulnerability and not its issue links. " +
+			"ee/lib/api/vulnerability_issue_links.rb mounts GET and POST /vulnerabilities/:id/issue_links and DELETE " +
+			"/vulnerabilities/:id/issue_links/:issue_link_id, the live record holds the three, and " +
+			"vulnerability.issue_link_list, issue_link_create and issue_link_delete send them.",
+	},
+	{
+		Shape:    "/vulnerabilities/*/flags/ai_detection",
+		Methods:  []string{"POST"},
+		Category: categoryUndocumentedAPI,
+		Reason: "an experiment (route_setting :lifecycle, :experiment) no doc/api page spells out: " +
+			"ee/lib/api/vulnerability_flags.rb mounts it, the live record holds it, and vulnerability.ai_detection_update sends it.",
+	},
+	{
+		Shape:    "/projects/*/vulnerabilities/*/notes/...",
+		Category: categoryUndocumentedAPI,
+		Reason: "notes.md documents the notes of issues, merge requests, snippets and epics and not those of a vulnerability, " +
+			"which lib/api/notes.rb mounts for every noteable type and the live record holds for Vulnerability; " +
+			"vulnerability.note_list, note_get, note_create, note_update and note_delete send them.",
+	},
+	{
+		Shape:    "/occurrences/vulnerabilities",
+		Methods:  []string{"GET"},
+		Category: categoryUndocumentedAPI,
+		Reason: "ee/lib/api/sbom/occurrences.rb mounts it and says the frontend no longer reads it while it goes through the " +
+			"deprecation process, no doc/api page spells it out, the live record holds it, and vulnerability.occurrence_list sends it.",
+	},
+	{
 		Shape:    "/projects/*/repository/archive.tar.gz",
 		Methods:  []string{"GET"},
 		Category: categoryDocumentedInProse,

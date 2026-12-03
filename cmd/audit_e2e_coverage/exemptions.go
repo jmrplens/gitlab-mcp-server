@@ -53,7 +53,16 @@ const (
 // spell a standalone action. It can, so their scenarios name typed constants
 // like every other, and the category went with them: an action a scenario
 // drives is one this gate can see.
-var exemptedActions = map[string]actionExemption{}
+var exemptedActions = map[string]actionExemption{
+	"vulnerability.sast_scan": {
+		Category: categoryNoFixture,
+		Reason: "POST /projects/:id/security_scans/sast/:sast_endpoint relays the file to GitLab.com's SAST scanner service " +
+			"through Cloud Connector (ee/lib/api/security_scans.rb): GitLab answers 401 unless the project's security scans API " +
+			"is enabled and a Cloud Connector token for security_scans is issued, and the permission is assignable only on " +
+			"GitLab.com (assignable_when saas). No Docker instance reaches the scanner, so a scenario could assert only the " +
+			"refusal, and that refusal says nothing about the action.",
+	},
+}
 
 // assertedFloors is the fewest actions each runtime must have asserted on
 // some surface for -check to pass, keyed by the -runtime selector.

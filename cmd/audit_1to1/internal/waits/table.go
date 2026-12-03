@@ -782,6 +782,62 @@ var upstreamWaits = []Entry{
 	},
 	{
 		Category: CategoryUpstream,
+		Sites:    []string{"vulnerabilities.ListIssueLinks", "vulnerabilities.CreateIssueLink", "vulnerabilities.DeleteIssueLink"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "GET /vulnerabilities/:/issue_links"},
+			NoMethodFor{Route: "POST /vulnerabilities/:/issue_links"},
+			NoMethodFor{Route: "DELETE /vulnerabilities/:/issue_links/:"},
+		},
+		Reason: "client-go models an issue's links and none of a vulnerability's, the three routes of /vulnerabilities/:id/issue_links GitLab's Enterprise Edition mounts, so vulnerability.issue_link_list, issue_link_create and issue_link_delete send their request through NewRequest, decoding the VulnerabilityRelatedIssue and VulnerabilityIssueLink entities into types of the package's own",
+	},
+	{
+		Category:   CategoryUpstream,
+		Sites:      []string{"vulnerabilities.UpdateAIDetection"},
+		Predicates: []Predicate{NoMethodFor{Route: "POST /vulnerabilities/:/flags/ai_detection"}},
+		Reason:     "client-go has no method for POST /vulnerabilities/:vulnerability_id/flags/ai_detection, the experiment that records an AI false positive detection result, so vulnerability.ai_detection_update sends it through NewRequest and reads the status GitLab answers to tell a new flag from an updated one",
+	},
+	{
+		Category: CategoryUpstream,
+		Sites:    []string{"vulnerabilities.ListNotes", "vulnerabilities.doNote", "vulnerabilities.DeleteNote"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "GET /projects/:/vulnerabilities/:/notes"},
+			NoMethodFor{Route: "GET /projects/:/vulnerabilities/:/notes/:"},
+			NoMethodFor{Route: "POST /projects/:/vulnerabilities/:/notes"},
+			NoMethodFor{Route: "PUT /projects/:/vulnerabilities/:/notes/:"},
+			NoMethodFor{Route: "DELETE /projects/:/vulnerabilities/:/notes/:"},
+			LacksKey{Type: "ListOptions", Key: "activity_filter"},
+		},
+		Reason: "client-go's NotesService models the notes of an issue, a merge request, a snippet and an epic and not those of a vulnerability, which lib/api/notes.rb mounts for it in GitLab's Enterprise Edition, so vulnerability.note_list, note_get, note_create, note_update and note_delete send their request through NewRequest, decoding the Note entity into client-go's Note; the listing's query carries the activity filter beside client-go's ListOptions, which holds the page, the order and the sort",
+	},
+	{
+		Category: CategoryUpstream,
+		Sites:    []string{"vulnerabilities.doExport", "vulnerabilities.doArchiveExport", "vulnerabilities.downloadExportFile"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "POST /security/projects/:/vulnerability_exports"},
+			NoMethodFor{Route: "POST /security/groups/:/vulnerability_exports"},
+			NoMethodFor{Route: "POST /security/vulnerability_exports"},
+			NoMethodFor{Route: "GET /security/vulnerability_exports/:"},
+			NoMethodFor{Route: "GET /security/vulnerability_exports/:/download"},
+			NoMethodFor{Route: "POST /security/projects/:/vulnerability_archive_exports"},
+			NoMethodFor{Route: "GET /security/vulnerability_archive_exports/:"},
+			NoMethodFor{Route: "GET /security/vulnerability_archive_exports/:/download"},
+		},
+		Reason: "client-go models no vulnerability export nor archive export, the eight routes under /security GitLab's Enterprise Edition mounts, so vulnerability.export_project_create, export_group_create, export_instance_create, export_get and export_download and vulnerability.archive_export_create, archive_export_get and archive_export_download send their request through NewRequest, the downloads read whole under the download ceiling",
+	},
+	{
+		Category:   CategoryUpstream,
+		Sites:      []string{"vulnerabilities.ListOccurrenceVulnerabilities"},
+		Predicates: []Predicate{NoMethodFor{Route: "GET /occurrences/vulnerabilities"}},
+		Reason:     "client-go has no method for GET /occurrences/vulnerabilities, which lists the vulnerabilities of a dependency occurrence, so vulnerability.occurrence_list sends it through NewRequest, decoding the DependenciesVulnerabilities entity into a type of the package's own",
+	},
+	{
+		Category:   CategoryUpstream,
+		Sites:      []string{"vulnerabilities.ScanSAST"},
+		Predicates: []Predicate{NoMethodFor{Route: "POST /projects/:/security_scans/sast/:"}},
+		Reason:     "client-go has no method for POST /projects/:id/security_scans/sast/:sast_endpoint, the GitLab.com experiment that relays a file's content to the SAST scanner service, so vulnerability.sast_scan sends it through NewRequest and passes the scanner's answer through",
+	},
+	{
+		Category: CategoryUpstream,
 		Sites:    []string{"dependencies.postNamespaceExport"},
 		Predicates: []Predicate{
 			NoMethodFor{Route: "POST /projects/:/dependency_list_exports"},

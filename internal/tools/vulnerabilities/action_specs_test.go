@@ -94,8 +94,10 @@ func TestActionSpecs_Metadata(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	}))
 	specs := ActionSpecs(client)
-	if len(specs) != 8 {
-		t.Fatalf("len(ActionSpecs) = %d, want 8", len(specs))
+	// The eight GraphQL actions and the nineteen REST ones R-ROUTE's fifth
+	// wave added (issue 1617).
+	if len(specs) != 27 {
+		t.Fatalf("len(ActionSpecs) = %d, want 27", len(specs))
 	}
 	for _, spec := range specs {
 		if spec.OwnerPackage != "vulnerabilities" || spec.IndividualTool.Name == "" {
@@ -296,6 +298,105 @@ func TestActionSpecs_CallRoutes(t *testing.T) {
 			}
 			if result == nil {
 				t.Fatalf("Route.Handler(%s) returned nil", tt.name)
+			}
+		})
+	}
+}
+
+// TestActionIDs_AreTheDomainPlusTheSpecName holds every action ID the REST
+// actions cross-link with to the catalog's spelling, the vulnerability domain
+// and the spec's name, so a renamed spec cannot leave a dangling link.
+func TestActionIDs_AreTheDomainPlusTheSpecName(t *testing.T) {
+	for _, tt := range []struct{ id, spec string }{
+		{actionVulnIssueLinkList, specIssueLinkList},
+		{actionVulnIssueLinkCreate, specIssueLinkCreate},
+		{actionVulnIssueLinkDelete, specIssueLinkDelete},
+		{actionVulnAIDetectionUpdate, specAIDetectionUpdate},
+		{actionVulnNoteList, specNoteList},
+		{actionVulnNoteGet, specNoteGet},
+		{actionVulnNoteCreate, specNoteCreate},
+		{actionVulnNoteUpdate, specNoteUpdate},
+		{actionVulnNoteDelete, specNoteDelete},
+		{actionVulnExportProjectCreate, specExportProjectCreate},
+		{actionVulnExportGroupCreate, specExportGroupCreate},
+		{actionVulnExportInstanceCreate, specExportInstanceCreate},
+		{actionVulnExportGet, specExportGet},
+		{actionVulnExportDownload, specExportDownload},
+		{actionVulnArchiveExportCreate, specArchiveExportCreate},
+		{actionVulnArchiveExportGet, specArchiveExportGet},
+		{actionVulnArchiveExportDownload, specArchiveExportDownload},
+		{actionVulnOccurrenceList, specOccurrenceList},
+		{actionVulnSASTScan, specSASTScan},
+	} {
+		t.Run(tt.spec, func(t *testing.T) {
+			if want := "vulnerability." + tt.spec; tt.id != want {
+				t.Errorf("action ID = %q, want %q", tt.id, want)
+			}
+		})
+	}
+}
+
+// TestActionSpecs_RESTRoutes runs each REST action through its catalog route
+// against a GitLab that answers every one of them, and holds the two
+// destructive ones to the destructive classification.
+func TestActionSpecs_RESTRoutes(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		path := r.URL.EscapedPath()
+		switch {
+		case strings.HasSuffix(path, "/download"):
+			w.Header().Set("Content-Type", "text/csv")
+			_, _ = w.Write([]byte("a,b\n"))
+		case strings.HasSuffix(path, "/issue_links") && r.Method == http.MethodGet,
+			strings.HasSuffix(path, "/notes") && r.Method == http.MethodGet,
+			strings.HasSuffix(path, "/occurrences/vulnerabilities"):
+			testutil.RespondJSON(w, http.StatusOK, `[]`)
+		case r.Method == http.MethodDelete && strings.Contains(path, "/notes/"):
+			w.WriteHeader(http.StatusNoContent)
+		default:
+			testutil.RespondJSON(w, http.StatusOK, `{"id":9}`)
+		}
+	}))
+	specByTool := make(map[string]toolutil.ActionSpec)
+	for _, spec := range ActionSpecs(client) {
+		specByTool[spec.IndividualTool.Name] = spec
+	}
+	tests := []struct {
+		tool        string
+		args        map[string]any
+		destructive bool
+	}{
+		{toolVulnIssueLinkList, map[string]any{paramVulnerabilityID: "42"}, false},
+		{toolVulnIssueLinkCreate, map[string]any{paramVulnerabilityID: "42", "target_issue_iid": 7}, false},
+		{toolVulnIssueLinkDelete, map[string]any{paramVulnerabilityID: "42", "issue_link_id": 9, "confirm": true}, true},
+		{toolVulnAIDetectionUpdate, map[string]any{paramVulnerabilityID: "42", "confidence_score": 10, "description": "d"}, false},
+		{toolVulnNoteList, map[string]any{"project_id": "42", paramVulnerabilityID: "7"}, false},
+		{toolVulnNoteGet, map[string]any{"project_id": "42", paramVulnerabilityID: "7", "note_id": 1}, false},
+		{toolVulnNoteCreate, map[string]any{"project_id": "42", paramVulnerabilityID: "7", "body": "b"}, false},
+		{toolVulnNoteUpdate, map[string]any{"project_id": "42", paramVulnerabilityID: "7", "note_id": 1, "body": "b"}, false},
+		{toolVulnNoteDelete, map[string]any{"project_id": "42", paramVulnerabilityID: "7", "note_id": 1, "confirm": true}, true},
+		{toolVulnExportProjectCreate, map[string]any{"project_id": "42"}, false},
+		{toolVulnExportGroupCreate, map[string]any{"group_id": "7"}, false},
+		{toolVulnExportInstanceCreate, map[string]any{}, false},
+		{toolVulnExportGet, map[string]any{"export_id": 5}, false},
+		{toolVulnExportDownload, map[string]any{"export_id": 5}, false},
+		{toolVulnArchiveExportCreate, map[string]any{"project_id": "42", "start_date": "2025-01-01", "end_date": "2025-01-02"}, false},
+		{toolVulnArchiveExportGet, map[string]any{"export_id": 6}, false},
+		{toolVulnArchiveExportDownload, map[string]any{"export_id": 6}, false},
+		{toolVulnOccurrenceList, map[string]any{"occurrence_id": 12}, false},
+		{toolVulnSASTScan, map[string]any{"project_id": "42", "file_path": "a", "content": "b"}, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.tool, func(t *testing.T) {
+			spec, ok := specByTool[tt.tool]
+			if !ok {
+				t.Fatalf("missing ActionSpec for %s", tt.tool)
+			}
+			if spec.Destructive != tt.destructive {
+				t.Errorf("%s Destructive = %v, want %v", tt.tool, spec.Destructive, tt.destructive)
+			}
+			result, err := spec.Route.Handler(t.Context(), tt.args)
+			if err != nil || result == nil {
+				t.Fatalf("Route.Handler(%s) = %v, %v", tt.tool, result, err)
 			}
 		})
 	}

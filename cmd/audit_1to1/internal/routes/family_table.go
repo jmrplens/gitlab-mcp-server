@@ -518,24 +518,19 @@ var routeFamilies = []routeFamily{
 		"reads a vulnerability, which vulnerability.get does over GraphQL"),
 	overGraphQL([]string{"security_finding.list"}, 1, on(http.MethodGet), "/projects/*/vulnerability_findings",
 		"lists the vulnerability findings of a project's pipeline, which security_finding.list does over GraphQL"),
-	tracked(issueVulnerabilityRoutes, 3, on(), "/vulnerabilities/*/issue_links/**",
-		"lists a vulnerability's related issues, links one and removes a link"),
-	tracked(issueVulnerabilityRoutes, 1, on(http.MethodPost), "/vulnerabilities/*/flags/ai_detection",
-		"records the result of AI false positive detection on a vulnerability"),
-	tracked(issueVulnerabilityRoutes, 6, on(), "/projects/*/vulnerabilities/**",
-		"creates a vulnerability from a finding and lists, reads, creates, updates and deletes a vulnerability's notes; ProjectVulnerabilities.CreateVulnerability is decided COVERED_GRAPHQL with its service, and no GraphQL action creates one"),
-	tracked(issueVulnerabilityRoutes, 1, on(http.MethodGet), "/occurrences/vulnerabilities",
-		"lists the vulnerabilities of a dependency occurrence; dependency.list lists the dependencies"),
-	tracked(issueVulnerabilityRoutes, 1, on(http.MethodPost), "/projects/*/security_scans/sast/*",
-		"scans a file's content with a SAST scanner service of GitLab.com (assignable_when saas)"),
-	tracked(issueVulnerabilityRoutes, 3, on(), "/security/vulnerability_exports/**",
-		"creates an export of the instance's vulnerabilities, reads an export and downloads it"),
-	tracked(issueVulnerabilityRoutes, 2, on(), "/security/vulnerability_archive_exports/**",
-		"reads an export of archived vulnerabilities and downloads it"),
-	tracked(issueVulnerabilityRoutes, 2, on(http.MethodPost), "/security/*/*/vulnerability_exports",
-		"creates an export of a group's or a project's vulnerabilities"),
-	tracked(issueVulnerabilityRoutes, 1, on(http.MethodPost), "/security/*/*/vulnerability_archive_exports",
-		"creates an export of a project's archived vulnerabilities"),
+	// R-ROUTE's fifth wave reached the other nineteen routes issue 1617
+	// tracked: a vulnerability's issue links (vulnerability.issue_link_list,
+	// issue_link_create and issue_link_delete), its AI detection flag
+	// (vulnerability.ai_detection_update), its notes (vulnerability.note_list,
+	// note_get, note_create, note_update and note_delete), the exports
+	// (vulnerability.export_project_create, export_group_create,
+	// export_instance_create, export_get and export_download) and archive
+	// exports (vulnerability.archive_export_create, archive_export_get and
+	// archive_export_download), a dependency occurrence's vulnerabilities
+	// (vulnerability.occurrence_list) and the SAST scan of one file
+	// (vulnerability.sast_scan).
+	tracked(issueVulnerabilityRoutes, 1, on(http.MethodPost), "/projects/*/vulnerabilities",
+		"creates a vulnerability from a finding by its numeric finding_id, which no action reads (security_finding.list answers a finding's uuid); ProjectVulnerabilities.CreateVulnerability is decided COVERED_GRAPHQL with its service, deprecated upstream for GraphQL, and no GraphQL action creates one"),
 	// The Orbit domain (issueOrbitRoutes). The status, schema, tool, query
 	// DSL and index routes the orbit.* actions sent until GitLab.com removed
 	// them inherit SUPERSEDED_UPSTREAM; the actions read GraphQL and the POST

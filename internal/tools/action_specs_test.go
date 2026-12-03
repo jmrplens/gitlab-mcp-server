@@ -1537,6 +1537,7 @@ var clearingDeclarations = map[string]clearingDeclaration{
 	"user.update_service_account.name":                     clearRequired(reasonServiceAccount),
 	"user.update_service_account.username":                 clearRequired(reasonServiceAccount),
 	"user.vscode_settings_update.settings_context_hash":    clearNotStored("an optional path segment that scopes the extensions resource to a context, not a stored value: an empty one sends the route without a context"),
+	"vulnerability.ai_detection_update.origin":             clearNotStored("names which flag the result is recorded on, one per origin, rather than a value stored on it: an empty one leaves GitLab its ai_sast_fp_detection origin, and GitLab refuses an empty origin (regexp \\A.{1,255}\\z)"),
 	"wiki.update.title":                                    clearRequired("a wiki page has a title"),
 }
 

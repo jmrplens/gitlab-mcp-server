@@ -509,6 +509,26 @@ const (
 	actionVulnerabilityResolve                 harness.ActionID = "vulnerability.resolve"
 	actionVulnerabilityRevert                  harness.ActionID = "vulnerability.revert"
 	actionVulnerabilityDismiss                 harness.ActionID = "vulnerability.dismiss"
+
+	// The REST routes R-ROUTE's fifth wave reached (issue 1617).
+	actionVulnerabilityIssueLinkList         harness.ActionID = "vulnerability.issue_link_list"
+	actionVulnerabilityIssueLinkCreate       harness.ActionID = "vulnerability.issue_link_create"
+	actionVulnerabilityIssueLinkDelete       harness.ActionID = "vulnerability.issue_link_delete"
+	actionVulnerabilityAIDetectionUpdate     harness.ActionID = "vulnerability.ai_detection_update"
+	actionVulnerabilityNoteList              harness.ActionID = "vulnerability.note_list"
+	actionVulnerabilityNoteGet               harness.ActionID = "vulnerability.note_get"
+	actionVulnerabilityNoteCreate            harness.ActionID = "vulnerability.note_create"
+	actionVulnerabilityNoteUpdate            harness.ActionID = "vulnerability.note_update"
+	actionVulnerabilityNoteDelete            harness.ActionID = "vulnerability.note_delete"
+	actionVulnerabilityExportProjectCreate   harness.ActionID = "vulnerability.export_project_create"
+	actionVulnerabilityExportGroupCreate     harness.ActionID = "vulnerability.export_group_create"
+	actionVulnerabilityExportInstanceCreate  harness.ActionID = "vulnerability.export_instance_create"
+	actionVulnerabilityExportGet             harness.ActionID = "vulnerability.export_get"
+	actionVulnerabilityExportDownload        harness.ActionID = "vulnerability.export_download"
+	actionVulnerabilityArchiveExportCreate   harness.ActionID = "vulnerability.archive_export_create"
+	actionVulnerabilityArchiveExportGet      harness.ActionID = "vulnerability.archive_export_get"
+	actionVulnerabilityArchiveExportDownload harness.ActionID = "vulnerability.archive_export_download"
+	actionVulnerabilityOccurrenceList        harness.ActionID = "vulnerability.occurrence_list"
 )
 
 // The Dependency Firewall, whose one action is projected under the project
