@@ -33,7 +33,7 @@ permissions: {}
 
 env:
   IMAGE: ghcr.io/jmrplens/gitlab-mcp-server
-  TRIVY_VERSION: "v0.76.2"
+  TRIVY_VERSION: "v0.77.0"
 
 jobs:
   scan:
@@ -49,12 +49,12 @@ jobs:
 
       - uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
         with:
-          cosign-release: "v3.1.4"
+          cosign-release: "v3.1.6"
 
       # The release's Install Trivy step, word for word.
       - name: Install Trivy
         env:
-          TRIVY_SHA256: "bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf"
+          TRIVY_SHA256: "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6"
         run: |
           set -euo pipefail
           TARBALL="trivy_${TRIVY_VERSION#v}_Linux-64bit.tar.gz"
