@@ -558,7 +558,7 @@ jobs:
       - name: Put the cached pnpm on PATH
         if: steps.pnpm-cache.outputs.cache-hit == 'true'
         run: echo "$HOME/setup-pnpm/node_modules/.bin" >> "$GITHUB_PATH"
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: site/.node-version
           cache: pnpm
@@ -894,7 +894,7 @@ jobs:
             **/*.{md,mdx}
             #plan
             #node_modules
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: site/.node-version
       - name: Read the pinned mcpb CLI version
@@ -949,7 +949,7 @@ jobs:
       - name: Put the cached pnpm on PATH
         if: steps.pnpm-cache.outputs.cache-hit == 'true'
         run: echo "$HOME/setup-pnpm/node_modules/.bin" >> "$GITHUB_PATH"
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: site/.node-version
           cache: pnpm
@@ -1029,7 +1029,7 @@ jobs:
       - name: Put the cached pnpm on PATH
         if: steps.pnpm-cache.outputs.cache-hit == 'true'
         run: echo "$HOME/setup-pnpm/node_modules/.bin" >> "$GITHUB_PATH"
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: site/.node-version
           cache: pnpm
