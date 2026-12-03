@@ -144,12 +144,15 @@ var preferenceNames = []string{
 
 // UpdateStatusInput holds what PATCH /user/status declares. Unlike
 // user.set_status, whose PUT replaces the whole status, the PATCH changes
-// only the fields it sends, so each is a pointer and a field left out keeps
-// its value.
+// only the fields it sends, so each is a pointer and a field left out is
+// not sent. GitLab keeps the message and the clear time a PATCH leaves out,
+// but not the emoji nor the availability: Users::SetStatusService sets
+// speech_balloon and not_set whenever the params carry none, so a PATCH
+// that leaves either out replaces what the status had.
 type UpdateStatusInput struct {
-	Emoji            *string `json:"emoji,omitempty"              jsonschema:"Name of the emoji to use as the status, such as coffee. Left out, the emoji stays as it is"`
+	Emoji            *string `json:"emoji,omitempty"              jsonschema:"Name of the emoji to use as the status, such as coffee. Left out, GitLab sets speech_balloon rather than keeping the emoji the status had, so send it again to keep it"`
 	Message          *string `json:"message,omitempty"            jsonschema:"Status message of at most 100 characters, which may contain emoji codes. Left out, the message stays as it is, and an empty string removes it"`
-	Availability     *string `json:"availability,omitempty"       jsonschema:"Availability: busy or not_set"`
+	Availability     *string `json:"availability,omitempty"       jsonschema:"Availability: busy or not_set. Left out, GitLab sets not_set rather than keeping the availability the status had"`
 	ClearStatusAfter *string `json:"clear_status_after,omitempty" jsonschema:"Time after which the status clears itself: 30_minutes, 3_hours, 8_hours, 1_day, 3_days, 7_days or 30_days"`
 }
 

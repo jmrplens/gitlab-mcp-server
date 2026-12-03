@@ -36,6 +36,10 @@ const (
 	repositoryProbeContent = "package main\n\n// e2e blob probe content\nfunc main() {}\n"
 )
 
+// archiveExcludedPath is the file of the docs directory the archive scenario
+// commits and then leaves out of the narrow archive.
+const archiveExcludedPath = "docs/excluded.md"
+
 // blobSHAOf returns the blob SHA the tree lists for a file at the root, which
 // is what the blob actions take rather than a path.
 func blobSHAOf(e *harness.Env, tree repository.TreeOutput, name string) string {
@@ -258,8 +262,11 @@ func TestRepository_Submodules_ListsAndRefusesWithoutAGitlink(t *testing.T) {
 
 // TestRepository_ArchiveDownloadAndHealth_DownloadsTheFilesAndReportsTheRepository
 // downloads the archive of a project of each surface whole and of one
-// subdirectory, asserting the bytes are a gzip stream and the narrower one
-// is smaller, then generates the repository's health report and reads it.
+// subdirectory with one of its files left out, asserting the bytes are a
+// gzip stream and the narrower one is smaller, then generates the
+// repository's health report and reads it. The file left out exists: Gitaly
+// refuses an archive whose exclude names a path the commit does not hold
+// (FailedPrecondition, "exclude[0] doesn't exist"), which GitLab answers 404.
 // Each surface works on a project of its own because GitLab generates at
 // most five health reports an hour per project.
 func TestRepository_ArchiveDownloadAndHealth_DownloadsTheFilesAndReportsTheRepository(t *testing.T) {
@@ -270,6 +277,7 @@ func TestRepository_ArchiveDownloadAndHealth_DownloadsTheFilesAndReportsTheRepos
 		project := fixture.NewProject(e, fixture.WithNamePrefix("repo-archive"))
 		fixture.CommitFile(e, project, project.DefaultBranch, repositoryProbeFile, repositoryProbeContent, "chore: add the archive probe")
 		fixture.CommitFile(e, project, project.DefaultBranch, "docs/guide.md", strings.Repeat("archived guide line\n", 200), "docs: a directory to archive alone")
+		fixture.CommitFile(e, project, project.DefaultBranch, archiveExcludedPath, strings.Repeat("excluded line\n", 200), "docs: a file the narrow archive leaves out")
 		params := map[string]any{"project_id": project.IDParam(), "sha": project.DefaultBranch}
 
 		whole := harness.Do[repository.ArchiveDownloadOutput](s, actionRepositoryArchiveDownload, params)
@@ -278,7 +286,7 @@ func TestRepository_ArchiveDownloadAndHealth_DownloadsTheFilesAndReportsTheRepos
 			e.T.Errorf("archive download answered %d bytes of %q (%v), want a tar.gz stream", whole.SizeBytes, whole.Format, err)
 		}
 		narrow := harness.Do[repository.ArchiveDownloadOutput](s, actionRepositoryArchiveDownload, withParams(params, map[string]any{
-			"path": "docs", "exclude_paths": []string{"docs/missing"}, "include_lfs_blobs": false,
+			"path": "docs", "exclude_paths": []string{archiveExcludedPath}, "include_lfs_blobs": false,
 		}))
 		if narrow.SizeBytes == 0 || narrow.SizeBytes >= whole.SizeBytes || narrow.Path != "docs" {
 			e.T.Errorf("the archive of docs is %d bytes against %d for the whole repository, want a smaller one", narrow.SizeBytes, whole.SizeBytes)

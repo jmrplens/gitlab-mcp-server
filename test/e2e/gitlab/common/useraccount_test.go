@@ -34,6 +34,9 @@ import (
 const (
 	// statusEmoji is the emoji the status scenario sets, one GitLab ships.
 	statusEmoji = "coffee"
+	// defaultStatusEmoji is UserStatus::DEFAULT_EMOJI, the emoji GitLab sets
+	// for a status whose params carry none.
+	defaultStatusEmoji = "speech_balloon"
 	// avatarFilename names the PNG the avatar upload sends.
 	avatarFilename = "e2e-avatar.png"
 	// avatarLookupEmail is an address the avatar lookup hashes; it belongs to

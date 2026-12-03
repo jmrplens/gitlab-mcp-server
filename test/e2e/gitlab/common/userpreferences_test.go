@@ -59,10 +59,13 @@ func TestUserPreferences_ReadFlipAndRestore(t *testing.T) {
 	})
 }
 
-// TestUserStatus_Patch_KeepsWhatItDoesNotSend sets the run user's status on
-// every surface, patches only its availability, and checks the emoji and the
-// message the PATCH did not send are kept, restoring the status after.
-func TestUserStatus_Patch_KeepsWhatItDoesNotSend(t *testing.T) {
+// TestUserStatus_Patch_KeepsTheMessageItDoesNotSend sets the run user's
+// status on every surface, patches only its availability, and checks the
+// message the PATCH did not send is kept, restoring the status after. The
+// emoji is not kept: Users::SetStatusService sets speech_balloon for params
+// that carry none, as the route's own parameter documentation says, which
+// the update_status schema tells the caller.
+func TestUserStatus_Patch_KeepsTheMessageItDoesNotSend(t *testing.T) {
 	e := harness.New(t, harness.Locks(harness.LockCurrentUserState))
 	restoreUserStatus(e)
 
@@ -75,8 +78,11 @@ func TestUserStatus_Patch_KeepsWhatItDoesNotSend(t *testing.T) {
 		if patched.Availability != "busy" {
 			e.T.Errorf("update_status answered availability %q, want busy", patched.Availability)
 		}
-		if patched.Emoji != statusEmoji || patched.Message != message {
-			e.T.Errorf("update_status answered emoji %q message %q, want the %q and %q it did not send kept", patched.Emoji, patched.Message, statusEmoji, message)
+		if patched.Message != message {
+			e.T.Errorf("update_status answered message %q, want the %q it did not send kept", patched.Message, message)
+		}
+		if patched.Emoji != defaultStatusEmoji {
+			e.T.Errorf("update_status answered emoji %q, want the %q GitLab sets when the PATCH leaves the emoji out", patched.Emoji, defaultStatusEmoji)
 		}
 		current := harness.Do[users.StatusOutput](s, actionUserCurrentStatus, nil)
 		if current.Availability != "busy" || current.Message != message {
