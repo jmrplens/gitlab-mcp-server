@@ -157,6 +157,17 @@ var declaredUnpaginatedCollections = []paginationDeclaration{
 			"discussions, the thread list snippet.discussion_list reads, which GitLab does paginate.",
 	},
 	{
+		Package:  toolsDir + "/mrdiscussions",
+		Action:   "mr_review.discussion_note_list",
+		Category: categoryEndpointNotPaginated,
+		Reason: "the notes of one merge request discussion come from GET /projects/:id/merge_requests/:noteable_id/" +
+			"discussions/:discussion_id/notes, which the record holds with no page and no per_page, and whose handler " +
+			"presents readable_discussion_notes(noteable, discussion_id), the whole thread, without paginate " +
+			"(lib/api/discussions.rb), as it does for a commit's. What put this on the list is GET " +
+			"/projects/:id/merge_requests/:noteable_id/discussions, the thread list mr_review.discussion_list reads, " +
+			"which GitLab does paginate.",
+	},
+	{
 		Package:  toolsDir + "/commitdiscussions",
 		Action:   "repository.commit_discussion_note_list",
 		Category: categoryEndpointNotPaginated,

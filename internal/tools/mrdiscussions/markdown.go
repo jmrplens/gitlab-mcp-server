@@ -4,6 +4,10 @@
 package mrdiscussions
 
 import (
+	"fmt"
+	"strconv"
+	"strings"
+
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
@@ -77,8 +81,79 @@ func FormatListMarkdown(out ListOutput) string {
 	)
 }
 
+// FormatNoteListMarkdown renders the notes of one merge request discussion
+// as a Markdown table. GitLab pages none of them, so the table carries no
+// pagination footer.
+func FormatNoteListMarkdown(out NoteListOutput) string {
+	return toolutil.FormatNoteListMarkdown(toolutil.NoteMarkdowns(out.Notes, toMarkdownNote), toolutil.PaginationOutput{}, toolutil.NoteListMarkdownOptions{
+		Title:           "MR Discussion Notes",
+		EmptyMessage:    "No notes found in this merge request discussion.\n",
+		IncludeInternal: true,
+		Hints: []string{
+			toolutil.HintAction(actionDiscussionNoteGet, "read one note, with its suggestions, given its note_id"),
+			toolutil.HintAction(actionDiscussionReply, "reply to this discussion"),
+		},
+	})
+}
+
+// suggestionLines spells the line range a suggestion replaces, a single line
+// when it starts and ends on the same one.
+func suggestionLines(from, to int64) string {
+	if from == to {
+		return strconv.FormatInt(from, 10)
+	}
+	return strconv.FormatInt(from, 10) + "-" + strconv.FormatInt(to, 10)
+}
+
+// FormatSuggestionMarkdown renders one applied suggestion as a card: its ID,
+// the lines it replaces, its flags, and the content before and after in
+// fenced blocks sized to what they hold.
+func FormatSuggestionMarkdown(s SuggestionOutput) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "## Suggestion %d\n\n", s.ID)
+	fmt.Fprintf(&b, "- **Lines**: %s\n", suggestionLines(s.FromLine, s.ToLine))
+	fmt.Fprintf(&b, "- **Applied**: %s\n", toolutil.BoolEmoji(s.Applied))
+	fmt.Fprintf(&b, "- **Appliable**: %s\n\n", toolutil.BoolEmoji(s.Appliable))
+	b.WriteString("### From\n\n")
+	b.WriteString(toolutil.MarkdownFencedBlock("", s.FromContent))
+	b.WriteString("\n### To\n\n")
+	b.WriteString(toolutil.MarkdownFencedBlock("", s.ToContent))
+	toolutil.WriteHints(&b,
+		toolutil.HintAction(actionDiscussionNoteGet, "read the diff note the suggestion belongs to"),
+		toolutil.HintAction(actionMRChangesGet, "read the merge request's diff with the suggestion committed"),
+	)
+	return b.String()
+}
+
+// FormatSuggestionListMarkdown renders the suggestions a batch apply
+// committed as a table of their IDs, lines and flags.
+func FormatSuggestionListMarkdown(out SuggestionListOutput) string {
+	if len(out.Suggestions) == 0 {
+		return toolutil.EmptyMessage("applied suggestions")
+	}
+	var b strings.Builder
+	toolutil.WriteListHeading(&b, "Applied Suggestions", len(out.Suggestions), toolutil.PaginationOutput{})
+	b.WriteString(toolutil.MarkdownTableHeader("ID", "Lines", "Applied", "Appliable"))
+	for _, s := range out.Suggestions {
+		b.WriteString(toolutil.MarkdownTableRow(
+			strconv.FormatInt(s.ID, 10),
+			suggestionLines(s.FromLine, s.ToLine),
+			toolutil.BoolEmoji(s.Applied),
+			toolutil.BoolEmoji(s.Appliable),
+		))
+	}
+	toolutil.WriteHints(&b,
+		toolutil.HintAction(actionDiscussionList, "read the merge request's threads with the suggestions committed"),
+		toolutil.HintAction(actionMRChangesGet, "read the merge request's diff with the suggestions committed"),
+	)
+	return b.String()
+}
+
 func init() {
 	toolutil.RegisterMarkdown(FormatOutputMarkdown)
 	toolutil.RegisterMarkdown(FormatListMarkdown)
 	toolutil.RegisterMarkdown(FormatNoteMarkdown)
+	toolutil.RegisterMarkdown(FormatNoteListMarkdown)
+	toolutil.RegisterMarkdown(FormatSuggestionMarkdown)
+	toolutil.RegisterMarkdown(FormatSuggestionListMarkdown)
 }

@@ -1105,6 +1105,13 @@ func TestActionSpecs_CallAllRoutes(t *testing.T) {
 		{"gitlab_mr_discussion_get", map[string]any{"project_id": "42", "merge_request_iid": 1, "discussion_id": "abc123"}},
 		{"gitlab_mr_discussion_note_update", map[string]any{"project_id": "42", "merge_request_iid": 1, "discussion_id": "abc123", "note_id": 300, "body": "updated"}},
 		{"gitlab_mr_discussion_note_delete", map[string]any{"project_id": "42", "merge_request_iid": 1, "discussion_id": "abc123", "note_id": 300}},
+		{noteListTool, map[string]any{"project_id": "42", "merge_request_iid": 1, "discussion_id": "abc123"}},
+		{noteGetTool, map[string]any{"project_id": "42", "merge_request_iid": 1, "discussion_id": "abc123", "note_id": 300}},
+		{suggestionApplyTool, map[string]any{"suggestion_id": 9}},
+		{suggestionBatchApplyTool, map[string]any{"suggestion_ids": []any{9}}},
+	}
+	if len(tools) != len(specs) {
+		t.Fatalf("the table calls %d routes and ActionSpecs builds %d", len(tools), len(specs))
 	}
 
 	for _, tt := range tools {
@@ -1130,6 +1137,26 @@ func TestActionSpecs_CallAllRoutes(t *testing.T) {
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------.
+
+// respondNotesAndSuggestions answers, for the mock of
+// [newMRDiscussionsActionSpecs], the reads of a thread's notes and the two
+// suggestion applies, and reports whether r was one of them.
+func respondNotesAndSuggestions(w http.ResponseWriter, r *http.Request, noteJSON, suggestionJSON string) bool {
+	path := r.URL.Path
+	switch {
+	case r.Method == http.MethodPut && path == "/api/v4/suggestions/batch_apply":
+		testutil.RespondJSON(w, http.StatusOK, "["+suggestionJSON+"]")
+	case r.Method == http.MethodPut && strings.HasPrefix(path, "/api/v4/suggestions/"):
+		testutil.RespondJSON(w, http.StatusOK, suggestionJSON)
+	case r.Method == http.MethodGet && strings.HasSuffix(path, "/notes"):
+		testutil.RespondJSON(w, http.StatusOK, "["+noteJSON+"]")
+	case r.Method == http.MethodGet && strings.Contains(path, "/notes/"):
+		testutil.RespondJSON(w, http.StatusOK, noteJSON)
+	default:
+		return false
+	}
+	return true
+}
 
 // newMRDiscussionsActionSpecs builds canonical action specs backed by a mock GitLab API.
 func newMRDiscussionsActionSpecs(t *testing.T) []toolutil.ActionSpec {
@@ -1157,8 +1184,13 @@ func newMRDiscussionsActionSpecs(t *testing.T) []toolutil.ActionSpec {
 		"resolved":false
 	}`
 
+	suggestionJSON := `{"id":9,"from_line":1,"to_line":1,"appliable":false,"applied":true,"from_content":"old\n","to_content":"new\n"}`
+
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		path := r.URL.Path
+		if respondNotesAndSuggestions(w, r, noteJSON, suggestionJSON) {
+			return
+		}
 		switch {
 		// POST .../discussions → create discussion
 		case r.Method == http.MethodPost && strings.HasSuffix(path, "/discussions"):
@@ -1637,6 +1669,10 @@ func TestActionSpecs_DiscoveryMetadata(t *testing.T) {
 		"gitlab_mr_discussion_resolve",
 		"gitlab_mr_discussion_note_update",
 		"gitlab_mr_discussion_note_delete",
+		noteListTool,
+		noteGetTool,
+		suggestionApplyTool,
+		suggestionBatchApplyTool,
 	}
 
 	for _, tool := range tools {

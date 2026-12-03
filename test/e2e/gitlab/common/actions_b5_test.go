@@ -137,6 +137,15 @@ const (
 	actionMRReviewDiscussionResolve    harness.ActionID = "mr_review.discussion_resolve"
 	actionMRReviewDiscussionNoteUpdate harness.ActionID = "mr_review.discussion_note_update"
 	actionMRReviewDiscussionNoteDelete harness.ActionID = "mr_review.discussion_note_delete"
+	actionMRReviewDiscussionNoteList   harness.ActionID = "mr_review.discussion_note_list"
+	actionMRReviewDiscussionNoteGet    harness.ActionID = "mr_review.discussion_note_get"
+)
+
+// The review group: the code suggestions a diff note carries, applied one
+// at a time or several in one commit.
+const (
+	actionMRReviewSuggestionApply      harness.ActionID = "mr_review.suggestion_apply"
+	actionMRReviewSuggestionBatchApply harness.ActionID = "mr_review.suggestion_batch_apply"
 )
 
 // The review group: a request's plain notes.

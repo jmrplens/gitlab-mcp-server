@@ -205,6 +205,22 @@ var declaredUndocumentedEndpoints = []endpointDeclaration{
 			"the declaration of the notes route above gives; snippet.discussion_note_get sends it.",
 	},
 	{
+		Shape:    "/projects/*/merge_requests/*/discussions/*/notes",
+		Methods:  []string{"GET"},
+		Category: categoryUndocumentedMethod,
+		Reason: "discussions.md documents the POST of a merge request discussion's notes and the PUT and DELETE of one " +
+			"note, and not their GET. lib/api/discussions.rb mounts the GET of the notes and of one note for every " +
+			"noteable, the live record holds both for merge requests, and mr_review.discussion_note_list and " +
+			"mr_review.discussion_note_get send them.",
+	},
+	{
+		Shape:    "/projects/*/merge_requests/*/discussions/*/notes/*",
+		Methods:  []string{"GET"},
+		Category: categoryUndocumentedMethod,
+		Reason: "the GET of one note of a merge request discussion, which discussions.md leaves out for the reason the " +
+			"declaration of the notes route above gives; mr_review.discussion_note_get sends it.",
+	},
+	{
 		Shape:    "/projects/*/repository/commits/*/discussions/*/notes",
 		Methods:  []string{"GET"},
 		Category: categoryUndocumentedMethod,

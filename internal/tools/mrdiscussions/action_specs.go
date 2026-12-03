@@ -20,6 +20,10 @@ const (
 	actionDiscussionResolve    = "mr_review.discussion_resolve"
 	actionDiscussionNoteUpdate = "mr_review.discussion_note_update"
 	actionDiscussionNoteDelete = "mr_review.discussion_note_delete"
+	actionDiscussionNoteList   = "mr_review.discussion_note_list"
+	actionDiscussionNoteGet    = "mr_review.discussion_note_get"
+	actionSuggestionApply      = "mr_review.suggestion_apply"
+	actionSuggestionBatchApply = "mr_review.suggestion_batch_apply"
 	actionMRNoteCreate         = "mr_review.note_create"
 	actionMRNoteList           = "mr_review.note_list"
 	actionMRChangesGet         = "mr_review.changes_get"
@@ -36,6 +40,40 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		mrDiscussionUpdateSpec("discussion_resolve", toolutil.RouteAction(client, Resolve), "gitlab_mr_discussion_resolve"),
 		mrDiscussionUpdateSpec("discussion_note_update", toolutil.RouteAction(client, UpdateNote), "gitlab_mr_discussion_note_update"),
 		mrDiscussionDeleteSpec("discussion_note_delete", toolutil.DestructiveVoidAction(client, DeleteNote), "gitlab_mr_discussion_note_delete"),
+		mrDiscussionReadSpec("discussion_note_list", toolutil.RouteAction(client, ListNotes), noteListTool),
+		mrDiscussionReadSpec("discussion_note_get", toolutil.RouteAction(client, GetNote), noteGetTool),
+		mrDiscussionCreateSpec("suggestion_apply", toolutil.RouteAction(client, ApplySuggestion), suggestionApplyTool),
+		mrDiscussionCreateSpec("suggestion_batch_apply", toolutil.RouteAction(client, BatchApplySuggestions), suggestionBatchApplyTool),
+	}
+}
+
+// The individual tools of the two note reads and the two suggestion applies,
+// named domain first as every new action is.
+const (
+	noteListTool             = "gitlab_mr_discussion_note_list"
+	noteGetTool              = "gitlab_mr_discussion_note_get"
+	suggestionApplyTool      = "gitlab_mr_suggestion_apply"
+	suggestionBatchApplyTool = "gitlab_mr_suggestion_batch_apply"
+)
+
+// suggestionIDGuidance returns the parameter guidance for a suggestion ID,
+// which a caller confuses with the ID of the note that carries it.
+func suggestionIDGuidance(binding string) toolutil.ParameterGuidance {
+	return toolutil.ParameterGuidance{
+		SemanticRole:     "suggestion_id",
+		ValueSource:      "The id of an entry in the suggestions field of a merge request diff note, from mr_review.discussion_get or mr_review.discussion_note_get.",
+		ExampleBinding:   binding,
+		CommonConfusions: []string{"A suggestion ID is not the note_id of the note that carries it. Only a note on a line of the diff whose body holds a suggestion block carries suggestions."},
+	}
+}
+
+// commitMessageGuidance returns the parameter guidance for the optional
+// commit message of a suggestion apply.
+func commitMessageGuidance() toolutil.ParameterGuidance {
+	return toolutil.ParameterGuidance{
+		SemanticRole:   "commit_message",
+		ValueSource:    "Optional commit message. Omitted, GitLab uses the project's suggestion commit message template or its default.",
+		ExampleBinding: `params.commit_message:"Apply review suggestion"`,
 	}
 }
 
@@ -193,6 +231,39 @@ func decorateMRDiscussionMeta(options *toolutil.ActionSpecOptions, individualToo
 		options.ParameterGuidance["discussion_id"] = discussionIDGuidance()
 		options.ParameterGuidance["note_id"] = noteIDGuidance()
 		options.IndividualTool.Description = "Delete a note from a merge request discussion thread (destructive). Returns: a deletion confirmation message. See also: gitlab_mr_discussion_note_update, gitlab_mr_discussion_get, gitlab_mr_discussion_list."
+	case noteListTool:
+		options.Usage = "List the notes of one discussion thread on a merge request, identified by merge_request_iid and discussion_id. GitLab answers every note of the thread the caller can read in one list. Use this to read the replies of a known thread without the thread's own fields. mr_review.discussion_get answers the thread with its notes."
+		options.Aliases = []string{noteListTool, "list merge request discussion notes", "show replies in MR thread", "list comments in merge request discussion"}
+		options.RelatedActions = []string{actionDiscussionNoteGet, actionDiscussionGet, actionDiscussionReply, actionDiscussionList}
+		options.ParameterGuidance = mrScopeGuidance()
+		options.ParameterGuidance["discussion_id"] = discussionIDGuidance()
+		options.IndividualTool.Description = "List the notes of a merge request discussion thread. Returns: every note of the thread (author, body, system flag, resolvable and resolved state, diff position, suggestions). See also: gitlab_mr_discussion_note_get, gitlab_mr_discussion_get, gitlab_mr_discussion_reply."
+	case noteGetTool:
+		options.Usage = "Read one note of a merge request discussion thread by merge_request_iid, discussion_id and note_id. Use this after mr_review.discussion_note_list or mr_review.discussion_get when the note is already known, for instance to read the suggestions of a diff note before mr_review.suggestion_apply, or before editing it with mr_review.discussion_note_update."
+		options.Aliases = []string{noteGetTool, "get merge request discussion note", "show one reply in MR thread", "read merge request discussion comment"}
+		options.RelatedActions = []string{actionDiscussionNoteList, actionDiscussionNoteUpdate, actionSuggestionApply, actionDiscussionGet}
+		options.ParameterGuidance = mrScopeGuidance()
+		options.ParameterGuidance["discussion_id"] = discussionIDGuidance()
+		options.ParameterGuidance["note_id"] = noteIDGuidance()
+		options.IndividualTool.Description = "Get one note of a merge request discussion thread. Returns: the note (author, body, timestamps, system flag, resolvable and resolved state, diff position, suggestions with their appliable and applied flags). See also: gitlab_mr_discussion_note_list, gitlab_mr_suggestion_apply, gitlab_mr_discussion_note_update."
+	case suggestionApplyTool:
+		options.Usage = "Apply one code suggestion of a merge request diff note, which commits the suggested lines to the merge request's source branch. The suggestion is named by its own ID, from the suggestions field of the note (mr_review.discussion_note_get or mr_review.discussion_get), and the caller needs permission to push to the source branch. GitLab refuses a suggestion already applied, outdated by a later push, or on a merge request that is not open. Use mr_review.suggestion_batch_apply to commit several in one commit."
+		options.Aliases = []string{suggestionApplyTool, "apply merge request suggestion", "accept code suggestion", "commit review suggestion"}
+		options.RelatedActions = []string{actionSuggestionBatchApply, actionDiscussionNoteGet, actionDiscussionGet, actionMRChangesGet}
+		options.ParameterGuidance = map[string]toolutil.ParameterGuidance{
+			"suggestion_id":  suggestionIDGuidance("params.suggestion_id:123"),
+			"commit_message": commitMessageGuidance(),
+		}
+		options.IndividualTool.Description = "Apply a code suggestion of a merge request diff note, committing it to the source branch. Returns: the suggestion (lines, content before and after, appliable and applied flags). See also: gitlab_mr_suggestion_batch_apply, gitlab_mr_discussion_note_get, gitlab_mr_changes_get."
+	case suggestionBatchApplyTool:
+		options.Usage = "Apply several code suggestions of one merge request in a single commit to its source branch. Each suggestion is named by its own ID, from the suggestions field of the diff notes (mr_review.discussion_get or mr_review.discussion_note_get), once each, and two suggestions on overlapping lines of a file cannot go in one commit. GitLab refuses the whole batch when any suggestion is not appliable or not found."
+		options.Aliases = []string{suggestionBatchApplyTool, "batch apply merge request suggestions", "apply several code suggestions", "commit review suggestions together"}
+		options.RelatedActions = []string{actionSuggestionApply, actionDiscussionGet, actionDiscussionList, actionMRChangesGet}
+		options.ParameterGuidance = map[string]toolutil.ParameterGuidance{
+			"suggestion_ids": suggestionIDGuidance("params.suggestion_ids:[123,124]"),
+			"commit_message": commitMessageGuidance(),
+		}
+		options.IndividualTool.Description = "Apply several code suggestions of one merge request in a single commit. Returns: the applied suggestions (lines, appliable and applied flags). See also: gitlab_mr_suggestion_apply, gitlab_mr_discussion_get, gitlab_mr_changes_get."
 	default:
 		options.Usage = "Use to execute mrdiscussions domain action."
 		options.RelatedActions = []string{actionMRGet, actionMRNoteList, actionMRChangesGet}

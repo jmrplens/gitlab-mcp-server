@@ -1456,6 +1456,8 @@ var clearingDeclarations = map[string]clearingDeclaration{
 	"merge_request.update.title":                           clearRequired("a merge request has a title"),
 	"mr_review.discussion_note_update.body":                clearRequired("a note has a body"),
 	"mr_review.discussion_note_update.created_at":          clearNotStored(reasonAdminMoment),
+	"mr_review.suggestion_apply.commit_message":            clearNotStored("describes the commit the apply makes, not a value stored on the suggestion: an empty one leaves GitLab its default message"),
+	"mr_review.suggestion_batch_apply.commit_message":      clearNotStored("describes the commit the apply makes, not a value stored on the suggestions: an empty one leaves GitLab its default message"),
 	"package.protection_rule_update.package_name_pattern":  clearRequired("a package protection rule matches a package name pattern (app/models/packages/protection/rule.rb validates its presence)"),
 	"package.protection_rule_update.package_type":          clearRequired("a package protection rule protects one package type (app/models/packages/protection/rule.rb validates its presence)"),
 	"package.registry_rule_update.repository_path_pattern": clearRequired("a protection rule matches a repository path pattern"),

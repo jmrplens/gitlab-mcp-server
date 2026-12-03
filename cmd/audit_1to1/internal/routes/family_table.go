@@ -16,8 +16,6 @@ const (
 	issueProjectRoutes = 1606
 	// issueIssueRoutes tracks the issue and work item routes no action reaches.
 	issueIssueRoutes = 1607
-	// issueMRReviewRoutes tracks the merge request review routes no action reaches.
-	issueMRReviewRoutes = 1609
 	// issueAdminRoutes tracks the administration routes no action reaches.
 	issueAdminRoutes = 1614
 	// issuePackageRoutes tracks the package routes no action reaches.
@@ -315,11 +313,6 @@ var routeFamilies = []routeFamily{
 		"lists the branches related to a work item through the REST API GitLab serves behind the work_item_rest_api flag"),
 	tracked(issueIssueRoutes, 3, on(http.MethodGet), "/*/*/-/work_items/*/related_merge_requests",
 		"lists the merge requests related to a work item through the REST API GitLab serves behind the work_item_rest_api flag"),
-	// The merge request review domain (issueMRReviewRoutes).
-	tracked(issueMRReviewRoutes, 2, on(http.MethodGet), "/projects/*/merge_requests/*/discussions/*/notes/**",
-		"lists the comments of a merge request discussion and reads one; mr_review.discussion_get reads the discussion with its notes"),
-	tracked(issueMRReviewRoutes, 2, on(http.MethodPut), "/suggestions/**",
-		"applies a suggestion of a merge request comment, or several in one commit"),
 	// The administration domain (issueAdminRoutes).
 	tracked(issueAdminRoutes, 7, on(), "/admin/active_context/**",
 		"an administrator manages ActiveContext, the index of code embeddings GitLab Duo searches: lists its connections and activates or deactivates one, updates a collection's options and the namespaces it indexes, and clears or replays its dead queue"),

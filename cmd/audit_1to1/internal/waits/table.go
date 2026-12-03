@@ -556,6 +556,24 @@ var upstreamWaits = []Entry{
 	},
 	{
 		Category: CategoryUpstream,
+		Sites:    []string{"mrdiscussions.ListNotes", "mrdiscussions.GetNote"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "GET /projects/:/merge_requests/:/discussions/:/notes"},
+			NoMethodFor{Route: "GET /projects/:/merge_requests/:/discussions/:/notes/:"},
+		},
+		Reason: "client-go models the writes of a merge request discussion's notes and neither read, GET /projects/:id/merge_requests/:noteable_id/discussions/:discussion_id/notes and its /:note_id, so mr_review.discussion_note_list and mr_review.discussion_note_get send their request through NewRequest",
+	},
+	{
+		Category: CategoryUpstream,
+		Sites:    []string{"mrdiscussions.ApplySuggestion", "mrdiscussions.BatchApplySuggestions"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "PUT /suggestions/:/apply"},
+			NoMethodFor{Route: "PUT /suggestions/batch_apply"},
+		},
+		Reason: "client-go has no service for suggestions, so mr_review.suggestion_apply and mr_review.suggestion_batch_apply send PUT /suggestions/:id/apply and PUT /suggestions/batch_apply through NewRequest and decode the Suggestion entity into toolutil.SuggestionOutput",
+	},
+	{
+		Category: CategoryUpstream,
 		Sites:    []string{"commits.GetSequence", "commits.GetWebCommitPublicKey"},
 		Predicates: []Predicate{
 			NoMethodFor{Route: "GET /projects/:/repository/commits/:/sequence"},

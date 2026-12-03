@@ -1194,12 +1194,31 @@ var protocolDownloads = map[string]string{
 // merge requests one blocks (merge_request.blockees_list), one dependency
 // (merge_request.dependency_get), the merge ref
 // (merge_request.merge_ref) and Code Review Analytics
-// (merge_request.code_review_analytics).
+// (merge_request.code_review_analytics). It took the four routes of the
+// merge request review domain, none of which client-go models, retiring its
+// issue: the notes of a merge request discussion
+// (mr_review.discussion_note_list and discussion_note_get) and the apply of
+// a code suggestion, one or several in one commit (mr_review.suggestion_apply
+// and suggestion_batch_apply), each sent through NewRequest. It took the
+// thirteen routes of the policy store, none of which client-go models,
+// retiring the security policy domain's issue: the three catalogs a policy is
+// built from (compliance_policy.store_trigger_list, store_action_list and
+// store_rule_list) and the list, read, create, update and delete of the
+// policies a group or an organization stores (compliance_policy.store_group_*
+// and store_organization_*). And it took the ten classic issue routes issue
+// 1940 tracked, none of which client-go models: an incident's metric images
+// (issue.metric_image_list, metric_image_upload, metric_image_update and
+// metric_image_delete), one weight event (issue.event_issue_weight_get), the
+// user agent an issue was created with (issue.user_agent_detail), the notes
+// of an issue discussion (issue.discussion_note_list and
+// discussion_note_get), the clone (issue.clone) and the resolve of an issue
+// discussion (issue.discussion_resolve); the issue domain's issue keeps its
+// work item rows.
 // No route is left a finding: a REST route whose operation an
 // action does over GraphQL is covered-by-graphql, a package manager's,
 // MLflow's or the GitLab Runner's protocol is client-protocol, and the rest
 // is tracked by the issue of its domain, an administrator's, a GitLab.com
-// and a tier's route among them, under 11 issues: one for each of 9
+// and a tier's route among them, under 9 issues: one for each of 7
 // domains of the catalog and one
 // for each of the two it does not hold yet, the virtual registries and
 // GitLab Duo. A download is tracked even where its protocol is
@@ -1232,9 +1251,9 @@ func TestRun_Repository_AdjudicatesEveryRouteNoActionReaches(t *testing.T) {
 			mislabeled = append(mislabeled, route.Route)
 		}
 	}
-	want := map[string]int{categoryTracked: 452, categoryClientProtocol: 152, categoryCoveredByGraphQL: 51}
-	if !reflect.DeepEqual(categories, want) || len(issues) != 11 || !issues[issueVirtualRegistryRoutes] || !issues[issueDuoRoutes] {
-		t.Errorf("declared %v under %d issues; want %v under one issue for each of 9 catalog domains and of the virtual registries and GitLab Duo, which it does not hold yet", categories, len(issues), want)
+	want := map[string]int{categoryTracked: 425, categoryClientProtocol: 152, categoryCoveredByGraphQL: 51}
+	if !reflect.DeepEqual(categories, want) || len(issues) != 9 || !issues[issueVirtualRegistryRoutes] || !issues[issueDuoRoutes] {
+		t.Errorf("declared %v under %d issues; want %v under one issue for each of 7 catalog domains and of the virtual registries and GitLab Duo, which it does not hold yet", categories, len(issues), want)
 	}
 	if len(public) != 13 || len(mislabeled) != 0 {
 		t.Errorf("%d public_endpoint routes tracked, want 13; routes whose reason says they are public and they are not, or the reverse: %q", len(public), mislabeled)
