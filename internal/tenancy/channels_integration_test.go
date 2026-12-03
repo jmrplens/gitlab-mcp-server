@@ -2040,7 +2040,7 @@ func arrivedIntact(ex exchange, r tenancy.Refusal, text string) bool {
 // TestMiddlewareErrors_OnTheWire_KeepTheirCodeUnlessTheSDKRewritesThem holds
 // the three rewrites the Refusal channels section rests on when it says an
 // in-band error carries a JSON-RPC code and never -32601: a plain Go error
-// reaches the client as code 0, a wrapped JSON-RPC error keeps its code and
+// reaches the client as -32603 with its own text, a wrapped JSON-RPC error keeps its code and
 // takes the outer text, and a -32601 loses its text to the SDK's own, over
 // every transport. After each, the session answers the next request, so a
 // refusal costs the caller one request and not the session.
@@ -2052,7 +2052,7 @@ func TestMiddlewareErrors_OnTheWire_KeepTheirCodeUnlessTheSDKRewritesThem(t *tes
 		code    int64
 		message string
 	}{
-		{"a plain Go error arrives with code 0", errors.New(refusalText), 0, refusalText},
+		{"a plain Go error arrives as -32603 with its text", errors.New(refusalText), jsonrpc.CodeInternalError, refusalText},
 		{
 			"a wrapped JSON-RPC error keeps its code and takes the outer text",
 			fmt.Errorf("outer text: %w", &jsonrpc.Error{Code: tenancy.CodeTooManyRequests, Message: refusalText}),
@@ -2086,8 +2086,8 @@ func TestMiddlewareErrors_OnTheWire_KeepTheirCodeUnlessTheSDKRewritesThem(t *tes
 }
 
 // statusCodes are the codes whose HTTP status is held: every in-band code the
-// register declares, code 0 for a plain Go error, and the four the SDK maps to
-// a status of its own.
+// register declares, code 0 standing for a plain Go error (which the SDK sends
+// as -32603, wireCode), and the four the SDK maps to a status of its own.
 func statusCodes() []int64 {
 	codes := []int64{
 		0, jsonrpc.CodeMethodNotFound, jsonrpc.CodeInvalidParams,
@@ -2103,14 +2103,31 @@ func statusCodes() []int64 {
 	return codes
 }
 
-// sdkStatus is the status go-sdk gives an in-band error at 2026-07-28: 404 for
-// -32601, 400 for -32602, -32021 and -32022, and none of its own otherwise, so
-// the answer is a 200 carrying the error.
-func sdkStatus(code int64) int {
+// wireCode is the code a refusal with code reaches the client with: a plain Go
+// error, which statusCodes spells 0, goes out as -32603, and every JSON-RPC
+// error keeps its own.
+func wireCode(code int64) int64 {
+	if code == 0 {
+		return jsonrpc.CodeInternalError
+	}
+	return code
+}
+
+// sdkStatus is the status go-sdk gives an in-band error in era e: 400 for
+// -32022 in both eras, and at 2026-07-28 also 404 for -32601 and 400 for
+// -32602 and -32021; none of its own otherwise, so the answer is a 200
+// carrying the error.
+func sdkStatus(e tenancy.Era, code int64) int {
+	if code == mcp.CodeUnsupportedProtocolVersion {
+		return http.StatusBadRequest
+	}
+	if e != tenancy.EraModern {
+		return http.StatusOK
+	}
 	switch code {
 	case jsonrpc.CodeMethodNotFound:
 		return http.StatusNotFound
-	case jsonrpc.CodeInvalidParams, mcp.CodeMissingRequiredClientCapabilities, mcp.CodeUnsupportedProtocolVersion:
+	case jsonrpc.CodeInvalidParams, mcp.CodeMissingRequiredClientCapabilities:
 		return http.StatusBadRequest
 	default:
 		return http.StatusOK
@@ -2119,25 +2136,22 @@ func sdkStatus(code int64) int {
 
 // TestInBandErrors_OverStreamableHTTP_TakeOnlyTheStatusesTheSDKMaps holds the
 // statement that once the SDK handler runs, the only statuses an in-band error
-// can produce are 404 and 400, and those only at 2026-07-28, whether the
-// handler answers with an event stream or with a JSON body. It is why no row
-// but the gate's carries a status: 401, 403, 413, 429 and 503 exist only in
-// front of the SDK.
+// can produce are 404 and 400: 400 for -32022 in both eras, and the rest only
+// at 2026-07-28, whether the handler answers with an event stream or with a
+// JSON body. It is why no row but the gate's carries a status: 401, 403, 413,
+// 429 and 503 exist only in front of the SDK, and no row refuses with -32022.
 func TestInBandErrors_OverStreamableHTTP_TakeOnlyTheStatusesTheSDKMaps(t *testing.T) {
 	sdk := sdkName()
 	for _, e := range bothEras() {
 		for _, tr := range httpTransports() {
 			for _, code := range statusCodes() {
 				t.Run(fmt.Sprintf("%s/%s/%d", eraName(e), tr, code), func(t *testing.T) {
-					want := http.StatusOK
-					if e == tenancy.EraModern {
-						want = sdkStatus(code)
-					}
+					want, wantCode := sdkStatus(e, code), wireCode(code)
 					got := refuseOverHTTP(t, e, tr, code)
 					we, ok := got.rpcError()
-					if got.status != want || !ok || we.Code != code {
-						t.Errorf("at %s over %s a middleware refusing tools/list with code %d was answered %s, want HTTP %d carrying error %d (%s). The Refusal channels section of docs/development/tenant-policy-spec.md says an in-band error takes no status but 404 and 400, at 2026-07-28 alone, and Carriages() gives the gate row alone a status: edit both in this same pull request.",
-							eraName(e), tr, code, got.describe(), want, code, sdk)
+					if got.status != want || !ok || we.Code != wantCode {
+						t.Errorf("at %s over %s a middleware refusing tools/list with code %d was answered %s, want HTTP %d carrying error %d (%s). The Refusal channels section of docs/development/tenant-policy-spec.md says an in-band error takes no status but 400 for -32022 in both eras and 404 and 400 at 2026-07-28, and Carriages() gives the gate row alone a status: edit both in this same pull request.",
+							eraName(e), tr, code, got.describe(), want, wantCode, sdk)
 					}
 				})
 			}
@@ -2168,7 +2182,7 @@ func refuseOverHTTP(t *testing.T, e tenancy.Era, tr transport, code int64) answe
 // go-sdk answers a handler that sheds load with an empty input-request map.
 // MCP has no "retry later" code, so the Refusal channels section sends a delay
 // through the gate or through prose; this is the one mechanism that looks like
-// one, and no row uses it, because a 2025-11-25 client gets a code-0 error and
+// one, and no row uses it, because a 2025-11-25 client gets a -32603 error and
 // a 2026-07-28 SDK client retries on its own and then gives up without telling
 // the model why.
 func TestLoadShedding_EmptyInputRequests_BusyAtLegacyAndRetriedAtModern(t *testing.T) {
@@ -2178,9 +2192,9 @@ func TestLoadShedding_EmptyInputRequests_BusyAtLegacyAndRetriedAtModern(t *testi
 		t.Run(legacyVersion+" on the wire over "+tr.String(), func(t *testing.T) {
 			s, counts := newMatrixServer(nil)
 			ex := dial(t, s, route{era: tenancy.EraLegacy, transport: tr}).call(t, methodToolsCall, toolCall(busyTool))
-			if we, ok := ex.wireError(); !ok || we.Code != 0 || we.Message != busyText || counts.busyCalls.Load() != 1 {
-				t.Errorf("at %s over %s a shed call was answered %s after %d handler call(s), want error 0 %q after one (%s). %s",
-					legacyVersion, tr, ex.describe(), counts.busyCalls.Load(), busyText, sdk, fix)
+			if we, ok := ex.wireError(); !ok || we.Code != jsonrpc.CodeInternalError || we.Message != busyText || counts.busyCalls.Load() != 1 {
+				t.Errorf("at %s over %s a shed call was answered %s after %d handler call(s), want error %d %q after one (%s). %s",
+					legacyVersion, tr, ex.describe(), counts.busyCalls.Load(), jsonrpc.CodeInternalError, busyText, sdk, fix)
 			}
 		})
 		t.Run(modernVersion+" on the wire over "+tr.String(), func(t *testing.T) {
@@ -2234,12 +2248,13 @@ func sdkSession(t *testing.T, s *mcp.Server, e tenancy.Era) *mcp.ClientSession {
 	return cs
 }
 
-// The typed nil result is answered in a process of its own, because at
-// 2026-07-28 the answer is a panic that ends the process.
+// The typed nil result is answered in a process of its own, because up to
+// go-sdk v1.8.0 the answer at 2026-07-28 was a panic that ended the process,
+// and a bump that brought it back must end a child rather than the suite.
 const (
 	// typedNilTest is the name of the test below, which starts this binary
 	// again to run itself alone.
-	typedNilTest = "TestTypedNilResult_FromAMiddleware_NullAtLegacyAndAPanicAtModern"
+	typedNilTest = "TestTypedNilResult_FromAMiddleware_IsAnsweredNullInBothEras"
 	// typedNilChild marks the process started to answer one typed nil result,
 	// and names the protocol revision it answers in.
 	typedNilChild = "TENANCY_TYPED_NIL_CHILD_REVISION"
@@ -2251,43 +2266,38 @@ const (
 	typedNilRecovered = "typed nil recovered by a middleware:"
 )
 
-// TestTypedNilResult_FromAMiddleware_NullAtLegacyAndAPanicAtModern holds what
+// TestTypedNilResult_FromAMiddleware_IsAnsweredNullInBothEras holds what
 // go-sdk does with a receiving middleware that answers with a typed nil result
-// and no error: at 2025-11-25 it sends a null result, and at 2026-07-28 it
-// dereferences the nil after the middleware chain has returned, where no
-// middleware can recover it, and the process ends. The register's refusals are
-// therefore errors, never a nil result, on every channel.
+// and no error: in both eras it sends a null result and the process goes on.
+// Up to v1.8.0 it dereferenced the nil at 2026-07-28 after the middleware
+// chain had returned, where no middleware could recover it, and the process
+// ended; v1.9.0 checks for a nil result before it labels one. A null result
+// still answers nothing the register declares, so the register's refusals stay
+// errors, never a nil result, on every channel.
 //
-// Each era is answered in a child process of this test binary, so the panic
-// ends the child and not the suite. The child's outermost receiving middleware
-// recovers any panic the chain raises, which is what makes "no middleware can
-// recover it" a fact this test observes rather than a place in the SDK it
-// names: v1.8.0 dereferences the nil in setCompleteResultType, and a bump that
-// moves the dereference without moving it into the chain still passes.
-func TestTypedNilResult_FromAMiddleware_NullAtLegacyAndAPanicAtModern(t *testing.T) {
+// Each era is answered in a child process of this test binary, so a panic
+// brought back by a later bump ends the child and not the suite. The child's
+// outermost receiving middleware recovers any panic the chain raises, so a
+// panic inside the chain is told apart from one after it.
+func TestTypedNilResult_FromAMiddleware_IsAnsweredNullInBothEras(t *testing.T) {
 	if revision := os.Getenv(typedNilChild); revision != "" {
 		answerTypedNil(t, revision)
 		return
 	}
 	sdk := sdkName()
-	t.Run(legacyVersion, func(t *testing.T) {
-		status, out := runTypedNilChild(t, legacyVersion)
-		if status != 0 || !strings.Contains(out, typedNilMarker+" result null") {
-			t.Errorf("at %s a typed nil result exited %d and printed:\n%s\nwant a null result and exit 0 (%s). What a refusal may be answered with rests on this: re-read the refusals the layers return in this same pull request.",
-				legacyVersion, status, out, sdk)
-		}
-	})
-	t.Run(modernVersion, func(t *testing.T) {
-		status, out := runTypedNilChild(t, modernVersion)
-		switch {
-		case strings.Contains(out, typedNilRecovered):
-			t.Errorf("at %s a typed nil result panicked inside the middleware chain, where the child's outermost middleware recovered it (%s), exit %d:\n%s\nThe spec's Refusal channels section says nothing can recover it: edit that sentence in this same pull request. A refusal must still be an error, since the recovered call answers nothing the register declares.",
-				modernVersion, sdk, status, out)
-		case status == 0 || !strings.Contains(out, "panic: ") || !strings.Contains(out, "nil pointer dereference"):
-			t.Errorf("at %s a typed nil result exited %d and printed:\n%s\nwant the process to end on a nil pointer dereference no middleware recovered (%s). go-sdk no longer ends the process on it: the spec's Refusal channels section and the refusals the layers return may relax that rule in this same pull request.",
-				modernVersion, status, out, sdk)
-		}
-	})
+	for _, revision := range []string{legacyVersion, modernVersion} {
+		t.Run(revision, func(t *testing.T) {
+			status, out := runTypedNilChild(t, revision)
+			switch {
+			case strings.Contains(out, typedNilRecovered):
+				t.Errorf("at %s a typed nil result panicked inside the middleware chain, where the child's outermost middleware recovered it (%s), exit %d:\n%s\nwant a null result. A refusal must still be an error, since the recovered call answers nothing the register declares: re-read the Refusal channels section of docs/development/tenant-policy-spec.md in this same pull request.",
+					revision, sdk, status, out)
+			case status != 0 || !strings.Contains(out, typedNilMarker+" result null"):
+				t.Errorf("at %s a typed nil result exited %d and printed:\n%s\nwant a null result and exit 0 (%s). What a refusal may be answered with rests on this: re-read the refusals the layers return and the Refusal channels section of docs/development/tenant-policy-spec.md in this same pull request.",
+					revision, status, out, sdk)
+			}
+		})
+	}
 }
 
 // answerTypedNil is the child: it answers one tools/list with a typed nil

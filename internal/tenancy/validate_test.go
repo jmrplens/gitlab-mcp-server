@@ -142,7 +142,7 @@ func TestValidate_ChannelCarried(t *testing.T) {
 		{"a 400 that mirrors its status", with(gate(400, -40000, false)), ""},
 		{"a 401 with a challenge", with(gate(401, CodeUnauthorized, true)), ""},
 		{"a 401 without a challenge", with(gate(401, CodeUnauthorized, false)), "without a WWW-Authenticate"},
-		{"no code", with(rpc(0)), "code 0"},
+		{"no code", with(rpc(0)), "no code reaches the client as -32603"},
 		{"method not found", with(rpc(codeMethodNotFound)), "-32601"},
 		{"a reserved code MCP does not define", with(rpc(-32042)), "reserves and does not define"},
 		{"the bottom of MCP's range", with(rpc(-32099)), "reserves and does not define"},

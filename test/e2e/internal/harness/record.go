@@ -35,7 +35,6 @@ import (
 	"encoding/hex"
 	"log"
 	"maps"
-	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -182,17 +181,13 @@ func newTraceParent() (traceID, traceParent string) {
 // caller's own struct over and a test that reuses one should not find a stale
 // traceparent on its second call.
 func stampTraceParent(req mcp.Request, traceParent string) bool {
-	params := req.GetParams()
-	if params == nil {
-		return false
-	}
 	// A typed nil pointer in a non-nil interface is what the SDK hands a
-	// middleware for a method whose params may be missing. Comparing the
-	// interface against nil says false, and the first method call on it
-	// dereferences the pointer.
-	if value := reflect.ValueOf(params); value.Kind() == reflect.Pointer && value.IsNil() {
+	// middleware for a method whose params may be missing, which mcp.HasParams
+	// tells apart from params that are there.
+	if !mcp.HasParams(req) {
 		return false
 	}
+	params := req.GetParams()
 
 	meta := maps.Clone(params.GetMeta())
 	if meta == nil {

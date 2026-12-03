@@ -12,12 +12,11 @@ import (
 
 // CodedError carries a JSON-RPC code alongside the original error.
 //
-// It exists because the go-sdk derives the wire code from the error value: its
-// toWireError leaves Code at 0 unless the error is, or wraps, a
-// *jsonrpc.Error. An unclassified error therefore reaches the client as code 0,
-// which is not a JSON-RPC error code at all, and a client cannot tell "you sent
-// the wrong arguments" from "the upstream is down" — the two failures it would
-// act on differently.
+// It exists because the go-sdk derives the wire code from the error value: an
+// error that is not, and does not wrap, a *jsonrpc.Error reaches the client as
+// -32603 (code 0 up to go-sdk v1.8.0), so every unclassified failure reads as
+// an internal error and a client cannot tell "you sent the wrong arguments"
+// from "the upstream is down", the two failures it would act on differently.
 //
 // Unwrap lists the cause before the code, so errors.As finds the innermost code
 // first. That ordering is deliberate in both directions: a handler that wraps

@@ -404,9 +404,9 @@ const methodResourcesSubscribe = "resources/subscribe"
 //
 // notifySubscribedSessions shallow-copies the params per session and the legacy
 // path does not copy at all, so on the legacy path one params value is handed to
-// every subscriber. go-sdk v1.8.0 hands it to one session at a time; go-sdk's
-// main after v1.8.0 sends to each session on a goroutine of its own, with that
-// one value shared between them. A middleware that wrote a stripped `_meta`
+// every subscriber. go-sdk v1.8.0 handed it to one session at a time; go-sdk
+// v1.9.0 sends to each session on a goroutine of its own, with that one value
+// shared between them. A middleware that wrote a stripped `_meta`
 // into those params, even one that put it back after its send, would have
 // another session's send read them stripped and drop the notification as
 // untagged, or serialize them after another send had put the key back and
@@ -421,9 +421,11 @@ const methodResourcesSubscribe = "resources/subscribe"
 // dropped, since there is no copy of it to send and forwarding the one handed
 // in would carry the key.
 //
-// The `_meta` map is never mutated either: metaWithout returns a new one. On
-// go-sdk v1.8.0 that map is shared between the per-session copies of the
-// 2026-07-28 path and is where the SDK stamps its own subscription id.
+// The `_meta` map is never mutated either: metaWithout returns a new one. Up
+// to go-sdk v1.8.0 that map was shared between the per-session copies of the
+// 2026-07-28 path, where the SDK stamps its own subscription id; v1.9.0 clones
+// it per session (https://github.com/modelcontextprotocol/go-sdk/pull/1490),
+// and a map this middleware does not own is still not one it writes to.
 func (o *sessionOwners) sendingMiddleware(next mcp.MethodHandler) mcp.MethodHandler {
 	return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
 		if method != notificationResourceUpdated || req == nil {

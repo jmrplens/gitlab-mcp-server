@@ -5,24 +5,23 @@
 
 // result_type_test.go holds the resultType of a tools/call result a receiving
 // middleware made rather than the tool handler, on the real binary. It is the
-// first item of issue 961, and the workaround for the go-sdk defect
+// first item of issue 961, which met the go-sdk defect
 // https://github.com/modelcontextprotocol/go-sdk/issues/1225.
 //
 // 2026-07-28 says a server implementing it MUST include resultType on every
-// result, and go-sdk v1.8.0 sets it on a tools/call result only inside its own
+// result, and go-sdk v1.8.0 set it on a tools/call result only inside its own
 // tool dispatcher. The rate limiter answers a refused tools/call with a
-// tool-error result before that dispatcher runs, so until the middleware
-// labeled its refusal (toolutil.LabelForRevision) the refusal went out
+// tool-error result before that dispatcher runs, so the refusal went out
 // without the field, and this server broke that MUST on every rate-limited
-// tools/call at 2026-07-28. The schema's rule that a client reads an absent
-// resultType as complete covers only a result from a server implementing an
-// earlier revision, so a client holding a 2026-07-28 server to the schema was
-// entitled to reject it.
+// tools/call at 2026-07-28 until the middleware labeled the refusal itself.
+// The schema's rule that a client reads an absent resultType as complete
+// covers only a result from a server implementing an earlier revision, so a
+// client holding a 2026-07-28 server to the schema was entitled to reject it.
 //
-// This asserts the server's answer and not the SDK's behavior, so the go-sdk
-// bump that carries upstream's fix (e40f35d) passes here: the SDK then labels
-// the refusal itself, with the same value. What fails on that bump is the pin
-// on a bare SDK server in internal/toolutil, which says what to delete.
+// go-sdk v1.9.0 labels a result a middleware returns as it labels the
+// dispatcher's (https://github.com/modelcontextprotocol/go-sdk/pull/1226),
+// and the workaround is gone. This asserts the server's answer and not who
+// labels it, so a later bump that stopped labeling such a result fails here.
 package httpe2e
 
 import (

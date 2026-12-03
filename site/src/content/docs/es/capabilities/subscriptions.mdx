@@ -247,16 +247,16 @@ Un final que causas **tú** no lleva motivo, precisamente porque lo causaste tú
 
 ### ¿Cómo se comportan los clientes?
 
-| Cliente                        | Protocolo               | Notas                                                                                                                                                                                                          |
-| ------------------------------ | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| VS Code                        | `2025-11-25`            | Se suscribe a cada recurso que lee y encamina las actualizaciones a su pipeline de cambios de archivo, no al chat                                                                                              |
-| Cursor                         | `2025-11-25` o anterior | Envía `resources/subscribe` incluso a servidores que anuncian `subscribe: false`                                                                                                                               |
-| Cliente del SDK de Go (v1.8.0) | `2026-07-28`            | Envía `subscriptions/listen` sin esperar la respuesta, así que nunca ve un rechazo ni el resultado que termina una suscripción, y un segundo `Subscribe` a una URI rechazada no envía nada hasta `Unsubscribe` |
-| Tu propia integración          | cualquiera              | El `_meta` descrito arriba está ahí para ti; sin él, la notificación sola basta                                                                                                                                |
+| Cliente                        | Protocolo               | Notas                                                                                                                                                                                                                                                                  |
+| ------------------------------ | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| VS Code                        | `2025-11-25`            | Se suscribe a cada recurso que lee y encamina las actualizaciones a su pipeline de cambios de archivo, no al chat                                                                                                                                                      |
+| Cursor                         | `2025-11-25` o anterior | Envía `resources/subscribe` incluso a servidores que anuncian `subscribe: false`                                                                                                                                                                                       |
+| Cliente del SDK de Go (v1.9.0) | `2026-07-28`            | `Subscribe` vuelve antes de que el servidor responda y espera `subscriptions/listen` en segundo plano, así que nunca devuelve un rechazo ni el resultado que termina una suscripción; cuando el listen termina, un `Subscribe` posterior a la misma URI abre uno nuevo |
+| Tu propia integración          | cualquiera              | El `_meta` descrito arriba está ahí para ti; sin él, la notificación sola basta                                                                                                                                                                                        |
 
 ## Códigos de error
 
-Un `resources/subscribe` heredado rechazado lleva un código JSON-RPC deliberado, nunca el `code: 0` accidental con el que se serializaría un error plano:
+Un `resources/subscribe` heredado rechazado lleva un código JSON-RPC deliberado, nunca el `-32603` genérico (error interno) con el que saldría un error plano:
 
 | Rechazo                                                                          | Código                                                                               | ¿Reintentar más tarde?                            |
 | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------- |

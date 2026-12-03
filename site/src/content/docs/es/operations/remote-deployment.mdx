@@ -484,7 +484,7 @@ despliegue local de un único usuario. La tabla completa está en
 | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Declarar el host con `--public-url` | El proxy reenvía el `Host` del cliente, y un host que nadie declaró se rechaza con `403` por considerarse un intento de DNS rebinding. `--public-url` es lo que lo declara. La alternativa es listar la dirección del propio proxy en `--trusted-proxies`, junto con la `--trusted-proxy-header` que exige: un salto por el que el operador ha respondido puede reenviar cualquier host, que es lo que hace un despliegue que atiende varios nombres. El modo OAuth sigue exigiendo `--public-url` |
 | Sin búfer de respuesta              | El HTTP transmisible responde con `text/event-stream`. Un proxy que retiene el cuerpo, con un búfer o comprimiéndolo, convierte un stream vivo en una única entrega al final                                                                                                                                                                                                                                                                                                                       |
-| Timeout de lectura largo            | Un stream `subscriptions/listen` está en silencio entre notificaciones. El keep-alive SSE del servidor sale cada 25 segundos, por debajo del valor por defecto de 60 de nginx, pero un stream tranquilo quiere más margen. Una llamada a herramienta que no escribe nada hasta su resultado no recibe keep-alive, así que también se corta la que pasa en silencio más que el timeout de lectura: ponlo por encima de la llamada más larga que esperes                                             |
+| Timeout de lectura largo            | Un stream `subscriptions/listen` está en silencio entre notificaciones, y una llamada a herramienta que espera a GitLab hasta su resultado. El keep-alive SSE sale cada 25 segundos en ambos, por debajo del valor por defecto de 60 de nginx, pero un stream tranquilo quiere más margen                                                                                                                                                                                                          |
 | HTTP/1.1 hacia el upstream          | HTTP/1.0 hacia el upstream no tiene transferencia troceada, que es lo que usa un cuerpo SSE                                                                                                                                                                                                                                                                                                                                                                                                        |
 | Reenviar `Authorization`            | El modo OAuth lee de ahí el token bearer; quitarla convierte cada petición en un `401`                                                                                                                                                                                                                                                                                                                                                                                                             |
 | Reenviar `PRIVATE-TOKEN`            | La cabecera del modo legacy                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
@@ -828,15 +828,13 @@ escribe en cada petición que reenvía, y rechaza con un `403` y su error 1000 u
 petición que ya traiga una, antes de que la petición llegue al túnel.
 
 Dos comportamientos de Cloudflare que conviene comprobar antes de culpar al
-servidor. El proxy aplica un límite de inactividad a una respuesta, y lo que
-mantiene por debajo de él a un stream `subscriptions/listen` tranquilo es el
-keep-alive del servidor: un comentario SSE (`: keep-alive`) escrito en el cuerpo
-de la respuesta tras 25 segundos sin escribir, no un keep-alive a nivel TCP, así
-que solo llega al borde si nada en el camino retiene el cuerpo. Una llamada a
-herramienta que no escribe nada hasta su resultado no recibe keep-alive, así que
-la que pasa en silencio más que ese límite, 125 segundos salvo que un plan
-Enterprise lo haya subido, también se corta, y al cliente se le responde con un
-`524`. Y las propias reglas de CORS y de caché de Cloudflare, si están activadas
+servidor. El proxy aplica un límite de inactividad a una respuesta, 125 segundos
+salvo que un plan Enterprise lo haya subido, y lo que mantiene por debajo de él a
+un stream `subscriptions/listen` tranquilo o a una llamada a herramienta que
+espera a GitLab es el keep-alive: un comentario SSE escrito en el cuerpo de la
+respuesta tras 25 segundos sin escribir, no un keep-alive a nivel TCP, así que
+solo llega al borde si nada en el camino retiene el cuerpo. A una respuesta
+cortada ahí se le responde al cliente con un `524`. Y las propias reglas de CORS y de caché de Cloudflare, si están activadas
 para ese nombre, aterrizan exactamente en la misma colisión que un
 `Access-Control-Allow-Origin` puesto por el proxy.
 

@@ -242,18 +242,17 @@ func (s *Session) Subscribe(uri string, opts ...CallOption) *Subscription {
 // closing either would end both. A second one is refused here, before anything
 // is sent. A test that needs a URI to itself asks for a private session.
 //
-// A URI released by [Subscription.Close] can be claimed here again, but on
-// protocol 2026-07-28 it must not be subscribed again on the same session
-// until the server has torn down the earlier listen, and nothing reports when
-// it has, since the SDK discards the listen's answer. A subscribe that lands
-// first is acknowledged and recorded ok, while the SDK's per-session delivery
-// table on the server has already lost it, so no update ever reaches the
-// session. That is the SDK defect
-// https://github.com/modelcontextprotocol/go-sdk/issues/1359, a session's
-// second listen on a URI overwriting the first's subscription and its close
-// deleting both; cmd/server's bridge keeps the watch itself
-// alive, so what is lost is the delivery. A test that subscribes, closes and
-// subscribes one URI again takes a private session for each subscription.
+// A URI released by [Subscription.Close] can be claimed here again, on the
+// same session. Up to go-sdk v1.8.0 that was unsafe on protocol 2026-07-28: a
+// session's second listen on a URI overwrote the first's entry in the
+// server's delivery table and the first's close deleted both, so a
+// resubscribe that landed before the earlier listen was torn down was
+// acknowledged and then never delivered to
+// (https://github.com/modelcontextprotocol/go-sdk/issues/1359). go-sdk v1.9.0
+// keeps one entry per listen
+// (https://github.com/modelcontextprotocol/go-sdk/pull/1360), and its client
+// clears a URI's entry when the listen ends, so a later Subscribe opens a new
+// one.
 func (s *Session) TrySubscribe(uri string, opts ...CallOption) (*Subscription, error) {
 	s.env.T.Helper()
 	return s.subscribe(uri, ExpectationAny, opts)

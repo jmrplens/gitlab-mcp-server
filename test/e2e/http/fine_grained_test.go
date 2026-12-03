@@ -243,9 +243,9 @@ func TestFineGrained_TwoCredentialsOnOneShape_PhaseAIsDecidedPerRequest(t *testi
 // which that revision requires on every result, and none at 2025-11-25, which
 // is what the SDK sends a client of that revision from its own dispatcher.
 //
-// The middleware answers before the SDK's dispatcher, which labels only what
-// it answers, so the refusal goes out through toolutil.LabelForRevision, as the
-// rate limiter's does. The served call is the control: it is what makes the
+// The middleware answers before the SDK's dispatcher, and go-sdk labels its
+// result as it labels the rate limiter's and every served one. The served
+// call is the control: it is what makes the
 // refusal's label about who built the result rather than about the revision,
 // the transport or the credential.
 func TestFineGrained_WithheldCall_EachRevision_CarriesTheResultTypeTheServedCallDoes(t *testing.T) {

@@ -404,6 +404,6 @@ El [índice completo de ADR](https://github.com/jmrplens/gitlab-mcp-server/blob/
 - [Especificación del Model Context Protocol](https://modelcontextprotocol.io/) — el protocolo que el servidor habla con los clientes de IA
 - [Especificación JSON-RPC 2.0](https://www.jsonrpc.org/specification) — el formato de transporte usado sobre stdio y HTTP
 - [API REST v4 de GitLab](https://docs.gitlab.com/api/rest/) y [API GraphQL](https://docs.gitlab.com/api/graphql/) — las superficies de API de GitLab a las que el servidor traduce las llamadas
-- [`modelcontextprotocol/go-sdk`](https://pkg.go.dev/github.com/modelcontextprotocol/go-sdk/mcp): el SDK oficial de MCP en Go (el servidor se construye sobre la v1.8.0), que implementa el registro de herramientas, recursos y prompts y ambos transportes
+- [`modelcontextprotocol/go-sdk`](https://pkg.go.dev/github.com/modelcontextprotocol/go-sdk/mcp): el SDK oficial de MCP en Go (el servidor se construye sobre la v1.9.0), que implementa el registro de herramientas, recursos y prompts y ambos transportes
 - [`gitlab-org/api/client-go`](https://pkg.go.dev/gitlab.com/gitlab-org/api/client-go/v3): el cliente Go oficial de la API de GitLab (v3), usado en cada llamada REST y en las operaciones GraphQL que implementa, como work items y logros; los demás [dominios GraphQL](#graphql) envían sus propios documentos a través de él
 - [`tiktoken-go/tokenizer`](https://pkg.go.dev/github.com/tiktoken-go/tokenizer) — el tokenizador cl100k_base en Go puro tras las mediciones publicadas de huella de tokens

@@ -283,7 +283,7 @@ type sendingOutcome struct {
 	// handedMeta is the `_meta` of the params the middleware was handed, read
 	// inside the next handler, which is while the send is in flight. On the
 	// legacy path the SDK hands one params value to every subscriber, and
-	// go-sdk's main after v1.8.0 sends to each on a goroutine of its own, so
+	// go-sdk v1.9.0 sends to each on a goroutine of its own, so
 	// whatever the middleware wrote there is what another session's send
 	// reads at that moment; a write put back afterwards is invisible to any
 	// check made once the middleware has returned.
@@ -396,8 +396,8 @@ func assertDelivered(
 // A middleware that stripped the owner key and left it stripped drops the
 // second session onwards. One that stripped it and put it back after the send
 // passes as long as the SDK delivers one session at a time, and loses
-// notifications once it delivers to several at once, which go-sdk's main after
-// v1.8.0 does: the second send then reads the params while the first has them
+// notifications once it delivers to several at once, which go-sdk v1.9.0
+// does: the second send then reads the params while the first has them
 // stripped. Checking the params inside the handler is what tells the two apart
 // without a concurrent SDK, and [TestSessionOwners_SendingMiddleware_RealServer_EveryLegacySessionOfAnOwnerReceivesEveryNotification]
 // drives the real one.
@@ -489,13 +489,13 @@ type unfamiliarParams interface{ mcp.Params }
 // params value.
 //
 // The unit tests above call the middleware by hand, one send at a time, which
-// is how go-sdk v1.8.0 delivers. go-sdk's main after v1.8.0 sends to each
-// session on a goroutine of its own, and a middleware that wrote a stripped
-// `_meta` into the shared params and put it back after its send lost about
-// four notifications in ten with two sessions, and with eight sent the owner
-// tag to a client, in an ordinary run. This test is what fails on the go-sdk
-// bump that brings that change if the middleware ever writes to the params
-// again, since the race detector does not run on a pull request.
+// is how go-sdk v1.8.0 delivered. go-sdk v1.9.0 sends to each session on a
+// goroutine of its own, and a middleware that wrote a stripped `_meta` into
+// the shared params and put it back after its send lost about four
+// notifications in ten with two sessions, and with eight sent the owner tag to
+// a client, in an ordinary run. This test is what fails if the middleware ever
+// writes to the params again, since the race detector does not run on a pull
+// request.
 func TestSessionOwners_SendingMiddleware_RealServer_EveryLegacySessionOfAnOwnerReceivesEveryNotification(t *testing.T) {
 	const (
 		owner    = "owner-mine"
@@ -1113,9 +1113,17 @@ func TestSessionOwners_EndSessionsWithoutStreams_TellsOnlyTheClientsNoStreamTold
 	})
 }
 
+// pingRemovedVersion is the first protocol revision without ping.
+const pingRemovedVersion = "2026-07-28"
+
 // pingWithin asks the server over the client's own session and reports what
 // came back, which is how a test says a session is still connected without
 // waiting to see whether it stops being.
+//
+// A session of 2026-07-28 or later is asked with server/discover, since that
+// revision removed ping and go-sdk's client refuses it locally without a round
+// trip; an earlier one is pinged. Neither answer is cached by the client, so
+// both reach the server.
 //
 // The bound is what keeps a failure a failure: a session torn down under the
 // client leaves the request with nobody to answer it, and without a deadline
@@ -1125,6 +1133,10 @@ func pingWithin(t *testing.T, client *mcp.ClientSession, within time.Duration) e
 
 	ctx, cancel := context.WithTimeout(t.Context(), within)
 	defer cancel()
+	if res := client.InitializeResult(); res != nil && res.ProtocolVersion >= pingRemovedVersion {
+		_, err := client.Discover(ctx, nil)
+		return err
+	}
 	return client.Ping(ctx, nil)
 }
 

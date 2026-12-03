@@ -184,7 +184,7 @@ func checkAcrossKeys(d Decision, _ map[string]Decision) []string {
 	return []string{"takes a holding across keys with no recorded decision"}
 }
 
-// checkChannelCarried holds every refusal to a channel go-sdk v1.8.0 carries
+// checkChannelCarried holds every refusal to a channel go-sdk v1.9.0 carries
 // for its methods and era, and to a code MCP lets this server send there.
 func checkChannelCarried(d Decision, _ map[string]Decision) []string {
 	var out []string
@@ -236,7 +236,7 @@ func refusalCarriage(r *Refusal) []string {
 // row has a reason left to use one.
 func codeCarriage(code int) []string {
 	if code == 0 {
-		return []string{"an error with no code reaches the client as code 0"}
+		return []string{"an error with no code reaches the client as -32603, which reads as an internal error and names no refusal"}
 	}
 	if code == codeMethodNotFound {
 		return []string{"-32601's message is replaced by the SDK, so it cannot explain a refusal"}

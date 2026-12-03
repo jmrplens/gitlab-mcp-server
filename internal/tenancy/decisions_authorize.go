@@ -287,11 +287,10 @@ func authorizeDecisions() []Decision {
 			// action the table has no row for is unknown authority and served
 			// (INV-008). The refusal the call middleware makes of a registered
 			// tool's call is a tool result built before the SDK's dispatcher,
-			// which labels only what it answers, so the middleware gives it
-			// the resultType its revision requires (toolutil.LabelForRevision),
-			// as the rate limiter does its own, and the row carries no F-20;
-			// the one dynamic execute makes in its handler is labeled by the
-			// dispatcher like any served call.
+			// and go-sdk (since v1.9.0) gives it the resultType its revision
+			// requires as it does every result, the rate limiter's included,
+			// so the row carries no F-20; the one dynamic execute makes in its
+			// handler is labeled by the dispatcher like any served call.
 			ID: "AUT-007", Question: Authorize, Kind: Rule, Class: ClassC, Disposition: Ruled,
 			Resource: "the actions no fine-grained token can reach at the GitLab release the table was recorded from",
 			Key:      KeyEntry, StdioKey: KeyProcess,
@@ -360,9 +359,9 @@ func authorizeDecisions() []Decision {
 			// slot the credential probe took, given back before the tier
 			// (issue 1863), and after the tier, under a slot of their own, the
 			// version, and the grant by id when the self answer did not carry
-			// it. The call middleware's refusal carries
-			// the resultType its revision requires, as AUT-007 says, so the row
-			// carries no F-20.
+			// it. The call middleware's refusal carries the resultType its
+			// revision requires, which go-sdk adds, as AUT-007 says, so the
+			// row carries no F-20.
 			ID: "AUT-008", Question: Authorize, Kind: Rule, Class: ClassC, Disposition: Ruled,
 			Resource: "the actions a fine-grained token's grant cannot reach",
 			Key:      KeyEntry, StdioKey: KeyProcess,

@@ -49,7 +49,7 @@
 | Attribute     | Value                                               |
 | ------------- | --------------------------------------------------- |
 | Language      | Go 1.27.4                                           |
-| MCP SDK       | `github.com/modelcontextprotocol/go-sdk/mcp` v1.8.0 |
+| MCP SDK       | `github.com/modelcontextprotocol/go-sdk/mcp` v1.9.0 |
 | GitLab Client | `gitlab.com/gitlab-org/api/client-go/v3` v3.60.0       |
 | Transport     | stdio (primary), HTTP (optional)                    |
 | Platforms     | Windows, Linux & macOS, amd64 & arm64               |
@@ -334,17 +334,14 @@ found by hand against a binary, which is what these modules automate.
 
 The two modules also hold a second kind of case: pins of what the go-sdk the
 module is built against does with this server's answers today, where that is a
-go-sdk defect (`test/e2e/stdio/listen_end_test.go`,
-`test/e2e/stdio/elicitation_declared_version_test.go` and
-`test/e2e/http/session_not_found_test.go` hold three). They fail on a dependency
+go-sdk defect (`test/e2e/stdio/listen_end_test.go` and
+`test/e2e/http/session_not_found_test.go` hold two). They fail on a dependency
 bump rather than on a change of ours, with a message naming the go-sdk issue by
 its URL and every page that has to change with it, and a new pin of that kind
 belongs in one of these modules rather than in a unit test, because what it holds
 is the SDK meeting the real binary. A defect this server works around is the
-exception, since the real binary no longer shows it: a tool result a middleware
-makes going out with no `resultType` is labeled by `toolutil.LabelForRevision`, its pin is a
-unit test on a bare SDK server (`TestSDK_MiddlewareToolResult_GoesOutUnlabeled`
-in `internal/toolutil`), and `test/e2e/http/result_type_test.go` holds the
+exception, since the real binary no longer shows it: its pin is a unit test on a
+bare SDK server that names the workaround to retire, and the module holds the
 answer the binary gives with the workaround in place.
 
 When adding a transport-level behavior, put its test here rather than in a unit

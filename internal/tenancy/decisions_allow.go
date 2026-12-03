@@ -95,11 +95,12 @@ func allowDecisions() []Decision {
 			// since stdio accepts the flag and ignores it.
 			//
 			// The tools/call refusal carries the resultType its revision
-			// requires, which go-sdk v1.8.0 adds only to what its own
-			// dispatcher answers: the middleware labels it
-			// (toolutil.LabelForRevision), which answers F-20 as part of
-			// issue 961's work while that issue stays open for F-21, F-22
-			// and F-24.
+			// requires, which answers F-20 as part of issue 961's work while
+			// that issue stays open for F-21, F-22 and F-24. go-sdk v1.8.0
+			// added it only to what its own dispatcher answered, so the
+			// middleware labeled its refusal itself; since v1.9.0 the SDK
+			// labels a result a middleware returns as well, and the refusal
+			// goes out as it is built.
 			Decided:  []string{"issue 959", "issue 961", "issue 958", "issue 955"},
 			Findings: []string{"F-21"},
 			Refusals: []Refusal{

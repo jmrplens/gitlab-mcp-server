@@ -247,16 +247,16 @@ An ending **you** caused carries no reason, because you caused it, and the resul
 
 ### How do clients behave?
 
-| Client                 | Protocol                | Notes                                                                                                                                                                                                      |
-| ---------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| VS Code                | `2025-11-25`            | Subscribes to every resource it reads, and routes updates into its file-change pipeline rather than into chat                                                                                              |
-| Cursor                 | `2025-11-25` or earlier | Sends `resources/subscribe` even to servers that advertise `subscribe: false`                                                                                                                              |
-| Go SDK client (v1.8.0) | `2026-07-28`            | Sends `subscriptions/listen` without awaiting the response, so it never sees a refusal or the result that ends a subscription, and a second `Subscribe` to a refused URI sends nothing until `Unsubscribe` |
-| Your own integration   | any                     | The `_meta` described above is there for you; the notification alone is enough without it                                                                                                                  |
+| Client                 | Protocol                | Notes                                                                                                                                                                                                                                              |
+| ---------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| VS Code                | `2025-11-25`            | Subscribes to every resource it reads, and routes updates into its file-change pipeline rather than into chat                                                                                                                                      |
+| Cursor                 | `2025-11-25` or earlier | Sends `resources/subscribe` even to servers that advertise `subscribe: false`                                                                                                                                                                      |
+| Go SDK client (v1.9.0) | `2026-07-28`            | `Subscribe` returns before the server answers and awaits `subscriptions/listen` in the background, so it never returns a refusal or the result that ends a subscription; when the listen ends, a later `Subscribe` to the same URI opens a new one |
+| Your own integration   | any                     | The `_meta` described above is there for you; the notification alone is enough without it                                                                                                                                                          |
 
 ## Error codes
 
-A refused legacy `resources/subscribe` carries a deliberate JSON-RPC code, never the accidental `code: 0` a plain error would marshal as:
+A refused legacy `resources/subscribe` carries a deliberate JSON-RPC code, never the generic `-32603` (internal error) a plain error would go out as:
 
 | Refusal                                                              | Code                                                                           | Retry later?                                      |
 | -------------------------------------------------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------- |

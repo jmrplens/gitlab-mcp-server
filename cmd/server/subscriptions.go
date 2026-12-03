@@ -447,8 +447,8 @@ func wireSubscribeError(err error) error {
 		code = jsonrpc.CodeInvalidParams
 	case errors.Is(err, subscriptions.ErrInaccessible):
 		// The SDK's CodeResourceNotFound is deprecated in favor of exactly
-		// this: from 1.7.0 "resource not found" IS invalid params (-32002
-		// survives only behind a compat switch this server does not honor).
+		// this: from 1.7.0 "resource not found" IS invalid params, and since
+		// v1.9.0 no compatibility switch brings back -32002.
 		code = jsonrpc.CodeInvalidParams
 	case errors.Is(err, subscriptions.ErrRateLimited),
 		errors.Is(err, subscriptions.ErrTooManySubscriptions):
