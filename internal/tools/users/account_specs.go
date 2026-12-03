@@ -216,7 +216,7 @@ var accountToolMetadata = map[string]userToolMeta{
 		description:    "Store a synced VS Code resource. Returns: a confirmation and the stored version's ID. See also: gitlab_user_vscode_settings_get, gitlab_user_vscode_settings_manifest.",
 	},
 	"gitlab_user_vscode_settings_delete_all": {
-		usage:          "Delete every VS Code setting the authenticated user synced through GitLab, in every context. Destructive and irreversible.",
+		usage:          "Delete every VS Code setting the authenticated user synced through GitLab, in every context, in one call. Destructive and irreversible: to change one resource, store it with user.vscode_settings_update instead of deleting them all.",
 		aliases:        []string{"delete vscode settings", "clear synced vscode settings", "reset web ide settings sync"},
 		relatedActions: []string{actionUserVSCodeManifest, actionUserVSCodeUpdate},
 		description:    "Delete every synced VS Code setting of the current user. Returns: a confirmation. See also: gitlab_user_vscode_settings_manifest, gitlab_user_vscode_settings_update.",

@@ -16,7 +16,6 @@ const (
 	actionBranchProtect         = "branch.protect"
 	actionBranchGetProtected    = "branch.get_protected"
 	actionBranchUpdateProtected = "branch.update_protected"
-	actionBranchExists          = "branch.exists"
 	actionBranchLegacyProtect   = "branch.legacy_protect"
 	actionBranchLegacyUnprotect = "branch.legacy_unprotect"
 	paramBranchName             = "branch_name"

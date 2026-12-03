@@ -140,7 +140,7 @@ type VSCodeUpdateOutput struct {
 // VSCodeDeleteAllOutput is the result of deleting every stored resource.
 type VSCodeDeleteAllOutput struct {
 	toolutil.HintableOutput
-	Deleted bool `json:"deleted"`
+	Deleted bool `json:"deleted" jsonschema:"True once GitLab has deleted every synced VS Code setting of the caller"`
 }
 
 // vscodePath builds a Settings Sync path, with the context hash between the
