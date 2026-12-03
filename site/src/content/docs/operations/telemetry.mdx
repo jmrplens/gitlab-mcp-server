@@ -290,7 +290,7 @@ has one data source per signal:
 
 The [table above](#authenticating-to-your-collector) is the server's half of
 each scheme. The collector's half is an authenticator extension on its
-receiver: `bearertokenauth` for a bearer token, `basicauth` for basic auth, and
+receiver: `bearertokenauth` for a bearer token, `basic_auth` for basic auth, and
 `bearertokenauth` again, with a header name of its own and no scheme, for an
 API key. Each block below is an overlay. Save it beside the configuration,
 mount it into the collector and start the collector with both files, which it
@@ -328,7 +328,7 @@ service:
 ```yaml title="auth-basic.yaml"
 # Server: OTEL_EXPORTER_OTLP_HEADERS=Authorization=Basic%20<base64 of user:password>
 extensions:
-  basicauth:
+  basic_auth:
     htpasswd:
       inline: |
         ${env:COLLECTOR_USER}:${env:COLLECTOR_PASSWORD}
@@ -337,12 +337,12 @@ receivers:
     protocols:
       grpc:
         auth:
-          authenticator: basicauth
+          authenticator: basic_auth
       http:
         auth:
-          authenticator: basicauth
+          authenticator: basic_auth
 service:
-  extensions: [basicauth]
+  extensions: [basic_auth]
 ```
 
 ```yaml title="auth-api-key.yaml"
