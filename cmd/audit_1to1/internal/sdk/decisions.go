@@ -89,8 +89,7 @@ var declaredServices = map[string]declaration{
 	// from there.
 
 	// COVERED_GRAPHQL — see graphqlDecisions for the per-operation decision.
-	"EpicIssues":             {coveredGraphQL, "internal/tools/epicissues drives the work-item hierarchy widget over GraphQL. The interface itself is documented upstream as 'Will be removed in v5 of the API, use Work Items API instead'"},
-	"ProjectVulnerabilities": {coveredGraphQL, "internal/tools/vulnerabilities queries and mutates vulnerabilities over GraphQL, which is what the interface's own upstream doc comment directs to: 'Deprecated: use GraphQL Query.vulnerabilities instead'"},
+	"EpicIssues": {coveredGraphQL, "internal/tools/epicissues drives the work-item hierarchy widget over GraphQL. The interface itself is documented upstream as 'Will be removed in v5 of the API, use Work Items API instead'"},
 
 	// SUPERSEDED_UPSTREAM
 	"GeoNodes":         {supersededUpstream, "upstream marks it 'Deprecated: will be removed in v5 of the API, use Geo Sites API instead'; internal/tools/geo calls GeoSites for all eight operations"},
@@ -167,7 +166,11 @@ var graphqlDecisions = map[string]decision{
 	"epicissues.UpdateOrder":      {Decision: decisionKeep, Reason: "EpicIssues.UpdateEpicIssueAssignment drives the epic REST API being removed; child ordering is a work-item hierarchy mutation"},
 	"epicissues.checkChildOfEpic": {Decision: decisionKeep, Reason: "the guard Remove and UpdateOrder run before they write reads the item's parent from the work-item hierarchy widget; EpicIssues has no read of the epic one issue sits in, and its list is the REST API being removed"},
 
-	"vulnerabilities.List":                     {Decision: decisionKeep, Reason: "ProjectVulnerabilities is documented upstream as 'Deprecated: use GraphQL Query.vulnerabilities instead', which is precisely what this handler does"},
+	"vulnerabilities.List": {
+		Decision: decisionKeep,
+		Reason:   "ProjectVulnerabilities is documented upstream as 'Deprecated: use GraphQL Query.vulnerabilities instead', which is precisely what this handler does; vulnerability.create_from_finding calls the service's CreateVulnerability, which has no GraphQL twin",
+		Replaces: []string{"ProjectVulnerabilities.ListProjectVulnerabilities"},
+	},
 	"vulnerabilities.Get":                      {Decision: decisionKeep, Reason: "same deprecation; the wrapper has no single-vulnerability read at all, only ListProjectVulnerabilities and CreateVulnerability"},
 	"vulnerabilities.SeverityCount":            {Decision: decisionKeep, Reason: "severity counts are a GraphQL aggregate (vulnerabilitySeveritiesCount) with no REST or wrapper equivalent"},
 	"vulnerabilities.PipelineSecuritySummary":  {Decision: decisionKeep, Reason: "the pipeline security report summary is GraphQL-only; the wrapper exposes nothing pipeline-scoped"},

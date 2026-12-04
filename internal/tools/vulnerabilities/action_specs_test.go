@@ -94,10 +94,10 @@ func TestActionSpecs_Metadata(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	}))
 	specs := ActionSpecs(client)
-	// The eight GraphQL actions and the nineteen REST ones R-ROUTE's fifth
-	// wave added (issue 1617).
-	if len(specs) != 27 {
-		t.Fatalf("len(ActionSpecs) = %d, want 27", len(specs))
+	// The eight GraphQL actions, the nineteen REST ones R-ROUTE's fifth
+	// wave added (issue 1617) and the creation from a finding.
+	if len(specs) != 28 {
+		t.Fatalf("len(ActionSpecs) = %d, want 28", len(specs))
 	}
 	for _, spec := range specs {
 		if spec.OwnerPackage != "vulnerabilities" || spec.IndividualTool.Name == "" {
@@ -384,6 +384,7 @@ func TestActionSpecs_RESTRoutes(t *testing.T) {
 		{toolVulnArchiveExportDownload, map[string]any{"export_id": 6}, false},
 		{toolVulnOccurrenceList, map[string]any{"occurrence_id": 12}, false},
 		{toolVulnSASTScan, map[string]any{"project_id": "42", "file_path": "a", "content": "b"}, false},
+		{toolVulnCreateFromFinding, map[string]any{"project_id": "42", "finding_id": 3}, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.tool, func(t *testing.T) {

@@ -62,6 +62,15 @@ var exemptedActions = map[string]actionExemption{
 			"GitLab.com (assignable_when saas). No Docker instance reaches the scanner, so a scenario could assert only the " +
 			"refusal, and that refusal says nothing about the action.",
 	},
+	"vulnerability.create_from_finding": {
+		Category: categoryNoFixture,
+		Reason: "POST /projects/:id/vulnerabilities creates a vulnerability from a finding that has none " +
+			"(ee/app/services/vulnerabilities/create_service.rb locks the finding where vulnerability_id is null), and on a " +
+			"current GitLab report ingestion stores every finding with its vulnerability, while every path that deletes " +
+			"vulnerabilities deletes their findings first. No fixture can produce an unattached finding, so GitLab answers 400 " +
+			"\"finding is not found or is already attached to a vulnerability\" to every call a scenario could make, and that " +
+			"refusal says nothing about the action.",
+	},
 }
 
 // assertedFloors is the fewest actions each runtime must have asserted on

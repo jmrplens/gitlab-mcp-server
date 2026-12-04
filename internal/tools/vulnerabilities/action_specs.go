@@ -55,6 +55,9 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		// (ee/lib/api/security_scans.rb), so it is a read, served in
 		// read-only mode and run rather than previewed in safe mode.
 		vulnerabilityReadSpec(specSASTScan, toolutil.RouteAction(client, ScanSAST), toolVulnSASTScan),
+		// The creation of a vulnerability from a finding that has none, the
+		// last route issue 1617 tracked.
+		vulnerabilityCreateSpec(specCreateFromFinding, toolutil.RouteAction(client, CreateFromFinding), toolVulnCreateFromFinding),
 	}
 }
 
@@ -138,6 +141,7 @@ const (
 	specArchiveExportDownload = "archive_export_download"
 	specOccurrenceList        = "occurrence_list"
 	specSASTScan              = "sast_scan"
+	specCreateFromFinding     = "create_from_finding"
 
 	// vulnerabilityDomain is the catalog domain these actions join, the
 	// prefix of their canonical IDs.
@@ -181,6 +185,7 @@ const (
 	toolVulnArchiveExportDownload     = "gitlab_vulnerability_archive_export_download"
 	toolVulnOccurrenceList            = "gitlab_vulnerability_occurrence_list"
 	toolVulnSASTScan                  = "gitlab_vulnerability_sast_scan"
+	toolVulnCreateFromFinding         = "gitlab_vulnerability_create_from_finding"
 	vulnerabilityExportPollGuidance   = "Creation is asynchronous: poll vulnerability.export_get with the export's id until status is finished, then call vulnerability.export_download."
 	vulnerabilityArchivePollGuidance  = "Creation is asynchronous: poll vulnerability.archive_export_get with the export's id until status is finished, then call vulnerability.archive_export_download."
 	vulnerabilityRESTIDGuidanceNumber = "vulnerability_id takes the numeric ID or the global ID gid://gitlab/Vulnerability/<id> that vulnerability.list answers."
@@ -418,5 +423,12 @@ var vulnerabilityActionMeta = map[string]vulnerabilityActionMetaEntry{
 		aliases:     []string{"sast scan file", "scan file for vulnerabilities", "static analysis of file content", "run sast on code"},
 		related:     []string{actionVulnList, actionProjectGet},
 		description: "Scan a file's content with GitLab's SAST scanner service. Returns: the scanner's answer as GitLab relays it. See also: gitlab_list_vulnerabilities.",
+	},
+	toolVulnCreateFromFinding: {
+		usage: "Create a vulnerability from a finding of the project that has none, given the finding's numeric finding_id. GitLab documents this REST API as being deprecated and unstable, and on a current GitLab report ingestion stores every finding with its vulnerability, so GitLab answers 400 for a finding that already has one." +
+			" A vulnerability is read with vulnerability.get and listed with vulnerability.list.",
+		aliases:     []string{"create vulnerability from finding", "promote finding to vulnerability", "new vulnerability for finding", "attach vulnerability to finding"},
+		related:     []string{actionVulnList, actionVulnGet, actionSecurityFindingList},
+		description: "Create a vulnerability from a finding that has none. Returns: the vulnerability with its state, severity, report type, project, finding and web URL. See also: gitlab_list_vulnerabilities, gitlab_get_vulnerability.",
 	},
 }
