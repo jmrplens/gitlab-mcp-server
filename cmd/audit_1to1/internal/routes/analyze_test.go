@@ -880,13 +880,14 @@ func TestRun_Repository_GateIsGreen(t *testing.T) {
 // On v3.30.0, GET /pipelines and the two placeholder reassignment routes of
 // a group were answered by tracked family rows, and no client-go method sent
 // them. v3.37.0 delivered both upstream: Pipelines.ListUserPipelines and the
-// GroupPlaceholderReassignments service. Since the v3.38.1 pin the service is
-// declared UNWRAPPED_TRACKED, so the two placeholder routes inherit that
-// decision with the issue it names and the family row that answered them is
-// gone. GET /pipelines stayed tracked until an action listed the user's
-// pipelines, and R-ROUTE's fourth wave reached it: pipeline.list_mine sends
-// it through ListUserPipelines, so it is reached and answered by no family
-// row. The route Workhorse
+// GroupPlaceholderReassignments service. From the v3.38.1 pin the service was
+// declared UNWRAPPED_TRACKED and the two placeholder routes inherited that
+// decision, until group.placeholder_reassignment_download and _upload called
+// the service (issue 1605): both routes are reached now and answered by no
+// decision or family row. GET /pipelines stayed tracked until an action
+// listed the user's pipelines, and R-ROUTE's fourth wave reached it:
+// pipeline.list_mine sends it through ListUserPipelines, so it is reached
+// and answered by no family row. The route Workhorse
 // authorizes the reassignment's CSV upload at skips the fine-grained check
 // for workhorse_pre_authorization and is no route a caller sends.
 func TestRun_Repository_HoldsTheRoutesClientGoLaterModels(t *testing.T) {
@@ -895,20 +896,14 @@ func TestRun_Repository_HoldsTheRoutesClientGoLaterModels(t *testing.T) {
 	for _, route := range slices.Concat(report.Findings, report.Answered) {
 		byRoute[route.Route] = route
 	}
-	t.Run("GET /pipelines", func(t *testing.T) {
-		if route, answered := byRoute["GET /pipelines"]; answered || !slices.Contains(report.Reached, "GET /pipelines") {
-			t.Errorf("GET /pipelines = %+v (answered: %v), want it reached, as pipeline.list_mine sends it", route, answered)
-		}
-	})
-	for name, method := range map[string]string{
-		"GET /groups/:id/placeholder_reassignments":  "GroupPlaceholderReassignments.DownloadPendingReassignments",
-		"POST /groups/:id/placeholder_reassignments": "GroupPlaceholderReassignments.ReassignPlaceholders",
+	for name, action := range map[string]string{
+		"GET /pipelines": "pipeline.list_mine",
+		"GET /groups/:id/placeholder_reassignments":  "group.placeholder_reassignment_download",
+		"POST /groups/:id/placeholder_reassignments": "group.placeholder_reassignment_upload",
 	} {
 		t.Run(name, func(t *testing.T) {
-			route := byRoute[name]
-			if route.Class != ClassInherited || route.Family != "" || !slices.Equal(route.SDKMethods, []string{method}) ||
-				len(route.Adjudications) != 1 || route.Adjudications[0].Category != adjudicationUnwrapped || !strings.Contains(route.Adjudications[0].Reason, "issues/1605") {
-				t.Errorf("%s = %+v, want it inherited from the UNWRAPPED_TRACKED decision on %s, which names issue 1605", name, route, method)
+			if route, answered := byRoute[name]; answered || !slices.Contains(report.Reached, name) {
+				t.Errorf("%s = %+v (answered: %v), want it reached, as %s sends it", name, route, answered, action)
 			}
 		})
 	}
@@ -921,22 +916,24 @@ func TestRun_Repository_HoldsTheRoutesClientGoLaterModels(t *testing.T) {
 // TestRun_Repository_DeclaresTheRoutesADecisionDoesNotCarryOnto fixes the
 // routes no action reaches whose client-go method no decision carries onto
 // them: whatever decision there is stays on the route and does not carry,
-// and a tracked row answers the route. Two were decided COVERED_GENERIC,
+// and a tracked row answers the route. One was decided COVERED_GENERIC,
 // which says another route covers the capability, the question this scope
-// asks: the delete of an LDAP link by its cn and the PUT of the error
-// tracking settings; four more, a merge request's changes, a project's and a
-// group's direct members and a group's subgroups, are no longer here since
-// merge_request.legacy_changes, project.member_direct_list,
-// group.member_direct_list and group.subgroup_direct_list send them. Six
-// were decided INTENTIONAL_SKIP_*, all downloads (a group's relations
-// export, the Markdown uploads of a group, a secure file and two Terraform
-// states); five more, the streamed repository archive, the deprecated write
+// asks: the PUT of the error tracking settings; five more, a merge
+// request's changes, a project's and a group's direct members, a group's
+// subgroups and the delete of an LDAP link by its cn, are no longer here
+// since merge_request.legacy_changes, project.member_direct_list,
+// group.member_direct_list, group.subgroup_direct_list and
+// group.ldap_link_delete_by_cn send them. Three were decided
+// INTENTIONAL_SKIP_*, all downloads (a secure file and two Terraform
+// states); eight more, the streamed repository archive, the deprecated write
 // of a merge request's approvals, the two Markdown upload downloads of a
-// project and a group's avatar, are no longer here since
-// repository.archive_download, merge_request.legacy_approvals_required_set,
-// project.upload_download, project.upload_download_by_secret and
-// group.avatar_download send them. An action still to implement is no
-// method R-ACTION may settle, so those entries left acceptedMissingMethods and their methods are decided by
+// project and of a group, a group's avatar and its relations export, are no
+// longer here since repository.archive_download,
+// merge_request.legacy_approvals_required_set, project.upload_download,
+// project.upload_download_by_secret, the two group.group_upload_download_*
+// actions, group.avatar_download and group.group_relations_download send
+// them. An action still to implement is no method R-ACTION may settle, so
+// those entries left acceptedMissingMethods and their methods are decided by
 // nothing, R-ACTION's backlog. The list of a project's vulnerabilities is
 // inherited from vulnerability.list through the KEEP decision of
 // vulnerabilities.List, which reads in place of the method since an action
@@ -956,11 +953,7 @@ func TestRun_Repository_DeclaresTheRoutesADecisionDoesNotCarryOnto(t *testing.T)
 	}
 	none := func(method string) string { return method + " " + adjudicationNone }
 	cases := map[string]struct{ decisions, reason string }{
-		"DELETE /groups/:id/ldap_group_links/:cn":                  {decisions: none("Groups.DeleteGroupLDAPLink")},
 		"PUT /projects/:id/error_tracking/settings":                {decisions: none("ErrorTracking.CreateErrorTrackingSettings")},
-		"GET /groups/:id/export_relations/download":                {decisions: none("GroupRelationsExport.ExportDownload")},
-		"GET /groups/:id/uploads/:upload_id":                       {decisions: none("GroupMarkdownUploads.DownloadGroupMarkdownUploadByID")},
-		"GET /groups/:id/uploads/:secret/:filename":                {decisions: none("GroupMarkdownUploads.DownloadGroupMarkdownUploadBySecretAndFilename")},
 		"GET /projects/:id/secure_files/:secure_file_id/download":  {decisions: none("SecureFiles.DownloadSecureFile")},
 		"GET /projects/:id/terraform/state/:name":                  {decisions: none("TerraformStates.DownloadLatest")},
 		"GET /projects/:id/terraform/state/:name/versions/:serial": {decisions: none("TerraformStates.Download")},
@@ -1292,9 +1285,9 @@ func TestRun_Repository_AdjudicatesEveryRouteNoActionReaches(t *testing.T) {
 			mislabeled = append(mislabeled, route.Route)
 		}
 	}
-	want := map[string]int{categoryTracked: 183, categoryClientProtocol: 176, categoryCoveredByGraphQL: 51}
-	if !reflect.DeepEqual(categories, want) || len(issues) != 3 {
-		t.Errorf("declared %v under %d issues; want %v under one issue for each of 3 catalog domains", categories, len(issues), want)
+	want := map[string]int{categoryTracked: 149, categoryClientProtocol: 176, categoryCoveredByGraphQL: 51}
+	if !reflect.DeepEqual(categories, want) || len(issues) != 2 {
+		t.Errorf("declared %v under %d issues; want %v under one issue for each of 2 catalog domains", categories, len(issues), want)
 	}
 	if len(public) != 0 || len(mislabeled) != 0 {
 		t.Errorf("%d public_endpoint routes tracked, want none; routes whose reason says they are public and they are not, or the reverse: %q", len(public), mislabeled)

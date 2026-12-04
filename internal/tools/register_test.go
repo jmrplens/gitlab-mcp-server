@@ -358,7 +358,9 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 		if err != nil {
 			t.Fatalf(fmtListToolsErr, err)
 		}
-		// 1425 = 1394 + the thirty-one actions of R-ROUTE layer S2 (issue
+		// 1466 = 1425 + the forty-one actions of R-ROUTE layer S3 (issue
+		// 1605), twenty Free and twenty-one Premium or Ultimate. The 1425 was
+		// 1394 + the thirty-one actions of R-ROUTE layer S2 (issue
 		// 1605), five Free and twenty-six paid. The 1394 was 1363 + the
 		// thirty-one actions of R-ROUTE layer S1, twenty-one Free, six
 		// Premium and four Ultimate (issues 1606, 1615 and 1617;
@@ -400,7 +402,7 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 		// 1073 was 1065 + 7 work item saved view actions (get/list/create/
 		// update/delete/subscribe/unsubscribe, Free, client-go v2.62.0)
 		// + 1 Dependency Firewall package evaluation (Premium).
-		const expectedTools = 1425
+		const expectedTools = 1466
 		if len(result.Tools) != expectedTools {
 			t.Errorf("tool count = %d, want %d", len(result.Tools), expectedTools)
 			for _, tool := range result.Tools {
@@ -416,8 +418,9 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 			t.Fatalf(fmtListToolsErr, err)
 		}
 		t.Logf("CE tool count: %d", len(result.Tools))
-		// 1032 = 1027 + the five Free actions of R-ROUTE layer S2 (issue
-		// 1605). The 1027 was 1006 + the twenty-one Free actions of R-ROUTE
+		// 1052 = 1032 + the twenty Free actions of R-ROUTE layer S3 (issue
+		// 1605). The 1032 was 1027 + the five Free actions of R-ROUTE layer
+		// S2 (issue 1605). The 1027 was 1006 + the twenty-one Free actions of R-ROUTE
 		// layer S1 (issues 1606 and 1615; expectedBaseDynamicCatalogActions names
 		// them). The 1006 was 955 + the fifty-one Free actions of the package domain in
 		// R-ROUTE wave 5 (issue 1615). The
@@ -448,7 +451,7 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 		// (group_webhooks.md and merge request dependencies are
 		// Premium/Ultimate). See cmd/audit_edition_tier. The base moved from
 		// 861 with the 7 work item saved view actions, which are Free.
-		const expectedTools = 1032
+		const expectedTools = 1052
 		if len(result.Tools) != expectedTools {
 			t.Errorf("tool count = %d, want %d", len(result.Tools), expectedTools)
 			for _, tool := range result.Tools {
@@ -1565,6 +1568,12 @@ var knownNonKeywordDestructive = map[string]struct{}{
 	// device token, another user's included, so the device stops receiving
 	// notifications until it registers again.
 	"push_subscription_unregister": {},
+	// organization_transfer_users moves up to fifty users, with every
+	// namespace they own, out of their organization into another one, which
+	// changes what each of them sees and who administers them. It is no
+	// namespace transfer, so the effect class does not take it. See
+	// AdminActionSpecs in internal/tools/organizations/action_specs.go.
+	"organization_transfer_users": {},
 	// mirror_add creates something and deletes nothing, which is why the name
 	// heuristic cannot see it. What makes it destructive is where the data
 	// goes: the host named in the url parameter receives a continuous copy of
