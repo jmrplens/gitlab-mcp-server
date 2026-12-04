@@ -78,12 +78,29 @@ var exemptedActions = map[string]actionExemption{
 			"(ee/lib/api/secrets_management/access_tokens.rb), the plain 404 a route it does not mount answers identically, " +
 			"so a scenario could assert only a refusal that says nothing about the action.",
 	},
-	"project.google_cloud_integration_script": {Category: categoryNoFixture, Reason: googleCloudScriptReason},
-	"project.google_cloud_runner_script":      {Category: categoryNoFixture, Reason: googleCloudScriptReason},
-	"group.credential_list_resource_tokens":   {Category: categoryNoFixture, Reason: credentialsInventoryReason},
-	"group.credential_revoke_resource_token":  {Category: categoryNoFixture, Reason: credentialsInventoryReason},
-	"group.credential_rotate_resource_token":  {Category: categoryNoFixture, Reason: credentialsInventoryReason},
-	"group.credential_rotate_pat":             {Category: categoryNoFixture, Reason: credentialsInventoryReason},
+	"project.google_cloud_integration_script":   {Category: categoryNoFixture, Reason: googleCloudScriptReason},
+	"project.google_cloud_runner_script":        {Category: categoryNoFixture, Reason: googleCloudScriptReason},
+	"group.credential_list_resource_tokens":     {Category: categoryNoFixture, Reason: credentialsInventoryReason},
+	"group.credential_revoke_resource_token":    {Category: categoryNoFixture, Reason: credentialsInventoryReason},
+	"group.credential_rotate_resource_token":    {Category: categoryNoFixture, Reason: credentialsInventoryReason},
+	"group.credential_rotate_pat":               {Category: categoryNoFixture, Reason: credentialsInventoryReason},
+	"admin.batched_background_migration_get":    batchedMigrationExemption,
+	"admin.batched_background_migration_pause":  batchedMigrationExemption,
+	"admin.batched_background_migration_resume": batchedMigrationExemption,
+}
+
+// batchedMigrationExemption is why no scenario drives a batched background
+// migration by its ID: a fresh GitLab 19.6 instance holds none (the list
+// answers an empty array), no API creates one, and the read, pause and
+// resume of an ID that does not exist answer the generic {"message":"404 Not
+// found"} any unknown record gets, which says nothing about the action. The
+// list itself has a scenario. A migration seeded through gitlab-rails runner
+// in the Docker setup would let all three run.
+var batchedMigrationExemption = actionExemption{
+	Category: categoryNoFixture,
+	Reason: "a fresh GitLab 19.6 instance holds no batched background migration and no API creates one, so the read, " +
+		"pause and resume can only be sent an ID GitLab answers with the generic 404 of any unknown record; " +
+		"admin.batched_background_migration_list has a scenario, and a migration seeded in the Docker setup would let these run.",
 }
 
 // googleCloudScriptReason is why the two Google Cloud setup scripts have no

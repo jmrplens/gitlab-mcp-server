@@ -139,13 +139,13 @@ var projectInfraMeta = map[string]adminActionMetaEntry{
 			"name": guidanceTerraformStateName,
 			"serial": {
 				SemanticRole:   "terraform_state_serial",
-				ValueSource:    "Version serial; admin.terraform_state_list shows each state's latest one.",
+				ValueSource:    "Version serial. admin.terraform_state_list shows each state's latest one.",
 				ExampleBinding: "params.serial:3",
 			},
 		},
 	},
 	toolTerraformStateWrite: {
-		usage:       "Write a Terraform state document as the state's new version, as terraform's HTTP backend does on apply. Provide project_id, the state name and the state object with its serial; a serial already stored replaces that version, and a locked state needs its lock_id. Requires confirmation.",
+		usage:       "Write a Terraform state document as the state's new version, as terraform's HTTP backend does on apply. Provide project_id, the state name and the state object with its serial. A serial already stored replaces that version, and a locked state needs its lock_id. Requires confirmation.",
 		aliases:     []string{"write terraform state", "push terraform state", "upload terraform state", "update terraform state file"},
 		related:     []string{actionTerraformStateDownload, actionTerraformStateLock, actionTerraformRuleList},
 		description: "Write a Terraform state version. Requires confirmation. Returns: a success status naming the state. See also: gitlab_admin_terraform_state_download, gitlab_lock_terraform_state.",
@@ -153,7 +153,7 @@ var projectInfraMeta = map[string]adminActionMetaEntry{
 			"name": guidanceTerraformStateName,
 			"state": {
 				SemanticRole:   "terraform_state_document",
-				ValueSource:    "The complete state object terraform writes; GitLab reads the version number from its serial.",
+				ValueSource:    "The complete state object terraform writes. GitLab reads the version number from its serial.",
 				ExampleBinding: `params.state:{"version":4,"serial":1,"lineage":"6e2c...","resources":[]}`,
 			},
 		},
@@ -214,7 +214,7 @@ var projectInfraMeta = map[string]adminActionMetaEntry{
 		usage:       "Give a GitLab Agent for Kubernetes a URL configuration so GitLab connects to it: provide project_id, agent_id and url, and either client_cert with client_key for mTLS or neither for JWT. The agent must have no token.",
 		aliases:     []string{"create agent url configuration", "make agent receptive", "add kubernetes agent url"},
 		related:     []string{actionURLConfigList, actionURLConfigDelete, "admin.cluster_agent_token_list"},
-		description: "Create an agent URL configuration. Returns: the configuration, with the public key GitLab generated for JWT; the client key is never returned. See also: gitlab_admin_cluster_agent_url_config_list, gitlab_list_cluster_agent_tokens.",
+		description: "Create an agent URL configuration. Returns: the configuration, with the public key GitLab generated for JWT. The client key is never returned. See also: gitlab_admin_cluster_agent_url_config_list, gitlab_list_cluster_agent_tokens.",
 		guidance:    map[string]toolutil.ParameterGuidance{"agent_id": guidanceClusterAgentID},
 	},
 	toolURLConfigDelete: {

@@ -1315,6 +1315,7 @@ const (
 	reasonBroadcastWindow   = "System::BroadcastMessage validates the presence of its start and its end (app/models/system/broadcast_message.rb)"
 	reasonHookHeaders       = "lib/api/helpers/web_hooks_helpers.rb merges the headers given into the stored ones and ignores an empty list, so an empty list changes nothing; a header is removed by the custom header delete route"
 	reasonSnippetContent    = "Snippet validates the presence of its content (app/models/snippet.rb)"
+	reasonDatabaseSelector  = "names the database the migration or operation runs on, which GitLab defaults to main, not a value stored on it"
 	// reasonServiceAccountEmail is GitLab's answer to an empty address on
 	// the three service account updates: 200 with the address kept, empty
 	// and null alike, where a 400 would say so (measured on 19.5.0-ee).
@@ -1361,9 +1362,15 @@ var clearingDeclarations = map[string]clearingDeclaration{
 	"admin.appearance_update.header_logo":                     clearNotStored(reasonAvatarUpload),
 	"admin.appearance_update.logo":                            clearNotStored(reasonAvatarUpload),
 	"admin.appearance_update.pwa_icon":                        clearNotStored(reasonAvatarUpload),
+	"admin.batched_background_migration_pause.database":       clearNotStored(reasonDatabaseSelector),
+	"admin.batched_background_migration_resume.database":      clearNotStored(reasonDatabaseSelector),
+	"admin.batched_background_operation_restart.database":     clearNotStored(reasonDatabaseSelector),
+	"admin.batched_background_operation_stop.database":        clearNotStored(reasonDatabaseSelector),
 	"admin.broadcast_message_update.ends_at":                  clearRequired(reasonBroadcastWindow),
 	"admin.broadcast_message_update.message":                  clearRequired("a broadcast message has a message"),
 	"admin.broadcast_message_update.starts_at":                clearRequired(reasonBroadcastWindow),
+	"admin.data_management_checksum_all.identifiers":          clearNotStored("a filter of the records whose checksums are recalculated, which no record stores; leaving it out recalculates every record"),
+	"admin.sidekiq_concurrency_limit_set.ttl":                 clearNotStored("the lifetime of the override the call sets, which GitLab takes as 1800 seconds when left out; a zero lifetime is no override, and sidekiq_concurrency_limit_delete is what removes one"),
 	"admin.system_hook_edit.branch_filter_strategy":           clearOneOf("one of wildcard, regex or all_branches"),
 	"admin.system_hook_edit.signing_token":                    clearNotStored(reasonHookSecret),
 	"admin.system_hook_edit.token":                            clearNotStored(reasonHookSecret),

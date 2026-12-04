@@ -26,3 +26,23 @@ const (
 	actionAdminSecureFileDownload        harness.ActionID = "admin.secure_file_download"
 	actionAdminErrorTrackingCreateConfig harness.ActionID = "admin.error_tracking_create_settings"
 )
+
+// The database maintenance reads and writes: the pending migrations, the
+// batched background migrations and operations, the database dictionary,
+// and the Sidekiq queue delete and concurrency limits. The read, pause and
+// resume of one batched background migration are exempted (a fresh instance
+// holds none) and named in cmd/audit_e2e_coverage/exemptions.go instead.
+const (
+	actionAdminPendingMigrations   harness.ActionID = "admin.db_migration_pending_list"
+	actionAdminBBMList             harness.ActionID = "admin.batched_background_migration_list"
+	actionAdminBBOList             harness.ActionID = "admin.batched_background_operation_list"
+	actionAdminBBOGet              harness.ActionID = "admin.batched_background_operation_get"
+	actionAdminBBOStop             harness.ActionID = "admin.batched_background_operation_stop"
+	actionAdminBBORestart          harness.ActionID = "admin.batched_background_operation_restart"
+	actionAdminDictionaryTableList harness.ActionID = "admin.db_dictionary_table_list"
+	actionAdminDictionaryTableGet  harness.ActionID = "admin.db_dictionary_table_get"
+	actionAdminSidekiqQueueDelete  harness.ActionID = "admin.sidekiq_queue_delete"
+	actionAdminConcurrencyGet      harness.ActionID = "admin.sidekiq_concurrency_limit_get"
+	actionAdminConcurrencySet      harness.ActionID = "admin.sidekiq_concurrency_limit_set"
+	actionAdminConcurrencyDelete   harness.ActionID = "admin.sidekiq_concurrency_limit_delete"
+)

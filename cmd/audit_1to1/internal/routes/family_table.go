@@ -173,23 +173,6 @@ var routeFamilies = []routeFamily{
 	// The administration domain (issueAdminRoutes), one block per sub-issue
 	// of issue 1614 so that each is reached by deleting its block whole.
 	//
-	// Sub-issue 1948, database and background maintenance.
-	tracked(issueAdminRoutes, 4, on(), "/admin/batched_background_migrations/**",
-		"an administrator lists and reads a database's batched background migrations and pauses or resumes one"),
-	tracked(issueAdminRoutes, 4, on(), "/admin/batched_background_operations/**",
-		"an administrator lists and reads the batched background operations and restarts or stops one"),
-	tracked(issueAdminRoutes, 4, on(), "/admin/data_management/**",
-		"an administrator reads a data model's records and recalculates the checksum of one record or of all of them"),
-	tracked(issueAdminRoutes, 1, on(http.MethodGet), "/admin/databases/*/dictionary/tables/*",
-		"an administrator reads one table of a database's dictionary"),
-	tracked(issueAdminRoutes, 1, on(http.MethodGet), "/databases/*/dictionary/tables",
-		"lists the tables of a database's dictionary"),
-	tracked(issueAdminRoutes, 1, on(http.MethodGet), "/admin/migrations/pending",
-		"an administrator lists the database migrations not yet run"),
-	tracked(issueAdminRoutes, 1, on(http.MethodDelete), "/admin/sidekiq/queues/*",
-		"an administrator deletes the jobs of a Sidekiq queue that match the metadata given; admin.sidekiq_* read the Sidekiq metrics"),
-	tracked(issueAdminRoutes, 3, on(), "/admin/sidekiq/concurrency_limits/*",
-		"an administrator reads a Sidekiq worker's concurrency limit and sets or removes the override of it, from 19.6; admin.sidekiq_* read the Sidekiq metrics"),
 	// Sub-issue 1952, governance and offline transfer.
 	tracked(issueAdminRoutes, 1, on(http.MethodPost), "/admin/ai_catalog/seed_external_agents",
 		"an administrator seeds the AI catalog with the external agents GitLab manages"),

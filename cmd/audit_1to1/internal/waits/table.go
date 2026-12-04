@@ -1301,6 +1301,48 @@ var upstreamWaits = []Entry{
 		},
 		Reason: "client-go's ClusterAgentsService models the agents and their tokens but none of an agent's URL configurations (ee/lib/api/clusters/agent_url_configurations.rb), so the admin.cluster_agent_url_config_* actions send each route through NewRequest and decode the configuration into a type of their own",
 	},
+	{
+		Category: CategoryUpstream,
+		Sites:    []string{"dbmigrations.send"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "GET /admin/migrations/pending"},
+			NoMethodFor{Route: "GET /admin/batched_background_migrations"},
+			NoMethodFor{Route: "GET /admin/batched_background_migrations/:"},
+			NoMethodFor{Route: "PUT /admin/batched_background_migrations/:/pause"},
+			NoMethodFor{Route: "PUT /admin/batched_background_migrations/:/resume"},
+			NoMethodFor{Route: "GET /admin/batched_background_operations"},
+			NoMethodFor{Route: "GET /admin/batched_background_operations/:"},
+			NoMethodFor{Route: "PUT /admin/batched_background_operations/:/stop"},
+			NoMethodFor{Route: "PUT /admin/batched_background_operations/:/restart"},
+			NoMethodFor{Route: "GET /databases/:/dictionary/tables"},
+			NoMethodFor{Route: "GET /admin/databases/:/dictionary/tables/:"},
+		},
+		Reason: "client-go's DatabaseMigrationsService marks a migration and models nothing else of database maintenance: the pending migrations, the batched background migrations and operations and the database dictionary, so the admin.db_migration_pending_list, admin.batched_background_migration_*, admin.batched_background_operation_* and admin.db_dictionary_table_* actions send each route through NewRequest and decode the entities into types of their own",
+	},
+	{
+		Category: CategoryUpstream,
+		Sites:    []string{"sidekiq.DeleteQueueJobs", "sidekiq.sendConcurrency"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "DELETE /admin/sidekiq/queues/:"},
+			NoMethodFor{Route: "GET /admin/sidekiq/concurrency_limits/:"},
+			NoMethodFor{Route: "PUT /admin/sidekiq/concurrency_limits/:"},
+			NoMethodFor{Route: "DELETE /admin/sidekiq/concurrency_limits/:"},
+		},
+		Reason: "client-go's SidekiqService reads the four metrics and models neither the deletion of a queue's jobs nor the concurrency limits GitLab 19.6 added, so admin.sidekiq_queue_delete and the admin.sidekiq_concurrency_limit_* actions send their request through NewRequest",
+	},
+	{
+		Category: CategoryUpstream,
+		Sites:    []string{"datamanagement.List", "datamanagement.send"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "GET /admin/data_management/:"},
+			NoMethodFor{Route: "GET /admin/data_management/:/:"},
+			NoMethodFor{Route: "PUT /admin/data_management/:/:/checksum"},
+			NoMethodFor{Route: "PUT /admin/data_management/:/checksum"},
+			LacksKey{Type: "ListOptions", Key: "ChecksumState"},
+			LacksKey{Type: "ListOptions", Key: "Identifiers"},
+		},
+		Reason: "client-go models none of the data management API (ee/lib/api/admin/data_management.rb), so the admin.data_management_* actions send each route through NewRequest, the list with identifiers and checksum_state beside client-go's ListOptions, and decode the model record into a type of its own",
+	},
 }
 
 // rawReasons are the raw requests and request options that wait on nothing

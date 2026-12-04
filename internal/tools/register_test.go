@@ -1575,7 +1575,11 @@ var knownNonKeywordDestructive = map[string]struct{}{
 	// plans against next is whatever the write held. See
 	// terraformStateWriteSpec in internal/tools/adminspecs/project_infra.go.
 	"terraform_state_write": {},
-	"detach":                {},
+	// batched_background_operation_stop halts the operation where it stands,
+	// and nothing resumes it until a restart is asked for. See
+	// adminConfirmedUpdateSpec in internal/tools/adminspecs/database.go.
+	"batched_background_operation_stop": {},
+	"detach":                            {},
 	// push_subscription_unregister removes every push subscription of a
 	// device token, another user's included, so the device stops receiving
 	// notifications until it registers again.

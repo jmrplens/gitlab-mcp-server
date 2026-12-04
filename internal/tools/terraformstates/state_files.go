@@ -134,7 +134,7 @@ type WriteInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id"        jsonschema:"Project ID or URL-encoded path,required"`
 	Name      string               `json:"name"              jsonschema:"Terraform state name. A name the project does not hold yet creates the state,required"`
 	State     map[string]any       `json:"state"             jsonschema:"The Terraform state document, the JSON object terraform writes, with its version, serial, lineage and resources. GitLab stores it whole as the state's new version, numbered by its serial,required"`
-	LockID    string               `json:"lock_id,omitempty" jsonschema:"ID of the lock the state is held under. GitLab refuses to write a locked state unless the write names its lock; leave it out for a state nobody has locked"`
+	LockID    string               `json:"lock_id,omitempty" jsonschema:"ID of the lock the state is held under. GitLab refuses to write a locked state unless the write names its lock. Leave it out for a state nobody has locked"`
 }
 
 // WriteOutput is the outcome of a state write, which GitLab answers with no

@@ -58,6 +58,7 @@ const (
 	ownerBulkImports       = "bulkimports"
 	ownerClusterAgents     = "clusteragents"
 	ownerCustomAttributes  = "customattributes"
+	ownerDataManagement    = "datamanagement"
 	ownerDBMigrations      = "dbmigrations"
 	ownerDependencyProxy   = "dependencyproxy"
 	ownerErrorTracking     = "errortracking"
@@ -94,6 +95,7 @@ var adminOwnerTags = map[string][]string{
 	ownerBulkImports:       {"import"},
 	ownerClusterAgents:     {"cluster-agent"},
 	ownerCustomAttributes:  {"custom-attribute"},
+	ownerDataManagement:    {"data-management", "geo"},
 	ownerDBMigrations:      {"database"},
 	ownerDependencyProxy:   {"dependency-proxy"},
 	ownerErrorTracking:     {"error-tracking"},

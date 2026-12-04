@@ -22,3 +22,12 @@ const (
 	actionAdminClusterAgentURLCreate harness.ActionID = "admin.cluster_agent_url_config_create"
 	actionAdminClusterAgentURLDelete harness.ActionID = "admin.cluster_agent_url_config_delete"
 )
+
+// The data management API (Premium): the records of a model and the two
+// checksum recalculations, which a site that is not a Geo primary refuses.
+const (
+	actionAdminDataList        harness.ActionID = "admin.data_management_list"
+	actionAdminDataGet         harness.ActionID = "admin.data_management_get"
+	actionAdminDataChecksum    harness.ActionID = "admin.data_management_checksum"
+	actionAdminDataChecksumAll harness.ActionID = "admin.data_management_checksum_all"
+)

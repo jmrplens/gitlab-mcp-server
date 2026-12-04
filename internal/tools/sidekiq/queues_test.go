@@ -1,0 +1,82 @@
+// Copyright (c) 2026 José M. Requena Plens
+// SPDX-License-Identifier: MIT
+
+// queues_test.go covers the deletion of a Sidekiq queue's jobs: the route and
+// the metadata it sends, what it publishes, the refusals before any request,
+// the hints of GitLab's refusals and the context its request carries.
+package sidekiq
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"strings"
+	"sync/atomic"
+	"testing"
+
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
+)
+
+// TestDeleteQueueJobs_SendsTheMetadataAndPublishesTheResult holds the delete
+// to its route, the metadata given as its query and the result it publishes.
+func TestDeleteQueueJobs_SendsTheMetadataAndPublishesTheResult(t *testing.T) {
+	var got atomic.Value
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got.Store(r.Method + " " + r.URL.EscapedPath() + "?" + r.URL.RawQuery)
+		testutil.RespondJSON(w, http.StatusOK, `{"completed":false,"deleted_jobs":3,"queue_size":7}`)
+	}))
+	out, err := DeleteQueueJobs(t.Context(), client, QueueDeleteInput{QueueName: "default", User: "root", WorkerClass: "PostReceive"})
+	if err != nil {
+		t.Fatalf("error: %v", err)
+	}
+	if req := got.Load().(string); req != "DELETE /api/v4/admin/sidekiq/queues/default?user=root&worker_class=PostReceive" {
+		t.Errorf("request = %s", req)
+	}
+	if out.DeletedJobs != 3 || out.QueueSize != 7 || out.Completed {
+		t.Errorf("output = %+v", out)
+	}
+}
+
+// TestDeleteQueueJobs_Refusals holds a missing queue name and missing
+// metadata to a refusal before any request, and GitLab's 400, 403 and 404 to
+// their hints.
+func TestDeleteQueueJobs_Refusals(t *testing.T) {
+	var sent atomic.Int32
+	statuses := []int{http.StatusBadRequest, http.StatusForbidden, http.StatusNotFound}
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		n := sent.Add(1)
+		testutil.RespondJSON(w, statuses[(n-1)%3], `{"message":"refused"}`)
+	}))
+	if _, err := DeleteQueueJobs(t.Context(), client, QueueDeleteInput{User: "root"}); err == nil || !strings.Contains(err.Error(), "queue_name") {
+		t.Errorf("without queue name: %v", err)
+	}
+	if _, err := DeleteQueueJobs(t.Context(), client, QueueDeleteInput{QueueName: "default", User: " "}); err == nil || !strings.Contains(err.Error(), "at least one metadata key") {
+		t.Errorf("without metadata: %v", err)
+	}
+	if sent.Load() != 0 {
+		t.Fatal("a refused input reached GitLab")
+	}
+	for _, want := range []string{"at least one metadata key", "administrator access", "admin.sidekiq_queue_metrics"} {
+		t.Run(want, func(t *testing.T) {
+			_, err := DeleteQueueJobs(t.Context(), client, QueueDeleteInput{QueueName: "default", Project: "group/project"})
+			if err == nil || !strings.Contains(err.Error(), want) {
+				t.Errorf("error = %v, want one naming %q", err, want)
+			}
+		})
+	}
+}
+
+// TestDeleteQueueJobs_CarriesTheCallersContext proves the delete hands its
+// context to the request it sends, and sends nothing on an ended one.
+func TestDeleteQueueJobs_CarriesTheCallersContext(t *testing.T) {
+	ctx, client := testutil.CancelOnArrival(t, func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, `{}`)
+	})
+	input := QueueDeleteInput{QueueName: "default", User: "root"}
+	if _, err := DeleteQueueJobs(ctx, client, input); !errors.Is(err, context.Canceled) {
+		t.Fatalf("error = %v, want context.Canceled", err)
+	}
+	if _, err := DeleteQueueJobs(ctx, client, input); !errors.Is(err, context.Canceled) {
+		t.Fatalf("error on the ended context = %v, want context.Canceled", err)
+	}
+}
