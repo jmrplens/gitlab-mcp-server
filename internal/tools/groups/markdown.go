@@ -4,6 +4,7 @@
 package groups
 
 import (
+	"encoding/base64"
 	"strconv"
 	"strings"
 
@@ -352,8 +353,87 @@ func FormatTransferSubGroupMarkdown(out TransferSubGroupOutput) string {
 	return b.String()
 }
 
+// FormatCertClustersMarkdown renders the certificate-based clusters of a
+// group's hierarchy as one table, each row naming the group or project that
+// holds the cluster.
+func FormatCertClustersMarkdown(out CertClusterDiscoverOutput) string {
+	rows := 0
+	for _, owners := range [][]CertClusterOwnerOutput{out.Groups, out.Projects} {
+		for _, owner := range owners {
+			rows += len(owner.Clusters)
+		}
+	}
+	if rows == 0 {
+		return toolutil.EmptyMessage("certificate-based clusters in group " + strconv.FormatInt(out.GroupID, 10))
+	}
+	var b strings.Builder
+	toolutil.WriteListHeading(&b, "Certificate-based clusters", rows, toolutil.PaginationOutput{})
+	b.WriteString(toolutil.MarkdownTableHeader("Held by", "Full path", "Cluster ID", "Name"))
+	for _, held := range []struct {
+		kind   string
+		owners []CertClusterOwnerOutput
+	}{{"group", out.Groups}, {"project", out.Projects}} {
+		for _, owner := range held.owners {
+			for _, cluster := range owner.Clusters {
+				b.WriteString(toolutil.MarkdownTableRow(held.kind, toolutil.EscapeMdTableCell(owner.FullPath), strconv.FormatInt(cluster.ID, 10), toolutil.EscapeMdTableCell(cluster.Name)))
+			}
+		}
+	}
+	toolutil.WriteListFooter(&b, toolutil.PaginationOutput{}, false,
+		toolutil.HintAction(actionGroupGet, "read the group whose hierarchy was searched"),
+	)
+	return b.String()
+}
+
+// FormatHookEventListMarkdown renders a page of a group hook's delivered
+// events as a table, the request and answer bodies left to the structured
+// output.
+func FormatHookEventListMarkdown(out HookEventListOutput) string {
+	if len(out.Events) == 0 {
+		return toolutil.EmptyMessage("events delivered by hook " + strconv.FormatInt(out.HookID, 10))
+	}
+	var b strings.Builder
+	toolutil.WriteListHeading(&b, "Events of hook "+strconv.FormatInt(out.HookID, 10), len(out.Events), out.Pagination)
+	b.WriteString(toolutil.MarkdownTableHeader("ID", "Trigger", "Status", "Duration (s)", "Delivered"))
+	for _, ev := range out.Events {
+		b.WriteString(toolutil.MarkdownTableRow(
+			strconv.FormatInt(ev.ID, 10),
+			toolutil.EscapeMdTableCell(ev.Trigger),
+			toolutil.EscapeMdTableCell(ev.ResponseStatus),
+			strconv.FormatFloat(ev.ExecutionDuration, 'f', 2, 64),
+			toolutil.FormatTime(ev.CreatedAt),
+		))
+	}
+	toolutil.WriteListFooter(&b, out.Pagination, false,
+		toolutil.HintAction("group.hook_resend_event", "resend one event by its ID"),
+		toolutil.HintAction(actionGroupHookGet, "read the hook"),
+	)
+	return b.String()
+}
+
+// FormatAvatarDownloadMarkdown renders a downloaded avatar: a card with its
+// size and media type and, when it is a raster image, the image itself for
+// a client to show.
+func FormatAvatarDownloadMarkdown(out AvatarDownloadOutput) *mcp.CallToolResult {
+	var b strings.Builder
+	c := toolutil.NewCard(&b, "Avatar of group "+out.GroupID)
+	c.Field("Media type", out.ContentType)
+	c.Int("Size (bytes)", int64(out.SizeBytes))
+	c.Note("The image is base64-encoded in the content_base64 field.")
+	c.End(toolutil.HintAction(actionGroupGet, "read the group"))
+	if mediaType := avatarImageType(out.ContentType); mediaType != "" {
+		if data, err := base64.StdEncoding.DecodeString(out.ContentBase64); err == nil {
+			return toolutil.ToolResultWithImage(b.String(), toolutil.ContentAssistant, data, mediaType)
+		}
+	}
+	return toolutil.ToolResultWithMarkdown(b.String())
+}
+
 func init() {
 	toolutil.RegisterMarkdownResult(formatGroupNotFound)
+	toolutil.RegisterMarkdown(FormatCertClustersMarkdown)
+	toolutil.RegisterMarkdown(FormatHookEventListMarkdown)
+	toolutil.RegisterMarkdownResult(FormatAvatarDownloadMarkdown)
 	toolutil.RegisterMarkdown(FormatOutputMarkdown)
 	toolutil.RegisterMarkdown(FormatDetailOutputMarkdown)
 	toolutil.RegisterMarkdown(FormatTransferSubGroupMarkdown)

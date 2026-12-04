@@ -2731,6 +2731,7 @@ var membershipLevelParams = map[string]map[string]membershipLevels{
 	"project.list_user_starred":      {"min_access_level": membershipEveryRole},
 	"group.list":                     {"min_access_level": membershipEveryRole},
 	"group.subgroups":                {"min_access_level": membershipEveryRole},
+	"group.subgroup_direct_list":     {"min_access_level": membershipEveryRole},
 	"group.projects":                 {"min_access_level": membershipEveryRole},
 	"group.shared_projects":          {"min_access_level": membershipEveryRole},
 	"group.shared_with":              {"min_access_level": membershipEveryRole},

@@ -63,6 +63,14 @@ const (
 
 	toolGroupSharedProjectDelete = "gitlab_group_shared_project_delete"
 	actionGroupSharedProjects    = "group.shared_projects"
+
+	// The group hierarchy and membership reads R-ROUTE's final stack added.
+	toolGroupMemberDirectList    = "gitlab_group_member_direct_list"
+	toolGroupSubgroupDirectList  = "gitlab_group_subgroup_direct_list"
+	toolGroupTransferToOrg       = "gitlab_group_transfer_to_organization"
+	toolGroupCertClusterDiscover = "gitlab_group_cert_cluster_discover"
+	toolGroupHookEventList       = "gitlab_group_hook_event_list"
+	toolGroupAvatarDownload      = "gitlab_group_avatar_download"
 )
 
 // ActionSpecs returns canonical specs for core group and group hook actions.
@@ -145,6 +153,13 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		groupPremiumSpec(groupUpdateSpec("push_rule_edit", toolutil.RouteAction(client, EditPushRule), "gitlab_group_edit_push_rule")),
 		// gitlab_group_delete_push_rule — delete a group's push rules (Premium/Ultimate, destructive).
 		groupPremiumSpec(groupDeleteSpec("push_rule_delete", toolutil.RouteAction(client, DeletePushRuleOutput), "gitlab_group_delete_push_rule")),
+		// The hierarchy and membership reads R-ROUTE's final stack added.
+		groupReadSpec("member_direct_list", toolutil.RouteAction(client, MemberDirectList), toolGroupMemberDirectList),
+		groupReadSpec("subgroup_direct_list", toolutil.RouteAction(client, SubgroupDirectList), toolGroupSubgroupDirectList),
+		groupConfirmedUpdateSpec("transfer_to_organization", toolutil.RouteAction(client, TransferToOrganization), toolGroupTransferToOrg),
+		groupReadSpec("cert_cluster_discover", toolutil.RouteAction(client, CertClusterDiscover), toolGroupCertClusterDiscover),
+		groupPremiumSpec(groupReadSpec("hook_event_list", toolutil.RouteAction(client, HookEventList), toolGroupHookEventList)),
+		groupReadSpec("avatar_download", toolutil.RouteAction(client, AvatarDownload), toolGroupAvatarDownload),
 	}
 }
 
@@ -494,14 +509,14 @@ func applyGroupInputEnums(individualTool string, options *toolutil.ActionSpecOpt
 	// Append rather than assign: applyGroupInputEnums runs after the per-action
 	// switch, so any overrides a future action sets there must be preserved.
 	switch individualTool {
-	case "gitlab_group_list", "gitlab_subgroups_list":
+	case "gitlab_group_list", "gitlab_subgroups_list", toolGroupSubgroupDirectList:
 		options.InputSchemaOverrides = append(
 			options.InputSchemaOverrides,
 			toolutil.SchemaPropertyOverride("order_by", map[string]any{
 				"enum": []any{"name", "path", "id", "similarity"},
 			}),
 		)
-	case "gitlab_group_members_list":
+	case "gitlab_group_members_list", toolGroupMemberDirectList:
 		options.InputSchemaOverrides = append(
 			options.InputSchemaOverrides,
 			toolutil.SchemaPropertyOverride("order_by", map[string]any{
@@ -753,6 +768,63 @@ func applyGroupRelationMetadata(individualTool string, options *toolutil.ActionS
 			},
 		}
 		options.IndividualTool.Description = "List candidate parent groups for transferring a GitLab group. Returns: eligible destination groups with id, name, and full path. See also: gitlab_group_transfer_project, gitlab_group_get, gitlab_subgroups_list."
+	default:
+		applyGroupHierarchyMetadata(individualTool, options)
+	}
+}
+
+// groupIDParamGuidance is the group_id guidance the hierarchy actions share.
+func groupIDParamGuidance(valueSource string) map[string]toolutil.ParameterGuidance {
+	return map[string]toolutil.ParameterGuidance{
+		paramGroupID: {SemanticRole: roleScopeGroup, ValueSource: valueSource, ExampleBinding: `params.group_id:"my-org/platform"`},
+	}
+}
+
+// applyGroupHierarchyMetadata fills in discovery metadata for the group
+// hierarchy and membership reads R-ROUTE's final stack added: the direct
+// members and subgroups, the move to an organization, the certificate-based
+// cluster discovery, a hook's delivered events and the avatar download.
+func applyGroupHierarchyMetadata(individualTool string, options *toolutil.ActionSpecOptions) {
+	switch individualTool {
+	case toolGroupMemberDirectList:
+		options.Usage = "List only the direct members of a group, leaving out anyone who reaches it through an ancestor group or an invited group. group.members lists every member, the inherited ones included."
+		options.Aliases = []string{"list direct group members", "group members without inherited", "who was added to this group directly"}
+		options.RelatedActions = []string{actionGroupMembers, actionGroupMemberAdd, actionGroupGet}
+		options.ParameterGuidance = groupIDParamGuidance("Group numeric ID or full path whose direct members are listed.")
+		options.IndividualTool.Description = "List the direct members of a GitLab group. Returns: members with username, access level, and seat/role metadata, and pagination. See also: gitlab_group_members_list, gitlab_group_member_add."
+	case toolGroupSubgroupDirectList:
+		options.Usage = "List only the immediate subgroups of a group, one level down. group.subgroups lists the descendant groups at every depth. Takes the same filters."
+		options.Aliases = []string{"list direct subgroups", "immediate child groups", "one level of subgroups"}
+		options.RelatedActions = []string{actionGroupSubgroups, actionGroupGet, actionGroupProjects}
+		options.ParameterGuidance = groupIDParamGuidance("Group numeric ID or full path whose direct subgroups are listed.")
+		options.IndividualTool.Description = "List the direct subgroups of a GitLab group. Returns: subgroups with path, name, and visibility, and pagination. See also: gitlab_subgroups_list, gitlab_group_get."
+	case toolGroupTransferToOrg:
+		options.Usage = "Move a top-level group, with its subgroups and projects, into another organization (an experiment). Destructive: it changes who can see the group, so confirm with the user first. Needs the Owner role. A self-managed instance holds one organization, so GitLab answers 400 there for a group already in it."
+		options.Aliases = []string{"move group to organization", "transfer group organization", "change group organization"}
+		options.RelatedActions = []string{actionGroupGet, actionGroupTransfer}
+		options.ParameterGuidance = groupIDParamGuidance("Group numeric ID or full path of the top-level group to move.")
+		options.IndividualTool.Description = "Transfer a GitLab group to an organization. Requires confirmation. Returns: the group as GitLab answered when it accepted the move. See also: gitlab_group_transfer, gitlab_group_get."
+	case toolGroupCertClusterDiscover:
+		options.Usage = "List the certificate-based Kubernetes clusters left in a group's hierarchy, grouped by the group or project that holds them, before GitLab removes them. Counts only the groups and projects where the caller is a Maintainer. Takes the group's numeric ID."
+		options.Aliases = []string{"find certificate based clusters", "discover cert clusters", "legacy kubernetes clusters in group"}
+		options.RelatedActions = []string{actionGroupGet, actionGroupSubgroups}
+		options.ParameterGuidance = map[string]toolutil.ParameterGuidance{
+			paramGroupID: {SemanticRole: roleScopeGroup, ValueSource: "Numeric group ID from group.get. GitLab takes no path here.", ExampleBinding: "params.group_id:42"},
+		}
+		options.IndividualTool.Description = "Discover the certificate-based clusters in a GitLab group's hierarchy. Returns: the clusters (id, name) of each group and project that holds any. See also: gitlab_group_get, gitlab_subgroups_list."
+	case toolGroupHookEventList:
+		options.Usage = "List the events a group webhook delivered, with the request it sent and the answer it got, filtered by status code or class (Premium/Ultimate, Owner role). Pages hold at most 20 events. The hook's secret token is never shown."
+		options.Aliases = []string{"list group hook events", "webhook delivery log", "group webhook history"}
+		options.RelatedActions = []string{actionGroupHookGet, actionGroupHookList, "group.hook_resend_event"}
+		options.ParameterGuidance = groupIDParamGuidance("Group numeric ID or full path that owns the hook.")
+		options.ParameterGuidance[paramHookID] = toolutil.ParameterGuidance{SemanticRole: "hook_id", ValueSource: hintHookIDSource, ExampleBinding: "params.hook_id:7"}
+		options.IndividualTool.Description = "List the delivered events of a GitLab group webhook (Premium/Ultimate). Returns: each event's trigger, URL, request and response headers and bodies, status, and duration, and pagination. See also: gitlab_group_hook_get, gitlab_group_hook_resend_event."
+	case toolGroupAvatarDownload:
+		options.Usage = "Download a group's avatar image, base64-encoded, up to the shared download ceiling. GitLab answers 404 for a group that has no avatar."
+		options.Aliases = []string{"download group avatar", "get group image", "fetch group logo"}
+		options.RelatedActions = []string{actionGroupGet, "group.upload_avatar"}
+		options.ParameterGuidance = groupIDParamGuidance("Group numeric ID or full path whose avatar is downloaded.")
+		options.IndividualTool.Description = "Download the avatar of a GitLab group. Returns: the image base64-encoded with its media type and size. See also: gitlab_group_get, gitlab_group_upload_avatar."
 	}
 }
 

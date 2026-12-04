@@ -1003,6 +1003,38 @@ var upstreamWaits = []Entry{
 		Reason: "client-go's GroupEpicBoardsService models the boards and not their lists, which ee/lib/api/epic_boards.rb mounts, so group.epic_board_list_list and get send their request through NewRequest and decode the package's boardListAPI, which adds the list_type and collapsed keys BoardList lacks",
 	},
 	{
+		Category:   CategoryUpstream,
+		Sites:      []string{"groups.TransferToOrganization"},
+		Predicates: []Predicate{NoMethodFor{Route: "POST /groups/:/transfer_to_organization"}},
+		Reason:     "client-go models no organization route, the experiment lib/api/groups.rb mounts to move a group into an organization among them, so group.transfer_to_organization sends it through NewRequest and decodes client-go's Group with the detail keys read from the captured answer",
+	},
+	{
+		Category:   CategoryUpstream,
+		Sites:      []string{"groups.CertClusterDiscover"},
+		Predicates: []Predicate{NoMethodFor{Route: "GET /discover-cert-based-clusters"}},
+		Reason:     "client-go has no method for GET /discover-cert-based-clusters, the temporary route lib/api/cluster_discovery.rb mounts to find the certificate-based clusters left in a group's hierarchy, so group.cert_cluster_discover sends it through NewRequest and decodes the two maps of the DiscoveredClusters entity into a type of the package's own",
+	},
+	{
+		Category:   CategoryUpstream,
+		Sites:      []string{"groups.HookEventList"},
+		Predicates: []Predicate{NoMethodFor{Route: "GET /groups/:/hooks/:/events"}, LacksKey{Type: "ListOptions", Key: "Status"}},
+		Reason:     "client-go's GroupHooks resend one delivered event and list none, so group.hook_event_list sends GET /groups/:id/hooks/:hook_id/events, which lib/api/hooks/events.rb mounts, through NewRequest, the status filter beside client-go's ListOptions, decoding the WebHookLog entity into a type of the package's own",
+	},
+	{
+		Category: CategoryUpstream,
+		Sites:    []string{"groupmembers.doOverride", "groupmembers.sendNoContent", "groupmembers.ListPending", "groupmembers.ListBillableIndirect"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "POST /groups/:/members/:/override"},
+			NoMethodFor{Route: "DELETE /groups/:/members/:/override"},
+			NoMethodFor{Route: "PUT /groups/:/members/:/approve"},
+			NoMethodFor{Route: "POST /groups/:/members/approve_all"},
+			NoMethodFor{Route: "GET /groups/:/pending_members"},
+			NoMethodFor{Route: "PUT /groups/:/members/:/state"},
+			NoMethodFor{Route: "GET /groups/:/billable_members/:/indirect"},
+		},
+		Reason: "client-go's GroupMembersService and Groups model the members, the billable members and their direct memberships, and none of the seven member routes ee/lib/ee/api/members.rb mounts for the LDAP override, the approval of members awaiting it, the pending members, a user's membership state and a billable member's indirect memberships, so the group.group_member_override_*, approve, approve_all, state_update, pending_member_list and billable_member_indirect_list actions send their request through NewRequest, decoding client-go's GroupMember and BillableUserMembership and the PendingMember entity into a type of the package's own",
+	},
+	{
 		Category: CategoryUpstream,
 		Sites:    []string{"dependencies.postNamespaceExport"},
 		Predicates: []Predicate{
