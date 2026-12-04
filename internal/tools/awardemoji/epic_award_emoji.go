@@ -35,22 +35,21 @@ const (
 	epicEmojiCreateHint       = "the emoji name must be a GitLab shortname without colons (e.g. \"thumbsup\"), and GitLab refuses an emoji the user already awarded"
 )
 
-// EpicListInput names the epic whose awards are listed.
+// EpicListInput names the epic whose awards are listed. It offers no order_by
+// or sort: the epic award routes declare only the page and per_page, and
+// GitLab drops an ordering it is sent there without an error.
 type EpicListInput struct {
 	FullPath string `json:"full_path" jsonschema:"Full path or numeric ID of the group the epic belongs to,required"`
 	EpicIID  int64  `json:"epic_iid" jsonschema:"Epic IID (the number shown in the group, not the global epic ID),required"`
-	OrderBy  string `json:"order_by,omitempty" jsonschema:"Column to order results by (e.g. created_at, updated_at, id)."`
-	Sort     string `json:"sort,omitempty" jsonschema:"Sort order: 'asc' or 'desc'."`
 	toolutil.PaginationInput
 }
 
-// EpicNoteListInput names the epic note whose awards are listed.
+// EpicNoteListInput names the epic note whose awards are listed. Like
+// [EpicListInput], it offers only the pagination its route declares.
 type EpicNoteListInput struct {
 	FullPath string `json:"full_path" jsonschema:"Full path or numeric ID of the group the epic belongs to,required"`
 	EpicIID  int64  `json:"epic_iid" jsonschema:"Epic IID (the number shown in the group, not the global epic ID),required"`
 	NoteID   int64  `json:"note_id" jsonschema:"Numeric ID of the note on the epic,required"`
-	OrderBy  string `json:"order_by,omitempty" jsonschema:"Column to order results by (e.g. created_at, updated_at, id)."`
-	Sort     string `json:"sort,omitempty" jsonschema:"Sort order: 'asc' or 'desc'."`
 	toolutil.PaginationInput
 }
 
@@ -216,7 +215,7 @@ func ListEpicAwardEmoji(ctx context.Context, client *gitlabclient.Client, input 
 	if err != nil {
 		return ListOutput{}, err
 	}
-	query := emojiListQuery{pagination: input.PaginationInput, orderBy: input.OrderBy, sort: input.Sort}
+	query := emojiListQuery{pagination: input.PaginationInput}
 	return listEpicAwards(ctx, client, op, fmt.Sprintf(epicAwardsPathFormat, target.group, target.iid), query, epicEmojiNotFoundHint)
 }
 
@@ -279,7 +278,7 @@ func ListEpicNoteAwardEmoji(ctx context.Context, client *gitlabclient.Client, in
 	if err != nil {
 		return ListOutput{}, err
 	}
-	query := emojiListQuery{pagination: input.PaginationInput, orderBy: input.OrderBy, sort: input.Sort}
+	query := emojiListQuery{pagination: input.PaginationInput}
 	return listEpicAwards(ctx, client, op, fmt.Sprintf(epicNoteAwardsPathFormat, target.group, target.iid, target.note), query, epicNoteEmojiNotFoundHint)
 }
 

@@ -25,12 +25,12 @@ import (
 const epicDiscussionPathFormat = "groups/%s/epics/%d/discussions/%s"
 
 // resolveNotFoundHint is the hint a refused resolution carries.
-const resolveNotFoundHint = "epic_id is the epic's numeric ID, the id group.epic_list answers, not its iid (GitLab answers 404 to an iid here) nor the work item ID; verify discussion_id with group.epic_discussion_list"
+const resolveNotFoundHint = "epic_id is the epic's numeric ID, the id of a group.epic_list result whose id differs from its work_item_id (a list sent without Work Items filters such as author_username, confidential or a cursor), not its iid (GitLab answers 404 to an iid here) nor the work item ID; verify discussion_id with group.epic_discussion_list"
 
 // ResolveInput names the epic thread to resolve or reopen.
 type ResolveInput struct {
 	FullPath     string `json:"full_path" jsonschema:"Full path or numeric ID of the group the epic belongs to,required"`
-	EpicID       int64  `json:"epic_id" jsonschema:"Numeric ID of the epic (the id group.epic_list answers), not its IID,required"`
+	EpicID       int64  `json:"epic_id" jsonschema:"Numeric ID of the epic (the id of a group.epic_list result whose id differs from its work_item_id), not its IID nor its work item ID,required"`
 	DiscussionID string `json:"discussion_id" jsonschema:"Discussion thread ID (hex hash or full Discussion GID),required"`
 	Resolved     *bool  `json:"resolved" jsonschema:"true resolves the thread and false reopens it,required"`
 }

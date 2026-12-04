@@ -186,16 +186,16 @@ func decorateEpicDiscussionMeta(options *toolutil.ActionSpecOptions, individualT
 		options.ParameterGuidance["note_id"] = noteIDGuidance()
 		options.IndividualTool.Description = "Delete a note from an epic discussion thread (destructive). Returns: a deletion confirmation message. See also: gitlab_update_epic_discussion_note, gitlab_get_epic_discussion, gitlab_list_epic_discussions."
 	case "gitlab_epic_discussion_resolve":
-		options.Usage = "Resolve (resolved=true) or reopen (resolved=false) a discussion thread on a group epic, through the Epics REST API, which GitLab deprecated in 17.0 and plans to remove in API v5. Takes the epic's numeric ID, the id group.epic_list answers, not its iid, and the thread's discussion_id from group.epic_discussion_list. A thread opened as a discussion is resolvable, and a standalone comment is not."
+		options.Usage = "Resolve (resolved=true) or reopen (resolved=false) a discussion thread on a group epic, through the Epics REST API, which GitLab deprecated in 17.0 and plans to remove in API v5. Takes the epic's numeric ID, not its iid: the id of a group.epic_list result whose id differs from its work_item_id, which a list sent without Work Items filters (author_username, confidential, a cursor) answers. Takes the thread's discussion_id from group.epic_discussion_list. A thread opened as a discussion is resolvable, and a standalone comment is not."
 		options.Aliases = []string{"gitlab_epic_discussion_resolve", "resolve epic discussion", "unresolve epic thread", "reopen epic discussion", "mark epic thread resolved"}
 		options.RelatedActions = []string{actionDiscussionList, actionDiscussionGet, actionEpicList}
 		options.ParameterGuidance = map[string]toolutil.ParameterGuidance{
 			"full_path": epicScopeGuidance()["full_path"],
 			"epic_id": {
 				SemanticRole:     "epic_id",
-				ValueSource:      "Numeric epic ID from the id field of a group.epic_list response.",
+				ValueSource:      "Numeric epic ID from the id field of a group.epic_list result whose id differs from its work_item_id, as a list sent without Work Items filters (author_username, confidential, a cursor) answers.",
 				ExampleBinding:   "params.epic_id:4",
-				CommonConfusions: []string{"This route takes the epic's ID, not its group-scoped IID nor the work item ID group.epic_get answers."},
+				CommonConfusions: []string{"This route takes the epic's ID, not its group-scoped IID nor the work item ID group.epic_get answers. A group.epic_list filtered through the Work Items API puts the work item ID in id, equal to work_item_id, and GitLab answers 404 to it here."},
 			},
 			"discussion_id": discussionIDGuidance(),
 		}

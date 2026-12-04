@@ -223,13 +223,13 @@ var eventActionMeta = map[string]eventActionMetaEntry{
 		related:     []string{actionEpicLabelList, actionEpicGet, actionEpicList, actionGroupGet},
 	},
 	"gitlab_epic_state_event_list": {
-		usage:       "List the state-change audit events for one group epic (when it was closed or reopened and by whom). Takes the epic's numeric ID, the id group.epic_list answers, not its iid. Uses the Epics REST API, which GitLab deprecated in 17.0 and plans to remove in API v5. Requires GitLab Premium/Ultimate.",
+		usage:       "List the state-change audit events for one group epic (when it was closed or reopened and by whom). Takes the epic's numeric ID, not its iid: the id of a group.epic_list result whose id differs from its work_item_id, which a list sent without Work Items filters (author_username, confidential, a cursor) answers. Uses the Epics REST API, which GitLab deprecated in 17.0 and plans to remove in API v5. Requires GitLab Premium/Ultimate.",
 		aliases:     []string{"list epic state events", "epic state history", "when was epic closed", "epic reopen history"},
 		description: "List state events for a group epic (Premium/Ultimate). Returns: state events with the state, the acting user, timestamps, and pagination metadata. See also: gitlab_epic_state_event_get, gitlab_epic_list.",
 		related:     []string{actionEpicStateGet, actionEpicLabelList, actionEpicList, actionGroupGet},
 	},
 	"gitlab_epic_state_event_get": {
-		usage:       "Fetch one group epic state-change event by id (a single close or reopen). Takes the epic's numeric ID, the id group.epic_list answers, not its iid. Requires GitLab Premium/Ultimate.",
+		usage:       "Fetch one group epic state-change event by id (a single close or reopen). Takes the epic's numeric ID, not its iid: the id of a group.epic_list result whose id differs from its work_item_id, which a list sent without Work Items filters (author_username, confidential, a cursor) answers. Uses the Epics REST API, which GitLab deprecated in 17.0 and plans to remove in API v5. Requires GitLab Premium/Ultimate.",
 		aliases:     []string{"get epic state event", "show epic state change", "fetch epic close event"},
 		description: "Get a single state event for a group epic (Premium/Ultimate). Returns: the event with the state, the acting user, and its timestamp. See also: gitlab_epic_state_event_list, gitlab_epic_list.",
 		related:     []string{actionEpicStateList, actionEpicLabelGet, actionEpicList, actionGroupGet},

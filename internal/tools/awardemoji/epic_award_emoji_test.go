@@ -36,7 +36,7 @@ func TestEpicAwardEmoji_Routes(t *testing.T) {
 		call   func(context.Context, *gitlabclient.Client) (any, error)
 	}{
 		{name: "list", method: http.MethodGet, path: "/api/v4/groups/my%2Fgroup/epics/2/award_emoji", call: func(ctx context.Context, c *gitlabclient.Client) (any, error) {
-			return ListEpicAwardEmoji(ctx, c, EpicListInput{FullPath: "my/group", EpicIID: 2, OrderBy: "created_at"})
+			return ListEpicAwardEmoji(ctx, c, EpicListInput{FullPath: "my/group", EpicIID: 2})
 		}},
 		{name: "get", method: http.MethodGet, path: "/api/v4/groups/my%2Fgroup/epics/2/award_emoji/7", call: func(ctx context.Context, c *gitlabclient.Client) (any, error) {
 			return GetEpicAwardEmoji(ctx, c, EpicAwardInput{FullPath: "my/group", EpicIID: 2, AwardID: 7})

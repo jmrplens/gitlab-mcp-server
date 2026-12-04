@@ -99,7 +99,7 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		premiumMemberWriteSpec(specMemberOverrideSet, toolutil.RouteAction(client, SetOverride), toolMemberOverrideSet),
 		premiumMemberRemoveSpec(specMemberOverrideRemove, toolutil.DestructiveAction(client, RemoveOverride), toolMemberOverrideRemove),
 		premiumMemberWriteSpec(specMemberApprove, toolutil.RouteAction(client, Approve), toolMemberApprove),
-		premiumMemberWriteSpec(specMemberApproveAll, toolutil.RouteAction(client, ApproveAll), toolMemberApproveAll),
+		premiumMemberConfirmedWriteSpec(specMemberApproveAll, toolutil.RouteAction(client, ApproveAll), toolMemberApproveAll),
 		memberStateUpdateSpec(client),
 	}
 }
@@ -122,11 +122,30 @@ func premiumMemberRemoveSpec(name string, route toolutil.ActionRoute, individual
 	return toolutil.NewDeleteActionSpec(name, route, options)
 }
 
-// memberStateUpdateSpec is premiumMemberWriteSpec with state held to the two
-// values ee/lib/ee/api/members.rb accepts.
+// premiumMemberConfirmedWriteSpec is premiumMemberWriteSpec for an update that
+// asks for confirmation. Only the destructive bit changes: the constructor,
+// and with it the idempotency hint, stays the update's. group_member_approve_all
+// takes it, because one call admits every membership awaiting approval in the
+// top-level group's hierarchy, users nobody reviewed one by one, and each one
+// takes a billable seat that reverting the membership does not give back.
+func premiumMemberConfirmedWriteSpec(name string, route toolutil.ActionRoute, individualTool string) toolutil.ActionSpec {
+	options := groupMemberOptions(individualTool)
+	options.Edition = "premium"
+	options.Destructive = true
+	decorateGroupMemberMeta(&options, individualTool)
+	return toolutil.NewUpdateActionSpec(name, route, options)
+}
+
+// memberStateUpdateSpec is premiumMemberConfirmedWriteSpec with state held to
+// the two values ee/lib/ee/api/members.rb accepts. It asks for confirmation
+// because state=awaiting runs Members::AwaitService, which holds every
+// membership of the user in the top-level group's hierarchy and so takes the
+// user's access to all of its subgroups and projects away in one call, the
+// effect users.block and users.deactivate are destructive for.
 func memberStateUpdateSpec(client *gitlabclient.Client) toolutil.ActionSpec {
 	options := groupMemberOptions(toolMemberStateUpdate)
 	options.Edition = "premium"
+	options.Destructive = true
 	decorateGroupMemberMeta(&options, toolMemberStateUpdate)
 	options.InputSchemaOverrides = append(options.InputSchemaOverrides, toolutil.SchemaEnumOverride("state", "awaiting", "active"))
 	return toolutil.NewUpdateActionSpec(specMemberStateUpdate, toolutil.RouteAction(client, UpdateState), options)
@@ -537,7 +556,7 @@ var groupMemberActionMeta = map[string]groupMemberActionMetaEntry{
 		description: "Approve a group membership awaiting approval (Premium/Ultimate). Returns: a confirmation naming the membership. See also: gitlab_group_pending_member_list, gitlab_group_member_approve_all.",
 	},
 	toolMemberApproveAll: {
-		usage:   "Approve every membership awaiting approval in a top-level group and its hierarchy at once (Premium/Ultimate, Owner role). Each one approved takes a seat. To approve a single membership instead, use group.group_member_approve.",
+		usage:   "Approve every membership awaiting approval in a top-level group and its hierarchy at once (Premium/Ultimate, Owner role). Destructive: requires confirmation, since it admits users nobody reviewed one by one and each one approved takes a billable seat. To approve a single membership instead, use group.group_member_approve.",
 		aliases: []string{"approve all pending members", "activate all awaiting members", "bulk approve group members", "approve every awaiting membership"},
 		related: []string{actionPendingMembers, actionMemberApprove},
 		guidance: map[string]toolutil.ParameterGuidance{
@@ -555,7 +574,7 @@ var groupMemberActionMeta = map[string]groupMemberActionMetaEntry{
 		description: "List the pending members of a top-level group (Premium/Ultimate). Returns: each membership's id, the user's name, username and web URL or the invited email, and the invited and approved flags, plus pagination. See also: gitlab_group_member_approve, gitlab_group_member_approve_all.",
 	},
 	toolMemberStateUpdate: {
-		usage:   "Set every membership of a user in a top-level group's hierarchy to awaiting (held for approval, no seat) or active (Premium/Ultimate, Owner role), by group_id, user_id and state.",
+		usage:   "Set every membership of a user in a top-level group's hierarchy to awaiting (held for approval, no seat) or active (Premium/Ultimate, Owner role), by group_id, user_id and state. Destructive: requires confirmation, since awaiting takes the user's access to every group and project of the hierarchy away at once.",
 		aliases: []string{"set member state", "put member awaiting", "activate member state", "deactivate group member seat"},
 		related: []string{actionPendingMembers, actionMemberApprove, actionMemberGet},
 		guidance: map[string]toolutil.ParameterGuidance{

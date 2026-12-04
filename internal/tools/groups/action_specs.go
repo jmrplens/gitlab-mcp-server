@@ -245,7 +245,7 @@ func groupUpdateSpec(name string, route toolutil.ActionRoute, individualTool str
 
 // groupConfirmedUpdateSpec is an update that asks for confirmation. Only the
 // destructive bit changes: the constructor, and with it the idempotency hint,
-// stays the update's. Three actions take it:
+// stays the update's. Four actions take it:
 //
 //   - transfer and transfer_project: a transfer changes the path and the URLs
 //     of the project or the group and of everything under it, and who
@@ -253,6 +253,10 @@ func groupUpdateSpec(name string, route toolutil.ActionRoute, individualTool str
 //     granted stop reaching it. project.transfer makes the same move through
 //     PUT /projects/:id/transfer and is destructive, so the three actions
 //     that move a namespace answer alike.
+//   - transfer_to_organization: moving a top-level group, with its subgroups
+//     and projects, into another organization changes the organization they
+//     belong to, and with it who can see the group, which is what the other
+//     three moves of a namespace ask for confirmation for.
 //   - archive: archiving a group does more than make it and its projects
 //     read-only. GitLab takes every project of the group out of its fork
 //     network and closes the open merge requests from and to their forks, and

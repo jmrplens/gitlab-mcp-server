@@ -1600,6 +1600,15 @@ var knownRouteDestructiveExceptions = map[string]struct{}{
 	// credits, so it is confirmed though its verb (unexclude) is not destructive.
 	// See orbitMutateSpec in internal/tools/orbit/action_specs.go.
 	"orbit.unexclude_group": {},
+	// group.group_member_state_update with state=awaiting holds every
+	// membership of a user in the top-level group's hierarchy, which takes the
+	// user's access to all of it away in one call, the effect users.block and
+	// users.deactivate are confirmed for. group.group_member_approve_all admits
+	// every membership awaiting approval at once, each taking a billable seat.
+	// See memberStateUpdateSpec and premiumMemberConfirmedWriteSpec in
+	// internal/tools/groupmembers/action_specs.go.
+	"group.group_member_state_update": {},
+	"group.group_member_approve_all":  {},
 }
 
 // isExactMatchException reports whether an action name is too generic for the

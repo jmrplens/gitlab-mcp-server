@@ -25,19 +25,19 @@ const (
 )
 
 // epicStateEventsHint is the hint a refused epic state event read carries.
-const epicStateEventsHint = "epic_id is the epic's numeric ID, the id group.epic_list answers, not its iid (GitLab answers 404 to an iid here) nor the work item ID; epics need GitLab Premium or Ultimate"
+const epicStateEventsHint = "epic_id is the epic's numeric ID, the id of a group.epic_list result whose id differs from its work_item_id (a list sent without Work Items filters such as author_username, confidential or a cursor), not its iid (GitLab answers 404 to an iid here) nor the work item ID; epics need GitLab Premium or Ultimate"
 
 // ListGroupEpicStateEventsInput names the epic whose state events are listed.
 type ListGroupEpicStateEventsInput struct {
 	GroupID toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
-	EpicID  int64                `json:"epic_id" jsonschema:"Numeric ID of the epic (the id group.epic_list answers), not its IID,required"`
+	EpicID  int64                `json:"epic_id" jsonschema:"Numeric ID of the epic (the id of a group.epic_list result whose id differs from its work_item_id), not its IID nor its work item ID,required"`
 	toolutil.PaginationInput
 }
 
 // GetGroupEpicStateEventInput names one state event of an epic.
 type GetGroupEpicStateEventInput struct {
 	GroupID      toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
-	EpicID       int64                `json:"epic_id" jsonschema:"Numeric ID of the epic (the id group.epic_list answers), not its IID,required"`
+	EpicID       int64                `json:"epic_id" jsonschema:"Numeric ID of the epic (the id of a group.epic_list result whose id differs from its work_item_id), not its IID nor its work item ID,required"`
 	StateEventID int64                `json:"state_event_id" jsonschema:"State event ID,required"`
 }
 
