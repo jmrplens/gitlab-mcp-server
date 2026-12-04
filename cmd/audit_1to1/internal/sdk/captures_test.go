@@ -1078,6 +1078,8 @@ var witnessDeclared = map[string]string{
 	"toolutil.NamespaceExtra.additional_purchased_storage_size":               "kept-for-null 1",
 	"toolutil.NamespaceExtra.extra_shared_runners_minutes_limit":              "kept-for-null 1",
 	"toolutil.NamespaceExtra.shared_runners_minutes_limit":                    "kept-for-null 1",
+	"pipelines.mineExtra.duration":                                            "kept-for-null 1",
+	"pipelines.mineExtra.queued_duration":                                     "kept-for-null 1",
 	"toolutil.PipelineExtra.duration":                                         "kept-for-null 1",
 	"toolutil.PipelineExtra.queued_duration":                                  "kept-for-null 1",
 	"mrapprovals.enterpriseApprovalCapture.approvals_left":                    "kept-for-presence 1",

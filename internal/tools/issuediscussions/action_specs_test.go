@@ -72,6 +72,24 @@ func TestActionSpecs_CallAllRoutes(t *testing.T) {
 			wantMethod: http.MethodDelete,
 			wantPath:   "/api/v4/projects/42/issues/10/discussions/abc123/notes/300",
 		},
+		{
+			tool:       noteListTool,
+			args:       map[string]any{"project_id": "42", "issue_iid": 10, "discussion_id": testDiscussionID},
+			wantMethod: http.MethodGet,
+			wantPath:   "/api/v4/projects/42/issues/10/discussions/abc123/notes",
+		},
+		{
+			tool:       noteGetTool,
+			args:       map[string]any{"project_id": "42", "issue_iid": 10, "discussion_id": testDiscussionID, "note_id": 300},
+			wantMethod: http.MethodGet,
+			wantPath:   "/api/v4/projects/42/issues/10/discussions/abc123/notes/300",
+		},
+		{
+			tool:       resolveTool,
+			args:       map[string]any{"project_id": "42", "issue_iid": 10, "discussion_id": testDiscussionID, "resolved": true},
+			wantMethod: http.MethodPut,
+			wantPath:   "/api/v4/projects/42/issues/10/discussions/abc123",
+		},
 	}
 
 	for _, tt := range tests {
@@ -217,6 +235,9 @@ func TestActionSpecs_DiscoveryMetadata(t *testing.T) {
 		{"gitlab_add_issue_discussion_note", "Reply to an existing issue discussion thread"},
 		{"gitlab_update_issue_discussion_note", "Edit the body of an existing note"},
 		{"gitlab_delete_issue_discussion_note", "Permanently delete a note"},
+		{noteListTool, "List the notes of one discussion thread on an issue"},
+		{noteGetTool, "Read one note of an issue discussion thread"},
+		{resolveTool, "Resolve an issue discussion thread"},
 	}
 
 	for _, tc := range tools {
@@ -307,6 +328,9 @@ func TestActionSpecs_Annotations_MatchWhatEachActionDoes(t *testing.T) {
 		{"gitlab_add_issue_discussion_note", false, false, false},
 		{"gitlab_update_issue_discussion_note", false, true, false},
 		{"gitlab_delete_issue_discussion_note", false, true, true},
+		{noteListTool, true, true, false},
+		{noteGetTool, true, true, false},
+		{resolveTool, false, true, false},
 	}
 
 	for _, tt := range tests {
@@ -349,8 +373,14 @@ func issueDiscussionsActionHandler() http.Handler {
 			testutil.RespondJSON(w, http.StatusCreated, noteJSONCoverage)
 		case r.Method == http.MethodPut && strings.Contains(path, "/notes/"):
 			testutil.RespondJSON(w, http.StatusOK, noteJSONCoverage)
+		case r.Method == http.MethodPut && strings.Contains(path, "/discussions/"):
+			testutil.RespondJSON(w, http.StatusOK, discussionJSONCoverage)
 		case r.Method == http.MethodDelete && strings.Contains(path, "/notes/"):
 			w.WriteHeader(http.StatusNoContent)
+		case r.Method == http.MethodGet && strings.HasSuffix(path, "/notes"):
+			testutil.RespondJSON(w, http.StatusOK, "["+noteJSONCoverage+"]")
+		case r.Method == http.MethodGet && strings.Contains(path, "/notes/"):
+			testutil.RespondJSON(w, http.StatusOK, noteJSONCoverage)
 		case r.Method == http.MethodGet && strings.Contains(path, "/discussions/"):
 			testutil.RespondJSON(w, http.StatusOK, discussionJSONCoverage)
 		case r.Method == http.MethodGet && strings.HasSuffix(path, "/discussions"):

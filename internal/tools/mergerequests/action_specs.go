@@ -31,6 +31,9 @@ const (
 	actionMRPipelines       = "merge_request.pipelines"
 	actionMRRelatedIssues   = "merge_request.related_issues"
 	actionMRDependencies    = "merge_request.dependencies_list"
+	actionMRBlockees        = "merge_request.blockees_list"
+	actionMRDependencyGet   = "merge_request.dependency_get"
+	actionMRDependencyDel   = "merge_request.dependency_delete"
 	actionMRParticipants    = "merge_request.participants"
 	actionMRTimeStats       = "merge_request.time_stats"
 	actionMRTimeEstimateSet = "merge_request.time_estimate_set"
@@ -153,6 +156,21 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		mergeRequestPremiumSpec(mergeRequestDeleteSpec("dependency_delete", toolutil.RouteAction(client, DeleteDependencyOutput), "gitlab_mr_dependency_delete")),
 		// gitlab_mr_dependencies_list — list blocking dependencies (Premium/Ultimate).
 		mergeRequestPremiumSpec(mergeRequestReadSpec("dependencies_list", toolutil.RouteAction(client, GetDependencies), "gitlab_mr_dependencies_list")),
+		// gitlab_mr_create_ci_config: open the merge request that adds a CI/CD
+		// configuration to a project. Only GitLab's EE codebase mounts the
+		// route, so a CE instance answers 404 and the spec is Premium, as the
+		// token exchange is.
+		mergeRequestPremiumSpec(mergeRequestCreateSpec("create_ci_config", toolutil.RouteAction(client, CreateCIConfig), "gitlab_mr_create_ci_config")),
+		// gitlab_mr_dependency_get: read one blocking dependency (Premium/Ultimate).
+		mergeRequestPremiumSpec(mergeRequestReadSpec("dependency_get", toolutil.RouteAction(client, GetDependency), "gitlab_mr_dependency_get")),
+		// gitlab_mr_blockees_list: list the merge requests this one blocks (Premium/Ultimate).
+		mergeRequestPremiumSpec(mergeRequestReadSpec("blockees_list", toolutil.RouteAction(client, ListBlockees), "gitlab_mr_blockees_list")),
+		// gitlab_mr_legacy_changes: the MR with every changed file, through the deprecated changes route.
+		mergeRequestReadSpec("legacy_changes", toolutil.RouteAction(client, LegacyChanges), "gitlab_mr_legacy_changes"),
+		// gitlab_mr_merge_ref: merge the source into refs/merge-requests/:iid/merge and read its HEAD.
+		mergeRequestReadSpec("merge_ref", toolutil.RouteAction(client, MergeRef), "gitlab_mr_merge_ref"),
+		// gitlab_mr_code_review_analytics: a project's open MRs with review metrics (Premium/Ultimate).
+		mergeRequestPremiumSpec(mergeRequestReadSpec("code_review_analytics", toolutil.RouteAction(client, CodeReviewAnalytics), "gitlab_mr_code_review_analytics")),
 	}
 }
 
@@ -387,7 +405,7 @@ func mergeRequestActionMetadataTable() map[string]mergeRequestActionMetadata {
 		"dependency_create": {
 			usage:       "Add a blocking dependency so this merge request cannot merge until the specified blocking MR is merged. Name the blocking MR once, by its global ID (blocking_merge_request_id) or by its IID (blocking_merge_request_iid), with blocking_project_id when it belongs to another project.",
 			aliases:     []string{"create merge request dependency", "add mr dependency", "block mr on another mr"},
-			related:     []string{"merge_request.dependency_delete", actionMRDependencies, actionMRMerge},
+			related:     []string{actionMRDependencyDel, actionMRDependencies, actionMRMerge},
 			description: "Add a blocking dependency to a merge request. Returns: the created dependency linking the MR to its blocking MR. See also: gitlab_mr_dependency_delete, gitlab_mr_dependencies_list.",
 		},
 		"dependency_delete": {
@@ -396,11 +414,47 @@ func mergeRequestActionMetadataTable() map[string]mergeRequestActionMetadata {
 			related:     []string{"merge_request.dependency_create", actionMRDependencies},
 			description: "Remove a blocking dependency from a merge request. Returns: a success confirmation naming the dependency, the MR, and the project. See also: gitlab_mr_dependency_create, gitlab_mr_dependencies_list.",
 		},
+		"create_ci_config": {
+			usage:       "Open a merge request that adds a CI/CD configuration to a project whose default branch has none. GitLab branches add-ci-config- plus a random suffix off the default branch, commits its Getting-Started .gitlab-ci.yml template to the project's CI configuration path and opens the merge request into the default branch. Refused when the project has no default branch or already has a CI configuration on it.",
+			aliases:     []string{"create ci config merge request", "add gitlab-ci.yml", "set up ci for project", "add ci configuration"},
+			related:     []string{actionMRGet, actionMRMerge, "repository.file_get"},
+			description: "Open a merge request that adds GitLab's Getting-Started CI/CD configuration to a project without one. Returns: the created MR with IID, title, source and target branches, state, and web URL. See also: gitlab_mr_get, gitlab_mr_merge.",
+		},
 		"dependencies_list": {
 			usage:       "List the blocking dependencies of a merge request (the MRs that must merge first), one page at a time with page and per_page.",
 			aliases:     []string{"list merge request dependencies", "list mr dependencies", "show mr blockers"},
-			related:     []string{"merge_request.dependency_create", "merge_request.dependency_delete"},
+			related:     []string{"merge_request.dependency_create", actionMRDependencyDel},
 			description: "List a merge request's blocking dependencies. Returns: the dependency links with blocking MR references and their states, with pagination metadata. See also: gitlab_mr_dependency_create, gitlab_mr_dependency_delete.",
+		},
+		"dependency_get": {
+			usage:       "Read one blocking dependency of a merge request by block_id, the dependency's own id as " + actionMRDependencies + " reports it, with both the blocking and the blocked merge request.",
+			aliases:     []string{"get merge request dependency", "show mr dependency", "read mr block"},
+			related:     []string{actionMRDependencies, actionMRDependencyDel, actionMRBlockees},
+			description: "Get one blocking dependency of a merge request. Returns: the dependency with its blocking and blocked merge requests and the project ID. See also: gitlab_mr_dependencies_list, gitlab_mr_dependency_delete, gitlab_mr_blockees_list.",
+		},
+		"blockees_list": {
+			usage:       "List the merge requests this merge request blocks, the ones that cannot merge until it does, one page at a time with page and per_page. " + actionMRDependencies + " goes the other way, to the merge requests that block this one.",
+			aliases:     []string{"list merge requests blocked by mr", "list mr blockees", "what does this mr block"},
+			related:     []string{actionMRDependencies, "merge_request.dependency_get", actionMRMerge},
+			description: "List the merge requests a merge request blocks. Returns: the dependency links with each blocked merge request's reference and state, with pagination metadata. See also: gitlab_mr_dependencies_list, gitlab_mr_dependency_get.",
+		},
+		"legacy_changes": {
+			usage:       "Read a merge request together with every file it changes in one answer, through the changes route GitLab deprecated in 15.7. Prefer " + actionChangesGet + ", which pages the diffs, and use this when one answer with the merge request and all its diffs is needed. overflow true means the database's diff limits cut the list short, which access_raw_diffs lifts.",
+			aliases:     []string{"merge request changes", "mr with diffs", "legacy mr changes"},
+			related:     []string{actionChangesGet, actionMRGet, actionMRCommits},
+			description: "Get a merge request with all of its changed files through the deprecated changes route. Returns: the merge request, each changed file with its paths, modes, diff and new, renamed and deleted flags, and whether the list overflowed. See also: gitlab_mr_changes_get, gitlab_mr_get.",
+		},
+		"merge_ref": {
+			usage:       "Merge a merge request's source branch into its merge ref, refs/merge-requests/:iid/merge, without touching the target branch, and read the ref's HEAD commit. Use it to find out whether the merge request merges cleanly and to get the commit a merge would produce. A merge request with conflicts is refused.",
+			aliases:     []string{"merge request merge ref", "test merge mr", "does this mr merge cleanly"},
+			related:     []string{actionMRGet, actionMRMerge, "merge_request.rebase"},
+			description: "Merge a merge request into its merge ref and read the ref's HEAD. Returns: the commit ID of refs/merge-requests/:iid/merge. See also: gitlab_mr_get, gitlab_mr_merge, gitlab_mr_rebase.",
+		},
+		"code_review_analytics": {
+			usage:       "List a project's open merge requests with the review metrics of Code Review Analytics: comment count, approvers, hours in review and the size of the change, filtered by labels and milestone and their negations, one page at a time. project_id is the numeric project ID. Requires Premium/Ultimate.",
+			aliases:     []string{"code review analytics", "merge request review metrics", "how long are mrs in review"},
+			related:     []string{actionMRList, actionMRGet, "project.get"},
+			description: "List a project's open merge requests with their code review metrics. Returns: each merge request with its title, author, milestone, approvers, notes count, review time in hours and diff stats, with pagination metadata. See also: gitlab_mr_list, gitlab_mr_get.",
 		},
 	}
 }

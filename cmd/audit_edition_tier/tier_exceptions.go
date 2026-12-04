@@ -36,6 +36,8 @@ const (
 	docBillableMembersPrem  = "billable members = Premium"
 
 	docMRApprovalRulesPremium = "merge_request_approvals.md per-MR approval-rule sections = Premium override"
+
+	docIncidentMetricImagesPremium = "incident metric images: mounted only by ee/lib/ee/api/issues.rb (404 on CE) and gated on incident_metric_upload, a PREMIUM_FEATURES entry"
 )
 
 var acceptedTierExceptions = map[string]tierException{
@@ -51,6 +53,14 @@ var acceptedTierExceptions = map[string]tierException{
 	"merge_request.approval_rule_create": {tierPremium, docMRApprovalRulesPremium},
 	"merge_request.approval_rule_update": {tierPremium, docMRApprovalRulesPremium},
 	"merge_request.approval_rule_delete": {tierPremium, docMRApprovalRulesPremium},
+	"merge_request.approval_rule_get":    {tierPremium, docMRApprovalRulesPremium},
+
+	// The approval settings of one merge request and the deprecated write of
+	// its approvals are documented on no doc/api page and mounted only by
+	// GitLab's EE codebase, so a CE instance answers 404 for both. The rules
+	// the settings render are the Premium per-MR approval rules.
+	"merge_request.approval_settings_mr_get":      {tierPremium, "GET .../approval_settings renders the per-MR approval rules (merge_request_approvals.md Premium override) and only the EE codebase mounts it: 404 on CE"},
+	"merge_request.legacy_approvals_required_set": {tierPremium, "POST .../approvals, deprecated in 16.0 and dropped from merge_request_approvals.md, is mounted only by the EE codebase: 404 on CE"},
 
 	// Per-MR approval state — merge_request_approvals.md lists 'Retrieve
 	// approval state for a merge request' among its Free endpoints, but live
@@ -129,6 +139,18 @@ var acceptedTierExceptions = map[string]tierException{
 	"issue.event_issue_iteration_get":  {tierPremium, "issue iterations = Premium"},
 	"issue.event_issue_iteration_list": {tierPremium, "issue iterations = Premium"},
 	"issue.event_issue_weight_list":    {tierPremium, "issue weight = Premium"},
+	"issue.event_issue_weight_get":     {tierPremium, "issue weight = Premium"},
+
+	// An incident's metric images are owned by issues (issues.md = Free), and
+	// issues.md's 'Incidents' sections carry no badge of their own. GitLab
+	// mounts the four routes only from ee/lib/ee/api/issues.rb, so a CE
+	// instance answers 404, and IssuableMetricImage.available_for? reads the
+	// incident_metric_upload licensed feature, which
+	// GitlabSubscriptions::Features lists under PREMIUM_FEATURES.
+	"issue.metric_image_list":   {tierPremium, docIncidentMetricImagesPremium},
+	"issue.metric_image_upload": {tierPremium, docIncidentMetricImagesPremium},
+	"issue.metric_image_update": {tierPremium, docIncidentMetricImagesPremium},
+	"issue.metric_image_delete": {tierPremium, docIncidentMetricImagesPremium},
 
 	// The token exchange is owned by accesstokens (project_access_tokens.md =
 	// Free) and documented on no doc/api page: GitLab marks the route an
@@ -136,6 +158,12 @@ var acceptedTierExceptions = map[string]tierException{
 	// instance answers 404. The route the CE build does not mount is labeled
 	// Premium, as merge_request.approval_state is.
 	"access.token_exchange": {tierPremium, "POST /token_exchange is mounted only by ee/lib/ee/api/api.rb (API::Authn::TokenExchange, an experiment no doc/api page documents): 404 on CE"},
+	// The CI configuration merge request is owned by mergerequests
+	// (merge_requests.md = Free) and documented on no doc/api page: GitLab
+	// mounts the route only from ee/lib/ee/api/merge_requests.rb, with no
+	// licensed feature behind it, so a CE instance answers 404 and the action
+	// is labeled Premium on the same terms as the token exchange.
+	"merge_request.create_ci_config": {tierPremium, "POST /projects/:id/create_ci_config is mounted only by ee/lib/ee/api/merge_requests.rb (ComplianceManagement::Projects::CreateCiConfigService, no doc/api page documents it): 404 on CE"},
 
 	// Semantic code search: search.md is page-Free but its 'Semantic search'
 	// section carries a Premium, Ultimate badge with a GitLab Duo add-on.

@@ -6,6 +6,7 @@ package pipelineschedules
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"time"
 
@@ -500,9 +501,66 @@ func EditVariable(ctx context.Context, client *gitlabclient.Client, input EditVa
 				"only the schedule owner can manage variables. Take ownership first if you are Maintainer+")
 		}
 		return VariableOutput{}, toolutil.WrapErrWithStatusHint("edit_pipeline_schedule_variable", err, http.StatusNotFound,
-			"verify the variable key exists on this schedule with pipeline.schedule_get")
+			hintScheduleVariableNotFound)
 	}
 	return variableOutput(v), nil
+}
+
+// scheduleVariablePathFormat is GET /projects/:id/pipeline_schedules/
+// :pipeline_schedule_id/variables/:key (lib/api/ci/pipeline_schedules.rb).
+// client-go's PipelineSchedulesService creates, edits and deletes one
+// variable but has no method to read it, so GetVariable builds the GET
+// through NewRequest with the caller's context.
+const scheduleVariablePathFormat = "projects/%s/pipeline_schedules/%d/variables/%s"
+
+// opGetScheduleVariable is the operation GetVariable wraps its errors with.
+const opGetScheduleVariable = "get_pipeline_schedule_variable"
+
+// hintScheduleVariableNotFound is what a 404 of a variable read, edit or
+// delete tells the caller to check.
+const hintScheduleVariableNotFound = "verify the variable key exists on this schedule with pipeline.schedule_get"
+
+// GetVariableInput names one variable of a pipeline schedule by its key.
+type GetVariableInput struct {
+	ProjectID  toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
+	ScheduleID int                  `json:"schedule_id" jsonschema:"Pipeline schedule ID,required"`
+	Key        string               `json:"key" jsonschema:"Variable key to read,required"`
+}
+
+// GetVariable reads one variable of a pipeline schedule, its value included.
+// Only the schedule's owner, or a Maintainer, may read it: GitLab answers
+// anyone else with 403.
+func GetVariable(ctx context.Context, client *gitlabclient.Client, input GetVariableInput) (VariableOutput, error) {
+	if err := ctx.Err(); err != nil {
+		return VariableOutput{}, err
+	}
+	if input.ProjectID == "" {
+		return VariableOutput{}, errors.New(opGetScheduleVariable + ": project_id is required")
+	}
+	if input.ScheduleID <= 0 {
+		return VariableOutput{}, toolutil.ErrRequiredInt64(opGetScheduleVariable, "schedule_id")
+	}
+	if input.Key == "" {
+		return VariableOutput{}, errors.New(opGetScheduleVariable + ": key is required")
+	}
+	if err := toolutil.RejectTraversalArg(opGetScheduleVariable, "key", input.Key); err != nil {
+		return VariableOutput{}, err
+	}
+	path := fmt.Sprintf(scheduleVariablePathFormat, gitlab.PathEscape(string(input.ProjectID)), input.ScheduleID, toolutil.EscapePathSegment(input.Key))
+	req, err := client.GL().NewRequest(http.MethodGet, path, nil, []gitlab.RequestOptionFunc{gitlab.WithContext(ctx)})
+	if err != nil {
+		return VariableOutput{}, toolutil.WrapErr(opGetScheduleVariable, err)
+	}
+	var v gitlab.PipelineVariable
+	if _, err = client.GL().Do(req, &v); err != nil {
+		if toolutil.IsPermissionRefusal(err) {
+			return VariableOutput{}, toolutil.WrapErrWithHint(opGetScheduleVariable, err,
+				"reading a schedule variable needs the schedule's ownership or the Maintainer role; pipeline.schedule_get lists the keys without values")
+		}
+		return VariableOutput{}, toolutil.WrapErrWithStatusHint(opGetScheduleVariable, err, http.StatusNotFound,
+			hintScheduleVariableNotFound)
+	}
+	return variableOutput(&v), nil
 }
 
 // DeleteVariableInput defines parameters for deleting a pipeline schedule variable.
@@ -537,7 +595,7 @@ func DeleteVariable(ctx context.Context, client *gitlabclient.Client, input Dele
 				"only the schedule owner can manage variables")
 		}
 		return toolutil.WrapErrWithStatusHint("delete_pipeline_schedule_variable", err, http.StatusNotFound,
-			"verify the variable key exists on this schedule with pipeline.schedule_get")
+			hintScheduleVariableNotFound)
 	}
 	return nil
 }

@@ -10,18 +10,12 @@ import "net/http"
 // hold yet, whose issue opens it. Each tracks every route of its domain the
 // table declares tracked.
 const (
-	// issuePipelineRoutes tracks the pipeline routes no action reaches.
-	issuePipelineRoutes = 1604
 	// issueGroupRoutes tracks the group routes no action reaches.
 	issueGroupRoutes = 1605
 	// issueProjectRoutes tracks the project routes no action reaches.
 	issueProjectRoutes = 1606
 	// issueIssueRoutes tracks the issue and work item routes no action reaches.
 	issueIssueRoutes = 1607
-	// issueMergeRequestRoutes tracks the merge request routes no action reaches.
-	issueMergeRequestRoutes = 1608
-	// issueMRReviewRoutes tracks the merge request review routes no action reaches.
-	issueMRReviewRoutes = 1609
 	// issueAdminRoutes tracks the administration routes no action reaches.
 	issueAdminRoutes = 1614
 	// issuePackageRoutes tracks the package routes no action reaches.
@@ -30,8 +24,6 @@ const (
 	issueVirtualRegistryRoutes = 1616
 	// issueVulnerabilityRoutes tracks the vulnerability routes no action reaches.
 	issueVulnerabilityRoutes = 1617
-	// issueCompliancePolicyRoutes tracks the security policy routes no action reaches.
-	issueCompliancePolicyRoutes = 1618
 	// issueOrbitRoutes tracks the Orbit routes no action reaches.
 	issueOrbitRoutes = 1209
 	// issueDuoRoutes tracks the GitLab Duo routes no action reaches.
@@ -110,13 +102,6 @@ const (
 // route, so every action still to implement stays a row whose issue names
 // it.
 var routeFamilies = []routeFamily{
-	// The pipeline domain (issuePipelineRoutes).
-	tracked(issuePipelineRoutes, 1, on(http.MethodGet), "/pipelines",
-		"lists the pipelines the authenticated user triggered, across every project; client-go sends it from v3.37.0 (Pipelines.ListUserPipelines), and no action lists them"),
-	tracked(issuePipelineRoutes, 1, on(http.MethodPost), "/projects/*/create_ci_config",
-		"opens a merge request that adds a CI/CD configuration to a project"),
-	tracked(issuePipelineRoutes, 1, on(http.MethodGet), "/projects/*/pipeline_schedules/*/variables/*",
-		"reads one variable of a pipeline schedule, which pipeline.schedule_create_variable, pipeline.schedule_edit_variable and pipeline.schedule_delete_variable write"),
 	// The group domain (issueGroupRoutes).
 	tracked(issueGroupRoutes, 3, on(), "/groups/*/approval_rules/**",
 		"lists, creates and updates a group's merge request approval rules; project.approval_rule_* manage a project's"),
@@ -253,19 +238,12 @@ var routeFamilies = []routeFamily{
 		"lists the namespaces a project can be transferred to; group.transfer_locations lists a group's and project.transfer transfers it"),
 	tracked(issueProjectRoutes, 2, on(http.MethodGet), "/projects/*/uploads/**",
 		"downloads a file uploaded to a project's Markdown by its ID or by its secret and name, through ProjectMarkdownUploads; project.upload_* upload, list and delete them, and a download is an action to implement, bounded by toolutil.MaxDownloadBytes"),
-	// The issue and work item domain (issueIssueRoutes).
-	tracked(issueIssueRoutes, 4, on(), "/projects/*/issues/*/metric_images/**",
-		"lists, uploads, updates and deletes an incident's metric images; admin.alert_metric_image_* do the same for an alert"),
-	tracked(issueIssueRoutes, 1, on(http.MethodGet), "/projects/*/issues/*/resource_weight_events/*",
-		"reads one weight event of an issue, which issue.event_issue_weight_list lists"),
-	tracked(issueIssueRoutes, 1, on(http.MethodGet), "/projects/*/issues/*/user_agent_detail",
-		"an administrator (assignable_when admin) reads the user agent an issue was created with, for spam review"),
-	tracked(issueIssueRoutes, 2, on(http.MethodGet), "/projects/*/issues/*/discussions/*/notes/**",
-		"lists the comments of an issue discussion and reads one; issue.discussion_get reads the discussion with its notes"),
-	tracked(issueIssueRoutes, 1, on(http.MethodPost), "/projects/*/issues/*/clone",
-		"clones an issue into another project; issue.move moves it"),
-	tracked(issueIssueRoutes, 1, on(http.MethodPut), "/projects/*/issues/*/discussions/*",
-		"resolves or unresolves an issue discussion, which issue.discussion_* create, read and comment on"),
+	// The issue and work item domain (issueIssueRoutes). The classic issue
+	// REST routes issue 1940 tracked are reached: issue.metric_image_list,
+	// metric_image_upload, metric_image_update and metric_image_delete,
+	// issue.event_issue_weight_get, issue.user_agent_detail,
+	// issue.discussion_note_list and discussion_note_get, issue.clone and
+	// issue.discussion_resolve.
 	overGraphQL([]string{"issue.work_item_list"}, 3, on(http.MethodGet), "/*/*/-/work_items",
 		"lists the work items of a group, a project or a namespace through the REST API GitLab serves behind the work_item_rest_api flag, which issue.work_item_list does over GraphQL"),
 	overGraphQL([]string{"issue.work_item_create"}, 3, on(http.MethodPost), "/*/*/-/work_items",
@@ -326,28 +304,6 @@ var routeFamilies = []routeFamily{
 		"lists the branches related to a work item through the REST API GitLab serves behind the work_item_rest_api flag"),
 	tracked(issueIssueRoutes, 3, on(http.MethodGet), "/*/*/-/work_items/*/related_merge_requests",
 		"lists the merge requests related to a work item through the REST API GitLab serves behind the work_item_rest_api flag"),
-	// The merge request domain (issueMergeRequestRoutes).
-	tracked(issueMergeRequestRoutes, 1, on(http.MethodGet), "/projects/*/merge_requests/*/changes",
-		"reads a merge request with its changes, through MergeRequests.GetMergeRequestChanges, which GitLab deprecates for the list of its diffs; mr_review.changes_get lists the diffs (GET /projects/:id/merge_requests/:merge_request_iid/diffs), another route"),
-	tracked(issueMergeRequestRoutes, 1, on(http.MethodPost), "/projects/*/merge_requests/*/approvals",
-		"changes the approvals a merge request requires, through MergeRequestApprovals.ChangeApprovalConfiguration, which GitLab deprecated in 16.0 for its approval rules (merge_request.approval_rule_*) and still serves"),
-	tracked(issueMergeRequestRoutes, 1, on(http.MethodGet), "/projects/*/merge_requests/*/approval_rules/*",
-		"reads one approval rule of a merge request, which merge_request.approval_rules lists"),
-	tracked(issueMergeRequestRoutes, 1, on(http.MethodGet), "/projects/*/merge_requests/*/approval_settings",
-		"lists a merge request's approval rules through the approval settings API"),
-	tracked(issueMergeRequestRoutes, 1, on(http.MethodGet), "/projects/*/merge_requests/*/blockees",
-		"lists the merge requests a merge request blocks; merge_request.dependencies_list lists those that block it"),
-	tracked(issueMergeRequestRoutes, 1, on(http.MethodGet), "/projects/*/merge_requests/*/blocks/*",
-		"reads one dependency of a merge request, which merge_request.dependency_create and merge_request.dependency_delete create and delete"),
-	tracked(issueMergeRequestRoutes, 1, on(http.MethodGet), "/projects/*/merge_requests/*/merge_ref",
-		"merges a merge request's changes into its merge ref (refs/merge-requests/:iid/merge) when they merge, which shows whether they do"),
-	tracked(issueMergeRequestRoutes, 1, on(http.MethodGet), "/analytics/code_review",
-		"lists a project's open merge requests with their review metrics (Code Review Analytics)"),
-	// The merge request review domain (issueMRReviewRoutes).
-	tracked(issueMRReviewRoutes, 2, on(http.MethodGet), "/projects/*/merge_requests/*/discussions/*/notes/**",
-		"lists the comments of a merge request discussion and reads one; mr_review.discussion_get reads the discussion with its notes"),
-	tracked(issueMRReviewRoutes, 2, on(http.MethodPut), "/suggestions/**",
-		"applies a suggestion of a merge request comment, or several in one commit"),
 	// The administration domain (issueAdminRoutes).
 	tracked(issueAdminRoutes, 7, on(), "/admin/active_context/**",
 		"an administrator manages ActiveContext, the index of code embeddings GitLab Duo searches: lists its connections and activates or deactivates one, updates a collection's options and the namespaces it indexes, and clears or replays its dead queue"),
@@ -653,11 +609,6 @@ var routeFamilies = []routeFamily{
 		"creates an export of a group's or a project's vulnerabilities"),
 	tracked(issueVulnerabilityRoutes, 1, on(http.MethodPost), "/security/*/*/vulnerability_archive_exports",
 		"creates an export of a project's archived vulnerabilities"),
-	// The security policy domain (issueCompliancePolicyRoutes).
-	tracked(issueCompliancePolicyRoutes, 10, on(), "/*/*/security/policy_store/**",
-		"lists, reads, creates, updates and deletes the security policies a group or an organization stores"),
-	tracked(issueCompliancePolicyRoutes, 3, on(http.MethodGet), "/security/policy_store/*",
-		"lists the actions, rules and triggers a security policy is built from"),
 	// The Orbit domain (issueOrbitRoutes). The status, schema, tool, query
 	// DSL and index routes the orbit.* actions sent until GitLab.com removed
 	// them inherit SUPERSEDED_UPSTREAM; the actions read GraphQL and the POST

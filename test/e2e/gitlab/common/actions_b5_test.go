@@ -41,6 +41,9 @@ const (
 	actionIssueDiscussionAddNote    harness.ActionID = "issue.discussion_add_note"
 	actionIssueDiscussionUpdateNote harness.ActionID = "issue.discussion_update_note"
 	actionIssueDiscussionDeleteNote harness.ActionID = "issue.discussion_delete_note"
+	actionIssueDiscussionNoteList   harness.ActionID = "issue.discussion_note_list"
+	actionIssueDiscussionNoteGet    harness.ActionID = "issue.discussion_note_get"
+	actionIssueDiscussionResolve    harness.ActionID = "issue.discussion_resolve"
 )
 
 // The links between two issues.
@@ -91,6 +94,13 @@ const (
 	actionMergeRequestStateEventList harness.ActionID = "merge_request.event_mr_state_list"
 )
 
+// The two merge request reads every edition serves that R-ROUTE added
+// (issue 1608): the deprecated changes route and the merge ref.
+const (
+	actionMergeRequestLegacyChanges harness.ActionID = "merge_request.legacy_changes"
+	actionMergeRequestMergeRef      harness.ActionID = "merge_request.merge_ref"
+)
+
 // The Free half of a merge request's approval and merge lifecycle: the
 // approve and unapprove GitLab serves every edition, the configuration read
 // that shows them, the rebase, the pipelines listing and the merge itself.
@@ -130,6 +140,15 @@ const (
 	actionMRReviewDiscussionResolve    harness.ActionID = "mr_review.discussion_resolve"
 	actionMRReviewDiscussionNoteUpdate harness.ActionID = "mr_review.discussion_note_update"
 	actionMRReviewDiscussionNoteDelete harness.ActionID = "mr_review.discussion_note_delete"
+	actionMRReviewDiscussionNoteList   harness.ActionID = "mr_review.discussion_note_list"
+	actionMRReviewDiscussionNoteGet    harness.ActionID = "mr_review.discussion_note_get"
+)
+
+// The review group: the code suggestions a diff note carries, applied one
+// at a time or several in one commit.
+const (
+	actionMRReviewSuggestionApply      harness.ActionID = "mr_review.suggestion_apply"
+	actionMRReviewSuggestionBatchApply harness.ActionID = "mr_review.suggestion_batch_apply"
 )
 
 // The review group: a request's plain notes.

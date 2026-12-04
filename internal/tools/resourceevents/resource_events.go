@@ -774,6 +774,49 @@ func ListIssueWeightEvents(ctx context.Context, client *gitlabclient.Client, inp
 	return toWeightEventsOutput("gitlab_issue_weight_event_list", events, resp, captured)
 }
 
+// weightEventPathFormat is the route that reads one weight event of an
+// issue, with the project's escaped ID or path, the issue's IID and the
+// event's ID in its segments. client-go lists an issue's weight events and
+// reads none of them, so the request is built here.
+const weightEventPathFormat = "projects/%s/issues/%d/resource_weight_events/%d"
+
+// GetIssueWeightEventInput defines parameters for getting a single issue
+// weight event.
+type GetIssueWeightEventInput struct {
+	ProjectID     toolutil.StringOrInt `json:"project_id"      jsonschema:"Project ID or URL-encoded path,required"`
+	IssueIID      int64                `json:"issue_iid"       jsonschema:"Issue internal ID,required"`
+	WeightEventID int64                `json:"weight_event_id" jsonschema:"Weight event ID, from issue.event_issue_weight_list,required"`
+}
+
+// GetIssueWeightEvent reads one weight event of an issue, through GET
+// /projects/:id/issues/:eventable_id/resource_weight_events/:event_id, the
+// weight read off the captured answer for the reason capturedWeight gives.
+func GetIssueWeightEvent(ctx context.Context, client *gitlabclient.Client, input GetIssueWeightEventInput) (WeightEventOutput, error) {
+	const op = "gitlab_issue_weight_event_get"
+	if err := toolutil.RequireProjectItem(ctx, op, input.ProjectID, "issue_iid", input.IssueIID); err != nil {
+		return WeightEventOutput{}, err
+	}
+	if input.WeightEventID <= 0 {
+		return WeightEventOutput{}, toolutil.ErrRequiredInt64(op, "weight_event_id")
+	}
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
+	path := fmt.Sprintf(weightEventPathFormat, gl.PathEscape(string(input.ProjectID)), input.IssueIID, input.WeightEventID)
+	req, err := client.GL().NewRequest(http.MethodGet, path, nil, []gl.RequestOptionFunc{gl.WithContext(ctx)})
+	if err != nil {
+		return WeightEventOutput{}, toolutil.WrapErr(op, err)
+	}
+	event := new(gl.WeightEvent)
+	if _, err = client.GL().Do(req, event); err != nil {
+		return WeightEventOutput{}, toolutil.WrapErrWithStatusHint(op, err, http.StatusNotFound,
+			"weight events require GitLab Premium/Ultimate. Verify weight_event_id with issue.event_issue_weight_list")
+	}
+	var weight capturedWeight
+	if err = captured.Decode(&weight); err != nil {
+		return WeightEventOutput{}, toolutil.WrapErr(op, err)
+	}
+	return toWeightEventOutput(event, weight), nil
+}
+
 // ---------------------------------------------------------------------------
 // Converters — Iteration Events
 // ---------------------------------------------------------------------------.

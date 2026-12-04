@@ -170,6 +170,7 @@ const (
 	actionPipelineScheduleList                   harness.ActionID = "pipeline.schedule_list"
 	actionPipelineScheduleUpdate                 harness.ActionID = "pipeline.schedule_update"
 	actionPipelineScheduleCreateVariable         harness.ActionID = "pipeline.schedule_create_variable"
+	actionPipelineScheduleGetVariable            harness.ActionID = "pipeline.schedule_get_variable"
 	actionPipelineScheduleEditVariable           harness.ActionID = "pipeline.schedule_edit_variable"
 	actionPipelineScheduleDeleteVariable         harness.ActionID = "pipeline.schedule_delete_variable"
 	actionPipelineScheduleTakeOwnership          harness.ActionID = "pipeline.schedule_take_ownership"

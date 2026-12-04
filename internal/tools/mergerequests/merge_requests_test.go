@@ -5000,6 +5000,8 @@ func newMRRouteSpecs(t *testing.T) map[string]toolutil.ActionSpec {
 		"POST " + pathMR1 + "/todo":          {http.StatusCreated, todoJSONCoverage, nil},
 		"POST " + pathMR1 + pathSuffixBlocks: {http.StatusCreated, dependencyJSONCoverage, nil},
 		"GET " + pathMR1 + pathSuffixBlocks:  {http.StatusOK, `[` + dependencyJSONCoverage + `]`, nil},
+		// The CI configuration merge request
+		"POST /api/v4/projects/42/create_ci_config": {http.StatusCreated, mrJSONCoverage, nil},
 	}
 
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -5079,6 +5081,7 @@ func TestActionSpecs_CallAllRoutes(t *testing.T) {
 		{"gitlab_mr_dependency_create", map[string]any{"project_id": pid, "merge_request_iid": 1, "blocking_merge_request_id": 100}},
 		{"gitlab_mr_dependency_delete", map[string]any{"project_id": pid, "merge_request_iid": 1, "blocking_merge_request_id": 100}},
 		{"gitlab_mr_dependencies_list", map[string]any{"project_id": pid, "merge_request_iid": 1}},
+		{"gitlab_mr_create_ci_config", map[string]any{"project_id": pid}},
 	}
 
 	for _, tt := range tools {
@@ -5096,8 +5099,11 @@ func TestActionSpecs_Metadata(t *testing.T) {
 	specs := ActionSpecs(client)
 	byTool := mergeRequestSpecsByTool(t, specs)
 
-	if len(specs) != 30 {
-		t.Fatalf("len(ActionSpecs) = %d, want 30", len(specs))
+	// 36 = 30 + the six R-ROUTE added: create_ci_config (issue 1604), and
+	// dependency_get, blockees_list, legacy_changes, merge_ref and
+	// code_review_analytics (issue 1608).
+	if len(specs) != 36 {
+		t.Fatalf("len(ActionSpecs) = %d, want 36", len(specs))
 	}
 	if len(byTool) != len(specs) {
 		t.Fatalf("unique individual tools = %d, want %d", len(byTool), len(specs))

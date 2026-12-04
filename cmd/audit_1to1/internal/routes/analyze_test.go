@@ -882,8 +882,10 @@ func TestRun_Repository_GateIsGreen(t *testing.T) {
 // GroupPlaceholderReassignments service. Since the v3.38.1 pin the service is
 // declared UNWRAPPED_TRACKED, so the two placeholder routes inherit that
 // decision with the issue it names and the family row that answered them is
-// gone, while GET /pipelines stays tracked until an action lists the user's
-// pipelines, ListUserPipelines being decided by nothing. The route Workhorse
+// gone. GET /pipelines stayed tracked until an action listed the user's
+// pipelines, and R-ROUTE's fourth wave reached it: pipeline.list_mine sends
+// it through ListUserPipelines, so it is reached and answered by no family
+// row. The route Workhorse
 // authorizes the reassignment's CSV upload at skips the fine-grained check
 // for workhorse_pre_authorization and is no route a caller sends.
 func TestRun_Repository_HoldsTheRoutesClientGoLaterModels(t *testing.T) {
@@ -893,9 +895,8 @@ func TestRun_Repository_HoldsTheRoutesClientGoLaterModels(t *testing.T) {
 		byRoute[route.Route] = route
 	}
 	t.Run("GET /pipelines", func(t *testing.T) {
-		route := byRoute["GET /pipelines"]
-		if route.Class != ClassDeclared || route.Category != categoryTracked || route.Issue == 0 || !slices.Equal(route.SDKMethods, []string{"Pipelines.ListUserPipelines"}) {
-			t.Errorf("GET /pipelines = %+v, want it tracked by a family row and sent by Pipelines.ListUserPipelines", route)
+		if route, answered := byRoute["GET /pipelines"]; answered || !slices.Contains(report.Reached, "GET /pipelines") {
+			t.Errorf("GET /pipelines = %+v (answered: %v), want it reached, as pipeline.list_mine sends it", route, answered)
 		}
 	})
 	for name, method := range map[string]string{
@@ -919,16 +920,18 @@ func TestRun_Repository_HoldsTheRoutesClientGoLaterModels(t *testing.T) {
 // TestRun_Repository_DeclaresTheRoutesADecisionDoesNotCarryOnto fixes the
 // routes no action reaches whose client-go method no decision carries onto
 // them: whatever decision there is stays on the route and does not carry,
-// and a tracked row answers the route. Six were decided COVERED_GENERIC,
+// and a tracked row answers the route. Five were decided COVERED_GENERIC,
 // which says another route covers the capability, the question this scope
 // asks: a group's and a project's direct members, a group's subgroups, the
-// delete of an LDAP link by its cn, a merge request's changes and the PUT of
-// the error tracking settings. Ten were decided INTENTIONAL_SKIP_*: nine
-// downloads (a group's avatar, its relations export, the Markdown uploads of
-// a group and of a project, a secure file and two Terraform states) and the
-// deprecated write of a merge request's approvals; an eleventh, the streamed
-// repository archive, is no longer here since repository.archive_download
-// sends it. An action still to
+// delete of an LDAP link by its cn and the PUT of the error tracking
+// settings; a sixth, a merge request's changes, is no longer here since
+// merge_request.legacy_changes sends it. Nine were decided
+// INTENTIONAL_SKIP_*, all downloads (a group's avatar, its relations export,
+// the Markdown uploads of a group and of a project, a secure file and two
+// Terraform states); two more, the streamed repository archive and the
+// deprecated write of a merge request's approvals, are no longer here since
+// repository.archive_download and merge_request.legacy_approvals_required_set
+// send them. An action still to
 // implement is no method R-ACTION may settle, so those seventeen entries left
 // acceptedMissingMethods and their methods are decided by nothing, R-ACTION's
 // backlog. The creation of a vulnerability from a finding is decided
@@ -947,24 +950,22 @@ func TestRun_Repository_DeclaresTheRoutesADecisionDoesNotCarryOnto(t *testing.T)
 	}
 	none := func(method string) string { return method + " " + adjudicationNone }
 	cases := map[string]struct{ decisions, reason string }{
-		"GET /groups/:id/members":                                        {decisions: none("Groups.ListGroupMembers")},
-		"GET /projects/:id/members":                                      {decisions: none("ProjectMembers.ListProjectMembers")},
-		"GET /groups/:id/subgroups":                                      {decisions: none("Groups.ListSubGroups")},
-		"DELETE /groups/:id/ldap_group_links/:cn":                        {decisions: none("Groups.DeleteGroupLDAPLink")},
-		"GET /projects/:id/merge_requests/:merge_request_iid/changes":    {decisions: none("MergeRequests.GetMergeRequestChanges")},
-		"PUT /projects/:id/error_tracking/settings":                      {decisions: none("ErrorTracking.CreateErrorTrackingSettings")},
-		"GET /groups/:id/avatar":                                         {decisions: none("Groups.DownloadAvatar")},
-		"GET /groups/:id/export_relations/download":                      {decisions: none("GroupRelationsExport.ExportDownload")},
-		"GET /groups/:id/uploads/:upload_id":                             {decisions: none("GroupMarkdownUploads.DownloadGroupMarkdownUploadByID")},
-		"GET /groups/:id/uploads/:secret/:filename":                      {decisions: none("GroupMarkdownUploads.DownloadGroupMarkdownUploadBySecretAndFilename")},
-		"GET /projects/:id/uploads/:upload_id":                           {decisions: none("ProjectMarkdownUploads.DownloadProjectMarkdownUploadByID")},
-		"GET /projects/:id/uploads/:secret/:filename":                    {decisions: none("ProjectMarkdownUploads.DownloadProjectMarkdownUploadBySecretAndFilename")},
-		"GET /projects/:id/secure_files/:secure_file_id/download":        {decisions: none("SecureFiles.DownloadSecureFile")},
-		"GET /projects/:id/terraform/state/:name":                        {decisions: none("TerraformStates.DownloadLatest")},
-		"GET /projects/:id/terraform/state/:name/versions/:serial":       {decisions: none("TerraformStates.Download")},
-		"POST /projects/:id/merge_requests/:merge_request_iid/approvals": {decisions: none("MergeRequestApprovals.ChangeApprovalConfiguration")},
-		"POST /projects/:id/vulnerabilities":                             {decisions: "ProjectVulnerabilities.CreateVulnerability COVERED_GRAPHQL"},
-		"GET /projects/:id/integrations":                                 {reason: "GET /projects/:id/services"},
+		"GET /groups/:id/members":                                  {decisions: none("Groups.ListGroupMembers")},
+		"GET /projects/:id/members":                                {decisions: none("ProjectMembers.ListProjectMembers")},
+		"GET /groups/:id/subgroups":                                {decisions: none("Groups.ListSubGroups")},
+		"DELETE /groups/:id/ldap_group_links/:cn":                  {decisions: none("Groups.DeleteGroupLDAPLink")},
+		"PUT /projects/:id/error_tracking/settings":                {decisions: none("ErrorTracking.CreateErrorTrackingSettings")},
+		"GET /groups/:id/avatar":                                   {decisions: none("Groups.DownloadAvatar")},
+		"GET /groups/:id/export_relations/download":                {decisions: none("GroupRelationsExport.ExportDownload")},
+		"GET /groups/:id/uploads/:upload_id":                       {decisions: none("GroupMarkdownUploads.DownloadGroupMarkdownUploadByID")},
+		"GET /groups/:id/uploads/:secret/:filename":                {decisions: none("GroupMarkdownUploads.DownloadGroupMarkdownUploadBySecretAndFilename")},
+		"GET /projects/:id/uploads/:upload_id":                     {decisions: none("ProjectMarkdownUploads.DownloadProjectMarkdownUploadByID")},
+		"GET /projects/:id/uploads/:secret/:filename":              {decisions: none("ProjectMarkdownUploads.DownloadProjectMarkdownUploadBySecretAndFilename")},
+		"GET /projects/:id/secure_files/:secure_file_id/download":  {decisions: none("SecureFiles.DownloadSecureFile")},
+		"GET /projects/:id/terraform/state/:name":                  {decisions: none("TerraformStates.DownloadLatest")},
+		"GET /projects/:id/terraform/state/:name/versions/:serial": {decisions: none("TerraformStates.Download")},
+		"POST /projects/:id/vulnerabilities":                       {decisions: "ProjectVulnerabilities.CreateVulnerability COVERED_GRAPHQL"},
+		"GET /projects/:id/integrations":                           {reason: "GET /projects/:id/services"},
 	}
 	for name, want := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -1178,11 +1179,47 @@ var protocolDownloads = map[string]string{
 // client-go does not model and runner.projects sends through NewRequest, and
 // the job request and the removal of a runner manager, which the GitLab
 // Runner process sends with its own token and are client-protocol.
+// R-ROUTE's fourth wave took the three routes of the pipeline domain and
+// retired its issue: the pipelines the caller triggered across projects
+// through client-go's ListUserPipelines (pipeline.list_mine), and, through
+// NewRequest, the read of one pipeline schedule variable
+// (pipeline.schedule_get_variable) and the merge request that adds a CI/CD
+// configuration, which only the EE codebase mounts
+// (merge_request.create_ci_config). It took the eight routes of the merge
+// request domain and retired its issue: the deprecated changes read through client-go's
+// GetMergeRequestChanges (merge_request.legacy_changes) and the deprecated
+// approvals write through its ChangeApprovalConfiguration
+// (merge_request.legacy_approvals_required_set), and, through NewRequest,
+// one approval rule (merge_request.approval_rule_get), the approval
+// settings of a merge request (merge_request.approval_settings_mr_get), the
+// merge requests one blocks (merge_request.blockees_list), one dependency
+// (merge_request.dependency_get), the merge ref
+// (merge_request.merge_ref) and Code Review Analytics
+// (merge_request.code_review_analytics). It took the four routes of the
+// merge request review domain, none of which client-go models, retiring its
+// issue: the notes of a merge request discussion
+// (mr_review.discussion_note_list and discussion_note_get) and the apply of
+// a code suggestion, one or several in one commit (mr_review.suggestion_apply
+// and suggestion_batch_apply), each sent through NewRequest. It took the
+// thirteen routes of the policy store, none of which client-go models,
+// retiring the security policy domain's issue: the three catalogs a policy is
+// built from (compliance_policy.store_trigger_list, store_action_list and
+// store_rule_list) and the list, read, create, update and delete of the
+// policies a group or an organization stores (compliance_policy.store_group_*
+// and store_organization_*). And it took the ten classic issue routes issue
+// 1940 tracked, none of which client-go models: an incident's metric images
+// (issue.metric_image_list, metric_image_upload, metric_image_update and
+// metric_image_delete), one weight event (issue.event_issue_weight_get), the
+// user agent an issue was created with (issue.user_agent_detail), the notes
+// of an issue discussion (issue.discussion_note_list and
+// discussion_note_get), the clone (issue.clone) and the resolve of an issue
+// discussion (issue.discussion_resolve); the issue domain's issue keeps its
+// work item rows.
 // No route is left a finding: a REST route whose operation an
 // action does over GraphQL is covered-by-graphql, a package manager's,
 // MLflow's or the GitLab Runner's protocol is client-protocol, and the rest
 // is tracked by the issue of its domain, an administrator's, a GitLab.com
-// and a tier's route among them, under 13 issues: one for each of 11
+// and a tier's route among them, under 9 issues: one for each of 7
 // domains of the catalog and one
 // for each of the two it does not hold yet, the virtual registries and
 // GitLab Duo. A download is tracked even where its protocol is
@@ -1215,9 +1252,9 @@ func TestRun_Repository_AdjudicatesEveryRouteNoActionReaches(t *testing.T) {
 			mislabeled = append(mislabeled, route.Route)
 		}
 	}
-	want := map[string]int{categoryTracked: 463, categoryClientProtocol: 152, categoryCoveredByGraphQL: 51}
-	if !reflect.DeepEqual(categories, want) || len(issues) != 13 || !issues[issueVirtualRegistryRoutes] || !issues[issueDuoRoutes] {
-		t.Errorf("declared %v under %d issues; want %v under one issue for each of 11 catalog domains and of the virtual registries and GitLab Duo, which it does not hold yet", categories, len(issues), want)
+	want := map[string]int{categoryTracked: 425, categoryClientProtocol: 152, categoryCoveredByGraphQL: 51}
+	if !reflect.DeepEqual(categories, want) || len(issues) != 9 || !issues[issueVirtualRegistryRoutes] || !issues[issueDuoRoutes] {
+		t.Errorf("declared %v under %d issues; want %v under one issue for each of 7 catalog domains and of the virtual registries and GitLab Duo, which it does not hold yet", categories, len(issues), want)
 	}
 	if len(public) != 13 || len(mislabeled) != 0 {
 		t.Errorf("%d public_endpoint routes tracked, want 13; routes whose reason says they are public and they are not, or the reverse: %q", len(public), mislabeled)

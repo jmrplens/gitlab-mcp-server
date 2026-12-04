@@ -5,6 +5,7 @@ package issues
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -321,8 +322,88 @@ func FormatListGroupMarkdown(out ListGroupOutput) string {
 	)
 }
 
+// FormatUserAgentDetailMarkdown renders the user agent detail of an issue as
+// the card of one object.
+func FormatUserAgentDetailMarkdown(out UserAgentDetailOutput) string {
+	var b strings.Builder
+	c := toolutil.NewCard(&b, fmt.Sprintf("Issue #%d User Agent Detail", out.IssueIID))
+	c.Int("Issue IID", out.IssueIID)
+	c.Code("User Agent", out.UserAgent)
+	c.Code("IP Address", out.IPAddress)
+	c.Bool("Submitted to Akismet", out.AkismetSubmitted)
+	c.End(toolutil.HintAction(actionIssueGet, "read the issue itself"))
+	return b.String()
+}
+
+// metricImageLinkCell renders a metric image's link as the link a reader
+// follows, labeled with the caption whoever uploaded it typed, or with the
+// address itself when they typed none.
+func metricImageLinkCell(img MetricImageOutput) string {
+	if img.URL == "" {
+		return ""
+	}
+	label := img.URLText
+	if label == "" {
+		label = img.URL
+	}
+	return toolutil.MdTitleLink(label, img.URL)
+}
+
+// FormatMetricImageListMarkdown renders the metric images of an incident as a
+// Markdown table. GitLab pages none of them, so the table carries no
+// pagination footer.
+func FormatMetricImageListMarkdown(out MetricImageListOutput) string {
+	if len(out.Images) == 0 {
+		return toolutil.EmptyMessage("metric images")
+	}
+	var b strings.Builder
+	toolutil.WriteListHeading(&b, fmt.Sprintf("Incident #%d Metric Images", out.IssueIID), len(out.Images), toolutil.PaginationOutput{})
+	b.WriteString(toolutil.MarkdownTableHeader("ID", "Filename", "File Path", "Metric Link", "Created"))
+	linked := false
+	for _, img := range out.Images {
+		linked = linked || img.URL != ""
+		b.WriteString(toolutil.MarkdownTableRow(
+			strconv.FormatInt(img.ID, 10),
+			// The file name, the path and the caption are chosen by
+			// whoever uploaded the image.
+			toolutil.EscapeMdTableCell(img.Filename),
+			toolutil.EscapeMdTableCell(img.FilePath),
+			metricImageLinkCell(img),
+			toolutil.FormatTime(img.CreatedAt),
+		))
+	}
+	toolutil.WriteListFooter(&b, toolutil.PaginationOutput{}, linked,
+		toolutil.HintAction(actionIssueMetricImageUpload, "add another metric image to the incident"),
+		toolutil.HintAction(actionIssueMetricImageUpdate, "change an image's link or caption, given its metric_image_id"),
+	)
+	return b.String()
+}
+
+// FormatMetricImageMarkdown renders one metric image of an incident as the
+// card of one object.
+func FormatMetricImageMarkdown(img MetricImageOutput) string {
+	var b strings.Builder
+	c := toolutil.NewCard(&b, fmt.Sprintf("Metric Image #%d", img.ID))
+	c.Int("ID", img.ID)
+	// The file name, the path and the caption are chosen by whoever uploaded
+	// the image.
+	c.Field("Filename", img.Filename)
+	c.Field("File Path", img.FilePath)
+	c.Markdown("Metric Link", metricImageLinkCell(img))
+	c.Field("URL Text", img.URLText)
+	c.Time("Created", img.CreatedAt)
+	c.End(
+		toolutil.HintAction(actionIssueMetricImageList, "see every metric image on this incident"),
+		toolutil.HintAction(actionIssueMetricImageUpdate, "change this image's link or caption"),
+	)
+	return b.String()
+}
+
 func init() {
 	toolutil.RegisterMarkdownResult(formatGetMarkdownResult)
+	toolutil.RegisterMarkdown(FormatUserAgentDetailMarkdown)
+	toolutil.RegisterMarkdown(FormatMetricImageListMarkdown)
+	toolutil.RegisterMarkdown(FormatMetricImageMarkdown)
 	toolutil.RegisterMarkdown(FormatMarkdown)
 	toolutil.RegisterMarkdown(FormatListMarkdown)
 	toolutil.RegisterMarkdown(FormatListAllMarkdown)

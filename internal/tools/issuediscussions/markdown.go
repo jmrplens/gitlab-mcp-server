@@ -40,6 +40,24 @@ func FormatNoteMarkdownString(out NoteOutput) string {
 	})
 }
 
+// FormatNoteListMarkdownString renders the notes of one issue discussion as a
+// Markdown table. GitLab pages none of them, so the table carries no
+// pagination footer.
+func FormatNoteListMarkdownString(out NoteListOutput) string {
+	notes := toolutil.NoteMarkdowns(out.Notes, func(n NoteOutput) toolutil.NoteMarkdown {
+		return toolutil.DiscussionThreadNoteOutput(n).MarkdownNote()
+	})
+	return toolutil.FormatNoteListMarkdown(notes, toolutil.PaginationOutput{}, toolutil.NoteListMarkdownOptions{
+		Title:        "Issue Discussion Notes",
+		EmptyMessage: "No notes found in this issue discussion.\n",
+		Hints: []string{
+			toolutil.HintAction(actionDiscussionNoteGet, "read one note, given its note_id"),
+			toolutil.HintAction(actionDiscussionAddNote, "reply to this discussion"),
+			toolutil.HintAction(actionDiscussionResolve, "resolve or reopen this discussion"),
+		},
+	})
+}
+
 func toMarkdownDiscussion(out Output) toolutil.DiscussionMarkdown {
 	return toolutil.DiscussionThreadOutput(out).MarkdownDiscussion()
 }
@@ -52,4 +70,5 @@ func init() {
 	toolutil.RegisterMarkdown(FormatListMarkdownString)
 	toolutil.RegisterMarkdown(FormatMarkdownString)
 	toolutil.RegisterMarkdown(FormatNoteMarkdownString)
+	toolutil.RegisterMarkdown(FormatNoteListMarkdownString)
 }

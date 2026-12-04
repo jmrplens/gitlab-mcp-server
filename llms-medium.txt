@@ -1,6 +1,6 @@
 # gitlab-mcp-server. Medium Reference
 
-> Version 3.8.0 | up to 1195 tools | 34 base meta-tools; 51 self-managed enterprise meta-tools; 52 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
+> Version 3.8.0 | up to 1233 tools | 34 base meta-tools; 51 self-managed enterprise meta-tools; 52 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
 
 Every tool and action with its description, without the per-action JSON schemas.
 Fetch the exact schema for one action from `gitlab://tools/{id}`, or read llms-full.txt for the complete schemas.
@@ -157,7 +157,7 @@ Create a GitLab release through step-by-step prompts, with explicit confirmation
 
 Manage GitLab issues: CRUD, notes, discussions, links, time tracking, work items, award emoji, statistics, and resource events.
 
-Actions (71): create, create_todo, delete, discussion_add_note, discussion_create, discussion_delete_note, discussion_get, discussion_list, discussion_update_note, emoji_issue_create, emoji_issue_delete, emoji_issue_get, emoji_issue_list, emoji_issue_note_create, emoji_issue_note_delete, emoji_issue_note_get, emoji_issue_note_list, event_issue_iteration_get, event_issue_iteration_list, event_issue_label_get, event_issue_label_list, event_issue_milestone_get, event_issue_milestone_list, event_issue_state_get, event_issue_state_list, event_issue_weight_list, get, get_by_id, iteration_list_group, iteration_list_project, link_create, link_delete, link_get, link_list, list, list_all, list_group, move, mrs_closing, mrs_related, note_create, note_delete, note_get, note_list, note_update, participants, reorder, spent_time_add, spent_time_reset, statistics_get, statistics_get_group, statistics_get_project, subscribe, time_estimate_reset, time_estimate_set, time_stats_get, unsubscribe, update, work_item_create, work_item_delete, work_item_get, work_item_list, work_item_saved_view_create, work_item_saved_view_delete, work_item_saved_view_get, work_item_saved_view_list, work_item_saved_view_subscribe, work_item_saved_view_unsubscribe, work_item_saved_view_update, work_item_type_list, work_item_update
+Actions (81): clone, create, create_todo, delete, discussion_add_note, discussion_create, discussion_delete_note, discussion_get, discussion_list, discussion_note_get, discussion_note_list, discussion_resolve, discussion_update_note, emoji_issue_create, emoji_issue_delete, emoji_issue_get, emoji_issue_list, emoji_issue_note_create, emoji_issue_note_delete, emoji_issue_note_get, emoji_issue_note_list, event_issue_iteration_get, event_issue_iteration_list, event_issue_label_get, event_issue_label_list, event_issue_milestone_get, event_issue_milestone_list, event_issue_state_get, event_issue_state_list, event_issue_weight_get, event_issue_weight_list, get, get_by_id, iteration_list_group, iteration_list_project, link_create, link_delete, link_get, link_list, list, list_all, list_group, metric_image_delete, metric_image_list, metric_image_update, metric_image_upload, move, mrs_closing, mrs_related, note_create, note_delete, note_get, note_list, note_update, participants, reorder, spent_time_add, spent_time_reset, statistics_get, statistics_get_group, statistics_get_project, subscribe, time_estimate_reset, time_estimate_set, time_stats_get, unsubscribe, update, user_agent_detail, work_item_create, work_item_delete, work_item_get, work_item_list, work_item_saved_view_create, work_item_saved_view_delete, work_item_saved_view_get, work_item_saved_view_list, work_item_saved_view_subscribe, work_item_saved_view_unsubscribe, work_item_saved_view_update, work_item_type_list, work_item_update
 
 ### gitlab_job
 
@@ -173,7 +173,7 @@ Actions (26): artifacts, artifacts_tree, cancel, delete_artifacts, delete_projec
 
 Manage GitLab merge request lifecycle plus approval rules and settings, time tracking, subscriptions, context commits, MR dependencies (blocking MRs), todos, related issues, award emoji, and resource events.
 
-Actions (58): approval_config, approval_reset, approval_rule_create, approval_rule_delete, approval_rule_update, approval_rules, approval_settings_group_get, approval_settings_group_update, approval_settings_project_get, approval_settings_project_update, approval_state, approve, cancel_auto_merge, commits, context_commits_create, context_commits_delete, context_commits_list, create, create_pipeline, create_todo, delete, dependencies_list, dependency_create, dependency_delete, emoji_mr_create, emoji_mr_delete, emoji_mr_get, emoji_mr_list, emoji_mr_note_create, emoji_mr_note_delete, emoji_mr_note_get, emoji_mr_note_list, event_mr_label_get, event_mr_label_list, event_mr_milestone_get, event_mr_milestone_list, event_mr_state_get, event_mr_state_list, get, issues_closed, list, list_global, list_group, merge, participants, pipelines, rebase, related_issues, reviewers, spent_time_add, spent_time_reset, subscribe, time_estimate_reset, time_estimate_set, time_stats, unapprove, unsubscribe, update
+Actions (67): approval_config, approval_reset, approval_rule_create, approval_rule_delete, approval_rule_get, approval_rule_update, approval_rules, approval_settings_group_get, approval_settings_group_update, approval_settings_mr_get, approval_settings_project_get, approval_settings_project_update, approval_state, approve, blockees_list, cancel_auto_merge, code_review_analytics, commits, context_commits_create, context_commits_delete, context_commits_list, create, create_ci_config, create_pipeline, create_todo, delete, dependencies_list, dependency_create, dependency_delete, dependency_get, emoji_mr_create, emoji_mr_delete, emoji_mr_get, emoji_mr_list, emoji_mr_note_create, emoji_mr_note_delete, emoji_mr_note_get, emoji_mr_note_list, event_mr_label_get, event_mr_label_list, event_mr_milestone_get, event_mr_milestone_list, event_mr_state_get, event_mr_state_list, get, issues_closed, legacy_approvals_required_set, legacy_changes, list, list_global, list_group, merge, merge_ref, participants, pipelines, rebase, related_issues, reviewers, spent_time_add, spent_time_reset, subscribe, time_estimate_reset, time_estimate_set, time_stats, unapprove, unsubscribe, update
 
 ### gitlab_model_registry
 
@@ -189,7 +189,7 @@ Actions (2): download, mlflow_artifact_download
 
 Review and comment on GitLab merge requests: notes, threaded discussions (inline + general), code diffs, draft notes (batch review), diff versions, and the per-version diff payload.
 
-Actions (23): changes_get, diff_version_get, diff_versions_list, discussion_create, discussion_get, discussion_list, discussion_note_delete, discussion_note_update, discussion_reply, discussion_resolve, draft_note_create, draft_note_delete, draft_note_get, draft_note_list, draft_note_publish, draft_note_publish_all, draft_note_update, note_create, note_delete, note_get, note_list, note_update, raw_diffs
+Actions (27): changes_get, diff_version_get, diff_versions_list, discussion_create, discussion_get, discussion_list, discussion_note_delete, discussion_note_get, discussion_note_list, discussion_note_update, discussion_reply, discussion_resolve, draft_note_create, draft_note_delete, draft_note_get, draft_note_list, draft_note_publish, draft_note_publish_all, draft_note_update, note_create, note_delete, note_get, note_list, note_update, raw_diffs, suggestion_apply, suggestion_batch_apply
 
 ### gitlab_package
 
@@ -205,7 +205,7 @@ Actions (30): delete, download, file_delete, file_list, get, group_list, list, p
 
 Manage GitLab CI/CD pipelines plus trigger tokens, resource groups (mutual-exclusion locks), JUnit test reports, and pipeline schedules.
 
-Actions (34): cancel, create, delete, get, latest, list, resource_group_current_job, resource_group_edit, resource_group_get, resource_group_list, resource_group_upcoming_jobs, retry, schedule_create, schedule_create_variable, schedule_delete, schedule_delete_variable, schedule_edit_variable, schedule_get, schedule_list, schedule_list_triggered_pipelines, schedule_run, schedule_take_ownership, schedule_update, test_report, test_report_summary, trigger_create, trigger_delete, trigger_get, trigger_list, trigger_run, trigger_update, update_metadata, variables, wait
+Actions (36): cancel, create, delete, get, latest, list, list_mine, resource_group_current_job, resource_group_edit, resource_group_get, resource_group_list, resource_group_upcoming_jobs, retry, schedule_create, schedule_create_variable, schedule_delete, schedule_delete_variable, schedule_edit_variable, schedule_get, schedule_get_variable, schedule_list, schedule_list_triggered_pipelines, schedule_run, schedule_take_ownership, schedule_update, test_report, test_report_summary, trigger_create, trigger_delete, trigger_get, trigger_list, trigger_run, trigger_update, update_metadata, variables, wait
 
 ### gitlab_project
 
@@ -323,7 +323,7 @@ Actions (6): get_group, get_instance, get_project, list_group, list_instance, li
 
 Get and update admin compliance policy settings (CSP namespace configuration).
 
-Actions (2): get, update
+Actions (15): get, store_action_list, store_group_create, store_group_delete, store_group_get, store_group_list, store_group_update, store_organization_create, store_organization_delete, store_organization_get, store_organization_list, store_organization_update, store_rule_list, store_trigger_list, update
 
 ### gitlab_dependency
 
@@ -447,7 +447,7 @@ Actions (8): confirm, dismiss, get, list, pipeline_security_summary, resolve, re
 
 ## Individual Tools
 
-Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1195 tools, one per operation.
+Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1233 tools, one per operation.
 
 - gitlab_access_request_approve_group: Approve a pending group access request, granting the user membership at access_level, or Developer when it is left out.
 - gitlab_access_request_approve_project: Approve a pending project access request, granting the user membership at access_level, or Developer when it is left out.
@@ -540,6 +540,19 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1195 tools, one per operation
 - gitlab_commit_signature: Get the signature (GPG/X.509/SSH) of a commit for authenticity verification.
 - gitlab_commit_status_set: Set or update the pipeline status of a commit (used by external CI/reporting integrations).
 - gitlab_commit_statuses: List the statuses of a commit (CI jobs and external integrations), filtered by ref, stage, name, or pipeline.
+- gitlab_compliance_policy_store_action_list: List the actions a policy store security policy can take.
+- gitlab_compliance_policy_store_group_create: Create a policy store security policy in a group.
+- gitlab_compliance_policy_store_group_delete: Delete a policy store security policy of a group.
+- gitlab_compliance_policy_store_group_get: Get one policy store security policy of a group.
+- gitlab_compliance_policy_store_group_list: List the policy store security policies of a group.
+- gitlab_compliance_policy_store_group_update: Update a policy store security policy of a group.
+- gitlab_compliance_policy_store_organization_create: Create a policy store security policy in an organization.
+- gitlab_compliance_policy_store_organization_delete: Delete a policy store security policy of an organization.
+- gitlab_compliance_policy_store_organization_get: Get one policy store security policy of an organization.
+- gitlab_compliance_policy_store_organization_list: List the policy store security policies of an organization.
+- gitlab_compliance_policy_store_organization_update: Update a policy store security policy of an organization.
+- gitlab_compliance_policy_store_rule_list: List the rule kinds a policy store security policy can be built from.
+- gitlab_compliance_policy_store_trigger_list: List the triggers a policy store security policy can respond to.
 - gitlab_confirm_vulnerability: Confirm a vulnerability as a real finding.
 - gitlab_create_application: Create an instance OAuth application.
 - gitlab_create_broadcast_message: Create a broadcast message.
@@ -942,9 +955,13 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1195 tools, one per operation
 - gitlab_interactive_mr_create: Create a GitLab merge request through step-by-step prompts, with explicit confirmation before calling the GitLab API.
 - gitlab_interactive_project_create: Create a GitLab project through step-by-step prompts, with explicit confirmation before calling the GitLab API.
 - gitlab_interactive_release_create: Create a GitLab release through step-by-step prompts, with explicit confirmation before calling the GitLab API.
+- gitlab_issue_clone: Clone an issue into another project, leaving the source open.
 - gitlab_issue_create: Create a new issue in a project.
 - gitlab_issue_create_todo: Create a to-do for an issue.
 - gitlab_issue_delete: Delete an issue permanently.
+- gitlab_issue_discussion_note_get: Get one note of an issue discussion thread.
+- gitlab_issue_discussion_note_list: List the notes of an issue discussion thread.
+- gitlab_issue_discussion_resolve: Resolve or reopen an issue discussion thread.
 - gitlab_issue_emoji_create: Add an emoji reaction to an issue.
 - gitlab_issue_emoji_delete: Remove an emoji reaction from an issue by award id.
 - gitlab_issue_emoji_get: Get a single emoji reaction on an issue by award id.
@@ -962,6 +979,10 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1195 tools, one per operation
 - gitlab_issue_list: List issues in one project with filtering and pagination.
 - gitlab_issue_list_all: List issues across projects that are not archived: only the ones the caller created when scope is omitted, since GitLab defaults to scope=created_by_me, and eve...
 - gitlab_issue_list_group: List issues across a group.
+- gitlab_issue_metric_image_delete: Delete a metric image from an incident (Premium/Ultimate).
+- gitlab_issue_metric_image_list: List the metric images of an incident (Premium/Ultimate).
+- gitlab_issue_metric_image_update: Update the link or caption of an incident's metric image (Premium/Ultimate).
+- gitlab_issue_metric_image_upload: Upload a metric image to an incident (Premium/Ultimate).
 - gitlab_issue_milestone_event_get: Get a single milestone event for an issue.
 - gitlab_issue_milestone_event_list: List milestone events for an issue.
 - gitlab_issue_move: Move an issue to another project.
@@ -988,6 +1009,8 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1195 tools, one per operation
 - gitlab_issue_time_stats_get: Read an issue's time tracking totals.
 - gitlab_issue_unsubscribe: Unsubscribe from an issue's notifications.
 - gitlab_issue_update: Update a GitLab issue.
+- gitlab_issue_user_agent_detail: Get the user agent detail of an issue (administrators only).
+- gitlab_issue_weight_event_get: Get a single weight event for an issue (Premium/Ultimate).
 - gitlab_issue_weight_event_list: List weight events for an issue (Premium/Ultimate).
 - gitlab_job_artifacts: Download the full artifact archive for a CI job, or one report named by file_type (GitLab 19.4 or later), base64-encoded when it is 1 MB or less.
 - gitlab_job_artifacts_tree: List the files and directories of a CI job's artifacts archive, one directory at a time, with pagination.
@@ -1121,26 +1144,34 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1195 tools, one per operation
 - gitlab_mr_approval_reset: Reset all approvals on a merge request. Returns: a success confirmation.
 - gitlab_mr_approval_rule_create: Create an approval rule on a merge request. Returns: the created rule with its type, required count, eligible approvers, users, and groups.
 - gitlab_mr_approval_rule_delete: Delete an approval rule from a merge request. Returns: a success confirmation.
+- gitlab_mr_approval_rule_get: Get one approval rule of a merge request. Returns: the rule with its type, required count, overridden flag, eligible approvers, users, groups, and source rule.
 - gitlab_mr_approval_rule_update: Update an approval rule on a merge request. Returns: the updated rule with its type, required count, eligible approvers, users, and groups.
 - gitlab_mr_approval_rules: List the approval rules of a merge request. Returns: each rule with its type, required count, approved flag, eligible approvers, users, groups, and source rule,...
+- gitlab_mr_approval_settings_get: Get a merge request's approval rules as the approval settings API renders them.
 - gitlab_mr_approval_state: Get the approval state of a merge request. Returns: whether project rules were overwritten and each applicable rule with its type, required count, approved flag...
 - gitlab_mr_approve: Approve a merge request on behalf of the caller.
+- gitlab_mr_blockees_list: List the merge requests a merge request blocks.
 - gitlab_mr_cancel_auto_merge: Cancel auto-merge (merge-when-pipeline-succeeds) on a merge request. Returns: the MR with auto-merge disabled.
 - gitlab_mr_changes_get: Get the current file diffs (changes) for a merge request. Returns: per-file diffs with old_path, new_path, diff content, file status (added/deleted/renamed), fi...
+- gitlab_mr_code_review_analytics: List a project's open merge requests with their code review metrics.
 - gitlab_mr_commits: List the commits that make up a merge request. Returns: commit SHAs, titles, authors, and timestamps with pagination metadata.
 - gitlab_mr_create: Open a new merge request from a source branch into a target branch.
+- gitlab_mr_create_ci_config: Open a merge request that adds GitLab's Getting-Started CI/CD configuration to a project without one.
 - gitlab_mr_create_pipeline: Trigger a new CI/CD pipeline for a merge request. Returns: the created pipeline with id, status, ref, sha, and web URL.
 - gitlab_mr_create_todo: Create a to-do for a merge request for the caller.
 - gitlab_mr_delete: Delete a merge request permanently.
 - gitlab_mr_dependencies_list: List a merge request's blocking dependencies.
 - gitlab_mr_dependency_create: Add a blocking dependency to a merge request. Returns: the created dependency linking the MR to its blocking MR.
 - gitlab_mr_dependency_delete: Remove a blocking dependency from a merge request. Returns: a success confirmation naming the dependency, the MR, and the project.
+- gitlab_mr_dependency_get: Get one blocking dependency of a merge request. Returns: the dependency with its blocking and blocked merge requests and the project ID.
 - gitlab_mr_diff_version_get: Get a single merge request diff version with its commits and file diffs.
 - gitlab_mr_diff_versions_list: List all diff versions (historical snapshots) of a merge request. Returns: an array of diff versions with id, head/base/start SHAs, state, real_size, and create...
 - gitlab_mr_discussion_create: Create a new discussion thread on a merge request, optionally as an inline diff comment.
 - gitlab_mr_discussion_get: Get a single merge request discussion thread by its discussion id.
 - gitlab_mr_discussion_list: List discussion threads on a merge request with ordering and offset pagination.
 - gitlab_mr_discussion_note_delete: Delete a note from a merge request discussion thread (destructive).
+- gitlab_mr_discussion_note_get: Get one note of a merge request discussion thread.
+- gitlab_mr_discussion_note_list: List the notes of a merge request discussion thread.
 - gitlab_mr_discussion_note_update: Update the body or resolved state of a note in a merge request discussion thread.
 - gitlab_mr_discussion_reply: Add a reply note to an existing merge request discussion thread.
 - gitlab_mr_discussion_resolve: Resolve or unresolve a merge request discussion thread.
@@ -1159,10 +1190,13 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1195 tools, one per operation
 - gitlab_mr_issues_closed: List issues that will be closed when the merge request is merged.
 - gitlab_mr_label_event_get: Get a single label event for a merge request. Returns: the event with action, the label object, and the acting user.
 - gitlab_mr_label_event_list: List label events for a merge request. Returns: label events with action, the label object, the acting user, and pagination metadata.
+- gitlab_mr_legacy_approvals_required_set: Set the approvals a merge request requires through the deprecated approvals write.
+- gitlab_mr_legacy_changes: Get a merge request with all of its changed files through the deprecated changes route.
 - gitlab_mr_list: List merge requests in one project with filtering and pagination.
 - gitlab_mr_list_global: List merge requests across projects: only the ones the caller created when scope is omitted, since GitLab defaults to scope=created_by_me, and every merge reque...
 - gitlab_mr_list_group: List merge requests across a group and its projects.
 - gitlab_mr_merge: Merge a merge request now, or schedule auto-merge when its pipeline succeeds.
+- gitlab_mr_merge_ref: Merge a merge request into its merge ref and read the ref's HEAD.
 - gitlab_mr_milestone_event_get: Get a single milestone event for a merge request. Returns: the event with action, the milestone object, and the acting user.
 - gitlab_mr_milestone_event_list: List milestone events for a merge request. Returns: milestone events with action, the milestone object, the acting user, and pagination metadata.
 - gitlab_mr_note_create: Add a general comment (note) to a merge request. Returns: the created note with id, author, body, timestamps, and resolvable/internal flags.
@@ -1186,6 +1220,8 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1195 tools, one per operation
 - gitlab_mr_state_event_get: Get a single state event for a merge request. Returns: the event with the state value and the acting user.
 - gitlab_mr_state_event_list: List state events for a merge request. Returns: state events with the state value, the acting user, and pagination metadata.
 - gitlab_mr_subscribe: Subscribe the caller to a merge request's notifications.
+- gitlab_mr_suggestion_apply: Apply a code suggestion of a merge request diff note, committing it to the source branch.
+- gitlab_mr_suggestion_batch_apply: Apply several code suggestions of one merge request in a single commit.
 - gitlab_mr_time_stats: Read a merge request's time tracking totals.
 - gitlab_mr_unapprove: Remove the caller's approval from a merge request. Returns: the approval state left after the withdrawal, in the shape the approve answers with: the approved-by...
 - gitlab_mr_unsubscribe: Unsubscribe the caller from a merge request's notifications.
@@ -1253,6 +1289,7 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1195 tools, one per operation
 - gitlab_pipeline_get: Get one pipeline by ID.
 - gitlab_pipeline_latest: Get the latest pipeline of a ref (the default branch when ref is omitted): the one GitLab ran for the commit at its head, or, when that commit has none on the r...
 - gitlab_pipeline_list: List project pipelines with filters and pagination.
+- gitlab_pipeline_list_mine: List the pipelines the authenticated user triggered across projects, newest first.
 - gitlab_pipeline_retry: Retry failed and canceled jobs in a pipeline.
 - gitlab_pipeline_schedule_create: Create a pipeline schedule.
 - gitlab_pipeline_schedule_create_variable: Create a pipeline schedule variable.
@@ -1260,6 +1297,7 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1195 tools, one per operation
 - gitlab_pipeline_schedule_delete_variable: Delete a pipeline schedule variable.
 - gitlab_pipeline_schedule_edit_variable: Edit a pipeline schedule variable.
 - gitlab_pipeline_schedule_get: Get a single pipeline schedule by ID.
+- gitlab_pipeline_schedule_get_variable: Get one pipeline schedule variable.
 - gitlab_pipeline_schedule_list: List pipeline schedules in a project.
 - gitlab_pipeline_schedule_list_triggered_pipelines: List pipelines triggered by a schedule.
 - gitlab_pipeline_schedule_run: Run a pipeline schedule immediately.

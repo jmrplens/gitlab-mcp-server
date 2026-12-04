@@ -66,6 +66,10 @@ const (
 	categoryGraphQLBacked = "graphql-backed"
 )
 
+// compliancePolicyPackage is the package of the three policy store catalogs
+// declared below.
+const compliancePolicyPackage = toolsDir + "/compliancepolicy"
+
 // declaredUnpaginatedCollections holds every collection-reading action the
 // package-grain join reports that GitLab does not paginate.
 //
@@ -155,6 +159,51 @@ var declaredUnpaginatedCollections = []paginationDeclaration{
 			"readable_discussion_notes(noteable, discussion_id), the whole thread, without paginate, answering 404 when " +
 			"it is empty (lib/api/discussions.rb). What put this on the list is GET /projects/:id/snippets/:noteable_id/" +
 			"discussions, the thread list snippet.discussion_list reads, which GitLab does paginate.",
+	},
+	{
+		Package:  toolsDir + "/mrdiscussions",
+		Action:   "mr_review.discussion_note_list",
+		Category: categoryEndpointNotPaginated,
+		Reason: "the notes of one merge request discussion come from GET /projects/:id/merge_requests/:noteable_id/" +
+			"discussions/:discussion_id/notes, which the record holds with no page and no per_page, and whose handler " +
+			"presents readable_discussion_notes(noteable, discussion_id), the whole thread, without paginate " +
+			"(lib/api/discussions.rb), as it does for a commit's. What put this on the list is GET " +
+			"/projects/:id/merge_requests/:noteable_id/discussions, the thread list mr_review.discussion_list reads, " +
+			"which GitLab does paginate.",
+	},
+	{
+		Package:  compliancePolicyPackage,
+		Action:   "compliance_policy.store_trigger_list",
+		Category: categoryEndpointNotPaginated,
+		Reason: "GET /security/policy_store/triggers declares no param at all, and its handler presents the constant " +
+			"::Gitlab::PolicyStore::Triggers::ALL with API::Entities::Govern::Trigger, without paginate " +
+			"(ee/lib/api/govern/policies.rb at v19.6.1-ee). What put this on the list is the group and organization " +
+			"policy listings of the same package, which GitLab does paginate.",
+	},
+	{
+		Package:  compliancePolicyPackage,
+		Action:   "compliance_policy.store_action_list",
+		Category: categoryEndpointNotPaginated,
+		Reason: "GET /security/policy_store/actions declares no param, and its handler presents the constant " +
+			"::Gitlab::PolicyStore::Actions::ALL without paginate (ee/lib/api/govern/policies.rb), as the triggers' does.",
+	},
+	{
+		Package:  compliancePolicyPackage,
+		Action:   "compliance_policy.store_rule_list",
+		Category: categoryEndpointNotPaginated,
+		Reason: "GET /security/policy_store/rules declares no param, and its handler presents the constant " +
+			"::Gitlab::PolicyStore::Rules::ALL without paginate (ee/lib/api/govern/policies.rb), as the triggers' does.",
+	},
+	{
+		Package:  toolsDir + "/issuediscussions",
+		Action:   "issue.discussion_note_list",
+		Category: categoryEndpointNotPaginated,
+		Reason: "the notes of one issue discussion come from GET /projects/:id/issues/:noteable_id/discussions/" +
+			":discussion_id/notes, which the record holds with no page and no per_page, and whose handler presents " +
+			"readable_discussion_notes(noteable, discussion_id), the whole thread, without paginate " +
+			"(lib/api/discussions.rb), as it does for a snippet's and a commit's. What put this on the list is GET " +
+			"/projects/:id/issues/:noteable_id/discussions, the thread list issue.discussion_list reads, which GitLab " +
+			"does paginate.",
 	},
 	{
 		Package:  toolsDir + "/commitdiscussions",

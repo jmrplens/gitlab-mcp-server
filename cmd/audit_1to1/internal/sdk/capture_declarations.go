@@ -187,6 +187,8 @@ var nullCaptures = []captureDeclaration{
 		waits.FieldKind{Type: "Namespace", Field: "ExtraSharedRunnersMinutesLimit", Kind: "int64"}),
 	nullCapture(capturedNamespaceExtra, "shared_runners_minutes_limit", namespaceLimitReason,
 		waits.FieldKind{Type: "Namespace", Field: "SharedRunnersMinutesLimit", Kind: "int64"}),
+	nullCapture("pipelines.mineExtra", "duration", measureReason, waits.FieldKind{Type: "UserPipeline", Field: "Duration", Kind: "int64"}),
+	nullCapture("pipelines.mineExtra", "queued_duration", measureReason, waits.FieldKind{Type: "UserPipeline", Field: "QueuedDuration", Kind: "int64"}),
 	nullCapture("toolutil.PipelineExtra", "duration", measureReason, waits.FieldKind{Type: "Pipeline", Field: "Duration", Kind: "int64"}),
 	nullCapture("toolutil.PipelineExtra", "queued_duration", measureReason, waits.FieldKind{Type: "Pipeline", Field: "QueuedDuration", Kind: "int64"}),
 }

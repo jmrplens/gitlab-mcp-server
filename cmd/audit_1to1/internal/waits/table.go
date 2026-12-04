@@ -556,6 +556,24 @@ var upstreamWaits = []Entry{
 	},
 	{
 		Category: CategoryUpstream,
+		Sites:    []string{"mrdiscussions.ListNotes", "mrdiscussions.GetNote"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "GET /projects/:/merge_requests/:/discussions/:/notes"},
+			NoMethodFor{Route: "GET /projects/:/merge_requests/:/discussions/:/notes/:"},
+		},
+		Reason: "client-go models the writes of a merge request discussion's notes and neither read, GET /projects/:id/merge_requests/:noteable_id/discussions/:discussion_id/notes and its /:note_id, so mr_review.discussion_note_list and mr_review.discussion_note_get send their request through NewRequest",
+	},
+	{
+		Category: CategoryUpstream,
+		Sites:    []string{"mrdiscussions.ApplySuggestion", "mrdiscussions.BatchApplySuggestions"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "PUT /suggestions/:/apply"},
+			NoMethodFor{Route: "PUT /suggestions/batch_apply"},
+		},
+		Reason: "client-go has no service for suggestions, so mr_review.suggestion_apply and mr_review.suggestion_batch_apply send PUT /suggestions/:id/apply and PUT /suggestions/batch_apply through NewRequest and decode the Suggestion entity into toolutil.SuggestionOutput",
+	},
+	{
+		Category: CategoryUpstream,
 		Sites:    []string{"commits.GetSequence", "commits.GetWebCommitPublicKey"},
 		Predicates: []Predicate{
 			NoMethodFor{Route: "GET /projects/:/repository/commits/:/sequence"},
@@ -570,10 +588,120 @@ var upstreamWaits = []Entry{
 		Reason:     "client-go's RepositoryFilesService reads a file's blame with GET and has no method for the HEAD of the same route, so repository.file_blame_metadata sends it through NewRequest and reads the X-Gitlab-* headers as GetFileMetaData reads a file's",
 	},
 	{
+		Category: CategoryUpstream,
+		Sites: []string{
+			"compliancepolicy.listCatalog", "compliancepolicy.listPolicies", "compliancepolicy.getPolicy",
+			"compliancepolicy.createPolicy", "compliancepolicy.updatePolicy", "compliancepolicy.deletePolicy",
+		},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "GET /security/policy_store/triggers"},
+			NoMethodFor{Route: "GET /security/policy_store/actions"},
+			NoMethodFor{Route: "GET /security/policy_store/rules"},
+			NoMethodFor{Route: "GET /groups/:/security/policy_store"},
+			NoMethodFor{Route: "POST /groups/:/security/policy_store"},
+			NoMethodFor{Route: "GET /groups/:/security/policy_store/:"},
+			NoMethodFor{Route: "PATCH /groups/:/security/policy_store/:"},
+			NoMethodFor{Route: "DELETE /groups/:/security/policy_store/:"},
+			NoMethodFor{Route: "GET /organizations/:/security/policy_store"},
+			NoMethodFor{Route: "POST /organizations/:/security/policy_store"},
+			NoMethodFor{Route: "GET /organizations/:/security/policy_store/:"},
+			NoMethodFor{Route: "PATCH /organizations/:/security/policy_store/:"},
+			NoMethodFor{Route: "DELETE /organizations/:/security/policy_store/:"},
+			LacksKey{Type: "ListOptions", Key: "trigger_type"},
+			LacksKey{Type: "ListOptions", Key: "lifecycle_state"},
+			LacksKey{Type: "ListOptions", Key: "namespace_ids"},
+		},
+		Reason: "client-go models none of the policy store, the Ultimate experiment GitLab 19.3 added (ee/lib/api/govern/policies.rb): the three catalogs of triggers, actions and rule kinds, and the list, read, create, update and delete of a group's and an organization's policies. The compliance_policy.store_* actions send each route through NewRequest, the listings with trigger_type, lifecycle_state and the organization's namespace_ids beside client-go's ListOptions, and decode the Govern entities into types of their own",
+	},
+	{
 		Category:   CategoryUpstream,
 		Sites:      []string{"runners.ListProjects"},
 		Predicates: []Predicate{NoMethodFor{Route: "GET /runners/:/projects"}},
 		Reason:     "client-go's RunnersService lists a runner's jobs and managers but has no method for GET /runners/:id/projects, the projects a runner is assigned to, so runner.projects sends it through NewRequest and decodes the BasicProjectDetails entity into client-go's Project",
+	},
+	{
+		Category:   CategoryUpstream,
+		Sites:      []string{"pipelineschedules.GetVariable"},
+		Predicates: []Predicate{NoMethodFor{Route: "GET /projects/:/pipeline_schedules/:/variables/:"}},
+		Reason:     "client-go's PipelineSchedulesService creates, edits and deletes a schedule variable but has no method for GET /projects/:id/pipeline_schedules/:pipeline_schedule_id/variables/:key, so pipeline.schedule_get_variable sends it through NewRequest and decodes the Ci::Variable entity into client-go's PipelineVariable",
+	},
+	{
+		Category:   CategoryUpstream,
+		Sites:      []string{"mergerequests.CreateCIConfig"},
+		Predicates: []Predicate{NoMethodFor{Route: "POST /projects/:/create_ci_config"}},
+		Reason:     "client-go has no method for POST /projects/:id/create_ci_config, the route GitLab's EE codebase mounts to open a merge request adding a CI/CD configuration, so merge_request.create_ci_config sends it through NewRequest and decodes the MergeRequest entity into client-go's MergeRequest, the keys it does not model read from the captured response",
+	},
+	{
+		Category: CategoryUpstream,
+		Sites:    []string{"mergerequests.ListBlockees", "mergerequests.GetDependency"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "GET /projects/:/merge_requests/:/blockees"},
+			NoMethodFor{Route: "GET /projects/:/merge_requests/:/blocks/:"},
+		},
+		Reason: "client-go's MergeRequestsService lists, creates and deletes a merge request's dependencies but has no method for GET /projects/:id/merge_requests/:merge_request_iid/blockees nor for the GET of one dependency at .../blocks/:block_id, so merge_request.blockees_list and merge_request.dependency_get send them through NewRequest and decode the MergeRequestDependency entity into client-go's, with the blocked merge request it does not model read off the capture",
+	},
+	{
+		Category:   CategoryUpstream,
+		Sites:      []string{"mergerequests.MergeRef"},
+		Predicates: []Predicate{NoMethodFor{Route: "GET /projects/:/merge_requests/:/merge_ref"}},
+		Reason:     "client-go has no method for GET /projects/:id/merge_requests/:merge_request_iid/merge_ref, which merges the source branch into refs/merge-requests/:iid/merge and answers its HEAD, so merge_request.merge_ref sends it through NewRequest",
+	},
+	{
+		Category: CategoryUpstream,
+		Sites:    []string{"mergerequests.CodeReviewAnalytics"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "GET /analytics/code_review"},
+			LacksKey{Type: "ListOptions", Key: "project_id"},
+			LacksKey{Type: "ListOptions", Key: "label_name"},
+			LacksKey{Type: "ListOptions", Key: "milestone_title"},
+			LacksKey{Type: "ListOptions", Key: "not"},
+		},
+		Reason: "client-go has no method for GET /analytics/code_review, the Code Review Analytics list GitLab's EE codebase mounts, so merge_request.code_review_analytics sends it through NewRequest with the project, the label and milestone filters and their not[] negations beside client-go's ListOptions",
+	},
+	{
+		Category: CategoryUpstream,
+		Sites:    []string{"mrapprovals.rawGetApprovalRule", "mrapprovals.GetMRSettings"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "GET /projects/:/merge_requests/:/approval_rules/:"},
+			NoMethodFor{Route: "GET /projects/:/merge_requests/:/approval_settings"},
+		},
+		Reason: "client-go's MergeRequestApprovalsService lists, creates, updates and deletes a merge request's approval rules but has no method for the GET of one rule nor for GET /projects/:id/merge_requests/:merge_request_iid/approval_settings, so merge_request.approval_rule_get and merge_request.approval_settings_mr_get send them through NewRequest, the rule decoding into mrapprovals' own rule as the list does",
+	},
+	{
+		Category: CategoryUpstream,
+		Sites:    []string{"issues.Clone", "issues.UserAgentDetail"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "POST /projects/:/issues/:/clone"},
+			NoMethodFor{Route: "GET /projects/:/issues/:/user_agent_detail"},
+		},
+		Reason: "client-go's IssuesService moves an issue but has no method for POST /projects/:id/issues/:issue_iid/clone, nor for GET /projects/:id/issues/:issue_iid/user_agent_detail, so issue.clone and issue.user_agent_detail send their request through NewRequest, the clone decoding the Issue entity into client-go's Issue",
+	},
+	{
+		Category: CategoryUpstream,
+		Sites:    []string{"issues.ListMetricImages", "issues.UploadMetricImage", "issues.UpdateMetricImage", "issues.DeleteMetricImage"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "GET /projects/:/issues/:/metric_images"},
+			NoMethodFor{Route: "POST /projects/:/issues/:/metric_images"},
+			NoMethodFor{Route: "PUT /projects/:/issues/:/metric_images/:"},
+			NoMethodFor{Route: "DELETE /projects/:/issues/:/metric_images/:"},
+		},
+		Reason: "client-go's AlertManagementService manages an alert's metric images and nothing models an incident's, the four routes of /projects/:id/issues/:issue_iid/metric_images GitLab's Enterprise Edition mounts, so issue.metric_image_list, metric_image_update and metric_image_delete send their request through NewRequest and issue.metric_image_upload its multipart form through UploadRequest, decoding the IssuableMetricImage entity into client-go's MetricImage",
+	},
+	{
+		Category: CategoryUpstream,
+		Sites:    []string{"issuediscussions.ListNotes", "issuediscussions.GetNote", "issuediscussions.Resolve"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "GET /projects/:/issues/:/discussions/:/notes"},
+			NoMethodFor{Route: "GET /projects/:/issues/:/discussions/:/notes/:"},
+			NoMethodFor{Route: "PUT /projects/:/issues/:/discussions/:"},
+		},
+		Reason: "client-go models the writes of an issue discussion's notes and neither read, GET /projects/:id/issues/:noteable_id/discussions/:discussion_id/notes and its /:note_id, and resolves a merge request's discussion and not an issue's, PUT /projects/:id/issues/:noteable_id/discussions/:discussion_id, so issue.discussion_note_list, issue.discussion_note_get and issue.discussion_resolve send their request through NewRequest",
+	},
+	{
+		Category:   CategoryUpstream,
+		Sites:      []string{"resourceevents.GetIssueWeightEvent"},
+		Predicates: []Predicate{NoMethodFor{Route: "GET /projects/:/issues/:/resource_weight_events/:"}},
+		Reason:     "client-go's ResourceWeightEventsService lists an issue's weight events and reads none of them, so issue.event_issue_weight_get sends GET /projects/:id/issues/:eventable_id/resource_weight_events/:event_id through NewRequest and reads the weight off the captured answer as the list does",
 	},
 	{
 		Category: CategoryUpstream,
@@ -602,6 +730,16 @@ var upstreamWaits = []Entry{
 			NoMethodFor{Route: "PUT /projects/:/packages/ml_models/:/files/:/:"},
 		},
 		Reason: "client-go has no method that uploads a file into a model version's package, so the model registry scenario puts the file through NewRequest",
+	},
+	{
+		Category: CategoryUpstream,
+		Sites:    []string{"ee.enablePolicyStoreSetting", "ee.deleteOrganizationPolicy"},
+		Predicates: []Predicate{
+			LacksKey{Type: "Settings", Key: "policy_store_experiment_enabled"},
+			LacksKey{Type: "UpdateSettingsOptions", Key: "policy_store_experiment_enabled"},
+			NoMethodFor{Route: "DELETE /organizations/:/security/policy_store/:"},
+		},
+		Reason: "client-go's Settings and UpdateSettingsOptions do not model policy_store_experiment_enabled, the application setting that turns the policy store experiment on, and client-go has no method for the delete of an organization's policy, so the policy store scenario reads and writes the setting and deletes the policy it created through NewRequest",
 	},
 	{
 		Category:   CategoryUpstream,

@@ -4,6 +4,7 @@
 package pipelines
 
 import (
+	"fmt"
 	"time"
 
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
@@ -39,6 +40,38 @@ type infoExtra struct {
 	Coverage       string                    `json:"coverage"`
 	DetailedStatus *StatusOutput             `json:"detailed_status"`
 	Archived       bool                      `json:"archived"`
+}
+
+// mineExtra is what API::Entities::Ci::UserPipeline sends on a pipeline that
+// client-go's UserPipeline reads in a way the output cannot use, read off the
+// captured answer (ADR-0021). The SDK models both durations as an int64,
+// which reads GitLab's null, a pipeline that has not run or not queued, as a
+// duration of 0 seconds, one of its own; [infoExtra] reads the same two keys
+// of `pipeline.get` the same way.
+type mineExtra struct {
+	Duration       *int64 `json:"duration"`
+	QueuedDuration *int64 `json:"queued_duration"`
+}
+
+// readCapturedMine is the reader [ListMine] calls, a seam because no answer
+// the SDK decodes can fail it: the two keys it reads are ones the SDK reads
+// too, so a body that fails one fails both, and the refusal is reached only
+// by a test that replaces it.
+var readCapturedMine = capturedMine
+
+// capturedMine reads [mineExtra] off the answer to the list of the caller's
+// pipelines, one per pipeline in the list's order. The count is held to what
+// the SDK decoded: the two read the same bytes, so a difference is a fault in
+// this reader rather than in the answer.
+func capturedMine(capture *gitlabclient.ResponseCapture, decoded int) ([]mineExtra, error) {
+	var extras []mineExtra
+	if err := capture.Decode(&extras); err != nil {
+		return nil, err
+	}
+	if len(extras) != decoded {
+		return nil, fmt.Errorf("the captured answer holds %d pipelines and the SDK decoded %d", len(extras), decoded)
+	}
+	return extras, nil
 }
 
 // capturedInfo reads the keys client-go's PipelineInfo does not model off the

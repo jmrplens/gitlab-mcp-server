@@ -25,6 +25,7 @@ const (
 func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 	return []toolutil.ActionSpec{
 		pipelineReadSpec("list", toolutil.RouteAction(client, List), "gitlab_pipeline_list"),
+		pipelineReadSpec("list_mine", toolutil.RouteAction(client, ListMine), "gitlab_pipeline_list_mine"),
 		pipelineReadSpec("get", pipelineGetRoute(client), "gitlab_pipeline_get").
 			WithEmbeddedResource("gitlab://project/{project_id}/pipeline/{pipeline_id}"),
 		pipelineUpdateSpec("cancel", toolutil.RouteAction(client, Cancel), "gitlab_pipeline_cancel"),
@@ -149,6 +150,29 @@ func pipelineOptions(actionName, individualTool string) toolutil.ActionSpecOptio
 			toolutil.SchemaEnumOverride("scope", "running", "pending", "finished", "branches", "tags"),
 			toolutil.SchemaEnumOverride("order_by", "id", "status", "ref", "updated_at", "user_id"),
 			toolutil.SchemaEnumOverride("source", pipelineSourceValues...),
+		}
+	case "list_mine":
+		options.Usage = "List the pipelines the authenticated user triggered, across every project it can still read, newest first. Use when the task asks for my recent pipelines without naming a project. Child pipelines are left out unless source=parent_pipeline. GitLab pages this list by cursor only: pass back next_page_token as page_token for the next page."
+		options.Aliases = []string{"my pipelines", "pipelines i triggered", "list my pipelines across projects"}
+		options.RelatedActions = []string{actionPipelineList, actionPipelineGet, actionJobListProject}
+		options.ParameterGuidance = map[string]toolutil.ParameterGuidance{
+			"source": {
+				SemanticRole:     "pipeline_source_filter",
+				ValueSource:      "Pipeline source requested by the task, such as push, web, schedule or merge_request_event.",
+				ExampleBinding:   `params.source:"push"`,
+				CommonConfusions: []string{"Child pipelines appear only with source parent_pipeline."},
+			},
+			"page_token": {
+				SemanticRole:     "keyset_continuation",
+				ValueSource:      "The next_page_token of the previous page, passed back unchanged.",
+				CommonConfusions: []string{"This list has no page number. page_token is the only way to the next page."},
+			},
+		}
+		options.IndividualTool.Description = "List the pipelines the authenticated user triggered across projects, newest first. Returns: pipeline IDs, projects, statuses, sources, refs, timing and detailed status, with a next_page_token. See also: gitlab_pipeline_list, gitlab_pipeline_get, gitlab_job_list_project."
+		options.InputSchemaOverrides = []toolutil.InputSchemaOverride{
+			toolutil.SchemaEnumOverride("source", pipelineSourceValues...),
+			toolutil.SchemaEnumOverride("order_by", "created_at"),
+			toolutil.SchemaEnumOverride("sort", "desc"),
 		}
 	case "get":
 		options.Usage = "Get one pipeline by project_id and pipeline_id. Use this when the target pipeline is already known and you need detailed status, ref, source, and web URL fields."

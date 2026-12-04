@@ -39,6 +39,12 @@ func TestActionIDs_AreTheDomainPlusTheSpecName(t *testing.T) {
 		{actionIssueTimeStatsGet, specTimeStatsGet},
 		{actionIssueMRsClosing, specMRsClosing},
 		{actionIssueMRsRelated, specMRsRelated},
+		{actionIssueMove, specMove},
+		{actionIssueClone, specClone},
+		{actionIssueMetricImageList, specMetricImageList},
+		{actionIssueMetricImageUpload, specMetricImageUpload},
+		{actionIssueMetricImageUpdate, specMetricImageUpdate},
+		{actionIssueMetricImageDelete, specMetricImageDelete},
 		{actionIssueNoteList, "note_list"},
 		{actionIssueNoteCreate, "note_create"},
 	} {
@@ -80,6 +86,12 @@ func TestActionSpecs_CallRoutes(t *testing.T) {
 		{"gitlab_issue_participants", map[string]any{"project_id": pid, "issue_iid": 10}},
 		{"gitlab_issue_mrs_closing", map[string]any{"project_id": pid, "issue_iid": 10}},
 		{"gitlab_issue_mrs_related", map[string]any{"project_id": pid, "issue_iid": 10}},
+		{toolIssueClone, map[string]any{"project_id": pid, "issue_iid": 10, "to_project_id": 99, "with_notes": true}},
+		{toolIssueUserAgentDetail, map[string]any{"project_id": pid, "issue_iid": 10}},
+		{toolIssueMetricImageList, map[string]any{"project_id": pid, "issue_iid": 10}},
+		{toolIssueMetricImageUpload, map[string]any{"project_id": pid, "issue_iid": 10, "filename": "chart.png", "content_base64": "iVBORw0KGgo="}},
+		{toolIssueMetricImageUpdate, map[string]any{"project_id": pid, "issue_iid": 10, "metric_image_id": 23, "url_text": "dashboard"}},
+		{toolIssueMetricImageDelete, map[string]any{"project_id": pid, "issue_iid": 10, "metric_image_id": 23, "confirm": true}},
 	}
 
 	for _, tt := range tests {

@@ -3537,6 +3537,12 @@ func issueMockHandler(w http.ResponseWriter, r *http.Request) {
 		"GET " + issue10 + "/participants":           {http.StatusOK, participantJSONCov, nil},
 		"GET " + issue10 + "/closed_by":              {http.StatusOK, closingMRJSONCov, pgDefault},
 		"GET " + issue10 + "/related_merge_requests": {http.StatusOK, closingMRJSONCov, pgDefault},
+		"POST " + issue10 + "/clone":                 {http.StatusCreated, issueJSONCov, nil},
+		"GET " + issue10 + "/user_agent_detail":      {http.StatusOK, `{"user_agent":"curl/8","ip_address":"127.0.0.1","akismet_submitted":false}`, nil},
+		"GET " + issue10 + "/metric_images":          {http.StatusOK, `[` + metricImageJSON + `]`, nil},
+		"POST " + issue10 + "/metric_images":         {http.StatusCreated, metricImageJSON, nil},
+		"PUT " + issue10 + "/metric_images/23":       {http.StatusOK, metricImageJSON, nil},
+		"DELETE " + issue10 + "/metric_images/23":    {http.StatusNoContent, "", nil},
 	}
 
 	key := r.Method + " " + r.URL.Path

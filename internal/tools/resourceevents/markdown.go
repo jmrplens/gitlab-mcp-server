@@ -196,6 +196,24 @@ func FormatWeightEventsMarkdown(out ListWeightEventsOutput) string {
 	return b.String()
 }
 
+// FormatWeightEventMarkdown renders one weight event of an issue as the card
+// of one object: the weight it set, a dash for one that took the weight away,
+// who set it and when, and the issue's database ID, the one field the weight
+// entity names its issue by.
+func FormatWeightEventMarkdown(out WeightEventOutput) string {
+	var b strings.Builder
+	c := toolutil.NewCard(&b, fmt.Sprintf("Weight Event #%d", out.ID))
+	c.Field("Weight", weightCell(out.Weight))
+	if out.User != nil {
+		// Field escapes the value itself, so the username goes in raw.
+		c.Field("User", out.User.Username)
+	}
+	c.Count("Issue ID", out.IssueID)
+	c.Time("Created", out.CreatedAt)
+	c.End(toolutil.HintAction(actionIssueWeightList, "see every weight change of this issue"))
+	return b.String()
+}
+
 // writeEventResource writes the object an event hangs on as two rows: the kind
 // GitLab names it with, and its database ID when GitLab sent one. The pair used
 // to be one "Issue #42" line, whose sigil reads as the per-project number a
@@ -288,4 +306,5 @@ func init() {
 	toolutil.RegisterMarkdown(FormatIterationEventsMarkdown)
 	toolutil.RegisterMarkdown(FormatIterationEventMarkdown)
 	toolutil.RegisterMarkdown(FormatWeightEventsMarkdown)
+	toolutil.RegisterMarkdown(FormatWeightEventMarkdown)
 }

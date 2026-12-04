@@ -41,11 +41,11 @@ func TestActionSpecs_MergePipelineGuidance(t *testing.T) {
 	}
 }
 
-// mrMetaActions enumerates the 29 R-META-flagged merge request tools that must
+// mrMetaActions enumerates the 30 R-META-flagged merge request tools that must
 // each carry action-specific Usage, natural-language aliases, canonical
 // related actions, and a "Returns: … See also: …" individual-tool description.
 var mrMetaActions = []string{
-	"gitlab_mr_approve", "gitlab_mr_cancel_auto_merge", "gitlab_mr_commits", "gitlab_mr_create",
+	"gitlab_mr_approve", "gitlab_mr_cancel_auto_merge", "gitlab_mr_commits", "gitlab_mr_create", "gitlab_mr_create_ci_config",
 	"gitlab_mr_create_pipeline", "gitlab_mr_create_todo", "gitlab_mr_delete", "gitlab_mr_dependencies_list",
 	"gitlab_mr_dependency_create", "gitlab_mr_dependency_delete", "gitlab_mr_get", "gitlab_mr_issues_closed",
 	"gitlab_mr_list", "gitlab_mr_list_global", "gitlab_mr_list_group", "gitlab_mr_participants",

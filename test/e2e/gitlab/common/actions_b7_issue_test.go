@@ -34,9 +34,15 @@ const (
 	actionIssueUnsubscribe harness.ActionID = "issue.unsubscribe"
 	actionIssueCreateTodo  harness.ActionID = "issue.create_todo"
 
-	// The two writes that change where an issue sits.
+	// The two writes that change where an issue sits, and the clone that
+	// copies it into another project and leaves it where it was.
 	actionIssueMove    harness.ActionID = "issue.move"
 	actionIssueReorder harness.ActionID = "issue.reorder"
+	actionIssueClone   harness.ActionID = "issue.clone"
+
+	// The user agent an issue was created with, which only an administrator
+	// reads.
+	actionIssueUserAgentDetail harness.ActionID = "issue.user_agent_detail"
 
 	// The resource events an issue records, listed and read one at a time.
 	actionIssueLabelEventList     harness.ActionID = "issue.event_issue_label_list"

@@ -50,6 +50,12 @@ const (
 	specParticipants      = "participants"
 	specMRsClosing        = "mrs_closing"
 	specMRsRelated        = "mrs_related"
+	specClone             = "clone"
+	specUserAgentDetail   = "user_agent_detail"
+	specMetricImageList   = "metric_image_list"
+	specMetricImageUpload = "metric_image_upload"
+	specMetricImageUpdate = "metric_image_update"
+	specMetricImageDelete = "metric_image_delete"
 	// specGroupIssues is the group-scoped listing, which is a route on the
 	// gitlab_group catalog group rather than on gitlab_issue.
 	specGroupIssues = "issues"
@@ -69,6 +75,13 @@ const (
 	actionIssueTimeStatsGet   = "issue.time_stats_get"
 	actionIssueMRsClosing     = "issue.mrs_closing"
 	actionIssueMRsRelated     = "issue.mrs_related"
+	actionIssueMove           = "issue.move"
+	actionIssueClone          = "issue.clone"
+
+	actionIssueMetricImageList   = "issue.metric_image_list"
+	actionIssueMetricImageUpload = "issue.metric_image_upload"
+	actionIssueMetricImageUpdate = "issue.metric_image_update"
+	actionIssueMetricImageDelete = "issue.metric_image_delete"
 
 	// Actions of other packages. The two note actions are routes the
 	// issuenotes package registers on this same catalog group; the rest
@@ -82,12 +95,28 @@ const (
 	// The merge request diff is a route on the mr_review group, not on
 	// merge_request: "merge_request.changes_get" resolved to nothing.
 	actionMRChangesGet = "mr_review.changes_get"
+	actionProjectGet   = "project.get"
 
 	toolIssueListGroup = "gitlab_issue_list_group"
-	paramStateEvent    = "state_event"
-	roleScopeProject   = "scope_project"
-	paramProjectID     = "project_id"
-	ownerPackage       = "issues"
+
+	// The individual tools of the actions R-ROUTE's fourth wave added, named
+	// domain first as every new action is.
+	toolIssueClone             = "gitlab_issue_clone"
+	toolIssueUserAgentDetail   = "gitlab_issue_user_agent_detail"
+	toolIssueMetricImageList   = "gitlab_issue_metric_image_list"
+	toolIssueMetricImageUpload = "gitlab_issue_metric_image_upload"
+	toolIssueMetricImageUpdate = "gitlab_issue_metric_image_update"
+	toolIssueMetricImageDelete = "gitlab_issue_metric_image_delete"
+
+	// editionPremium is the tier an incident's metric images need: GitLab's
+	// Enterprise Edition mounts their routes and gates them on the
+	// incident_metric_upload licensed feature.
+	editionPremium = "premium"
+
+	paramStateEvent  = "state_event"
+	roleScopeProject = "scope_project"
+	paramProjectID   = "project_id"
+	ownerPackage     = "issues"
 )
 
 // ActionSpecs returns canonical specs for issue lifecycle actions exposed
@@ -141,7 +170,23 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		issueReadSpec(specMRsClosing, toolutil.RouteAction(client, ListMRsClosing), "gitlab_issue_mrs_closing"),
 		// gitlab_issue_mrs_related — list MRs related to this issue (broader than closing).
 		issueReadSpec(specMRsRelated, toolutil.RouteAction(client, ListMRsRelated), "gitlab_issue_mrs_related"),
+		// gitlab_issue_clone: copy an issue into another project, the source staying open.
+		issueCreateSpec(specClone, toolutil.RouteAction(client, Clone), toolIssueClone),
+		// gitlab_issue_user_agent_detail: an administrator reads the user agent an issue was created with.
+		issueReadSpec(specUserAgentDetail, toolutil.RouteAction(client, UserAgentDetail), toolIssueUserAgentDetail),
+		// The metric images of an incident (Premium).
+		issuePremiumSpec(issueReadSpec(specMetricImageList, toolutil.RouteAction(client, ListMetricImages), toolIssueMetricImageList)),
+		issuePremiumSpec(issueCreateSpec(specMetricImageUpload, toolutil.RouteAction(client, UploadMetricImage), toolIssueMetricImageUpload)),
+		issuePremiumSpec(issueUpdateSpec(specMetricImageUpdate, toolutil.RouteAction(client, UpdateMetricImage), toolIssueMetricImageUpdate)),
+		issuePremiumSpec(issueDeleteSpec(specMetricImageDelete, toolutil.DestructiveVoidAction(client, DeleteMetricImage), toolIssueMetricImageDelete)),
 	}
+}
+
+// issuePremiumSpec marks an issue action as Premium, so the central tier
+// filter withholds it from a Free instance on every surface.
+func issuePremiumSpec(spec toolutil.ActionSpec) toolutil.ActionSpec {
+	spec.Edition = editionPremium
+	return spec
 }
 
 // getOutput wraps [Output] so the issue.get route can return a distinct
@@ -357,8 +402,44 @@ var issueActionMeta = map[string]issueActionMetaEntry{
 	"gitlab_issue_move": {
 		usage:       "Move an issue to a different project, preserving its discussion and metadata. Destructive: the issue is closed where it was and recreated in the target project under another IID, and moving it back creates a third issue rather than restoring the first, so confirm with the user first.",
 		aliases:     []string{"move issue to project", "transfer issue", "move issue to another project", "relocate issue"},
-		related:     []string{actionIssueGet, actionIssueUpdate, actionIssueList},
-		description: "Move an issue to another project. Requires confirmation. Returns: the issue in its new project. See also: gitlab_issue_get, gitlab_issue_update.",
+		related:     []string{actionIssueGet, actionIssueUpdate, actionIssueList, actionIssueClone},
+		description: "Move an issue to another project. Requires confirmation. Returns: the issue in its new project. See also: gitlab_issue_get, gitlab_issue_update, gitlab_issue_clone.",
+	},
+	toolIssueClone: {
+		usage:       "Copy an issue into another project, given the source project_id, issue_iid and the target to_project_id. The source issue stays open where it is and the copy gets an IID of its own in the target, which keeps as much as the target can hold (labels and milestones it has equivalents for). Pass with_notes=true to copy the comments too. GitLab answers 400 when the caller may not create issues in the target. Use issue.move instead to relocate the issue, closing it at the source.",
+		aliases:     []string{"clone issue", "copy issue to another project", "duplicate issue into project", "clone issue with notes"},
+		related:     []string{actionIssueGet, actionIssueMove, actionProjectGet},
+		description: "Clone an issue into another project, leaving the source open. Returns: the copy in the target project with its new IID, state, labels and web URL. See also: gitlab_issue_move, gitlab_issue_get.",
+	},
+	toolIssueUserAgentDetail: {
+		usage:       "Read the user agent string and IP address an issue was created from, and whether it was submitted to Akismet, for spam review. Only an administrator may read it, and GitLab answers 404 for an issue it recorded no user agent detail for, which it records only when it ran a spam check on the issue's creation.",
+		aliases:     []string{"issue user agent", "issue spam detail", "who created issue from which ip", "issue creation user agent"},
+		related:     []string{actionIssueGet, actionIssueList},
+		description: "Get the user agent detail of an issue (administrators only). Returns: the user agent, the IP address and the Akismet submission flag. See also: gitlab_issue_get.",
+	},
+	toolIssueMetricImageList: {
+		usage:       "List the metric images (screenshots of metric charts) shown in an incident's Metrics tab, oldest first, all in one answer. Requires GitLab Premium or Ultimate, and the issue must be an incident: GitLab answers 404 for any other issue type.",
+		aliases:     []string{"list incident metric images", "incident metric screenshots", "show incident metrics tab", "metric images of incident"},
+		related:     []string{actionIssueMetricImageUpload, actionIssueMetricImageUpdate, actionIssueMetricImageDelete, actionIssueGet},
+		description: "List the metric images of an incident (Premium/Ultimate). Returns: every image with id, filename, file path, link, caption and upload time. See also: gitlab_issue_metric_image_upload, gitlab_issue_metric_image_update.",
+	},
+	toolIssueMetricImageUpload: {
+		usage:       "Upload a metric image (a screenshot of a metric chart) to an incident's Metrics tab. Provide project_id, issue_iid, filename and exactly one of file_path or content_base64, and optionally a url to the original graph and url_text describing it. Requires GitLab Premium or Ultimate, project membership, and an issue of type incident.",
+		aliases:     []string{"upload incident metric image", "attach metric screenshot to incident", "add incident metric image", "upload chart to incident"},
+		related:     []string{actionIssueMetricImageList, actionIssueMetricImageUpdate, actionIssueMetricImageDelete},
+		description: "Upload a metric image to an incident (Premium/Ultimate). Returns: the uploaded image with id, filename, file path, link and caption. See also: gitlab_issue_metric_image_list, gitlab_issue_metric_image_update.",
+	},
+	toolIssueMetricImageUpdate: {
+		usage:       "Change the link (url) or the caption (url_text) of a metric image on an incident, identified by metric_image_id from issue.metric_image_list. A field left out stays as it is. Requires GitLab Premium or Ultimate.",
+		aliases:     []string{"update incident metric image", "edit incident metric image link", "change metric image caption", "rename incident metric link"},
+		related:     []string{actionIssueMetricImageList, actionIssueMetricImageUpload, actionIssueMetricImageDelete},
+		description: "Update the link or caption of an incident's metric image (Premium/Ultimate). Returns: the updated image. See also: gitlab_issue_metric_image_list, gitlab_issue_metric_image_delete.",
+	},
+	toolIssueMetricImageDelete: {
+		usage:       "Permanently delete a metric image from an incident's Metrics tab, identified by metric_image_id from issue.metric_image_list. Destructive: the uploaded file is gone and has to be uploaded again. Requires GitLab Premium or Ultimate.",
+		aliases:     []string{"delete incident metric image", "remove metric screenshot from incident", "drop incident metric image", "remove incident chart"},
+		related:     []string{actionIssueMetricImageList, actionIssueMetricImageUpload, actionIssueMetricImageUpdate},
+		description: "Delete a metric image from an incident (Premium/Ultimate). Returns: a deletion confirmation. See also: gitlab_issue_metric_image_list, gitlab_issue_metric_image_upload.",
 	},
 	"gitlab_issue_subscribe": {
 		usage:       "Subscribe the authenticated user to notifications for an issue.",

@@ -9,9 +9,11 @@ package resourceevents
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"reflect"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
@@ -1793,5 +1795,141 @@ func TestGetGroupEpicLabelEvent_Success(t *testing.T) {
 	}
 	if out.ID != 50 || out.Label == nil || out.Label.Name != "bug" {
 		t.Errorf("unexpected output: %+v", out)
+	}
+}
+
+// weightEventRoute is the route GetIssueWeightEvent sends for weight event 9
+// of issue 1 in project 42.
+const weightEventRoute = "/api/v4/projects/42/issues/1/resource_weight_events/9"
+
+// TestGetIssueWeightEvent_Success_ReadsTheEvent holds the single read to the
+// route GitLab mounts and to the fields the weight entity exposes.
+func TestGetIssueWeightEvent_Success_ReadsTheEvent(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET "+weightEventRoute, func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, `{"id":9,"issue_id":300,"weight":5,"user":{"id":1,"username":"alice"},"created_at":"2026-01-01T00:00:00Z"}`)
+	})
+	client := testutil.NewTestClient(t, mux)
+
+	out, err := GetIssueWeightEvent(t.Context(), client, GetIssueWeightEventInput{ProjectID: "42", IssueIID: 1, WeightEventID: 9})
+	if err != nil {
+		t.Fatalf("GetIssueWeightEvent() error: %v", err)
+	}
+	if out.ID != 9 || out.IssueID != 300 || out.Weight == nil || *out.Weight != 5 || out.User == nil || out.User.Username != "alice" || out.CreatedAt == "" {
+		t.Errorf("GetIssueWeightEvent() = %+v, want event 9 of issue 300 setting weight 5 by alice", out)
+	}
+}
+
+// TestGetIssueWeightEvent_RemovedWeight_IsNull holds an event that took the
+// weight away to a null weight rather than the 0 client-go decodes it as.
+func TestGetIssueWeightEvent_RemovedWeight_IsNull(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, `{"id":9,"issue_id":300,"weight":null,"created_at":"2026-01-01T00:00:00Z"}`)
+	}))
+	out, err := GetIssueWeightEvent(t.Context(), client, GetIssueWeightEventInput{ProjectID: "42", IssueIID: 1, WeightEventID: 9})
+	if err != nil {
+		t.Fatalf("GetIssueWeightEvent() error: %v", err)
+	}
+	if out.Weight != nil {
+		t.Errorf("Weight = %d, want nil for an event that removed the weight", *out.Weight)
+	}
+}
+
+// TestGetIssueWeightEvent_EscapesTheProjectPath holds a project named by its
+// path to the one segment it takes.
+func TestGetIssueWeightEvent_EscapesTheProjectPath(t *testing.T) {
+	var gotPath atomic.Value
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotPath.Store(r.URL.EscapedPath())
+		testutil.RespondJSON(w, http.StatusOK, `{"id":9}`)
+	}))
+	if _, err := GetIssueWeightEvent(t.Context(), client, GetIssueWeightEventInput{ProjectID: "group/project", IssueIID: 1, WeightEventID: 9}); err != nil {
+		t.Fatalf("GetIssueWeightEvent() error: %v", err)
+	}
+	if want := "/api/v4/projects/group%2Fproject/issues/1/resource_weight_events/9"; gotPath.Load() != want {
+		t.Errorf("path = %v, want %q", gotPath.Load(), want)
+	}
+}
+
+// TestGetIssueWeightEvent_Errors covers the refusals of the single read: each
+// missing identifier before any request, GitLab's refusals with the hint the
+// 404 carries, and an answer the captured body cannot hold.
+func TestGetIssueWeightEvent_Errors(t *testing.T) {
+	valid := GetIssueWeightEventInput{ProjectID: "42", IssueIID: 1, WeightEventID: 9}
+	tests := []struct {
+		name     string
+		input    GetIssueWeightEventInput
+		status   int
+		body     string
+		wantText string
+	}{
+		{name: "missing project_id", input: GetIssueWeightEventInput{IssueIID: 1, WeightEventID: 9}, wantText: "project_id"},
+		{name: "missing issue_iid", input: GetIssueWeightEventInput{ProjectID: "42", WeightEventID: 9}, wantText: "issue_iid"},
+		{name: "missing weight_event_id", input: GetIssueWeightEventInput{ProjectID: "42", IssueIID: 1}, wantText: "weight_event_id"},
+		{name: "not found", input: valid, status: http.StatusNotFound, body: `{"message":"404 Not found"}`, wantText: "issue.event_issue_weight_list"},
+		{name: "server error", input: valid, status: http.StatusInternalServerError, body: `{"message":"boom"}`, wantText: "gitlab_issue_weight_event_get"},
+		{name: "undecodable weight", input: valid, status: http.StatusOK, body: `{"id":9,"weight":"heavy"}`, wantText: "gitlab_issue_weight_event_get"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var requests atomic.Int32
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				requests.Add(1)
+				testutil.RespondJSON(w, tt.status, tt.body)
+			}))
+			_, err := GetIssueWeightEvent(t.Context(), client, tt.input)
+			if err == nil || !strings.Contains(err.Error(), tt.wantText) {
+				t.Fatalf("GetIssueWeightEvent() error = %v, want one naming %q", err, tt.wantText)
+			}
+			if tt.status == 0 && requests.Load() != 0 {
+				t.Errorf("GetIssueWeightEvent() sent %d requests for an input it refuses", requests.Load())
+			}
+		})
+	}
+}
+
+// TestGetIssueWeightEvent_CarriesTheCallersContext holds the request to the
+// handler's context: a context that ends when the request arrives ends the
+// call.
+func TestGetIssueWeightEvent_CarriesTheCallersContext(t *testing.T) {
+	ctx, client := testutil.CancelOnArrival(t, func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, `{"id":9}`)
+	})
+	_, err := GetIssueWeightEvent(ctx, client, GetIssueWeightEventInput{ProjectID: "42", IssueIID: 1, WeightEventID: 9})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("GetIssueWeightEvent() error = %v, want context.Canceled", err)
+	}
+}
+
+// TestFormatWeightEventMarkdown covers the card of one weight event: the
+// weight it set or a dash for one that removed it, the escaped author, and
+// the next step naming the canonical list action.
+func TestFormatWeightEventMarkdown(t *testing.T) {
+	weight := int64(5)
+	tests := []struct {
+		name  string
+		event WeightEventOutput
+		want  []string
+	}{
+		{
+			name:  "set",
+			event: WeightEventOutput{ID: 9, IssueID: 300, Weight: &weight, User: &EventUserOutput{Username: "a|b"}, CreatedAt: "2026-01-01T00:00:00Z"},
+			want:  []string{"Weight Event #9", "**Weight**: 5", "**User**: a", "**Issue ID**: 300", "issue.event_issue_weight_list"},
+		},
+		{
+			name:  "removed",
+			event: WeightEventOutput{ID: 10, IssueID: 300},
+			want:  []string{"Weight Event #10", "**Weight**: -"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := FormatWeightEventMarkdown(tt.event)
+			for _, want := range tt.want {
+				if !strings.Contains(got, want) {
+					t.Errorf("card lacks %q:\n%s", want, got)
+				}
+			}
+		})
 	}
 }

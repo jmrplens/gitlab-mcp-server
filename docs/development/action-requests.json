@@ -6653,6 +6653,341 @@
       ]
     },
     {
+      "id": "compliance_policy.store_action_list",
+      "handlers": [
+        "compliancepolicy.ListActionKinds"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /security/policy_store/actions",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "compliancepolicy.listCatalog"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "compliance_policy.store_group_create",
+      "handlers": [
+        "compliancepolicy.CreateGroupPolicy"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /groups/:id/security/policy_store",
+          "placeholders": {
+            "id": "group_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "compliancepolicy.createPolicy"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "compliance_policy.store_group_delete",
+      "handlers": [
+        "compliancepolicy.DeleteGroupPolicy"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /groups/:id/security/policy_store/:policy_id",
+          "placeholders": {
+            "id": "group_id",
+            "policy_id": "policy_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "compliancepolicy.deletePolicy"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "compliance_policy.store_group_get",
+      "handlers": [
+        "compliancepolicy.GetGroupPolicy"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /groups/:id/security/policy_store/:policy_id",
+          "placeholders": {
+            "id": "group_id",
+            "policy_id": "policy_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "compliancepolicy.getPolicy"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "compliance_policy.store_group_list",
+      "handlers": [
+        "compliancepolicy.ListGroupPolicies"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /groups/:id/security/policy_store",
+          "placeholders": {
+            "id": "group_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "compliancepolicy.listPolicies"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "compliance_policy.store_group_update",
+      "handlers": [
+        "compliancepolicy.UpdateGroupPolicy"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PATCH /groups/:id/security/policy_store/:policy_id",
+          "placeholders": {
+            "id": "group_id",
+            "policy_id": "policy_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "compliancepolicy.updatePolicy"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "compliance_policy.store_organization_create",
+      "handlers": [
+        "compliancepolicy.CreateOrganizationPolicy"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /organizations/:id/security/policy_store",
+          "placeholders": {
+            "id": "organization_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "compliancepolicy.createPolicy"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "compliance_policy.store_organization_delete",
+      "handlers": [
+        "compliancepolicy.DeleteOrganizationPolicy"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /organizations/:id/security/policy_store/:policy_id",
+          "placeholders": {
+            "id": "organization_id",
+            "policy_id": "policy_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "compliancepolicy.deletePolicy"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "compliance_policy.store_organization_get",
+      "handlers": [
+        "compliancepolicy.GetOrganizationPolicy"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /organizations/:id/security/policy_store/:policy_id",
+          "placeholders": {
+            "id": "organization_id",
+            "policy_id": "policy_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "compliancepolicy.getPolicy"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "compliance_policy.store_organization_list",
+      "handlers": [
+        "compliancepolicy.ListOrganizationPolicies"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /organizations/:id/security/policy_store",
+          "placeholders": {
+            "id": "organization_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "compliancepolicy.listPolicies"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "compliance_policy.store_organization_update",
+      "handlers": [
+        "compliancepolicy.UpdateOrganizationPolicy"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PATCH /organizations/:id/security/policy_store/:policy_id",
+          "placeholders": {
+            "id": "organization_id",
+            "policy_id": "policy_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "compliancepolicy.updatePolicy"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "compliance_policy.store_rule_list",
+      "handlers": [
+        "compliancepolicy.ListRuleKinds"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /security/policy_store/rules",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "compliancepolicy.listCatalog"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "compliance_policy.store_trigger_list",
+      "handlers": [
+        "compliancepolicy.ListTriggers"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /security/policy_store/triggers",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "compliancepolicy.listCatalog"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "compliance_policy.update",
       "handlers": [
         "compliancepolicy.Update"
@@ -14582,6 +14917,34 @@
       ]
     },
     {
+      "id": "issue.clone",
+      "handlers": [
+        "issues.Clone",
+        "issues.Clone"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /projects/:id/issues/:issue_iid/clone",
+          "placeholders": {
+            "id": "project_id",
+            "issue_iid": "issue_iid"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "issues.Clone"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "issue.create",
       "handlers": [
         "issues.Create",
@@ -14817,6 +15180,91 @@
           ],
           "sdk_methods": [
             "Discussions.ListIssueDiscussions"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.discussion_note_get",
+      "handlers": [
+        "issuediscussions.GetNote"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/issues/:noteable_id/discussions/:discussion_id/notes/:note_id",
+          "placeholders": {
+            "discussion_id": "discussion_id",
+            "id": "project_id",
+            "note_id": "note_id",
+            "noteable_id": "issue_iid"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "issuediscussions.GetNote"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.discussion_note_list",
+      "handlers": [
+        "issuediscussions.ListNotes"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/issues/:noteable_id/discussions/:discussion_id/notes",
+          "placeholders": {
+            "discussion_id": "discussion_id",
+            "id": "project_id",
+            "noteable_id": "issue_iid"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "issuediscussions.ListNotes"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.discussion_resolve",
+      "handlers": [
+        "issuediscussions.Resolve"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PUT /projects/:id/issues/:noteable_id/discussions/:discussion_id",
+          "placeholders": {
+            "discussion_id": "discussion_id",
+            "id": "project_id",
+            "noteable_id": "issue_iid"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "issuediscussions.Resolve"
           ]
         }
       ],
@@ -15331,6 +15779,34 @@
       ]
     },
     {
+      "id": "issue.event_issue_weight_get",
+      "handlers": [
+        "resourceevents.GetIssueWeightEvent"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/issues/:eventable_id/resource_weight_events/:event_id",
+          "placeholders": {
+            "event_id": "weight_event_id",
+            "eventable_id": "issue_iid",
+            "id": "project_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "resourceevents.GetIssueWeightEvent"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "issue.event_issue_weight_list",
       "handlers": [
         "resourceevents.ListIssueWeightEvents"
@@ -15674,6 +16150,117 @@
           ],
           "sdk_methods": [
             "Issues.ListGroupIssues"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.metric_image_delete",
+      "handlers": [
+        "issues.DeleteMetricImage"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /projects/:id/issues/:issue_iid/metric_images/:metric_image_id",
+          "placeholders": {
+            "id": "project_id",
+            "issue_iid": "issue_iid",
+            "metric_image_id": "metric_image_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "issues.DeleteMetricImage"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.metric_image_list",
+      "handlers": [
+        "issues.ListMetricImages"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/issues/:issue_iid/metric_images",
+          "placeholders": {
+            "id": "project_id",
+            "issue_iid": "issue_iid"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "issues.ListMetricImages"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.metric_image_update",
+      "handlers": [
+        "issues.UpdateMetricImage"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PUT /projects/:id/issues/:issue_iid/metric_images/:metric_image_id",
+          "placeholders": {
+            "id": "project_id",
+            "issue_iid": "issue_iid",
+            "metric_image_id": "metric_image_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "issues.UpdateMetricImage"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.metric_image_upload",
+      "handlers": [
+        "issues.UploadMetricImage",
+        "issues.UploadMetricImage"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /projects/:id/issues/:issue_iid/metric_images",
+          "placeholders": {
+            "id": "project_id",
+            "issue_iid": "issue_iid"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "issues.UploadMetricImage"
           ]
         }
       ],
@@ -16342,6 +16929,33 @@
       "paths": [
         [
           1
+        ]
+      ]
+    },
+    {
+      "id": "issue.user_agent_detail",
+      "handlers": [
+        "issues.UserAgentDetail"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/issues/:issue_iid/user_agent_detail",
+          "placeholders": {
+            "id": "project_id",
+            "issue_iid": "issue_iid"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "issues.UserAgentDetail"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
         ]
       ]
     },
@@ -18150,6 +18764,34 @@
       ]
     },
     {
+      "id": "merge_request.approval_rule_get",
+      "handlers": [
+        "mrapprovals.GetRule"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/merge_requests/:merge_request_iid/approval_rules/:approval_rule_id",
+          "placeholders": {
+            "approval_rule_id": "approval_rule_id",
+            "id": "project_id",
+            "merge_request_iid": "merge_request_iid"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "mrapprovals.rawGetApprovalRule"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "merge_request.approval_rule_update",
       "handlers": [
         "mrapprovals.UpdateRule"
@@ -18253,6 +18895,33 @@
           ],
           "sdk_methods": [
             "MergeRequestApprovalSettings.UpdateGroupMergeRequestApprovalSettings"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "merge_request.approval_settings_mr_get",
+      "handlers": [
+        "mrapprovals.GetMRSettings"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/merge_requests/:merge_request_iid/approval_settings",
+          "placeholders": {
+            "id": "project_id",
+            "merge_request_iid": "merge_request_iid"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "mrapprovals.GetMRSettings"
           ]
         }
       ],
@@ -18378,6 +19047,33 @@
       ]
     },
     {
+      "id": "merge_request.blockees_list",
+      "handlers": [
+        "mergerequests.ListBlockees"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/merge_requests/:merge_request_iid/blockees",
+          "placeholders": {
+            "id": "project_id",
+            "merge_request_iid": "merge_request_iid"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "mergerequests.ListBlockees"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "merge_request.cancel_auto_merge",
       "handlers": [
         "mergerequests.CancelAutoMerge"
@@ -18463,6 +19159,29 @@
         ],
         [
           2
+        ]
+      ]
+    },
+    {
+      "id": "merge_request.code_review_analytics",
+      "handlers": [
+        "mergerequests.CodeReviewAnalytics"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /analytics/code_review",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "mergerequests.CodeReviewAnalytics"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
         ]
       ]
     },
@@ -18602,6 +19321,32 @@
           ],
           "sdk_methods": [
             "MergeRequests.CreateMergeRequest"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "merge_request.create_ci_config",
+      "handlers": [
+        "mergerequests.CreateCIConfig"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /projects/:id/create_ci_config",
+          "placeholders": {
+            "id": "project_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "mergerequests.CreateCIConfig"
           ]
         }
       ],
@@ -18783,6 +19528,34 @@
           ],
           "sdk_methods": [
             "MergeRequests.DeleteMergeRequestDependency"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "merge_request.dependency_get",
+      "handlers": [
+        "mergerequests.GetDependency"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/merge_requests/:merge_request_iid/blocks/:block_id",
+          "placeholders": {
+            "block_id": "block_id",
+            "id": "project_id",
+            "merge_request_iid": "merge_request_iid"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "mergerequests.GetDependency"
           ]
         }
       ],
@@ -19289,6 +20062,66 @@
       ]
     },
     {
+      "id": "merge_request.legacy_approvals_required_set",
+      "handlers": [
+        "mrapprovals.LegacyApprovalsRequiredSet"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /projects/:id/merge_requests/:merge_request_iid/approvals",
+          "placeholders": {
+            "id": "project_id",
+            "merge_request_iid": "merge_request_iid"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "mrapprovals.LegacyApprovalsRequiredSet"
+          ],
+          "sdk_methods": [
+            "MergeRequestApprovals.ChangeApprovalConfiguration"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "merge_request.legacy_changes",
+      "handlers": [
+        "mergerequests.LegacyChanges"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/merge_requests/:merge_request_iid/changes",
+          "placeholders": {
+            "id": "project_id",
+            "merge_request_iid": "merge_request_iid"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "mergerequests.LegacyChanges"
+          ],
+          "sdk_methods": [
+            "MergeRequests.GetMergeRequestChanges"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "merge_request.list",
       "handlers": [
         "mergerequests.List"
@@ -19418,6 +20251,33 @@
       "paths": [
         [
           1
+        ]
+      ]
+    },
+    {
+      "id": "merge_request.merge_ref",
+      "handlers": [
+        "mergerequests.MergeRef"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/merge_requests/:merge_request_iid/merge_ref",
+          "placeholders": {
+            "id": "project_id",
+            "merge_request_iid": "merge_request_iid"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "mergerequests.MergeRef"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
         ]
       ]
     },
@@ -20322,6 +21182,63 @@
       ]
     },
     {
+      "id": "mr_review.discussion_note_get",
+      "handlers": [
+        "mrdiscussions.GetNote"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/merge_requests/:noteable_id/discussions/:discussion_id/notes/:note_id",
+          "placeholders": {
+            "discussion_id": "discussion_id",
+            "id": "project_id",
+            "note_id": "note_id",
+            "noteable_id": "merge_request_iid"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "mrdiscussions.GetNote"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "mr_review.discussion_note_list",
+      "handlers": [
+        "mrdiscussions.ListNotes"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/merge_requests/:noteable_id/discussions/:discussion_id/notes",
+          "placeholders": {
+            "discussion_id": "discussion_id",
+            "id": "project_id",
+            "noteable_id": "merge_request_iid"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "mrdiscussions.ListNotes"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "mr_review.discussion_note_update",
       "handlers": [
         "mrdiscussions.UpdateNote"
@@ -20900,6 +21817,55 @@
           ],
           "sdk_methods": [
             "MergeRequests.ShowMergeRequestRawDiffs"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "mr_review.suggestion_apply",
+      "handlers": [
+        "mrdiscussions.ApplySuggestion"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PUT /suggestions/:id/apply",
+          "placeholders": {
+            "id": "suggestion_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "mrdiscussions.ApplySuggestion"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "mr_review.suggestion_batch_apply",
+      "handlers": [
+        "mrdiscussions.BatchApplySuggestions"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PUT /suggestions/batch_apply",
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "mrdiscussions.BatchApplySuggestions"
           ]
         }
       ],
@@ -22765,6 +23731,32 @@
       ]
     },
     {
+      "id": "pipeline.list_mine",
+      "handlers": [
+        "pipelines.ListMine"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /pipelines",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "pipelines.ListMine"
+          ],
+          "sdk_methods": [
+            "Pipelines.ListUserPipelines"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "pipeline.resource_group_current_job",
       "handlers": [
         "resourcegroups.CurrentJob"
@@ -23115,6 +24107,34 @@
           ],
           "sdk_methods": [
             "PipelineSchedules.GetPipelineSchedule"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "pipeline.schedule_get_variable",
+      "handlers": [
+        "pipelineschedules.GetVariable"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/pipeline_schedules/:pipeline_schedule_id/variables/:key",
+          "placeholders": {
+            "id": "project_id",
+            "key": "key",
+            "pipeline_schedule_id": "schedule_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "pipelineschedules.GetVariable"
           ]
         }
       ],

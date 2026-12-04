@@ -93,6 +93,7 @@ func inspectPipeline(e *harness.Env, s *harness.Session, project fixture.Project
 	if !containsID(pipelineIDs(listed.Pipelines), created.ID) {
 		e.T.Errorf("the pipeline listing does not hold %d: %v", created.ID, pipelineIDs(listed.Pipelines))
 	}
+	inspectMyPipelines(e, s, project, created)
 	variables := harness.Do[pipelines.VariablesOutput](s, actionPipelineVariables, byID)
 	if !slices.ContainsFunc(variables.Variables, func(v pipelines.VariableOutput) bool { return v.Key == "E2E_SURFACE" && v.Value == string(surface) }) {
 		e.T.Errorf("the variables of pipeline %d do not hold E2E_SURFACE=%s: %+v", created.ID, surface, variables.Variables)
@@ -113,6 +114,31 @@ func inspectPipeline(e *harness.Env, s *harness.Session, project fixture.Project
 		e.T.Errorf("the latest pipeline of %s is %d on %s, want one of that branch no older than the %d just created",
 			project.DefaultBranch, latest.ID, latest.Ref, created.ID)
 	}
+}
+
+// inspectMyPipelines finds the pipeline just created among the ones the run
+// user triggered across every project, newest first: the create sent it with
+// source api, so the list filtered to that source holds it with its project.
+// A run creates pipelines on several surfaces at once, so the list is read
+// a hundred at a time rather than held to its first row.
+func inspectMyPipelines(e *harness.Env, s *harness.Session, project fixture.Project, created pipelines.DetailOutput) {
+	e.T.Helper()
+
+	mine := harness.Do[pipelines.ListMineOutput](s, actionPipelineListMine, map[string]any{"source": "api", "per_page": 100})
+	for _, p := range mine.Pipelines {
+		if p.ID != created.ID {
+			continue
+		}
+		if p.ProjectID != project.ID || p.Source != "api" || p.Project == nil || p.Project.ID != project.ID {
+			e.T.Errorf("pipeline %d is listed among the run user's as %+v, want it in project %d with source api", created.ID, p, project.ID)
+		}
+		return
+	}
+	ids := make([]int64, 0, len(mine.Pipelines))
+	for _, p := range mine.Pipelines {
+		ids = append(ids, p.ID)
+	}
+	e.T.Errorf("the run user's pipelines with source api do not hold %d: %v", created.ID, ids)
 }
 
 // cancelAndRetryPipeline cancels the pipeline, waits for it to settle,

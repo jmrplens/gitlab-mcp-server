@@ -4,9 +4,11 @@
 //go:build e2e
 
 // issues_test.go covers the licensed reads of the issue group: an issue's
-// weight events, the iterations of a project and of its group, and an
-// issue's iteration events; and the one licensed write beside them, a work
-// item update removing the iteration and the health status.
+// weight events, listed and read one at a time, the iterations of a project
+// and of its group, and an issue's iteration events; the licensed writes
+// beside them, a work item update removing the iteration and the health
+// status; and the metric images of an incident, uploaded, listed, updated
+// and deleted.
 //
 // Every one of them stands on state GitLab records asynchronously, so the
 // first read of each waits; and the iteration reads stand on a fixture
@@ -90,10 +92,77 @@ func TestIssueWeightEvents_TwoChanges_ListTheFinalWeight(t *testing.T) {
 				}
 				return false
 			})
+		var final resourceevents.WeightEventOutput
 		for _, event := range events.Events {
 			if event.ID == 0 {
 				e.T.Errorf("a weight event has no ID: %+v", event)
 			}
+			if event.Weight != nil && *event.Weight == finalWeight {
+				final = event
+			}
+		}
+
+		// The event the listing named is read back alone, with the weight
+		// it set and the issue it belongs to.
+		read := harness.Do[resourceevents.WeightEventOutput](s, actionIssueWeightEventGet, map[string]any{
+			"project_id": f.project.IDParam(), "issue_iid": f.issue.IID, "weight_event_id": final.ID,
+		})
+		if read.ID != final.ID || read.Weight == nil || *read.Weight != finalWeight || read.IssueID != f.issue.ID {
+			e.T.Errorf("weight event get answered %+v, want event %d setting weight %d on issue %d", read, final.ID, finalWeight, f.issue.ID)
+		}
+	})
+}
+
+// newIncident creates an issue of type incident in the project, the only
+// issue type GitLab lets carry metric images.
+func newIncident(e *harness.Env, project fixture.Project, title string) fixture.Issue {
+	e.T.Helper()
+	created, _, err := e.Client().GL().Issues.CreateIssue(project.ID, &gl.CreateIssueOptions{
+		Title: new(title), IssueType: new("incident"),
+	}, gl.WithContext(e.Ctx))
+	if err != nil {
+		e.T.Fatalf("creating an incident in project %d: %v", project.ID, err)
+	}
+	return fixture.Issue{IID: created.IID, ID: created.ID, Title: created.Title}
+}
+
+// TestIncidentMetricImages_Lifecycle_UploadListUpdateDelete creates an
+// incident of its own on every surface and walks its metric images: uploads
+// one with a link and a caption, finds it in the listing, changes the
+// caption, deletes it and reads the listing empty again.
+func TestIncidentMetricImages_Lifecycle_UploadListUpdateDelete(t *testing.T) {
+	e := harness.New(t)
+
+	harness.SurfacesWith(e, func(e *harness.Env) fixture.Project {
+		return fixture.NewProject(e, fixture.WithNamePrefix("metricimg"))
+	}, func(e *harness.Env, surface harness.Surface, project fixture.Project) {
+		s := e.On(surface)
+		incident := newIncident(e, project, e.Name("metricimg"))
+		base := map[string]any{"project_id": project.IDParam(), "issue_iid": incident.IID}
+
+		uploaded := harness.Do[issues.MetricImageOutput](s, actionIssueMetricImageUpload, withParams(base, map[string]any{
+			"content_base64": fixture.PNGBase64(e), "filename": "e2e-metric.png",
+			"url": "https://e2e-test.example.com/dashboard", "url_text": "e2e dashboard",
+		}))
+		if uploaded.ID == 0 || uploaded.Filename != "e2e-metric.png" || uploaded.URLText != "e2e dashboard" {
+			e.T.Fatalf("metric_image_upload answered %+v, want an image named e2e-metric.png with its caption", uploaded)
+		}
+		image := withParams(base, map[string]any{"metric_image_id": uploaded.ID})
+
+		listed := harness.Do[issues.MetricImageListOutput](s, actionIssueMetricImageList, base)
+		if len(listed.Images) != 1 || listed.Images[0].ID != uploaded.ID {
+			e.T.Errorf("metric_image_list answered %+v, want the uploaded image %d alone", listed.Images, uploaded.ID)
+		}
+
+		updated := harness.Do[issues.MetricImageOutput](s, actionIssueMetricImageUpdate, withParams(image, map[string]any{"url_text": "e2e dashboard updated"}))
+		if updated.ID != uploaded.ID || updated.URLText != "e2e dashboard updated" || updated.URL != "https://e2e-test.example.com/dashboard" {
+			e.T.Errorf("metric_image_update answered %+v, want image %d with the new caption and its link kept", updated, uploaded.ID)
+		}
+
+		harness.DoVoid(s, actionIssueMetricImageDelete, image)
+		after := harness.Do[issues.MetricImageListOutput](s, actionIssueMetricImageList, base)
+		if len(after.Images) != 0 {
+			e.T.Errorf("metric_image_list after the delete answered %+v, want no image", after.Images)
 		}
 	})
 }

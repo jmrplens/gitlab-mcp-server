@@ -111,6 +111,24 @@ const (
 	actionCompliancePolicyUpdate harness.ActionID = "compliance_policy.update"
 )
 
+// The policy store: its three catalogs and the policies of an organization
+// and of a group.
+const (
+	actionPolicyStoreTriggerList        harness.ActionID = "compliance_policy.store_trigger_list"
+	actionPolicyStoreActionList         harness.ActionID = "compliance_policy.store_action_list"
+	actionPolicyStoreRuleList           harness.ActionID = "compliance_policy.store_rule_list"
+	actionPolicyStoreGroupList          harness.ActionID = "compliance_policy.store_group_list"
+	actionPolicyStoreGroupGet           harness.ActionID = "compliance_policy.store_group_get"
+	actionPolicyStoreGroupCreate        harness.ActionID = "compliance_policy.store_group_create"
+	actionPolicyStoreGroupUpdate        harness.ActionID = "compliance_policy.store_group_update"
+	actionPolicyStoreGroupDelete        harness.ActionID = "compliance_policy.store_group_delete"
+	actionPolicyStoreOrganizationList   harness.ActionID = "compliance_policy.store_organization_list"
+	actionPolicyStoreOrganizationGet    harness.ActionID = "compliance_policy.store_organization_get"
+	actionPolicyStoreOrganizationCreate harness.ActionID = "compliance_policy.store_organization_create"
+	actionPolicyStoreOrganizationUpdate harness.ActionID = "compliance_policy.store_organization_update"
+	actionPolicyStoreOrganizationDelete harness.ActionID = "compliance_policy.store_organization_delete"
+)
+
 // Project aliases.
 const (
 	actionProjectAliasList   harness.ActionID = "project_alias.list"
@@ -416,6 +434,22 @@ const (
 	actionMRDependencyDelete            harness.ActionID = "merge_request.dependency_delete"
 )
 
+// The merge request that adds a CI/CD configuration to a project, a route
+// only GitLab's EE codebase mounts (issue 1604).
+const actionMRCreateCIConfig harness.ActionID = "merge_request.create_ci_config"
+
+// The licensed merge request routes R-ROUTE added (issue 1608): one approval
+// rule, a merge request's approval settings, the deprecated approvals write,
+// the merge requests one blocks, one dependency, and Code Review Analytics.
+const (
+	actionMRApprovalRuleGet       harness.ActionID = "merge_request.approval_rule_get"
+	actionMRApprovalSettingsMRGet harness.ActionID = "merge_request.approval_settings_mr_get"
+	actionMRLegacyApprovalsSet    harness.ActionID = "merge_request.legacy_approvals_required_set"
+	actionMRBlockeesList          harness.ActionID = "merge_request.blockees_list"
+	actionMRDependencyGet         harness.ActionID = "merge_request.dependency_get"
+	actionMRCodeReviewAnalytics   harness.ActionID = "merge_request.code_review_analytics"
+)
+
 // The reviewers of a merge request, Free in the catalog and paged here
 // because a list of two reviewers is a licensed one: Community Edition keeps
 // a single reviewer per request.
@@ -424,12 +458,22 @@ const actionMRReviewers harness.ActionID = "merge_request.reviewers"
 // The licensed reads of the issue tool.
 const (
 	actionIssueWeightEventList    harness.ActionID = "issue.event_issue_weight_list"
+	actionIssueWeightEventGet     harness.ActionID = "issue.event_issue_weight_get"
 	actionIssueUpdate             harness.ActionID = "issue.update"
 	actionIssueGet                harness.ActionID = "issue.get"
 	actionIterationListProject    harness.ActionID = "issue.iteration_list_project"
 	actionIterationListGroup      harness.ActionID = "issue.iteration_list_group"
 	actionIssueIterationEventList harness.ActionID = "issue.event_issue_iteration_list"
 	actionIssueIterationEventGet  harness.ActionID = "issue.event_issue_iteration_get"
+)
+
+// The metric images of an incident, which GitLab's Enterprise Edition mounts
+// behind a Premium licensed feature.
+const (
+	actionIssueMetricImageList   harness.ActionID = "issue.metric_image_list"
+	actionIssueMetricImageUpload harness.ActionID = "issue.metric_image_upload"
+	actionIssueMetricImageUpdate harness.ActionID = "issue.metric_image_update"
+	actionIssueMetricImageDelete harness.ActionID = "issue.metric_image_delete"
 )
 
 // The work item update, driven here for the widgets it can set only on a

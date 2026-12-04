@@ -20,9 +20,20 @@ const (
 	actionDiscussionAddNote    = "issue.discussion_add_note"
 	actionDiscussionUpdateNote = "issue.discussion_update_note"
 	actionDiscussionDeleteNote = "issue.discussion_delete_note"
+	actionDiscussionNoteList   = "issue.discussion_note_list"
+	actionDiscussionNoteGet    = "issue.discussion_note_get"
+	actionDiscussionResolve    = "issue.discussion_resolve"
 	actionIssueGet             = "issue.get"
 	actionIssueNoteList        = "issue.note_list"
 	actionIssueLinkList        = "issue.link_list"
+)
+
+// The individual tools of the three actions R-ROUTE's fourth wave added,
+// named domain first as every new action is.
+const (
+	noteListTool = "gitlab_issue_discussion_note_list"
+	noteGetTool  = "gitlab_issue_discussion_note_get"
+	resolveTool  = "gitlab_issue_discussion_resolve"
 )
 
 // ActionSpecs returns canonical specs for issue discussion actions.
@@ -34,6 +45,9 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		issueDiscussionCreateSpec("discussion_add_note", toolutil.RouteAction(client, AddNote), "gitlab_add_issue_discussion_note"),
 		issueDiscussionUpdateSpec("discussion_update_note", toolutil.RouteAction(client, UpdateNote), "gitlab_update_issue_discussion_note"),
 		issueDiscussionDeleteSpec("discussion_delete_note", toolutil.DestructiveAction(client, deleteNoteOutput), "gitlab_delete_issue_discussion_note"),
+		issueDiscussionReadSpec("discussion_note_list", toolutil.RouteAction(client, ListNotes), noteListTool),
+		issueDiscussionReadSpec("discussion_note_get", toolutil.RouteAction(client, GetNote), noteGetTool),
+		issueDiscussionUpdateSpec("discussion_resolve", toolutil.RouteAction(client, Resolve), resolveTool),
 	}
 }
 
@@ -170,6 +184,28 @@ func decorateIssueDiscussionMeta(options *toolutil.ActionSpecOptions, individual
 		options.ParameterGuidance["discussion_id"] = discussionIDGuidance()
 		options.ParameterGuidance["note_id"] = noteIDGuidance()
 		options.IndividualTool.Description = "Delete a note from an issue discussion thread (destructive). Returns: a deletion confirmation message. See also: gitlab_update_issue_discussion_note, gitlab_get_issue_discussion, gitlab_list_issue_discussions."
+	case noteListTool:
+		options.Usage = "List the notes of one discussion thread on an issue, identified by issue_iid and discussion_id. GitLab answers every note of the thread the caller can read in one list. Use this to read the replies of a known thread without the thread's own fields. issue.discussion_get answers the thread with its notes."
+		options.Aliases = []string{noteListTool, "list issue discussion notes", "show replies in issue thread", "list comments in issue discussion"}
+		options.RelatedActions = []string{actionDiscussionNoteGet, actionDiscussionGet, actionDiscussionAddNote, actionDiscussionList}
+		options.ParameterGuidance = projectScopeGuidance()
+		options.ParameterGuidance["discussion_id"] = discussionIDGuidance()
+		options.IndividualTool.Description = "List the notes of an issue discussion thread. Returns: every note of the thread (author, body, system flag, resolvable and resolved state). See also: gitlab_issue_discussion_note_get, gitlab_get_issue_discussion, gitlab_add_issue_discussion_note."
+	case noteGetTool:
+		options.Usage = "Read one note of an issue discussion thread by issue_iid, discussion_id and note_id. Use this after issue.discussion_note_list or issue.discussion_get when the note is already known, for instance before editing it with issue.discussion_update_note."
+		options.Aliases = []string{noteGetTool, "get issue discussion note", "show one reply in issue thread", "read issue discussion comment"}
+		options.RelatedActions = []string{actionDiscussionNoteList, actionDiscussionUpdateNote, actionDiscussionDeleteNote, actionDiscussionGet}
+		options.ParameterGuidance = projectScopeGuidance()
+		options.ParameterGuidance["discussion_id"] = discussionIDGuidance()
+		options.ParameterGuidance["note_id"] = noteIDGuidance()
+		options.IndividualTool.Description = "Get one note of an issue discussion thread. Returns: the note (author, body, timestamps, system flag, resolvable and resolved state). See also: gitlab_issue_discussion_note_list, gitlab_update_issue_discussion_note, gitlab_delete_issue_discussion_note."
+	case resolveTool:
+		options.Usage = "Resolve an issue discussion thread with resolved=true, or reopen a resolved one with resolved=false, identified by issue_iid and discussion_id. Takes at least the Reporter role or authorship of the thread. Answers the thread with its notes as GitLab left them."
+		options.Aliases = []string{resolveTool, "resolve issue discussion", "unresolve issue thread", "reopen issue discussion thread"}
+		options.RelatedActions = []string{actionDiscussionGet, actionDiscussionList, actionDiscussionAddNote}
+		options.ParameterGuidance = projectScopeGuidance()
+		options.ParameterGuidance["discussion_id"] = discussionIDGuidance()
+		options.IndividualTool.Description = "Resolve or reopen an issue discussion thread. Returns: the thread with its notes and their resolved state. See also: gitlab_get_issue_discussion, gitlab_list_issue_discussions."
 	default:
 		options.Usage = "Use to execute issuediscussions domain action."
 		options.RelatedActions = []string{actionIssueGet, actionIssueNoteList, actionIssueLinkList}
