@@ -306,38 +306,54 @@ func TestHandlers_MissingArguments_AreRefusedBeforeAnyRequest(t *testing.T) {
 }
 
 // TestHandlers_Refusals_CarryTheWayOut holds the hint each status GitLab
-// refuses a list or a reorder with carries.
+// refuses a list or a reorder with carries. A reorder's 404 names the
+// sibling as well as the child, since GitLab answers 404 for a sibling that is
+// not a child of the parent or that the caller cannot read; a list's does
+// not, and a reorder's 422 does not send the caller to the sibling, which a
+// 422 is never about.
 func TestHandlers_Refusals_CarryTheWayOut(t *testing.T) {
 	tests := []struct {
 		name   string
 		status int
 		call   func(context.Context, *gitlab.Client) error
-		hint   string
+		hints  []string
+		absent []string
 	}{
 		{name: "list flag off", status: http.StatusNotFound, call: func(ctx context.Context, c *gitlab.Client) error {
 			_, err := ListProject(ctx, c, ProjectListInput{ProjectWorkItem: project})
 			return err
-		}, hint: "work_item_rest_api"},
+		}, hints: []string{"work_item_iid", "work_item_rest_api"}, absent: []string{"move_before_id", "move_after_id"}},
 		{name: "list unreadable cursor", status: http.StatusBadRequest, call: func(ctx context.Context, c *gitlab.Client) error {
 			_, err := ListNamespace(ctx, c, NamespaceListInput{NamespaceWorkItem: namespace})
 			return err
-		}, hint: "page_token"},
-		{name: "reorder not applicable", status: http.StatusUnprocessableEntity, call: func(ctx context.Context, c *gitlab.Client) error {
+		}, hints: []string{"page_token"}},
+		{name: "reorder not saved", status: http.StatusUnprocessableEntity, call: func(ctx context.Context, c *gitlab.Client) error {
 			_, err := ReorderProject(ctx, c, ProjectReorderInput{ProjectWorkItem: project, ChildID: 1, MoveBeforeID: 2})
 			return err
-		}, hint: "another child of the same parent"},
-		{name: "reorder flag off", status: http.StatusNotFound, call: func(ctx context.Context, c *gitlab.Client) error {
+		}, hints: []string{"could not save the child at its new position", "Couldn't re-order due to an internal error."}, absent: []string{"move_before_id", "move_after_id"}},
+		{name: "reorder child or sibling not found", status: http.StatusNotFound, call: func(ctx context.Context, c *gitlab.Client) error {
 			_, err := ReorderNamespace(ctx, c, NamespaceReorderInput{NamespaceWorkItem: namespace, ChildID: 1, MoveBeforeID: 2})
 			return err
-		}, hint: "work_item_rest_api"},
+		}, hints: []string{"child_id", "move_before_id", "move_after_id", "the ID (not the IID) of a child of this parent that the caller can read", "work_item_rest_api"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				testutil.RespondJSON(w, tt.status, `{"message":"refused"}`)
 			}))
-			if err := tt.call(t.Context(), client); err == nil || !strings.Contains(err.Error(), tt.hint) {
-				t.Errorf("error = %v, want the hint naming %q", err, tt.hint)
+			err := tt.call(t.Context(), client)
+			if err == nil {
+				t.Fatal("error = nil, want the refusal")
+			}
+			for _, hint := range tt.hints {
+				if !strings.Contains(err.Error(), hint) {
+					t.Errorf("error = %v, want the hint naming %q", err, hint)
+				}
+			}
+			for _, word := range tt.absent {
+				if strings.Contains(err.Error(), word) {
+					t.Errorf("error = %v, want no mention of %q", err, word)
+				}
 			}
 		})
 	}

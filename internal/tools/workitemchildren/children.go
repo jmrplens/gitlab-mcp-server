@@ -43,17 +43,30 @@ const (
 
 // The hints a refusal carries. GitLab answers 404 while the
 // work_item_rest_api flag is off for the caller, which it is by default, as
-// it does for a work item the caller cannot read or a child that is not the
-// parent's ([workitemrest.NotFoundHint] adds the flag to what to verify);
-// 400 for a cursor it cannot read; and 422 for a reorder it cannot apply.
+// it does for a work item the caller cannot read ([workitemrest.NotFoundHint]
+// adds the flag to what to verify). A reorder also answers 404 when child_id,
+// or the sibling move_before_id or move_after_id names, is not a child of
+// this parent, and when the sibling is one the caller cannot read
+// (find_sibling_work_item! and find_readable_sibling_work_item! in GitLab's
+// lib/api/helpers/work_items/hierarchy_finders.rb). GitLab answers 400 for a
+// cursor it cannot read, and 422 for a reorder ReorderService could not save:
+// the child's link to the parent broke a rule of WorkItems::ParentLink when
+// saved at its new position (a parent and child in different organizations
+// among them), or, on Premium and Ultimate, the move of the synced epic
+// record failed.
 const (
-	verifyNotFound = "check the namespace and the work_item_iid with issue.work_item_get, and that child_id is the ID (not the IID) of one of its children"
-	hintBadRequest = "pass page_token back exactly as next_page_token published it, keep per_page between 1 and 100, and use state opened or closed"
-	hintReorder    = "move_before_id and move_after_id take the ID (not the IID) of another child of the same parent that the caller can read"
+	verifyNotFound        = "check the namespace and the work_item_iid with issue.work_item_get, and that child_id is the ID (not the IID) of one of its children"
+	verifyReorderNotFound = "check the namespace and the work_item_iid with issue.work_item_get, and that child_id and move_before_id or move_after_id are each the ID (not the IID) of a child of this parent that the caller can read; issue.work_item_child_list or issue.namespace_work_item_child_list lists them"
+	hintBadRequest        = "pass page_token back exactly as next_page_token published it, keep per_page between 1 and 100, and use state opened or closed"
+	hintReorder           = "GitLab could not save the child at its new position and left the order as it was: the message names the rule the child's link to this parent broke, such as a parent and child in different organizations; on Premium and Ultimate, \"Couldn't re-order due to an internal error.\" means the synced epic could not be moved, and the same call can be retried"
 )
 
-// hintNotFound is the hint of a 404 from either route.
-var hintNotFound = workitemrest.NotFoundHint(verifyNotFound)
+// The hints of a 404: hintNotFound for a list, hintReorderNotFound for a
+// reorder, which names the sibling as well as the child.
+var (
+	hintNotFound        = workitemrest.NotFoundHint(verifyNotFound)
+	hintReorderNotFound = workitemrest.NotFoundHint(verifyReorderNotFound)
+)
 
 // errNoSibling is the refusal of a reorder that names no sibling to move the
 // child next to, which GitLab requires one of.
@@ -342,7 +355,7 @@ func reorder(ctx context.Context, client *gitlabclient.Client, path string, body
 		if toolutil.IsHTTPStatus(err, http.StatusUnprocessableEntity) {
 			return Output{}, toolutil.WrapErrWithHint(opReorder, err, hintReorder)
 		}
-		return Output{}, toolutil.WrapErrWithStatusHint(opReorder, err, http.StatusNotFound, hintNotFound)
+		return Output{}, toolutil.WrapErrWithStatusHint(opReorder, err, http.StatusNotFound, hintReorderNotFound)
 	}
 	return out, nil
 }

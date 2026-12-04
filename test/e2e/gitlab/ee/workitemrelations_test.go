@@ -32,10 +32,6 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/harness"
 )
 
-// relationsRESTFlag is the flag GitLab serves the work item REST API behind
-// (config/feature_flags/wip/work_item_rest_api.yml), off by default.
-const relationsRESTFlag = "work_item_rest_api"
-
 // epicRelationsFixture is an epic with an award, and an issue of a project
 // in the same group for the feature flag lists.
 type epicRelationsFixture struct {
@@ -51,11 +47,11 @@ type epicRelationsFixture struct {
 // namespace scope.
 func TestWorkItemRelations_GroupEpicAndFeatureFlags_ListOnEveryScope(t *testing.T) {
 	e := harness.New(t, harness.Needs(harness.NeedAdmin), harness.Locks(harness.LockInstanceGlobal))
-	if !fixture.FeatureDefined(e, relationsRESTFlag) {
-		e.T.Logf("this GitLab does not define %s, so the work item REST API is not in this release", relationsRESTFlag)
+	if !fixture.FeatureDefined(e, flagWorkItemRESTAPI) {
+		e.T.Logf("this GitLab does not define %s, so the work item REST API is not in this release", flagWorkItemRESTAPI)
 		return
 	}
-	fixture.PinFeature(e, relationsRESTFlag, true)
+	fixture.PinFeature(e, flagWorkItemRESTAPI, true)
 
 	harness.SurfacesWith(e, newEpicRelationsFixture, func(e *harness.Env, surface harness.Surface, f epicRelationsFixture) {
 		s := e.On(surface)
