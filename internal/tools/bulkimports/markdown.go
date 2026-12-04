@@ -209,4 +209,52 @@ func init() {
 	toolutil.RegisterMarkdown(FormatListEntitiesMarkdown)
 	toolutil.RegisterMarkdown(FormatGetEntityMarkdown)
 	toolutil.RegisterMarkdown(FormatEntityFailuresMarkdown)
+	toolutil.RegisterMarkdown(FormatOfflineExportListMarkdown)
+	toolutil.RegisterMarkdown(FormatOfflineExportMarkdown)
+}
+
+// The offline transfer actions the export table and card point to.
+const (
+	actionOfflineExportGet  = "admin.offline_export_get"
+	actionOfflineExportList = "admin.offline_export_list"
+)
+
+// FormatOfflineExportListMarkdown renders a page of offline transfer exports
+// as a table.
+func FormatOfflineExportListMarkdown(out OfflineExportListOutput) string {
+	if len(out.Exports) == 0 {
+		return toolutil.EmptyMessage("offline transfer exports")
+	}
+	var b strings.Builder
+	toolutil.WriteListHeading(&b, "Offline Transfer Exports", len(out.Exports), out.Pagination)
+	b.WriteString(toolutil.MarkdownTableHeader("ID", "Status", "Bucket", "Export Prefix", "Failures", "Created"))
+	for _, e := range out.Exports {
+		b.WriteString(toolutil.MarkdownTableRow(
+			strconv.FormatInt(e.ID, 10),
+			toolutil.EscapeMdTableCell(e.Status),
+			toolutil.EscapeMdTableCell(e.Bucket),
+			toolutil.EscapeMdTableCell(e.ExportPrefix),
+			toolutil.BoolEmoji(e.HasFailures),
+			toolutil.FormatTime(e.CreatedAt),
+		))
+	}
+	toolutil.WriteListFooter(&b, out.Pagination, false,
+		toolutil.HintAction(actionOfflineExportGet, "read one export in full"))
+	return b.String()
+}
+
+// FormatOfflineExportMarkdown renders one offline transfer export as a card.
+func FormatOfflineExportMarkdown(out OfflineExport) string {
+	var b strings.Builder
+	c := toolutil.NewCard(&b, fmt.Sprintf("Offline Transfer Export #%d", out.ID))
+	c.Int("ID", out.ID)
+	c.Field("Status", out.Status)
+	c.Field("Source Hostname", out.SourceHostname)
+	c.Field("Bucket", out.Bucket)
+	c.Code("Export Prefix", out.ExportPrefix)
+	c.Warn(labelHasFailures, out.HasFailures)
+	c.Time("Created", out.CreatedAt)
+	c.Time("Updated", out.UpdatedAt)
+	c.End(toolutil.HintAction(actionOfflineExportList, "see the other exports"))
+	return b.String()
 }

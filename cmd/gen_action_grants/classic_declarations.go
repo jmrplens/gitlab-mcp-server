@@ -150,6 +150,10 @@ var annotationDisagreements = []classicDeclaration{
 		Reason: "it posts the list of files to read to /projects/:id/repository/blobs/batch, and lib/api/api.rb grants read_api on a GET or a HEAD alone (allow_access_with_scope :read_api, if: request.get? || request.head?), while lib/api/repositories.rb grants the route no scope of its own. GitLab lists it under read_repository_blob for a fine-grained token and the handler only reads the blobs, so it stays a read that a classic token needs api for",
 	},
 	{
+		Action: "admin.token_identify", Category: categoryRequiresAPIForARead,
+		Reason: "it posts the token to identify to /admin/token, in the body so the token stays out of URLs and logs, whose class grants no scope of its own (lib/api/admin/token.rb at v19.6.1-ee), and lib/api/api.rb grants read_api on a GET or a HEAD alone. GitLab only reads the token's record, so it stays a read that a classic token needs api for. Not measured with a read_api token",
+	},
+	{
 		Action: "duo.git_command", Category: categoryRequiresAPIForARead,
 		Reason: "it posts the prompt to /ai/llm/git_command, whose class grants no scope (ee/lib/api/ai/llm/git_command.rb at v19.6.1-ee), and lib/api/api.rb:57-58 grants read_api on a GET or a HEAD alone. The answer is generated and nothing is stored on the instance, so it stays a read that a classic token needs api for. Not measured with a read_api token",
 	},

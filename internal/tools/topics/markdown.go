@@ -73,10 +73,16 @@ func FormatUpdateMarkdown(out UpdateOutput) *mcp.CallToolResult {
 	return FormatTopicMarkdown(out.Topic)
 }
 
+// FormatMergeMarkdown formats the target topic a merge answers with.
+func FormatMergeMarkdown(out MergeOutput) *mcp.CallToolResult {
+	return FormatTopicMarkdown(out.Topic)
+}
+
 func init() {
 	toolutil.RegisterMarkdownResult(FormatListMarkdown)
 	toolutil.RegisterMarkdownResult(FormatTopicMarkdown)
 	toolutil.RegisterMarkdownResult(FormatGetMarkdown)
 	toolutil.RegisterMarkdownResult(FormatCreateMarkdown)
 	toolutil.RegisterMarkdownResult(FormatUpdateMarkdown)
+	toolutil.RegisterMarkdownResult(FormatMergeMarkdown)
 }

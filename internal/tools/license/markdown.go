@@ -81,8 +81,72 @@ func FormatAddMarkdown(output AddOutput) *mcp.CallToolResult {
 	return FormatLicenseMarkdown(output.License)
 }
 
+// The license actions the table and cards below point to.
+const (
+	actionLicenseGetByID = "admin.license_get_by_id"
+	actionLicenseList    = "admin.license_list"
+)
+
+// usageExportPreview is how many bytes of the usage export the card shows;
+// the whole CSV is in the structured result.
+const usageExportPreview = 4000
+
+// FormatListMarkdown renders every license the instance holds as a table.
+func FormatListMarkdown(out ListOutput) string {
+	if len(out.Licenses) == 0 {
+		return toolutil.EmptyMessage("licenses")
+	}
+	var b strings.Builder
+	toolutil.WriteListHeading(&b, "Licenses", len(out.Licenses), toolutil.PaginationOutput{})
+	b.WriteString(toolutil.MarkdownTableHeader("ID", "Plan", "Licensee", "Starts", "Expires", "Expired", "User Limit"))
+	for _, l := range out.Licenses {
+		b.WriteString(toolutil.MarkdownTableRow(
+			strconv.FormatInt(l.ID, 10),
+			toolutil.EscapeMdTableCell(l.Plan),
+			toolutil.EscapeMdTableCell(l.Licensee.Company),
+			toolutil.FormatTime(l.StartsAt),
+			toolutil.FormatTime(l.ExpiresAt),
+			toolutil.BoolEmoji(l.Expired),
+			strconv.FormatInt(l.UserLimit, 10),
+		))
+	}
+	toolutil.WriteListFooter(&b, toolutil.PaginationOutput{}, false,
+		toolutil.HintAction(actionLicenseGetByID, "read one license in full"))
+	return b.String()
+}
+
+// FormatUsageExportMarkdown renders the head of the usage export as a fenced
+// CSV block.
+func FormatUsageExportMarkdown(out UsageExportOutput) string {
+	var b strings.Builder
+	c := toolutil.NewCard(&b, "License Usage Export")
+	c.Int("Size (bytes)", int64(out.SizeBytes))
+	preview := out.Content
+	if len(preview) > usageExportPreview {
+		preview = preview[:usageExportPreview]
+		c.Note("The card shows the first " + strconv.Itoa(usageExportPreview) + " bytes. The whole CSV is in the structured result.")
+	}
+	c.Fence("CSV", "csv", preview)
+	c.End(toolutil.HintAction(actionLicenseList, "see the licenses the instance holds"))
+	return b.String()
+}
+
+// FormatRefreshMarkdown renders GitLab's acceptance of a billable users
+// recalculation as a card.
+func FormatRefreshMarkdown(out RefreshOutput) string {
+	var b strings.Builder
+	c := toolutil.NewCard(&b, "Billable Users Recalculation")
+	c.Int("License ID", out.ID)
+	c.Bool("Accepted", out.Success)
+	c.End(toolutil.HintAction(actionLicenseGetByID, "read the license's user counts once GitLab has recalculated them"))
+	return b.String()
+}
+
 func init() {
 	toolutil.RegisterMarkdownResult(FormatLicenseMarkdown)
 	toolutil.RegisterMarkdownResult(FormatGetMarkdown)
 	toolutil.RegisterMarkdownResult(FormatAddMarkdown)
+	toolutil.RegisterMarkdown(FormatListMarkdown)
+	toolutil.RegisterMarkdown(FormatUsageExportMarkdown)
+	toolutil.RegisterMarkdown(FormatRefreshMarkdown)
 }

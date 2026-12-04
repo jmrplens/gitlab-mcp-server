@@ -1626,6 +1626,13 @@ var knownNonKeywordDestructive = map[string]struct{}{
 	// group, so each is confirmed though its verb is neither delete nor revoke.
 	// See orbitMutateSpec in internal/tools/orbit/action_specs.go.
 	"start_trial": {}, "instance_start_trial": {}, "exclude_group": {},
+	// topic_merge deletes the source topic once its projects are moved to the
+	// target, and offline_export_create writes the groups and projects it
+	// names to the bucket the call names, with credentials the call carries.
+	// namespace_compute_minutes_move hands every purchased compute minute pack
+	// of a namespace to another. See effectConfirmedUpdateSpec and
+	// effectConfirmedCreateSpec in internal/tools/adminspecs/governance.go.
+	"topic_merge": {}, "offline_export_create": {}, "namespace_compute_minutes_move": {},
 }
 
 var knownRouteDestructiveExceptions = map[string]struct{}{
@@ -1982,6 +1989,11 @@ func effectClasses() []effectClass {
 					current:  hook,
 					call:     map[string]any{"group_id": "10", "hook_id": 7, "key": "Authorization", "value": "v"},
 					harmless: map[string]any{"group_id": "10", "hook_id": 7, "key": "X-Fresh", "value": "v"},
+				},
+				"admin.system_hook_set_custom_header": {
+					current:  hook,
+					call:     map[string]any{"id": 7, "key": "Authorization", "value": "v"},
+					harmless: map[string]any{"id": 7, "key": "X-Fresh", "value": "v"},
 				},
 				"external_status_check.update_project": {
 					call:     map[string]any{"project_id": "42", "check_id": 3, "external_url": "https://new.example/check"},

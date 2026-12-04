@@ -40,6 +40,29 @@ const (
 	categoryNotYetWritten = "not-yet-written"
 )
 
+// experimentsExemption is why no scenario drives the experiments API: GitLab
+// answers every route of it with 403 to anyone who is not a GitLab team
+// member, a member of the gitlab-com group on GitLab.com
+// (ee/lib/api/experiments.rb), and that 403 is the plain forbidden any route
+// gives a caller it refuses, so it says nothing about the action.
+var experimentsExemption = actionExemption{
+	Category: categoryNoFixture,
+	Reason: "GitLab answers every experiments route with a plain 403 Forbidden unless the caller is a GitLab team member, " +
+		"a human member of the gitlab-com group on GitLab.com (ee/lib/api/experiments.rb, ee/app/models/ee/user.rb " +
+		"gitlab_team_member?), which no Docker instance has, and that 403 is the one any refused route answers.",
+}
+
+// offlineTransferExemption is why no scenario reads, starts or imports an
+// offline transfer export: each needs an object storage bucket GitLab can
+// reach. The list has a scenario with the flag and setting turned on.
+var offlineTransferExemption = actionExemption{
+	Category: categoryNoFixture,
+	Reason: "an offline transfer export is written to, and an import read from, an object storage bucket GitLab reaches " +
+		"with the credentials the call gives (lib/api/offline_transfers.rb): no Docker instance has one, GitLab answers " +
+		"the export with 422 Unable to access object storage bucket after dialing out, and with no export there is no ID " +
+		"the read could name other than one GitLab answers with the generic 404. admin.offline_export_list has a scenario.",
+}
+
 // exemptedActions holds every catalog action without a scenario, each with a
 // category and a reason.
 //
@@ -54,6 +77,14 @@ const (
 // like every other, and the category went with them: an action a scenario
 // drives is one this gate can see.
 var exemptedActions = map[string]actionExemption{
+	"admin.experiment_list":              experimentsExemption,
+	"admin.experiment_assignment_get":    experimentsExemption,
+	"admin.experiment_assignment_create": experimentsExemption,
+	"admin.experiment_assignment_delete": experimentsExemption,
+	"admin.experiment_cache_delete":      experimentsExemption,
+	"admin.offline_export_get":           offlineTransferExemption,
+	"admin.offline_export_create":        offlineTransferExemption,
+	"admin.offline_import_create":        offlineTransferExemption,
 	"vulnerability.sast_scan": {
 		Category: categoryNoFixture,
 		Reason: "POST /projects/:id/security_scans/sast/:sast_endpoint relays the file to GitLab.com's SAST scanner service " +
