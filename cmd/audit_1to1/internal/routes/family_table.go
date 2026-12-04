@@ -10,8 +10,6 @@ import "net/http"
 const (
 	// issueGroupRoutes tracks the group routes no action reaches.
 	issueGroupRoutes = 1605
-	// issueProjectRoutes tracks the project routes no action reaches.
-	issueProjectRoutes = 1606
 	// issueIssueRoutes tracks the issue and work item routes no action reaches.
 	issueIssueRoutes = 1607
 	// issueAdminRoutes tracks the administration routes no action reaches.
@@ -178,25 +176,9 @@ var routeFamilies = []routeFamily{
 		"lists the LDAP groups of every provider, which a group's LDAP link names (group.ldap_link_add)"),
 	tracked(issueGroupRoutes, 1, on(http.MethodGet), "/ldap/*/groups",
 		"lists the LDAP groups of one provider, which a group's LDAP link names (group.ldap_link_add)"),
-	// The project domain (issueProjectRoutes).
-	tracked(issueProjectRoutes, 1, on(http.MethodGet), "/projects/*/attestations/signing_certificates",
-		"lists the certificates a project's attestations are signed with, from 19.6; attestation.list lists the attestations themselves"),
-	tracked(issueProjectRoutes, 1, on(http.MethodGet), "/projects/*/dependency_firewall/enablement",
-		"reads whether the Dependency Firewall is on for a project; project.dependency_firewall_evaluate evaluates a dependency against it"),
-	tracked(issueProjectRoutes, 2, on(http.MethodGet), "/projects/*/google_cloud/setup/*",
-		"downloads GitLab.com's (assignable_when saas) setup scripts of the Google Cloud integration and of runner provisioning"),
-	tracked(issueProjectRoutes, 1, on(http.MethodGet), "/projects/*/integrations",
-		"lists a project's active integrations; project.integration_list sends the GET /projects/:id/services spelling GitLab deprecates, so the capability is offered and this route is not sent"),
-	tracked(issueProjectRoutes, 1, on(http.MethodPost), "/integrations/jira_connect/subscriptions",
-		"subscribes a namespace to a GitLab for Jira Cloud installation, with the JWT the Jira app issues"),
-	tracked(issueProjectRoutes, 1, on(http.MethodPut), "/projects/*/pages/domains/*/verify",
-		"verifies a Pages domain, which project.pages_domain_* create, read, update and delete"),
-	tracked(issueProjectRoutes, 1, on(http.MethodGet), "/projects/*/pages_access",
-		"checks whether the caller may read a project's Pages site"),
-	tracked(issueProjectRoutes, 1, on(http.MethodPost), "/projects/*/secrets_manager/access_token",
-		"creates an access token for a project's Secrets Manager"),
-	tracked(issueProjectRoutes, 2, on(http.MethodGet), "/projects/*/uploads/**",
-		"downloads a file uploaded to a project's Markdown by its ID or by its secret and name, through ProjectMarkdownUploads; project.upload_* upload, list and delete them, and a download is an action to implement, bounded by toolutil.MaxDownloadBytes"),
+	// The project domain tracks no route: issue 1606's are all reached, and
+	// the three deprecated label spellings it listed are answered by the
+	// deprecated-spelling rule (rules.go).
 	// The issue and work item domain (issueIssueRoutes). The classic issue
 	// REST routes issue 1940 tracked are reached: issue.metric_image_list,
 	// metric_image_upload, metric_image_update and metric_image_delete,

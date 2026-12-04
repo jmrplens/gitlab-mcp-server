@@ -145,3 +145,28 @@ func TestGroupIntegrations_Lifecycle_SetGetListAndDelete(t *testing.T) {
 		e.T.Logf("the Datadog delete of a group that has none is refused: %s", firstLine(refused))
 	})
 }
+
+// actionProjectJiraConnectSubscribe subscribes a namespace to a GitLab for
+// Jira Cloud installation.
+const actionProjectJiraConnectSubscribe harness.ActionID = "project.jira_connect_subscribe"
+
+// TestJiraConnect_Subscribe_RefusesAnUnverifiedJWT sends a subscription for
+// a group of the run's own with a JWT no Jira installation issued, which
+// GitLab refuses after the request reached it: a real subscription needs the
+// Jira app's own installation and a call out to Jira, which no Docker
+// instance has.
+func TestJiraConnect_Subscribe_RefusesAnUnverifiedJWT(t *testing.T) {
+	e := harness.New(t)
+	group := fixture.NewGroup(e, fixture.WithGroupNamePrefix("jiraconnect"))
+
+	harness.EachSurface(e, func(e *harness.Env, surface harness.Surface) {
+		s := e.On(surface)
+		_, err := harness.Try[integrations.JiraConnectSubscribeOutput](s, actionProjectJiraConnectSubscribe, map[string]any{
+			"jwt": "e2e.not-a.jwt", "namespace_path": group.Path,
+		})
+		if !harness.RefusedByGitLab(err) {
+			e.T.Fatalf("jira_connect_subscribe answered %v, want GitLab's refusal of the JWT", err)
+		}
+		e.T.Logf("the unverified JWT is refused: %s", firstLine(err.Error()))
+	})
+}

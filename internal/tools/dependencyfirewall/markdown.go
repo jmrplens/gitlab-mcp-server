@@ -31,6 +31,7 @@ type notFoundOutput struct {
 func init() {
 	toolutil.RegisterMarkdown[EvaluatePackageOutput](FormatEvaluatePackageMarkdown)
 	toolutil.RegisterMarkdownResult(formatNotFound)
+	toolutil.RegisterMarkdown(FormatEnablementMarkdown)
 }
 
 // FormatEvaluatePackageMarkdown renders a Dependency Firewall verdict.

@@ -20,6 +20,12 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/harness"
 )
 
+// The two downloads of a project upload.
+const (
+	actionProjectUploadDownload         harness.ActionID = "project.upload_download"
+	actionProjectUploadDownloadBySecret harness.ActionID = "project.upload_download_by_secret"
+)
+
 // uploadIDs lists the ids of an upload listing.
 func uploadIDs(listed []uploads.ListItem) []int64 {
 	ids := make([]int64, 0, len(listed))
@@ -73,14 +79,24 @@ func TestProjectUploads_UploadListAndDelete_ByIDAndBySecret(t *testing.T) {
 			e.T.Errorf("the project lists the uploads %v, want both %d and %d", ids, byID.ID, bySecret.ID)
 		}
 
+		downloaded := harness.Do[uploads.DownloadOutput](s, actionProjectUploadDownload, withParams(params, map[string]any{"upload_id": byID.ID}))
+		if content, _ := base64.StdEncoding.DecodeString(downloaded.ContentBase64); string(content) != "delete me by id" {
+			e.T.Errorf("upload_download answered %q, want the content uploaded", content)
+		}
+		secret, filename := uploadSecret(e, bySecret.URL)
+		bySecretParams := withParams(params, map[string]any{"secret": secret, "filename": filename})
+		downloadedBySecret := harness.Do[uploads.DownloadOutput](s, actionProjectUploadDownloadBySecret, bySecretParams)
+		if content, _ := base64.StdEncoding.DecodeString(downloadedBySecret.ContentBase64); string(content) != "delete me by secret" {
+			e.T.Errorf("upload_download_by_secret answered %q, want the content uploaded", content)
+		}
+
 		harness.DoVoid(s, actionProjectUploadDelete, withParams(params, map[string]any{"upload_id": byID.ID}))
 		afterID := harness.Do[uploads.ListOutput](s, actionProjectUploadList, params)
 		if containsID(uploadIDs(afterID.Uploads), byID.ID) {
 			e.T.Errorf("the project still lists upload %d after its delete by id", byID.ID)
 		}
 
-		secret, filename := uploadSecret(e, bySecret.URL)
-		harness.DoVoid(s, actionProjectUploadDeleteBySecret, withParams(params, map[string]any{"secret": secret, "filename": filename}))
+		harness.DoVoid(s, actionProjectUploadDeleteBySecret, bySecretParams)
 		afterSecret := harness.Do[uploads.ListOutput](s, actionProjectUploadList, params)
 		if containsKey(uploadFilenames(afterSecret.Uploads), filename) {
 			e.T.Errorf("the project still lists %q after its delete by secret", filename)

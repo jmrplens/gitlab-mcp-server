@@ -844,6 +844,44 @@ var upstreamWaits = []Entry{
 		Reason: "client-go models a project's approval rules and hooks and none of its approval settings API, a hook's delivered events and their resend, the groups and namespaces it can be shared with and transferred to, the import of another project's members nor the recalculation of its repository size, so the project.approval_setting_*, hook_event_*, share_location_list, transfer_location_list, member_import and repository_size_recalculate actions send each request through NewRequest",
 	},
 	{
+		Category:   CategoryUpstream,
+		Sites:      []string{"integrations.List"},
+		Replaces:   []string{"Services.ListServices"},
+		Predicates: []Predicate{NoMethodFor{Route: "GET /projects/:/integrations"}},
+		Reason:     "client-go lists a project's integrations only through Services.ListServices, which sends GET /projects/:id/services, the spelling GitLab keeps as a deprecated alias, and models the /integrations spelling for a group alone, so project.integration_list sends GET /projects/:id/integrations through NewRequest",
+	},
+	{
+		Category: CategoryUpstream,
+		Sites:    []string{"integrations.SubscribeJiraConnect", "integrations.downloadGoogleCloudScript"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "POST /integrations/jira_connect/subscriptions"},
+			NoMethodFor{Route: "GET /projects/:/google_cloud/setup/integrations.sh"},
+			NoMethodFor{Route: "GET /projects/:/google_cloud/setup/runner_deployment_project.sh"},
+		},
+		Reason: "client-go models neither the GitLab for Jira Cloud subscription nor the two Google Cloud setup scripts, so project.jira_connect_subscribe, google_cloud_integration_script and google_cloud_runner_script send each request through NewRequest, the scripts under the download ceiling",
+	},
+	{
+		Category: CategoryUpstream,
+		Sites:    []string{"pages.VerifyDomain", "pages.CheckAccess"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "PUT /projects/:/pages/domains/:/verify"},
+			NoMethodFor{Route: "GET /projects/:/pages_access"},
+		},
+		Reason: "client-go models a project's Pages domains and settings and neither the verification of a domain nor the Pages access check, so project.pages_domain_verify and pages_access send their request through NewRequest",
+	},
+	{
+		Category:   CategoryUpstream,
+		Sites:      []string{"dependencyfirewall.GetEnablement"},
+		Predicates: []Predicate{NoMethodFor{Route: "GET /projects/:/dependency_firewall/enablement"}},
+		Reason:     "client-go models the Dependency Firewall evaluation and not its enablement read, so project.dependency_firewall_enablement sends it through NewRequest",
+	},
+	{
+		Category:   CategoryUpstream,
+		Sites:      []string{"secretsmanager.CreateProjectAccessToken"},
+		Predicates: []Predicate{NoMethodFor{Route: "POST /projects/:/secrets_manager/access_token"}},
+		Reason:     "client-go does not model the Secrets Manager API, so project.secrets_manager_token_create sends POST /projects/:id/secrets_manager/access_token through NewRequest",
+	},
+	{
 		Category: CategoryUpstream,
 		Sites:    []string{"vulnerabilities.ListIssueLinks", "vulnerabilities.CreateIssueLink", "vulnerabilities.DeleteIssueLink"},
 		Predicates: []Predicate{

@@ -34,6 +34,10 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		pagesUpdateSpec("pages_domain_update", toolutil.RouteAction(client, UpdateDomain), "gitlab_pages_domain_update"),
 		// gitlab_pages_domain_delete — remove a Pages domain (destructive).
 		pagesDeleteSpec("pages_domain_delete", toolutil.DestructiveAction(client, deleteDomainOutput), "gitlab_pages_domain_delete"),
+		// gitlab_pages_domain_verify: check a Pages domain's DNS verification record now.
+		pagesUpdateSpec("pages_domain_verify", toolutil.RouteAction(client, VerifyDomain), "gitlab_pages_domain_verify"),
+		// gitlab_pages_access: whether the caller may read a project's Pages site.
+		pagesReadSpec("pages_access", toolutil.RouteAction(client, CheckAccess), "gitlab_pages_access"),
 	}
 }
 
@@ -102,7 +106,8 @@ func pagesOptions(actionName, individualTool string) toolutil.ActionSpecOptions 
 	// A Pages domain is a host name: GitLab validates it with the hostname
 	// validator, and find's example wrote "value" for it (issue 1272).
 	var overrides []toolutil.InputSchemaOverride
-	if actionName == "pages_domain_get" || actionName == "pages_domain_create" || actionName == "pages_domain_update" || actionName == "pages_domain_delete" {
+	if actionName == "pages_domain_get" || actionName == "pages_domain_create" || actionName == "pages_domain_update" || actionName == "pages_domain_delete" ||
+		actionName == "pages_domain_verify" {
 		guidance["domain"] = toolutil.ParameterGuidance{
 			SemanticRole:   "pages_domain",
 			ValueSource:    "Fully qualified domain name of the Pages domain.",
@@ -188,6 +193,16 @@ var pagesActionMeta = map[string]pagesActionMetadata{
 		aliases: []string{"delete pages domain", "remove custom domain", "detach pages domain"},
 		related: []string{actionDomainGet, actionDomainList},
 	},
+	"pages_domain_verify": {
+		usage:   "Ask GitLab to check a custom Pages domain's DNS TXT verification record now instead of waiting for its periodic check. GitLab answers 422 while the record is missing. Needs the Maintainer role.",
+		aliases: []string{"verify pages domain", "check pages domain dns", "recheck custom domain verification"},
+		related: []string{actionDomainGet, actionDomainList, actionDomainUpdate},
+	},
+	"pages_access": {
+		usage:   "Check whether the caller may read a project's Pages site, the check the Pages daemon makes before serving a private site. GitLab's refusal is reported as allowed false.",
+		aliases: []string{"pages access check", "can i read pages site", "pages site visibility check"},
+		related: []string{actionPagesGet, actionPagesUpdate},
+	},
 }
 
 // pagesActionDescriptions maps each Pages action to a non-generic
@@ -203,4 +218,6 @@ var pagesActionDescriptions = map[string]string{
 	"pages_domain_create":   "Add a new custom Pages domain to a project. Returns: the created domain with verification code, auto-SSL flag, and certificate details. See also: gitlab_pages_domain_get, gitlab_pages_domain_update, gitlab_pages_domain_list.",
 	"pages_domain_update":   "Update an existing Pages custom domain's auto-SSL flag or certificate. Returns: the updated domain with verification status and certificate details. See also: gitlab_pages_domain_get, gitlab_pages_domain_delete, gitlab_pages_domain_list.",
 	"pages_domain_delete":   "Remove a custom Pages domain from a project (destructive). Returns: a success confirmation naming the deleted domain. See also: gitlab_pages_domain_get, gitlab_pages_domain_list.",
+	"pages_domain_verify":   "Check a custom Pages domain's DNS verification record now. Returns: the domain with its verification status and certificate details. See also: gitlab_pages_domain_get, gitlab_pages_domain_list.",
+	"pages_access":          "Check whether the caller may read a project's Pages site. Returns: the project and whether access is allowed. See also: gitlab_pages_get.",
 }

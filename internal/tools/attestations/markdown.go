@@ -83,4 +83,5 @@ func init() {
 	toolutil.RegisterMarkdown(FormatOutputMarkdown)
 	toolutil.RegisterMarkdown(FormatListMarkdown)
 	toolutil.RegisterMarkdown(FormatDownloadMarkdown)
+	toolutil.RegisterMarkdown(FormatSigningCertificateListMarkdown)
 }

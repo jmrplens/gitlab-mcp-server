@@ -18,6 +18,8 @@ const (
 	specUploadList           = "upload_list"
 	specUploadDelete         = "upload_delete"
 	specUploadDeleteBySecret = "upload_delete_by_secret"
+	specUploadDownload       = "upload_download"
+	specUploadDownloadSecret = "upload_download_by_secret"
 )
 
 // The canonical catalog action IDs this package publishes as related actions.
@@ -60,6 +62,16 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 			"Use to permanently remove a project Markdown upload identified by the secret and filename from its /uploads/<secret>/<filename> URL when the numeric upload ID is unknown.",
 			"Delete a project Markdown upload by its 32-character secret and filename (the /uploads/<secret>/<filename> reference). Returns: a success confirmation. See also: gitlab_project_upload_delete, gitlab_project_upload_list, gitlab_project_upload.",
 			[]string{actionUploadList, actionUploadDelete, actionProjectGet}),
+		// gitlab_project_upload_download: read a markdown upload by ID.
+		uploadReadSpec(specUploadDownload, toolutil.RouteAction(client, Download), "gitlab_project_upload_download",
+			"Use to read the content of a project Markdown upload by its numeric upload ID, up to the server's download ceiling.",
+			"Download a project Markdown upload by its numeric upload ID. Returns: the content base64-encoded, its content type and size. See also: gitlab_project_upload_list, gitlab_project_upload_download_by_secret.",
+			[]string{actionUploadList, uploadGroup + specUploadDownloadSecret, actionUploadDelete}),
+		// gitlab_project_upload_download_by_secret: read a markdown upload by its secret and filename.
+		uploadReadSpec(specUploadDownloadSecret, toolutil.RouteAction(client, DownloadBySecret), "gitlab_project_upload_download_by_secret",
+			"Use to read the content of a project Markdown upload from the secret and filename of its /uploads/<secret>/<filename> URL, as a Markdown link in an issue or comment names it.",
+			"Download a project Markdown upload by its 32-character secret and filename. Returns: the content base64-encoded, its content type and size. See also: gitlab_project_upload_download, gitlab_project_upload_list.",
+			[]string{actionUploadList, uploadGroup + specUploadDownload, actionUploadDeleteBySecret}),
 	}
 }
 
@@ -151,5 +163,15 @@ var uploadActionAliases = map[string][]string{
 		"remove project uploaded file by secret and filename",
 		"purge project upload by secret",
 		"delete project upload from uploads url",
+	},
+	"gitlab_project_upload_download": {
+		"download project markdown attachment",
+		"read project uploaded file by id",
+		"fetch project upload content",
+	},
+	"gitlab_project_upload_download_by_secret": {
+		"download project attachment from uploads url",
+		"read project uploaded file by secret and filename",
+		"fetch image linked in issue description",
 	},
 }

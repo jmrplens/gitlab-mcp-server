@@ -18,6 +18,7 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 	return []toolutil.ActionSpec{
 		attestationReadSpec("list", toolutil.RouteAction(client, List), "gitlab_list_attestations"),
 		attestationReadSpec("download", toolutil.RouteAction(client, Download), "gitlab_download_attestation"),
+		attestationReadSpec("signing_certificate_list", toolutil.RouteAction(client, ListSigningCertificates), "gitlab_attestation_signing_certificate_list"),
 	}
 }
 
@@ -118,5 +119,22 @@ var attestationActionMeta = map[string]attestationActionMetaEntry{
 			},
 		},
 		description: "Download the raw in-toto attestation bundle for one attestation by IID (Ultimate). Returns: the attestation_iid, the bundle size in bytes, and the base64-encoded content_base64 bundle payload. See also: gitlab_list_attestations, gitlab_package_list, gitlab_project_get.",
+	},
+	"gitlab_attestation_signing_certificate_list": {
+		usage: "List the unexpired certificate authority certificates a project's attestations are signed with, one page at a time with page and per_page, to verify a downloaded attestation bundle against them. Served from GitLab 19.6 on an Ultimate license.",
+		aliases: []string{
+			"list attestation signing certificates",
+			"show provenance signing ca",
+			"get certificates to verify attestations",
+		},
+		related: []string{"attestation.list", "attestation.download"},
+		guidance: map[string]toolutil.ParameterGuidance{
+			"project_id": {
+				SemanticRole:   "scope_project",
+				ValueSource:    "Project ID or full namespace path whose attestations are verified.",
+				ExampleBinding: `params.project_id:"my-org/platform"`,
+			},
+		},
+		description: "List the certificates a project's attestations are signed with (Ultimate). Returns: each certificate's id, PEM body, active flag and expiry, with pagination metadata. See also: gitlab_list_attestations, gitlab_download_attestation.",
 	},
 }
