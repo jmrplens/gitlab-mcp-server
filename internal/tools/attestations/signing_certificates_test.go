@@ -55,7 +55,10 @@ func TestListSigningCertificates_MapsThePage(t *testing.T) {
 // error that is not one, the inputs refused before any request and the
 // context the request carries.
 func TestListSigningCertificates_Refusals(t *testing.T) {
-	for status, wantHint := range map[int]bool{http.StatusForbidden: true, http.StatusInternalServerError: false} {
+	if !strings.Contains(hintSigningCertificates, FeatureFlag) || !strings.Contains(hintSigningCertificates, "admin.feature_set") || strings.Contains(hintSigningCertificates, "Ultimate") {
+		t.Errorf("hint = %q, want it to name %s and admin.feature_set and no license", hintSigningCertificates, FeatureFlag)
+	}
+	for status, wantHint := range map[int]bool{http.StatusNotFound: true, http.StatusForbidden: true, http.StatusInternalServerError: false} {
 		t.Run(http.StatusText(status), func(t *testing.T) {
 			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				testutil.RespondJSON(w, status, `{"message":"refused"}`)
@@ -64,7 +67,7 @@ func TestListSigningCertificates_Refusals(t *testing.T) {
 			if err == nil {
 				t.Fatalf("status %d: error = nil", status)
 			}
-			if got := strings.Contains(err.Error(), "19.6"); got != wantHint {
+			if got := strings.Contains(err.Error(), FeatureFlag); got != wantHint {
 				t.Errorf("status %d: error = %v, hint present %v, want %v", status, err, got, wantHint)
 			}
 		})

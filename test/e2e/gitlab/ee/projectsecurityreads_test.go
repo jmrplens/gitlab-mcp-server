@@ -6,7 +6,8 @@
 // projectsecurityreads_test.go covers two project reads of the paid tiers
 // that a Docker instance answers without a feature it lacks: the
 // certificates attestations are signed with, which a project that signed
-// nothing lists empty, and whether the Dependency Firewall is on, which
+// nothing lists empty once the slsa_provenance_statement flag is on, and
+// whether the Dependency Firewall is on, which
 // GitLab answers with its 404 and the entity while the
 // dependency_firewall_access flag is off. The Secrets Manager token beside
 // them is an exemption: with no OpenBao, GitLab answers it only with a plain
@@ -32,9 +33,26 @@ const (
 
 // TestAttestations_SigningCertificates_ListNoneForAnUnsignedProject lists
 // the signing certificates of a fresh project of each surface's own, which
-// signed nothing.
+// signed nothing. The route sits behind the before block of the attestations
+// API, which answers 404 while the slsa_provenance_statement flag is off for
+// the project, as it ships, so the test first holds that refusal to naming
+// the flag and then pins the flag on for its length under the
+// instance-global lock, as the attestation listing's scenario does.
 func TestAttestations_SigningCertificates_ListNoneForAnUnsignedProject(t *testing.T) {
-	e := harness.New(t, harness.Needs(harness.Tier(edition.Ultimate), harness.GitLabAtLeast(19, 6)))
+	e := harness.New(t,
+		harness.Needs(harness.Tier(edition.Ultimate), harness.GitLabAtLeast(19, 6), harness.NeedAdmin),
+		harness.Locks(harness.LockInstanceGlobal))
+
+	if fixture.ReadFeature(e, attestations.FeatureFlag).On() {
+		e.T.Logf("the instance already holds %s on, so the refusal half has nothing to observe", attestations.FeatureFlag)
+	} else {
+		project := fixture.NewProject(e, fixture.WithNamePrefix("signcertsoff"))
+		refused := harness.Refused(e.On(harness.SurfaceDynamic), actionAttestationSigningCertificateList,
+			map[string]any{"project_id": project.IDParam()}, harness.FailureNotFound)
+		assertMentions(e, "the signing certificates refused with the flag off", refused, attestations.FeatureFlag, "admin.feature_set")
+	}
+
+	fixture.PinFeature(e, attestations.FeatureFlag, true)
 
 	harness.EachSurface(e, func(e *harness.Env, surface harness.Surface) {
 		s := e.On(surface)

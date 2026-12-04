@@ -99,7 +99,13 @@ func FormatHookEventResendMarkdown(out HookEventResendOutput) string {
 // or transferred to.
 func FormatLocationListMarkdown(out LocationListOutput) string {
 	if len(out.Locations) == 0 {
-		return toolutil.EmptyMessage("locations")
+		if out.emptyHint == "" {
+			return toolutil.EmptyMessage("locations")
+		}
+		var b strings.Builder
+		b.WriteString(toolutil.EmptyMessage("locations"))
+		toolutil.WriteHints(&b, out.emptyHint)
+		return b.String()
 	}
 	var b strings.Builder
 	toolutil.WriteListHeading(&b, "Locations", len(out.Locations), out.Pagination)

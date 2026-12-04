@@ -19,8 +19,14 @@ import (
 // with.
 const opSigningCertificateList = "attestation_signing_certificate_list"
 
-// hintSigningCertificates is what a refused listing carries.
-const hintSigningCertificates = "the signing certificates are served from GitLab 19.6 on an Ultimate license, to a caller who may read the project's attestations; verify project_id with project.get"
+// hintSigningCertificates is what a refused listing carries. The route is
+// mounted beside the other two (lib/api/supply_chain/attestations.rb), behind
+// the same before block that answers 404 while [FeatureFlag] is off for the
+// project, and reading it needs read_attestation, which is read_project. It
+// spells the flag rather than concatenating [FeatureFlag], for the reason
+// featureOffHint gives; the tests hold the two to each other.
+const hintSigningCertificates = "GitLab serves the signing certificates, from 19.6, only where the slsa_provenance_statement feature flag is enabled for the project, and the flag ships disabled: " +
+	"a 404 for a project project.get reads back is the flag, which an administrator enables, for instance with admin.feature_set. Otherwise verify project_id with project.get; the caller needs read access to the project"
 
 // SigningCertificateListInput names the project whose signing certificates
 // are listed.

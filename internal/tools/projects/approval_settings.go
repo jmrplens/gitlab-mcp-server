@@ -106,12 +106,28 @@ func (r approvalSettingRuleAPI) output() ApprovalSettingRuleOutput {
 	}
 }
 
-// approvalSettingsRefusal wraps a refused approval settings request.
+// approvalSettingsRefusal wraps a refused approval settings write.
 func approvalSettingsRefusal(op string, err error) error {
-	if toolutil.IsHTTPStatus(err, http.StatusNotFound) || toolutil.IsHTTPStatus(err, http.StatusBadRequest) || toolutil.IsPermissionRefusal(err) {
+	if approvalSettingsHinted(err) {
 		return toolutil.WrapErrWithHint(op, err, hintApprovalSettings)
 	}
 	return toolutil.WrapErrWithMessage(op, err)
+}
+
+// approvalSettingsReadRefusal wraps a refused approval settings read, which
+// carries the same hint and otherwise only the generic classification a read
+// is given.
+func approvalSettingsReadRefusal(op string, err error) error {
+	if approvalSettingsHinted(err) {
+		return toolutil.WrapErrWithHint(op, err, hintApprovalSettings)
+	}
+	return toolutil.WrapErr(op, err)
+}
+
+// approvalSettingsHinted reports whether a refusal is one the approval
+// settings hint explains.
+func approvalSettingsHinted(err error) bool {
+	return toolutil.IsHTTPStatus(err, http.StatusNotFound) || toolutil.IsHTTPStatus(err, http.StatusBadRequest) || toolutil.IsPermissionRefusal(err)
 }
 
 // sendProjectRequest sends a request built from path and body under the
@@ -142,7 +158,7 @@ func GetApprovalSettings(ctx context.Context, client *gitlabclient.Client, input
 	}
 	path := fmt.Sprintf(approvalSettingsPath, gl.PathEscape(string(input.ProjectID)))
 	if _, err := sendProjectRequest(ctx, client, http.MethodGet, path, query, &answer); err != nil {
-		return ApprovalSettingsOutput{}, approvalSettingsRefusal(opApprovalSettingGet, err)
+		return ApprovalSettingsOutput{}, approvalSettingsReadRefusal(opApprovalSettingGet, err)
 	}
 	out := ApprovalSettingsOutput{Rules: make([]ApprovalSettingRuleOutput, 0, len(answer.Rules)), FallbackApprovalsRequired: answer.FallbackApprovalsRequired}
 	for _, rule := range answer.Rules {

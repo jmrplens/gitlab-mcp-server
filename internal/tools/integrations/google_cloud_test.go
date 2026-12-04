@@ -69,6 +69,25 @@ func TestGoogleCloudScripts_SendTheirRouteAndReadTheScript(t *testing.T) {
 	}
 }
 
+// TestGetGoogleCloudIntegrationScript_LeftOutRegistryFlag_SendsFalse holds
+// the integration script to sending enable_google_cloud_artifact_registry
+// when the caller leaves it out: GitLab declares at_least_one_of on that one
+// parameter, so a request without it is refused with 400.
+func TestGetGoogleCloudIntegrationScript_LeftOutRegistryFlag_SendsFalse(t *testing.T) {
+	var query atomic.Value
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		query.Store(r.URL.RawQuery)
+		w.Header().Set("Content-Type", "text/plain")
+		_, _ = w.Write([]byte(googleCloudScript))
+	}))
+	if _, err := GetGoogleCloudIntegrationScript(t.Context(), client, GoogleCloudIntegrationScriptInput{ProjectID: "g/p"}); err != nil {
+		t.Fatalf("error: %v", err)
+	}
+	if got := query.Load(); got != "enable_google_cloud_artifact_registry=false" {
+		t.Errorf("query = %v, want enable_google_cloud_artifact_registry=false", got)
+	}
+}
+
 // TestGoogleCloudScripts_Refusals covers the hint a 404 carries, an error
 // that is not a refusal, an oversized script and the context each request
 // carries.

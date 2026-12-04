@@ -32,11 +32,19 @@ const (
 
 // The hints a refused request of this file carries.
 const (
-	hintShareLocations    = "listing the groups a project can be shared with needs the Maintainer role on the project, and GitLab takes the project by its numeric ID here; read it with project.get"
+	hintShareLocations    = "verify project_id with project.get: GitLab takes the project by its numeric ID here"
 	hintTransferLocations = "listing the namespaces a project can be transferred to needs the Owner role on the project (change_namespace)"
 	hintMemberImport      = "importing members needs the Maintainer role on the target project and the Maintainer role on the source project (admin_project_member); verify source_project_id with project.get"
 	hintRepositorySize    = "recalculating the repository size needs the Maintainer role on the project"
 )
+
+// hintShareLocationsEmpty is what an empty share location page says. GitLab
+// never refuses that route for a missing role:
+// Groups::AcceptingProjectSharesFinder returns no group unless the caller can
+// admin the project and the project may be shared with groups
+// (app/finders/groups/accepting_project_shares_finder.rb), so an empty page
+// is where the explanation belongs.
+const hintShareLocationsEmpty = "GitLab lists no group unless the caller has the Maintainer role on the project and the project may be shared with groups (the group-sharing lock of its top-level group is off); either missing answers this empty list rather than a refusal"
 
 // LocationOutput is one group a project can be shared with or transferred
 // to, as GitLab's API::Entities::PublicGroupDetails exposes it.
@@ -55,6 +63,9 @@ type LocationListOutput struct {
 	toolutil.HintableOutput
 	Locations  []LocationOutput          `json:"locations"`
 	Pagination toolutil.PaginationOutput `json:"pagination"`
+	// emptyHint is what the Markdown says when the page holds no group, for a
+	// listing whose emptiness has a cause GitLab does not report.
+	emptyHint string
 }
 
 // ShareLocationListInput names the project, which GitLab takes by its
@@ -101,9 +112,14 @@ func ListShareLocations(ctx context.Context, client *gitlabclient.Client, input 
 	var groups []LocationOutput
 	resp, err := sendProjectRequest(ctx, client, http.MethodGet, fmt.Sprintf(shareLocationsPath, id), query, &groups)
 	if err != nil {
-		return LocationListOutput{}, toolutil.WrapErrWithStatusHint(opShareLocationList, err, http.StatusNotFound, hintShareLocations)
+		if toolutil.IsHTTPStatus(err, http.StatusNotFound) {
+			return LocationListOutput{}, toolutil.WrapErrWithHint(opShareLocationList, err, hintShareLocations)
+		}
+		return LocationListOutput{}, toolutil.WrapErr(opShareLocationList, err)
 	}
-	return locationsOutput(groups, resp), nil
+	out := locationsOutput(groups, resp)
+	out.emptyHint = hintShareLocationsEmpty
+	return out, nil
 }
 
 // ListTransferLocations lists the namespaces a project can be transferred

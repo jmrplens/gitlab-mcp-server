@@ -77,7 +77,7 @@ var exemptedActions = map[string]actionExemption{
 // googleCloudScriptReason is why the two Google Cloud setup scripts have no
 // scenario.
 const googleCloudScriptReason = "GET /projects/:id/google_cloud/setup/integrations.sh and runner_deployment_project.sh are served " +
-	"on GitLab.com only (ee/lib/api/google_cloud_platform/scripts.rb checks the GitLab.com SaaS feature), and a self-managed " +
+	"on GitLab.com only (ee/lib/api/project_google_cloud_integration.rb checks the GitLab.com SaaS feature), and a self-managed " +
 	"instance answers them with the plain 404 every unknown route gives, measured on the licensed Docker instance. A scenario " +
 	"could assert only that 404, which a route GitLab does not mount answers identically, so it says nothing about the action."
 

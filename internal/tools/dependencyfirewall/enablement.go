@@ -18,7 +18,9 @@ import (
 
 // EnablementFeatureFlag gates the enablement read: while it is off for the
 // project's top-level group, GitLab answers 404 for every project
-// (ee/lib/api/dependency_firewall/enablement.rb).
+// (ee/lib/api/security/dependency_firewall/enablement.rb, which asks
+// ee/lib/security/dependency_firewall/availability.rb for the flag on the
+// project's root ancestor).
 const EnablementFeatureFlag = "dependency_firewall_access"
 
 // The enablement route, which client-go does not model, and the operation
@@ -79,7 +81,7 @@ func GetEnablement(ctx context.Context, client *gitlabclient.Client, input Enabl
 	}
 	if _, err = client.GL().Do(req, &answer); err != nil {
 		if !toolutil.IsHTTPStatus(err, http.StatusNotFound) {
-			return EnablementOutput{}, toolutil.WrapErrWithMessage(enablementOperation, err)
+			return EnablementOutput{}, toolutil.WrapErr(enablementOperation, err)
 		}
 		if answersEntity(captured) {
 			return EnablementOutput{}, toolutil.WrapErrWithHint(enablementOperation, err, hintEnablementFlagOff)

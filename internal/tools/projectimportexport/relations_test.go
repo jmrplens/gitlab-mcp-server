@@ -278,6 +278,10 @@ func TestRelationsAndImports_Refusals_CarryTheirHint(t *testing.T) {
 			_, err := RelationImport(ctx, c, RelationImportInput{Path: "a/b", Relation: "issues", ContentBase64: "eA=="})
 			return err
 		}},
+		{name: "relation imports forbidden", status: http.StatusForbidden, want: "Maintainer", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := RelationImportStatus(ctx, c, RelationImportStatusInput{ProjectID: "5"})
+			return err
+		}},
 		{name: "relation imports not found", status: http.StatusNotFound, want: "Maintainer", call: func(ctx context.Context, c *gitlab.Client) error {
 			_, err := RelationImportStatus(ctx, c, RelationImportStatusInput{ProjectID: "5"})
 			return err

@@ -105,6 +105,14 @@ func TestHookEvents_Refusals(t *testing.T) {
 			_, err := ListHookEvents(ctx, c, HookEventListInput{ProjectID: "5", HookID: 9})
 			return err
 		}},
+		{name: "list forbidden", status: http.StatusForbidden, hint: "Maintainer role", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := ListHookEvents(ctx, c, HookEventListInput{ProjectID: "5", HookID: 9})
+			return err
+		}},
+		{name: "list server error", status: http.StatusInternalServerError, call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := ListHookEvents(ctx, c, HookEventListInput{ProjectID: "5", HookID: 9})
+			return err
+		}},
 		{name: "resend rate limited", status: http.StatusTooManyRequests, hint: "five resends", call: func(ctx context.Context, c *gitlab.Client) error {
 			_, err := ResendHookEvent(ctx, c, HookEventResendInput{ProjectID: "5", HookID: 9, HookEventID: 1})
 			return err
@@ -124,7 +132,7 @@ func TestHookEvents_Refusals(t *testing.T) {
 			if tt.hint != "" && !strings.Contains(err.Error(), tt.hint) {
 				t.Errorf("error = %v, want the hint naming %q", err, tt.hint)
 			}
-			if tt.hint == "" && strings.Contains(err.Error(), "five resends") {
+			if tt.hint == "" && (strings.Contains(err.Error(), "five resends") || strings.Contains(err.Error(), "seven days")) {
 				t.Errorf("error = %v, want no hint", err)
 			}
 		})

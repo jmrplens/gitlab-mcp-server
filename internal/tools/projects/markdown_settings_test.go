@@ -63,6 +63,10 @@ func TestSettingsFormatters_RenderWhatTheyWereGiven(t *testing.T) {
 			want: []string{"locations"},
 		},
 		{
+			name: "no share locations", got: FormatLocationListMarkdown(LocationListOutput{emptyHint: hintShareLocationsEmpty}),
+			want: []string{"locations", "Maintainer role", "group-sharing lock"},
+		},
+		{
 			name: "import", got: FormatMemberImportMarkdown(MemberImportOutput{
 				Status: "error", TotalMembersCount: 2, MemberErrors: map[string]string{"zed": "late", "bob": "re|fused"},
 			}),

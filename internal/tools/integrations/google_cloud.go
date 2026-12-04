@@ -17,8 +17,10 @@ import (
 )
 
 // The two setup scripts of the Google Cloud integration
-// (ee/lib/api/google_cloud_platform/scripts.rb), which GitLab.com serves and
-// a self-managed instance answers 404, and client-go does not model.
+// (ee/lib/api/project_google_cloud_integration.rb, whose before blocks
+// authorize admin_project and answer not_found! unless the GitLab.com SaaS
+// feature google_cloud_support is available), which GitLab.com serves and a
+// self-managed instance answers 404, and client-go does not model.
 const (
 	googleCloudIntegrationScriptPath = "projects/%s/google_cloud/setup/integrations.sh"
 	googleCloudRunnerScriptPath      = "projects/%s/google_cloud/setup/runner_deployment_project.sh"
@@ -34,10 +36,14 @@ const (
 )
 
 // GoogleCloudIntegrationScriptInput names the project and the Artifact
-// Registry settings the integration script is written for.
+// Registry settings the integration script is written for. GitLab's route
+// declares enable_google_cloud_artifact_registry optional, but also
+// at_least_one_of it alone (ee/lib/api/project_google_cloud_integration.rb),
+// which makes Grape refuse a request without it with 400; the handler
+// therefore always sends it, false when the caller leaves it out.
 type GoogleCloudIntegrationScriptInput struct {
 	ProjectID                            toolutil.StringOrInt `json:"project_id"                                         jsonschema:"Project ID or URL-encoded path,required"`
-	EnableGoogleCloudArtifactRegistry    *bool                `json:"enable_google_cloud_artifact_registry,omitempty"    jsonschema:"Have the script enable the Google Artifact Management integration as well"`
+	EnableGoogleCloudArtifactRegistry    *bool                `json:"enable_google_cloud_artifact_registry,omitempty"    jsonschema:"Have the script enable the Google Artifact Management integration as well. GitLab requires the parameter, so false is sent when it is left out"`
 	GoogleCloudArtifactRegistryProjectID string               `json:"google_cloud_artifact_registry_project_id,omitempty" jsonschema:"Google Cloud project ID of the Artifact Registry"`
 }
 
@@ -66,10 +72,11 @@ func GetGoogleCloudIntegrationScript(ctx context.Context, client *gitlabclient.C
 	if strings.TrimSpace(string(input.ProjectID)) == "" {
 		return GoogleCloudScriptOutput{}, toolutil.ErrRequiredString(opGoogleCloudIntegrationScript, "project_id")
 	}
+	enable := input.EnableGoogleCloudArtifactRegistry != nil && *input.EnableGoogleCloudArtifactRegistry
 	query := struct {
-		EnableGoogleCloudArtifactRegistry    *bool  `url:"enable_google_cloud_artifact_registry,omitempty"`
+		EnableGoogleCloudArtifactRegistry    bool   `url:"enable_google_cloud_artifact_registry"`
 		GoogleCloudArtifactRegistryProjectID string `url:"google_cloud_artifact_registry_project_id,omitempty"`
-	}{EnableGoogleCloudArtifactRegistry: input.EnableGoogleCloudArtifactRegistry, GoogleCloudArtifactRegistryProjectID: input.GoogleCloudArtifactRegistryProjectID}
+	}{EnableGoogleCloudArtifactRegistry: enable, GoogleCloudArtifactRegistryProjectID: input.GoogleCloudArtifactRegistryProjectID}
 	return downloadGoogleCloudScript(ctx, client, opGoogleCloudIntegrationScript, input.ProjectID,
 		fmt.Sprintf(googleCloudIntegrationScriptPath, gl.PathEscape(string(input.ProjectID))), query)
 }

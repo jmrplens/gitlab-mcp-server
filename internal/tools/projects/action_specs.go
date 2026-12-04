@@ -811,7 +811,7 @@ var projectActionMeta = map[string]projectActionMetaEntry{
 		description: "Resend a delivered webhook event. Returns: the status the receiver answered. See also: gitlab_project_hook_event_list.",
 	},
 	toolShareLocationList: {
-		usage:       "List the groups a project can be shared with, optionally matching a search, before project.share_with_group. GitLab's route takes the project's numeric ID alone.",
+		usage:       "List the groups a project can be shared with, optionally matching a search, before project.share_with_group. GitLab's route takes the project's numeric ID alone, and lists no group, rather than refusing, unless the caller has the Maintainer role and the project's top-level group does not lock sharing with groups.",
 		aliases:     []string{"share locations", "groups to share project with", "where can project be shared"},
 		related:     []string{"project.share_with_group", actionProjectListInvGroups},
 		description: "List the groups a project can be shared with. Returns: each group's ID, name and path. See also: gitlab_project_share_with_group.",

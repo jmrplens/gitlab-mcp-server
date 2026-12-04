@@ -121,7 +121,7 @@ var attestationActionMeta = map[string]attestationActionMetaEntry{
 		description: "Download the raw in-toto attestation bundle for one attestation by IID (Ultimate). Returns: the attestation_iid, the bundle size in bytes, and the base64-encoded content_base64 bundle payload. See also: gitlab_list_attestations, gitlab_package_list, gitlab_project_get.",
 	},
 	"gitlab_attestation_signing_certificate_list": {
-		usage: "List the unexpired certificate authority certificates a project's attestations are signed with, one page at a time with page and per_page, to verify a downloaded attestation bundle against them. Served from GitLab 19.6 on an Ultimate license.",
+		usage: "List the unexpired certificate authority certificates a project's attestations are signed with, one page at a time with page and per_page, to verify a downloaded attestation bundle against them. Served from GitLab 19.6 where the slsa_provenance_statement feature flag is enabled for the project.",
 		aliases: []string{
 			"list attestation signing certificates",
 			"show provenance signing ca",

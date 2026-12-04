@@ -107,7 +107,10 @@ func ListHookEvents(ctx context.Context, client *gitlabclient.Client, input Hook
 	path := fmt.Sprintf(hookEventsPath, gl.PathEscape(string(input.ProjectID)), input.HookID)
 	resp, err := sendProjectRequest(ctx, client, http.MethodGet, path, query, &events)
 	if err != nil {
-		return HookEventListOutput{}, toolutil.WrapErrWithStatusHint(opHookEventList, err, http.StatusNotFound, hintHookEvents)
+		if toolutil.IsHTTPStatus(err, http.StatusNotFound) || toolutil.IsPermissionRefusal(err) {
+			return HookEventListOutput{}, toolutil.WrapErrWithHint(opHookEventList, err, hintHookEvents)
+		}
+		return HookEventListOutput{}, toolutil.WrapErr(opHookEventList, err)
 	}
 	out := HookEventListOutput{HookID: input.HookID, Events: make([]HookEventOutput, 0, len(events)), Pagination: toolutil.PaginationFromResponse(resp)}
 	for _, event := range events {

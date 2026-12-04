@@ -75,7 +75,7 @@ const (
 
 // integrationPremiumSpec marks an action GitLab serves on a Premium or
 // Ultimate license only: the Google Cloud scripts are mounted by
-// ee/lib/api/google_cloud_platform/scripts.rb.
+// ee/lib/api/project_google_cloud_integration.rb.
 func integrationPremiumSpec(spec toolutil.ActionSpec) toolutil.ActionSpec {
 	spec.Edition = "premium"
 	return spec
@@ -237,7 +237,7 @@ var integrationActionMeta = map[string]struct {
 		related: []string{actionIntegrationList, actionIntegrationSetJira},
 	},
 	toolGoogleCloudIntegrationScript: {
-		usage:   "Download the script that sets up a project's Google Cloud IAM integration, and the Artifact Registry with enable_google_cloud_artifact_registry. GitLab.com serves it, and a self-managed instance answers 404. Premium/Ultimate, Maintainer role.",
+		usage:   "Download the script that sets up a project's Google Cloud IAM integration, and the Artifact Registry with enable_google_cloud_artifact_registry, which GitLab requires and is sent as false when left out. GitLab.com serves it, and a self-managed instance answers 404. Premium/Ultimate, Maintainer role.",
 		aliases: []string{"google cloud integration setup script", "gcp iam integration script", "google artifact registry setup"},
 		related: []string{actionIntegrationList, "project.google_cloud_runner_script"},
 	},

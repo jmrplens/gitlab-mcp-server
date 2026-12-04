@@ -41,6 +41,11 @@ const (
 	hintRelationsTooLarge = "the archive is too large to return in one MCP response; download it from GitLab directly (GET /projects/:id/export_relations/download)"
 )
 
+// hintRelationImportStatus is what a refused relation import read carries.
+// GitLab answers a caller without admin_project with forbidden!('Project')
+// (lib/api/project_import.rb), a 403, and an unknown project with a 404.
+const hintRelationImportStatus = "verify project_id with project.get; reading relation imports needs the Maintainer role"
+
 // fieldProjectID is the input every project-scoped action names its project
 // with.
 const fieldProjectID = "project_id"
@@ -350,7 +355,10 @@ func RelationImportStatus(ctx context.Context, client *gitlabclient.Client, inpu
 	}
 	imports := []RelationImportItem{}
 	if err = sendJSON(ctx, client, http.MethodGet, fmt.Sprintf(relationImportsPath, project), nil, &imports); err != nil {
-		return RelationImportListOutput{}, toolutil.WrapErrWithStatusHint(op, err, http.StatusNotFound, "verify project_id with project.get; reading relation imports needs the Maintainer role")
+		if toolutil.IsHTTPStatus(err, http.StatusNotFound) || toolutil.IsPermissionRefusal(err) {
+			return RelationImportListOutput{}, toolutil.WrapErrWithHint(op, err, hintRelationImportStatus)
+		}
+		return RelationImportListOutput{}, toolutil.WrapErr(op, err)
 	}
 	return RelationImportListOutput{Imports: imports}, nil
 }

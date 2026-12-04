@@ -59,6 +59,35 @@ func TestMemberImportAPI_ReadsEitherMessageShape(t *testing.T) {
 	}
 }
 
+// TestListShareLocations_EmptyPage_ExplainsWhyGitLabListedNone holds an
+// empty share location page to the explanation GitLab does not give: it
+// answers 200 with no group, never a refusal, for a caller without the
+// Maintainer role or a project whose group sharing is locked. A transfer
+// listing's empty page carries none.
+func TestListShareLocations_EmptyPage_ExplainsWhyGitLabListedNone(t *testing.T) {
+	client, _ := newSettingsMock(t, http.StatusOK, `[]`)
+	shared, err := ListShareLocations(t.Context(), client, ShareLocationListInput{ProjectID: "5"})
+	if err != nil {
+		t.Fatalf("ListShareLocations() error: %v", err)
+	}
+	if md := FormatLocationListMarkdown(shared); !strings.Contains(md, "Maintainer role") || !strings.Contains(md, "group-sharing lock") {
+		t.Errorf("markdown = %s, want the reasons GitLab lists none", md)
+	}
+	transfer, err := ListTransferLocations(t.Context(), client, TransferLocationListInput{ProjectID: "5"})
+	if err != nil {
+		t.Fatalf("ListTransferLocations() error: %v", err)
+	}
+	if md := FormatLocationListMarkdown(transfer); strings.Contains(md, "group-sharing lock") {
+		t.Errorf("markdown = %s, want no share explanation on a transfer listing", md)
+	}
+	// A refusal other than the 404 of a project GitLab does not find is not
+	// one the hint explains, since GitLab never refuses this route for a role.
+	forbidden, _ := newSettingsMock(t, http.StatusForbidden, `{"message":"refused"}`)
+	if _, err = ListShareLocations(t.Context(), forbidden, ShareLocationListInput{ProjectID: "5"}); err == nil || strings.Contains(err.Error(), hintShareLocations) {
+		t.Errorf("error = %v, want the refusal without the project_id hint", err)
+	}
+}
+
 // TestLocations_Refusals covers the hints a refusal carries, an error that
 // is not one, and the inputs refused before any request.
 func TestLocations_Refusals(t *testing.T) {

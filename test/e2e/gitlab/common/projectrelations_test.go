@@ -176,10 +176,13 @@ func TestProjectImport_FetchedByGitLab_ReachGitLab(t *testing.T) {
 
 		source := fixture.NewProject(e, fixture.WithNamePrefix("gitsource"))
 		empty := fixture.NewProject(e, fixture.WithNamePrefix("gitempty"), fixture.WithoutReadme())
-		token := e.Setting(fixture.SettingGitLabToken)
+		// GitLab stores the import credentials on the target project's import
+		// data and clones with them, so the clone is given a read_repository
+		// deploy token of the source rather than the run's own admin token.
+		clone := fixture.NewProjectDeployToken(e, source)
 		imported := harness.Do[projectimportexport.ImportStatusOutput](s, actionImportGit, map[string]any{
 			"project_id": empty.IDParam(), "import_url": fixture.InternalGitLabURL(e) + "/" + source.Path + ".git",
-			"import_url_user": "oauth2", "import_url_password": token,
+			"import_url_user": clone.Username, "import_url_password": clone.Value,
 		})
 		if imported.ID != empty.ID || imported.ImportStatus == "" || imported.ImportStatus == "none" {
 			e.T.Errorf("import_git answered %+v, want project %d with the import scheduled", imported, empty.ID)

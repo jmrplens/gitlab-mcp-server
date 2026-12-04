@@ -172,6 +172,12 @@ func TestApprovalSettings_Refusals(t *testing.T) {
 			t.Fatalf("error = %v, want the plain error", err)
 		}
 	})
+	t.Run("read server error", func(t *testing.T) {
+		client, _ := newSettingsMock(t, http.StatusInternalServerError, `{"message":"boom"}`)
+		if _, err := GetApprovalSettings(t.Context(), client, ApprovalSettingGetInput{ProjectID: "5"}); err == nil || strings.Contains(err.Error(), "Premium or Ultimate") {
+			t.Fatalf("error = %v, want the plain error", err)
+		}
+	})
 	refused := map[string]func(context.Context, *gitlab.Client) error{
 		"get without project": func(ctx context.Context, c *gitlab.Client) error {
 			_, err := GetApprovalSettings(ctx, c, ApprovalSettingGetInput{})
