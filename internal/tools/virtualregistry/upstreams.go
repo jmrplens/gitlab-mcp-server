@@ -338,7 +338,7 @@ func UpdateContainerUpstream(ctx context.Context, client *gitlabclient.Client, i
 		Name: in.Name, Description: in.Description, URL: in.URL, Username: in.Username, Password: in.Password,
 		CacheValidityHours: in.CacheValidityHours,
 	}
-	return updateUpstream(ctx, client, opUpdateContainerUpstream, containerUpstreamPath, in.UpstreamID, body, body.empty(), containerUpstreamFields)
+	return updateUpstream(ctx, client, opUpdateContainerUpstream, containerUpstreamPath, in.UpstreamID, body, namedNothing(body.empty(), containerUpstreamFields))
 }
 
 // DeleteContainerUpstream deletes a container upstream, through
@@ -435,7 +435,7 @@ func UpdateMavenUpstream(ctx context.Context, client *gitlabclient.Client, in Ma
 		Name: in.Name, Description: in.Description, URL: in.URL, Username: in.Username, Password: in.Password,
 		CacheValidityHours: in.CacheValidityHours, MetadataCacheValidityHours: in.MetadataCacheValidityHours,
 	}
-	return updateUpstream(ctx, client, opUpdateMavenUpstream, mavenUpstreamPath, in.UpstreamID, body, body.empty(), mavenUpstreamFields)
+	return updateUpstream(ctx, client, opUpdateMavenUpstream, mavenUpstreamPath, in.UpstreamID, body, namedNothing(body.empty(), mavenUpstreamFields))
 }
 
 // UpdateMavenLocalUpstream changes a local Maven upstream, through
@@ -446,7 +446,7 @@ func UpdateMavenLocalUpstream(ctx context.Context, client *gitlabclient.Client, 
 		CacheValidityHours: in.CacheValidityHours, MetadataCacheValidityHours: in.MetadataCacheValidityHours,
 	}
 	empty := body.Name == nil && body.Description == nil && body.CacheValidityHours == nil && body.MetadataCacheValidityHours == nil
-	return updateUpstream(ctx, client, opUpdateMavenLocalUpstream, mavenLocalUpstreamPath, in.UpstreamID, body, empty, mavenLocalUpstreamFields)
+	return updateUpstream(ctx, client, opUpdateMavenLocalUpstream, mavenLocalUpstreamPath, in.UpstreamID, body, namedNothing(empty, mavenLocalUpstreamFields))
 }
 
 // DeleteMavenUpstream deletes a remote Maven upstream, through
@@ -547,15 +547,24 @@ func createRemoteUpstream[T any](ctx context.Context, client *gitlabclient.Clien
 	return out, err
 }
 
+// namedNothing is the fields an update could have named, when its body names
+// none of them, and nothing when it names one.
+func namedNothing(empty bool, fields string) string {
+	if empty {
+		return fields
+	}
+	return ""
+}
+
 // updateUpstream changes the upstream pathFormat names. GitLab answers a
-// body naming nothing with 400 (at_least_one_of), so it is refused here
-// first, listing fields.
-func updateUpstream(ctx context.Context, client *gitlabclient.Client, op, pathFormat string, upstreamID int64, body any, empty bool, fields string) error {
+// body naming nothing with 400 (at_least_one_of), so a body namedNothing
+// reports as empty is refused here first, listing the fields it could name.
+func updateUpstream(ctx context.Context, client *gitlabclient.Client, op, pathFormat string, upstreamID int64, body any, unnamed string) error {
 	if err := checkID(op, fieldUpstreamID, upstreamID); err != nil {
 		return err
 	}
-	if empty {
-		return errUpdateNothing(op, fields)
+	if unnamed != "" {
+		return errUpdateNothing(op, unnamed)
 	}
 	return write(ctx, client, op, http.MethodPatch, fmt.Sprintf(pathFormat, upstreamID), body, nil)
 }

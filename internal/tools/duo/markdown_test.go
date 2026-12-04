@@ -120,7 +120,7 @@ func TestCompactJSON_RendersOrSaysNothing(t *testing.T) {
 	if got := compactJSON(nil); got != "" {
 		t.Errorf("compactJSON(nil) = %q, want empty", got)
 	}
-	if got := compactJSON(map[string]any{"f": func() {}}); got == "" {
+	if compactJSON(map[string]any{"f": func() {}}) == "" {
 		t.Error("compactJSON() of an unencodable value = empty, want it printed")
 	}
 }

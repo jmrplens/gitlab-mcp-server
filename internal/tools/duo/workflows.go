@@ -344,7 +344,7 @@ func CreateWorkflow(ctx context.Context, client *gitlabclient.Client, in Workflo
 		CallbackHookID: in.CallbackHookID, ClientReference: in.ClientReference,
 	}
 	var w workflowResponse
-	if _, err := send(ctx, client, opCreateWorkflow, http.MethodPost, workflowsPath, body, &w, workflowError); err != nil {
+	if _, err := send(ctx, client, call{opCreateWorkflow, workflowError}, http.MethodPost, workflowsPath, body, &w); err != nil {
 		return WorkflowOutput{}, err
 	}
 	return toWorkflowOutput(&w), nil
@@ -358,7 +358,7 @@ func RestartWorkflow(ctx context.Context, client *gitlabclient.Client, in Workfl
 		return WorkflowOutput{}, toolutil.ErrRequiredInt64(opRestartWorkflow, paramWorkflowID)
 	}
 	var w workflowResponse
-	if _, err := send(ctx, client, opRestartWorkflow, http.MethodPost, fmt.Sprintf(workflowRestartFormat, in.WorkflowID), nil, &w, workflowError); err != nil {
+	if _, err := send(ctx, client, call{opRestartWorkflow, workflowError}, http.MethodPost, fmt.Sprintf(workflowRestartFormat, in.WorkflowID), nil, &w); err != nil {
 		return WorkflowOutput{}, err
 	}
 	return toWorkflowOutput(&w), nil
@@ -375,7 +375,7 @@ func ResumeWorkflow(ctx context.Context, client *gitlabclient.Client, in Workflo
 	}
 	body := resumeBody{HumanApproval: *in.HumanApproval, HumanMessage: in.HumanMessage}
 	var w workflowResponse
-	if _, err := send(ctx, client, opResumeWorkflow, http.MethodPost, fmt.Sprintf(workflowResumeFormat, in.WorkflowID), body, &w, workflowError); err != nil {
+	if _, err := send(ctx, client, call{opResumeWorkflow, workflowError}, http.MethodPost, fmt.Sprintf(workflowResumeFormat, in.WorkflowID), body, &w); err != nil {
 		return WorkflowOutput{}, err
 	}
 	return toWorkflowOutput(&w), nil
@@ -389,7 +389,7 @@ func GetWorkflowTrace(ctx context.Context, client *gitlabclient.Client, in Workf
 		return TraceOutput{}, toolutil.ErrRequiredInt64(opTraceWorkflow, paramWorkflowID)
 	}
 	query := &traceQuery{Full: in.Full, Thread: in.Thread}
-	data, _, err := sendRaw(ctx, client, opTraceWorkflow, http.MethodGet, fmt.Sprintf(workflowTraceFormat, in.WorkflowID), query, traceError)
+	data, _, err := sendRaw(ctx, client, call{opTraceWorkflow, traceError}, http.MethodGet, fmt.Sprintf(workflowTraceFormat, in.WorkflowID), query)
 	if err != nil {
 		return TraceOutput{}, err
 	}
@@ -405,7 +405,7 @@ func GetWorkflowTrace(ctx context.Context, client *gitlabclient.Client, in Workf
 // Service for.
 func ListWorkflowTools(ctx context.Context, client *gitlabclient.Client, in WorkflowToolListInput) (WorkflowToolListOutput, error) {
 	var resp toolListResponse
-	if _, err := send(ctx, client, opListWorkflowTools, http.MethodGet, workflowToolsPath, &toolListQuery{WorkflowDefinition: in.WorkflowDefinition}, &resp, workflowError); err != nil {
+	if _, err := send(ctx, client, call{opListWorkflowTools, workflowError}, http.MethodGet, workflowToolsPath, &toolListQuery{WorkflowDefinition: in.WorkflowDefinition}, &resp); err != nil {
 		return WorkflowToolListOutput{}, err
 	}
 	out := WorkflowToolListOutput{Tools: make([]WorkflowToolOutput, 0, len(resp.Tools)), EvalDataset: resp.EvalDataset}
@@ -435,7 +435,7 @@ func ListAgentPrivileges(ctx context.Context, client *gitlabclient.Client, _ Age
 	var resp struct {
 		AllPrivileges []AgentPrivilegeOutput `json:"all_privileges"`
 	}
-	if _, err := send(ctx, client, opListAgentPrivileges, http.MethodGet, agentPrivilegesPath, nil, &resp, workflowError); err != nil {
+	if _, err := send(ctx, client, call{opListAgentPrivileges, workflowError}, http.MethodGet, agentPrivilegesPath, nil, &resp); err != nil {
 		return AgentPrivilegeListOutput{}, err
 	}
 	out := AgentPrivilegeListOutput{AllPrivileges: resp.AllPrivileges}
@@ -490,7 +490,7 @@ func GetSessionFile(ctx context.Context, client *gitlabclient.Client, in Session
 	}
 	var file sessionFileResponse
 	path := fmt.Sprintf(sessionFileFormat, in.WorkflowID, in.FileID)
-	if _, err := send(gitlabclient.WithResponseLimit(ctx, toolutil.MaxDownloadBytes), client, opGetSessionFile, http.MethodGet, path, nil, &file, sessionFileError); err != nil {
+	if _, err := send(gitlabclient.WithResponseLimit(ctx, toolutil.MaxDownloadBytes), client, call{opGetSessionFile, sessionFileError}, http.MethodGet, path, nil, &file); err != nil {
 		return SessionFileOutput{}, err
 	}
 	return toSessionFileOutput(&file), nil
@@ -503,7 +503,7 @@ func DownloadSessionFile(ctx context.Context, client *gitlabclient.Client, in Se
 	if err := checkSessionFile(opDownloadSessionFile, in); err != nil {
 		return SessionFileDownloadOutput{}, err
 	}
-	data, contentType, err := sendRaw(ctx, client, opDownloadSessionFile, http.MethodGet, fmt.Sprintf(sessionFileRawFormat, in.WorkflowID, in.FileID), nil, sessionFileError)
+	data, contentType, err := sendRaw(ctx, client, call{opDownloadSessionFile, sessionFileError}, http.MethodGet, fmt.Sprintf(sessionFileRawFormat, in.WorkflowID, in.FileID), nil)
 	if err != nil {
 		return SessionFileDownloadOutput{}, err
 	}

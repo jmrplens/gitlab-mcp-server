@@ -80,7 +80,7 @@ func TestSend_CancelledContext_SendsNothing(t *testing.T) {
 	client, got := recordingClient(t, http.StatusOK, `{}`, "")
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	_, err := send(ctx, client, "op", http.MethodGet, "x", nil, nil, passThrough)
+	_, err := send(ctx, client, call{"op", passThrough}, http.MethodGet, "x", nil, nil)
 	if !errors.Is(err, context.Canceled) {
 		t.Errorf("send() error = %v, want context.Canceled", err)
 	}
@@ -109,7 +109,7 @@ func TestSend_UnbuildablePath_IsWrappedByMethod(t *testing.T) {
 	client, _ := recordingClient(t, http.StatusOK, `{}`, "")
 	for _, method := range []string{http.MethodGet, http.MethodPost} {
 		t.Run(method, func(t *testing.T) {
-			_, err := send(t.Context(), client, "build op", method, "%zz", nil, nil, passThrough)
+			_, err := send(t.Context(), client, call{"build op", passThrough}, method, "%zz", nil, nil)
 			if err == nil {
 				t.Fatal("send() error = nil, want the path refused")
 			}

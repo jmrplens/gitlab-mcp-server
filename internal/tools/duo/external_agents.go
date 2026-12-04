@@ -250,7 +250,7 @@ func RegisterAgentIdentity(ctx context.Context, client *gitlabclient.Client, in 
 		CreatedAt *string `json:"created_at"`
 	}
 	body := agentIdentityBody{AgentType: in.AgentType, MachineFingerprint: in.MachineFingerprint}
-	if _, err := send(ctx, client, opRegisterAgentIdentity, http.MethodPost, fmt.Sprintf(agentIdentitiesFormat, projectSegment(in.ProjectID)), body, &resp, agentError); err != nil {
+	if _, err := send(ctx, client, call{opRegisterAgentIdentity, agentError}, http.MethodPost, fmt.Sprintf(agentIdentitiesFormat, projectSegment(in.ProjectID)), body, &resp); err != nil {
 		return AgentIdentityOutput{}, err
 	}
 	return AgentIdentityOutput{ID: resp.ID, AgentType: resp.AgentType, RevokedAt: deref(resp.RevokedAt), CreatedAt: deref(resp.CreatedAt)}, nil
@@ -274,7 +274,7 @@ func CreateAgentSession(ctx context.Context, client *gitlabclient.Client, in Age
 		return AgentSessionOutput{}, fmt.Errorf("%s: %w", opCreateAgentSession, err)
 	}
 	var resp agentSessionResponse
-	if _, err := send(ctx, client, opCreateAgentSession, http.MethodPost, fmt.Sprintf(agentSessionsFormat, projectSegment(in.ProjectID)), body, &resp, agentError); err != nil {
+	if _, err := send(ctx, client, call{opCreateAgentSession, agentError}, http.MethodPost, fmt.Sprintf(agentSessionsFormat, projectSegment(in.ProjectID)), body, &resp); err != nil {
 		return AgentSessionOutput{}, err
 	}
 	return toAgentSessionOutput(&resp), nil
@@ -295,7 +295,7 @@ func ListAgentSessions(ctx context.Context, client *gitlabclient.Client, in Agen
 	}
 	toolutil.ApplyListOptions(&query.ListOptions, in.PaginationInput, toolutil.KeysetPaginationInput{})
 	var page []agentSessionResponse
-	resp, err := send(ctx, client, opListAgentSessions, http.MethodGet, fmt.Sprintf(agentSessionsFormat, projectSegment(in.ProjectID)), query, &page, agentError)
+	resp, err := send(ctx, client, call{opListAgentSessions, agentError}, http.MethodGet, fmt.Sprintf(agentSessionsFormat, projectSegment(in.ProjectID)), query, &page)
 	if err != nil {
 		return AgentSessionListOutput{}, err
 	}
@@ -324,7 +324,7 @@ func CompleteAgentSession(ctx context.Context, client *gitlabclient.Client, in A
 	body := agentSessionCompleteBody{Status: in.Status, JSONLSHA256: in.JSONLSHA256}
 	var resp agentSessionResponse
 	path := fmt.Sprintf(agentSessionFormat, projectSegment(in.ProjectID), in.SessionID)
-	if _, err := send(ctx, client, opCompleteAgentSession, http.MethodPatch, path, body, &resp, agentError); err != nil {
+	if _, err := send(ctx, client, call{opCompleteAgentSession, agentError}, http.MethodPatch, path, body, &resp); err != nil {
 		return AgentSessionOutput{}, err
 	}
 	return toAgentSessionOutput(&resp), nil
@@ -355,7 +355,7 @@ func IngestAgentAuditEvents(ctx context.Context, client *gitlabclient.Client, in
 		Count int64 `json:"count"`
 	}
 	body := agentAuditBody{SessionID: in.SessionID, Events: in.Events}
-	if _, err := send(ctx, client, opIngestAgentAudit, http.MethodPost, fmt.Sprintf(agentAuditEventsFormat, projectSegment(in.ProjectID)), body, &resp, agentError); err != nil {
+	if _, err := send(ctx, client, call{opIngestAgentAudit, agentError}, http.MethodPost, fmt.Sprintf(agentAuditEventsFormat, projectSegment(in.ProjectID)), body, &resp); err != nil {
 		return AgentAuditEventOutput{}, err
 	}
 	return AgentAuditEventOutput{SessionID: in.SessionID, Count: resp.Count}, nil

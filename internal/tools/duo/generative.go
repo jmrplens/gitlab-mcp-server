@@ -202,7 +202,7 @@ func AskChat(ctx context.Context, client *gitlabclient.Client, in ChatCompletion
 		return ChatCompletionOutput{}, fmt.Errorf("%s: %s", opChatCompletion, errChatCommitProject)
 	}
 	var raw json.RawMessage
-	if _, err := send(ctx, client, opChatCompletion, http.MethodPost, chatCompletionsPath, in, &raw, chatError); err != nil {
+	if _, err := send(ctx, client, call{opChatCompletion, chatError}, http.MethodPost, chatCompletionsPath, in, &raw); err != nil {
 		return ChatCompletionOutput{}, err
 	}
 	return ChatCompletionOutput{Response: answerText(raw)}, nil
@@ -218,7 +218,7 @@ func GenerateGitCommand(ctx context.Context, client *gitlabclient.Client, in Git
 		return GitCommandOutput{}, fmt.Errorf("%s: %s", opGitCommand, errGitCommandPromptLong)
 	}
 	var resp gitCommandResponse
-	if _, err := send(ctx, client, opGitCommand, http.MethodPost, gitCommandPath, in, &resp, gitCommandError); err != nil {
+	if _, err := send(ctx, client, call{opGitCommand, gitCommandError}, http.MethodPost, gitCommandPath, in, &resp); err != nil {
 		return GitCommandOutput{}, err
 	}
 	out := GitCommandOutput{Prompt: in.Prompt, Candidates: []string{}}
@@ -242,7 +242,7 @@ func GenerateCodeCompletion(ctx context.Context, client *gitlabclient.Client, in
 			return CodeCompletionOutput{}, fmt.Errorf("%s: %s", opCodeCompletion, errCompletionContext)
 		}
 	}
-	data, _, err := sendRaw(ctx, client, opCodeCompletion, http.MethodPost, codeCompletionsPath, in, completionError)
+	data, _, err := sendRaw(ctx, client, call{opCodeCompletion, completionError}, http.MethodPost, codeCompletionsPath, in)
 	if err != nil {
 		return CodeCompletionOutput{}, err
 	}
@@ -270,7 +270,7 @@ func CheckCodeSuggestions(ctx context.Context, client *gitlabclient.Client, in C
 	if in.ProjectPath == "" {
 		return CodeSuggestionsEnabledOutput{}, toolutil.ErrRequiredString(opCodeSuggestionsEnabled, paramProjectPath)
 	}
-	_, err := send(ctx, client, opCodeSuggestionsEnabled, http.MethodPost, codeSuggestionsEnabledPath, projectPathBody(in), nil, passThrough)
+	_, err := send(ctx, client, call{opCodeSuggestionsEnabled, passThrough}, http.MethodPost, codeSuggestionsEnabledPath, projectPathBody(in), nil)
 	switch {
 	case err == nil:
 		return CodeSuggestionsEnabledOutput{ProjectPath: in.ProjectPath, Enabled: true}, nil
