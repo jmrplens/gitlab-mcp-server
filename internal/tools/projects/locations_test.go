@@ -218,6 +218,14 @@ func TestLocations_SendTheirRoute(t *testing.T) {
 			check: assertOneLocation,
 		},
 		{
+			name: "share locations, second page", status: http.StatusOK, answer: locationsJSON,
+			call: func(ctx context.Context, c *gitlab.Client) (any, error) {
+				return ListShareLocations(ctx, c, ShareLocationListInput{ProjectID: "42", PaginationInput: pageTwo()})
+			},
+			method: http.MethodGet, path: "/api/v4/projects/42/share_locations", qry: "page=2&per_page=5",
+			check: assertOneLocation,
+		},
+		{
 			name: "transfer locations", status: http.StatusOK, answer: locationsJSON,
 			call: func(ctx context.Context, c *gitlab.Client) (any, error) {
 				return ListTransferLocations(ctx, c, TransferLocationListInput{ProjectID: "g/p", Search: "sec", PaginationInput: pageTwo()})

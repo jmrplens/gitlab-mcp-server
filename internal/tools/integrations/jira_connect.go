@@ -67,7 +67,11 @@ func SubscribeJiraConnect(ctx context.Context, client *gitlabclient.Client, inpu
 		_, err = client.GL().Do(req, &answer)
 	}
 	if err != nil {
-		if toolutil.IsHTTPStatus(err, http.StatusUnauthorized) || toolutil.IsHTTPStatus(err, http.StatusNotFound) || toolutil.IsPermissionRefusal(err) {
+		// IsPermissionRefusal covers GitLab's 401 for a JWT it cannot verify,
+		// which carries no RFC 6750 error code. A bare 401 check would also
+		// match a refusal of the session's own token (invalid_token), and the
+		// hint would then blame the JWT and the role instead.
+		if toolutil.IsHTTPStatus(err, http.StatusNotFound) || toolutil.IsPermissionRefusal(err) {
 			return JiraConnectSubscribeOutput{}, toolutil.WrapErrWithHint(opJiraConnectSubscribe, err, hintJiraConnectSubscribe)
 		}
 		return JiraConnectSubscribeOutput{}, toolutil.WrapErrWithMessage(opJiraConnectSubscribe, err)

@@ -58,10 +58,14 @@ type LocationListOutput struct {
 }
 
 // ShareLocationListInput names the project, which GitLab takes by its
-// numeric ID alone here, and an optional search.
+// numeric ID alone here, an optional search and the page. The route declares
+// no page or per_page, but its handler ends in paginate(groups)
+// (lib/api/projects.rb), whose offset paginator reads both from the request,
+// so GitLab answers one page and the headers of a longer list.
 type ShareLocationListInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id"       jsonschema:"Numeric ID of the project, since GitLab's route takes no path here,required"`
 	Search    string               `json:"search,omitempty" jsonschema:"Return only groups whose name or path matches"`
+	toolutil.PaginationInput
 }
 
 // TransferLocationListInput names the project and an optional search.
@@ -90,8 +94,10 @@ func ListShareLocations(ctx context.Context, client *gitlabclient.Client, input 
 		return LocationListOutput{}, fmt.Errorf("%s: project_id must be the project's numeric ID, which this GitLab route requires; read it with project.get", opShareLocationList)
 	}
 	query := struct {
-		Search string `url:"search,omitempty"`
-	}{Search: input.Search}
+		Search  string `url:"search,omitempty"`
+		Page    int    `url:"page,omitempty"`
+		PerPage int    `url:"per_page,omitempty"`
+	}{Search: input.Search, Page: input.Page, PerPage: input.PerPage}
 	var groups []LocationOutput
 	resp, err := sendProjectRequest(ctx, client, http.MethodGet, fmt.Sprintf(shareLocationsPath, id), query, &groups)
 	if err != nil {

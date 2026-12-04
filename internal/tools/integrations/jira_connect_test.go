@@ -50,19 +50,24 @@ func TestSubscribeJiraConnect_PostsTheJWTAndNamespace(t *testing.T) {
 }
 
 // TestSubscribeJiraConnect_Refusals covers the hint a refused JWT carries,
-// an error that is not a refusal, and the inputs refused before any request.
+// the session's own token refused (which must not blame the JWT or the
+// role), an error that is not a refusal, and the inputs refused before any
+// request.
 func TestSubscribeJiraConnect_Refusals(t *testing.T) {
 	statuses := map[string]struct {
 		status   int
+		body     string
 		wantHint bool
 	}{
-		"unverified jwt": {status: http.StatusUnauthorized, wantHint: true},
-		"server error":   {status: http.StatusInternalServerError},
+		"unverified jwt":        {status: http.StatusUnauthorized, body: `{"message":"401 Unauthorized - JWT authentication failed"}`, wantHint: true},
+		"namespace not found":   {status: http.StatusNotFound, body: `{"message":"404 Namespace Not Found"}`, wantHint: true},
+		"session token revoked": {status: http.StatusUnauthorized, body: `{"error":"invalid_token","error_description":"Token was revoked. You have to re-authorize from the user."}`}, //#nosec G101 -- test fixture, not a credential
+		"server error":          {status: http.StatusInternalServerError, body: `{"message":"refused"}`},
 	}
 	for name, tt := range statuses {
 		t.Run(name, func(t *testing.T) {
 			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-				testutil.RespondJSON(w, tt.status, `{"message":"refused"}`)
+				testutil.RespondJSON(w, tt.status, tt.body)
 			}))
 			_, err := SubscribeJiraConnect(t.Context(), client, JiraConnectSubscribeInput{JWT: "x", NamespacePath: "g"})
 			if err == nil {
