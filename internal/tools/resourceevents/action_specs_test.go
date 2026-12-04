@@ -107,8 +107,8 @@ func TestActionSpecs_CallThroughRoutes(t *testing.T) {
 		{"gitlab_issue_iteration_event_get", map[string]any{"project_id": "42", "issue_iid": int64(1), "iteration_event_id": int64(1)}},
 		{"gitlab_issue_weight_event_list", map[string]any{"project_id": "42", "issue_iid": int64(1)}},
 		{"gitlab_issue_weight_event_get", map[string]any{"project_id": "42", "issue_iid": int64(1), "weight_event_id": int64(2)}},
-		{"gitlab_list_group_epic_label_events", map[string]any{"group_id": "acme", "epic_iid": int64(1)}},
-		{"gitlab_get_group_epic_label_event", map[string]any{"group_id": "acme", "epic_iid": int64(1), "label_event_id": int64(1)}},
+		{"gitlab_list_group_epic_label_events", map[string]any{"group_id": "acme", "epic_id": int64(1)}},
+		{"gitlab_get_group_epic_label_event", map[string]any{"group_id": "acme", "epic_id": int64(1), "label_event_id": int64(1)}},
 	}
 	for _, tt := range tools {
 		t.Run(tt.name, func(t *testing.T) {

@@ -129,8 +129,13 @@ func HookEventList(ctx context.Context, client *gitlabclient.Client, input HookE
 	var events []*hookEventAPI
 	resp, err := client.GL().Do(req, &events)
 	if err != nil {
+		// GitLab refuses a caller below Owner with 403 (authorize! :admin_group),
+		// so the role is named on a permission refusal and a 404 is about the hook.
+		if toolutil.IsPermissionRefusal(err) {
+			return HookEventListOutput{}, toolutil.WrapErrWithHint(op, err, "group hooks need the Owner role on the group")
+		}
 		return HookEventListOutput{}, toolutil.WrapErrWithStatusHint(op, err, http.StatusNotFound,
-			"verify hook_id with group.hook_list; group hooks need GitLab Premium or Ultimate and the Owner role")
+			"verify hook_id with group.hook_list; group hooks need GitLab Premium or Ultimate")
 	}
 	out := HookEventListOutput{HookID: input.HookID, Events: make([]HookEventOutput, 0, len(events)), Pagination: toolutil.PaginationFromResponse(resp)}
 	for _, e := range events {

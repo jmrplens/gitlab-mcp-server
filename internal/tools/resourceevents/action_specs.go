@@ -211,13 +211,13 @@ var eventActionMeta = map[string]eventActionMetaEntry{
 		related:     []string{actionMRLabelList, actionMRMilestoneGet, actionMRStatGet, actionMRGet},
 	},
 	"gitlab_list_group_epic_label_events": {
-		usage:       "List the label-change audit events for one group epic (when each label was added or removed and by whom). Requires GitLab Premium/Ultimate.",
+		usage:       "List the label-change audit events for one group epic (when each label was added or removed and by whom). Takes the epic's numeric ID, not its iid: the id of a group.epic_list result whose id differs from its work_item_id, which a list sent without Work Items filters (author_username, confidential, a cursor) answers. Uses the Epics REST API, which GitLab deprecated in 17.0 and plans to remove in API v5. Requires GitLab Premium/Ultimate.",
 		aliases:     []string{"list epic label events", "epic label history", "label changes on epic", "group epic label events"},
 		description: "List label events for a group epic (Premium/Ultimate). Returns: label events with action, the label object, the acting user, and pagination metadata. See also: gitlab_get_group_epic_label_event, gitlab_epic_get.",
 		related:     []string{actionEpicLabelGet, actionEpicGet, actionEpicList, actionGroupGet},
 	},
 	"gitlab_get_group_epic_label_event": {
-		usage:       "Fetch one group epic label-change event by id (a single add/remove of a label). Requires GitLab Premium/Ultimate.",
+		usage:       "Fetch one group epic label-change event by id (a single add/remove of a label). Takes the epic's numeric ID, not its iid: the id of a group.epic_list result whose id differs from its work_item_id, which a list sent without Work Items filters (author_username, confidential, a cursor) answers. Uses the Epics REST API, which GitLab deprecated in 17.0 and plans to remove in API v5. Requires GitLab Premium/Ultimate.",
 		aliases:     []string{"get epic label event", "show epic label change", "group epic label event"},
 		description: "Get a single label event for a group epic (Premium/Ultimate). Returns: the event with action, the label object, and the acting user. See also: gitlab_list_group_epic_label_events, gitlab_epic_get.",
 		related:     []string{actionEpicLabelList, actionEpicGet, actionEpicList, actionGroupGet},

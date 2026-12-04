@@ -99,29 +99,37 @@ func TestHookEventList_OutputSchema_AcceptsADeliveredPayload(t *testing.T) {
 }
 
 // TestHookEventList_Refusals holds the listing to refusing an incomplete
-// input before any request, and to the hint a 404 carries.
+// input before any request, to the hook hint a 404 carries, and to the role
+// hint a permission refusal carries and a 404 does not.
 func TestHookEventList_Refusals(t *testing.T) {
 	tests := []struct {
-		name   string
-		input  HookEventListInput
-		status int
-		want   string
+		name    string
+		input   HookEventListInput
+		status  int
+		body    string
+		want    string
+		notWant string
 	}{
 		{name: "without group", input: HookEventListInput{HookID: 4}, want: "group_id"},
 		{name: "without hook", input: HookEventListInput{GroupID: "7"}, want: "hook_id"},
-		{name: "missing hook", input: HookEventListInput{GroupID: "7", HookID: 4}, status: http.StatusNotFound, want: "group.hook_list"},
+		{name: "missing hook", input: HookEventListInput{GroupID: "7", HookID: 4}, status: http.StatusNotFound, body: `{"message":"404 Not found"}`, want: "group.hook_list", notWant: "Owner role"},
+		{name: "caller below Owner", input: HookEventListInput{GroupID: "7", HookID: 4}, status: http.StatusForbidden, body: `{"message":"403 Forbidden"}`, want: "Owner role", notWant: "group.hook_list"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			handler := testutil.ForbiddenHandler(t)
 			if tt.status != 0 {
 				handler = http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-					testutil.RespondJSON(w, tt.status, `{"message":"404 Not found"}`)
+					testutil.RespondJSON(w, tt.status, tt.body)
 				})
 			}
 			client := testutil.NewTestClient(t, handler)
-			if _, err := HookEventList(t.Context(), client, tt.input); err == nil || !strings.Contains(err.Error(), tt.want) {
+			_, err := HookEventList(t.Context(), client, tt.input)
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
 				t.Fatalf("error = %v, want one naming %q", err, tt.want)
+			}
+			if tt.notWant != "" && strings.Contains(err.Error(), tt.notWant) {
+				t.Fatalf("error = %v, want none naming %q", err, tt.notWant)
 			}
 		})
 	}

@@ -186,11 +186,14 @@ func TestEpicAwardEmoji_Refusals(t *testing.T) {
 }
 
 // TestEpicAwardEmoji_GitLabRefusals holds each refusal GitLab answers to the
-// hint that names its usual cause.
+// hint that names its usual cause. A refused award create is answered with
+// 404 whatever the cause (lib/api/award_emoji.rb), its reason folded into the
+// message, so the create cases carry the bodies GitLab writes.
 func TestEpicAwardEmoji_GitLabRefusals(t *testing.T) {
 	tests := []struct {
 		name   string
 		status int
+		body   string
 		want   string
 		call   func(context.Context, *gitlabclient.Client) error
 	}{
@@ -206,8 +209,24 @@ func TestEpicAwardEmoji_GitLabRefusals(t *testing.T) {
 			_, err := CreateEpicAwardEmoji(ctx, c, EpicCreateInput{FullPath: "g", EpicIID: 2, Name: "x"})
 			return err
 		}},
-		{name: "create of an unknown emoji", status: http.StatusBadRequest, want: "shortname", call: func(ctx context.Context, c *gitlabclient.Client) error {
+		{name: "create refused names the emoji name too", status: http.StatusNotFound, body: `{"message":"404 Award Emoji Not Found"}`, want: "shortname", call: func(ctx context.Context, c *gitlabclient.Client) error {
 			_, err := CreateEpicAwardEmoji(ctx, c, EpicCreateInput{FullPath: "g", EpicIID: 2, Name: "x"})
+			return err
+		}},
+		{name: "create of an emoji already awarded", status: http.StatusNotFound, body: `{"message":"404 Award Emoji Name has already been taken Not Found"}`, want: "already awarded this emoji here; list the awards with group.emoji_epic_list", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := CreateEpicAwardEmoji(ctx, c, EpicCreateInput{FullPath: "g", EpicIID: 2, Name: "thumbsup"})
+			return err
+		}},
+		{name: "note create of an emoji already awarded", status: http.StatusNotFound, body: `{"message":"404 Award Emoji Name has already been taken Not Found"}`, want: "list the awards with group.emoji_epic_note_list", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := CreateEpicNoteAwardEmoji(ctx, c, EpicNoteCreateInput{FullPath: "g", EpicIID: 2, NoteID: 9, Name: "thumbsup"})
+			return err
+		}},
+		{name: "create refused with a body that is not JSON", status: http.StatusInternalServerError, body: `<html>server error</html>`, want: "epic_emoji_create", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := CreateEpicAwardEmoji(ctx, c, EpicCreateInput{FullPath: "g", EpicIID: 2, Name: "x"})
+			return err
+		}},
+		{name: "note create on a missing note", status: http.StatusNotFound, body: `{"message":"404 Award Emoji Not Found"}`, want: "group.epic_note_list", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := CreateEpicNoteAwardEmoji(ctx, c, EpicNoteCreateInput{FullPath: "g", EpicIID: 2, NoteID: 9, Name: "x"})
 			return err
 		}},
 		{name: "note create refused otherwise", status: http.StatusInternalServerError, want: "epic_note_emoji_create", call: func(ctx context.Context, c *gitlabclient.Client) error {
@@ -237,8 +256,12 @@ func TestEpicAwardEmoji_GitLabRefusals(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			body := tt.body
+			if body == "" {
+				body = `{"message":"refused"}`
+			}
 			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-				testutil.RespondJSON(w, tt.status, `{"message":"refused"}`)
+				testutil.RespondJSON(w, tt.status, body)
 			}))
 			err := tt.call(t.Context(), client)
 			if err == nil || !strings.Contains(err.Error(), tt.want) {

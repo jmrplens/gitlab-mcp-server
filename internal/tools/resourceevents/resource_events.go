@@ -50,19 +50,23 @@ type GetMRLabelEventInput struct {
 	LabelEventID int64                `json:"label_event_id" jsonschema:"Label event ID,required"`
 }
 
-// ListGroupEpicLabelEventsInput defines parameters for listing group epic label events.
+// ListGroupEpicLabelEventsInput defines parameters for listing group epic
+// label events. The route takes the epic's ID, not its iid, as the epic state
+// event routes do: lib/api/resource_label_events.rb looks the epic up with
+// find_noteable(Epic, id), which searches an epic by its ID.
 type ListGroupEpicLabelEventsInput struct {
 	GroupID toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
-	EpicIID int64                `json:"epic_iid" jsonschema:"Epic internal ID (IID) within the group,required"`
+	EpicID  int64                `json:"epic_id" jsonschema:"Numeric ID of the epic (the id of a group.epic_list result whose id differs from its work_item_id), not its IID nor its work item ID,required"`
 	OrderBy string               `json:"order_by,omitempty" jsonschema:"Column to order results by (e.g. id)"`
 	Sort    string               `json:"sort,omitempty" jsonschema:"Sort direction: asc or desc"`
 	toolutil.PaginationInput
 }
 
-// GetGroupEpicLabelEventInput defines parameters for getting a single group epic label event.
+// GetGroupEpicLabelEventInput defines parameters for getting a single group
+// epic label event, the epic named by its ID as in the listing.
 type GetGroupEpicLabelEventInput struct {
 	GroupID      toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
-	EpicIID      int64                `json:"epic_iid" jsonschema:"Epic internal ID (IID) within the group,required"`
+	EpicID       int64                `json:"epic_id" jsonschema:"Numeric ID of the epic (the id of a group.epic_list result whose id differs from its work_item_id), not its IID nor its work item ID,required"`
 	LabelEventID int64                `json:"label_event_id" jsonschema:"Label event ID,required"`
 }
 
@@ -281,15 +285,14 @@ func ListGroupEpicLabelEvents(ctx context.Context, client *gitlabclient.Client, 
 	if input.GroupID == "" {
 		return ListLabelEventsOutput{}, toolutil.ErrFieldRequired("group_id")
 	}
-	if input.EpicIID <= 0 {
-		return ListLabelEventsOutput{}, toolutil.ErrRequiredInt64("gitlab_list_group_epic_label_events", "epic_iid")
+	if input.EpicID <= 0 {
+		return ListLabelEventsOutput{}, toolutil.ErrRequiredInt64("gitlab_list_group_epic_label_events", "epic_id")
 	}
 	opts := &gl.ListLabelEventsOptions{}
 	applyEventListOptions(&opts.ListOptions, input.OrderBy, input.Sort, input.PaginationInput)
-	events, resp, err := client.GL().ResourceLabelEvents.ListGroupEpicLabelEvents(string(input.GroupID), input.EpicIID, opts, gl.WithContext(ctx))
+	events, resp, err := client.GL().ResourceLabelEvents.ListGroupEpicLabelEvents(string(input.GroupID), input.EpicID, opts, gl.WithContext(ctx))
 	if err != nil {
-		return ListLabelEventsOutput{}, toolutil.WrapErrWithStatusHint("gitlab_list_group_epic_label_events", err, http.StatusNotFound,
-			"epic label events require GitLab Premium/Ultimate on GitLab 18 or earlier; GitLab 19 removed the legacy epic REST API (epics became work items), so this endpoint returns 404 there regardless of tier. On GitLab 19 use the work item tools instead (epics are work items there; see issue.work_item_list), and on GitLab 18 verify group_id and epic_iid (the per-group epic number) with group.epic_get")
+		return ListLabelEventsOutput{}, toolutil.WrapErrWithStatusHint("gitlab_list_group_epic_label_events", err, http.StatusNotFound, epicStateEventsHint)
 	}
 	return toLabelEventsOutput(events, resp), nil
 }
@@ -299,16 +302,16 @@ func GetGroupEpicLabelEvent(ctx context.Context, client *gitlabclient.Client, in
 	if input.GroupID == "" {
 		return LabelEventOutput{}, toolutil.ErrFieldRequired("group_id")
 	}
-	if input.EpicIID <= 0 {
-		return LabelEventOutput{}, toolutil.ErrRequiredInt64("gitlab_get_group_epic_label_event", "epic_iid")
+	if input.EpicID <= 0 {
+		return LabelEventOutput{}, toolutil.ErrRequiredInt64("gitlab_get_group_epic_label_event", "epic_id")
 	}
 	if input.LabelEventID <= 0 {
 		return LabelEventOutput{}, toolutil.ErrRequiredInt64("gitlab_get_group_epic_label_event", "label_event_id")
 	}
-	event, _, err := client.GL().ResourceLabelEvents.GetGroupEpicLabelEvent(string(input.GroupID), input.EpicIID, input.LabelEventID, gl.WithContext(ctx))
+	event, _, err := client.GL().ResourceLabelEvents.GetGroupEpicLabelEvent(string(input.GroupID), input.EpicID, input.LabelEventID, gl.WithContext(ctx))
 	if err != nil {
 		return LabelEventOutput{}, toolutil.WrapErrWithStatusHint("gitlab_get_group_epic_label_event", err, http.StatusNotFound,
-			"epic label events require GitLab Premium/Ultimate on GitLab 18 or earlier; GitLab 19 removed the legacy epic REST API (epics became work items), so this endpoint returns 404 there regardless of tier. On GitLab 19 inspect label changes through the work item tools instead (see issue.work_item_get), and on GitLab 18 verify label_event_id with group.event_epic_label_list")
+			"verify label_event_id with group.event_epic_label_list; "+epicStateEventsHint)
 	}
 	return toLabelEventOutput(event), nil
 }

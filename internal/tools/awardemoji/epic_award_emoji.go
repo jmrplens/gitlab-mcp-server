@@ -5,8 +5,10 @@ package awardemoji
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
@@ -28,11 +30,15 @@ const (
 
 // The hints a refused epic award request carries. GitLab answers 404 for an
 // epic the caller cannot read as for one that does not exist, and the REST
-// epic routes are a Premium feature.
+// epic routes are a Premium feature. GitLab answers every refused award
+// create with 404 as well (lib/api/award_emoji.rb), an unknown emoji name
+// and one the user already awarded included, so the create hint goes on the
+// 404 rather than on a status GitLab never sends there.
 const (
 	epicEmojiNotFoundHint     = "verify full_path and epic_iid with group.epic_list (epics need GitLab Premium or Ultimate); GitLab answers 404 for an epic the caller cannot read"
 	epicNoteEmojiNotFoundHint = "verify note_id with group.epic_note_list and the epic with group.epic_list; GitLab answers 404 for a note or epic the caller cannot read"
-	epicEmojiCreateHint       = "the emoji name must be a GitLab shortname without colons (e.g. \"thumbsup\"), and GitLab refuses an emoji the user already awarded"
+	epicEmojiCreateHint       = "GitLab also answers 404 for an emoji name it does not know: the name must be a GitLab shortname without colons (e.g. \"thumbsup\")"
+	epicEmojiAwardedHint      = "the user already awarded this emoji here; list the awards with %s to find it, or pick another name"
 )
 
 // EpicListInput names the epic whose awards are listed. It offers no order_by
@@ -162,33 +168,43 @@ func listEpicAwards(ctx context.Context, client *gitlabclient.Client, op, path s
 }
 
 // doEpicAward sends a request answered with one award and decodes it with
-// the image URL a custom emoji carries.
-func doEpicAward(ctx context.Context, client *gitlabclient.Client, method, path string, body any) (Output, error) {
+// the image URL a custom emoji carries. A refused request also returns the
+// body GitLab refused it with, read from the capture: client-go answers
+// every 404 with its shared ErrNotFound, which drops the message, and the
+// award create folds its reason into a 404's message.
+func doEpicAward(ctx context.Context, client *gitlabclient.Client, method, path string, body any) (Output, string, error) {
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	req, err := client.GL().NewRequest(method, path, body, []gl.RequestOptionFunc{gl.WithContext(ctx)})
 	if err != nil {
-		return Output{}, err
+		return Output{}, "", err
 	}
 	emoji := new(gl.AwardEmoji)
 	if _, err = client.GL().Do(req, emoji); err != nil {
-		return Output{}, err
+		// A body that is not JSON, or no body, leaves the refusal empty: it
+		// only refines the hint, and the error is returned either way.
+		var refusal json.RawMessage
+		_ = captured.Decode(&refusal)
+		return Output{}, string(refusal), err
 	}
 	var extra awardExtra
 	if decodeErr := captured.Decode(&extra); decodeErr != nil {
-		return Output{}, decodeErr
+		return Output{}, "", decodeErr
 	}
 	out := toOutput(emoji)
 	out.URL = extra.URL
-	return out, nil
+	return out, "", nil
 }
 
 // createWrap wraps a refused award with the hint that names its usual causes.
-func createWrap(op string, err error, notFoundHint string) error {
+// GitLab answers a duplicate award with 404 too, its reason in the message
+// ("404 Award Emoji Name has already been taken Not Found"), so the body it
+// refused the award with is read before the status.
+func createWrap(op string, err error, refusal, notFoundHint, listAction string) error {
 	switch {
+	case strings.Contains(strings.ToLower(refusal), "has already been taken"):
+		return toolutil.WrapErrWithHint(op, err, fmt.Sprintf(epicEmojiAwardedHint, listAction))
 	case toolutil.IsHTTPStatus(err, http.StatusNotFound):
-		return toolutil.WrapErrWithHint(op, err, notFoundHint)
-	case toolutil.IsHTTPStatus(err, http.StatusBadRequest), toolutil.IsHTTPStatus(err, http.StatusUnprocessableEntity):
-		return toolutil.WrapErrWithHint(op, err, epicEmojiCreateHint)
+		return toolutil.WrapErrWithHint(op, err, notFoundHint+". "+epicEmojiCreateHint)
 	default:
 		return toolutil.WrapErrWithMessage(op, err)
 	}
@@ -227,7 +243,7 @@ func GetEpicAwardEmoji(ctx context.Context, client *gitlabclient.Client, input E
 	if err != nil {
 		return Output{}, err
 	}
-	out, err := doEpicAward(ctx, client, http.MethodGet, fmt.Sprintf(epicAwardPathFormat, target.group, target.iid, input.AwardID), nil)
+	out, _, err := doEpicAward(ctx, client, http.MethodGet, fmt.Sprintf(epicAwardPathFormat, target.group, target.iid, input.AwardID), nil)
 	if err != nil {
 		return Output{}, toolutil.WrapErrWithMessage(op, err)
 	}
@@ -245,9 +261,9 @@ func CreateEpicAwardEmoji(ctx context.Context, client *gitlabclient.Client, inpu
 	if input.Name == "" {
 		return Output{}, toolutil.ErrRequiredString(op, "name")
 	}
-	out, err := doEpicAward(ctx, client, http.MethodPost, fmt.Sprintf(epicAwardsPathFormat, target.group, target.iid), &gl.CreateAwardEmojiOptions{Name: input.Name})
+	out, refusal, err := doEpicAward(ctx, client, http.MethodPost, fmt.Sprintf(epicAwardsPathFormat, target.group, target.iid), &gl.CreateAwardEmojiOptions{Name: input.Name})
 	if err != nil {
-		return Output{}, createWrap(op, err, epicEmojiNotFoundHint)
+		return Output{}, createWrap(op, err, refusal, epicEmojiNotFoundHint, actionEpicEmojiList)
 	}
 	return out, nil
 }
@@ -290,7 +306,7 @@ func GetEpicNoteAwardEmoji(ctx context.Context, client *gitlabclient.Client, inp
 	if err != nil {
 		return Output{}, err
 	}
-	out, err := doEpicAward(ctx, client, http.MethodGet, fmt.Sprintf(epicNoteAwardPathFormat, target.group, target.iid, target.note, input.AwardID), nil)
+	out, _, err := doEpicAward(ctx, client, http.MethodGet, fmt.Sprintf(epicNoteAwardPathFormat, target.group, target.iid, target.note, input.AwardID), nil)
 	if err != nil {
 		return Output{}, toolutil.WrapErrWithMessage(op, err)
 	}
@@ -308,9 +324,9 @@ func CreateEpicNoteAwardEmoji(ctx context.Context, client *gitlabclient.Client, 
 	if input.Name == "" {
 		return Output{}, toolutil.ErrRequiredString(op, "name")
 	}
-	out, err := doEpicAward(ctx, client, http.MethodPost, fmt.Sprintf(epicNoteAwardsPathFormat, target.group, target.iid, target.note), &gl.CreateAwardEmojiOptions{Name: input.Name})
+	out, refusal, err := doEpicAward(ctx, client, http.MethodPost, fmt.Sprintf(epicNoteAwardsPathFormat, target.group, target.iid, target.note), &gl.CreateAwardEmojiOptions{Name: input.Name})
 	if err != nil {
-		return Output{}, createWrap(op, err, epicNoteEmojiNotFoundHint)
+		return Output{}, createWrap(op, err, refusal, epicNoteEmojiNotFoundHint, actionEpicNoteEmojiList)
 	}
 	return out, nil
 }

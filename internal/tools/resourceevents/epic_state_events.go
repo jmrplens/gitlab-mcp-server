@@ -24,7 +24,10 @@ const (
 	epicStateEventPathFormat  = "groups/%s/epics/%d/resource_state_events/%d"
 )
 
-// epicStateEventsHint is the hint a refused epic state event read carries.
+// epicStateEventsHint is the hint a refused epic state or label event read
+// carries. Both route families look the epic up with find_noteable(Epic, id),
+// which searches an epic by its ID (lib/api/helpers/notes_helpers.rb, and
+// id_field 'ID' in ee/lib/ee/api/helpers/resource_events_helpers.rb).
 const epicStateEventsHint = "epic_id is the epic's numeric ID, the id of a group.epic_list result whose id differs from its work_item_id (a list sent without Work Items filters such as author_username, confidential or a cursor), not its iid (GitLab answers 404 to an iid here) nor the work item ID; epics need GitLab Premium or Ultimate"
 
 // ListGroupEpicStateEventsInput names the epic whose state events are listed.
