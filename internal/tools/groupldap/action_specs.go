@@ -23,6 +23,9 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		groupLDAPCreateSpec("ldap_sync", toolutil.RouteAction(client, Sync), "gitlab_group_ldap_sync"),
 		groupLDAPDeleteSpec("ldap_link_delete", toolutil.DestructiveVoidAction(client, DeleteWithCNOrFilter), "gitlab_group_ldap_link_delete"),
 		groupLDAPDeleteSpec("ldap_link_delete_for_provider", toolutil.DestructiveVoidAction(client, DeleteForProvider), "gitlab_group_ldap_link_delete_for_provider"),
+		groupLDAPDeleteSpec("ldap_link_delete_by_cn", toolutil.DestructiveVoidAction(client, DeleteByCN), "gitlab_group_ldap_link_delete_by_cn"),
+		groupLDAPReadSpec("ldap_group_list", toolutil.RouteAction(client, ListLDAPGroups), "gitlab_group_ldap_group_list"),
+		groupLDAPReadSpec("ldap_group_list_for_provider", toolutil.RouteAction(client, ListLDAPGroupsForProvider), "gitlab_group_ldap_group_list_for_provider"),
 	}
 }
 
@@ -93,6 +96,21 @@ func groupLDAPOptions(individualTool string) toolutil.ActionSpecOptions {
 		options.Aliases = []string{"delete ldap link for provider", "remove ldap mapping for provider", "unlink ldap group for provider"}
 		options.RelatedActions = []string{actionGroupLDAPLinkList, "group.ldap_link_delete", actionGroupLDAPSync}
 		options.IndividualTool.Description = "Delete a GitLab group's LDAP link for a specific provider by CN (Premium/Ultimate). Returns: a success confirmation. See also: gitlab_group_ldap_link_list, gitlab_group_ldap_link_delete, gitlab_group_ldap_sync."
+	case "gitlab_group_ldap_link_delete_by_cn":
+		options.Usage = "Delete a group's LDAP group link named by its common name alone, whatever its provider (Premium/Ultimate). GitLab keeps this route for older clients. A link created with a filter has no cn: delete it with group.ldap_link_delete. Trigger group.ldap_sync afterwards to reconcile membership."
+		options.Aliases = []string{"delete ldap link by cn", "remove ldap link by common name", "unlink ldap cn"}
+		options.RelatedActions = []string{actionGroupLDAPLinkList, "group.ldap_link_delete", actionGroupLDAPSync}
+		options.IndividualTool.Description = "Delete a GitLab group's LDAP link by its common name alone (Premium/Ultimate). Returns: a success confirmation. See also: gitlab_group_ldap_link_list, gitlab_group_ldap_link_delete, gitlab_group_ldap_sync."
+	case "gitlab_group_ldap_group_list":
+		options.Usage = "List the groups of the LDAP directory across every provider the instance configures, optionally filtered by search, to find the cn a group LDAP link names (Premium/Ultimate). Requires administrator access and an LDAP server configured on the instance."
+		options.Aliases = []string{"list ldap groups", "search ldap directory groups", "find ldap group cn", "ldap directory groups"}
+		options.RelatedActions = []string{actionGroupLDAPLinkAdd, "group.ldap_group_list_for_provider", actionGroupLDAPLinkList}
+		options.IndividualTool.Description = "List the LDAP directory's groups across every provider (Premium/Ultimate, administrator). Returns: each LDAP group's cn. See also: gitlab_group_ldap_group_list_for_provider, gitlab_group_ldap_link_add."
+	case "gitlab_group_ldap_group_list_for_provider":
+		options.Usage = "List the groups of one LDAP provider's directory, named as the instance configures it (such as ldapmain), optionally filtered by search, to find the cn a group LDAP link names (Premium/Ultimate). Requires administrator access and an LDAP server configured on the instance."
+		options.Aliases = []string{"list ldap groups for provider", "search one ldap provider groups", "ldap provider directory groups"}
+		options.RelatedActions = []string{actionGroupLDAPLinkAdd, "group.ldap_group_list", actionGroupLDAPLinkList}
+		options.IndividualTool.Description = "List one LDAP provider's directory groups (Premium/Ultimate, administrator). Returns: the provider and each LDAP group's cn. See also: gitlab_group_ldap_group_list, gitlab_group_ldap_link_add."
 	}
 
 	return options

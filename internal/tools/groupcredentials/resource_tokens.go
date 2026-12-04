@@ -1,0 +1,296 @@
+// Copyright (c) 2026 José M. Requena Plens
+// SPDX-License-Identifier: MIT
+
+package groupcredentials
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"time"
+
+	gl "gitlab.com/gitlab-org/api/client-go/v3"
+
+	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
+)
+
+// The credentials inventory routes client-go does not model
+// (ee/lib/api/manage/groups.rb): the group and project access tokens under a
+// group, their revocation and rotation, and the rotation of an enterprise
+// user's personal access token. Each request is built here.
+const (
+	resourceTokensPath      = "groups/%s/manage/resource_access_tokens"
+	resourceTokenPath       = "groups/%s/manage/resource_access_tokens/%d"
+	resourceTokenRotatePath = "groups/%s/manage/resource_access_tokens/%d/rotate"
+	personalTokenRotatePath = "groups/%s/manage/personal_access_tokens/%d/rotate"
+)
+
+// The operations each error is wrapped with, and the params they name.
+const (
+	opListResourceTokens  = "list group resource access tokens" //nolint:gosec // G101: an operation name, not a credential.
+	opRevokeResourceToken = "revoke group resource access token"
+	opRotateResourceToken = "rotate group resource access token"
+	opRotatePAT           = "rotate group personal access token"
+	paramGroupID          = "group_id"
+	paramTokenID          = "token_id"
+)
+
+// The hints a refusal carries. GitLab mounts the inventory routes on
+// GitLab.com alone (assignable_when saas), so a self-managed instance
+// answers them with 404, and on GitLab.com they need the enterprise group's
+// owner.
+const (
+	resourceTokenInventoryHint = "the group credentials inventory is served on GitLab.com only (a self-managed instance answers 404), for a top-level enterprise group; verify group_id with group.get; requires Ultimate and Owner access"
+	resourceTokenHint          = "verify token_id with group.credential_list_resource_tokens; the group credentials inventory is served on GitLab.com only (a self-managed instance answers 404); requires Ultimate and Owner access"
+	personalTokenRotateHint    = "verify token_id with group.credential_list_pats; GitLab rotates only an enterprise user's token, and serves the inventory on GitLab.com only (a self-managed instance answers 404); requires Ultimate and Owner access"
+)
+
+// ListResourceTokensInput filters the group and project access tokens under
+// a group.
+type ListResourceTokensInput struct {
+	GroupID        toolutil.StringOrInt `json:"group_id"                   jsonschema:"Top-level group ID or URL-encoded path,required"`
+	Search         string               `json:"search,omitempty"           jsonschema:"Return tokens whose name contains this text"`
+	State          string               `json:"state,omitempty"            jsonschema:"Return tokens in this state: active or inactive"`
+	Revoked        *bool                `json:"revoked,omitempty"          jsonschema:"Return only revoked tokens (true) or only tokens not revoked (false)"`
+	CreatedAfter   string               `json:"created_after,omitempty"    jsonschema:"Return tokens created on or after this time (RFC 3339, e.g. 2026-01-15T10:00:00Z)"`
+	CreatedBefore  string               `json:"created_before,omitempty"   jsonschema:"Return tokens created on or before this time (RFC 3339)"`
+	LastUsedAfter  string               `json:"last_used_after,omitempty"  jsonschema:"Return tokens last used on or after this time (RFC 3339)"`
+	LastUsedBefore string               `json:"last_used_before,omitempty" jsonschema:"Return tokens last used on or before this time (RFC 3339)"`
+	ExpiresAfter   string               `json:"expires_after,omitempty"    jsonschema:"Return tokens that expire on or after this date (YYYY-MM-DD)"`
+	ExpiresBefore  string               `json:"expires_before,omitempty"   jsonschema:"Return tokens that expire before this date (YYYY-MM-DD)"`
+	Sort           string               `json:"sort,omitempty"             jsonschema:"Order of the tokens, such as created_asc, created_desc, expires_asc, last_used_desc or name_asc"`
+	toolutil.PaginationInput
+}
+
+// listResourceTokensQuery is the query of the listing.
+type listResourceTokensQuery struct {
+	gl.ListOptions
+	Search         string      `url:"search,omitempty"           json:"search,omitempty"`
+	State          string      `url:"state,omitempty"            json:"state,omitempty"`
+	Revoked        *bool       `url:"revoked,omitempty"          json:"revoked,omitempty"`
+	CreatedAfter   *time.Time  `url:"created_after,omitempty"    json:"created_after,omitempty"`
+	CreatedBefore  *time.Time  `url:"created_before,omitempty"   json:"created_before,omitempty"`
+	LastUsedAfter  *time.Time  `url:"last_used_after,omitempty"  json:"last_used_after,omitempty"`
+	LastUsedBefore *time.Time  `url:"last_used_before,omitempty" json:"last_used_before,omitempty"`
+	ExpiresAfter   *gl.ISOTime `url:"expires_after,omitempty"    json:"expires_after,omitempty"`
+	ExpiresBefore  *gl.ISOTime `url:"expires_before,omitempty"   json:"expires_before,omitempty"`
+}
+
+// ResourceTokenInput names one group or project access token of the
+// inventory.
+type ResourceTokenInput struct {
+	GroupID toolutil.StringOrInt `json:"group_id" jsonschema:"Top-level group ID or URL-encoded path,required"`
+	TokenID int64                `json:"token_id" jsonschema:"ID of the group or project access token, as group.credential_list_resource_tokens answers it,required"`
+}
+
+// RotateTokenInput names a token to rotate and when the new one expires.
+type RotateTokenInput struct {
+	GroupID   toolutil.StringOrInt `json:"group_id"             jsonschema:"Top-level group ID or URL-encoded path,required"`
+	TokenID   int64                `json:"token_id"             jsonschema:"ID of the token to rotate,required"`
+	ExpiresAt string               `json:"expires_at,omitempty" jsonschema:"Date the new token expires (YYYY-MM-DD). Omitted, it expires one week after the rotation where token expiry is enforced"`
+}
+
+// rotateBody is the body of a rotation.
+type rotateBody struct {
+	ExpiresAt *gl.ISOTime `json:"expires_at,omitempty"`
+}
+
+// ResourceTokenOutput is one group or project access token of the inventory,
+// as API::Entities::ResourceAccessToken renders it. Token is set only on the
+// answer of a rotation, the one time GitLab shows the new token.
+type ResourceTokenOutput struct {
+	toolutil.HintableOutput
+	ID           int64    `json:"id"`
+	Name         string   `json:"name"`
+	Description  string   `json:"description,omitempty"`
+	Scopes       []string `json:"scopes"`
+	Active       bool     `json:"active"`
+	Revoked      bool     `json:"revoked"`
+	UserID       int64    `json:"user_id"`
+	AccessLevel  int64    `json:"access_level,omitempty"`
+	ResourceType string   `json:"resource_type,omitempty"`
+	ResourceID   int64    `json:"resource_id,omitempty"`
+	CreatedAt    string   `json:"created_at,omitempty"`
+	ExpiresAt    string   `json:"expires_at,omitempty"`
+	LastUsedAt   string   `json:"last_used_at,omitempty"`
+	LastUsedIPs  []string `json:"last_used_ips,omitempty"`
+	Token        string   `json:"token,omitempty"`
+}
+
+// tokenResponse decodes a resource access token and a personal access token
+// alike, the second carrying no access level or resource.
+type tokenResponse struct {
+	ID           int64       `json:"id"`
+	Name         string      `json:"name"`
+	Description  string      `json:"description"`
+	Scopes       []string    `json:"scopes"`
+	Active       bool        `json:"active"`
+	Revoked      bool        `json:"revoked"`
+	UserID       int64       `json:"user_id"`
+	AccessLevel  int64       `json:"access_level"`
+	ResourceType string      `json:"resource_type"`
+	ResourceID   int64       `json:"resource_id"`
+	CreatedAt    *time.Time  `json:"created_at"`
+	ExpiresAt    *gl.ISOTime `json:"expires_at"`
+	LastUsedAt   *time.Time  `json:"last_used_at"`
+	LastUsedIPs  []string    `json:"last_used_ips"`
+	Token        string      `json:"token"`
+}
+
+// ResourceTokenListOutput is one page of the inventory's resource access
+// tokens.
+type ResourceTokenListOutput struct {
+	toolutil.HintableOutput
+	Tokens     []ResourceTokenOutput     `json:"tokens"`
+	Pagination toolutil.PaginationOutput `json:"pagination"`
+}
+
+// ListResourceTokens lists the group and project access tokens under a
+// group, through GET /groups/:id/manage/resource_access_tokens.
+func ListResourceTokens(ctx context.Context, client *gitlabclient.Client, in ListResourceTokensInput) (ResourceTokenListOutput, error) {
+	if err := requireGroupID(ctx, opListResourceTokens, in.GroupID); err != nil {
+		return ResourceTokenListOutput{}, err
+	}
+	query := listResourceTokensQuery{Search: in.Search, State: in.State, Revoked: in.Revoked}
+	toolutil.ApplyListOptions(&query.ListOptions, in.PaginationInput, toolutil.KeysetPaginationInput{})
+	query.Sort = in.Sort
+	if err := parseTimeFilters(&query, in); err != nil {
+		return ResourceTokenListOutput{}, err
+	}
+	path := fmt.Sprintf(resourceTokensPath, gl.PathEscape(in.GroupID.String()))
+	req, err := client.GL().NewRequest(http.MethodGet, path, &query, []gl.RequestOptionFunc{gl.WithContext(ctx)})
+	if err != nil {
+		return ResourceTokenListOutput{}, toolutil.WrapErr(opListResourceTokens, err)
+	}
+	var tokens []tokenResponse
+	resp, err := client.GL().Do(req, &tokens)
+	if err != nil {
+		return ResourceTokenListOutput{}, toolutil.WrapErrWithStatusHint(opListResourceTokens, err, http.StatusNotFound, resourceTokenInventoryHint)
+	}
+	out := ResourceTokenListOutput{Tokens: make([]ResourceTokenOutput, len(tokens)), Pagination: toolutil.PaginationFromResponse(resp)}
+	for i, t := range tokens {
+		out.Tokens[i] = toResourceTokenOutput(t)
+	}
+	return out, nil
+}
+
+// parseTimeFilters reads the six time filters of the listing; one that does
+// not parse refuses the call rather than listing unfiltered.
+func parseTimeFilters(query *listResourceTokensQuery, in ListResourceTokensInput) error {
+	times := []struct {
+		field, value string
+		dest         **time.Time
+	}{
+		{"created_after", in.CreatedAfter, &query.CreatedAfter},
+		{"created_before", in.CreatedBefore, &query.CreatedBefore},
+		{"last_used_after", in.LastUsedAfter, &query.LastUsedAfter},
+		{"last_used_before", in.LastUsedBefore, &query.LastUsedBefore},
+	}
+	for _, t := range times {
+		parsed, err := toolutil.ParseTimeField(t.field, t.value)
+		if err != nil {
+			return fmt.Errorf("%s: %w", opListResourceTokens, err)
+		}
+		*t.dest = parsed
+	}
+	return toolutil.ParseDateInputs(
+		toolutil.DateInput{Field: "expires_after", Value: in.ExpiresAfter, Dest: &query.ExpiresAfter},
+		toolutil.DateInput{Field: "expires_before", Value: in.ExpiresBefore, Dest: &query.ExpiresBefore},
+	)
+}
+
+// RevokeResourceToken revokes a group or project access token under a
+// group, through DELETE /groups/:id/manage/resource_access_tokens/:id.
+func RevokeResourceToken(ctx context.Context, client *gitlabclient.Client, in ResourceTokenInput) error {
+	if err := requireToken(ctx, opRevokeResourceToken, in.GroupID, in.TokenID); err != nil {
+		return err
+	}
+	path := fmt.Sprintf(resourceTokenPath, gl.PathEscape(in.GroupID.String()), in.TokenID)
+	req, err := client.GL().NewRequest(http.MethodDelete, path, nil, []gl.RequestOptionFunc{gl.WithContext(ctx)})
+	if err != nil {
+		return toolutil.WrapErrWithMessage(opRevokeResourceToken, err)
+	}
+	if _, err = client.GL().Do(req, nil); err != nil {
+		return toolutil.WrapErrWithHint(opRevokeResourceToken, err, resourceTokenHint)
+	}
+	return nil
+}
+
+// RotateResourceToken rotates a group or project access token under a
+// group, through POST /groups/:id/manage/resource_access_tokens/:id/rotate.
+// The old token stops working and the answer carries the new one.
+func RotateResourceToken(ctx context.Context, client *gitlabclient.Client, in RotateTokenInput) (ResourceTokenOutput, error) {
+	if err := requireToken(ctx, opRotateResourceToken, in.GroupID, in.TokenID); err != nil {
+		return ResourceTokenOutput{}, err
+	}
+	path := fmt.Sprintf(resourceTokenRotatePath, gl.PathEscape(in.GroupID.String()), in.TokenID)
+	return rotate(ctx, client, opRotateResourceToken, path, in.ExpiresAt, resourceTokenHint)
+}
+
+// RotatePersonalToken rotates an enterprise user's personal access token,
+// through POST /groups/:id/manage/personal_access_tokens/:id/rotate. The
+// old token stops working and the answer carries the new one.
+func RotatePersonalToken(ctx context.Context, client *gitlabclient.Client, in RotateTokenInput) (ResourceTokenOutput, error) {
+	if err := requireToken(ctx, opRotatePAT, in.GroupID, in.TokenID); err != nil {
+		return ResourceTokenOutput{}, err
+	}
+	path := fmt.Sprintf(personalTokenRotatePath, gl.PathEscape(in.GroupID.String()), in.TokenID)
+	return rotate(ctx, client, opRotatePAT, path, in.ExpiresAt, personalTokenRotateHint)
+}
+
+// rotate sends a rotation with the expiry given and decodes the new token.
+// The token reaches the output and nothing else: an error carries GitLab's
+// refusal, which never holds one.
+func rotate(ctx context.Context, client *gitlabclient.Client, op, path, expiresAt, hint string) (ResourceTokenOutput, error) {
+	body := rotateBody{}
+	if err := toolutil.ParseDateInputs(toolutil.DateInput{Field: "expires_at", Value: expiresAt, Dest: &body.ExpiresAt}); err != nil {
+		return ResourceTokenOutput{}, err
+	}
+	req, err := client.GL().NewRequest(http.MethodPost, path, &body, []gl.RequestOptionFunc{gl.WithContext(ctx)})
+	if err != nil {
+		return ResourceTokenOutput{}, toolutil.WrapErrWithMessage(op, err)
+	}
+	var rotated tokenResponse
+	if _, err = client.GL().Do(req, &rotated); err != nil {
+		return ResourceTokenOutput{}, toolutil.WrapErrWithHint(op, err, hint)
+	}
+	return toResourceTokenOutput(rotated), nil
+}
+
+// requireGroupID refuses, before any request, a call that has ended or
+// names no group.
+func requireGroupID(ctx context.Context, op string, groupID toolutil.StringOrInt) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if groupID.String() == "" {
+		return toolutil.ErrRequiredString(op, paramGroupID)
+	}
+	return nil
+}
+
+// requireToken is requireGroupID for an action that names a token as well.
+func requireToken(ctx context.Context, op string, groupID toolutil.StringOrInt, tokenID int64) error {
+	if err := requireGroupID(ctx, op, groupID); err != nil {
+		return err
+	}
+	if tokenID <= 0 {
+		return toolutil.ErrRequiredInt64(op, paramTokenID)
+	}
+	return nil
+}
+
+// toResourceTokenOutput converts a decoded token.
+func toResourceTokenOutput(t tokenResponse) ResourceTokenOutput {
+	out := ResourceTokenOutput{
+		ID: t.ID, Name: t.Name, Description: t.Description, Scopes: t.Scopes, Active: t.Active, Revoked: t.Revoked,
+		UserID: t.UserID, AccessLevel: t.AccessLevel, ResourceType: t.ResourceType, ResourceID: t.ResourceID,
+		CreatedAt: toolutil.RFC3339Ptr(t.CreatedAt), LastUsedAt: toolutil.RFC3339Ptr(t.LastUsedAt),
+		LastUsedIPs: t.LastUsedIPs, Token: t.Token,
+	}
+	if t.ExpiresAt != nil {
+		out.ExpiresAt = t.ExpiresAt.String()
+	}
+	return out
+}

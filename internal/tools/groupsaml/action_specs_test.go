@@ -109,8 +109,8 @@ func TestActionSpecs_Metadata(t *testing.T) {
 	}))
 	specs := ActionSpecs(client)
 
-	if len(specs) != 5 {
-		t.Fatalf("len(ActionSpecs) = %d, want 5", len(specs))
+	if len(specs) != 9 {
+		t.Fatalf("len(ActionSpecs) = %d, want 9", len(specs))
 	}
 	for _, spec := range specs {
 		if spec.OwnerPackage != "groupsaml" {

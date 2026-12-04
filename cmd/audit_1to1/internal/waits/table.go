@@ -394,6 +394,62 @@ var upstreamWaits = []Entry{
 	},
 	{
 		Category: CategoryUpstream,
+		Sites:    []string{"groupldap.listLDAPGroups"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "GET /ldap/groups"},
+			NoMethodFor{Route: "GET /ldap/:/groups"},
+		},
+		Reason: "client-go has no method for the LDAP directory's groups, GET /ldap/groups and GET /ldap/:provider/groups (ee/lib/api/ldap.rb), so group.ldap_group_list and group.ldap_group_list_for_provider send their request through NewRequest with the search query and decode the LdapGroup entity into a type of their own",
+	},
+	{
+		Category: CategoryUpstream,
+		Sites:    []string{"groupsaml.ListIdentities", "groupsaml.sendIdentity", "groupsaml.DeleteIdentity"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "GET /groups/:/saml/identities"},
+			NoMethodFor{Route: "GET /groups/:/saml/:"},
+			NoMethodFor{Route: "PATCH /groups/:/saml/:"},
+			NoMethodFor{Route: "DELETE /groups/:/saml/:"},
+		},
+		Reason: "client-go models none of a group's SAML identity routes (ee/lib/api/saml.rb): the listing, and the read, extern_uid update and delete of one identity by its external UID, so the group.saml_identity_* actions send each through NewRequest and decode the IdentityDetail entity into a type of their own",
+	},
+	{
+		Category: CategoryUpstream,
+		Sites:    []string{"groupcredentials.ListResourceTokens", "groupcredentials.RevokeResourceToken", "groupcredentials.rotate"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "GET /groups/:/manage/resource_access_tokens"},
+			NoMethodFor{Route: "DELETE /groups/:/manage/resource_access_tokens/:"},
+			NoMethodFor{Route: "POST /groups/:/manage/resource_access_tokens/:/rotate"},
+			NoMethodFor{Route: "POST /groups/:/manage/personal_access_tokens/:/rotate"},
+			LacksKey{Type: "ListOptions", Key: "search"},
+			LacksKey{Type: "ListOptions", Key: "state"},
+			LacksKey{Type: "ListOptions", Key: "revoked"},
+			LacksKey{Type: "ListOptions", Key: "created_after"},
+			LacksKey{Type: "ListOptions", Key: "created_before"},
+			LacksKey{Type: "ListOptions", Key: "last_used_after"},
+			LacksKey{Type: "ListOptions", Key: "last_used_before"},
+			LacksKey{Type: "ListOptions", Key: "expires_after"},
+			LacksKey{Type: "ListOptions", Key: "expires_before"},
+		},
+		Reason: "client-go's GroupCredentialsService lists and revokes a group's personal access tokens and SSH keys but models none of the inventory's resource access token routes nor the rotation of a personal access token (ee/lib/api/manage/groups.rb), so the group.credential_*_resource_token actions and group.credential_rotate_pat send each through NewRequest, the listing with its filters beside client-go's ListOptions, and decode the ResourceAccessToken entity into a type of their own",
+	},
+	{
+		Category:   CategoryUpstream,
+		Sites:      []string{"secretsmanager.CreateGroupToken"},
+		Predicates: []Predicate{NoMethodFor{Route: "POST /groups/:/secrets_manager/access_token"}},
+		Reason:     "client-go has no method for a group's Secrets Manager access token, POST /groups/:id/secrets_manager/access_token (ee/lib/api/secrets_management/access_tokens.rb), so group.secrets_manager_token_create sends it through NewRequest and decodes the AccessToken entity, the Vault provider configuration, into a type of its own",
+	},
+	{
+		Category: CategoryUpstream,
+		Sites:    []string{"groupapprovalrules.List", "groupapprovalrules.send"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "GET /groups/:/approval_rules"},
+			NoMethodFor{Route: "POST /groups/:/approval_rules"},
+			NoMethodFor{Route: "PUT /groups/:/approval_rules/:"},
+		},
+		Reason: "client-go models none of a group's merge request approval rule routes (ee/lib/api/group_approval_rules.rb), so the group.approval_rule_* actions send each through NewRequest and decode the GroupApprovalRule entity into a type of their own",
+	},
+	{
+		Category: CategoryUpstream,
 		Sites:    []string{"releases.rawAssetDownload", "releases.rawEvidenceCreate"},
 		Predicates: []Predicate{
 			NoMethodFor{Route: "GET /projects/:/releases/:/downloads/:"},
@@ -825,6 +881,12 @@ var upstreamWaits = []Entry{
 			NoMethodFor{Route: "GET /groups/:/-/packages/nuget/symbolfiles/:/:/:"},
 		},
 		Reason: "client-go's PackagesService and GenericPackagesService model the packages API and the generic registry, and no format's own download route, the NuGet feed's service indexes, OData documents and symbol files, nor the Conan ping, so the package format actions send each GET through NewRequest, authenticated the way the route reads (the client's header, the token as a Bearer, or the token through HTTP Basic), the symbol download with the Symbolchecksum header GitLab requires, which no client-go option carries",
+	},
+	{
+		Category:   CategoryUpstream,
+		Sites:      []string{"secretsmanager.CreateProjectAccessToken"},
+		Predicates: []Predicate{NoMethodFor{Route: "POST /projects/:/secrets_manager/access_token"}},
+		Reason:     "client-go does not model the Secrets Manager API, so project.secrets_manager_token_create sends POST /projects/:id/secrets_manager/access_token through NewRequest",
 	},
 	{
 		Category: CategoryUpstream,

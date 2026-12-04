@@ -83,8 +83,50 @@ func FormatSAMLUsersListMarkdown(out SAMLUsersListOutput) string {
 	return b.String()
 }
 
+// FormatIdentityMarkdown renders one SAML identity as a card. The external
+// UID is the identity provider's, so it is shown as code.
+func FormatIdentityMarkdown(out IdentityOutput) string {
+	var b strings.Builder
+	c := toolutil.NewCard(&b, "SAML Identity")
+	c.Code("Extern UID", out.ExternUID)
+	c.Int("User ID", out.UserID)
+	c.BoolPtr("Active", out.Active)
+	c.End(
+		toolutil.HintAction("group.saml_identity_update", "change the external UID of this identity"),
+		toolutil.HintAction("group.saml_identity_delete", "unlink the user from the identity provider"),
+	)
+	return b.String()
+}
+
+// FormatIdentityListMarkdown renders a group's SAML identities as a table.
+func FormatIdentityListMarkdown(out IdentityListOutput) string {
+	if len(out.Identities) == 0 {
+		return toolutil.EmptyMessage("SAML identities")
+	}
+	var b strings.Builder
+	toolutil.WriteListHeading(&b, "SAML Identities", len(out.Identities), toolutil.PaginationOutput{})
+	b.WriteString(toolutil.MarkdownTableHeader("Extern UID", "User ID", "Active"))
+	for _, identity := range out.Identities {
+		active := "-"
+		if identity.Active != nil {
+			active = toolutil.BoolEmoji(*identity.Active)
+		}
+		b.WriteString(toolutil.MarkdownTableRow(
+			toolutil.MdCodeSpanCell(identity.ExternUID),
+			strconv.FormatInt(identity.UserID, 10),
+			active,
+		))
+	}
+	toolutil.WriteListFooter(&b, toolutil.PaginationOutput{}, false,
+		toolutil.HintAction("group.saml_identity_get", "read one identity, given its extern_uid as uid"),
+	)
+	return b.String()
+}
+
 func init() {
 	toolutil.RegisterMarkdown(FormatOutputMarkdown)
 	toolutil.RegisterMarkdown(FormatListMarkdown)
 	toolutil.RegisterMarkdown(FormatSAMLUsersListMarkdown)
+	toolutil.RegisterMarkdown(FormatIdentityMarkdown)
+	toolutil.RegisterMarkdown(FormatIdentityListMarkdown)
 }

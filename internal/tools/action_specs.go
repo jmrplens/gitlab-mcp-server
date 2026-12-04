@@ -58,6 +58,7 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/geo"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/gitignoretemplates"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/groupanalytics"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/groupapprovalrules"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/groupboards"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/groupcredentials"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/groupepicboards"
@@ -402,6 +403,8 @@ func buildGroupActionSpecs(client *gitlabclient.Client) []ActionSpecGroup {
 	specs = append(specs, groupsshcerts.ActionSpecs(client)...)
 	specs = append(specs, editionTaggedSpecs(securitysettings.GroupActionSpecs(client), editionUltimate)...)
 	specs = append(specs, organizations.ActionSpecs(client)...)
+	specs = append(specs, secretsmanager.GroupActionSpecs(client)...)
+	specs = append(specs, groupapprovalrules.ActionSpecs(client)...)
 	return actionSpecGroup("gitlab_group", specs)
 }
 
