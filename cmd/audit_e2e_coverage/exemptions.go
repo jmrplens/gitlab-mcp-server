@@ -54,6 +54,11 @@ const (
 // like every other, and the category went with them: an action a scenario
 // drives is one this gate can see.
 var exemptedActions = map[string]actionExemption{
+	"group.application_list":   groupApplicationsExemption,
+	"group.application_get":    groupApplicationsExemption,
+	"group.application_create": groupApplicationsExemption,
+	"group.application_update": groupApplicationsExemption,
+	"group.application_delete": groupApplicationsExemption,
 	"vulnerability.sast_scan": {
 		Category: categoryNoFixture,
 		Reason: "POST /projects/:id/security_scans/sast/:sast_endpoint relays the file to GitLab.com's SAST scanner service " +
@@ -80,6 +85,20 @@ const googleCloudScriptReason = "GET /projects/:id/google_cloud/setup/integratio
 	"on GitLab.com only (ee/lib/api/project_google_cloud_integration.rb checks the GitLab.com SaaS feature), and a self-managed " +
 	"instance answers them with the plain 404 every unknown route gives, measured on the licensed Docker instance. A scenario " +
 	"could assert only that 404, which a route GitLab does not mount answers identically, so it says nothing about the action."
+
+// groupApplicationsExemption is why the five group application actions have
+// no scenario yet. GitLab mounts GET and POST /groups/:id/applications and
+// the GET, PUT and DELETE of one application from 19.6, and a Docker run
+// stops before its tests on a GitLab newer than the release the fine-grained
+// action table records (19.5.0), so no instance a complete run boots serves
+// the routes. The scenario is owed with the re-pin that records 19.6, and is
+// tracked in https://github.com/jmrplens/gitlab-mcp-server/issues/1605.
+var groupApplicationsExemption = actionExemption{
+	Category: categoryNotYetWritten,
+	Reason: "GitLab mounts the group application routes from 19.6, and the Docker runs stop on a GitLab newer than 19.5.0, " +
+		"the release the fine-grained action table records: no instance a complete run boots serves them until the re-pin, " +
+		"which writes the scenario (issue 1605)",
+}
 
 // assertedFloors is the fewest actions each runtime must have asserted on
 // some surface for -check to pass, keyed by the -runtime selector.

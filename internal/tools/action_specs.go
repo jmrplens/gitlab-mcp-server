@@ -58,6 +58,7 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/geo"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/gitignoretemplates"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/groupanalytics"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/groupapplications"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/groupapprovalrules"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/groupboards"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/groupcredentials"
@@ -119,6 +120,7 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/pipelines"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/pipelineschedules"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/pipelinetriggers"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/placeholderreassignments"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/projectaliases"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/projectimportexport"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/projectiterations"
@@ -405,6 +407,8 @@ func buildGroupActionSpecs(client *gitlabclient.Client) []ActionSpecGroup {
 	specs = append(specs, organizations.ActionSpecs(client)...)
 	specs = append(specs, secretsmanager.GroupActionSpecs(client)...)
 	specs = append(specs, groupapprovalrules.ActionSpecs(client)...)
+	specs = append(specs, groupapplications.ActionSpecs(client)...)
+	specs = append(specs, placeholderreassignments.ActionSpecs(client)...)
 	return actionSpecGroup("gitlab_group", specs)
 }
 

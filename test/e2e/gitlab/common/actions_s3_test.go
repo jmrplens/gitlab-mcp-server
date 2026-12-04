@@ -34,3 +34,10 @@ const (
 	actionGroupLabelUpdateByBody      harness.ActionID = "group.group_label_update_by_body"
 	actionGroupLabelDeleteByName      harness.ActionID = "group.group_label_delete_by_name"
 )
+
+// The download and the upload of a top-level group's placeholder
+// reassignments.
+const (
+	actionGroupPlaceholderReassignmentDownload harness.ActionID = "group.placeholder_reassignment_download"
+	actionGroupPlaceholderReassignmentUpload   harness.ActionID = "group.placeholder_reassignment_upload"
+)
