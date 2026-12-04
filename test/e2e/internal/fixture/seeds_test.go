@@ -49,6 +49,7 @@ func TestSeedReaders_Provisioned_AnswerTheSlotOfThisPackageAndSurface(t *testing
 		slot(SeedPendingRejectUserID):  "42",
 		SettingDBMigrationVersion:      "20261101000000",
 		SettingBatchedMigrationID:      "7",
+		SettingZoektNodeID:             "3",
 		SettingRootToken:               "glpat-root",
 	})
 
@@ -67,6 +68,9 @@ func TestSeedReaders_Provisioned_AnswerTheSlotOfThisPackageAndSurface(t *testing
 	if got := BatchedMigrationID(e); got != 7 {
 		t.Errorf("BatchedMigrationID() = %d, want the seeded ID", got)
 	}
+	if got := ZoektNodeID(e); got != 3 {
+		t.Errorf("ZoektNodeID() = %d, want the seeded ID", got)
+	}
 	if got := RootToken(e); got != "glpat-root" {
 		t.Errorf("RootToken() = %q, want the recorded token", got)
 	}
@@ -84,6 +88,7 @@ func TestSeedReaders_Unprovisioned_SkipTheTestThatAsked(t *testing.T) {
 		{name: "pending users", read: func(e *harness.Env) { PendingApprovalUsers(e, harness.SurfaceDynamic) }},
 		{name: "migration", read: func(e *harness.Env) { DBMigrationVersion(e) }},
 		{name: "batched migration", read: func(e *harness.Env) { BatchedMigrationID(e) }},
+		{name: "zoekt node", read: func(e *harness.Env) { ZoektNodeID(e) }},
 		{name: "root token", read: func(e *harness.Env) { RootToken(e) }},
 	}
 	for _, tc := range cases {

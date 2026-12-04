@@ -361,6 +361,12 @@ coverage that used to skip can run:
   in `.env.docker`. The push writes its auth into a scratch `DOCKER_CONFIG`
   instead of calling `docker login`, which needs an unlocked keychain on
   macOS. Without a docker CLI the registry tag tests skip.
+- **Zoekt node seed** (EE only): writes one Zoekt node through
+  `gitlab-rails runner` and records its ID as `E2E_ZOEKT_NODE_ID`, so the
+  scenario that lists a node's namespaces has a node to name. No public API
+  creates a node. The node was last seen in 2000, so GitLab counts it
+  offline and never sends it work, and its URLs use the `.invalid` domain,
+  which never resolves.
 - **GitLab Pages** is enabled in the omnibus config; the Pages write test
   publishes a real deployment through a `pages` CI job before asserting.
 - **Pending schema migration seed**: deletes the newest `schema_migrations`

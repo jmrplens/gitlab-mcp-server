@@ -826,6 +826,33 @@ else
     echo "  [8/8] docker CLI not found; skipping pending-approval user seeding"
 fi
 
+# 8.5. Seed one Zoekt node on an EE instance, so the Zoekt routes that name a
+# node have one to name. A Docker instance runs no Zoekt, and the only route
+# that registers a node is internal and needs the GitLab Shell secret, so the
+# node is written through the Rails runner. Its last_seen_at is in the year
+# 2000, so GitLab counts it offline: Zoekt only assigns work to online nodes,
+# and it marks a node lost only while another node is online, so nothing ever
+# schedules work on this one or deletes it. Its URLs end in .invalid, a domain
+# that never resolves. A fixed UUID keeps a rerun of this script on the same
+# instance to the one row.
+if [ "$ENTERPRISE_MODE" = "true" ] && command -v docker >/dev/null 2>&1; then
+    echo "  [8.5/8] Seeding an offline Zoekt node for the routes that name a node..."
+    zoekt_output=$(docker compose -f "${COMPOSE_FILE}" exec -T gitlab gitlab-rails runner '
+node = Search::Zoekt::Node.find_or_initialize_by(uuid: "e2e00000-0000-4000-8000-00000000e2e0")
+node.assign_attributes(index_base_url: "http://zoekt-e2e.invalid", search_base_url: "http://zoekt-e2e.invalid",
+  last_seen_at: Time.utc(2000, 1, 1), metadata: { "name" => "e2e-offline-node" })
+node.save!
+puts "E2E_ZOEKT_NODE_ID=#{node.id}"
+' 2>/dev/null || true)
+    zoekt_node_id=$(printf '%s\n' "${zoekt_output}" | awk -F= '/^E2E_ZOEKT_NODE_ID=[0-9]+$/{print $2}' | tail -n 1)
+    if [ -n "${zoekt_node_id}" ]; then
+        echo "E2E_ZOEKT_NODE_ID=${zoekt_node_id}" >> "${ENV_FILE}"
+        echo "      Zoekt node ${zoekt_node_id} is registered and offline"
+    else
+        echo "      WARNING: could not seed a Zoekt node; the scenario on a seeded node will skip"
+    fi
+fi
+
 echo ""
 echo "=== Setup complete ==="
 echo "  User: ${TEST_USER} (admin)"

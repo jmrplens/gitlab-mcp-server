@@ -22,10 +22,11 @@ const (
 	actionAdminACDeadQueueReplay      harness.ActionID = "admin.active_context_dead_queue_replay"
 )
 
-// Zoekt, the exact code search. The read of a node's namespaces needs a node
-// no Docker instance has, and is exempted in cmd/audit_e2e_coverage.
+// Zoekt, the exact code search. The read of a node's namespaces runs on the
+// offline node the Docker setup seeds.
 const (
 	actionAdminZoektNodeList        harness.ActionID = "admin.zoekt_node_list"
+	actionAdminZoektNamespaceList   harness.ActionID = "admin.zoekt_node_namespace_list"
 	actionAdminZoektNamespaceAssign harness.ActionID = "admin.zoekt_node_namespace_assign"
 	actionAdminZoektNamespaceRemove harness.ActionID = "admin.zoekt_node_namespace_remove"
 	actionAdminZoektNamespaceUpdate harness.ActionID = "admin.zoekt_namespace_update"

@@ -14,12 +14,12 @@
 // answers 404 naming the connection and the advanced search migrations 400
 // naming Elasticsearch indexing. The ActiveContext list, the clearing of its
 // dead queue, the rollout and rollback and the three Knowledge Graph actions
-// do their operation, and so do five of the six Zoekt actions once the
-// scenario turns the zoekt_indexing_enabled setting on: the node list, the
-// indexing of a project, and a namespace enabled with no node (node_id 0),
-// given a replica override and removed from every node. The read of a node's
-// namespaces needs a node no Docker instance has, and is exempted in
-// cmd/audit_e2e_coverage.
+// do their operation, and so do the six Zoekt actions once the scenarios turn
+// the zoekt_indexing_enabled setting on: the node list, the indexing of a
+// project, and a namespace enabled with no node (node_id 0), given a replica
+// override and removed from every node. The read of a node's namespaces needs
+// a real node, so it runs on the offline node the Docker setup seeds: a
+// namespace is assigned to that node, read back from it and removed from it.
 //
 // The scenarios touch an instance that runs a backend only through the reads:
 // every write is either held to a refusal on a record that does not exist,
@@ -32,6 +32,7 @@ import (
 	"context"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -112,12 +113,13 @@ type zoektFixture struct {
 }
 
 // TestAdminZoekt_EnableIndexAndRemoveANamespace turns zoekt_indexing_enabled
-// on and, on an instance that registers no Zoekt node, does what every Zoekt
-// write does there, on every surface: queues the indexing of a project,
-// enables a top-level group for exact code search with no node (node_id 0),
-// overrides its replica count, removes it from every node (node_id 0 again)
-// and finds the override gone with it. The setting is instance-wide, so the
-// scenario holds the instance lock, runs alone and puts the setting back.
+// on and, on an instance whose only Zoekt node is the offline one the Docker
+// setup seeds (or that has no node at all), does what every Zoekt write does
+// there, on every surface: queues the indexing of a project, enables a
+// top-level group for exact code search with no node (node_id 0), overrides
+// its replica count, removes it from every node (node_id 0 again) and finds
+// the override gone with it. The setting is instance-wide, so the scenario
+// holds the instance lock, runs alone and puts the setting back.
 func TestAdminZoekt_EnableIndexAndRemoveANamespace(t *testing.T) {
 	e := harness.New(t, harness.Needs(harness.Tier(edition.Premium), harness.NeedAdmin),
 		harness.Locks(harness.LockInstanceGlobal), harness.Serial())
@@ -128,8 +130,8 @@ func TestAdminZoekt_EnableIndexAndRemoveANamespace(t *testing.T) {
 	}, func(e *harness.Env, surface harness.Surface, f zoektFixture) {
 		s := e.On(surface)
 		nodes := harness.Do[zoekt.NodeListOutput](s, actionAdminZoektNodeList, nil)
-		if len(nodes.Nodes) > 0 {
-			e.T.Logf("%s answered %d node(s), so this instance runs Zoekt and its writes are not sent", actionAdminZoektNodeList, len(nodes.Nodes))
+		if others := zoektNodesBesides(nodes.Nodes, e.Setting(fixture.SettingZoektNodeID)); others > 0 {
+			e.T.Logf("%s answered %d node(s) besides the seeded one, so this instance runs Zoekt and its writes are not sent", actionAdminZoektNodeList, others)
 			return
 		}
 
@@ -158,6 +160,68 @@ func TestAdminZoekt_EnableIndexAndRemoveANamespace(t *testing.T) {
 
 		harness.DoVoid(s, actionAdminZoektNamespaceRemove, named)
 		harness.ExpectToolError(s, actionAdminZoektNamespaceUpdate, override, "Zoekt::EnabledNamespace Not Found")
+	})
+}
+
+// zoektNodesBesides counts the nodes other than the one the setup script
+// seeded, whose ID is seeded (empty on a run that seeded none).
+func zoektNodesBesides(nodes []zoekt.Node, seeded string) int {
+	others := 0
+	for _, node := range nodes {
+		if strconv.FormatInt(node.ID, 10) != seeded {
+			others++
+		}
+	}
+	return others
+}
+
+// TestAdminZoekt_SeededNodeListsTheNamespaceAssignedToIt assigns a top-level
+// group to the offline Zoekt node the Docker setup seeds, finds the group
+// among that node's namespaces, removes it from the node and finds it gone,
+// on every surface. The node is offline, so Zoekt never sends it work, and the
+// group is the scenario's own. The assignment needs zoekt_indexing_enabled,
+// which is instance-wide, so the scenario holds the instance lock, runs alone
+// and puts the setting back.
+func TestAdminZoekt_SeededNodeListsTheNamespaceAssignedToIt(t *testing.T) {
+	e := harness.New(t, harness.Needs(harness.Tier(edition.Premium), harness.NeedAdmin),
+		harness.Locks(harness.LockInstanceGlobal), harness.Serial())
+	nodeID := fixture.ZoektNodeID(e)
+	enableZoektIndexing(e)
+	harness.SurfacesWith(e, func(e *harness.Env) fixture.Group {
+		return fixture.NewGroup(e, fixture.WithGroupNamePrefix("adm-zoekt-node"))
+	}, func(e *harness.Env, surface harness.Surface, group fixture.Group) {
+		s := e.On(surface)
+		nodes := harness.Do[zoekt.NodeListOutput](s, actionAdminZoektNodeList, nil)
+		if !slices.ContainsFunc(nodes.Nodes, func(n zoekt.Node) bool { return n.ID == nodeID }) {
+			e.T.Fatalf("%s answered %+v, want the seeded node %d", actionAdminZoektNodeList, nodes.Nodes, nodeID)
+		}
+
+		named := map[string]any{"node_id": nodeID, "namespace_id": group.ID}
+		e.Defer("zoekt namespace "+group.Path+" on the seeded node", func(ctx context.Context) error {
+			if _, err := harness.Undo[toolutil.DeleteOutput](ctx, s, actionAdminZoektNamespaceRemove, named); err != nil {
+				e.T.Logf("best-effort removal of %s from the seeded Zoekt node answered: %v", group.Path, err)
+			}
+			return nil
+		})
+		assigned := harness.Do[zoekt.IndexedNamespace](s, actionAdminZoektNamespaceAssign, named)
+		if assigned.NamespaceID != group.ID || assigned.ZoektNodeID == nil || *assigned.ZoektNodeID != nodeID {
+			e.T.Fatalf("%s answered %+v, want the group %d on the node %d", actionAdminZoektNamespaceAssign, assigned, group.ID, nodeID)
+		}
+
+		onNode := map[string]any{"node_id": nodeID}
+		onTheNode := func(n zoekt.IndexedNamespace) bool {
+			return n.NamespaceID == group.ID && n.ZoektNodeID != nil && *n.ZoektNodeID == nodeID
+		}
+		listed := harness.Do[zoekt.IndexedNamespaceListOutput](s, actionAdminZoektNamespaceList, onNode)
+		if !slices.ContainsFunc(listed.Namespaces, onTheNode) {
+			e.T.Errorf("%s answered %+v, want the group %d just assigned to the node %d", actionAdminZoektNamespaceList, listed.Namespaces, group.ID, nodeID)
+		}
+
+		harness.DoVoid(s, actionAdminZoektNamespaceRemove, named)
+		after := harness.Do[zoekt.IndexedNamespaceListOutput](s, actionAdminZoektNamespaceList, onNode)
+		if slices.ContainsFunc(after.Namespaces, onTheNode) {
+			e.T.Errorf("%s still answered the group %d after its removal from the node %d", actionAdminZoektNamespaceList, group.ID, nodeID)
+		}
 	})
 }
 

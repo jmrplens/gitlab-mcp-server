@@ -51,6 +51,11 @@ const (
 	// scenario changes it (GitLab refuses to pause or resume a finished
 	// one), so every surface reads the one row.
 	SettingBatchedMigrationID = "E2E_BATCHED_MIGRATION_ID"
+	// SettingZoektNodeID is the ID of an offline Zoekt node the setup script
+	// wrote on an EE instance, for the routes that name a node. Zoekt never
+	// schedules work on an offline node, so every surface can assign a
+	// namespace of its own to it and remove it again.
+	SettingZoektNodeID = "E2E_ZOEKT_NODE_ID"
 	// SettingRootToken is the root user's token the setup script created,
 	// for a scenario that needs an administrator other than the run's own.
 	SettingRootToken = "E2E_ROOT_TOKEN" //nolint:gosec // G101: the name of the setting that holds a token, not a token
@@ -144,6 +149,19 @@ func BatchedMigrationID(e *harness.Env) int64 {
 	id, err := strconv.ParseInt(e.Setting(SettingBatchedMigrationID), 10, 64)
 	if err != nil {
 		e.Skipf("%s is not a batched background migration ID: the setup script could not seed one", SettingBatchedMigrationID)
+	}
+	return id
+}
+
+// ZoektNodeID returns the ID of the offline Zoekt node the setup script
+// wrote, skipping the test when there is none or what was recorded is not
+// an ID.
+func ZoektNodeID(e *harness.Env) int64 {
+	e.T.Helper()
+
+	id, err := strconv.ParseInt(e.Setting(SettingZoektNodeID), 10, 64)
+	if err != nil {
+		e.Skipf("%s is not a Zoekt node ID: the setup script seeds one only on an EE instance", SettingZoektNodeID)
 	}
 	return id
 }
