@@ -7,11 +7,11 @@ import (
 	"context"
 	"fmt"
 	"net/http"
-	"strings"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/workitemrest"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
@@ -64,28 +64,26 @@ const (
 	opRelatedMRs        = "work_item_related_mr_list"
 )
 
-// The parameters that name the work item, which a refusal before any
-// request names.
-const (
-	paramProjectID   = "project_id"
-	paramNamespaceID = "namespace_id"
-	paramGroupID     = "group_id"
-	paramWorkItemIID = "work_item_iid"
-)
-
 // The hints a refusal carries. GitLab answers 404 while the
 // work_item_rest_api flag is off for the caller, which it is by default, as
-// it does for a work item that does not exist or that the caller cannot
-// read; and 400 for a cursor it cannot read or a value outside a parameter's
-// set. The email participant lists answer 404 for one more cause: a work item
-// whose type has no email participants widget, which only issues, incidents,
-// tasks and tickets have (lib/api/work_items/email_participants.rb), so an
-// epic is refused with "Email participants are not available for this work
-// item type".
+// it does for a work item that does not exist or that the caller cannot read
+// ([workitemrest.NotFoundHint] adds the flag to what to verify); and 400 for
+// a cursor it cannot read or a value outside a parameter's set. The email
+// participant lists answer 404 for one more cause: a work item whose type has
+// no email participants widget, which only issues, incidents, tasks and
+// tickets have (lib/api/work_items/email_participants.rb), so an epic is
+// refused with "Email participants are not available for this work item
+// type".
 const (
-	hintNotFound                  = "GitLab serves the work item REST API only while the work_item_rest_api feature flag is on for the caller, which it is not by default, and answers 404 while it is off; otherwise check the namespace and the work_item_iid with issue.work_item_get"
-	hintEmailParticipantsNotFound = "only issues, incidents, tasks and tickets have email participants, and GitLab answers 404 for any other work item type, an epic included; " + hintNotFound
-	hintBadRequest                = "pass page_token back exactly as next_page_token published it, keep per_page between 1 and 100, and use only the values each filter documents"
+	verifyNotFound                  = "check the namespace and the work_item_iid with issue.work_item_get"
+	verifyEmailParticipantsNotFound = "only issues, incidents, tasks and tickets have email participants, and GitLab answers 404 for any other work item type, an epic included; otherwise " + verifyNotFound
+	hintBadRequest                  = "pass page_token back exactly as next_page_token published it, keep per_page between 1 and 100, and use only the values each filter documents"
+)
+
+// The hints of a 404, each naming what to verify before the flag.
+var (
+	hintNotFound                  = workitemrest.NotFoundHint(verifyNotFound)
+	hintEmailParticipantsNotFound = workitemrest.NotFoundHint(verifyEmailParticipantsNotFound)
 )
 
 // pageQuery is the query every list sends: the cursor of the page it asks
@@ -116,56 +114,40 @@ type linkedItemQuery struct {
 	Features []string `url:"features,omitempty,comma"`
 }
 
-// query maps the page onto the query: a page_token that is a next link a
-// previous response published is applied whole by
-// [toolutil.KeysetContinuation], and any other is a bare cursor, sent as
-// one.
-func (p Page) query() pageQuery {
-	q := pageQuery{PerPage: p.PerPage}
-	if !strings.Contains(p.PageToken, "?") {
-		q.Cursor = p.PageToken
-	}
-	return q
+// newPageQuery maps the page onto the query: a page_token that is a next
+// link a previous response published is applied whole by the page's
+// continuation, and any other is a bare cursor, sent as one
+// ([workitemrest.CursorPage] decides which by the test the continuation
+// applies).
+func newPageQuery(p workitemrest.CursorPage) pageQuery {
+	return pageQuery{Cursor: p.Cursor(), PerPage: p.PerPage}
 }
 
 // check refuses, before any request, a call that has ended or names no
 // project or no work item.
 func (w ProjectWorkItem) check(ctx context.Context, op string) error {
-	return toolutil.RequireProjectItem(ctx, op, w.ProjectID, paramWorkItemIID, w.WorkItemIID)
+	return workitemrest.RequireTarget(ctx, op, workitemrest.ParamProjectID, w.ProjectID, w.WorkItemIID)
 }
 
 // check refuses, before any request, a call that has ended or names no
 // namespace or no work item.
 func (w NamespaceWorkItem) check(ctx context.Context, op string) error {
-	return requireItem(ctx, op, paramNamespaceID, w.NamespaceID, w.WorkItemIID)
+	return workitemrest.RequireTarget(ctx, op, workitemrest.ParamNamespaceID, w.NamespaceID, w.WorkItemIID)
 }
 
 // check refuses, before any request, a call that has ended or names no group
 // or no work item.
 func (w GroupWorkItem) check(ctx context.Context, op string) error {
-	return requireItem(ctx, op, paramGroupID, w.GroupID, w.WorkItemIID)
-}
-
-// requireItem refuses a call that has ended, names no container under field
-// or names no positive work item IID.
-func requireItem(ctx context.Context, op, field string, container toolutil.StringOrInt, iid int64) error {
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	if strings.TrimSpace(container.String()) == "" {
-		return toolutil.ErrRequiredString(op, field)
-	}
-	if iid <= 0 {
-		return toolutil.ErrRequiredInt64(op, paramWorkItemIID)
-	}
-	return nil
+	return workitemrest.RequireTarget(ctx, op, workitemrest.ParamGroupID, w.GroupID, w.WorkItemIID)
 }
 
 // get sends the GET of one page of a list with the query given, decoding the
-// rows into into.
-func get(ctx context.Context, client *gitlabclient.Client, op, path string, query any, pageToken string, into any) (*gl.Response, error) {
-	continuation := toolutil.KeysetContinuation(toolutil.KeysetPaginationInput{PageToken: pageToken})
-	req, err := client.GL().NewRequest(http.MethodGet, path, query, []gl.RequestOptionFunc{gl.WithContext(ctx), continuation})
+// rows into into. It refuses first a per_page GitLab would refuse.
+func get(ctx context.Context, client *gitlabclient.Client, op, path string, query any, page workitemrest.CursorPage, into any) (*gl.Response, error) {
+	if err := page.Check(op); err != nil {
+		return nil, err
+	}
+	req, err := client.GL().NewRequest(http.MethodGet, path, query, []gl.RequestOptionFunc{gl.WithContext(ctx), page.Continuation()})
 	if err != nil {
 		return nil, toolutil.WrapErr(op, err)
 	}
@@ -210,7 +192,7 @@ func ProjectAwardEmoji(ctx context.Context, client *gitlabclient.Client, input P
 	}
 	out := AwardEmojiListOutput{AwardEmoji: []AwardEmojiOutput{}}
 	path := fmt.Sprintf(projectAwardEmojiPath, gl.PathEscape(input.ProjectID.String()), input.WorkItemIID)
-	resp, err := get(ctx, client, opAwardEmoji, path, input.query(), input.PageToken, &out.AwardEmoji)
+	resp, err := get(ctx, client, opAwardEmoji, path, newPageQuery(input.CursorPage), input.CursorPage, &out.AwardEmoji)
 	return paged(&out, &out.Pagination, resp, err)
 }
 
@@ -222,7 +204,7 @@ func NamespaceAwardEmoji(ctx context.Context, client *gitlabclient.Client, input
 	}
 	out := AwardEmojiListOutput{AwardEmoji: []AwardEmojiOutput{}}
 	path := fmt.Sprintf(namespaceAwardEmojiPath, gl.PathEscape(input.NamespaceID.String()), input.WorkItemIID)
-	resp, err := get(ctx, client, opAwardEmoji, path, input.query(), input.PageToken, &out.AwardEmoji)
+	resp, err := get(ctx, client, opAwardEmoji, path, newPageQuery(input.CursorPage), input.CursorPage, &out.AwardEmoji)
 	return paged(&out, &out.Pagination, resp, err)
 }
 
@@ -234,7 +216,7 @@ func GroupAwardEmoji(ctx context.Context, client *gitlabclient.Client, input Gro
 	}
 	out := AwardEmojiListOutput{AwardEmoji: []AwardEmojiOutput{}}
 	path := fmt.Sprintf(groupAwardEmojiPath, gl.PathEscape(input.GroupID.String()), input.WorkItemIID)
-	resp, err := get(ctx, client, opAwardEmoji, path, input.query(), input.PageToken, &out.AwardEmoji)
+	resp, err := get(ctx, client, opAwardEmoji, path, newPageQuery(input.CursorPage), input.CursorPage, &out.AwardEmoji)
 	return paged(&out, &out.Pagination, resp, err)
 }
 
@@ -247,7 +229,7 @@ func ProjectClosingMRs(ctx context.Context, client *gitlabclient.Client, input P
 	}
 	out := ClosingMergeRequestListOutput{ClosingMergeRequests: []ClosingMergeRequestOutput{}}
 	path := fmt.Sprintf(projectClosingMRsPath, gl.PathEscape(input.ProjectID.String()), input.WorkItemIID)
-	resp, err := get(ctx, client, opClosingMRs, path, input.query(), input.PageToken, &out.ClosingMergeRequests)
+	resp, err := get(ctx, client, opClosingMRs, path, newPageQuery(input.CursorPage), input.CursorPage, &out.ClosingMergeRequests)
 	return paged(&out, &out.Pagination, resp, err)
 }
 
@@ -260,7 +242,7 @@ func NamespaceClosingMRs(ctx context.Context, client *gitlabclient.Client, input
 	}
 	out := ClosingMergeRequestListOutput{ClosingMergeRequests: []ClosingMergeRequestOutput{}}
 	path := fmt.Sprintf(namespaceClosingMRsPath, gl.PathEscape(input.NamespaceID.String()), input.WorkItemIID)
-	resp, err := get(ctx, client, opClosingMRs, path, input.query(), input.PageToken, &out.ClosingMergeRequests)
+	resp, err := get(ctx, client, opClosingMRs, path, newPageQuery(input.CursorPage), input.CursorPage, &out.ClosingMergeRequests)
 	return paged(&out, &out.Pagination, resp, err)
 }
 
@@ -273,13 +255,13 @@ func GroupClosingMRs(ctx context.Context, client *gitlabclient.Client, input Gro
 	}
 	out := ClosingMergeRequestListOutput{ClosingMergeRequests: []ClosingMergeRequestOutput{}}
 	path := fmt.Sprintf(groupClosingMRsPath, gl.PathEscape(input.GroupID.String()), input.WorkItemIID)
-	resp, err := get(ctx, client, opClosingMRs, path, input.query(), input.PageToken, &out.ClosingMergeRequests)
+	resp, err := get(ctx, client, opClosingMRs, path, newPageQuery(input.CursorPage), input.CursorPage, &out.ClosingMergeRequests)
 	return paged(&out, &out.Pagination, resp, err)
 }
 
 // query maps a to-do list's filter and page onto its query.
-func (f TodoFilter) query(p Page) todoQuery {
-	return todoQuery{pageQuery: p.query(), State: f.State}
+func (f TodoFilter) query(p workitemrest.CursorPage) todoQuery {
+	return todoQuery{pageQuery: newPageQuery(p), State: f.State}
 }
 
 // ProjectTodos lists the caller's to-do items on a project's work item,
@@ -290,7 +272,7 @@ func ProjectTodos(ctx context.Context, client *gitlabclient.Client, input Projec
 	}
 	out := TodoListOutput{Todos: []TodoOutput{}}
 	path := fmt.Sprintf(projectTodosPath, gl.PathEscape(input.ProjectID.String()), input.WorkItemIID)
-	resp, err := get(ctx, client, opTodos, path, input.TodoFilter.query(input.Page), input.PageToken, &out.Todos)
+	resp, err := get(ctx, client, opTodos, path, input.query(input.CursorPage), input.CursorPage, &out.Todos)
 	return paged(&out, &out.Pagination, resp, err)
 }
 
@@ -302,7 +284,7 @@ func NamespaceTodos(ctx context.Context, client *gitlabclient.Client, input Name
 	}
 	out := TodoListOutput{Todos: []TodoOutput{}}
 	path := fmt.Sprintf(namespaceTodosPath, gl.PathEscape(input.NamespaceID.String()), input.WorkItemIID)
-	resp, err := get(ctx, client, opTodos, path, input.TodoFilter.query(input.Page), input.PageToken, &out.Todos)
+	resp, err := get(ctx, client, opTodos, path, input.query(input.CursorPage), input.CursorPage, &out.Todos)
 	return paged(&out, &out.Pagination, resp, err)
 }
 
@@ -314,13 +296,13 @@ func GroupTodos(ctx context.Context, client *gitlabclient.Client, input GroupTod
 	}
 	out := TodoListOutput{Todos: []TodoOutput{}}
 	path := fmt.Sprintf(groupTodosPath, gl.PathEscape(input.GroupID.String()), input.WorkItemIID)
-	resp, err := get(ctx, client, opTodos, path, input.TodoFilter.query(input.Page), input.PageToken, &out.Todos)
+	resp, err := get(ctx, client, opTodos, path, input.query(input.CursorPage), input.CursorPage, &out.Todos)
 	return paged(&out, &out.Pagination, resp, err)
 }
 
 // query maps an email participant list's fields and page onto its query.
-func (f EmailParticipantFields) query(p Page) emailParticipantQuery {
-	return emailParticipantQuery{pageQuery: p.query(), Fields: f.Fields}
+func (f EmailParticipantFields) query(p workitemrest.CursorPage) emailParticipantQuery {
+	return emailParticipantQuery{pageQuery: newPageQuery(p), Fields: f.Fields}
 }
 
 // ProjectEmailParticipants lists the email participants of a project's work
@@ -332,7 +314,7 @@ func ProjectEmailParticipants(ctx context.Context, client *gitlabclient.Client, 
 	}
 	out := EmailParticipantListOutput{EmailParticipants: []EmailParticipantOutput{}}
 	path := fmt.Sprintf(projectEmailParticipantsPath, gl.PathEscape(input.ProjectID.String()), input.WorkItemIID)
-	resp, err := get(ctx, client, opEmailParticipants, path, input.EmailParticipantFields.query(input.Page), input.PageToken, &out.EmailParticipants)
+	resp, err := get(ctx, client, opEmailParticipants, path, input.query(input.CursorPage), input.CursorPage, &out.EmailParticipants)
 	return paged(&out, &out.Pagination, resp, err)
 }
 
@@ -345,7 +327,7 @@ func NamespaceEmailParticipants(ctx context.Context, client *gitlabclient.Client
 	}
 	out := EmailParticipantListOutput{EmailParticipants: []EmailParticipantOutput{}}
 	path := fmt.Sprintf(namespaceEmailParticipantsPath, gl.PathEscape(input.NamespaceID.String()), input.WorkItemIID)
-	resp, err := get(ctx, client, opEmailParticipants, path, input.EmailParticipantFields.query(input.Page), input.PageToken, &out.EmailParticipants)
+	resp, err := get(ctx, client, opEmailParticipants, path, input.query(input.CursorPage), input.CursorPage, &out.EmailParticipants)
 	return paged(&out, &out.Pagination, resp, err)
 }
 
@@ -358,7 +340,7 @@ func GroupEmailParticipants(ctx context.Context, client *gitlabclient.Client, in
 	}
 	out := EmailParticipantListOutput{EmailParticipants: []EmailParticipantOutput{}}
 	path := fmt.Sprintf(groupEmailParticipantsPath, gl.PathEscape(input.GroupID.String()), input.WorkItemIID)
-	resp, err := get(ctx, client, opEmailParticipants, path, input.EmailParticipantFields.query(input.Page), input.PageToken, &out.EmailParticipants)
+	resp, err := get(ctx, client, opEmailParticipants, path, input.query(input.CursorPage), input.CursorPage, &out.EmailParticipants)
 	return paged(&out, &out.Pagination, resp, err)
 }
 
@@ -370,7 +352,7 @@ func ProjectFeatureFlags(ctx context.Context, client *gitlabclient.Client, input
 	}
 	out := FeatureFlagListOutput{FeatureFlags: []FeatureFlagOutput{}}
 	path := fmt.Sprintf(projectFeatureFlagsPath, gl.PathEscape(input.ProjectID.String()), input.WorkItemIID)
-	resp, err := get(ctx, client, opFeatureFlags, path, input.query(), input.PageToken, &out.FeatureFlags)
+	resp, err := get(ctx, client, opFeatureFlags, path, newPageQuery(input.CursorPage), input.CursorPage, &out.FeatureFlags)
 	return paged(&out, &out.Pagination, resp, err)
 }
 
@@ -383,7 +365,7 @@ func NamespaceFeatureFlags(ctx context.Context, client *gitlabclient.Client, inp
 	}
 	out := FeatureFlagListOutput{FeatureFlags: []FeatureFlagOutput{}}
 	path := fmt.Sprintf(namespaceFeatureFlagsPath, gl.PathEscape(input.NamespaceID.String()), input.WorkItemIID)
-	resp, err := get(ctx, client, opFeatureFlags, path, input.query(), input.PageToken, &out.FeatureFlags)
+	resp, err := get(ctx, client, opFeatureFlags, path, newPageQuery(input.CursorPage), input.CursorPage, &out.FeatureFlags)
 	return paged(&out, &out.Pagination, resp, err)
 }
 
@@ -395,13 +377,13 @@ func GroupFeatureFlags(ctx context.Context, client *gitlabclient.Client, input G
 	}
 	out := FeatureFlagListOutput{FeatureFlags: []FeatureFlagOutput{}}
 	path := fmt.Sprintf(groupFeatureFlagsPath, gl.PathEscape(input.GroupID.String()), input.WorkItemIID)
-	resp, err := get(ctx, client, opFeatureFlags, path, input.query(), input.PageToken, &out.FeatureFlags)
+	resp, err := get(ctx, client, opFeatureFlags, path, newPageQuery(input.CursorPage), input.CursorPage, &out.FeatureFlags)
 	return paged(&out, &out.Pagination, resp, err)
 }
 
 // query maps a linked item list's filter and page onto its query.
-func (f LinkedItemFilter) query(p Page) linkedItemQuery {
-	return linkedItemQuery{pageQuery: p.query(), State: f.State, LinkType: f.LinkType, Fields: f.Fields, Features: f.Features}
+func (f LinkedItemFilter) query(p workitemrest.CursorPage) linkedItemQuery {
+	return linkedItemQuery{pageQuery: newPageQuery(p), State: f.State, LinkType: f.LinkType, Fields: f.Fields, Features: f.Features}
 }
 
 // ProjectLinkedItems lists the items linked to a project's work item,
@@ -412,7 +394,7 @@ func ProjectLinkedItems(ctx context.Context, client *gitlabclient.Client, input 
 	}
 	out := LinkedItemListOutput{LinkedItems: []LinkedItemOutput{}}
 	path := fmt.Sprintf(projectLinkedItemsPath, gl.PathEscape(input.ProjectID.String()), input.WorkItemIID)
-	resp, err := get(ctx, client, opLinkedItems, path, input.LinkedItemFilter.query(input.Page), input.PageToken, &out.LinkedItems)
+	resp, err := get(ctx, client, opLinkedItems, path, input.query(input.CursorPage), input.CursorPage, &out.LinkedItems)
 	return paged(&out, &out.Pagination, resp, err)
 }
 
@@ -424,7 +406,7 @@ func NamespaceLinkedItems(ctx context.Context, client *gitlabclient.Client, inpu
 	}
 	out := LinkedItemListOutput{LinkedItems: []LinkedItemOutput{}}
 	path := fmt.Sprintf(namespaceLinkedItemsPath, gl.PathEscape(input.NamespaceID.String()), input.WorkItemIID)
-	resp, err := get(ctx, client, opLinkedItems, path, input.LinkedItemFilter.query(input.Page), input.PageToken, &out.LinkedItems)
+	resp, err := get(ctx, client, opLinkedItems, path, input.query(input.CursorPage), input.CursorPage, &out.LinkedItems)
 	return paged(&out, &out.Pagination, resp, err)
 }
 
@@ -436,7 +418,7 @@ func GroupLinkedItems(ctx context.Context, client *gitlabclient.Client, input Gr
 	}
 	out := LinkedItemListOutput{LinkedItems: []LinkedItemOutput{}}
 	path := fmt.Sprintf(groupLinkedItemsPath, gl.PathEscape(input.GroupID.String()), input.WorkItemIID)
-	resp, err := get(ctx, client, opLinkedItems, path, input.LinkedItemFilter.query(input.Page), input.PageToken, &out.LinkedItems)
+	resp, err := get(ctx, client, opLinkedItems, path, input.query(input.CursorPage), input.CursorPage, &out.LinkedItems)
 	return paged(&out, &out.Pagination, resp, err)
 }
 
@@ -449,7 +431,7 @@ func ProjectLinkedResources(ctx context.Context, client *gitlabclient.Client, in
 	}
 	out := LinkedResourceListOutput{LinkedResources: []LinkedResourceOutput{}}
 	path := fmt.Sprintf(projectLinkedResourcesPath, gl.PathEscape(input.ProjectID.String()), input.WorkItemIID)
-	resp, err := get(ctx, client, opLinkedResources, path, input.query(), input.PageToken, &out.LinkedResources)
+	resp, err := get(ctx, client, opLinkedResources, path, newPageQuery(input.CursorPage), input.CursorPage, &out.LinkedResources)
 	return paged(&out, &out.Pagination, resp, err)
 }
 
@@ -462,7 +444,7 @@ func NamespaceLinkedResources(ctx context.Context, client *gitlabclient.Client, 
 	}
 	out := LinkedResourceListOutput{LinkedResources: []LinkedResourceOutput{}}
 	path := fmt.Sprintf(namespaceLinkedResourcesPath, gl.PathEscape(input.NamespaceID.String()), input.WorkItemIID)
-	resp, err := get(ctx, client, opLinkedResources, path, input.query(), input.PageToken, &out.LinkedResources)
+	resp, err := get(ctx, client, opLinkedResources, path, newPageQuery(input.CursorPage), input.CursorPage, &out.LinkedResources)
 	return paged(&out, &out.Pagination, resp, err)
 }
 
@@ -474,7 +456,7 @@ func GroupLinkedResources(ctx context.Context, client *gitlabclient.Client, inpu
 	}
 	out := LinkedResourceListOutput{LinkedResources: []LinkedResourceOutput{}}
 	path := fmt.Sprintf(groupLinkedResourcesPath, gl.PathEscape(input.GroupID.String()), input.WorkItemIID)
-	resp, err := get(ctx, client, opLinkedResources, path, input.query(), input.PageToken, &out.LinkedResources)
+	resp, err := get(ctx, client, opLinkedResources, path, newPageQuery(input.CursorPage), input.CursorPage, &out.LinkedResources)
 	return paged(&out, &out.Pagination, resp, err)
 }
 
@@ -487,7 +469,7 @@ func ProjectRelatedBranches(ctx context.Context, client *gitlabclient.Client, in
 	}
 	out := RelatedBranchListOutput{Branches: []RelatedBranchOutput{}}
 	path := fmt.Sprintf(projectRelatedBranchesPath, gl.PathEscape(input.ProjectID.String()), input.WorkItemIID)
-	resp, err := get(ctx, client, opRelatedBranches, path, input.query(), input.PageToken, &out.Branches)
+	resp, err := get(ctx, client, opRelatedBranches, path, newPageQuery(input.CursorPage), input.CursorPage, &out.Branches)
 	return paged(&out, &out.Pagination, resp, err)
 }
 
@@ -500,7 +482,7 @@ func NamespaceRelatedBranches(ctx context.Context, client *gitlabclient.Client, 
 	}
 	out := RelatedBranchListOutput{Branches: []RelatedBranchOutput{}}
 	path := fmt.Sprintf(namespaceRelatedBranchesPath, gl.PathEscape(input.NamespaceID.String()), input.WorkItemIID)
-	resp, err := get(ctx, client, opRelatedBranches, path, input.query(), input.PageToken, &out.Branches)
+	resp, err := get(ctx, client, opRelatedBranches, path, newPageQuery(input.CursorPage), input.CursorPage, &out.Branches)
 	return paged(&out, &out.Pagination, resp, err)
 }
 
@@ -512,7 +494,7 @@ func GroupRelatedBranches(ctx context.Context, client *gitlabclient.Client, inpu
 	}
 	out := RelatedBranchListOutput{Branches: []RelatedBranchOutput{}}
 	path := fmt.Sprintf(groupRelatedBranchesPath, gl.PathEscape(input.GroupID.String()), input.WorkItemIID)
-	resp, err := get(ctx, client, opRelatedBranches, path, input.query(), input.PageToken, &out.Branches)
+	resp, err := get(ctx, client, opRelatedBranches, path, newPageQuery(input.CursorPage), input.CursorPage, &out.Branches)
 	return paged(&out, &out.Pagination, resp, err)
 }
 
@@ -525,7 +507,7 @@ func ProjectRelatedMRs(ctx context.Context, client *gitlabclient.Client, input P
 	}
 	out := RelatedMergeRequestListOutput{MergeRequests: []MergeRequestOutput{}}
 	path := fmt.Sprintf(projectRelatedMRsPath, gl.PathEscape(input.ProjectID.String()), input.WorkItemIID)
-	resp, err := get(ctx, client, opRelatedMRs, path, input.query(), input.PageToken, &out.MergeRequests)
+	resp, err := get(ctx, client, opRelatedMRs, path, newPageQuery(input.CursorPage), input.CursorPage, &out.MergeRequests)
 	return paged(&out, &out.Pagination, resp, err)
 }
 
@@ -538,7 +520,7 @@ func NamespaceRelatedMRs(ctx context.Context, client *gitlabclient.Client, input
 	}
 	out := RelatedMergeRequestListOutput{MergeRequests: []MergeRequestOutput{}}
 	path := fmt.Sprintf(namespaceRelatedMRsPath, gl.PathEscape(input.NamespaceID.String()), input.WorkItemIID)
-	resp, err := get(ctx, client, opRelatedMRs, path, input.query(), input.PageToken, &out.MergeRequests)
+	resp, err := get(ctx, client, opRelatedMRs, path, newPageQuery(input.CursorPage), input.CursorPage, &out.MergeRequests)
 	return paged(&out, &out.Pagination, resp, err)
 }
 
@@ -550,6 +532,6 @@ func GroupRelatedMRs(ctx context.Context, client *gitlabclient.Client, input Gro
 	}
 	out := RelatedMergeRequestListOutput{MergeRequests: []MergeRequestOutput{}}
 	path := fmt.Sprintf(groupRelatedMRsPath, gl.PathEscape(input.GroupID.String()), input.WorkItemIID)
-	resp, err := get(ctx, client, opRelatedMRs, path, input.query(), input.PageToken, &out.MergeRequests)
+	resp, err := get(ctx, client, opRelatedMRs, path, newPageQuery(input.CursorPage), input.CursorPage, &out.MergeRequests)
 	return paged(&out, &out.Pagination, resp, err)
 }

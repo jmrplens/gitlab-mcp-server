@@ -11,6 +11,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
 	"net/http"
 	"net/url"
@@ -21,6 +22,7 @@ import (
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/workitemrest"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
@@ -47,7 +49,7 @@ const (
 // body the mock answers with, and what the page it publishes must hold.
 type listCase struct {
 	name string
-	call func(context.Context, *gitlab.Client, Page) (int, toolutil.PaginationOutput, error)
+	call func(context.Context, *gitlab.Client, workitemrest.CursorPage) (int, toolutil.PaginationOutput, error)
 	path string
 	body string
 }
@@ -108,85 +110,85 @@ func listCases() []listCase {
 		groupBase     = "/api/v4/groups/7/-/work_items/3/"
 	)
 	return []listCase{
-		{"project award emoji", func(ctx context.Context, c *gitlab.Client, p Page) (int, toolutil.PaginationOutput, error) {
+		{"project award emoji", func(ctx context.Context, c *gitlab.Client, p workitemrest.CursorPage) (int, toolutil.PaginationOutput, error) {
 			return award(ProjectAwardEmoji(ctx, c, ProjectListInput{project, p}))
 		}, projectBase + "award_emoji", awardEmojiBody},
-		{"namespace award emoji", func(ctx context.Context, c *gitlab.Client, p Page) (int, toolutil.PaginationOutput, error) {
+		{"namespace award emoji", func(ctx context.Context, c *gitlab.Client, p workitemrest.CursorPage) (int, toolutil.PaginationOutput, error) {
 			return award(NamespaceAwardEmoji(ctx, c, NamespaceListInput{namespace, p}))
 		}, namespaceBase + "award_emoji", awardEmojiBody},
-		{"group award emoji", func(ctx context.Context, c *gitlab.Client, p Page) (int, toolutil.PaginationOutput, error) {
+		{"group award emoji", func(ctx context.Context, c *gitlab.Client, p workitemrest.CursorPage) (int, toolutil.PaginationOutput, error) {
 			return award(GroupAwardEmoji(ctx, c, GroupListInput{group, p}))
 		}, groupBase + "award_emoji", awardEmojiBody},
-		{"project closing merge requests", func(ctx context.Context, c *gitlab.Client, p Page) (int, toolutil.PaginationOutput, error) {
+		{"project closing merge requests", func(ctx context.Context, c *gitlab.Client, p workitemrest.CursorPage) (int, toolutil.PaginationOutput, error) {
 			return closing(ProjectClosingMRs(ctx, c, ProjectListInput{project, p}))
 		}, projectBase + "closing_merge_requests", closingMRsBody},
-		{"namespace closing merge requests", func(ctx context.Context, c *gitlab.Client, p Page) (int, toolutil.PaginationOutput, error) {
+		{"namespace closing merge requests", func(ctx context.Context, c *gitlab.Client, p workitemrest.CursorPage) (int, toolutil.PaginationOutput, error) {
 			return closing(NamespaceClosingMRs(ctx, c, NamespaceListInput{namespace, p}))
 		}, namespaceBase + "closing_merge_requests", closingMRsBody},
-		{"group closing merge requests", func(ctx context.Context, c *gitlab.Client, p Page) (int, toolutil.PaginationOutput, error) {
+		{"group closing merge requests", func(ctx context.Context, c *gitlab.Client, p workitemrest.CursorPage) (int, toolutil.PaginationOutput, error) {
 			return closing(GroupClosingMRs(ctx, c, GroupListInput{group, p}))
 		}, groupBase + "closing_merge_requests", closingMRsBody},
-		{"project todos", func(ctx context.Context, c *gitlab.Client, p Page) (int, toolutil.PaginationOutput, error) {
-			return todos(ProjectTodos(ctx, c, ProjectTodoListInput{ProjectWorkItem: project, Page: p}))
+		{"project todos", func(ctx context.Context, c *gitlab.Client, p workitemrest.CursorPage) (int, toolutil.PaginationOutput, error) {
+			return todos(ProjectTodos(ctx, c, ProjectTodoListInput{ProjectWorkItem: project, CursorPage: p}))
 		}, projectBase + "current_user_todos", todosBody},
-		{"namespace todos", func(ctx context.Context, c *gitlab.Client, p Page) (int, toolutil.PaginationOutput, error) {
-			return todos(NamespaceTodos(ctx, c, NamespaceTodoListInput{NamespaceWorkItem: namespace, Page: p}))
+		{"namespace todos", func(ctx context.Context, c *gitlab.Client, p workitemrest.CursorPage) (int, toolutil.PaginationOutput, error) {
+			return todos(NamespaceTodos(ctx, c, NamespaceTodoListInput{NamespaceWorkItem: namespace, CursorPage: p}))
 		}, namespaceBase + "current_user_todos", todosBody},
-		{"group todos", func(ctx context.Context, c *gitlab.Client, p Page) (int, toolutil.PaginationOutput, error) {
-			return todos(GroupTodos(ctx, c, GroupTodoListInput{GroupWorkItem: group, Page: p}))
+		{"group todos", func(ctx context.Context, c *gitlab.Client, p workitemrest.CursorPage) (int, toolutil.PaginationOutput, error) {
+			return todos(GroupTodos(ctx, c, GroupTodoListInput{GroupWorkItem: group, CursorPage: p}))
 		}, groupBase + "current_user_todos", todosBody},
-		{"project email participants", func(ctx context.Context, c *gitlab.Client, p Page) (int, toolutil.PaginationOutput, error) {
-			return emails(ProjectEmailParticipants(ctx, c, ProjectEmailParticipantListInput{ProjectWorkItem: project, Page: p}))
+		{"project email participants", func(ctx context.Context, c *gitlab.Client, p workitemrest.CursorPage) (int, toolutil.PaginationOutput, error) {
+			return emails(ProjectEmailParticipants(ctx, c, ProjectEmailParticipantListInput{ProjectWorkItem: project, CursorPage: p}))
 		}, projectBase + "email_participants", emailParticipants},
-		{"namespace email participants", func(ctx context.Context, c *gitlab.Client, p Page) (int, toolutil.PaginationOutput, error) {
-			return emails(NamespaceEmailParticipants(ctx, c, NamespaceEmailParticipantListInput{NamespaceWorkItem: namespace, Page: p}))
+		{"namespace email participants", func(ctx context.Context, c *gitlab.Client, p workitemrest.CursorPage) (int, toolutil.PaginationOutput, error) {
+			return emails(NamespaceEmailParticipants(ctx, c, NamespaceEmailParticipantListInput{NamespaceWorkItem: namespace, CursorPage: p}))
 		}, namespaceBase + "email_participants", emailParticipants},
-		{"group email participants", func(ctx context.Context, c *gitlab.Client, p Page) (int, toolutil.PaginationOutput, error) {
-			return emails(GroupEmailParticipants(ctx, c, GroupEmailParticipantListInput{GroupWorkItem: group, Page: p}))
+		{"group email participants", func(ctx context.Context, c *gitlab.Client, p workitemrest.CursorPage) (int, toolutil.PaginationOutput, error) {
+			return emails(GroupEmailParticipants(ctx, c, GroupEmailParticipantListInput{GroupWorkItem: group, CursorPage: p}))
 		}, groupBase + "email_participants", emailParticipants},
-		{"project feature flags", func(ctx context.Context, c *gitlab.Client, p Page) (int, toolutil.PaginationOutput, error) {
+		{"project feature flags", func(ctx context.Context, c *gitlab.Client, p workitemrest.CursorPage) (int, toolutil.PaginationOutput, error) {
 			return flags(ProjectFeatureFlags(ctx, c, ProjectListInput{project, p}))
 		}, projectBase + "feature_flags", featureFlagsBody},
-		{"namespace feature flags", func(ctx context.Context, c *gitlab.Client, p Page) (int, toolutil.PaginationOutput, error) {
+		{"namespace feature flags", func(ctx context.Context, c *gitlab.Client, p workitemrest.CursorPage) (int, toolutil.PaginationOutput, error) {
 			return flags(NamespaceFeatureFlags(ctx, c, NamespaceListInput{namespace, p}))
 		}, namespaceBase + "feature_flags", featureFlagsBody},
-		{"group feature flags", func(ctx context.Context, c *gitlab.Client, p Page) (int, toolutil.PaginationOutput, error) {
+		{"group feature flags", func(ctx context.Context, c *gitlab.Client, p workitemrest.CursorPage) (int, toolutil.PaginationOutput, error) {
 			return flags(GroupFeatureFlags(ctx, c, GroupListInput{group, p}))
 		}, groupBase + "feature_flags", featureFlagsBody},
-		{"project linked items", func(ctx context.Context, c *gitlab.Client, p Page) (int, toolutil.PaginationOutput, error) {
-			return linked(ProjectLinkedItems(ctx, c, ProjectLinkedItemListInput{ProjectWorkItem: project, Page: p}))
+		{"project linked items", func(ctx context.Context, c *gitlab.Client, p workitemrest.CursorPage) (int, toolutil.PaginationOutput, error) {
+			return linked(ProjectLinkedItems(ctx, c, ProjectLinkedItemListInput{ProjectWorkItem: project, CursorPage: p}))
 		}, projectBase + "linked_items", linkedItemsBody},
-		{"namespace linked items", func(ctx context.Context, c *gitlab.Client, p Page) (int, toolutil.PaginationOutput, error) {
-			return linked(NamespaceLinkedItems(ctx, c, NamespaceLinkedItemListInput{NamespaceWorkItem: namespace, Page: p}))
+		{"namespace linked items", func(ctx context.Context, c *gitlab.Client, p workitemrest.CursorPage) (int, toolutil.PaginationOutput, error) {
+			return linked(NamespaceLinkedItems(ctx, c, NamespaceLinkedItemListInput{NamespaceWorkItem: namespace, CursorPage: p}))
 		}, namespaceBase + "linked_items", linkedItemsBody},
-		{"group linked items", func(ctx context.Context, c *gitlab.Client, p Page) (int, toolutil.PaginationOutput, error) {
-			return linked(GroupLinkedItems(ctx, c, GroupLinkedItemListInput{GroupWorkItem: group, Page: p}))
+		{"group linked items", func(ctx context.Context, c *gitlab.Client, p workitemrest.CursorPage) (int, toolutil.PaginationOutput, error) {
+			return linked(GroupLinkedItems(ctx, c, GroupLinkedItemListInput{GroupWorkItem: group, CursorPage: p}))
 		}, groupBase + "linked_items", linkedItemsBody},
-		{"project linked resources", func(ctx context.Context, c *gitlab.Client, p Page) (int, toolutil.PaginationOutput, error) {
+		{"project linked resources", func(ctx context.Context, c *gitlab.Client, p workitemrest.CursorPage) (int, toolutil.PaginationOutput, error) {
 			return resources(ProjectLinkedResources(ctx, c, ProjectListInput{project, p}))
 		}, projectBase + "linked_resources", linkedResourceBody},
-		{"namespace linked resources", func(ctx context.Context, c *gitlab.Client, p Page) (int, toolutil.PaginationOutput, error) {
+		{"namespace linked resources", func(ctx context.Context, c *gitlab.Client, p workitemrest.CursorPage) (int, toolutil.PaginationOutput, error) {
 			return resources(NamespaceLinkedResources(ctx, c, NamespaceListInput{namespace, p}))
 		}, namespaceBase + "linked_resources", linkedResourceBody},
-		{"group linked resources", func(ctx context.Context, c *gitlab.Client, p Page) (int, toolutil.PaginationOutput, error) {
+		{"group linked resources", func(ctx context.Context, c *gitlab.Client, p workitemrest.CursorPage) (int, toolutil.PaginationOutput, error) {
 			return resources(GroupLinkedResources(ctx, c, GroupListInput{group, p}))
 		}, groupBase + "linked_resources", linkedResourceBody},
-		{"project related branches", func(ctx context.Context, c *gitlab.Client, p Page) (int, toolutil.PaginationOutput, error) {
+		{"project related branches", func(ctx context.Context, c *gitlab.Client, p workitemrest.CursorPage) (int, toolutil.PaginationOutput, error) {
 			return branches(ProjectRelatedBranches(ctx, c, ProjectListInput{project, p}))
 		}, projectBase + "related_branches", relatedBranchBody},
-		{"namespace related branches", func(ctx context.Context, c *gitlab.Client, p Page) (int, toolutil.PaginationOutput, error) {
+		{"namespace related branches", func(ctx context.Context, c *gitlab.Client, p workitemrest.CursorPage) (int, toolutil.PaginationOutput, error) {
 			return branches(NamespaceRelatedBranches(ctx, c, NamespaceListInput{namespace, p}))
 		}, namespaceBase + "related_branches", relatedBranchBody},
-		{"group related branches", func(ctx context.Context, c *gitlab.Client, p Page) (int, toolutil.PaginationOutput, error) {
+		{"group related branches", func(ctx context.Context, c *gitlab.Client, p workitemrest.CursorPage) (int, toolutil.PaginationOutput, error) {
 			return branches(GroupRelatedBranches(ctx, c, GroupListInput{group, p}))
 		}, groupBase + "related_branches", relatedBranchBody},
-		{"project related merge requests", func(ctx context.Context, c *gitlab.Client, p Page) (int, toolutil.PaginationOutput, error) {
+		{"project related merge requests", func(ctx context.Context, c *gitlab.Client, p workitemrest.CursorPage) (int, toolutil.PaginationOutput, error) {
 			return related(ProjectRelatedMRs(ctx, c, ProjectListInput{project, p}))
 		}, projectBase + "related_merge_requests", relatedMRsBody},
-		{"namespace related merge requests", func(ctx context.Context, c *gitlab.Client, p Page) (int, toolutil.PaginationOutput, error) {
+		{"namespace related merge requests", func(ctx context.Context, c *gitlab.Client, p workitemrest.CursorPage) (int, toolutil.PaginationOutput, error) {
 			return related(NamespaceRelatedMRs(ctx, c, NamespaceListInput{namespace, p}))
 		}, namespaceBase + "related_merge_requests", relatedMRsBody},
-		{"group related merge requests", func(ctx context.Context, c *gitlab.Client, p Page) (int, toolutil.PaginationOutput, error) {
+		{"group related merge requests", func(ctx context.Context, c *gitlab.Client, p workitemrest.CursorPage) (int, toolutil.PaginationOutput, error) {
 			return related(GroupRelatedMRs(ctx, c, GroupListInput{group, p}))
 		}, groupBase + "related_merge_requests", relatedMRsBody},
 	}
@@ -207,7 +209,7 @@ func TestLists_BareCursor_SendTheRouteAndTheCursor(t *testing.T) {
 				query.Store(&q)
 				testutil.RespondJSON(w, http.StatusOK, tc.body)
 			}))
-			n, page, err := tc.call(t.Context(), client, Page{PerPage: 5, PageToken: cursor})
+			n, page, err := tc.call(t.Context(), client, workitemrest.CursorPage{PerPage: 5, PageToken: cursor})
 			if err != nil {
 				t.Fatalf("error: %v", err)
 			}
@@ -238,14 +240,14 @@ func TestLists_NextLink_IsFollowedWhole(t *testing.T) {
 			}
 			listing := &testutil.KeysetListing{Path: unescaped, Param: "cursor", Value: cursor, First: tc.body, Second: `[]`}
 			client := testutil.NewTestClient(t, listing)
-			_, first, err := tc.call(t.Context(), client, Page{PerPage: 1})
+			_, first, err := tc.call(t.Context(), client, workitemrest.CursorPage{PerPage: 1})
 			if err != nil {
 				t.Fatalf("first page: %v", err)
 			}
 			if !first.HasMore || first.NextPageToken != listing.NextLink() {
 				t.Fatalf("first page pagination = %+v, want the next link %s", first, listing.NextLink())
 			}
-			n, second, err := tc.call(t.Context(), client, Page{PageToken: first.NextPageToken})
+			n, second, err := tc.call(t.Context(), client, workitemrest.CursorPage{PageToken: first.NextPageToken})
 			if err != nil {
 				t.Fatalf("second page: %v", err)
 			}
@@ -258,6 +260,49 @@ func TestLists_NextLink_IsFollowedWhole(t *testing.T) {
 				t.Errorf("queries = %v, want the second to be exactly %v", queries, want)
 			}
 		})
+	}
+}
+
+// TestLists_TokenThatIsNoLink_IsSentAsTheCursor holds every list handed a
+// page_token that holds a '?' but does not parse as a link with a query to
+// the cursor it is: sent as one, so GitLab refuses it, rather than dropped,
+// which would bring back the first page as if it were the page asked for.
+func TestLists_TokenThatIsNoLink_IsSentAsTheCursor(t *testing.T) {
+	for _, token := range []string{"abc?", "%zz?cursor=x"} {
+		for _, tc := range listCases() {
+			t.Run(tc.name+" "+token, func(t *testing.T) {
+				var query atomic.Pointer[url.Values]
+				client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					q := r.URL.Query()
+					query.Store(&q)
+					testutil.RespondJSON(w, http.StatusOK, `[]`)
+				}))
+				if _, _, err := tc.call(t.Context(), client, workitemrest.CursorPage{PageToken: token}); err != nil {
+					t.Fatalf("error: %v", err)
+				}
+				want := url.Values{"cursor": {token}}
+				if got := query.Load(); got == nil || !maps.EqualFunc(*got, want, slices.Equal) {
+					t.Errorf("query = %v, want exactly %v", got, want)
+				}
+			})
+		}
+	}
+}
+
+// TestLists_PerPageOutOfRange_IsRefusedBeforeAnyRequest holds every list to
+// refusing, with nothing sent, a per_page GitLab would answer with 400.
+func TestLists_PerPageOutOfRange_IsRefusedBeforeAnyRequest(t *testing.T) {
+	for _, perPage := range []int{-1, 101, 500} {
+		for _, tc := range listCases() {
+			t.Run(fmt.Sprintf("%s %d", tc.name, perPage), func(t *testing.T) {
+				client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+				_, _, err := tc.call(t.Context(), client, workitemrest.CursorPage{PerPage: perPage})
+				want := fmt.Sprintf("per_page must be between 1 and 100, got %d", perPage)
+				if err == nil || !strings.Contains(err.Error(), want) {
+					t.Errorf("error = %v, want %q", err, want)
+				}
+			})
+		}
 	}
 }
 
@@ -449,27 +494,27 @@ func TestLists_MissingScope_IsRefusedBeforeAnyRequest(t *testing.T) {
 		{name: "no project", call: func(ctx context.Context, c *gitlab.Client) error {
 			_, err := ProjectAwardEmoji(ctx, c, ProjectListInput{WorkItemIID: 2})
 			return err
-		}, field: paramProjectID},
+		}, field: workitemrest.ParamProjectID},
 		{name: "no project work item", call: func(ctx context.Context, c *gitlab.Client) error {
 			_, err := ProjectTodos(ctx, c, ProjectTodoListInput{ProjectID: "5"})
 			return err
-		}, field: paramWorkItemIID},
+		}, field: workitemrest.ParamWorkItemIID},
 		{name: "no namespace", call: func(ctx context.Context, c *gitlab.Client) error {
 			_, err := NamespaceLinkedItems(ctx, c, NamespaceLinkedItemListInput{NamespaceID: " ", WorkItemIID: 2})
 			return err
-		}, field: paramNamespaceID},
+		}, field: workitemrest.ParamNamespaceID},
 		{name: "no namespace work item", call: func(ctx context.Context, c *gitlab.Client) error {
 			_, err := NamespaceEmailParticipants(ctx, c, NamespaceEmailParticipantListInput{NamespaceID: "g"})
 			return err
-		}, field: paramWorkItemIID},
+		}, field: workitemrest.ParamWorkItemIID},
 		{name: "no group", call: func(ctx context.Context, c *gitlab.Client) error {
 			_, err := GroupRelatedMRs(ctx, c, GroupListInput{WorkItemIID: 3})
 			return err
-		}, field: paramGroupID},
+		}, field: workitemrest.ParamGroupID},
 		{name: "no group work item", call: func(ctx context.Context, c *gitlab.Client) error {
 			_, err := GroupFeatureFlags(ctx, c, GroupListInput{GroupID: "7", WorkItemIID: -1})
 			return err
-		}, field: paramWorkItemIID},
+		}, field: workitemrest.ParamWorkItemIID},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -563,7 +608,7 @@ func TestLists_Context_IsCarriedByTheRequest(t *testing.T) {
 			ctx, client := testutil.CancelOnArrival(t, func(w http.ResponseWriter, _ *http.Request) {
 				testutil.RespondJSON(w, http.StatusOK, `[]`)
 			})
-			if _, _, err := tc.call(ctx, client, Page{}); !errors.Is(err, context.Canceled) {
+			if _, _, err := tc.call(ctx, client, workitemrest.CursorPage{}); !errors.Is(err, context.Canceled) {
 				t.Fatalf("error = %v, want context.Canceled", err)
 			}
 		})
@@ -576,7 +621,7 @@ func TestLists_EndedContext_SendsNothing(t *testing.T) {
 	for _, tc := range listCases() {
 		t.Run(tc.name, func(t *testing.T) {
 			client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
-			if _, _, err := tc.call(testutil.CancelledCtx(t), client, Page{}); !errors.Is(err, context.Canceled) {
+			if _, _, err := tc.call(testutil.CancelledCtx(t), client, workitemrest.CursorPage{}); !errors.Is(err, context.Canceled) {
 				t.Errorf("error = %v, want context.Canceled", err)
 			}
 		})

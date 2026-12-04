@@ -8,11 +8,11 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"strings"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/workitemrest"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
@@ -33,23 +33,27 @@ const (
 	opReorder = "work_item_child_reorder"
 )
 
-// The parameters a refusal before any request names.
+// The parameters of a reorder a refusal before any request names; the scope
+// and the work item are named by workitemrest's.
 const (
-	paramNamespaceID = "namespace_id"
-	paramWorkItemIID = "work_item_iid"
-	paramChildID     = "child_id"
+	paramChildID      = "child_id"
+	paramMoveBeforeID = "move_before_id"
+	paramMoveAfterID  = "move_after_id"
 )
 
 // The hints a refusal carries. GitLab answers 404 while the
 // work_item_rest_api flag is off for the caller, which it is by default, as
 // it does for a work item the caller cannot read or a child that is not the
-// parent's; 400 for a cursor it cannot read; and 422 for a reorder it cannot
-// apply.
+// parent's ([workitemrest.NotFoundHint] adds the flag to what to verify);
+// 400 for a cursor it cannot read; and 422 for a reorder it cannot apply.
 const (
-	hintNotFound   = "GitLab serves the work item REST API only while the work_item_rest_api feature flag is on for the caller, which it is not by default, and answers 404 while it is off; otherwise check the namespace and the work_item_iid with issue.work_item_get, and that child_id is the ID (not the IID) of one of its children"
+	verifyNotFound = "check the namespace and the work_item_iid with issue.work_item_get, and that child_id is the ID (not the IID) of one of its children"
 	hintBadRequest = "pass page_token back exactly as next_page_token published it, keep per_page between 1 and 100, and use state opened or closed"
 	hintReorder    = "move_before_id and move_after_id take the ID (not the IID) of another child of the same parent that the caller can read"
 )
+
+// hintNotFound is the hint of a 404 from either route.
+var hintNotFound = workitemrest.NotFoundHint(verifyNotFound)
 
 // errNoSibling is the refusal of a reorder that names no sibling to move the
 // child next to, which GitLab requires one of.
@@ -71,11 +75,10 @@ type NamespaceWorkItem struct {
 // ListFilter is the filter, the field selection and the page of a child
 // list. GitLab pages it by an opaque cursor only, so there is no page number.
 type ListFilter struct {
-	State     string   `json:"state,omitempty"      jsonschema:"Return only children in this state: opened or closed"`
-	Fields    []string `json:"fields,omitempty"     jsonschema:"Base fields of each child to return, such as state, confidential, created_at, updated_at, closed_at, author, work_item_type, reference and web_url. GitLab returns id, iid, global_id and title when it is left out. create_note_email is never returned"`
-	Features  []string `json:"features,omitempty"   jsonschema:"Feature payloads of each child to return, such as description, assignees, labels, milestone and start_and_due_date. None is returned unless named"`
-	PerPage   int      `json:"per_page,omitempty"   jsonschema:"Items per page. Defaults to 20, minimum 1, maximum 100"`
-	PageToken string   `json:"page_token,omitempty" jsonschema:"Next page of the listing: the next_page_token of the previous response of this action, passed back unchanged. Leave it empty for the first page. GitLab pages this list by cursor only, so it has no page number"`
+	State    string   `json:"state,omitempty"    jsonschema:"Return only children in this state: opened or closed"`
+	Fields   []string `json:"fields,omitempty"   jsonschema:"Base fields of each child to return, such as state, confidential, created_at, updated_at, closed_at, author, work_item_type, reference and web_url. GitLab returns id, iid, global_id and title when it is left out. create_note_email is never returned"`
+	Features []string `json:"features,omitempty" jsonschema:"Feature payloads of each child to return, such as description, assignees, labels, milestone and start_and_due_date. None is returned unless named"`
+	workitemrest.CursorPage
 }
 
 // Move names the child to move and the sibling to place it next to.
@@ -207,15 +210,11 @@ type reorderBody struct {
 }
 
 // query maps the filter onto the query: a page_token that is a next link a
-// previous response published is applied whole by
-// [toolutil.KeysetContinuation], and any other is a bare cursor, sent as
-// one.
+// previous response published is applied whole by the page's continuation,
+// and any other is a bare cursor, sent as one ([workitemrest.CursorPage]
+// decides which by the test the continuation applies).
 func (f ListFilter) query() listQuery {
-	q := listQuery{PerPage: f.PerPage, State: f.State, Fields: f.Fields, Features: f.Features}
-	if !strings.Contains(f.PageToken, "?") {
-		q.Cursor = f.PageToken
-	}
-	return q
+	return listQuery{Cursor: f.Cursor(), PerPage: f.PerPage, State: f.State, Fields: f.Fields, Features: f.Features}
 }
 
 // body maps the move onto the body of the reorder.
@@ -223,13 +222,22 @@ func (m Move) body() reorderBody {
 	return reorderBody{MoveBeforeID: m.MoveBeforeID, MoveAfterID: m.MoveAfterID}
 }
 
-// check refuses, before any request, a move that names no child or no
-// sibling.
+// check refuses, before any request, a move that names no child, a sibling
+// ID that is negative, or no sibling. A negative ID is refused by name rather
+// than sent: the body leaves out only a zero, and GitLab lets move_before_id
+// win over move_after_id, so move_before_id -1 beside a valid move_after_id
+// would be the one it reads and refuses.
 func (m Move) check(op string) error {
 	if m.ChildID <= 0 {
 		return toolutil.ErrRequiredInt64(op, paramChildID)
 	}
-	if m.MoveBeforeID <= 0 && m.MoveAfterID <= 0 {
+	if m.MoveBeforeID < 0 {
+		return fmt.Errorf("%s: %s must be the positive ID of a sibling, got %d", op, paramMoveBeforeID, m.MoveBeforeID)
+	}
+	if m.MoveAfterID < 0 {
+		return fmt.Errorf("%s: %s must be the positive ID of a sibling, got %d", op, paramMoveAfterID, m.MoveAfterID)
+	}
+	if m.MoveBeforeID == 0 && m.MoveAfterID == 0 {
 		return fmt.Errorf("%s: %w", op, errNoSibling)
 	}
 	return nil
@@ -238,22 +246,13 @@ func (m Move) check(op string) error {
 // check refuses, before any request, a call that has ended or names no
 // project or no work item.
 func (w ProjectWorkItem) check(ctx context.Context, op string) error {
-	return toolutil.RequireProjectItem(ctx, op, w.ProjectID, paramWorkItemIID, w.WorkItemIID)
+	return workitemrest.RequireTarget(ctx, op, workitemrest.ParamProjectID, w.ProjectID, w.WorkItemIID)
 }
 
 // check refuses, before any request, a call that has ended or names no
 // namespace or no work item.
 func (w NamespaceWorkItem) check(ctx context.Context, op string) error {
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	if strings.TrimSpace(w.NamespaceID.String()) == "" {
-		return toolutil.ErrRequiredString(op, paramNamespaceID)
-	}
-	if w.WorkItemIID <= 0 {
-		return toolutil.ErrRequiredInt64(op, paramWorkItemIID)
-	}
-	return nil
+	return workitemrest.RequireTarget(ctx, op, workitemrest.ParamNamespaceID, w.NamespaceID, w.WorkItemIID)
 }
 
 // ListProject lists the children of a project's work item, through GET
@@ -304,10 +303,13 @@ func ReorderNamespace(ctx context.Context, client *gitlabclient.Client, input Na
 	return reorder(ctx, client, path, input.body())
 }
 
-// list sends the GET of one page of children and decodes it.
+// list sends the GET of one page of children and decodes it, refusing first
+// a per_page GitLab would refuse.
 func list(ctx context.Context, client *gitlabclient.Client, path string, filter ListFilter) (ListOutput, error) {
-	continuation := toolutil.KeysetContinuation(toolutil.KeysetPaginationInput{PageToken: filter.PageToken})
-	req, err := client.GL().NewRequest(http.MethodGet, path, filter.query(), []gl.RequestOptionFunc{gl.WithContext(ctx), continuation})
+	if err := filter.Check(opList); err != nil {
+		return ListOutput{}, err
+	}
+	req, err := client.GL().NewRequest(http.MethodGet, path, filter.query(), []gl.RequestOptionFunc{gl.WithContext(ctx), filter.Continuation()})
 	if err != nil {
 		return ListOutput{}, toolutil.WrapErr(opList, err)
 	}

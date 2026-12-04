@@ -25,6 +25,7 @@ import (
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/workitemrest"
 )
 
 // cursor is a cursor as GitLab writes one.
@@ -133,6 +134,32 @@ func TestList_NextLink_IsFollowedWhole(t *testing.T) {
 	}
 }
 
+// TestList_TokenThatIsNoLink_IsSentAsTheCursor holds a page_token that holds
+// a '?' but does not parse as a link with a query to the cursor it is: sent
+// as one, so GitLab refuses it, rather than dropped, which would bring back
+// the first page as if it were the page asked for.
+func TestList_TokenThatIsNoLink_IsSentAsTheCursor(t *testing.T) {
+	for _, token := range []string{"abc?", "%zz?cursor=x"} {
+		for _, tc := range listCases {
+			t.Run(tc.name+" "+token, func(t *testing.T) {
+				var query atomic.Pointer[url.Values]
+				client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					q := r.URL.Query()
+					query.Store(&q)
+					testutil.RespondJSON(w, http.StatusOK, `[]`)
+				}))
+				if _, err := tc.call(t.Context(), client, ListFilter{PageToken: token}); err != nil {
+					t.Fatalf("error: %v", err)
+				}
+				want := url.Values{"cursor": {token}}
+				if got := query.Load(); got == nil || !maps.EqualFunc(*got, want, slices.Equal) {
+					t.Errorf("query = %v, want exactly %v", got, want)
+				}
+			})
+		}
+	}
+}
+
 // TestReorder_SendsTheChildAndTheSibling holds each reorder to its route,
 // to the body naming the sibling and to the child it answers.
 func TestReorder_SendsTheChildAndTheSibling(t *testing.T) {
@@ -230,11 +257,19 @@ func TestHandlers_MissingArguments_AreRefusedBeforeAnyRequest(t *testing.T) {
 		{name: "list without namespace", call: func(ctx context.Context, c *gitlab.Client) error {
 			_, err := ListNamespace(ctx, c, NamespaceListInput{WorkItemIID: 2})
 			return err
-		}, want: paramNamespaceID},
+		}, want: workitemrest.ParamNamespaceID},
 		{name: "list without namespace work item", call: func(ctx context.Context, c *gitlab.Client) error {
 			_, err := ListNamespace(ctx, c, NamespaceListInput{NamespaceID: "g"})
 			return err
-		}, want: paramWorkItemIID},
+		}, want: workitemrest.ParamWorkItemIID},
+		{name: "list with per_page above the maximum", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := ListProject(ctx, c, ProjectListInput{ProjectWorkItem: project, PerPage: 500})
+			return err
+		}, want: "per_page must be between 1 and 100, got 500"},
+		{name: "list with a negative per_page", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := ListNamespace(ctx, c, NamespaceListInput{NamespaceWorkItem: namespace, PerPage: -1})
+			return err
+		}, want: "per_page must be between 1 and 100, got -1"},
 		{name: "reorder without child", call: func(ctx context.Context, c *gitlab.Client) error {
 			_, err := ReorderProject(ctx, c, ProjectReorderInput{ProjectWorkItem: project, MoveBeforeID: 3})
 			return err
@@ -243,14 +278,22 @@ func TestHandlers_MissingArguments_AreRefusedBeforeAnyRequest(t *testing.T) {
 			_, err := ReorderNamespace(ctx, c, NamespaceReorderInput{NamespaceWorkItem: namespace, ChildID: 101})
 			return err
 		}, want: "move_before_id, the ID of the sibling the child goes after, or move_after_id, the ID of the sibling the child goes before"},
+		{name: "reorder with a negative move_before_id beside a valid move_after_id", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := ReorderProject(ctx, c, ProjectReorderInput{ProjectWorkItem: project, ChildID: 101, MoveBeforeID: -1, MoveAfterID: 5})
+			return err
+		}, want: "move_before_id must be the positive ID of a sibling, got -1"},
+		{name: "reorder with a negative move_after_id beside a valid move_before_id", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := ReorderNamespace(ctx, c, NamespaceReorderInput{NamespaceWorkItem: namespace, ChildID: 101, MoveBeforeID: 5, MoveAfterID: -3})
+			return err
+		}, want: "move_after_id must be the positive ID of a sibling, got -3"},
 		{name: "reorder without project work item", call: func(ctx context.Context, c *gitlab.Client) error {
 			_, err := ReorderProject(ctx, c, ProjectReorderInput{ProjectID: "5", ChildID: 1, MoveAfterID: 2})
 			return err
-		}, want: paramWorkItemIID},
+		}, want: workitemrest.ParamWorkItemIID},
 		{name: "reorder without namespace", call: func(ctx context.Context, c *gitlab.Client) error {
 			_, err := ReorderNamespace(ctx, c, NamespaceReorderInput{ChildID: 1, MoveAfterID: 2})
 			return err
-		}, want: paramNamespaceID},
+		}, want: workitemrest.ParamNamespaceID},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

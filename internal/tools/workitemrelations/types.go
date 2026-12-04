@@ -4,6 +4,7 @@
 package workitemrelations
 
 import (
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/workitemrest"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
@@ -29,13 +30,6 @@ type GroupWorkItem struct {
 	WorkItemIID int64                `json:"work_item_iid" jsonschema:"Internal ID (IID) of the group's work item, such as an epic's, the number its URL shows,required"`
 }
 
-// Page is the paging every list takes. GitLab pages these lists by an opaque
-// cursor only, so there is no page number.
-type Page struct {
-	PerPage   int    `json:"per_page,omitempty"   jsonschema:"Items per page. Defaults to 20, minimum 1, maximum 100"`
-	PageToken string `json:"page_token,omitempty" jsonschema:"Next page of the listing: the next_page_token of the previous response of this action, passed back unchanged. Leave it empty for the first page. GitLab pages this list by cursor only, so it has no page number"`
-}
-
 // TodoFilter is the filter of the to-do lists.
 type TodoFilter struct {
 	State string `json:"state,omitempty" jsonschema:"Return only the caller's to-do items in this state: pending or done. Both are returned when it is left out"`
@@ -59,19 +53,19 @@ type LinkedItemFilter struct {
 // ProjectListInput lists one relation of a project's work item.
 type ProjectListInput struct {
 	ProjectWorkItem
-	Page
+	workitemrest.CursorPage
 }
 
 // NamespaceListInput lists one relation of a namespace's work item.
 type NamespaceListInput struct {
 	NamespaceWorkItem
-	Page
+	workitemrest.CursorPage
 }
 
 // GroupListInput lists one relation of a group's work item.
 type GroupListInput struct {
 	GroupWorkItem
-	Page
+	workitemrest.CursorPage
 }
 
 // ProjectTodoListInput lists the caller's to-do items on a project's work
@@ -79,7 +73,7 @@ type GroupListInput struct {
 type ProjectTodoListInput struct {
 	ProjectWorkItem
 	TodoFilter
-	Page
+	workitemrest.CursorPage
 }
 
 // NamespaceTodoListInput lists the caller's to-do items on a namespace's
@@ -87,14 +81,14 @@ type ProjectTodoListInput struct {
 type NamespaceTodoListInput struct {
 	NamespaceWorkItem
 	TodoFilter
-	Page
+	workitemrest.CursorPage
 }
 
 // GroupTodoListInput lists the caller's to-do items on a group's work item.
 type GroupTodoListInput struct {
 	GroupWorkItem
 	TodoFilter
-	Page
+	workitemrest.CursorPage
 }
 
 // ProjectEmailParticipantListInput lists the email participants of a
@@ -102,7 +96,7 @@ type GroupTodoListInput struct {
 type ProjectEmailParticipantListInput struct {
 	ProjectWorkItem
 	EmailParticipantFields
-	Page
+	workitemrest.CursorPage
 }
 
 // NamespaceEmailParticipantListInput lists the email participants of a
@@ -110,7 +104,7 @@ type ProjectEmailParticipantListInput struct {
 type NamespaceEmailParticipantListInput struct {
 	NamespaceWorkItem
 	EmailParticipantFields
-	Page
+	workitemrest.CursorPage
 }
 
 // GroupEmailParticipantListInput lists the email participants of a group's
@@ -118,7 +112,7 @@ type NamespaceEmailParticipantListInput struct {
 type GroupEmailParticipantListInput struct {
 	GroupWorkItem
 	EmailParticipantFields
-	Page
+	workitemrest.CursorPage
 }
 
 // ProjectLinkedItemListInput lists the items linked to a project's work
@@ -126,7 +120,7 @@ type GroupEmailParticipantListInput struct {
 type ProjectLinkedItemListInput struct {
 	ProjectWorkItem
 	LinkedItemFilter
-	Page
+	workitemrest.CursorPage
 }
 
 // NamespaceLinkedItemListInput lists the items linked to a namespace's work
@@ -134,14 +128,14 @@ type ProjectLinkedItemListInput struct {
 type NamespaceLinkedItemListInput struct {
 	NamespaceWorkItem
 	LinkedItemFilter
-	Page
+	workitemrest.CursorPage
 }
 
 // GroupLinkedItemListInput lists the items linked to a group's work item.
 type GroupLinkedItemListInput struct {
 	GroupWorkItem
 	LinkedItemFilter
-	Page
+	workitemrest.CursorPage
 }
 
 // UserOutput is API::Entities::UserBasic as a row nests it.
