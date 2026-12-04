@@ -812,6 +812,35 @@ var declaredUndocumentedEndpoints = []endpointDeclaration{
 	{Shape: "/*/*/-/work_items/*/related_branches", Methods: []string{"GET"}, Category: categoryUndocumentedAPI, Reason: workItemRESTReason},
 	{Shape: "/*/*/-/work_items/*/related_merge_requests", Methods: []string{"GET"}, Category: categoryUndocumentedAPI, Reason: workItemRESTReason},
 	{
+		Shape:    "/admin/active_context/...",
+		Category: categoryUndocumentedAPI,
+		Reason: "no page under doc/api spells the ActiveContext API out: ee/lib/api/admin/ai/active_context.rb mounts the " +
+			"connection list, activate and deactivate, the collection update, the enabled namespace update and the dead " +
+			"queue's clear and replay, the live record holds the seven, and the admin.active_context_* actions send them.",
+	},
+	{
+		Shape:    "/admin/zoekt/...",
+		Category: categoryUndocumentedAPI,
+		Reason: "no page under doc/api spells the Zoekt API out: ee/lib/api/admin/search/zoekt.rb mounts the node list, a " +
+			"node's indexed namespaces with their assignment and removal, a namespace's replica override and a project's " +
+			"index, the live record holds the six, and the admin.zoekt_* actions send them.",
+	},
+	{
+		Shape:    "/elasticsearch_indexed_namespaces/*",
+		Methods:  []string{"PUT"},
+		Category: categoryDeprecatedRoute,
+		Reason: "ee/lib/api/elasticsearch_indexed_namespaces.rb marks the rollout and rollback deprecated and for GitLab.com " +
+			"use only, and no page under doc/api spells them out; the live record holds both, and " +
+			"admin.elasticsearch_namespace_rollout and admin.elasticsearch_namespace_rollback send them.",
+	},
+	{
+		Shape:    "/admin/knowledge_graph/namespaces/...",
+		Category: categoryUndocumentedAPI,
+		Reason: "no page under doc/api spells the Knowledge Graph's enabled namespaces out: ee/lib/api/admin/knowledge_graph.rb " +
+			"mounts their list, enable and disable, the live record holds the three, and the admin.knowledge_graph_namespace_* " +
+			"actions send them.",
+	},
+	{
 		Shape:    "//sidekiq/...",
 		Category: categoryClientDefect,
 		Reason: "client-go declares the four Sidekiq routes with a leading slash (sidekiq_metrics.go), against its " +

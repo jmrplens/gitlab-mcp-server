@@ -630,6 +630,7 @@ func TestActionSpecs_InputSchemaOverrides_CoverExactlyTheDocumentedActions(t *te
 	slices.Sort(overridden)
 
 	want := []string{
+		"active_context_namespace_update",
 		"broadcast_message_create",
 		"broadcast_message_update",
 		"bulk_import_entity_list",
@@ -644,6 +645,8 @@ func TestActionSpecs_InputSchemaOverrides_CoverExactlyTheDocumentedActions(t *te
 		"data_management_list",
 		"db_dictionary_table_list",
 		"db_migration_mark",
+		"elasticsearch_namespace_rollback",
+		"elasticsearch_namespace_rollout",
 		"feature_set",
 		"import_bitbucket",
 		"import_bitbucket_server",

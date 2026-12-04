@@ -1456,6 +1456,47 @@ var upstreamWaits = []Entry{
 		},
 		Reason: "client-go's NamespacesService reads namespaces and models none of the billing routes GitLab's subscription portal drives, nor the credit card validation of a user, so the admin.namespace_*, admin.storage_limit_exclusion_* and admin.credit_card_validation_update actions send each route through NewRequest",
 	},
+	{
+		Category: CategoryUpstream,
+		Sites:    []string{"activecontext.send"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "GET /admin/active_context/connections"},
+			NoMethodFor{Route: "PUT /admin/active_context/connections/activate"},
+			NoMethodFor{Route: "PUT /admin/active_context/connections/deactivate"},
+			NoMethodFor{Route: "PUT /admin/active_context/collections/:"},
+			NoMethodFor{Route: "PUT /admin/active_context/code/enabled_namespaces"},
+			NoMethodFor{Route: "DELETE /admin/active_context/dead_queue"},
+			NoMethodFor{Route: "POST /admin/active_context/dead_queue/replay"},
+		},
+		Reason: "client-go models none of the ActiveContext API (ee/lib/api/admin/ai/active_context.rb), so the admin.active_context_* actions send each route through NewRequest and decode the connection, collection and enabled namespace into types of their own",
+	},
+	{
+		Category: CategoryUpstream,
+		Sites:    []string{"zoekt.send"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "GET /admin/zoekt/shards"},
+			NoMethodFor{Route: "GET /admin/zoekt/shards/:/indexed_namespaces"},
+			NoMethodFor{Route: "PUT /admin/zoekt/shards/:/indexed_namespaces/:"},
+			NoMethodFor{Route: "DELETE /admin/zoekt/shards/:/indexed_namespaces/:"},
+			NoMethodFor{Route: "PATCH /admin/zoekt/namespaces/:"},
+			NoMethodFor{Route: "PUT /admin/zoekt/projects/:/index"},
+		},
+		Reason: "client-go models none of the Zoekt API (ee/lib/api/admin/search/zoekt.rb), so the admin.zoekt_* actions send each route through NewRequest and decode the node and the indexed namespace into types of their own",
+	},
+	{
+		Category: CategoryUpstream,
+		Sites:    []string{"searchadmin.send"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "GET /admin/search/migrations"},
+			NoMethodFor{Route: "GET /admin/search/migrations/:"},
+			NoMethodFor{Route: "PUT /elasticsearch_indexed_namespaces/rollout"},
+			NoMethodFor{Route: "PUT /elasticsearch_indexed_namespaces/rollback"},
+			NoMethodFor{Route: "GET /admin/knowledge_graph/namespaces"},
+			NoMethodFor{Route: "PUT /admin/knowledge_graph/namespaces/:"},
+			NoMethodFor{Route: "DELETE /admin/knowledge_graph/namespaces/:"},
+		},
+		Reason: "client-go models neither the advanced search migrations, the Elasticsearch namespace rollout nor the Knowledge Graph's enabled namespaces, so admin.search_migration_*, admin.elasticsearch_namespace_* and admin.knowledge_graph_namespace_* send each route through NewRequest and decode the migration and the enabled namespace into types of their own",
+	},
 }
 
 // rawReasons are the raw requests and request options that wait on nothing
