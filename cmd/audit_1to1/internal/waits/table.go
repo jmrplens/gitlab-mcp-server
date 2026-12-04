@@ -61,6 +61,23 @@ var pagedWithoutOptions = []string{
 	"Users.ListGPGKeysForUser",
 }
 
+// workItemRelationRoutes are the nine relation lists of a work item at each
+// of the three scopes the work item REST API serves them at, a predicate per
+// route, which workitemrelations.get sends.
+func workItemRelationRoutes() []Predicate {
+	lists := []string{
+		"award_emoji", "closing_merge_requests", "current_user_todos", "email_participants", "feature_flags",
+		"linked_items", "linked_resources", "related_branches", "related_merge_requests",
+	}
+	predicates := make([]Predicate, 0, 3*len(lists))
+	for _, scope := range []string{"projects", "namespaces", "groups"} {
+		for _, list := range lists {
+			predicates = append(predicates, NoMethodFor{Route: "GET /" + scope + "/:/-/work_items/:/" + list})
+		}
+	}
+	return predicates
+}
+
 // The pointer types several FieldKind predicates hold an option field to,
 // spelled as FieldKind spells them.
 const (
@@ -856,6 +873,23 @@ var upstreamWaits = []Entry{
 			NoMethodFor{Route: "GET /groups/:/-/debian_distributions/:/key.asc"},
 		},
 		Reason: "client-go models none of the twelve Debian distribution routes of a project and a group, so the package.debian_distribution_* and package.group_debian_distribution_* actions send each request through NewRequest, the distribution decoding into the package's own type and the key read as the plain text GitLab answers",
+	},
+	{
+		Category:   CategoryUpstream,
+		Sites:      []string{"workitemrelations.get"},
+		Predicates: workItemRelationRoutes(),
+		Reason:     "client-go's work item REST service is unexported and models only the read of one work item, so the twenty-seven relation lists of a project's, a namespace's and a group's work item (issue.work_item_*_list, issue.namespace_work_item_*_list and issue.group_work_item_*_list) send each GET through NewRequest, the rows decoding into the package's own types",
+	},
+	{
+		Category: CategoryUpstream,
+		Sites:    []string{"workitemchildren.list", "workitemchildren.reorder"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "GET /projects/:/-/work_items/:/children"},
+			NoMethodFor{Route: "PUT /projects/:/-/work_items/:/children/:"},
+			NoMethodFor{Route: "GET /namespaces/:/-/work_items/:/children"},
+			NoMethodFor{Route: "PUT /namespaces/:/-/work_items/:/children/:"},
+		},
+		Reason: "client-go's work item REST service is unexported and models only the read of one work item, so issue.work_item_child_list and child_reorder and their namespace twins send the list and the reorder of a work item's children through NewRequest, the children decoding into the package's own type",
 	},
 	{
 		Category: CategoryUpstream,

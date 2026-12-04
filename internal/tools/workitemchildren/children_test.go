@@ -1,0 +1,335 @@
+// Copyright (c) 2026 José M. Requena Plens
+// SPDX-License-Identifier: MIT
+
+// children_test.go covers the four child handlers: the route, query and
+// body each sends at its scope, the cursor and the next link a list follows,
+// the child each decodes, the refusals before any request, the hints
+// GitLab's refusals carry and the context each request carries.
+package workitemchildren
+
+import (
+	"context"
+	"errors"
+	"io"
+	"maps"
+	"net/http"
+	"net/url"
+	"slices"
+	"strings"
+	"sync/atomic"
+	"testing"
+
+	"github.com/hashicorp/go-retryablehttp"
+	gl "gitlab.com/gitlab-org/api/client-go/v3"
+
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
+)
+
+// cursor is a cursor as GitLab writes one.
+const cursor = "eyJpZCI6IjE0In0"
+
+// childJSON is one API::Entities::WorkItemBasic with the fields a caller
+// asked for beside the four GitLab always sends.
+const childJSON = `{"id":101,"global_id":"gid://gitlab/WorkItem/101","iid":5,"title":"First task","state":"opened",` +
+	`"work_item_type":{"id":5,"name":"Task","icon_name":"work-item-task"},"web_url":"https://gitlab.example.com/g/p/-/work_items/5",` +
+	`"has_children":false,"features":{"labels":{"labels":[]}}}`
+
+// The two containers the cases name.
+var (
+	project   = ProjectWorkItem{ProjectID: "g/p", WorkItemIID: 2}
+	namespace = NamespaceWorkItem{NamespaceID: "g/p", WorkItemIID: 2}
+)
+
+// listCall calls one of the two lists with a filter.
+type listCall func(context.Context, *gitlab.Client, ListFilter) (ListOutput, error)
+
+// listCases are the two lists and the route each sends.
+var listCases = []struct {
+	name string
+	call listCall
+	path string
+}{
+	{name: "project", call: func(ctx context.Context, c *gitlab.Client, f ListFilter) (ListOutput, error) {
+		return ListProject(ctx, c, ProjectListInput{ProjectWorkItem: project, ListFilter: f})
+	}, path: "/api/v4/projects/g%2Fp/-/work_items/2/children"},
+	{name: "namespace", call: func(ctx context.Context, c *gitlab.Client, f ListFilter) (ListOutput, error) {
+		return ListNamespace(ctx, c, NamespaceListInput{NamespaceWorkItem: namespace, ListFilter: f})
+	}, path: "/api/v4/namespaces/g%2Fp/-/work_items/2/children"},
+}
+
+// TestList_FiltersAndCursor_AreSentAsGitLabNamesThem holds each list to its
+// route and to the filters, fields, features, page size and bare cursor it
+// was given, and to the child the mock answers with.
+func TestList_FiltersAndCursor_AreSentAsGitLabNamesThem(t *testing.T) {
+	for _, tc := range listCases {
+		t.Run(tc.name, func(t *testing.T) {
+			var path atomic.Value
+			var query atomic.Pointer[url.Values]
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				path.Store(r.Method + " " + r.URL.EscapedPath())
+				q := r.URL.Query()
+				query.Store(&q)
+				testutil.RespondJSON(w, http.StatusOK, "["+childJSON+"]")
+			}))
+			out, err := tc.call(t.Context(), client, ListFilter{
+				State: "opened", Fields: []string{"state", "web_url"}, Features: []string{"labels"}, PerPage: 10, PageToken: cursor,
+			})
+			if err != nil {
+				t.Fatalf("error: %v", err)
+			}
+			if path.Load() != http.MethodGet+" "+tc.path {
+				t.Errorf("request = %v, want GET %s", path.Load(), tc.path)
+			}
+			want := url.Values{"state": {"opened"}, "fields": {"state,web_url"}, "features": {"labels"}, "per_page": {"10"}, "cursor": {cursor}}
+			if got := *query.Load(); !maps.EqualFunc(got, want, slices.Equal) {
+				t.Errorf("query = %v, want %v", got, want)
+			}
+			if len(out.Children) != 1 {
+				t.Fatalf("children = %+v, want one", out.Children)
+			}
+			child := out.Children[0]
+			if child.ID != 101 || child.IID != 5 || child.WorkItemType == nil || child.WorkItemType.Name != "Task" ||
+				child.HasChildren == nil || *child.HasChildren || child.Features["labels"] == nil {
+				t.Errorf("child = %+v, want every key of the entity", child)
+			}
+		})
+	}
+}
+
+// TestList_NextLink_IsFollowedWhole reads each list past its first page
+// through the next_page_token it publishes.
+func TestList_NextLink_IsFollowedWhole(t *testing.T) {
+	for _, tc := range listCases {
+		t.Run(tc.name, func(t *testing.T) {
+			// The listing compares the path as the mock reads it, unescaped.
+			unescaped, err := url.PathUnescape(tc.path)
+			if err != nil {
+				t.Fatalf("unescape %s: %v", tc.path, err)
+			}
+			listing := &testutil.KeysetListing{Path: unescaped, Param: "cursor", Value: cursor, First: "[" + childJSON + "]", Second: `[]`}
+			client := testutil.NewTestClient(t, listing)
+			first, err := tc.call(t.Context(), client, ListFilter{State: "opened", PerPage: 1})
+			if err != nil {
+				t.Fatalf("first page: %v", err)
+			}
+			if !first.Pagination.HasMore || first.Pagination.NextPageToken != listing.NextLink() {
+				t.Fatalf("first page pagination = %+v, want the next link %s", first.Pagination, listing.NextLink())
+			}
+			second, err := tc.call(t.Context(), client, ListFilter{PageToken: first.Pagination.NextPageToken})
+			if err != nil {
+				t.Fatalf("second page: %v", err)
+			}
+			if second.Children == nil || len(second.Children) != 0 || second.Pagination.HasMore {
+				t.Errorf("second page = %+v, want an empty page with no successor", second)
+			}
+			queries := listing.Queries()
+			want := url.Values{"state": {"opened"}, "per_page": {"1"}, "cursor": {cursor}}
+			if len(queries) != 2 || !maps.EqualFunc(queries[1], want, slices.Equal) {
+				t.Errorf("queries = %v, want the second to be exactly %v", queries, want)
+			}
+		})
+	}
+}
+
+// TestReorder_SendsTheChildAndTheSibling holds each reorder to its route,
+// to the body naming the sibling and to the child it answers.
+func TestReorder_SendsTheChildAndTheSibling(t *testing.T) {
+	tests := []struct {
+		name string
+		call func(context.Context, *gitlab.Client) (Output, error)
+		path string
+		body string
+	}{
+		{name: "project before", call: func(ctx context.Context, c *gitlab.Client) (Output, error) {
+			return ReorderProject(ctx, c, ProjectReorderInput{ProjectWorkItem: project, ChildID: 101, MoveBeforeID: 102})
+		}, path: "/api/v4/projects/g%2Fp/-/work_items/2/children/101", body: `{"move_before_id":102}`},
+		{name: "namespace after", call: func(ctx context.Context, c *gitlab.Client) (Output, error) {
+			return ReorderNamespace(ctx, c, NamespaceReorderInput{NamespaceWorkItem: namespace, ChildID: 101, MoveAfterID: 103})
+		}, path: "/api/v4/namespaces/g%2Fp/-/work_items/2/children/101", body: `{"move_after_id":103}`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var request, body atomic.Value
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				sent, _ := io.ReadAll(r.Body)
+				request.Store(r.Method + " " + r.URL.EscapedPath())
+				body.Store(strings.TrimSpace(string(sent)))
+				testutil.RespondJSON(w, http.StatusOK, childJSON)
+			}))
+			out, err := tt.call(t.Context(), client)
+			if err != nil {
+				t.Fatalf("error: %v", err)
+			}
+			if request.Load() != http.MethodPut+" "+tt.path || body.Load() != tt.body {
+				t.Errorf("request = %v %v, want PUT %s %s", request.Load(), body.Load(), tt.path, tt.body)
+			}
+			if out.ID != 101 || out.Title != "First task" {
+				t.Errorf("output = %+v, want the moved child", out)
+			}
+		})
+	}
+}
+
+// TestHandlers_MissingArguments_AreRefusedBeforeAnyRequest holds every
+// handler to the parameter its refusal names, with nothing sent.
+func TestHandlers_MissingArguments_AreRefusedBeforeAnyRequest(t *testing.T) {
+	tests := []struct {
+		name string
+		call func(context.Context, *gitlab.Client) error
+		want string
+	}{
+		{name: "list without project", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := ListProject(ctx, c, ProjectListInput{WorkItemIID: 2})
+			return err
+		}, want: "project_id"},
+		{name: "list without namespace", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := ListNamespace(ctx, c, NamespaceListInput{WorkItemIID: 2})
+			return err
+		}, want: paramNamespaceID},
+		{name: "list without namespace work item", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := ListNamespace(ctx, c, NamespaceListInput{NamespaceID: "g"})
+			return err
+		}, want: paramWorkItemIID},
+		{name: "reorder without child", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := ReorderProject(ctx, c, ProjectReorderInput{ProjectWorkItem: project, MoveBeforeID: 3})
+			return err
+		}, want: paramChildID},
+		{name: "reorder without sibling", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := ReorderNamespace(ctx, c, NamespaceReorderInput{NamespaceWorkItem: namespace, ChildID: 101})
+			return err
+		}, want: "move_before_id or move_after_id"},
+		{name: "reorder without project work item", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := ReorderProject(ctx, c, ProjectReorderInput{ProjectID: "5", ChildID: 1, MoveAfterID: 2})
+			return err
+		}, want: paramWorkItemIID},
+		{name: "reorder without namespace", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := ReorderNamespace(ctx, c, NamespaceReorderInput{ChildID: 1, MoveAfterID: 2})
+			return err
+		}, want: paramNamespaceID},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+			if err := tt.call(t.Context(), client); err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Errorf("error = %v, want a refusal naming %s", err, tt.want)
+			}
+		})
+	}
+}
+
+// TestHandlers_Refusals_CarryTheWayOut holds the hint each status GitLab
+// refuses a list or a reorder with carries.
+func TestHandlers_Refusals_CarryTheWayOut(t *testing.T) {
+	tests := []struct {
+		name   string
+		status int
+		call   func(context.Context, *gitlab.Client) error
+		hint   string
+	}{
+		{name: "list flag off", status: http.StatusNotFound, call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := ListProject(ctx, c, ProjectListInput{ProjectWorkItem: project})
+			return err
+		}, hint: "work_item_rest_api"},
+		{name: "list unreadable cursor", status: http.StatusBadRequest, call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := ListNamespace(ctx, c, NamespaceListInput{NamespaceWorkItem: namespace})
+			return err
+		}, hint: "page_token"},
+		{name: "reorder not applicable", status: http.StatusUnprocessableEntity, call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := ReorderProject(ctx, c, ProjectReorderInput{ProjectWorkItem: project, ChildID: 1, MoveBeforeID: 2})
+			return err
+		}, hint: "another child of the same parent"},
+		{name: "reorder flag off", status: http.StatusNotFound, call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := ReorderNamespace(ctx, c, NamespaceReorderInput{NamespaceWorkItem: namespace, ChildID: 1, MoveBeforeID: 2})
+			return err
+		}, hint: "work_item_rest_api"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, tt.status, `{"message":"refused"}`)
+			}))
+			if err := tt.call(t.Context(), client); err == nil || !strings.Contains(err.Error(), tt.hint) {
+				t.Errorf("error = %v, want the hint naming %q", err, tt.hint)
+			}
+		})
+	}
+}
+
+// TestHandlers_Context_IsCarriedByTheRequest proves every handler sends its
+// request with the caller's context.
+func TestHandlers_Context_IsCarriedByTheRequest(t *testing.T) {
+	tests := []struct {
+		name string
+		call func(context.Context, *gitlab.Client) error
+	}{
+		{name: "project list", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := ListProject(ctx, c, ProjectListInput{ProjectWorkItem: project})
+			return err
+		}},
+		{name: "namespace list", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := ListNamespace(ctx, c, NamespaceListInput{NamespaceWorkItem: namespace})
+			return err
+		}},
+		{name: "project reorder", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := ReorderProject(ctx, c, ProjectReorderInput{ProjectWorkItem: project, ChildID: 1, MoveBeforeID: 2})
+			return err
+		}},
+		{name: "namespace reorder", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := ReorderNamespace(ctx, c, NamespaceReorderInput{NamespaceWorkItem: namespace, ChildID: 1, MoveAfterID: 2})
+			return err
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx, client := testutil.CancelOnArrival(t, func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, http.StatusOK, `{}`)
+			})
+			if err := tt.call(ctx, client); !errors.Is(err, context.Canceled) {
+				t.Fatalf("error = %v, want context.Canceled", err)
+			}
+		})
+	}
+}
+
+// TestList_CredentialInPageToken_IsRefusedBeforeAnyRequest holds a
+// page_token that is a link carrying a credential to a refusal, so a token
+// smuggled into the continuation never authenticates a request.
+func TestList_CredentialInPageToken_IsRefusedBeforeAnyRequest(t *testing.T) {
+	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+	_, err := ListProject(t.Context(), client, ProjectListInput{
+		ProjectWorkItem: project, PageToken: "https://gitlab.example.com/api/v4/x?cursor=y&access_token=secret",
+	})
+	if err == nil || !strings.Contains(err.Error(), "access_token") || !strings.Contains(err.Error(), opList) {
+		t.Errorf("error = %v, want the refusal of the credential under %s", err, opList)
+	}
+}
+
+// TestReorder_RequestError_IsReportedAndSendsNothing holds a reorder whose
+// request could not be built to that error under its operation. client-go's
+// NewRequest has no input it refuses for the fixed PUT, so the refusal is
+// planted through the seam, and the mock fails the test if anything reaches
+// it.
+func TestReorder_RequestError_IsReportedAndSendsNothing(t *testing.T) {
+	original := newRequest
+	t.Cleanup(func() { newRequest = original })
+	refused := errors.New("request refused")
+	newRequest = func(*gl.Client, string, string, any, []gl.RequestOptionFunc) (*retryablehttp.Request, error) {
+		return nil, refused
+	}
+	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+	_, err := ReorderProject(t.Context(), client, ProjectReorderInput{ProjectWorkItem: project, ChildID: 1, MoveBeforeID: 2})
+	if !errors.Is(err, refused) || !strings.Contains(err.Error(), opReorder) {
+		t.Errorf("error = %v, want the refused request under %s", err, opReorder)
+	}
+}
+
+// TestHandlers_EndedContext_SendsNothing holds a call whose context has
+// ended to the cancellation, before any request.
+func TestHandlers_EndedContext_SendsNothing(t *testing.T) {
+	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+	_, err := ListNamespace(testutil.CancelledCtx(t), client, NamespaceListInput{NamespaceWorkItem: namespace})
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("error = %v, want context.Canceled", err)
+	}
+}

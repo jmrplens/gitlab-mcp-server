@@ -159,8 +159,10 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/virtualregistry"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/vulnerabilities"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/wikis"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/workitemchildren"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/workitemdiscussions"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/workitemnotes"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/workitemrelations"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/workitems"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/workitemsavedviews"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
@@ -438,6 +440,8 @@ func buildIssueActionSpecs(client *gitlabclient.Client) []ActionSpecGroup {
 	specs = append(specs, workitemnotes.ActionSpecs(client)...)
 	specs = append(specs, workitemdiscussions.ActionSpecs(client)...)
 	specs = append(specs, workitemsavedviews.ActionSpecs(client)...)
+	specs = append(specs, workitemchildren.ActionSpecs(client)...)
+	specs = append(specs, workitemrelations.ActionSpecs(client)...)
 	specs = append(specs, awardemoji.IssueActionSpecs(client)...)
 	specs = append(specs, resourceevents.IssueActionSpecs(client)...)
 	specs = append(specs, projectiterations.IssueActionSpecs(client)...)
