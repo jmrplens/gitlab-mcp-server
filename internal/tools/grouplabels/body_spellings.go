@@ -18,7 +18,11 @@ import (
 
 // groupLabelsPath is PUT and DELETE /groups/:id/labels, the spelling that
 // names the label in the body rather than the path. GitLab mounts it beside
-// the path spelling without deprecating it (lib/api/group_labels.rb).
+// the path spelling, and since its master of 2026-12-01 (after the 19.6
+// release the live record holds) marks both routes deprecated in
+// lib/api/group_labels.rb, pointing at PUT and DELETE
+// /groups/:id/labels/:name, which group.group_label_update and
+// group.group_label_delete send and which take a name or an ID.
 const groupLabelsPath = "groups/%s/labels"
 
 // The operations the two body spellings report under.

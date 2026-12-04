@@ -11,6 +11,7 @@ package groupcredentials
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -74,6 +75,34 @@ func TestListResourceTokens_Filters_SendTheQueryAndPublishTheTokens(t *testing.T
 	}
 	if len(out.Tokens) != 1 || out.Tokens[0].AccessLevel != 40 || out.Tokens[0].ResourceType != "project" || out.Tokens[0].ExpiresAt != "2027-01-01" || out.Tokens[0].Token != "" {
 		t.Errorf("tokens = %+v", out.Tokens)
+	}
+}
+
+// TestListResourceTokens_TokenInAnswer_IsNeverPublished holds a listing
+// whose answer carries a token to an output, structured and Markdown, that
+// holds none: the rotation is the only action that echoes a token.
+func TestListResourceTokens_TokenInAnswer_IsNeverPublished(t *testing.T) {
+	var got atomic.Value
+	leaking := `[{"id":11,"name":"ci bot","scopes":["api"],"active":true,"user_id":90,"token":"glpat-listed-secret"}]`
+	out, err := ListResourceTokens(t.Context(), credentialClient(t, http.StatusOK, leaking, &got), ListResourceTokensInput{GroupID: "acme"})
+	if err != nil {
+		t.Fatalf("error: %v", err)
+	}
+	if len(out.Tokens) != 1 || out.Tokens[0].ID != 11 {
+		t.Fatalf("tokens = %+v, want the one row", out.Tokens)
+	}
+	if out.Tokens[0].Token != "" {
+		t.Errorf("listed row publishes token %q, want none", out.Tokens[0].Token)
+	}
+	encoded, err := json.Marshal(out)
+	if err != nil {
+		t.Fatalf("json.Marshal: %v", err)
+	}
+	if strings.Contains(string(encoded), "glpat-listed-secret") {
+		t.Errorf("structured output carries the token: %s", encoded)
+	}
+	if md := FormatResourceTokenListMarkdown(out); strings.Contains(md, "glpat-listed-secret") {
+		t.Errorf("Markdown carries the token:\n%s", md)
 	}
 }
 

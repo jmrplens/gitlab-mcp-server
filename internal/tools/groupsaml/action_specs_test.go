@@ -138,6 +138,30 @@ func TestActionSpecs_Metadata(t *testing.T) {
 	}
 }
 
+// TestActionSpecs_SAMLIdentityUpdate_IsConfirmedFirst holds the update of a
+// SAML identity's external UID to the destructive classification, on the spec
+// and on its route, so the destructive-confirmation path asks before every
+// call, and to a Usage that says why: the new UID's identity provider account
+// signs in as the user from then on.
+func TestActionSpecs_SAMLIdentityUpdate_IsConfirmedFirst(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	spec := groupSAMLSpecsByTool(t, ActionSpecs(client))["gitlab_group_saml_identity_update"]
+	if spec.Name != "saml_identity_update" {
+		t.Fatalf("spec = %+v, want saml_identity_update", spec)
+	}
+	if !spec.Destructive || !spec.Route.Destructive {
+		t.Errorf("Destructive = %v, Route.Destructive = %v, want both true", spec.Destructive, spec.Route.Destructive)
+	}
+	if spec.ReadOnly || !spec.Idempotent {
+		t.Errorf("ReadOnly = %v, Idempotent = %v, want an idempotent write", spec.ReadOnly, spec.Idempotent)
+	}
+	if !strings.Contains(spec.Usage, "Destructive:") || !strings.Contains(spec.Usage, "signs in as the user") {
+		t.Errorf("Usage = %q, want the destructive sentence naming the sign-in it changes", spec.Usage)
+	}
+}
+
 // TestGroupSAMLOptions_UnknownTool_KeepsTheGenericMetadata verifies that a
 // tool name none of the five cases names is given the package's generic
 // metadata and no schema override, so the switch's last case is measured

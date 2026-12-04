@@ -294,6 +294,21 @@ func TestOrganization_Refusals_CarryTheRoutesHint(t *testing.T) {
 			_, err := ListUsers(ctx, c, UserListInput{OrganizationID: 999})
 			return err
 		}, want: "verify organization_id"},
+		{name: "an unknown user to update", status: http.StatusNotFound, body: `{"message":"404 User Not Found"}`, call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := UpdateUser(ctx, c, UserUpdateInput{OrganizationID: 1, UserID: 999, AccessLevel: "owner"})
+			return err
+		}, want: "and user_id"},
+		{name: "an unknown user to remove", status: http.StatusNotFound, body: `{"message":"404 User Not Found"}`, call: func(ctx context.Context, c *gitlab.Client) error {
+			return RemoveUser(ctx, c, UserRemoveInput{OrganizationID: 1, UserID: 999})
+		}, want: "and user_id"},
+		{name: "an unknown username to add", status: http.StatusNotFound, body: `{"message":"404 User Not Found"}`, call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := AddUser(ctx, c, UserAddInput{OrganizationID: 1, Username: "ghost"})
+			return err
+		}, want: "and username"},
+		{name: "a create GitLab does not mount", status: http.StatusNotFound, body: `{"error":"404 Not Found"}`, call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := Create(ctx, c, CreateInput{Name: "Acme", Path: "acme"})
+			return err
+		}, want: "only on GitLab.com"},
 		{name: "a conflict", status: http.StatusConflict, body: `{"message":"boom"}`, call: func(ctx context.Context, c *gitlab.Client) error {
 			return Delete(ctx, c, OrganizationInput{OrganizationID: 2})
 		}, want: "organization_delete"},
@@ -304,6 +319,43 @@ func TestOrganization_Refusals_CarryTheRoutesHint(t *testing.T) {
 			err := tt.call(t.Context(), recordingClient(t, tt.status, tt.body, &got))
 			if err == nil || !strings.Contains(err.Error(), tt.want) {
 				t.Errorf("error = %v, want one carrying %q", err, tt.want)
+			}
+		})
+	}
+}
+
+// TestOrganization_NotFound_NamesOnlyWhatTheActionSent holds the 404 of
+// every action that sends no user_id to a hint that does not ask for one.
+func TestOrganization_NotFound_NamesOnlyWhatTheActionSent(t *testing.T) {
+	tests := []struct {
+		name string
+		call func(context.Context, *gitlab.Client) error
+	}{
+		{name: "user list", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := ListUsers(ctx, c, UserListInput{OrganizationID: 999})
+			return err
+		}},
+		{name: "delete", call: func(ctx context.Context, c *gitlab.Client) error {
+			return Delete(ctx, c, OrganizationInput{OrganizationID: 999})
+		}},
+		{name: "restore", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := Restore(ctx, c, OrganizationInput{OrganizationID: 999})
+			return err
+		}},
+		{name: "transfer users", call: func(ctx context.Context, c *gitlab.Client) error {
+			return TransferUsers(ctx, c, TransferUsersInput{OrganizationID: 999, UserIDs: []int64{7}})
+		}},
+		{name: "add user", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := AddUser(ctx, c, UserAddInput{OrganizationID: 999, Username: "jdoe"})
+			return err
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var got atomic.Value
+			err := tt.call(t.Context(), recordingClient(t, http.StatusNotFound, `{"message":"404 Organization Not Found"}`, &got))
+			if err == nil || !strings.Contains(err.Error(), "verify organization_id") || strings.Contains(err.Error(), "user_id") {
+				t.Errorf("error = %v, want the organization named and no user_id", err)
 			}
 		})
 	}

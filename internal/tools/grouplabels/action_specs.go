@@ -159,13 +159,13 @@ var groupLabelActionMeta = map[string]groupLabelActionMetaEntry{
 		description: "Unsubscribe from a group label's notifications. Returns: a success confirmation. See also: gitlab_group_label_get, gitlab_group_label_subscribe.",
 	},
 	"gitlab_group_label_update_by_body": {
-		usage:       "Update a group label named in the request body by exactly one of label_id or name, not both, rather than in the path. Provide at least one of new_name, color, description, or archived to change. group.group_label_update does the same naming the label in the path.",
+		usage:       "Update a group label named in the request body by exactly one of label_id or name, not both, rather than in the path. Provide at least one of new_name, color, description, or archived to change. GitLab deprecates this spelling: prefer group.group_label_update, which does the same naming the label in the path by its name or ID.",
 		aliases:     []string{"update group label by name", "edit group label named in body", "rename group label by current name"},
 		related:     []string{actionGroupLabelUpdate, actionGroupLabelList, "group.group_label_delete_by_name"},
 		description: "Update a group label named by its ID or name in the request body. Send exactly one of label_id or name. Returns: the updated label with id, name, color, text color, description, and subscription state. See also: gitlab_group_label_update, gitlab_group_label_list.",
 	},
 	"gitlab_group_label_delete_by_name": {
-		usage:       "Permanently delete a group label named by its exact name in the request body rather than in the path. Destructive. Confirm group_id and name before calling. group.group_label_delete does the same naming the label in the path.",
+		usage:       "Permanently delete a group label named by its exact name in the request body rather than in the path. Destructive. Confirm group_id and name before calling. GitLab deprecates this spelling: prefer group.group_label_delete, which does the same naming the label in the path by its name or ID.",
 		aliases:     []string{"delete group label by name", "remove group label named in body", "drop group label by name"},
 		related:     []string{actionGroupLabelDelete, actionGroupLabelList},
 		description: "Delete a group label permanently, named by its name in the request body. Returns: a success confirmation. See also: gitlab_group_label_delete, gitlab_group_label_list.",

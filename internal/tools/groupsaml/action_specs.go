@@ -25,7 +25,7 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		groupSAMLDeleteSpec("saml_link_delete", toolutil.DestructiveVoidAction(client, Delete), "gitlab_group_saml_link_delete"),
 		groupSAMLReadSpec("saml_identity_list", toolutil.RouteAction(client, ListIdentities), "gitlab_group_saml_identity_list"),
 		groupSAMLReadSpec("saml_identity_get", toolutil.RouteAction(client, GetIdentity), "gitlab_group_saml_identity_get"),
-		toolutil.NewUpdateActionSpec("saml_identity_update", toolutil.RouteAction(client, UpdateIdentity), groupSAMLOptions("gitlab_group_saml_identity_update")),
+		groupSAMLIdentityUpdateSpec(toolutil.DestructiveAction(client, UpdateIdentity)),
 		groupSAMLDeleteSpec("saml_identity_delete", toolutil.DestructiveVoidAction(client, DeleteIdentity), "gitlab_group_saml_identity_delete"),
 	}
 }
@@ -40,6 +40,19 @@ func groupSAMLCreateSpec(name string, route toolutil.ActionRoute, individualTool
 
 func groupSAMLDeleteSpec(name string, route toolutil.ActionRoute, individualTool string) toolutil.ActionSpec {
 	return toolutil.NewDeleteActionSpec(name, route, groupSAMLOptions(individualTool))
+}
+
+// groupSAMLIdentityUpdateSpec is the update of a SAML identity's external
+// UID, classified destructive so every call is confirmed first. It edits
+// rather than deletes, but what it replaces is the external identity the
+// account signs in with, the change the users package confirms before
+// modify_user replaces provider or extern_uid: a call steered by a prompt
+// injection could point a member's identity at an identity provider account
+// the attacker controls, and the UID it replaced cannot be read back.
+func groupSAMLIdentityUpdateSpec(route toolutil.ActionRoute) toolutil.ActionSpec {
+	options := groupSAMLOptions("gitlab_group_saml_identity_update")
+	options.Destructive = true
+	return toolutil.NewUpdateActionSpec("saml_identity_update", route, options)
 }
 
 func groupSAMLOptions(individualTool string) toolutil.ActionSpecOptions {
@@ -101,7 +114,7 @@ func groupSAMLOptions(individualTool string) toolutil.ActionSpecOptions {
 		options.RelatedActions = []string{"group.saml_identity_list", "group.saml_identity_update", "group.saml_identity_delete"}
 		options.IndividualTool.Description = "Get one SAML identity of a GitLab group by external UID (Premium/Ultimate). Returns: the identity's extern_uid, user_id and active flag. See also: gitlab_group_saml_identity_list, gitlab_group_saml_identity_update."
 	case "gitlab_group_saml_identity_update":
-		options.Usage = "Change the external UID of a top-level group's SAML identity, named by its current uid, to extern_uid, for example after the identity provider renamed the user (Premium/Ultimate). Requires the Owner role."
+		options.Usage = "Change the external UID of a top-level group's SAML identity, named by its current uid, to extern_uid, for example after the identity provider renamed the user (Premium/Ultimate). Requires the Owner role. Destructive: from then on the identity provider account with the new extern_uid signs in as the user, and the UID it replaces cannot be read back, so confirm the user and the new UID with the user first."
 		options.Aliases = []string{"update saml identity", "change saml extern uid", "relink saml identity"}
 		options.RelatedActions = []string{"group.saml_identity_get", "group.saml_identity_list"}
 		options.IndividualTool.Description = "Update the external UID of a GitLab group's SAML identity (Premium/Ultimate). Returns: the identity with its new extern_uid and user_id. See also: gitlab_group_saml_identity_get, gitlab_group_saml_identity_list."

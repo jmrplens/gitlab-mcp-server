@@ -102,15 +102,15 @@ func groupLDAPOptions(individualTool string) toolutil.ActionSpecOptions {
 		options.RelatedActions = []string{actionGroupLDAPLinkList, "group.ldap_link_delete", actionGroupLDAPSync}
 		options.IndividualTool.Description = "Delete a GitLab group's LDAP link by its common name alone (Premium/Ultimate). Returns: a success confirmation. See also: gitlab_group_ldap_link_list, gitlab_group_ldap_link_delete, gitlab_group_ldap_sync."
 	case "gitlab_group_ldap_group_list":
-		options.Usage = "List the groups of the LDAP directory across every provider the instance configures, optionally filtered by search, to find the cn a group LDAP link names (Premium/Ultimate). Requires administrator access and an LDAP server configured on the instance."
+		options.Usage = "List up to 20 groups of the LDAP directory of the first LDAP server the instance configures, the only provider this route searches (use group.ldap_group_list_for_provider for another), optionally filtered by a common-name prefix in search, to find the cn a group LDAP link names (Premium/Ultimate). Requires administrator access, or any signed-in user while the instance setting allow_group_owners_to_manage_ldap is on, and an LDAP server configured on the instance: without one GitLab fails with 500."
 		options.Aliases = []string{"list ldap groups", "search ldap directory groups", "find ldap group cn", "ldap directory groups"}
 		options.RelatedActions = []string{actionGroupLDAPLinkAdd, "group.ldap_group_list_for_provider", actionGroupLDAPLinkList}
-		options.IndividualTool.Description = "List the LDAP directory's groups across every provider (Premium/Ultimate, administrator). Returns: each LDAP group's cn. See also: gitlab_group_ldap_group_list_for_provider, gitlab_group_ldap_link_add."
+		options.IndividualTool.Description = "List up to 20 groups of the first configured LDAP provider's directory (Premium/Ultimate, administrator). Returns: each LDAP group's cn. See also: gitlab_group_ldap_group_list_for_provider, gitlab_group_ldap_link_add."
 	case "gitlab_group_ldap_group_list_for_provider":
-		options.Usage = "List the groups of one LDAP provider's directory, named as the instance configures it (such as ldapmain), optionally filtered by search, to find the cn a group LDAP link names (Premium/Ultimate). Requires administrator access and an LDAP server configured on the instance."
+		options.Usage = "List up to 20 groups of one LDAP provider's directory, named as the instance configures it (such as ldapmain), optionally filtered by a common-name prefix in search, to find the cn a group LDAP link names (Premium/Ultimate). Requires administrator access, or any signed-in user while the instance setting allow_group_owners_to_manage_ldap is on: a provider the instance does not configure makes GitLab fail with 500."
 		options.Aliases = []string{"list ldap groups for provider", "search one ldap provider groups", "ldap provider directory groups"}
 		options.RelatedActions = []string{actionGroupLDAPLinkAdd, "group.ldap_group_list", actionGroupLDAPLinkList}
-		options.IndividualTool.Description = "List one LDAP provider's directory groups (Premium/Ultimate, administrator). Returns: the provider and each LDAP group's cn. See also: gitlab_group_ldap_group_list, gitlab_group_ldap_link_add."
+		options.IndividualTool.Description = "List up to 20 groups of one LDAP provider's directory (Premium/Ultimate, administrator). Returns: the provider and each LDAP group's cn. See also: gitlab_group_ldap_group_list, gitlab_group_ldap_link_add."
 	}
 
 	return options

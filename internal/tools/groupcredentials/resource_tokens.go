@@ -255,7 +255,9 @@ func rotate(ctx context.Context, client *gitlabclient.Client, op, path, expiresA
 	if _, err = client.GL().Do(req, &rotated); err != nil {
 		return ResourceTokenOutput{}, toolutil.WrapErrWithHint(op, err, hint)
 	}
-	return toResourceTokenOutput(rotated), nil
+	out := toResourceTokenOutput(rotated)
+	out.Token = rotated.Token
+	return out, nil
 }
 
 // requireGroupID refuses, before any request, a call that has ended or
@@ -281,13 +283,15 @@ func requireToken(ctx context.Context, op string, groupID toolutil.StringOrInt, 
 	return nil
 }
 
-// toResourceTokenOutput converts a decoded token.
+// toResourceTokenOutput converts a decoded token without its secret, which
+// only the rotation publishes: a listing never echoes a token, even when
+// GitLab's answer carries one.
 func toResourceTokenOutput(t tokenResponse) ResourceTokenOutput {
 	out := ResourceTokenOutput{
 		ID: t.ID, Name: t.Name, Description: t.Description, Scopes: t.Scopes, Active: t.Active, Revoked: t.Revoked,
 		UserID: t.UserID, AccessLevel: t.AccessLevel, ResourceType: t.ResourceType, ResourceID: t.ResourceID,
 		CreatedAt: toolutil.RFC3339Ptr(t.CreatedAt), LastUsedAt: toolutil.RFC3339Ptr(t.LastUsedAt),
-		LastUsedIPs: t.LastUsedIPs, Token: t.Token,
+		LastUsedIPs: t.LastUsedIPs,
 	}
 	if t.ExpiresAt != nil {
 		out.ExpiresAt = t.ExpiresAt.String()

@@ -136,6 +136,7 @@ var fullSHAParams = map[string]string{
 var severalPerValueParams = map[string]string{
 	"admin.application_create redirect_uri": "Doorkeeper splits the value on whitespace and checks each URI, so an application takes several, one per line",
 	"user.application_create redirect_uri":  "the caller's own application is the same Doorkeeper application, which splits the value on whitespace and checks each URI, so it takes several, one per line",
+	"group.application_create redirect_uri": "a group's application is the same Doorkeeper application, which splits the value on whitespace and checks each URI, so it takes several, one per line",
 }
 
 // formatBearingExemptions are the parameters a kind's name or description

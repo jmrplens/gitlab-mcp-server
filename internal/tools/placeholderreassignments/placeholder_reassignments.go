@@ -26,7 +26,7 @@ const defaultCSVName = "placeholder_reassignments.csv"
 const (
 	hintGroup         = "placeholder reassignment works on a top-level group that received a direct transfer import; verify group_id with group.get; requires the Owner role"
 	hintDownloadLarge = "the CSV file is too large to return in one MCP response; download it from GitLab directly (GET /groups/:id/placeholder_reassignments)"
-	hintUpload        = "upload the CSV group.placeholder_reassignment_download answered with the Target username column filled in; placeholder reassignment works on a top-level group that received a direct transfer import and requires the Owner role"
+	hintUpload        = "upload the CSV group.placeholder_reassignment_download answered with the GitLab username (or GitLab public email) column filled in; placeholder reassignment works on a top-level group that received a direct transfer import and requires the Owner role"
 )
 
 // GroupInput names the top-level group whose placeholders are read.

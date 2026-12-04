@@ -41,3 +41,12 @@ const (
 	actionGroupPlaceholderReassignmentDownload harness.ActionID = "group.placeholder_reassignment_download"
 	actionGroupPlaceholderReassignmentUpload   harness.ActionID = "group.placeholder_reassignment_upload"
 )
+
+// The OAuth applications a group owns, from create to delete.
+const (
+	actionGroupApplicationList   harness.ActionID = "group.application_list"
+	actionGroupApplicationGet    harness.ActionID = "group.application_get"
+	actionGroupApplicationCreate harness.ActionID = "group.application_create"
+	actionGroupApplicationUpdate harness.ActionID = "group.application_update"
+	actionGroupApplicationDelete harness.ActionID = "group.application_delete"
+)

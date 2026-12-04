@@ -436,7 +436,7 @@ var upstreamWaits = []Entry{
 		Category:   CategoryUpstream,
 		Sites:      []string{"secretsmanager.CreateGroupToken"},
 		Predicates: []Predicate{NoMethodFor{Route: "POST /groups/:/secrets_manager/access_token"}},
-		Reason:     "client-go has no method for a group's Secrets Manager access token, POST /groups/:id/secrets_manager/access_token (ee/lib/api/secrets_management/access_tokens.rb), so group.secrets_manager_token_create sends it through NewRequest and decodes the AccessToken entity, the Vault provider configuration, into a type of its own",
+		Reason:     "client-go has no method for a group's Secrets Manager access token, POST /groups/:id/secrets_manager/access_token (ee/lib/api/secrets_management/access_tokens.rb), so group.secrets_manager_token_create sends it through NewRequest and decodes the AccessToken entity, the Vault provider configuration, into the flat output the project action publishes",
 	},
 	{
 		Category: CategoryUpstream,
@@ -466,7 +466,7 @@ var upstreamWaits = []Entry{
 		Category:   CategoryUpstream,
 		Sites:      []string{"grouplabels.UpdateByBody"},
 		Predicates: []Predicate{LacksKey{Type: "UpdateGroupLabelOptions", Key: "label_id"}},
-		Reason:     "client-go's UpdateGroupLabel sends PUT /groups/:id/labels for a nil label but names the label by its name alone, while GitLab also accepts label_id there (exactly_one_of :label_id, :name in lib/api/group_labels.rb), so group.group_label_update_by_body sends the route through NewRequest with client-go's options and the label_id beside them",
+		Reason:     "client-go's UpdateGroupLabel sends PUT /groups/:id/labels for a nil label but names the label by its name alone, while GitLab also accepts label_id there (exactly_one_of :label_id, :name in lib/api/group_labels.rb), so group.group_label_update_by_body sends the route through NewRequest with client-go's options and the label_id beside them. GitLab's master deprecates this body spelling and its DELETE twin since 2026-12-01, in favor of PUT and DELETE /groups/:id/labels/:name",
 	},
 	{
 		Category: CategoryUpstream,
@@ -902,6 +902,10 @@ var upstreamWaits = []Entry{
 		},
 		Reason: "client-go's PackagesService and GenericPackagesService model the packages API and the generic registry, and no format's own download route, the NuGet feed's service indexes, OData documents and symbol files, nor the Conan ping, so the package format actions send each GET through NewRequest, authenticated the way the route reads (the client's header, the token as a Bearer, or the token through HTTP Basic), the symbol download with the Symbolchecksum header GitLab requires, which no client-go option carries",
 	},
+	// Carried byte for byte from the stack layer below, which owns the
+	// project action, so this layer builds alone: once the layers are
+	// assembled the two copies of this row are one wait labeled twice, and
+	// the lower layer's copy is the one that stays.
 	{
 		Category:   CategoryUpstream,
 		Sites:      []string{"secretsmanager.CreateProjectAccessToken"},

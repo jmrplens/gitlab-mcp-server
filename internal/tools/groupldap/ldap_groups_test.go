@@ -138,10 +138,18 @@ func TestLDAPGroups_Refusals_CarryTheHint(t *testing.T) {
 		call   func(context.Context, *gitlab.Client) error
 		want   []string
 	}{
-		{name: "no LDAP server", status: http.StatusNotFound, call: func(ctx context.Context, c *gitlab.Client) error {
+		{name: "no LDAP server", status: http.StatusInternalServerError, call: func(ctx context.Context, c *gitlab.Client) error {
 			_, err := ListLDAPGroups(ctx, c, LDAPGroupsInput{})
 			return err
-		}, want: []string{"configures no LDAP server", "administrator access"}},
+		}, want: []string{"fails with 500 when the instance configures no LDAP server", "administrator access", "allow_group_owners_to_manage_ldap"}},
+		{name: "an unknown provider", status: http.StatusInternalServerError, call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := ListLDAPGroupsForProvider(ctx, c, LDAPGroupsForProviderInput{Provider: "nope"})
+			return err
+		}, want: []string{"no provider of that name"}},
+		{name: "an instance that does not mount the routes", status: http.StatusNotFound, call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := ListLDAPGroups(ctx, c, LDAPGroupsInput{})
+			return err
+		}, want: []string{"does not serve the LDAP API", "administrator access"}},
 		{name: "not an administrator", status: http.StatusForbidden, call: func(ctx context.Context, c *gitlab.Client) error {
 			_, err := ListLDAPGroupsForProvider(ctx, c, LDAPGroupsForProviderInput{Provider: "ldapmain"})
 			return err

@@ -1612,6 +1612,12 @@ var knownRouteDestructiveExceptions = map[string]struct{}{
 	// internal/tools/groupmembers/action_specs.go.
 	"group.group_member_state_update": {},
 	"group.group_member_approve_all":  {},
+	// group.saml_identity_update replaces the external UID a member's SAML
+	// identity carries, which decides the identity provider account that
+	// signs in as that member, so it is confirmed though its verb is update,
+	// as modify_user confirms a change of provider or extern_uid. See
+	// groupSAMLIdentityUpdateSpec in internal/tools/groupsaml/action_specs.go.
+	"group.saml_identity_update": {},
 }
 
 // isExactMatchException reports whether an action name is too generic for the

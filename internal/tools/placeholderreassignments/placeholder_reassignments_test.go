@@ -104,7 +104,7 @@ func TestPlaceholders_Refusals_CarryTheHint(t *testing.T) {
 	refusing := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		testutil.RespondJSON(w, http.StatusUnprocessableEntity, `{"message":"invalid file"}`)
 	}))
-	if _, err := Upload(t.Context(), refusing, UploadInput{GroupID: "acme", ContentBase64: "YSxi"}); err == nil || !strings.Contains(err.Error(), "Target username") {
+	if _, err := Upload(t.Context(), refusing, UploadInput{GroupID: "acme", ContentBase64: "YSxi"}); err == nil || !strings.Contains(err.Error(), "GitLab username") {
 		t.Errorf("upload error = %v, want the hint", err)
 	}
 	if _, err := Download(t.Context(), refusing, GroupInput{GroupID: "acme"}); err == nil || !strings.Contains(err.Error(), "direct transfer import") {

@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/hashicorp/go-retryablehttp"
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
@@ -18,7 +19,6 @@ import (
 // The group twin's route, the operation its errors are wrapped with and the
 // hint a refusal carries, worded as the project action's.
 const (
-	//nolint:gosec // A route GitLab mounts; no secret material.
 	groupAccessTokenPath = "groups/%s/secrets_manager/access_token"
 	opGroupToken         = "group_secrets_manager_token_create"
 	hintGroupToken       = "the Secrets Manager is a beta served behind the " + FeatureFlag + " feature flag on Premium and Ultimate, " +
@@ -40,21 +40,34 @@ func CreateGroupToken(ctx context.Context, client *gitlabclient.Client, input Gr
 	if strings.TrimSpace(string(input.GroupID)) == "" {
 		return AccessTokenOutput{}, toolutil.ErrRequiredString(opGroupToken, "group_id")
 	}
-	req, err := client.GL().NewRequest(http.MethodPost, fmt.Sprintf(groupAccessTokenPath, gl.PathEscape(string(input.GroupID))), nil,
-		[]gl.RequestOptionFunc{gl.WithContext(ctx)})
+	path := fmt.Sprintf(groupAccessTokenPath, gl.PathEscape(string(input.GroupID)))
+	req, err := client.GL().NewRequest(http.MethodPost, path, nil, []gl.RequestOptionFunc{gl.WithContext(ctx)})
 	if err != nil {
 		return AccessTokenOutput{}, toolutil.WrapErr(opGroupToken, err)
 	}
+	return sendAccessToken(client, req, opGroupToken, hintGroupToken)
+}
+
+// sendAccessToken sends one access token creation and flattens the entity it
+// answers, wrapping a 404 or a permission refusal with hint and any other
+// error with GitLab's message. The token reaches the output and nothing else.
+func sendAccessToken(client *gitlabclient.Client, req *retryablehttp.Request, op, hint string) (AccessTokenOutput, error) {
 	var answer accessTokenAPI
-	if _, err = client.GL().Do(req, &answer); err != nil {
+	if _, err := client.GL().Do(req, &answer); err != nil {
 		if toolutil.IsHTTPStatus(err, http.StatusNotFound) || toolutil.IsPermissionRefusal(err) {
-			return AccessTokenOutput{}, toolutil.WrapErrWithHint(opGroupToken, err, hintGroupToken)
+			return AccessTokenOutput{}, toolutil.WrapErrWithHint(op, err, hint)
 		}
-		return AccessTokenOutput{}, toolutil.WrapErrWithMessage(opGroupToken, err)
+		return AccessTokenOutput{}, toolutil.WrapErrWithMessage(op, err)
 	}
-	vault := answer.Provider.Vault
+	return answer.output(), nil
+}
+
+// output flattens the entity's Vault provider into the output both actions
+// publish.
+func (a accessTokenAPI) output() AccessTokenOutput {
+	vault := a.Provider.Vault
 	return AccessTokenOutput{
-		ExpiresAt: answer.ExpiresAt, Server: vault.Server, Namespace: vault.Namespace, Path: vault.Path, Version: vault.Version,
+		ExpiresAt: a.ExpiresAt, Server: vault.Server, Namespace: vault.Namespace, Path: vault.Path, Version: vault.Version,
 		SecretsPath: vault.SecretsPath, AuthPath: vault.Auth.JWT.Path, AuthRole: vault.Auth.JWT.Role, Token: vault.Auth.JWT.Token,
-	}, nil
+	}
 }

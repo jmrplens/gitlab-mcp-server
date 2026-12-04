@@ -8,9 +8,11 @@
 // A link is a record GitLab keeps about a provider, so it is added, deleted
 // by common name and found gone on any licensed instance; the directory
 // listings read the LDAP server itself, which the Docker stack's omnibus
-// configuration does not wire to the instance, so the scenario takes what
-// GitLab answers: a listing when a server answers, GitLab's own refusal
-// otherwise.
+// configuration does not wire to the instance (no ldap_servers), and on
+// such an instance GitLab answers both with a 500: GET /ldap/groups reads
+// the first configured server's provider name off an empty list, and GET
+// /ldap/ldapmain/groups names a provider the instance does not know. The
+// scenario pins that answer, through the hint the handlers give a 500 only.
 
 package ee
 
@@ -48,34 +50,25 @@ func TestGroupLDAPLinks_DeleteByCN_RemovesTheLink(t *testing.T) {
 	})
 }
 
-// TestLDAPGroups_DirectoryListings_AnswerOrAreRefusedByGitLab lists the
-// directory's groups across every provider and for the stack's provider on
-// every surface. An instance whose LDAP server answers lists its groups; one
-// whose omnibus configuration names no server refuses, and the refusal must
-// be GitLab's own and carry the hint naming the LDAP server and the
-// administrator access the routes need.
-func TestLDAPGroups_DirectoryListings_AnswerOrAreRefusedByGitLab(t *testing.T) {
+// TestLDAPGroups_DirectoryListings_WithoutAnLDAPServer_FailWith500 lists
+// the first configured provider's groups and the stack's provider's groups
+// on every surface of an instance that configures no LDAP server, and holds
+// each to the 500 GitLab answers there: the hint naming it is given for a
+// 500 alone, so a 404 of an unmounted route or a 403 cannot pass for it.
+func TestLDAPGroups_DirectoryListings_WithoutAnLDAPServer_FailWith500(t *testing.T) {
 	e := harness.New(t, harness.Needs(harness.NeedAdmin))
 
 	harness.EachSurface(e, func(e *harness.Env, surface harness.Surface) {
 		s := e.On(surface)
-		assertLDAPGroupListing(e, s, actionGroupLDAPGroupList, map[string]any{"search": "e2e"})
-		assertLDAPGroupListing(e, s, actionGroupLDAPGroupListForProvider, map[string]any{"provider": ldapProvider, "search": "e2e"})
+		assertLDAPGroupListingFails500(e, s, actionGroupLDAPGroupList, map[string]any{"search": "e2e"})
+		assertLDAPGroupListingFails500(e, s, actionGroupLDAPGroupListForProvider, map[string]any{"provider": ldapProvider, "search": "e2e"})
 	})
 }
 
-// assertLDAPGroupListing holds one directory listing to a list or to a
-// refusal that is GitLab's own and carries the hint.
-func assertLDAPGroupListing(e *harness.Env, s *harness.Session, id harness.ActionID, params map[string]any) {
+// assertLDAPGroupListingFails500 holds one directory listing to the hint
+// its handler gives GitLab's 500 alone, beside the access the routes need.
+func assertLDAPGroupListingFails500(e *harness.Env, s *harness.Session, id harness.ActionID, params map[string]any) {
 	e.T.Helper()
-	listed, err := harness.Try[groupldap.LDAPGroupsOutput](s, id, params)
-	if err == nil {
-		e.T.Logf("%s listed %d LDAP group(s)", id, len(listed.Groups))
-		return
-	}
-	if !harness.RefusedByGitLab(err) {
-		e.T.Errorf("%s failed without reaching GitLab: %v", id, err)
-		return
-	}
-	assertMentions(e, string(id), err.Error(), "LDAP server", "administrator access")
+	said := harness.ExpectToolError(s, id, params, "fails with 500 when the instance configures no LDAP server")
+	assertMentions(e, string(id), said, "administrator access")
 }

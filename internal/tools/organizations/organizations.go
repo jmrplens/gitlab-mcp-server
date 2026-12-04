@@ -52,7 +52,9 @@ var userAccessLevels = []string{"default", "owner"}
 // for the route, since most of them answer on a self-managed instance, which
 // holds the default organization only.
 const (
-	hintNotFound      = "verify organization_id (a self-managed instance holds the default organization, ID 1) and user_id; GitLab answers 404 for an organization or a user it does not hold"
+	hintNotFound      = "verify organization_id (a self-managed instance holds the default organization, ID 1); GitLab answers 404 for an organization it does not hold"
+	hintUserNotFound  = "verify organization_id (a self-managed instance holds the default organization, ID 1) and user_id; GitLab answers 404 for an organization or a user it does not hold"
+	hintNameNotFound  = "verify organization_id (a self-managed instance holds the default organization, ID 1) and username; GitLab answers 404 for an organization or a user it does not hold"
 	hintCreate        = "GitLab creates organizations only on GitLab.com: a self-managed instance refuses every caller with 403. On GitLab.com, path must be unique and visibility one GitLab accepts"
 	hintDelete        = "only an owner of the organization can delete it, and the default organization (ID 1) cannot be deleted"
 	hintRestore       = "only an administrator can restore an organization, and GitLab restores only one that was soft-deleted with organization_delete"
@@ -446,14 +448,32 @@ func toUserOutput(u userResponse, organizationID int64) UserOutput {
 }
 
 // refusal wraps what GitLab refused a request with: a 404 with the hint
-// naming the identifiers, and any other refusal (a 400 naming why, a 403)
-// with the action's own hint.
+// naming the identifiers the action sent, and any other refusal (a 400
+// naming why, a 403) with the action's own hint.
 func refusal(op string, err error, hint string) error {
 	if toolutil.IsHTTPStatus(err, http.StatusNotFound) {
-		return toolutil.WrapErrWithHint(op, err, hintNotFound)
+		return toolutil.WrapErrWithHint(op, err, notFoundHint(op, hint))
 	}
 	if toolutil.IsHTTPStatus(err, http.StatusBadRequest) || toolutil.IsHTTPStatus(err, http.StatusUnprocessableEntity) || toolutil.IsPermissionRefusal(err) {
 		return toolutil.WrapErrWithHint(op, err, hint)
 	}
 	return toolutil.WrapErrWithMessage(op, err)
+}
+
+// notFoundHint is the hint a 404 carries, naming only the identifiers the
+// action sends: the organization and the user for the two actions that put
+// a user_id in the path, the organization and the username for the add,
+// the action's own hint for the create, which names no organization, and
+// the organization alone for every other action.
+func notFoundHint(op, hint string) string {
+	if op == opUserUpdate || op == opUserRemove {
+		return hintUserNotFound
+	}
+	if op == opUserAdd {
+		return hintNameNotFound
+	}
+	if op == opCreate {
+		return hint
+	}
+	return hintNotFound
 }
