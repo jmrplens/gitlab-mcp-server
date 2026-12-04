@@ -1035,8 +1035,11 @@ func TestRun_Repository_AnswersTheRunnerProcessRoutesAsClientProtocol(t *testing
 // the routes that skip the fine-grained check for ai_workflows_oauth_auth or
 // ai_workflows_token_auth. Their classes add the ai_workflows scope to the
 // api scope every API class allows and only authenticate the user, so a
-// user's token calls them and the fifteen no exception takes out are tracked
-// by the Duo domain's row on v3.56.1 and GitLab 19.6.1; the three whose
+// user's token calls them, and on v3.56.1 and GitLab 19.6.1 the fifteen no
+// exception takes out were tracked by the Duo domain's row until R-ROUTE's
+// fifth wave answered them as client-protocol, the plumbing of a running
+// flow that the Duo Agent Platform's own clients speak (issue 1968), by a row
+// under no issue whose reason names both skip reasons. The three whose
 // handler checks the Duo flow's composite identity are taken out by an
 // exception that cites it, the risk assessment writeback among them, which
 // 19.6 renamed from risk_classification.
@@ -1046,14 +1049,15 @@ func TestRun_Repository_HoldsTheDuoWorkflowRoutesToTheTokenThatCallsThem(t *test
 	for _, route := range slices.Concat(report.Findings, report.Answered) {
 		byRoute[route.Route] = route
 	}
-	var composite, tracked, other []string
+	var composite, protocolRoutes, other []string
 	for name, route := range byRoute {
 		switch {
 		case !strings.HasPrefix(route.SkipReason, "ai_workflows_"):
 		case route.Class == ClassSkip && route.Category == skipOtherCaller && strings.Contains(route.Reason, "verify_flow_composite_identity!"):
 			composite = append(composite, name)
-		case route.Class == ClassDeclared && route.Category == categoryTracked && route.Issue == issueDuoRoutes:
-			tracked = append(tracked, name)
+		case route.Class == ClassDeclared && route.Category == categoryClientProtocol && route.Issue == 0 &&
+			strings.Contains(route.Reason, "ai_workflows_oauth_auth") && strings.Contains(route.Reason, "ai_workflows_token_auth"):
+			protocolRoutes = append(protocolRoutes, name)
 		default:
 			other = append(other, name+" "+route.Class)
 		}
@@ -1064,20 +1068,23 @@ func TestRun_Repository_HoldsTheDuoWorkflowRoutesToTheTokenThatCallsThem(t *test
 		"POST /ai/duo_workflows/tools/risk_assessment/results",
 		"POST /projects/:id/merge_requests/:merge_request_iid/suggested_reviewers",
 	}
-	if !slices.Equal(composite, wantComposite) || len(tracked) != 15 || len(other) != 0 {
-		t.Errorf("composite identity = %v, %d a user's token calls tracked by the Duo row and %v otherwise, want %v, 15 and none", composite, len(tracked), other, wantComposite)
+	if !slices.Equal(composite, wantComposite) || len(protocolRoutes) != 15 || len(other) != 0 {
+		t.Errorf("composite identity = %v, %d a user's token calls answered as the Duo clients' protocol and %v otherwise, want %v, 15 and none", composite, len(protocolRoutes), other, wantComposite)
 	}
 }
 
 // protocolRoots are the paths a client-protocol route sits under: a package
 // manager's registry at the instance, a group or a project, MLflow's API,
-// the cache fill of the Maven virtual registry's downloads, and the two
-// routes the GitLab Runner process sends with its own token. Each is the
-// root of a client-protocol route, or it no longer describes the table.
+// the cache fill of the Maven virtual registry's downloads, the two
+// routes the GitLab Runner process sends with its own token, the Duo
+// Agent Platform's plumbing and the tokens GitLab Duo's clients mint, GitLab's
+// own MCP server and the Snowplow collector of Duo's billing events. Each is
+// the root of a client-protocol route, or it no longer describes the table.
 var protocolRoots = []string{
 	"/packages/", "/group/:id/-/packages/", "/groups/:id/-/packages/", "/projects/:id/packages/", "/projects/:id/ml/mlflow/",
 	"/virtual_registries/packages/maven/:id/*path/upload",
 	"/jobs/request", "/runners/managers",
+	"/ai/duo_workflows/", "/code_suggestions/", "/ai/third_party_agents/", "/mcp", "/ai/billable_usage/",
 }
 
 // conanReference is the path of a Conan v1 recipe reference on the
@@ -1221,20 +1228,49 @@ var protocolDownloads = map[string]string{
 // container, Maven and npm registry, upstream, link, cache and cache entry
 // route, the connection tests, the cleanup policy and the Maven download
 // through NewRequest, since client-go models none of them; the cache fill
-// Workhorse posts stays client-protocol.
+// Workhorse posts stays client-protocol. It took nineteen of the twenty routes of
+// the vulnerability domain, none of which client-go models: a
+// vulnerability's issue links (vulnerability.issue_link_list,
+// issue_link_create and issue_link_delete), its AI detection flag
+// (vulnerability.ai_detection_update), its notes (vulnerability.note_*), the
+// exports and archive exports (vulnerability.export_* and archive_export_*),
+// a dependency occurrence's vulnerabilities (vulnerability.occurrence_list)
+// and the SAST scan of one file (vulnerability.sast_scan); the creation of a
+// vulnerability from a finding keeps the domain's issue. It took fifty-three
+// of the fifty-four routes the package domain's issue tracked: every
+// download a package manager's client sends (the package.*_download actions),
+// the NuGet feed's service indexes, OData documents and symbol files, the two
+// Conan pings, the Debian distributions of a project and a group, and a
+// package's pipelines and a package file's download by its ID; the
+// Terraform module archive, which authenticates only the JWT a
+// client-protocol route writes, keeps the domain's issue, and no
+// public_endpoint route is tracked any more. And it retired the GitLab Duo
+// issue (1619), whose 42 routes
+// left the tracked count: eighteen are reached by the gitlab_duo group's
+// actions, none of which client-go models (the Duo Agent Platform's flows
+// created, restarted, resumed and traced, its tools and agent privileges
+// listed and its session files uploaded, read and downloaded; Duo Chat; the
+// Git command helper; Code Suggestions' completions and its check; and the
+// identity, sessions and audit events an external agent reports on a
+// project), and twenty-four are client-protocol: the fifteen plumbing routes
+// of a running flow that skip the fine-grained check for ai_workflows_* (issue
+// 1968), the WebSocket and server-side execution routes Workhorse turns into
+// a stream, the four routes that mint a token for an IDE client or a
+// third-party agent, GitLab's own MCP server and the Snowplow collector of
+// Duo's billing events.
 // No route is left a finding: a REST route whose operation an
 // action does over GraphQL is covered-by-graphql, a package manager's,
-// MLflow's or the GitLab Runner's protocol is client-protocol, and the rest
+// MLflow's, the GitLab Runner's, GitLab Duo's clients', an MCP client's or the
+// Snowplow collector's protocol is client-protocol, and the rest
 // is tracked by the issue of its domain, an administrator's, a GitLab.com
-// and a tier's route among them, under 8 issues: one for each of 7
-// domains of the catalog and one for GitLab Duo, which it does not hold
-// yet. A download is tracked even where its protocol is
+// and a tier's route among them, under 7 issues, one for each of 7
+// domains of the catalog. A download is tracked even where its protocol is
 // client-protocol: a client-protocol route serves an index, a metadata
 // document, the URL or the location of the content, or takes an upload, and
 // what a package or a model version holds is served by a tracked route, so
 // the client-protocol routes whose summary says download are the ones
-// protocolDownloads names. The thirteen public_endpoint routes are tracked,
-// and a route's reason says it is public exactly when it is. It is sensitive
+// protocolDownloads names. No public_endpoint route is tracked, and a
+// route's reason says it is public exactly when it is. It is sensitive
 // to the version on purpose: the client-go bump and a re-pin move its counts,
 // and that change is the evidence the triage was run again.
 func TestRun_Repository_AdjudicatesEveryRouteNoActionReaches(t *testing.T) {
@@ -1258,12 +1294,12 @@ func TestRun_Repository_AdjudicatesEveryRouteNoActionReaches(t *testing.T) {
 			mislabeled = append(mislabeled, route.Route)
 		}
 	}
-	want := map[string]int{categoryTracked: 364, categoryClientProtocol: 152, categoryCoveredByGraphQL: 51}
-	if !reflect.DeepEqual(categories, want) || len(issues) != 8 || !issues[issueDuoRoutes] {
-		t.Errorf("declared %v under %d issues; want %v under one issue for each of 7 catalog domains and of GitLab Duo, which it does not hold yet", categories, len(issues), want)
+	want := map[string]int{categoryTracked: 250, categoryClientProtocol: 176, categoryCoveredByGraphQL: 51}
+	if !reflect.DeepEqual(categories, want) || len(issues) != 7 {
+		t.Errorf("declared %v under %d issues; want %v under one issue for each of 7 catalog domains", categories, len(issues), want)
 	}
-	if len(public) != 13 || len(mislabeled) != 0 {
-		t.Errorf("%d public_endpoint routes tracked, want 13; routes whose reason says they are public and they are not, or the reverse: %q", len(public), mislabeled)
+	if len(public) != 0 || len(mislabeled) != 0 {
+		t.Errorf("%d public_endpoint routes tracked, want none; routes whose reason says they are public and they are not, or the reverse: %q", len(public), mislabeled)
 	}
 	if astray, unused := protocolProblems(report); len(astray) != 0 || len(unused) != 0 {
 		t.Errorf("client-protocol routes no protocol root holds or whose summary says download unlisted: %q; roots and listed downloads no client-protocol route answers: %q", astray, unused)

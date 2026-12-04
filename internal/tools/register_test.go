@@ -358,7 +358,13 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 		if err != nil {
 			t.Fatalf(fmtListToolsErr, err)
 		}
-		// 1212 = 1174 + the thirty-eight actions of R-ROUTE wave 4, thirteen
+		// 1363 = 1212 + the hundred and fifty-one actions of R-ROUTE wave 5:
+		// the sixty-one Premium virtual_registry.* actions (issue 1616), the
+		// fifty-three of the package domain, fifty-one Free and two Premium
+		// (issue 1615), the nineteen Ultimate vulnerability.* actions (issue
+		// 1617) and the eighteen Premium duo.* actions (issue 1619);
+		// expectedEnterpriseDynamicCatalogActions names them. The 1212 was
+		// 1174 + the thirty-eight actions of R-ROUTE wave 4, thirteen
 		// Free, twelve Premium and thirteen Ultimate (issues 1604, 1608,
 		// 1609, 1618 and 1940; expectedEnterpriseDynamicCatalogActions names
 		// them). The 1174 was 1173 + project.clear_runner_cache (Free,
@@ -389,7 +395,7 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 		// 1073 was 1065 + 7 work item saved view actions (get/list/create/
 		// update/delete/subscribe/unsubscribe, Free, client-go v2.62.0)
 		// + 1 Dependency Firewall package evaluation (Premium).
-		const expectedTools = 1212
+		const expectedTools = 1363
 		if len(result.Tools) != expectedTools {
 			t.Errorf("tool count = %d, want %d", len(result.Tools), expectedTools)
 			for _, tool := range result.Tools {
@@ -405,7 +411,9 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 			t.Fatalf(fmtListToolsErr, err)
 		}
 		t.Logf("CE tool count: %d", len(result.Tools))
-		// 955 = 942 + the thirteen Free actions of R-ROUTE wave 4 (issues
+		// 1006 = 955 + the fifty-one Free actions of the package domain in
+		// R-ROUTE wave 5 (issue 1615). The
+		// 955 was 942 + the thirteen Free actions of R-ROUTE wave 4 (issues
 		// 1604, 1608, 1609 and 1940; expectedBaseDynamicCatalogActions names
 		// them). The 942 was 941 + project.clear_runner_cache (Free,
 		// client-go v3.60.0). The 941 was 893 + the forty-eight Free actions of
@@ -432,7 +440,7 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 		// (group_webhooks.md and merge request dependencies are
 		// Premium/Ultimate). See cmd/audit_edition_tier. The base moved from
 		// 861 with the 7 work item saved view actions, which are Free.
-		const expectedTools = 955
+		const expectedTools = 1006
 		if len(result.Tools) != expectedTools {
 			t.Errorf("tool count = %d, want %d", len(result.Tools), expectedTools)
 			for _, tool := range result.Tools {
@@ -698,13 +706,14 @@ func TestMetaSurface_ToolNames(t *testing.T) {
 		// builds the one it registers; the assembly these sessions used before
 		// issue 616 left it out, and with it any way for a test here to reach
 		// server.health_check through a meta tool.
-		"gitlab_server":        true,
-		"gitlab_snippet":       true,
-		"gitlab_storage_move":  true,
-		"gitlab_tag":           true,
-		"gitlab_template":      true,
-		"gitlab_user":          true,
-		"gitlab_vulnerability": true,
+		"gitlab_server":           true,
+		"gitlab_snippet":          true,
+		"gitlab_storage_move":     true,
+		"gitlab_tag":              true,
+		"gitlab_template":         true,
+		"gitlab_user":             true,
+		"gitlab_virtual_registry": true,
+		"gitlab_vulnerability":    true,
 
 		"gitlab_wiki": true,
 
