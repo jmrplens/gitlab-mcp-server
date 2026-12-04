@@ -107,6 +107,14 @@ func TestApprovalRules_InvalidInput_IsRefusedBeforeAnyRequest(t *testing.T) {
 			_, err := Update(ctx, c, UpdateInput{GroupID: "acme"})
 			return err
 		}, want: paramRuleID},
+		{name: "update that changes nothing", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := Update(ctx, c, UpdateInput{GroupID: "acme", ApprovalRuleID: 3})
+			return err
+		}, want: "name, approvals_required, rule_type, user_ids or group_ids"},
+		{name: "update with negative approvals", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := Update(ctx, c, UpdateInput{GroupID: "acme", ApprovalRuleID: 3, ApprovalsRequired: new(int64(-1))})
+			return err
+		}, want: "approvals_required must be zero or more"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -160,7 +168,7 @@ func TestApprovalRules_CarryTheCallersContext(t *testing.T) {
 			return err
 		}},
 		{name: "update", call: func(ctx context.Context, c *gitlab.Client) error {
-			_, err := Update(ctx, c, UpdateInput{GroupID: "acme", ApprovalRuleID: 3})
+			_, err := Update(ctx, c, UpdateInput{GroupID: "acme", ApprovalRuleID: 3, ApprovalsRequired: new(int64(2))})
 			return err
 		}},
 	}

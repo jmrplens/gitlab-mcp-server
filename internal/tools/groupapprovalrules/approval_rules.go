@@ -205,6 +205,12 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 	if input.ApprovalRuleID <= 0 {
 		return Output{}, toolutil.ErrRequiredInt64(opUpdate, paramRuleID)
 	}
+	if input.Name == nil && input.ApprovalsRequired == nil && input.RuleType == nil && input.UserIDs == nil && input.GroupIDs == nil {
+		return Output{}, fmt.Errorf("%s: provide at least one of name, approvals_required, rule_type, user_ids or group_ids", opUpdate)
+	}
+	if input.ApprovalsRequired != nil && *input.ApprovalsRequired < 0 {
+		return Output{}, fmt.Errorf("%s: approvals_required must be zero or more, got %d", opUpdate, *input.ApprovalsRequired)
+	}
 	body := updateBody{Name: input.Name, ApprovalsRequired: input.ApprovalsRequired, RuleType: input.RuleType, UserIDs: input.UserIDs, GroupIDs: input.GroupIDs}
 	path := fmt.Sprintf(rulePath, gl.PathEscape(input.GroupID.String()), input.ApprovalRuleID)
 	return send(ctx, client, opUpdate, http.MethodPut, path, &body, input.GroupID.String())

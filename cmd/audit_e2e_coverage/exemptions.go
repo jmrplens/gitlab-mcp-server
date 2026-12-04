@@ -70,8 +70,20 @@ var exemptedActions = map[string]actionExemption{
 			"(ee/lib/api/secrets_management/access_tokens.rb), the plain 404 a route it does not mount answers identically, " +
 			"so a scenario could assert only a refusal that says nothing about the action.",
 	},
+	"group.secrets_manager_token_create": {
+		Category: categoryNoFixture,
+		Reason: "POST /groups/:id/secrets_manager/access_token mints a token for the group's secrets manager, which " +
+			"only an OpenBao server behind the instance can provision; no Docker instance runs one, so the manager is never " +
+			"active. GitLab then answers not_found!, as it does while the secrets_manager_api_access flag is off " +
+			"(ee/lib/api/secrets_management/access_tokens.rb), the plain 404 a route it does not mount answers identically, " +
+			"so a scenario could assert only a refusal that says nothing about the action.",
+	},
 	"project.google_cloud_integration_script": {Category: categoryNoFixture, Reason: googleCloudScriptReason},
 	"project.google_cloud_runner_script":      {Category: categoryNoFixture, Reason: googleCloudScriptReason},
+	"group.credential_list_resource_tokens":   {Category: categoryNoFixture, Reason: credentialsInventoryReason},
+	"group.credential_revoke_resource_token":  {Category: categoryNoFixture, Reason: credentialsInventoryReason},
+	"group.credential_rotate_resource_token":  {Category: categoryNoFixture, Reason: credentialsInventoryReason},
+	"group.credential_rotate_pat":             {Category: categoryNoFixture, Reason: credentialsInventoryReason},
 }
 
 // googleCloudScriptReason is why the two Google Cloud setup scripts have no
@@ -80,6 +92,14 @@ const googleCloudScriptReason = "GET /projects/:id/google_cloud/setup/integratio
 	"on GitLab.com only (ee/lib/api/project_google_cloud_integration.rb checks the GitLab.com SaaS feature), and a self-managed " +
 	"instance answers them with the plain 404 every unknown route gives, measured on the licensed Docker instance. A scenario " +
 	"could assert only that 404, which a route GitLab does not mount answers identically, so it says nothing about the action."
+
+// credentialsInventoryReason is why the four credentials inventory actions of
+// the third layer have no scenario.
+const credentialsInventoryReason = "The group credentials inventory routes under /groups/:id/manage are served on GitLab.com " +
+	"only: ee/lib/api/manage/groups.rb answers not_found! before authenticating unless the group_credentials_inventory " +
+	"SaaS feature is available, which it never is on a self-managed instance. That is the plain 404 every unknown route " +
+	"gives, so a scenario could assert only a refusal that a route GitLab does not mount answers identically, and it says " +
+	"nothing about the action."
 
 // assertedFloors is the fewest actions each runtime must have asserted on
 // some surface for -check to pass, keyed by the -runtime selector.

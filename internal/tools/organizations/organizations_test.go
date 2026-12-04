@@ -294,6 +294,10 @@ func TestOrganization_Refusals_CarryTheRoutesHint(t *testing.T) {
 			_, err := ListUsers(ctx, c, UserListInput{OrganizationID: 999})
 			return err
 		}, want: "verify organization_id"},
+		{name: "a list with a bad cursor", status: http.StatusBadRequest, body: `{"message":"cursor is invalid"}`, call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := ListUsers(ctx, c, UserListInput{OrganizationID: 1, PageToken: "bogus"})
+			return err
+		}, want: "passed back unchanged"},
 		{name: "an unknown user to update", status: http.StatusNotFound, body: `{"message":"404 User Not Found"}`, call: func(ctx context.Context, c *gitlab.Client) error {
 			_, err := UpdateUser(ctx, c, UserUpdateInput{OrganizationID: 1, UserID: 999, AccessLevel: "owner"})
 			return err

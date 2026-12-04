@@ -126,6 +126,9 @@ func ListLDAPGroupsForProvider(ctx context.Context, client *gitlabclient.Client,
 	if strings.TrimSpace(input.Provider) == "" {
 		return LDAPGroupsOutput{}, toolutil.ErrRequiredString(opListLDAPGroupsByProv, paramLDAPProvider)
 	}
+	if err := toolutil.RejectTraversalArg(opListLDAPGroupsByProv, paramLDAPProvider, input.Provider); err != nil {
+		return LDAPGroupsOutput{}, err
+	}
 	path := fmt.Sprintf(ldapProviderGroupsPath, url.PathEscape(input.Provider))
 	return listLDAPGroups(ctx, client, opListLDAPGroupsByProv, path, input.Search, input.Provider)
 }

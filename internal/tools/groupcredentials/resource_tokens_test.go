@@ -170,14 +170,14 @@ func TestResourceTokens_InvalidInput_IsRefusedBeforeAnyRequest(t *testing.T) {
 		{name: "list with a date that does not parse", call: func(ctx context.Context, c *gitlab.Client) error {
 			_, err := ListResourceTokens(ctx, c, ListResourceTokensInput{GroupID: "acme", ExpiresAfter: "soon"})
 			return err
-		}, want: "expires_after"},
+		}, want: opListResourceTokens + ": expires_after"},
 		{name: "revoke without a token", call: func(ctx context.Context, c *gitlab.Client) error {
 			return RevokeResourceToken(ctx, c, ResourceTokenInput{GroupID: "acme"})
 		}, want: paramTokenID},
 		{name: "rotate with an expiry that does not parse", call: func(ctx context.Context, c *gitlab.Client) error {
 			_, err := RotatePersonalToken(ctx, c, RotateTokenInput{GroupID: "acme", TokenID: 3, ExpiresAt: "next week"})
 			return err
-		}, want: "expires_at"},
+		}, want: opRotatePAT + ": expires_at"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

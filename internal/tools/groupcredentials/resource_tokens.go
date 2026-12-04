@@ -194,10 +194,13 @@ func parseTimeFilters(query *listResourceTokensQuery, in ListResourceTokensInput
 		}
 		*t.dest = parsed
 	}
-	return toolutil.ParseDateInputs(
+	if err := toolutil.ParseDateInputs(
 		toolutil.DateInput{Field: "expires_after", Value: in.ExpiresAfter, Dest: &query.ExpiresAfter},
 		toolutil.DateInput{Field: "expires_before", Value: in.ExpiresBefore, Dest: &query.ExpiresBefore},
-	)
+	); err != nil {
+		return fmt.Errorf("%s: %w", opListResourceTokens, err)
+	}
+	return nil
 }
 
 // RevokeResourceToken revokes a group or project access token under a
@@ -245,7 +248,7 @@ func RotatePersonalToken(ctx context.Context, client *gitlabclient.Client, in Ro
 func rotate(ctx context.Context, client *gitlabclient.Client, op, path, expiresAt, hint string) (ResourceTokenOutput, error) {
 	body := rotateBody{}
 	if err := toolutil.ParseDateInputs(toolutil.DateInput{Field: "expires_at", Value: expiresAt, Dest: &body.ExpiresAt}); err != nil {
-		return ResourceTokenOutput{}, err
+		return ResourceTokenOutput{}, fmt.Errorf("%s: %w", op, err)
 	}
 	req, err := client.GL().NewRequest(http.MethodPost, path, &body, []gl.RequestOptionFunc{gl.WithContext(ctx)})
 	if err != nil {

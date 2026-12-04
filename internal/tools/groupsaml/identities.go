@@ -16,9 +16,10 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
-// The routes of a group's SAML identities (ee/lib/api/saml.rb), with the
-// group's escaped ID or path, and the identity's external UID where one is
-// named. client-go models none of them, so each request is built here.
+// The routes of a group's SAML identities (ee/lib/api/provider_identity.rb,
+// which mounts them beside the SCIM ones), with the group's escaped ID or
+// path, and the identity's external UID where one is named. client-go models
+// none of them, so each request is built here.
 const (
 	samlIdentitiesPath = "groups/%s/saml/identities"
 	samlIdentityPath   = "groups/%s/saml/%s"
@@ -176,7 +177,8 @@ func requireGroup(ctx context.Context, op string, groupID toolutil.StringOrInt) 
 }
 
 // requireIdentity is requireGroup for an action that names an identity by
-// its external UID as well.
+// its external UID as well, and refuses a UID that is a dot segment, which
+// would name another route once the path is resolved.
 func requireIdentity(ctx context.Context, op string, groupID toolutil.StringOrInt, uid string) error {
 	if err := requireGroup(ctx, op, groupID); err != nil {
 		return err
@@ -184,7 +186,7 @@ func requireIdentity(ctx context.Context, op string, groupID toolutil.StringOrIn
 	if strings.TrimSpace(uid) == "" {
 		return toolutil.ErrRequiredString(op, paramUID)
 	}
-	return nil
+	return toolutil.RejectTraversalArg(op, paramUID, uid)
 }
 
 // toIdentityOutput converts a decoded identity.

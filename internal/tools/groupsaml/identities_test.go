@@ -99,6 +99,17 @@ func TestIdentity_InvalidInput_IsRefusedBeforeAnyRequest(t *testing.T) {
 			_, err := GetIdentity(ctx, c, IdentityInput{GroupID: "7"})
 			return err
 		}, want: paramUID},
+		{name: "get with a dot segment uid", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := GetIdentity(ctx, c, IdentityInput{GroupID: "7", UID: ".."})
+			return err
+		}, want: paramUID + ` has the segment ".."`},
+		{name: "update with a dot segment uid", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := UpdateIdentity(ctx, c, IdentityUpdateInput{GroupID: "7", UID: ".", ExternUID: "new"})
+			return err
+		}, want: paramUID + ` has the segment "."`},
+		{name: "delete with a dot segment uid", call: func(ctx context.Context, c *gitlab.Client) error {
+			return DeleteIdentity(ctx, c, IdentityInput{GroupID: "7", UID: ".."})
+		}, want: paramUID + ` has the segment ".."`},
 		{name: "update without the new uid", call: func(ctx context.Context, c *gitlab.Client) error {
 			_, err := UpdateIdentity(ctx, c, IdentityUpdateInput{GroupID: "7", UID: "old"})
 			return err

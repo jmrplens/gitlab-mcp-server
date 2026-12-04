@@ -89,7 +89,7 @@ func FormatLDAPGroupsMarkdown(out LDAPGroupsOutput) string {
 	var b strings.Builder
 	title := "LDAP Groups"
 	if out.Provider != "" {
-		title = "LDAP Groups of " + toolutil.EscapeMdHeading(out.Provider)
+		title = "LDAP Groups of " + out.Provider
 	}
 	toolutil.WriteListHeading(&b, title, len(out.Groups), toolutil.PaginationOutput{})
 	b.WriteString(toolutil.MarkdownTableHeader("CN"))

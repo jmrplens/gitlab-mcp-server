@@ -59,6 +59,7 @@ const (
 	hintDelete        = "only an owner of the organization can delete it, and the default organization (ID 1) cannot be deleted"
 	hintRestore       = "only an administrator can restore an organization, and GitLab restores only one that was soft-deleted with organization_delete"
 	hintTransferUsers = "only an administrator can transfer users; user_ids holds at most 50 IDs, and GitLab refuses a transfer of users who are already in the target organization"
+	hintUserList      = "order_by is id, sort is asc or desc, and page_token must be the next_page_token of the previous response of this action, passed back unchanged; GitLab answers 403 to a caller who cannot read the organization's users"
 	hintUserAdd       = "a user belongs to one organization: on a self-managed instance every user is already in the default organization, which GitLab answers with 400; adding a user requires the organization's owner role"
 	hintUserUpdate    = "access_level is default or owner, and changing it requires the organization's owner role or administrator access"
 	hintUserRemove    = "GitLab refuses to remove a user from their home organization, which on a self-managed instance is the default one for everybody; removing a user requires the organization's owner role"
@@ -347,7 +348,7 @@ func ListUsers(ctx context.Context, client *gitlabclient.Client, input UserListI
 	var users []userResponse
 	resp, err := client.GL().Do(req, &users)
 	if err != nil {
-		return UserListOutput{}, refusal(opUserList, err, hintNotFound)
+		return UserListOutput{}, refusal(opUserList, err, hintUserList)
 	}
 	out := UserListOutput{OrganizationID: input.OrganizationID, Users: make([]UserOutput, len(users)), Pagination: toolutil.PaginationFromResponse(resp)}
 	for i, u := range users {

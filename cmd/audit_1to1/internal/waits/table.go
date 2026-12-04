@@ -410,7 +410,7 @@ var upstreamWaits = []Entry{
 			NoMethodFor{Route: "PATCH /groups/:/saml/:"},
 			NoMethodFor{Route: "DELETE /groups/:/saml/:"},
 		},
-		Reason: "client-go models none of a group's SAML identity routes (ee/lib/api/saml.rb): the listing, and the read, extern_uid update and delete of one identity by its external UID, so the group.saml_identity_* actions send each through NewRequest and decode the IdentityDetail entity into a type of their own",
+		Reason: "client-go models none of a group's SAML identity routes (ee/lib/api/provider_identity.rb): the listing, and the read, extern_uid update and delete of one identity by its external UID, so the group.saml_identity_* actions send each through NewRequest and decode the IdentityDetail entity into a type of their own",
 	},
 	{
 		Category: CategoryUpstream,

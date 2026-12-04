@@ -5,6 +5,7 @@ package groupapplications
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"strings"
 
@@ -147,11 +148,14 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 	if err := requireApplication(ctx, opUpdate, input.GroupID, input.ApplicationID); err != nil {
 		return Output{}, err
 	}
+	if strings.TrimSpace(input.Name) == "" && strings.TrimSpace(input.Scopes) == "" {
+		return Output{}, fmt.Errorf("%s: provide at least one of name or scopes", opUpdate)
+	}
 	opts := &gl.UpdateGroupApplicationOptions{}
-	if input.Name != "" {
+	if strings.TrimSpace(input.Name) != "" {
 		opts.Name = new(input.Name)
 	}
-	if input.Scopes != "" {
+	if strings.TrimSpace(input.Scopes) != "" {
 		opts.Scopes = new(input.Scopes)
 	}
 	app, _, err := client.GL().GroupApplications.UpdateGroupApplication(input.GroupID.String(), input.ApplicationID, opts, gl.WithContext(ctx))

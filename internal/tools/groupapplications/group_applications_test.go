@@ -144,6 +144,10 @@ func TestApplications_InvalidInput_IsRefusedBeforeAnyRequest(t *testing.T) {
 			_, err := Update(ctx, c, UpdateInput{GroupID: "7", Name: "CI"})
 			return err
 		}, want: paramAppID},
+		{name: "update that changes nothing", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := Update(ctx, c, UpdateInput{GroupID: "7", ApplicationID: 3, Name: " "})
+			return err
+		}, want: "name or scopes"},
 		{name: "delete without a group", call: func(ctx context.Context, c *gitlab.Client) error {
 			return Delete(ctx, c, GetInput{ApplicationID: 3})
 		}, want: paramGroupID},

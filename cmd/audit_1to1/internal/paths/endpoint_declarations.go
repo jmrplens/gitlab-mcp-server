@@ -652,6 +652,39 @@ var declaredUndocumentedEndpoints = []endpointDeclaration{
 			"to the collapsed path and a self-managed front end may not. The fix is upstream; the double slash is " +
 			"kept visible here rather than papered over by the comparison.",
 	},
+	{
+		Shape:    "/organizations/*",
+		Methods:  []string{"DELETE"},
+		Category: categoryUndocumentedAPI,
+		Reason: "organizations.md at the release the documentation record reads spells the create, the restore, the user " +
+			"transfer and the four organization user routes, and not the soft delete its restore undoes: the page documented " +
+			"DELETE /organizations/:id as an experiment from 19.2 and no longer does. lib/api/organizations.rb still mounts " +
+			"it, the live record holds it, and group.organization_delete sends it.",
+	},
+	{
+		Shape:    "/ldap/groups",
+		Methods:  []string{"GET"},
+		Category: categoryUndocumentedAPI,
+		Reason: "no page under doc/api spells the LDAP directory listings, which only the generated openapi_v3.yaml " +
+			"carries: ee/lib/api/ldap.rb mounts GET /ldap/groups, which searches the first LDAP server the instance " +
+			"configures, the live record holds it, and group.ldap_group_list sends it.",
+	},
+	{
+		Shape:    "/ldap/*/groups",
+		Methods:  []string{"GET"},
+		Category: categoryUndocumentedAPI,
+		Reason: "the provider half of the same pair: ee/lib/api/ldap.rb mounts GET /ldap/:provider/groups, no page " +
+			"under doc/api spells it, the live record holds it, and group.ldap_group_list_for_provider sends it.",
+	},
+	{
+		Shape:    "/groups/*/labels",
+		Methods:  []string{"PUT", "DELETE"},
+		Category: categoryDeprecatedRoute,
+		Reason: "group_labels.md documents the update and the delete of a group label by the label in the path, and " +
+			"mentions the older PUT and DELETE /groups/:id/labels with the label named in the parameters only as still " +
+			"available but deprecated, never as a line. lib/api/group_labels.rb still mounts both, the live record holds " +
+			"them, and group.group_label_update_by_body and group.group_label_delete_by_name send them.",
+	},
 }
 
 // classifyUndocumented attaches the declaration that accounts for each

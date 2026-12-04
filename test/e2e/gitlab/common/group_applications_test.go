@@ -14,6 +14,7 @@ package common
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"slices"
 	"testing"
@@ -41,21 +42,23 @@ func TestGroupApplications_CreateReadUpdateDelete(t *testing.T) {
 		created := harness.Do[groupapplications.Output](s, actionGroupApplicationCreate, withParams(inGroup, map[string]any{
 			"name": name, "redirect_uri": "https://example.com/callback", "scopes": "read_user", "confidential": true,
 		}))
-		if created.ID == 0 || created.Secret == "" || created.ApplicationID == "" {
-			e.T.Fatalf("%s answered %+v, want an application with its client ID and secret", actionGroupApplicationCreate, created)
+		if created.ID != 0 {
+			e.Defer("group oauth application", func(ctx context.Context) error {
+				_, err := e.Client().GL().GroupApplications.DeleteGroupApplication(group.ID, created.ID, gl.WithContext(ctx))
+				if err != nil && !fixture.IsStatus(err, http.StatusNotFound) {
+					return err
+				}
+				return nil
+			})
 		}
-		e.Defer("group oauth application", func(ctx context.Context) error {
-			_, err := e.Client().GL().GroupApplications.DeleteGroupApplication(group.ID, created.ID, gl.WithContext(ctx))
-			if err != nil && !fixture.IsStatus(err, http.StatusNotFound) {
-				return err
-			}
-			return nil
-		})
+		if created.ID == 0 || created.Secret == "" || created.ApplicationID == "" {
+			e.T.Fatalf("%s answered %s, want an application with its client ID and secret", actionGroupApplicationCreate, describeApplication(created))
+		}
 		byID := withParams(inGroup, map[string]any{"application_id": created.ID})
 
 		got := harness.Do[groupapplications.Output](s, actionGroupApplicationGet, byID)
 		if got.ApplicationName != name || got.Secret != "" {
-			e.T.Errorf("%s answered %+v, want %q with no secret", actionGroupApplicationGet, got, name)
+			e.T.Errorf("%s answered %s, want %q with no secret", actionGroupApplicationGet, describeApplication(got), name)
 		}
 		listed := harness.Do[groupapplications.ListOutput](s, actionGroupApplicationList, withParams(inGroup, map[string]any{"per_page": 100}))
 		at := slices.IndexFunc(listed.Applications, func(a groupapplications.Output) bool { return a.ID == created.ID })
@@ -68,10 +71,18 @@ func TestGroupApplications_CreateReadUpdateDelete(t *testing.T) {
 		renamed := name + "-renamed"
 		updated := harness.Do[groupapplications.Output](s, actionGroupApplicationUpdate, withParams(byID, map[string]any{"name": renamed, "scopes": "read_user openid"}))
 		if updated.ApplicationName != renamed || !slices.Contains(updated.Scopes, "openid") || updated.Secret != "" {
-			e.T.Errorf("%s answered %+v, want %q with the openid scope and no secret", actionGroupApplicationUpdate, updated, renamed)
+			e.T.Errorf("%s answered %s, want %q with the openid scope and no secret", actionGroupApplicationUpdate, describeApplication(updated), renamed)
 		}
 
 		harness.DoVoid(s, actionGroupApplicationDelete, byID)
 		harness.ExpectToolError(s, actionGroupApplicationGet, byID, "group.application_list")
 	})
+}
+
+// describeApplication names the fields of an application a failure reports,
+// and only whether it carries a secret: a failing assertion must not write
+// the OAuth client secret into the run's log.
+func describeApplication(app groupapplications.Output) string {
+	return fmt.Sprintf("{id:%d application_id:%q application_name:%q scopes:%v secret_present:%t}",
+		app.ID, app.ApplicationID, app.ApplicationName, app.Scopes, app.Secret != "")
 }

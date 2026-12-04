@@ -111,6 +111,10 @@ func TestLDAPGroups_InvalidInput_IsRefusedBeforeAnyRequest(t *testing.T) {
 			_, err := ListLDAPGroupsForProvider(ctx, c, LDAPGroupsForProviderInput{})
 			return err
 		}, want: paramLDAPProvider},
+		{name: "provider listing with a dot segment", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := ListLDAPGroupsForProvider(ctx, c, LDAPGroupsForProviderInput{Provider: ".."})
+			return err
+		}, want: paramLDAPProvider + ` has the segment ".."`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -217,5 +221,9 @@ func TestFormatLDAPGroupsMarkdown(t *testing.T) {
 				t.Errorf("table lacks %q:\n%s", want, got)
 			}
 		})
+	}
+	escaped := FormatLDAPGroupsMarkdown(LDAPGroupsOutput{Provider: "<ldap>[main]", Groups: []LDAPGroupOutput{{CN: "dev"}}})
+	if !strings.Contains(escaped, "## LDAP Groups of &lt;ldap>&#91;main] (") {
+		t.Errorf("heading does not carry the provider escaped once:\n%s", escaped)
 	}
 }

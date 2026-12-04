@@ -4,25 +4,28 @@
 //go:build e2e
 
 // groupsaml_identities_test.go covers a group's SAML identities on a group
-// with no SAML SSO, which is every group on the Docker stack: each of the
-// four actions reaches GitLab and is refused by it, and each refusal carries
-// the hint naming what the identities need.
+// with no SAML SSO, which is every group on the Docker stack. Each of the
+// four actions reaches its route and is refused by it in words only that
+// route answers (ee/lib/api/provider_identity.rb): the listing with 400,
+// since the group has no SAML provider, and the read, the extern_uid update
+// and the delete with "404 Identity Not Found", since no identity carries
+// the uid. A route GitLab did not mount answers the catch-all 404 instead,
+// which neither assertion accepts.
 
 package ee
 
 import (
 	"testing"
 
-	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/groupsaml"
 	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/fixture"
 	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/harness"
 )
 
-// TestGroupSAMLIdentities_NoSSO_EveryActionIsRefusedByGitLab drives the
+// TestGroupSAMLIdentities_NoSSO_EveryActionIsRefusedByItsRoute drives the
 // listing, the read, the extern_uid update and the delete of an identity on
-// a fresh top-level group on every surface and holds each to GitLab's own
-// refusal and the SAML hint.
-func TestGroupSAMLIdentities_NoSSO_EveryActionIsRefusedByGitLab(t *testing.T) {
+// a fresh top-level group on every surface and holds each to the refusal its
+// route gives and the SAML hint.
+func TestGroupSAMLIdentities_NoSSO_EveryActionIsRefusedByItsRoute(t *testing.T) {
 	e := harness.New(t)
 
 	harness.SurfacesWith(e, func(e *harness.Env) fixture.Group {
@@ -32,28 +35,14 @@ func TestGroupSAMLIdentities_NoSSO_EveryActionIsRefusedByGitLab(t *testing.T) {
 		params := map[string]any{"group_id": group.IDParam()}
 		identity := withParams(params, map[string]any{"uid": e.Name("uid")})
 
-		_, err := harness.Try[groupsaml.IdentityListOutput](s, actionGroupSAMLIdentityList, params)
-		assertSAMLIdentityRefusal(e, actionGroupSAMLIdentityList, err)
-		_, err = harness.Try[groupsaml.IdentityOutput](s, actionGroupSAMLIdentityGet, identity)
-		assertSAMLIdentityRefusal(e, actionGroupSAMLIdentityGet, err)
-		_, err = harness.Try[groupsaml.IdentityOutput](s, actionGroupSAMLIdentityUpdate, withParams(identity, map[string]any{"extern_uid": e.Name("new")}))
-		assertSAMLIdentityRefusal(e, actionGroupSAMLIdentityUpdate, err)
-		_, err = harness.Try[groupsaml.IdentityOutput](s, actionGroupSAMLIdentityDelete, identity)
-		assertSAMLIdentityRefusal(e, actionGroupSAMLIdentityDelete, err)
-	})
-}
+		refused := harness.Refused(s, actionGroupSAMLIdentityList, params, harness.FailureToolError)
+		assertMentions(e, string(actionGroupSAMLIdentityList), refused, "400", "Bad request", "SAML SSO configured")
 
-// assertSAMLIdentityRefusal holds one call to a refusal that is GitLab's own
-// and carries the hint naming SAML SSO.
-func assertSAMLIdentityRefusal(e *harness.Env, id harness.ActionID, err error) {
-	e.T.Helper()
-	if err == nil {
-		e.T.Errorf("%s answered on a group with no SAML SSO", id)
-		return
-	}
-	if !harness.RefusedByGitLab(err) {
-		e.T.Errorf("%s failed without reaching GitLab: %v", id, err)
-		return
-	}
-	assertMentions(e, string(id), err.Error(), "SAML SSO configured", "Owner role")
+		refused = harness.Refused(s, actionGroupSAMLIdentityGet, identity, harness.FailureNotFound)
+		assertMentions(e, string(actionGroupSAMLIdentityGet), refused, "Identity Not Found", "group.saml_identity_list")
+		refused = harness.Refused(s, actionGroupSAMLIdentityUpdate, withParams(identity, map[string]any{"extern_uid": e.Name("new")}), harness.FailureNotFound)
+		assertMentions(e, string(actionGroupSAMLIdentityUpdate), refused, "Identity Not Found", "group.saml_identity_list")
+		refused = harness.Refused(s, actionGroupSAMLIdentityDelete, identity, harness.FailureNotFound)
+		assertMentions(e, string(actionGroupSAMLIdentityDelete), refused, "Identity Not Found", "group.saml_identity_list")
+	})
 }
