@@ -902,16 +902,6 @@ var upstreamWaits = []Entry{
 		},
 		Reason: "client-go's PackagesService and GenericPackagesService model the packages API and the generic registry, and no format's own download route, the NuGet feed's service indexes, OData documents and symbol files, nor the Conan ping, so the package format actions send each GET through NewRequest, authenticated the way the route reads (the client's header, the token as a Bearer, or the token through HTTP Basic), the symbol download with the Symbolchecksum header GitLab requires, which no client-go option carries",
 	},
-	// Carried byte for byte from the stack layer below, which owns the
-	// project action, so this layer builds alone: once the layers are
-	// assembled the two copies of this row are one wait labeled twice, and
-	// the lower layer's copy is the one that stays.
-	{
-		Category:   CategoryUpstream,
-		Sites:      []string{"secretsmanager.CreateProjectAccessToken"},
-		Predicates: []Predicate{NoMethodFor{Route: "POST /projects/:/secrets_manager/access_token"}},
-		Reason:     "client-go does not model the Secrets Manager API, so project.secrets_manager_token_create sends POST /projects/:id/secrets_manager/access_token through NewRequest",
-	},
 	{
 		Category: CategoryUpstream,
 		Sites:    []string{"projectimportexport.sendJSON", "projectimportexport.RelationsExportDownload", "projectimportexport.RelationImport"},
