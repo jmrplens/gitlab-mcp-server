@@ -38,9 +38,13 @@ const (
 
 	specEpicLabelList = "event_epic_label_list"
 	specEpicLabelGet  = "event_epic_label_get"
+	specEpicStateList = "event_epic_state_list"
+	specEpicStateGet  = "event_epic_state_get"
 
 	actionEpicLabelList = domainGroup + specEpicLabelList
 	actionEpicLabelGet  = domainGroup + specEpicLabelGet
+	actionEpicStateList = domainGroup + specEpicStateList
+	actionEpicStateGet  = domainGroup + specEpicStateGet
 	actionEpicGet       = domainGroup + "epic_get"
 	actionEpicList      = domainGroup + "epic_list"
 	actionGroupGet      = domainGroup + "get"
@@ -124,6 +128,8 @@ func EpicActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 	return []toolutil.ActionSpec{
 		epicEventReadSpec(specEpicLabelList, toolutil.RouteAction(client, ListGroupEpicLabelEvents), "gitlab_list_group_epic_label_events"),
 		epicEventReadSpec(specEpicLabelGet, toolutil.RouteAction(client, GetGroupEpicLabelEvent), "gitlab_get_group_epic_label_event"),
+		epicEventReadSpec(specEpicStateList, toolutil.RouteAction(client, ListGroupEpicStateEvents), "gitlab_epic_state_event_list"),
+		epicEventReadSpec(specEpicStateGet, toolutil.RouteAction(client, GetGroupEpicStateEvent), "gitlab_epic_state_event_get"),
 	}
 }
 
@@ -215,6 +221,18 @@ var eventActionMeta = map[string]eventActionMetaEntry{
 		aliases:     []string{"get epic label event", "show epic label change", "group epic label event"},
 		description: "Get a single label event for a group epic (Premium/Ultimate). Returns: the event with action, the label object, and the acting user. See also: gitlab_list_group_epic_label_events, gitlab_epic_get.",
 		related:     []string{actionEpicLabelList, actionEpicGet, actionEpicList, actionGroupGet},
+	},
+	"gitlab_epic_state_event_list": {
+		usage:       "List the state-change audit events for one group epic (when it was closed or reopened and by whom). Takes the epic's numeric ID, the id group.epic_list answers, not its iid. Uses the Epics REST API, which GitLab deprecated in 17.0 and plans to remove in API v5. Requires GitLab Premium/Ultimate.",
+		aliases:     []string{"list epic state events", "epic state history", "when was epic closed", "epic reopen history"},
+		description: "List state events for a group epic (Premium/Ultimate). Returns: state events with the state, the acting user, timestamps, and pagination metadata. See also: gitlab_epic_state_event_get, gitlab_epic_list.",
+		related:     []string{actionEpicStateGet, actionEpicLabelList, actionEpicList, actionGroupGet},
+	},
+	"gitlab_epic_state_event_get": {
+		usage:       "Fetch one group epic state-change event by id (a single close or reopen). Takes the epic's numeric ID, the id group.epic_list answers, not its iid. Requires GitLab Premium/Ultimate.",
+		aliases:     []string{"get epic state event", "show epic state change", "fetch epic close event"},
+		description: "Get a single state event for a group epic (Premium/Ultimate). Returns: the event with the state, the acting user, and its timestamp. See also: gitlab_epic_state_event_list, gitlab_epic_list.",
+		related:     []string{actionEpicStateList, actionEpicLabelGet, actionEpicList, actionGroupGet},
 	},
 	"gitlab_issue_milestone_event_list": {
 		usage:       "List the milestone-change audit events for one issue (when the milestone was assigned or removed and by whom).",

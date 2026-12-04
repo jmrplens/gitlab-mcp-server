@@ -213,8 +213,116 @@ func epicReferenceCell(iid int64, webURL string, confidential bool) string {
 	return cell
 }
 
+// FormatRelatedListMarkdown renders the epics related to one epic as a table,
+// the link ID beside each, which is what the link's removal takes.
+func FormatRelatedListMarkdown(out RelatedListOutput) string {
+	if len(out.Epics) == 0 {
+		var b strings.Builder
+		b.WriteString(toolutil.EmptyMessage(fmt.Sprintf("epics related to &%d", out.EpicIID)))
+		toolutil.WriteHints(&b, toolutil.HintAction(actionEpicRelatedCreate, "relate another epic to this one"))
+		return b.String()
+	}
+	var b strings.Builder
+	toolutil.WriteListHeading(&b, "Epics related to &"+strconv.FormatInt(out.EpicIID, 10), len(out.Epics), toolutil.PaginationOutput{})
+	b.WriteString(toolutil.MarkdownTableHeader("IID", "Title", "State", "Link ID", "Link type"))
+	for _, e := range out.Epics {
+		b.WriteString(toolutil.MarkdownTableRow(
+			epicReferenceCell(e.IID, e.WebURL, e.Confidential),
+			toolutil.MdTitleLink(e.Title, e.WebURL),
+			stateCell(e.State),
+			strconv.FormatInt(e.RelatedEpicLinkID, 10),
+			toolutil.EscapeMdTableCell(e.LinkType),
+		))
+	}
+	toolutil.WriteListFooter(&b, toolutil.PaginationOutput{}, true,
+		toolutil.HintPreserveLinks,
+		toolutil.HintAction(actionEpicRelatedDelete, "remove a link, naming its link ID"),
+		toolutil.HintAction(actionEpicRelatedCreate, "relate another epic"),
+	)
+	return b.String()
+}
+
+// relatedEndCell renders one end of a related epic link: its reference
+// linked to it and its title, and nothing for an end GitLab did not send.
+func relatedEndCell(e *LinksItem) string {
+	if e == nil {
+		return ""
+	}
+	return epicReferenceCell(e.IID, e.WebURL, e.Confidential) + " " + toolutil.EscapeMdTableCell(e.Title)
+}
+
+// FormatRelatedLinkMarkdown renders one related epic link with both of its
+// epics.
+func FormatRelatedLinkMarkdown(out RelatedEpicLinkOutput) string {
+	var b strings.Builder
+	card := toolutil.NewCard(&b, "Related Epic Link "+strconv.FormatInt(out.ID, 10))
+	card.Field("Link type", out.LinkType)
+	if e := out.SourceEpic; e != nil {
+		card.Link("Source epic", fmt.Sprintf("&%d %s", e.IID, e.Title), e.WebURL)
+	}
+	if e := out.TargetEpic; e != nil {
+		card.Link("Target epic", fmt.Sprintf("&%d %s", e.IID, e.Title), e.WebURL)
+	}
+	card.Time("Created", out.CreatedAt)
+	card.Time("Updated", out.UpdatedAt)
+	card.End(toolutil.HintAction(actionEpicRelatedList, "list every epic related to the source epic"))
+	return b.String()
+}
+
+// FormatRelatedLinkListMarkdown renders a page of a group's related epic
+// links as a table.
+func FormatRelatedLinkListMarkdown(out RelatedLinkListOutput) string {
+	if len(out.Links) == 0 {
+		return toolutil.EmptyMessage("related epic links")
+	}
+	var b strings.Builder
+	toolutil.WriteListHeading(&b, "Related Epic Links", len(out.Links), out.Pagination)
+	b.WriteString(toolutil.MarkdownTableHeader("ID", "Source", "Target", "Link type", "Created"))
+	for _, link := range out.Links {
+		b.WriteString(toolutil.MarkdownTableRow(
+			strconv.FormatInt(link.ID, 10),
+			relatedEndCell(link.SourceEpic),
+			relatedEndCell(link.TargetEpic),
+			toolutil.EscapeMdTableCell(link.LinkType),
+			toolutil.FormatTime(link.CreatedAt),
+		))
+	}
+	toolutil.WriteListFooter(&b, out.Pagination, true,
+		toolutil.HintPreserveLinks,
+		toolutil.HintAction(actionEpicRelatedList, "list the related epics of one epic"),
+	)
+	return b.String()
+}
+
+// FormatTodoMarkdown renders the to-do raised on an epic, or that the caller
+// already had one.
+func FormatTodoMarkdown(out TodoOutput) string {
+	var b strings.Builder
+	if out.AlreadyPending {
+		card := toolutil.NewCard(&b, fmt.Sprintf("To-do already pending on epic &%d", out.EpicIID))
+		card.Field("Group", out.FullPath)
+		card.Note("GitLab answered 304 Not Modified: the caller already has a pending to-do on this epic, so nothing changed.")
+		card.End(toolutil.HintAction(actionUserTodoList, "list the caller's pending to-dos"))
+		return b.String()
+	}
+	card := toolutil.NewCard(&b, "To-do "+strconv.FormatInt(out.ID, 10))
+	card.Link("Epic", fmt.Sprintf("&%d %s", out.EpicIID, out.TargetTitle), out.TargetURL)
+	card.Field("Action", out.ActionName)
+	card.Field("State", out.State)
+	if out.Author != nil {
+		card.Markdown("Author", toolutil.MdUserHandle(out.Author.Username))
+	}
+	card.Time("Created", out.CreatedAt)
+	card.End(toolutil.HintAction(actionUserTodoList, "list the caller's pending to-dos"))
+	return b.String()
+}
+
 func init() {
 	toolutil.RegisterMarkdown(FormatOutputMarkdown)
 	toolutil.RegisterMarkdown(FormatListMarkdown)
 	toolutil.RegisterMarkdown(FormatLinksMarkdown)
+	toolutil.RegisterMarkdown(FormatRelatedListMarkdown)
+	toolutil.RegisterMarkdown(FormatRelatedLinkMarkdown)
+	toolutil.RegisterMarkdown(FormatRelatedLinkListMarkdown)
+	toolutil.RegisterMarkdown(FormatTodoMarkdown)
 }

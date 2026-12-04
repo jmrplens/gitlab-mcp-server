@@ -13,8 +13,10 @@ import (
 
 // Canonical action IDs the hints name, the one form every surface resolves.
 const (
-	actionEpicBoardList = "group.epic_board_list"
-	actionEpicBoardGet  = "group.epic_board_get"
+	actionEpicBoardList     = "group.epic_board_list"
+	actionEpicBoardGet      = "group.epic_board_get"
+	actionEpicBoardListList = "group.epic_board_list_list"
+	actionEpicBoardListGet  = "group.epic_board_list_get"
 )
 
 // labelNames extracts the label names from the board scope labels, skipping
@@ -110,7 +112,52 @@ func FormatListMarkdown(out ListOutput) string {
 	return b.String()
 }
 
+// FormatListsMarkdown renders a page of an epic board's label lists as a
+// table.
+func FormatListsMarkdown(out ListsOutput) string {
+	if len(out.Lists) == 0 {
+		var b strings.Builder
+		b.WriteString(toolutil.EmptyMessage(fmt.Sprintf("label lists on epic board %d", out.BoardID)))
+		toolutil.WriteHints(&b, toolutil.HintAction(actionEpicBoardGet, "read the board, its open and closed lists included"))
+		return b.String()
+	}
+	var b strings.Builder
+	toolutil.WriteListHeading(&b, fmt.Sprintf("Lists of epic board %d", out.BoardID), len(out.Lists), out.Pagination)
+	b.WriteString(toolutil.MarkdownTableHeader("ID", "Scope", "Type", "Position", "Collapsed"))
+	for _, l := range out.Lists {
+		b.WriteString(toolutil.MarkdownTableRow(
+			strconv.FormatInt(l.ID, 10),
+			listScope(l),
+			toolutil.EscapeMdTableCell(l.ListType),
+			strconv.FormatInt(l.Position, 10),
+			collapsedCell(l.Collapsed),
+		))
+	}
+	toolutil.WriteListFooter(&b, out.Pagination, false,
+		toolutil.HintAction(actionEpicBoardListGet, "read one list by its ID"),
+	)
+	return b.String()
+}
+
+// FormatListItemMarkdown renders one label list of an epic board as a card.
+func FormatListItemMarkdown(out ListOutputItem) string {
+	var b strings.Builder
+	c := toolutil.NewCard(&b, fmt.Sprintf("Epic board %d list %d", out.BoardID, out.ID))
+	if out.Label != nil {
+		c.Field("Label", out.Label.Name)
+	}
+	c.Field("Type", out.ListType)
+	c.Int("Position", out.Position)
+	if out.Collapsed != nil {
+		c.Bool("Collapsed", *out.Collapsed)
+	}
+	c.End(toolutil.HintAction(actionEpicBoardListList, "list every label list of the board"))
+	return b.String()
+}
+
 func init() {
 	toolutil.RegisterMarkdown(FormatOutputMarkdown)
 	toolutil.RegisterMarkdown(FormatListMarkdown)
+	toolutil.RegisterMarkdown(FormatListsMarkdown)
+	toolutil.RegisterMarkdown(FormatListItemMarkdown)
 }

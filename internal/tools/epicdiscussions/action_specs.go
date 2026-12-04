@@ -35,6 +35,7 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		epicDiscussionCreateSpec("epic_discussion_add_note", toolutil.RouteAction(client, AddNote), "gitlab_add_epic_discussion_note"),
 		epicDiscussionUpdateSpec("epic_discussion_update_note", toolutil.RouteAction(client, UpdateNote), "gitlab_update_epic_discussion_note"),
 		epicDiscussionDeleteSpec("epic_discussion_delete_note", toolutil.DestructiveAction(client, DeleteNoteOutput), "gitlab_delete_epic_discussion_note"),
+		epicDiscussionUpdateSpec("epic_discussion_resolve", toolutil.RouteAction(client, Resolve), "gitlab_epic_discussion_resolve"),
 	}
 }
 
@@ -184,6 +185,21 @@ func decorateEpicDiscussionMeta(options *toolutil.ActionSpecOptions, individualT
 		options.ParameterGuidance = epicScopeGuidance()
 		options.ParameterGuidance["note_id"] = noteIDGuidance()
 		options.IndividualTool.Description = "Delete a note from an epic discussion thread (destructive). Returns: a deletion confirmation message. See also: gitlab_update_epic_discussion_note, gitlab_get_epic_discussion, gitlab_list_epic_discussions."
+	case "gitlab_epic_discussion_resolve":
+		options.Usage = "Resolve (resolved=true) or reopen (resolved=false) a discussion thread on a group epic, through the Epics REST API, which GitLab deprecated in 17.0 and plans to remove in API v5. Takes the epic's numeric ID, the id group.epic_list answers, not its iid, and the thread's discussion_id from group.epic_discussion_list. A thread opened as a discussion is resolvable, and a standalone comment is not."
+		options.Aliases = []string{"gitlab_epic_discussion_resolve", "resolve epic discussion", "unresolve epic thread", "reopen epic discussion", "mark epic thread resolved"}
+		options.RelatedActions = []string{actionDiscussionList, actionDiscussionGet, actionEpicList}
+		options.ParameterGuidance = map[string]toolutil.ParameterGuidance{
+			"full_path": epicScopeGuidance()["full_path"],
+			"epic_id": {
+				SemanticRole:     "epic_id",
+				ValueSource:      "Numeric epic ID from the id field of a group.epic_list response.",
+				ExampleBinding:   "params.epic_id:4",
+				CommonConfusions: []string{"This route takes the epic's ID, not its group-scoped IID nor the work item ID group.epic_get answers."},
+			},
+			"discussion_id": discussionIDGuidance(),
+		}
+		options.IndividualTool.Description = "Resolve or reopen a discussion thread on a group epic. Returns: the thread with its resolution state and every note (id, author username, body, timestamps). See also: gitlab_list_epic_discussions, gitlab_get_epic_discussion, gitlab_epic_list."
 	default:
 		options.Usage = "Use to execute epicdiscussions domain action."
 		options.RelatedActions = []string{actionEpicGet, actionEpicList, actionEpicNoteList}

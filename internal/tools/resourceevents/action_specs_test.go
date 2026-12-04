@@ -32,8 +32,8 @@ func TestActionSpecs_Metadata(t *testing.T) {
 	specs := append(IssueActionSpecs(client), MergeRequestActionSpecs(client)...)
 	specs = append(specs, EpicActionSpecs(client)...)
 
-	if len(specs) != 18 {
-		t.Fatalf("len(ActionSpecs) = %d, want 18", len(specs))
+	if len(specs) != 20 {
+		t.Fatalf("len(ActionSpecs) = %d, want 20", len(specs))
 	}
 	for _, spec := range specs {
 		if spec.OwnerPackage != "resourceevents" {
@@ -48,13 +48,14 @@ func TestActionSpecs_Metadata(t *testing.T) {
 	}
 }
 
-// TestEpicActionSpecs_PremiumEdition verifies the group epic label-event specs
-// are gated to the premium edition and carry non-generic discovery metadata.
+// TestEpicActionSpecs_PremiumEdition verifies the group epic label and state
+// event specs are gated to the premium edition and carry non-generic
+// discovery metadata.
 func TestEpicActionSpecs_PremiumEdition(t *testing.T) {
 	client := testutil.NewTestClient(t, http.NewServeMux())
 	specs := EpicActionSpecs(client)
-	if len(specs) != 2 {
-		t.Fatalf("len(EpicActionSpecs) = %d, want 2", len(specs))
+	if len(specs) != 4 {
+		t.Fatalf("len(EpicActionSpecs) = %d, want 4", len(specs))
 	}
 	for _, spec := range specs {
 		if spec.Edition != "premium" {

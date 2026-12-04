@@ -138,22 +138,15 @@ var routeFamilies = []routeFamily{
 		"lists, reads, creates, updates and deletes the comments on a group wiki page; group.wiki_* manage the pages"),
 	tracked(issueGroupRoutes, 1, on(http.MethodPost), "/groups/*/wikis/attachments",
 		"uploads an attachment to a group wiki; wiki.upload_attachment uploads one to a project's"),
-	tracked(issueGroupRoutes, 2, on(http.MethodGet), "/groups/*/epic_boards/*/lists/**",
-		"lists an epic board's lists and reads one; group.epic_board_get reads the board"),
-	tracked(issueGroupRoutes, 1, on(http.MethodGet), "/groups/*/related_epic_links",
-		"lists the related epic links of a group's epics"),
-	tracked(issueGroupRoutes, 4, on(), "/groups/*/epics/*/award_emoji/**",
-		"lists, reads, adds and deletes an epic's emoji reactions"),
-	tracked(issueGroupRoutes, 4, on(), "/groups/*/epics/*/notes/*/award_emoji/**",
-		"lists, reads, adds and deletes the emoji reactions on an epic's comment"),
-	tracked(issueGroupRoutes, 3, on(), "/groups/*/epics/*/related_epics/**",
-		"lists an epic's linked epics, links one and removes a link"),
-	tracked(issueGroupRoutes, 2, on(http.MethodGet), "/groups/*/epics/*/resource_state_events/**",
-		"lists an epic's state events and reads one; group.event_epic_label_* read its label events"),
-	tracked(issueGroupRoutes, 1, on(http.MethodPost), "/groups/*/epics/*/todo",
-		"creates a to-do item for an epic"),
-	tracked(issueGroupRoutes, 1, on(http.MethodPut), "/groups/*/epics/*/discussions/*",
-		"resolves or unresolves an epic discussion, which group.epic_discussion_* create, read and comment on over GraphQL"),
+	// R-ROUTE's final stack reached the eighteen epic routes issue 1955
+	// tracked over the Epics REST API: an epic's and its notes' award emoji
+	// (group.emoji_epic_list, get, create and delete and
+	// group.emoji_epic_note_list, get, create and delete), its related epics
+	// (group.epic_related_list, create and delete) and the group's related
+	// epic links (group.epic_related_link_list), the to-do
+	// (group.epic_todo_create), the state events (group.event_epic_state_list
+	// and get), the resolution of a thread (group.epic_discussion_resolve)
+	// and an epic board's lists (group.epic_board_list_list and get).
 	overGraphQL([]string{"group.epic_list"}, 1, on(http.MethodGet), "/groups/*/-/epics",
 		"lists a group's epics, the /-/ spelling of the list group.epic_list sends over GraphQL"),
 	overGraphQL([]string{"group.epic_get"}, 1, on(http.MethodGet), "/groups/*/-/epics/*",

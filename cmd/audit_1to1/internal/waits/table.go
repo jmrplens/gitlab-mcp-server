@@ -939,6 +939,71 @@ var upstreamWaits = []Entry{
 	},
 	{
 		Category: CategoryUpstream,
+		Sites:    []string{"awardemoji.listEpicAwards", "awardemoji.doEpicAward", "awardemoji.DeleteEpicAwardEmoji", "awardemoji.DeleteEpicNoteAwardEmoji"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "GET /groups/:/epics/:/award_emoji"},
+			NoMethodFor{Route: "GET /groups/:/epics/:/award_emoji/:"},
+			NoMethodFor{Route: "POST /groups/:/epics/:/award_emoji"},
+			NoMethodFor{Route: "DELETE /groups/:/epics/:/award_emoji/:"},
+			NoMethodFor{Route: "GET /groups/:/epics/:/notes/:/award_emoji"},
+			NoMethodFor{Route: "GET /groups/:/epics/:/notes/:/award_emoji/:"},
+			NoMethodFor{Route: "POST /groups/:/epics/:/notes/:/award_emoji"},
+			NoMethodFor{Route: "DELETE /groups/:/epics/:/notes/:/award_emoji/:"},
+		},
+		Reason: "client-go's AwardEmojiService models the award emoji of an issue, a merge request and a snippet and their notes, all under /projects, and none of a group epic's, which lib/api/award_emoji.rb mounts for the Epic awardable in GitLab's Enterprise Edition, so group.emoji_epic_* and group.emoji_epic_note_* send their request through NewRequest and decode client-go's AwardEmoji, the image URL read from the captured answer as for the other awardables",
+	},
+	{
+		Category: CategoryUpstream,
+		Sites:    []string{"epics.ListRelated", "epics.doRelatedEpicLink", "epics.ListRelatedLinks"},
+		Predicates: slices.Concat(
+			[]Predicate{
+				NoMethodFor{Route: "GET /groups/:/epics/:/related_epics"},
+				NoMethodFor{Route: "POST /groups/:/epics/:/related_epics"},
+				NoMethodFor{Route: "DELETE /groups/:/epics/:/related_epics/:"},
+				NoMethodFor{Route: "GET /groups/:/related_epic_links"},
+			},
+			lacksKeys("Epic", epicKeysUnmodeled...),
+			lacksKeys("Epic", "author.locked", "author.public_email"),
+			lacksKeys("Epic", "related_epic_link_id", "link_type", "link_created_at", "link_updated_at"),
+			lacksKeys("ListOptions", "CreatedAfter", "CreatedBefore", "UpdatedAfter", "UpdatedBefore"),
+			[]Predicate{FieldKind{Type: "Epic", Field: "Labels", Kind: "[]string"}},
+		),
+		Reason: "client-go models no related epic link, the four routes ee/lib/api/related_epic_links.rb mounts, so group.epic_related_list, create and delete and group.epic_related_link_list send their request through NewRequest, decoding the RelatedEpic and RelatedEpicLink entities into types of the package's own built on epics.epicAPI, the full REST epic with the keys client-go's Epic omits, the related epic's four link keys beside it; the group listing's query carries the four time bounds beside client-go's ListOptions, which holds the page",
+	},
+	{
+		Category:   CategoryUpstream,
+		Sites:      []string{"epics.CreateTodo"},
+		Predicates: []Predicate{NoMethodFor{Route: "POST /groups/:/epics/:/todo"}},
+		Reason:     "client-go's IssuesService and MergeRequestsService model the to-do of an issue and of a merge request, and nothing models the one lib/api/todos.rb mounts for a group epic, so group.epic_todo_create sends it through NewRequest and decodes client-go's Todo, answering GitLab's 304 for a to-do the caller already has as already_pending",
+	},
+	{
+		Category: CategoryUpstream,
+		Sites:    []string{"resourceevents.ListGroupEpicStateEvents", "resourceevents.GetGroupEpicStateEvent"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "GET /groups/:/epics/:/resource_state_events"},
+			NoMethodFor{Route: "GET /groups/:/epics/:/resource_state_events/:"},
+		},
+		Reason: "client-go's ResourceStateEventsService models the state events of an issue and of a merge request and not those lib/api/resource_state_events.rb mounts for a group epic, so group.event_epic_state_list and get send their request through NewRequest and decode client-go's StateEvent",
+	},
+	{
+		Category:   CategoryUpstream,
+		Sites:      []string{"epicdiscussions.Resolve"},
+		Predicates: []Predicate{NoMethodFor{Route: "PUT /groups/:/epics/:/discussions/:"}},
+		Reason:     "client-go's DiscussionsService resolves a merge request thread and models no epic discussion route, so group.epic_discussion_resolve sends the PUT lib/api/discussions.rb mounts for the Epic noteable through NewRequest and decodes client-go's Discussion; the other epic discussion actions take the work item GraphQL API, which resolves no epic thread",
+	},
+	{
+		Category: CategoryUpstream,
+		Sites:    []string{"groupepicboards.ListLists", "groupepicboards.GetList"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "GET /groups/:/epic_boards/:/lists"},
+			NoMethodFor{Route: "GET /groups/:/epic_boards/:/lists/:"},
+			LacksKey{Type: "BoardList", Key: "list_type"},
+			LacksKey{Type: "BoardList", Key: "collapsed"},
+		},
+		Reason: "client-go's GroupEpicBoardsService models the boards and not their lists, which ee/lib/api/epic_boards.rb mounts, so group.epic_board_list_list and get send their request through NewRequest and decode the package's boardListAPI, which adds the list_type and collapsed keys BoardList lacks",
+	},
+	{
+		Category: CategoryUpstream,
 		Sites:    []string{"dependencies.postNamespaceExport"},
 		Predicates: []Predicate{
 			NoMethodFor{Route: "POST /projects/:/dependency_list_exports"},
