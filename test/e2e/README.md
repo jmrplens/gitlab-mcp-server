@@ -370,6 +370,12 @@ coverage that used to skip can run:
   as it started. The newest version is used because GitLab squashes old
   migrations and only recent versions still have a resolvable migration
   file.
+- **Batched background migration seed**: writes one finished batched
+  background migration through `gitlab-rails runner` and records its ID as
+  `E2E_BATCHED_MIGRATION_ID`, so the read, pause and resume of a migration by
+  its ID run. A fresh instance holds none and no API creates one; a finished
+  one is never scheduled, and GitLab answers its pause and resume with the
+  422 that names the state each needs, so every surface shares it unchanged.
 
 ### What setup-bitbucket.sh provisions
 

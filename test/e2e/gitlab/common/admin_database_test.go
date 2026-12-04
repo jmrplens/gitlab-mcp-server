@@ -12,8 +12,11 @@
 // A fresh instance holds one finished batched background operation and no
 // batched background migration, so the operation is read and its stop and
 // restart are held to the 422 GitLab answers a finished one, and the
-// migrations are only listed; the read, pause and resume of one are exempted
-// in cmd/audit_e2e_coverage. The concurrency override is instance-wide, so
+// migration setup-gitlab.sh seeds finished is read and its pause and resume
+// held to the 422 GitLab answers a finished one in turn. Each 422 names the
+// state its route needs, which no other refusal does, so it proves the
+// request reached that route; neither changes anything, so every surface
+// shares the one seeded row. The concurrency override is instance-wide, so
 // that scenario holds the instance lock, runs alone and clears the override
 // it set.
 
@@ -28,6 +31,7 @@ import (
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/dbmigrations"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/sidekiq"
+	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/fixture"
 	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/harness"
 )
 
@@ -39,6 +43,18 @@ const (
 	dictionaryTable     = "projects"
 	concurrencyWorker   = "AuthorizedProjectsWorker"
 	batchedOperationEnd = "finished"
+)
+
+// The words of the 422 GitLab answers each state-changing route of a batched
+// background migration or operation in a state that refuses it
+// (lib/api/admin/batched_background_migrations.rb and
+// batched_background_operations.rb at v19.6.1-ee). No other refusal of these
+// routes carries them, a 400 for a malformed parameter included.
+const (
+	refusalPauseOnlyActive    = "You can pause only `active`"
+	refusalResumeOnlyPaused   = "You can resume only `paused`"
+	refusalStopOnlyRunning    = "You can stop only"
+	refusalRestartOnlyStopped = "You can restart only"
 )
 
 // TestAdminDatabase_MigrationsAndDictionary reads the pending migrations, the
@@ -94,9 +110,38 @@ func TestAdminDatabase_BatchedOperations(t *testing.T) {
 			e.T.Logf("operation %s is %s, so its stop and restart are not sent", first.ID, first.Status)
 			return
 		}
-		e.T.Logf("%s on a finished operation: %s", actionAdminBBOStop, firstLine(harness.Refused(s, actionAdminBBOStop, named, harness.FailureToolError)))
-		e.T.Logf("%s on a finished operation: %s", actionAdminBBORestart, firstLine(harness.Refused(s, actionAdminBBORestart, named, harness.FailureToolError)))
+		holdRefusal(e, s, actionAdminBBOStop, named, refusalStopOnlyRunning)
+		holdRefusal(e, s, actionAdminBBORestart, named, refusalRestartOnlyStopped)
 	})
+}
+
+// TestAdminDatabase_BatchedMigrationByID reads the finished batched
+// background migration setup-gitlab.sh seeded, by its ID, and holds its pause
+// and resume to the 422 GitLab answers a finished one, on every surface.
+func TestAdminDatabase_BatchedMigrationByID(t *testing.T) {
+	e := harness.New(t, harness.Needs(harness.NeedAdmin))
+	id := fixture.BatchedMigrationID(e)
+	harness.EachSurface(e, func(e *harness.Env, surface harness.Surface) {
+		s := e.On(surface)
+		named := map[string]any{"id": id, "database": mainDatabase}
+		got := harness.Do[dbmigrations.BatchedMigration](s, actionAdminBBMGet, named)
+		if got.ID != id || got.Status != batchedOperationEnd || got.TableName != dictionaryTable {
+			e.T.Errorf("%s answered %+v, want the seeded migration %d, finished, on %s", actionAdminBBMGet, got, id, dictionaryTable)
+		}
+		holdRefusal(e, s, actionAdminBBMPause, named, refusalPauseOnlyActive)
+		holdRefusal(e, s, actionAdminBBMResume, named, refusalResumeOnlyPaused)
+	})
+}
+
+// holdRefusal sends action, which GitLab must refuse as a tool error, and
+// fails the test unless the refusal carries want, the words of the route's
+// own 422.
+func holdRefusal(e *harness.Env, s *harness.Session, action harness.ActionID, params map[string]any, want string) {
+	e.T.Helper()
+	refusal := harness.Refused(s, action, params, harness.FailureToolError)
+	if !strings.Contains(refusal, want) {
+		e.T.Errorf("%s was refused with %q, want GitLab's 422 naming %q", action, firstLine(refusal), want)
+	}
 }
 
 // TestAdminSidekiq_QueueDeleteAndConcurrencyOverride deletes the jobs of the

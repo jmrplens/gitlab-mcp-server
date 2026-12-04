@@ -133,8 +133,9 @@ func TestBatched_Lists_SendTheFilters(t *testing.T) {
 	})
 }
 
-// TestBatched_Refusals_CarryTheirHints holds the 404 and the 422 of each
-// family to the way out they name.
+// TestBatched_Refusals_CarryTheirHints holds the 400 GitLab answers an
+// unknown database with, and the 404 and the 422 of each family, to the way
+// out they name.
 func TestBatched_Refusals_CarryTheirHints(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -142,6 +143,18 @@ func TestBatched_Refusals_CarryTheirHints(t *testing.T) {
 		call   func(context.Context, *gitlabclient.Client) error
 		want   string
 	}{
+		{name: "migration list on an unknown database", status: http.StatusBadRequest, want: "main, or ci", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ListBatchedMigrations(ctx, c, BatchedListInput{Database: "nope"})
+			return err
+		}},
+		{name: "operation list on an unknown database", status: http.StatusBadRequest, want: "main, or ci", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ListBatchedOperations(ctx, c, BatchedListInput{Database: "nope"})
+			return err
+		}},
+		{name: "migration on an unknown database", status: http.StatusBadRequest, want: "main, or ci", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ResumeBatchedMigration(ctx, c, BatchedMigrationInput{ID: 9, Database: "nope"})
+			return err
+		}},
 		{name: "migration not found", status: http.StatusNotFound, want: "admin.batched_background_migration_list", call: func(ctx context.Context, c *gitlabclient.Client) error {
 			_, err := GetBatchedMigration(ctx, c, BatchedMigrationInput{ID: 9})
 			return err

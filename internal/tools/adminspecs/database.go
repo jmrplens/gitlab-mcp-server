@@ -263,7 +263,7 @@ var databaseMeta = map[string]adminActionMetaEntry{
 		guidance:    map[string]toolutil.ParameterGuidance{"worker_class": guidanceWorkerClass},
 	},
 	toolDataList: {
-		usage:       "List the records of a data model Geo replicates, such as projects or uploads, by page or by keyset, optionally by identifier or checksum state. Premium, administrators only.",
+		usage:       "List the records of a data model Geo replicates, such as projects or uploads, by page or by keyset, optionally by identifier or checksum state. sort applies with keyset pagination only, and pages are always ascending. Premium, administrators only.",
 		aliases:     []string{"list data management records", "geo data model records", "replicated records"},
 		related:     []string{actionDataGet, actionDataChecksum, actionDataChecksumAll},
 		description: "List data management records. Returns: the records with identifier, model class, size and checksum information, with pagination. See also: gitlab_admin_data_management_get, gitlab_admin_data_management_checksum_all.",

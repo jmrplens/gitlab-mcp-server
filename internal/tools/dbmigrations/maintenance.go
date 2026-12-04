@@ -39,12 +39,19 @@ const (
 	paramTableName    = "table_name"
 )
 
-// The hints a refused database maintenance request carries.
+// The hints a refused database maintenance request carries. GitLab checks a
+// database name against the databases it runs (Grape's values:) before the
+// route does anything, so an unknown one is a 400, never a 404.
 const (
 	hintDatabaseAdmin      = "the database maintenance routes require administrator access"
-	hintDatabaseNotFound   = "GitLab knows no such database; the database is main, or ci on an instance with a separate CI database"
+	hintDatabaseUnknown    = "GitLab knows no such database; the database is main, or ci on an instance with a separate CI database"
+	hintDictionaryRefused  = hintDatabaseUnknown + ", and table_size is small, medium, large or over_limit"
 	hintDictionaryNotFound = "GitLab's dictionary has no such table in that database; list them with admin.db_dictionary_table_list"
 )
+
+// adminRefusals is what a refusal of an administrator route that takes a
+// database name means, before any meaning of the route's own.
+var adminRefusals = refusals{permission: hintDatabaseAdmin, badRequest: hintDatabaseUnknown}
 
 // PendingInput names the database whose pending migrations are listed.
 type PendingInput struct {
@@ -76,8 +83,7 @@ func ListPending(ctx context.Context, client *gitlabclient.Client, input Pending
 		return PendingOutput{}, err
 	}
 	var out PendingOutput
-	err := send(ctx, client, call{op: opPendingMigrations, method: http.MethodGet, path: pendingMigrationsPath, opt: input, notFound: hintDatabaseNotFound}, &out)
-	if err != nil {
+	if err := send(ctx, client, opPendingMigrations, http.MethodGet, pendingMigrationsPath, input, adminRefusals, &out); err != nil {
 		return PendingOutput{}, err
 	}
 	if out.PendingMigrations == nil {
@@ -123,7 +129,7 @@ func ListDictionaryTables(ctx context.Context, client *gitlabclient.Client, inpu
 	}
 	path := fmt.Sprintf(dictionaryTablesPath, url.PathEscape(input.DatabaseName))
 	var tables []DictionaryTable
-	if err := send(ctx, client, call{op: opDictionaryTableList, method: http.MethodGet, path: path, opt: input, notFound: hintDatabaseNotFound}, &tables); err != nil {
+	if err := send(ctx, client, opDictionaryTableList, http.MethodGet, path, input, refusals{badRequest: hintDictionaryRefused}, &tables); err != nil {
 		return DictionaryListOutput{}, err
 	}
 	if tables == nil {
@@ -143,7 +149,9 @@ func GetDictionaryTable(ctx context.Context, client *gitlabclient.Client, input 
 	}
 	path := fmt.Sprintf(dictionaryTablePath, url.PathEscape(input.DatabaseName), url.PathEscape(input.TableName))
 	var table DictionaryTable
-	if err := send(ctx, client, call{op: opDictionaryTableGet, method: http.MethodGet, path: path, notFound: hintDictionaryNotFound}, &table); err != nil {
+	why := adminRefusals
+	why.notFound = hintDictionaryNotFound
+	if err := send(ctx, client, opDictionaryTableGet, http.MethodGet, path, nil, why, &table); err != nil {
 		return DictionaryTable{}, err
 	}
 	if table.FeatureCategories == nil {
@@ -164,33 +172,46 @@ func requireName(ctx context.Context, op, field, value string) error {
 	return nil
 }
 
-// call is one database maintenance request: the operation its errors are
-// wrapped with, the route, the query of a GET or the body of a PUT, what a
-// 404 means for it and, for a request GitLab refuses in some states, what its
-// 422 means.
-type call struct {
-	op, method, path, notFound, unprocessable string
-	opt                                       any
+// refusals is what a database maintenance request's refusals mean: a refusal
+// of the caller's permission, a 400, a 404 and, for a request GitLab refuses
+// in some states, a 422. An empty hint leaves that refusal with GitLab's
+// message alone.
+type refusals struct {
+	permission, badRequest, notFound, unprocessable string
 }
 
-// send sends c and decodes the answer into out when out is not nil. A
-// refusal carries the hint its status names.
-func send(ctx context.Context, client *gitlabclient.Client, c call, out any) error {
-	req, err := client.GL().NewRequest(c.method, c.path, c.opt, []gl.RequestOptionFunc{gl.WithContext(ctx)})
+// send sends one database maintenance request, the query of a GET or the body
+// of a PUT in opt, and decodes the answer into out when out is not nil. A
+// refusal carries the hint why names for it. The method and the path are
+// arguments of their own, so what each action sends can be read from the
+// literals its handler passes.
+func send(ctx context.Context, client *gitlabclient.Client, op, method, path string, opt any, why refusals, out any) error {
+	req, err := client.GL().NewRequest(method, path, opt, []gl.RequestOptionFunc{gl.WithContext(ctx)})
 	if err != nil {
-		return toolutil.WrapErr(c.op, err)
+		return toolutil.WrapErr(op, err)
 	}
 	if _, err = client.GL().Do(req, out); err != nil {
-		switch {
-		case toolutil.IsHTTPStatus(err, http.StatusForbidden):
-			return toolutil.WrapErrWithHint(c.op, err, hintDatabaseAdmin)
-		case toolutil.IsHTTPStatus(err, http.StatusNotFound):
-			return toolutil.WrapErrWithHint(c.op, err, c.notFound)
-		case c.unprocessable != "" && toolutil.IsHTTPStatus(err, http.StatusUnprocessableEntity):
-			return toolutil.WrapErrWithHint(c.op, err, c.unprocessable)
-		default:
-			return toolutil.WrapErrWithMessage(c.op, err)
-		}
+		return refusal(op, err, why)
 	}
 	return nil
+}
+
+// refusal wraps err with the hint why names for its status, or with GitLab's
+// message alone.
+func refusal(op string, err error, why refusals) error {
+	hint := ""
+	switch {
+	case toolutil.IsPermissionRefusal(err):
+		hint = why.permission
+	case toolutil.IsHTTPStatus(err, http.StatusBadRequest):
+		hint = why.badRequest
+	case toolutil.IsHTTPStatus(err, http.StatusNotFound):
+		hint = why.notFound
+	case toolutil.IsHTTPStatus(err, http.StatusUnprocessableEntity):
+		hint = why.unprocessable
+	}
+	if hint == "" {
+		return toolutil.WrapErrWithMessage(op, err)
+	}
+	return toolutil.WrapErrWithHint(op, err, hint)
 }

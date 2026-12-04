@@ -54,7 +54,7 @@ type ListInput struct {
 	ModelName     string   `json:"model_name"               jsonschema:"Plural name of the data model, such as projects, lfs_objects, uploads or job_artifacts,required"`
 	Identifiers   []string `json:"identifiers,omitempty"    jsonschema:"Return only the records with these identifiers: integers, or the base64 strings GitLab answers for a composite key"`
 	ChecksumState string   `json:"checksum_state,omitempty" jsonschema:"Return only the records in this checksum state: pending, started, succeeded, failed or disabled. Needs a model Geo verifies"`
-	Sort          string   `json:"sort,omitempty"           jsonschema:"Order of the records by their identifier: asc (the default) or desc"`
+	Sort          string   `json:"sort,omitempty"           jsonschema:"Order of the records by their identifier with pagination keyset: asc (the default) or desc. GitLab reads it only on a keyset listing, and answers pages by offset in ascending order whatever it says"`
 	toolutil.PaginationInput
 	toolutil.KeysetPaginationInput
 }
@@ -132,7 +132,8 @@ type ChecksumOutput struct {
 
 // List reads one page of a model's records, through GET
 // /admin/data_management/:model_name, by offset or, with pagination keyset,
-// by keyset on the model's primary key.
+// by keyset on the model's primary key. GitLab orders by sort only on the
+// keyset branch; the offset branch orders by the primary key ascending.
 func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (ListOutput, error) {
 	if err := requireModel(ctx, opList, input.ModelName); err != nil {
 		return ListOutput{}, err
@@ -227,14 +228,17 @@ func send(ctx context.Context, client *gitlabclient.Client, op, method, path str
 }
 
 // refusal wraps what GitLab refused a request with, adding the way out its
-// status names.
+// status names. The Premium hint, which names a license and administrators,
+// follows a refusal of the caller's permission, never a blocked account's.
 func refusal(op string, err error) error {
 	switch {
 	case toolutil.IsHTTPStatus(err, http.StatusBadRequest):
 		return toolutil.WrapErrWithHint(op, err, hintBadRequest)
 	case toolutil.IsHTTPStatus(err, http.StatusNotFound):
 		return toolutil.WrapErrWithHint(op, err, hintNotFound)
+	case toolutil.IsPermissionRefusal(err):
+		return toolutil.WrapErrWithHint(op, err, hintPremium)
 	default:
-		return toolutil.WrapErrWithStatusHint(op, err, http.StatusForbidden, hintPremium)
+		return toolutil.WrapErrWithMessage(op, err)
 	}
 }

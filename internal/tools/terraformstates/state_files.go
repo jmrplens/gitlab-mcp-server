@@ -36,8 +36,9 @@ const statePathFormat = "projects/%s/terraform/state/%s"
 const (
 	hintStateDownloadTooLarge = "the state is too large to return in one MCP response; download it from GitLab directly (GET /projects/:id/terraform/state/:name)"
 	hintStateNotFound         = "verify the state name with admin.terraform_state_list; the project may hold no state by that name, or the state no version with that serial"
-	hintStateLocked           = "the state is locked: pass the lock_id it was taken under, which admin.terraform_state_get shows a lock for, or release it with admin.terraform_state_unlock first"
+	hintStateLocked           = "GitLab answers a write whose lock_id does not match the state's lock with 500, so the lock_id is the likely cause: a locked state takes the lock_id it was taken under, which admin.terraform_state_get shows a lock for, an unlocked state takes none, and admin.terraform_state_unlock releases a lock"
 	hintStateProtected        = "a Terraform state protection rule restricts writes to this state; read it with admin.terraform_state_protection_rule_list"
+	hintStateWriteRole        = "writing a Terraform state needs at least the Maintainer role in the project"
 	hintStateRefused          = "GitLab stores a state only when it is valid JSON that carries a serial, the version number terraform writes, and is within the instance's maximum state size"
 )
 
@@ -134,7 +135,7 @@ type WriteInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id"        jsonschema:"Project ID or URL-encoded path,required"`
 	Name      string               `json:"name"              jsonschema:"Terraform state name. A name the project does not hold yet creates the state,required"`
 	State     map[string]any       `json:"state"             jsonschema:"The Terraform state document, the JSON object terraform writes, with its version, serial, lineage and resources. GitLab stores it whole as the state's new version, numbered by its serial,required"`
-	LockID    string               `json:"lock_id,omitempty" jsonschema:"ID of the lock the state is held under. GitLab refuses to write a locked state unless the write names its lock. Leave it out for a state nobody has locked"`
+	LockID    string               `json:"lock_id,omitempty" jsonschema:"ID of the lock the state is held under. GitLab writes a locked state only when the write names its lock, and an unlocked state only when the write names none, and it answers a lock_id that does not match with 500. Leave it out for a state nobody has locked"`
 }
 
 // WriteOutput is the outcome of a state write, which GitLab answers with no
@@ -149,8 +150,10 @@ type WriteOutput struct {
 // Write stores a state document as a Terraform state's new version, through
 // POST /projects/:id/terraform/state/:name, which terraform's HTTP backend
 // sends on every apply. GitLab reads the version number from the document's
-// serial, so a serial already stored replaces that version, and it refuses a
-// write to a locked state that does not name the lock with 409.
+// serial, so a serial already stored replaces that version. A write whose
+// lock ID does not match the state's lock (a locked state written without
+// its lock, or an unlocked state written with one) raises an error the route
+// does not rescue, which GitLab answers with 500.
 func Write(ctx context.Context, client *gitlabclient.Client, input WriteInput) (WriteOutput, error) {
 	if err := requireState(ctx, opStateWrite, input.ProjectID, input.Name); err != nil {
 		return WriteOutput{}, err
@@ -173,14 +176,17 @@ func Write(ctx context.Context, client *gitlabclient.Client, input WriteInput) (
 	return WriteOutput{Success: true, Message: fmt.Sprintf("State '%s' written", input.Name), Name: input.Name}, nil
 }
 
-// writeRefusal wraps what a write was refused with: a lock it did not name, a
-// protection rule, or a document GitLab would not store.
+// writeRefusal wraps what a write was refused with: a lock ID that does not
+// match the state's lock, a protection rule (whose 403 GitLab words as one),
+// a role below the one a write needs, or a document GitLab would not store.
 func writeRefusal(err error) error {
 	switch {
-	case toolutil.IsHTTPStatus(err, http.StatusConflict), toolutil.IsHTTPStatus(err, http.StatusLocked):
+	case toolutil.IsHTTPStatus(err, http.StatusInternalServerError):
 		return toolutil.WrapErrWithHint(opStateWrite, err, hintStateLocked)
-	case toolutil.IsHTTPStatus(err, http.StatusForbidden):
+	case toolutil.IsHTTPStatus(err, http.StatusForbidden) && toolutil.ContainsAny(err, "protection rule"):
 		return toolutil.WrapErrWithHint(opStateWrite, err, hintStateProtected)
+	case toolutil.IsPermissionRefusal(err):
+		return toolutil.WrapErrWithHint(opStateWrite, err, hintStateWriteRole)
 	default:
 		return toolutil.WrapErrWithStatusHint(opStateWrite, err, http.StatusUnprocessableEntity, hintStateRefused)
 	}

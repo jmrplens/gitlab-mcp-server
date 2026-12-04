@@ -709,8 +709,34 @@ if command -v docker >/dev/null 2>&1; then
     else
         echo "      WARNING: could not seed a pending migration; db_migration_mark happy path will skip"
     fi
+
+    # A fresh instance holds no batched background migration and no API
+    # creates one, so one is written through the Rails runner for the read,
+    # pause and resume of a migration by its ID. It is written finished: the
+    # scheduler never runs a finished migration, so the job class it names
+    # need not exist, and GitLab answers its pause and resume with the 422
+    # that proves each request reached its route ("You can pause only
+    # `active`", "You can resume only `paused`") and changes nothing, which
+    # lets every surface share the one row. find_or_initialize_by keeps a
+    # rerun of this script on the same instance to that one row.
+    echo "      Seeding a finished batched background migration for the by-ID routes..."
+    bbm_output=$(docker compose -f "${COMPOSE_FILE}" exec -T gitlab gitlab-rails runner '
+migration = Gitlab::Database::BackgroundMigration::BatchedMigration.find_or_initialize_by(
+  job_class_name: "E2eSeededBatchedMigration", table_name: "projects", column_name: "id", gitlab_schema: "gitlab_main")
+migration.assign_attributes(min_value: 1, max_value: 1, batch_size: 1, sub_batch_size: 1, interval: 120) if migration.new_record?
+migration.save!
+migration.update_columns(status: 3, finished_at: Time.current)
+puts "E2E_BATCHED_MIGRATION_ID=#{migration.id}"
+' 2>/dev/null || true)
+    bbm_id=$(printf '%s\n' "${bbm_output}" | awk -F= '/^E2E_BATCHED_MIGRATION_ID=[0-9]+$/{print $2}' | tail -n 1)
+    if [ -n "${bbm_id}" ]; then
+        echo "E2E_BATCHED_MIGRATION_ID=${bbm_id}" >> "${ENV_FILE}"
+        echo "      Batched background migration ${bbm_id} is finished; its pause and resume answer 422"
+    else
+        echo "      WARNING: could not seed a batched background migration; its by-ID scenario will skip"
+    fi
 else
-    echo "  [7/8] docker CLI not found; skipping db_migration_mark seeding"
+    echo "  [7/8] docker CLI not found; skipping db_migration_mark and batched migration seeding"
 fi
 
 # 8. Seed users in blocked_pending_approval state so the

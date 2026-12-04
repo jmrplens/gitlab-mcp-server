@@ -34,9 +34,11 @@ func TestFormatListMarkdown_RowsAndEmptyPage(t *testing.T) {
 func TestFormatRecordMarkdown_ChecksumSection(t *testing.T) {
 	verified := FormatRecordMarkdown(Record{RecordIdentifier: "1", ModelClass: "Project", ChecksumInformation: &ChecksumInformation{Checksum: "abc", ChecksumState: "failed", ChecksumFailure: "mismatch"}})
 	for _, want := range []string{"`1`", "Project", "**Checksum**", "`abc`", "failed", "mismatch", actionList} {
-		if !strings.Contains(verified, want) {
-			t.Errorf("verified card lacks %q:\n%s", want, verified)
-		}
+		t.Run(want, func(t *testing.T) {
+			if !strings.Contains(verified, want) {
+				t.Errorf("verified card lacks %q:\n%s", want, verified)
+			}
+		})
 	}
 	if plain := FormatRecordMarkdown(Record{RecordIdentifier: "2", ModelClass: "Project"}); strings.Contains(plain, "State") {
 		t.Errorf("unverified card shows a checksum section:\n%s", plain)

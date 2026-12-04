@@ -60,8 +60,8 @@ func projectInfraSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		adminReadSpec("terraform_state_version_download", ownerTerraformStates, toolutil.RouteAction(client, terraformstates.DownloadVersion), toolTerraformStateVersionDl),
 		terraformStateWriteSpec(client),
 		adminReadSpec("terraform_state_protection_rule_list", ownerTerraformStates, toolutil.RouteAction(client, terraformstates.ListProtectionRules), toolTerraformRuleList),
-		terraformRuleSpec(toolutil.NewCreateActionSpec, "terraform_state_protection_rule_create", toolutil.RouteAction(client, terraformstates.CreateProtectionRule), toolTerraformRuleCreate),
-		terraformRuleSpec(toolutil.NewUpdateActionSpec, "terraform_state_protection_rule_update", toolutil.RouteAction(client, terraformstates.UpdateProtectionRule), toolTerraformRuleUpdate),
+		withEnums(adminCreateSpec("terraform_state_protection_rule_create", ownerTerraformStates, toolutil.RouteAction(client, terraformstates.CreateProtectionRule), toolTerraformRuleCreate), terraformRuleEnums()...),
+		withEnums(adminUpdateSpec("terraform_state_protection_rule_update", ownerTerraformStates, toolutil.RouteAction(client, terraformstates.UpdateProtectionRule), toolTerraformRuleUpdate), terraformRuleEnums()...),
 		adminDeleteSpec("terraform_state_protection_rule_delete", ownerTerraformStates, toolutil.DestructiveAction(client, terraformstates.DeleteProtectionRule), toolTerraformRuleDelete),
 		adminReadSpec("secure_file_download", ownerSecureFiles, toolutil.RouteAction(client, securefiles.Download), toolSecureFileDownload),
 		adminUpdateSpec("error_tracking_create_settings", ownerErrorTracking, toolutil.RouteAction(client, errortracking.CreateSettings), toolErrTrackingCreate),
@@ -88,17 +88,16 @@ func terraformStateWriteSpec(client *gitlabclient.Client) toolutil.ActionSpec {
 	return toolutil.NewUpdateActionSpec("terraform_state_write", toolutil.RouteAction(client, terraformstates.Write), options)
 }
 
-// terraformRuleSpec builds a protection rule create or update, whose two
-// value lists GitLab enforces (the minimum_access_level_for_writes and
-// allowed_froms enums of Terraform::StateProtectionRule) and the schema
-// publishes.
-func terraformRuleSpec(build func(string, toolutil.ActionRoute, toolutil.ActionSpecOptions) toolutil.ActionSpec, name string, route toolutil.ActionRoute, tool string) toolutil.ActionSpec {
-	options := adminOptions(ownerTerraformStates, tool)
-	options.InputSchemaOverrides = []toolutil.InputSchemaOverride{
+// terraformRuleEnums is the two value lists GitLab enforces on a protection
+// rule create or update (the minimum_access_level_for_writes and
+// allowed_froms enums of Terraform::StateProtectionRule), which the schema
+// publishes. The specs call their constructors directly, so the grant
+// derivation can read each one's handler.
+func terraformRuleEnums() []toolutil.InputSchemaOverride {
+	return []toolutil.InputSchemaOverride{
 		toolutil.SchemaEnumOverride("minimum_access_level_for_write", "developer", "maintainer", "owner", "admin"),
 		toolutil.SchemaEnumOverride("allowed_from", "anywhere", "ci_only", "ci_on_protected_branch_only"),
 	}
-	return build(name, route, options)
 }
 
 // Parameter guidance the Terraform state and URL configuration actions share.

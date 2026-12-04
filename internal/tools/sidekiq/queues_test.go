@@ -66,6 +66,34 @@ func TestDeleteQueueJobs_Refusals(t *testing.T) {
 	}
 }
 
+// TestDeleteQueueJobs_PermissionRefusals holds the administrator hint to a
+// refusal of the caller's permission, a 401 included, and away from the API
+// guard's 403 for a blocked account, which no administrator access answers.
+func TestDeleteQueueJobs_PermissionRefusals(t *testing.T) {
+	tests := []struct {
+		name, body   string
+		status       int
+		wantAdminTip bool
+	}{
+		{name: "not admin through a 401", status: http.StatusUnauthorized, body: `{"message":"401 Unauthorized"}`, wantAdminTip: true},
+		{name: "blocked account", status: http.StatusForbidden, body: `{"message":"403 Forbidden - Your account has been blocked."}`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, tt.status, tt.body)
+			}))
+			_, err := DeleteQueueJobs(t.Context(), client, QueueDeleteInput{QueueName: "default", User: "root"})
+			if err == nil {
+				t.Fatal("error = nil, want the refusal")
+			}
+			if got := strings.Contains(err.Error(), "administrator access"); got != tt.wantAdminTip {
+				t.Errorf("error = %v, want the administrator hint %t", err, tt.wantAdminTip)
+			}
+		})
+	}
+}
+
 // TestDeleteQueueJobs_CarriesTheCallersContext proves the delete hands its
 // context to the request it sends, and sends nothing on an ended one.
 func TestDeleteQueueJobs_CarriesTheCallersContext(t *testing.T) {

@@ -150,6 +150,9 @@ func TestRefusals_CarryTheirHints(t *testing.T) {
 		})
 	}
 	var got atomic.Value
+	if _, err := ModelChecksum(t.Context(), recordingClient(t, http.StatusForbidden, `{"message":"403 Forbidden - Your account has been blocked."}`, nil, &got), ModelChecksumInput{ModelName: "projects"}); err == nil || strings.Contains(err.Error(), "Premium") {
+		t.Errorf("blocked account refusal = %v, want one without the Premium hint", err)
+	}
 	if _, err := List(t.Context(), recordingClient(t, http.StatusBadRequest, `{"error":"model_name does not have a valid value"}`, nil, &got), ListInput{ModelName: "project"}); err == nil || !strings.Contains(err.Error(), "plural") {
 		t.Errorf("list refusal = %v", err)
 	}

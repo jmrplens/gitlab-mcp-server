@@ -150,24 +150,39 @@ func TestStateFile_Write_SendsTheDocumentAndTheLockID(t *testing.T) {
 }
 
 // TestStateFile_Write_Refusals_CarryTheirHints holds each refusal GitLab
-// answers a write with to the way out it names.
+// answers a write with to the way out it names, and keeps each hint away
+// from the refusals it does not explain. A lock ID that does not match the
+// state's lock is a 500, since the route rescues no StateLockedError, and the
+// three 403s are told apart by GitLab's words: the protection rule's, the
+// role check's bare one, and the API guard's refusal of a blocked account.
 func TestStateFile_Write_Refusals_CarryTheirHints(t *testing.T) {
 	tests := []struct {
-		name   string
-		status int
-		want   string
+		name    string
+		status  int
+		body    string
+		want    string
+		notWant []string
 	}{
-		{name: "locked", status: http.StatusConflict, want: "lock_id"},
-		{name: "protected", status: http.StatusForbidden, want: "protection rule"},
-		{name: "no serial", status: http.StatusUnprocessableEntity, want: "serial"},
+		{name: "lock mismatch", status: http.StatusInternalServerError, body: `{"message":"500 Internal Server Error"}`, want: "lock_id"},
+		{name: "protected", status: http.StatusForbidden, body: `{"message":"403 Forbidden - Write access to this Terraform state is restricted by a protection rule"}`, want: "admin.terraform_state_protection_rule_list", notWant: []string{hintStateWriteRole}},
+		{name: "role", status: http.StatusForbidden, body: `{"message":"403 Forbidden"}`, want: hintStateWriteRole, notWant: []string{"protection_rule_list"}},
+		{name: "role through a 401", status: http.StatusUnauthorized, body: `{"message":"401 Unauthorized"}`, want: hintStateWriteRole},
+		{name: "blocked account", status: http.StatusForbidden, body: `{"message":"403 Forbidden - Your account has been blocked."}`, want: "blocked", notWant: []string{hintStateWriteRole, "protection_rule_list"}},
+		{name: "conflict", status: http.StatusConflict, body: `{"message":"refused"}`, want: "refused", notWant: []string{"lock_id"}},
+		{name: "no serial", status: http.StatusUnprocessableEntity, body: `{"message":"refused"}`, want: "serial"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var got atomic.Value
-			_, err := Write(t.Context(), fileClient(t, tt.status, `{"message":"refused"}`, &got),
+			_, err := Write(t.Context(), fileClient(t, tt.status, tt.body, &got),
 				WriteInput{ProjectID: "1", Name: "s", State: map[string]any{"serial": 1}})
 			if err == nil || !strings.Contains(err.Error(), tt.want) {
-				t.Errorf("error = %v, want a hint naming %q", err, tt.want)
+				t.Fatalf("error = %v, want a hint naming %q", err, tt.want)
+			}
+			for _, absent := range tt.notWant {
+				if strings.Contains(err.Error(), absent) {
+					t.Errorf("error = %v, want none naming %q", err, absent)
+				}
 			}
 		})
 	}

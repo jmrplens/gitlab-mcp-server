@@ -30,11 +30,14 @@ const (
 // The database maintenance reads and writes: the pending migrations, the
 // batched background migrations and operations, the database dictionary,
 // and the Sidekiq queue delete and concurrency limits. The read, pause and
-// resume of one batched background migration are exempted (a fresh instance
-// holds none) and named in cmd/audit_e2e_coverage/exemptions.go instead.
+// resume of one batched background migration run on the one setup-gitlab.sh
+// seeds, since a fresh instance holds none.
 const (
 	actionAdminPendingMigrations   harness.ActionID = "admin.db_migration_pending_list"
 	actionAdminBBMList             harness.ActionID = "admin.batched_background_migration_list"
+	actionAdminBBMGet              harness.ActionID = "admin.batched_background_migration_get"
+	actionAdminBBMPause            harness.ActionID = "admin.batched_background_migration_pause"
+	actionAdminBBMResume           harness.ActionID = "admin.batched_background_migration_resume"
 	actionAdminBBOList             harness.ActionID = "admin.batched_background_operation_list"
 	actionAdminBBOGet              harness.ActionID = "admin.batched_background_operation_get"
 	actionAdminBBOStop             harness.ActionID = "admin.batched_background_operation_stop"

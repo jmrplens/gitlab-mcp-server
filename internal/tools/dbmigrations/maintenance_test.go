@@ -109,37 +109,52 @@ func TestDictionary_Reads_SendTheirRoute(t *testing.T) {
 	})
 }
 
-// TestMaintenance_Refusals_CarryTheirHints holds the 403, the 404 of each
-// read and any other status to the hint or message they carry.
+// TestMaintenance_Refusals_CarryTheirHints holds a refusal of the caller's
+// permission, the 400 GitLab answers an unknown database with, the 404 of a
+// table and any other status to the hint or message they carry, and holds
+// the hints away from the refusals they do not explain: a blocked account's
+// 403 and a list's 404, which no unknown database produces.
 func TestMaintenance_Refusals_CarryTheirHints(t *testing.T) {
+	pending := func(ctx context.Context, c *gitlabclient.Client) error {
+		_, err := ListPending(ctx, c, PendingInput{Database: "nope"})
+		return err
+	}
 	tests := []struct {
-		name   string
-		status int
-		call   func(context.Context, *gitlabclient.Client) error
-		want   string
+		name    string
+		status  int
+		body    string
+		call    func(context.Context, *gitlabclient.Client) error
+		want    string
+		notWant string
 	}{
-		{name: "not admin", status: http.StatusForbidden, want: "administrator", call: func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := ListPending(ctx, c, PendingInput{})
-			return err
-		}},
-		{name: "unknown database", status: http.StatusNotFound, want: "main, or ci", call: func(ctx context.Context, c *gitlabclient.Client) error {
+		{name: "not admin", status: http.StatusForbidden, want: "administrator", call: pending},
+		{name: "not admin through a 401", status: http.StatusUnauthorized, want: "administrator", call: pending},
+		{name: "blocked account", status: http.StatusForbidden, body: `{"message":"403 Forbidden - Your account has been blocked."}`, want: "blocked", notWant: "administrator", call: pending},
+		{name: "unknown database", status: http.StatusBadRequest, body: `{"error":"database does not have a valid value"}`, want: "main, or ci", call: pending},
+		{name: "unknown dictionary database", status: http.StatusBadRequest, body: `{"error":"database_name does not have a valid value"}`, want: "table_size", call: func(ctx context.Context, c *gitlabclient.Client) error {
 			_, err := ListDictionaryTables(ctx, c, DictionaryListInput{DatabaseName: "nope"})
 			return err
 		}},
+		{name: "list not found", status: http.StatusNotFound, want: "404", notWant: "main, or ci", call: pending},
 		{name: "unknown table", status: http.StatusNotFound, want: "admin.db_dictionary_table_list", call: func(ctx context.Context, c *gitlabclient.Client) error {
 			_, err := GetDictionaryTable(ctx, c, DictionaryGetInput{DatabaseName: "main", TableName: "nope"})
 			return err
 		}},
-		{name: "server error", status: http.StatusInternalServerError, want: "refused by test", call: func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := ListPending(ctx, c, PendingInput{})
-			return err
-		}},
+		{name: "server error", status: http.StatusInternalServerError, want: "refused by test", call: pending},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			body := tt.body
+			if body == "" {
+				body = `{"message":"refused by test"}`
+			}
 			var got atomic.Value
-			if err := tt.call(t.Context(), recordingClient(t, tt.status, `{"message":"refused by test"}`, &got)); err == nil || !strings.Contains(err.Error(), tt.want) {
+			err := tt.call(t.Context(), recordingClient(t, tt.status, body, &got))
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
 				t.Errorf("error = %v, want one naming %q", err, tt.want)
+			}
+			if tt.notWant != "" && err != nil && strings.Contains(err.Error(), tt.notWant) {
+				t.Errorf("error = %v, want none naming %q", err, tt.notWant)
 			}
 		})
 	}

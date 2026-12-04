@@ -124,7 +124,7 @@ func ListBatchedMigrations(ctx context.Context, client *gitlabclient.Client, inp
 		return BatchedMigrationListOutput{}, err
 	}
 	var migrations []BatchedMigration
-	if err := send(ctx, client, call{op: opMigrationList, method: http.MethodGet, path: batchedMigrationsPath, opt: input, notFound: hintDatabaseNotFound}, &migrations); err != nil {
+	if err := send(ctx, client, opMigrationList, http.MethodGet, batchedMigrationsPath, input, adminRefusals, &migrations); err != nil {
 		return BatchedMigrationListOutput{}, err
 	}
 	if migrations == nil {
@@ -137,32 +137,33 @@ func ListBatchedMigrations(ctx context.Context, client *gitlabclient.Client, inp
 // /admin/batched_background_migrations/:id.
 func GetBatchedMigration(ctx context.Context, client *gitlabclient.Client, input BatchedMigrationInput) (BatchedMigration, error) {
 	path := fmt.Sprintf(batchedMigrationPath, input.ID)
-	return migrationCall(ctx, client, call{op: opMigrationGet, method: http.MethodGet, path: path}, input)
+	return migrationCall(ctx, client, opMigrationGet, http.MethodGet, path, input)
 }
 
 // PauseBatchedMigration pauses an active batched background migration,
 // through PUT /admin/batched_background_migrations/:id/pause.
 func PauseBatchedMigration(ctx context.Context, client *gitlabclient.Client, input BatchedMigrationInput) (BatchedMigration, error) {
 	path := fmt.Sprintf(batchedMigrationPausePath, input.ID)
-	return migrationCall(ctx, client, call{op: opMigrationPause, method: http.MethodPut, path: path}, input)
+	return migrationCall(ctx, client, opMigrationPause, http.MethodPut, path, input)
 }
 
 // ResumeBatchedMigration resumes a paused batched background migration,
 // through PUT /admin/batched_background_migrations/:id/resume.
 func ResumeBatchedMigration(ctx context.Context, client *gitlabclient.Client, input BatchedMigrationInput) (BatchedMigration, error) {
 	path := fmt.Sprintf(batchedMigrationResumePath, input.ID)
-	return migrationCall(ctx, client, call{op: opMigrationResume, method: http.MethodPut, path: path}, input)
+	return migrationCall(ctx, client, opMigrationResume, http.MethodPut, path, input)
 }
 
-// migrationCall sends c, a request that names a migration, and decodes the
+// migrationCall sends a request that names a migration and decodes the
 // migration GitLab answers with.
-func migrationCall(ctx context.Context, client *gitlabclient.Client, c call, input BatchedMigrationInput) (BatchedMigration, error) {
-	if err := requireID(ctx, c.op, input.ID); err != nil {
+func migrationCall(ctx context.Context, client *gitlabclient.Client, op, method, path string, input BatchedMigrationInput) (BatchedMigration, error) {
+	if err := requireID(ctx, op, input.ID); err != nil {
 		return BatchedMigration{}, err
 	}
-	c.opt, c.notFound, c.unprocessable = input, hintMigrationNotFound, hintMigrationState
+	why := adminRefusals
+	why.notFound, why.unprocessable = hintMigrationNotFound, hintMigrationState
 	var migration BatchedMigration
-	if err := send(ctx, client, c, &migration); err != nil {
+	if err := send(ctx, client, op, method, path, input, why, &migration); err != nil {
 		return BatchedMigration{}, err
 	}
 	return migration, nil
@@ -175,7 +176,7 @@ func ListBatchedOperations(ctx context.Context, client *gitlabclient.Client, inp
 		return BatchedOperationListOutput{}, err
 	}
 	var operations []BatchedOperation
-	if err := send(ctx, client, call{op: opOperationList, method: http.MethodGet, path: batchedOperationsPath, opt: input, notFound: hintDatabaseNotFound}, &operations); err != nil {
+	if err := send(ctx, client, opOperationList, http.MethodGet, batchedOperationsPath, input, adminRefusals, &operations); err != nil {
 		return BatchedOperationListOutput{}, err
 	}
 	if operations == nil {
@@ -188,32 +189,33 @@ func ListBatchedOperations(ctx context.Context, client *gitlabclient.Client, inp
 // /admin/batched_background_operations/:id.
 func GetBatchedOperation(ctx context.Context, client *gitlabclient.Client, input BatchedOperationInput) (BatchedOperation, error) {
 	path := fmt.Sprintf(batchedOperationPath, input.ID)
-	return operationCall(ctx, client, call{op: opOperationGet, method: http.MethodGet, path: path}, input)
+	return operationCall(ctx, client, opOperationGet, http.MethodGet, path, input)
 }
 
 // StopBatchedOperation stops a queued, active or paused batched background
 // operation, through PUT /admin/batched_background_operations/:id/stop.
 func StopBatchedOperation(ctx context.Context, client *gitlabclient.Client, input BatchedOperationInput) (BatchedOperation, error) {
 	path := fmt.Sprintf(batchedOperationStopPath, input.ID)
-	return operationCall(ctx, client, call{op: opOperationStop, method: http.MethodPut, path: path}, input)
+	return operationCall(ctx, client, opOperationStop, http.MethodPut, path, input)
 }
 
 // RestartBatchedOperation restarts a stopped batched background operation,
 // through PUT /admin/batched_background_operations/:id/restart.
 func RestartBatchedOperation(ctx context.Context, client *gitlabclient.Client, input BatchedOperationInput) (BatchedOperation, error) {
 	path := fmt.Sprintf(batchedOperationRestartPath, input.ID)
-	return operationCall(ctx, client, call{op: opOperationRestart, method: http.MethodPut, path: path}, input)
+	return operationCall(ctx, client, opOperationRestart, http.MethodPut, path, input)
 }
 
-// operationCall sends c, a request that names an operation, and decodes the
+// operationCall sends a request that names an operation and decodes the
 // operation GitLab answers with.
-func operationCall(ctx context.Context, client *gitlabclient.Client, c call, input BatchedOperationInput) (BatchedOperation, error) {
-	if err := requireID(ctx, c.op, input.ID); err != nil {
+func operationCall(ctx context.Context, client *gitlabclient.Client, op, method, path string, input BatchedOperationInput) (BatchedOperation, error) {
+	if err := requireID(ctx, op, input.ID); err != nil {
 		return BatchedOperation{}, err
 	}
-	c.opt, c.notFound, c.unprocessable = input, hintOperationNotFound, hintOperationStopState
+	why := adminRefusals
+	why.notFound, why.unprocessable = hintOperationNotFound, hintOperationStopState
 	var operation BatchedOperation
-	if err := send(ctx, client, c, &operation); err != nil {
+	if err := send(ctx, client, op, method, path, input, why, &operation); err != nil {
 		return BatchedOperation{}, err
 	}
 	return operation, nil

@@ -62,9 +62,11 @@ func TestFormatWriteMarkdown_PointsToTheDownload(t *testing.T) {
 func TestFormatProtectionRuleMarkdown_ShowsEveryField(t *testing.T) {
 	md := FormatProtectionRuleMarkdown(ProtectionRuleOutput{ID: 1, ProjectID: 4, StateName: "prod", MinimumAccessLevelForWrite: "owner", AllowedFrom: "ci_only"})
 	for _, want := range []string{"#1", "prod", "owner", "ci_only", actionProtectionRuleList} {
-		if !strings.Contains(md, want) {
-			t.Errorf("markdown lacks %q:\n%s", want, md)
-		}
+		t.Run(want, func(t *testing.T) {
+			if !strings.Contains(md, want) {
+				t.Errorf("markdown lacks %q:\n%s", want, md)
+			}
+		})
 	}
 	deleted := FormatProtectionRuleDeleteMarkdown(ProtectionRuleDeleteOutput{Success: true, Message: "deleted"})
 	if !strings.Contains(deleted, "deleted") || !strings.Contains(deleted, actionProtectionRuleList) {
