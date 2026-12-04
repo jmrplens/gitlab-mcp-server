@@ -26,6 +26,11 @@ const (
 	actionEpicNoteList         = "group.epic_note_list"
 )
 
+// actionWorkItemDiscussionResolve resolves or reopens an epic's thread
+// through the work item REST API, given the epic's iid. The issue domain owns
+// it, so it is the one related action outside group.*.
+const actionWorkItemDiscussionResolve = "issue.group_work_item_discussion_resolve"
+
 // ActionSpecs returns canonical specs for epic discussion actions.
 func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 	return []toolutil.ActionSpec{
@@ -142,7 +147,7 @@ func decorateEpicDiscussionMeta(options *toolutil.ActionSpecOptions, individualT
 	case "gitlab_get_epic_discussion":
 		options.Usage = "Fetch one discussion thread on a group epic by its discussion_id, returning every note in the thread. Use this after group.epic_discussion_list when the target thread is already known."
 		options.Aliases = []string{"gitlab_get_epic_discussion", "get epic discussion", "show epic discussion thread", "fetch epic discussion"}
-		options.RelatedActions = []string{actionDiscussionList, actionDiscussionAddNote, actionEpicGet}
+		options.RelatedActions = []string{actionDiscussionList, actionDiscussionAddNote, actionWorkItemDiscussionResolve, actionEpicGet}
 		options.ParameterGuidance = epicScopeGuidance()
 		options.ParameterGuidance["discussion_id"] = discussionIDGuidance()
 		options.IndividualTool.Description = "Get a single epic discussion thread by its discussion id. Returns: the thread with its resolution state and every note (id, author username, body, system and internal flags, timestamps). See also: gitlab_list_epic_discussions, gitlab_add_epic_discussion_note, gitlab_epic_get."

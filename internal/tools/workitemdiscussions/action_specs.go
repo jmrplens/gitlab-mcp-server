@@ -281,7 +281,7 @@ var threadMeta = map[string]threadMetaEntry{
 		description: "Delete a note of a discussion thread of a namespace's work item. Requires confirmation. Returns: a deletion confirmation. Experimental, behind the work_item_rest_api flag. See also: gitlab_issue_namespace_work_item_discussion_note_list, gitlab_issue_namespace_work_item_discussion_get.",
 	},
 	toolGroupDiscussionResolve: {
-		usage:       "Resolve (resolved=true) or reopen (resolved=false) a discussion thread of a group's work item, an epic, given group_id, the epic's iid as work_item_iid and the thread's discussion_id from group.epic_discussion_list. group.epic_discussion_get and group.epic_discussion_add_note read the thread and reply to it over GraphQL, and no other action resolves it. " + flagGuidance,
+		usage:       "Resolve (resolved=true) or reopen (resolved=false) a discussion thread of a group's work item, an epic, given group_id, the epic's iid as work_item_iid and the thread's discussion_id from group.epic_discussion_list. group.epic_discussion_get and group.epic_discussion_add_note read the thread and reply to it over GraphQL, and this action resolves it through the work item REST route, which takes the epic's iid rather than its ID. " + flagGuidance,
 		aliases:     []string{"resolve epic thread", "reopen epic discussion", "resolve group work item discussion"},
 		related:     []string{actionEpicDiscussionGet, actionEpicDiscussionList, actionNamespaceDiscussionResolve},
 		description: "Resolve or reopen a discussion thread of a group's work item (an epic). Returns: the thread as GitLab left it. Experimental, behind the work_item_rest_api flag. See also: gitlab_get_epic_discussion, gitlab_issue_namespace_work_item_discussion_resolve.",

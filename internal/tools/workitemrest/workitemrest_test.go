@@ -143,6 +143,11 @@ func TestCursorPage_PageToken_SentAsCursorOrAppliedAsTheLink(t *testing.T) {
 		{name: "first page", token: "", wantCursor: "", wantQuery: "sort=asc"},
 		{name: "bare cursor", token: "eyJpZCI6IjE0In0", wantCursor: "eyJpZCI6IjE0In0", wantQuery: "sort=asc"},
 		{name: "next link", token: link, wantCursor: "", wantQuery: "cursor=eyJpZCI6IjE0In0&per_page=5"},
+		// A '?' alone does not make a link: a token that does not parse as one
+		// with a query is sent as the cursor, which GitLab refuses, rather than
+		// being neither sent nor applied and answering the first page.
+		{name: "question mark with no query", token: "abc?", wantCursor: "abc?", wantQuery: "sort=asc"},
+		{name: "bad escape before the query", token: "https://gitlab.example.com/%zz?cursor=a", wantCursor: "https://gitlab.example.com/%zz?cursor=a", wantQuery: "sort=asc"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

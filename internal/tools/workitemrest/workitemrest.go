@@ -109,11 +109,16 @@ func (p CursorPage) Check(op string) error {
 // Cursor is the bare cursor of a page_token that is not a next link a
 // previous response published, which [Continuation] applies whole instead;
 // "" for the first page and for a next link.
+//
+// It decides what a link is by the test [toolutil.KeysetContinuation]
+// applies, so a token is always either sent as the cursor or applied as the
+// link: one that holds a '?' but does not parse as a link with a query
+// ("abc?", a bad escape before the '?') goes to GitLab as the cursor it then
+// refuses, rather than quietly asking for the first page.
 func (p CursorPage) Cursor() string {
-	if strings.Contains(p.PageToken, "?") {
-		return ""
-	}
-	return p.PageToken
+	var opts gl.ListOptions
+	toolutil.ApplyListOptions(&opts, toolutil.PaginationInput{}, toolutil.KeysetPaginationInput{PageToken: p.PageToken})
+	return opts.PageToken
 }
 
 // Continuation is the request option a list passes last: a next link a
