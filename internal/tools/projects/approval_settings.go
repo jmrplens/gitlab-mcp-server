@@ -152,11 +152,11 @@ func GetApprovalSettings(ctx context.Context, client *gitlabclient.Client, input
 }
 
 // ApprovalSettingRuleFields are the attributes an approval settings rule is
-// created or updated with, each sent only when set.
+// created or updated with, each sent only when set. The rule and report
+// types are not among them: GitLab reads those on creation alone, so they
+// are fields of the create input.
 type ApprovalSettingRuleFields struct {
 	ApprovalsRequired             *int64   `json:"approvals_required,omitempty"                jsonschema:"Number of approvals the rule requires"`
-	RuleType                      string   `json:"rule_type,omitempty"                         jsonschema:"Rule type on creation: regular (GitLab's default), any_approver, or report_approver for a security or coverage report rule"`
-	ReportType                    string   `json:"report_type,omitempty"                       jsonschema:"Report a report_approver rule reads, such as code_coverage or license_scanning"`
 	UserIDs                       []int64  `json:"user_ids,omitempty"                          jsonschema:"IDs of users to add as approvers"`
 	Usernames                     []string `json:"usernames,omitempty"                         jsonschema:"Usernames of approvers, added beside user_ids"`
 	GroupIDs                      []int64  `json:"group_ids,omitempty"                         jsonschema:"IDs of groups to add as approvers"`
@@ -173,13 +173,16 @@ type ApprovalSettingRuleFields struct {
 
 // ApprovalSettingRuleCreateInput is a rule to create.
 type ApprovalSettingRuleCreateInput struct {
-	ProjectID         toolutil.StringOrInt `json:"project_id"         jsonschema:"Project ID or URL-encoded path,required"`
-	Name              string               `json:"name"               jsonschema:"Name of the rule, up to 1024 characters,required"`
-	ApprovalsRequired int64                `json:"approvals_required" jsonschema:"Number of approvals the rule requires,required"`
+	ProjectID         toolutil.StringOrInt `json:"project_id"            jsonschema:"Project ID or URL-encoded path,required"`
+	Name              string               `json:"name"                  jsonschema:"Name of the rule, up to 1024 characters,required"`
+	ApprovalsRequired int64                `json:"approvals_required"    jsonschema:"Number of approvals the rule requires,required"`
+	RuleType          string               `json:"rule_type,omitempty"   jsonschema:"Rule type: regular (GitLab's default), any_approver, or report_approver for a code coverage rule"`
+	ReportType        string               `json:"report_type,omitempty" jsonschema:"Report a report_approver rule reads: code_coverage, the one value GitLab accepts"`
 	ApprovalSettingRuleFields
 }
 
-// ApprovalSettingRuleUpdateInput is a rule to update.
+// ApprovalSettingRuleUpdateInput is a rule to update. It offers no rule or
+// report type, which GitLab's update route does not read.
 type ApprovalSettingRuleUpdateInput struct {
 	ProjectID          toolutil.StringOrInt `json:"project_id"                     jsonschema:"Project ID or URL-encoded path,required"`
 	ApprovalRuleID     int64                `json:"approval_rule_id"               jsonschema:"ID of the rule, as project.approval_setting_get lists it,required"`
@@ -196,7 +199,9 @@ type ApprovalSettingRuleDeleteInput struct {
 
 // approvalSettingRuleBody is the body of a create.
 type approvalSettingRuleBody struct {
-	Name string `json:"name,omitempty"`
+	Name       string `json:"name,omitempty"`
+	RuleType   string `json:"rule_type,omitempty"`
+	ReportType string `json:"report_type,omitempty"`
 	ApprovalSettingRuleFields
 }
 
@@ -214,7 +219,7 @@ func CreateApprovalSettingRule(ctx context.Context, client *gitlabclient.Client,
 	}
 	fields := input.ApprovalSettingRuleFields
 	fields.ApprovalsRequired = &input.ApprovalsRequired
-	body := approvalSettingRuleBody{Name: input.Name, ApprovalSettingRuleFields: fields}
+	body := approvalSettingRuleBody{Name: input.Name, RuleType: input.RuleType, ReportType: input.ReportType, ApprovalSettingRuleFields: fields}
 	var rule approvalSettingRuleAPI
 	path := fmt.Sprintf(approvalSettingRulesPath, gl.PathEscape(string(input.ProjectID)))
 	if _, err := sendProjectRequest(ctx, client, http.MethodPost, path, body, &rule); err != nil {
@@ -231,8 +236,6 @@ type approvalSettingRuleUpdateBody struct {
 	Name                          string    `json:"name,omitempty"`
 	RemoveHiddenGroups            *bool     `json:"remove_hidden_groups,omitempty"`
 	ApprovalsRequired             *int64    `json:"approvals_required,omitempty"`
-	RuleType                      string    `json:"rule_type,omitempty"`
-	ReportType                    string    `json:"report_type,omitempty"`
 	UserIDs                       *[]int64  `json:"user_ids,omitempty"`
 	Usernames                     *[]string `json:"usernames,omitempty"`
 	GroupIDs                      *[]int64  `json:"group_ids,omitempty"`
@@ -260,7 +263,7 @@ func approvalSettingRuleUpdate(input ApprovalSettingRuleUpdateInput) approvalSet
 	f := input.ApprovalSettingRuleFields
 	return approvalSettingRuleUpdateBody{
 		Name: input.Name, RemoveHiddenGroups: input.RemoveHiddenGroups, ApprovalsRequired: f.ApprovalsRequired,
-		RuleType: f.RuleType, ReportType: f.ReportType, UserIDs: givenList(f.UserIDs), Usernames: givenList(f.Usernames),
+		UserIDs: givenList(f.UserIDs), Usernames: givenList(f.Usernames),
 		GroupIDs: givenList(f.GroupIDs), ProtectedBranchIDs: givenList(f.ProtectedBranchIDs),
 		AppliesToAllProtectedBranches: f.AppliesToAllProtectedBranches, CoverageMinimumThreshold: f.CoverageMinimumThreshold,
 		Scanners: givenList(f.Scanners), SeverityLevels: givenList(f.SeverityLevels), VulnerabilitiesAllowed: f.VulnerabilitiesAllowed,

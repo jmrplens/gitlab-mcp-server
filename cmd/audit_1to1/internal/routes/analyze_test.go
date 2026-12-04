@@ -937,7 +937,10 @@ func TestRun_Repository_HoldsTheRoutesClientGoLaterModels(t *testing.T) {
 // An action still to implement is no method R-ACTION may settle, so those
 // entries left acceptedMissingMethods and their methods are decided by
 // nothing, R-ACTION's backlog. The list of a project's vulnerabilities is
-// inherited from vulnerability.list; the creation beside it is no longer
+// inherited from vulnerability.list through the KEEP decision of
+// vulnerabilities.List, which reads in place of the method since an action
+// calls the service's creation and its declaration retired; the creation
+// beside it is no longer
 // here since vulnerability.create_from_finding sends it, nor is the
 // integrations list, which project.integration_list sends since it left the
 // deprecated /services/ spelling. The five Orbit routes GitLab.com removed

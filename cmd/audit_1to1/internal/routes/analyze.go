@@ -219,10 +219,28 @@ var (
 		return sdkroutes.Read(dir).Methods()
 	}
 	catalogActions   = requestinventory.Actions
-	acceptedMethods  = actions.AcceptedMissingMethods
+	acceptedMethods  = methodDecisions
 	declaredServices = sdk.DeclaredServices
 	waitEntries      = waits.Entries
 )
+
+// methodDecisions are the decisions about single client-go methods this
+// scope reads, keyed "Service.Method", each opening with its category: the
+// ones acceptedMissingMethods writes and the COVERED_GRAPHQL ones a KEEP
+// decision of the sdk scope derives for a method of a service the handlers
+// call, which R-ACTION reads beside them. Without the second kind a method
+// such as ProjectVulnerabilities.ListProjectVulnerabilities, whose service
+// declaration retired once an action called the service's other method,
+// would be decided by nothing here while R-ACTION holds it answered.
+func methodDecisions() map[string]string {
+	out := actions.AcceptedMissingMethods()
+	for key, reason := range sdk.CoveredGraphQLMethods() {
+		if _, held := out[key]; !held {
+			out[key] = adjudicationGraphQL + ". " + reason
+		}
+	}
+	return out
+}
 
 // Run builds the report for the repository at root and returns it as indented
 // JSON with a trailing newline, together with the gate's outcome.

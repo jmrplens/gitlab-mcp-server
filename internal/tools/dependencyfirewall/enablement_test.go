@@ -14,40 +14,77 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
 )
+
+// enablementPathWant is where the enablement read is sent for project g/p.
+const enablementPathWant = "/api/v4/projects/g%2Fp/dependency_firewall/enablement"
+
+// enablementAnswering returns a client whose mock answers the status and
+// body given, and the path the read was sent to.
+func enablementAnswering(t *testing.T, status int, body string) (*gitlab.Client, *atomic.Value) {
+	t.Helper()
+	var path atomic.Value
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		path.Store(r.URL.EscapedPath())
+		testutil.RespondJSON(w, status, body)
+	}))
+	return client, &path
+}
+
+// TestGetEnablement_Refusals_NameTheFlagOnlyForTheRoutesOwn404 holds what a
+// refused read says. Of the 404s, only the route's own, which carries its
+// entity, names the feature flag; a project GitLab does not find and a route
+// it does not mount answer a 404 without it, and name the project instead.
+func TestGetEnablement_Refusals_NameTheFlagOnlyForTheRoutesOwn404(t *testing.T) {
+	tests := []struct {
+		name          string
+		status        int
+		body          string
+		want, notWant string
+	}{
+		{name: "flag off", status: http.StatusNotFound, body: `{"enabled":false}`, want: EnablementFeatureFlag},
+		{name: "flag off says the entity", status: http.StatusNotFound, body: `{"enabled":false}`, want: EnablementEntityAnswer},
+		{name: "project not found", status: http.StatusNotFound, body: `{"message":"404 Project Not Found"}`, want: "project.get", notWant: EnablementFeatureFlag},
+		{name: "route not mounted", status: http.StatusNotFound, body: `{"error":"404 Not Found"}`, want: "does not serve the route", notWant: EnablementFeatureFlag},
+		{name: "empty 404", status: http.StatusNotFound, body: ``, want: "project.get", notWant: EnablementFeatureFlag},
+		{name: "server error", status: http.StatusInternalServerError, body: `{"message":"boom"}`, want: "boom", notWant: EnablementFeatureFlag},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client, path := enablementAnswering(t, tt.status, tt.body)
+			_, err := GetEnablement(t.Context(), client, EnablementInput{ProjectID: "g/p"})
+			if path.Load() != enablementPathWant {
+				t.Errorf("path = %v, want the enablement route", path.Load())
+			}
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Fatalf("error = %v, want one naming %q", err, tt.want)
+			}
+			if tt.notWant != "" && strings.Contains(err.Error(), tt.notWant) {
+				t.Errorf("error = %v, want it not to name %q", err, tt.notWant)
+			}
+		})
+	}
+}
 
 // TestGetEnablement_ReadsEachAnswer holds the read to its route and to what
 // each answer means.
 func TestGetEnablement_ReadsEachAnswer(t *testing.T) {
 	tests := []struct {
 		name        string
-		status      int
 		body        string
 		wantEnabled bool
-		wantErr     string
 	}{
-		{name: "on", status: http.StatusOK, body: `{"enabled":true}`, wantEnabled: true},
-		{name: "off", status: http.StatusOK, body: `{"enabled":false}`},
-		{name: "flag off", status: http.StatusNotFound, body: `{"enabled":false}`, wantErr: EnablementFeatureFlag},
-		{name: "server error", status: http.StatusInternalServerError, body: `{"message":"boom"}`, wantErr: "boom"},
+		{name: "on", body: `{"enabled":true}`, wantEnabled: true},
+		{name: "off", body: `{"enabled":false}`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			var path atomic.Value
-			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				path.Store(r.URL.EscapedPath())
-				testutil.RespondJSON(w, tt.status, tt.body)
-			}))
+			client, path := enablementAnswering(t, http.StatusOK, tt.body)
 			out, err := GetEnablement(t.Context(), client, EnablementInput{ProjectID: "g/p"})
-			if path.Load() != "/api/v4/projects/g%2Fp/dependency_firewall/enablement" {
+			if path.Load() != enablementPathWant {
 				t.Errorf("path = %v, want the enablement route", path.Load())
-			}
-			if tt.wantErr != "" {
-				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
-					t.Fatalf("error = %v, want one naming %q", err, tt.wantErr)
-				}
-				return
 			}
 			if err != nil {
 				t.Fatalf("error: %v", err)

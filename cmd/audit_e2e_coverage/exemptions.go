@@ -62,14 +62,13 @@ var exemptedActions = map[string]actionExemption{
 			"GitLab.com (assignable_when saas). No Docker instance reaches the scanner, so a scenario could assert only the " +
 			"refusal, and that refusal says nothing about the action.",
 	},
-	"vulnerability.create_from_finding": {
+	"project.secrets_manager_token_create": {
 		Category: categoryNoFixture,
-		Reason: "POST /projects/:id/vulnerabilities creates a vulnerability from a finding that has none " +
-			"(ee/app/services/vulnerabilities/create_service.rb locks the finding where vulnerability_id is null), and on a " +
-			"current GitLab report ingestion stores every finding with its vulnerability, while every path that deletes " +
-			"vulnerabilities deletes their findings first. No fixture can produce an unattached finding, so GitLab answers 400 " +
-			"\"finding is not found or is already attached to a vulnerability\" to every call a scenario could make, and that " +
-			"refusal says nothing about the action.",
+		Reason: "POST /projects/:id/secrets_manager/access_token mints a token for the project's secrets manager, which " +
+			"only an OpenBao server behind the instance can provision; no Docker instance runs one, so the manager is never " +
+			"active. GitLab then answers not_found!, as it does while the secrets_manager_api_access flag is off " +
+			"(ee/lib/api/secrets_management/access_tokens.rb), the plain 404 a route it does not mount answers identically, " +
+			"so a scenario could assert only a refusal that says nothing about the action.",
 	},
 	"project.google_cloud_integration_script": {Category: categoryNoFixture, Reason: googleCloudScriptReason},
 	"project.google_cloud_runner_script":      {Category: categoryNoFixture, Reason: googleCloudScriptReason},

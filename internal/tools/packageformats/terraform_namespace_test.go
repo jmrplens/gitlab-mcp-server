@@ -149,18 +149,21 @@ func TestGroupTerraformModuleDownload_LocationWithoutToken_IsRefused(t *testing.
 }
 
 // TestGroupTerraformModuleDownload_Refusals_CarryTheirHint covers what each
-// refusal says: the location route's 401 names the Bearer it reads, its 404
-// the namespace, and the archive route's refusal its own.
+// refusal says: the location route's 401 or 403 names the Bearer it reads,
+// its 404 the namespace, and the archive route's refusal its own. Each is
+// wrapped once, so it names the operation once and carries one hint, never
+// the Basic-auth hint of the other registry routes beside the Bearer one.
 func TestGroupTerraformModuleDownload_Refusals_CarryTheirHint(t *testing.T) {
 	tests := []struct {
 		name                       string
 		locationStatus, fileStatus int
-		want                       string
+		want, notWant              string
 	}{
-		{name: "location unauthorized", locationStatus: http.StatusUnauthorized, fileStatus: http.StatusOK, want: "OAuth session is refused"},
-		{name: "location not found", locationStatus: http.StatusNotFound, fileStatus: http.StatusOK, want: "top-level group"},
-		{name: "archive unauthorized", locationStatus: http.StatusNoContent, fileStatus: http.StatusUnauthorized, want: "registry refused the token"},
-		{name: "archive not found", locationStatus: http.StatusNoContent, fileStatus: http.StatusNotFound, want: "top-level group"},
+		{name: "location unauthorized", locationStatus: http.StatusUnauthorized, fileStatus: http.StatusOK, want: "OAuth session is refused", notWant: hintUnauthorized},
+		{name: "location forbidden", locationStatus: http.StatusForbidden, fileStatus: http.StatusOK, want: "OAuth session is refused", notWant: hintUnauthorized},
+		{name: "location not found", locationStatus: http.StatusNotFound, fileStatus: http.StatusOK, want: "top-level group", notWant: hintNamespaceUnauthorized},
+		{name: "archive unauthorized", locationStatus: http.StatusNoContent, fileStatus: http.StatusUnauthorized, want: "registry refused the token", notWant: hintNamespaceUnauthorized},
+		{name: "archive not found", locationStatus: http.StatusNoContent, fileStatus: http.StatusNotFound, want: "top-level group", notWant: hintNamespaceUnauthorized},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -168,6 +171,62 @@ func TestGroupTerraformModuleDownload_Refusals_CarryTheirHint(t *testing.T) {
 			_, err := GroupTerraformModuleDownload(t.Context(), client, namespaceInput())
 			if err == nil || !strings.Contains(err.Error(), tt.want) {
 				t.Fatalf("error = %v, want it to say %q", err, tt.want)
+			}
+			said := err.Error()
+			if strings.Contains(said, tt.notWant) {
+				t.Errorf("error %q carries the hint %q of another refusal", said, tt.notWant)
+			}
+			if n := strings.Count(said, opTerraformNamespace); n != 1 {
+				t.Errorf("error %q names the operation %d times, want it wrapped once", said, n)
+			}
+			if n := strings.Count(said, "Suggestion:"); n != 1 {
+				t.Errorf("error %q carries %d suggestions, want one", said, n)
+			}
+			if strings.Contains(said, mintedToken) {
+				t.Errorf("error %q carries the minted token", said)
+			}
+		})
+	}
+}
+
+// TestGroupTerraformModuleDownload_ArchiveTransportFailure_KeepsTheTokenOut
+// drives the whole download to a transport failure of the archive request,
+// after the location route minted the token: the connection dropped before
+// any answer, and the caller's context ended while the request waited. The
+// URL net/http names in either error carries the token in its query, and the
+// error the handler returns, which reaches the model and the log, must not.
+func TestGroupTerraformModuleDownload_ArchiveTransportFailure_KeepsTheTokenOut(t *testing.T) {
+	tests := []struct {
+		name string
+		// archive answers the archive request; cancel ends the call's context.
+		archive func(w http.ResponseWriter, r *http.Request, cancel context.CancelFunc)
+	}{
+		{name: "connection dropped", archive: func(http.ResponseWriter, *http.Request, context.CancelFunc) {
+			panic(http.ErrAbortHandler)
+		}},
+		{name: "context cancelled", archive: func(_ http.ResponseWriter, r *http.Request, cancel context.CancelFunc) {
+			cancel()
+			<-r.Context().Done()
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch r.URL.Path {
+				case namespaceLocationPath:
+					w.Header().Set(terraformGetHeader, mintedLocation())
+					w.WriteHeader(http.StatusNoContent)
+				case namespaceFilePath:
+					tt.archive(w, r, cancel)
+				default:
+					w.WriteHeader(http.StatusTeapot)
+				}
+			}))
+			_, err := GroupTerraformModuleDownload(ctx, client, namespaceInput())
+			if err == nil {
+				t.Fatal("error = nil, want the archive request's failure")
 			}
 			if strings.Contains(err.Error(), mintedToken) {
 				t.Errorf("error %q carries the minted token", err)
@@ -178,7 +237,8 @@ func TestGroupTerraformModuleDownload_Refusals_CarryTheirHint(t *testing.T) {
 
 // TestWithoutQuery_TransportError_DropsTheToken holds the archive route's
 // transport error, whose URL net/http renders whole, to its path alone, and
-// leaves an error that names no URL as it was.
+// leaves an error that names no URL as it was. The handler's own path to it
+// is held by TestGroupTerraformModuleDownload_ArchiveTransportFailure_KeepsTheTokenOut.
 func TestWithoutQuery_TransportError_DropsTheToken(t *testing.T) {
 	transport := &url.Error{Op: "Get", URL: "https://gitlab.example.com" + namespaceFilePath + "?token=" + mintedToken, Err: errors.New("connection reset")}
 	if got := withoutQuery(transport).Error(); strings.Contains(got, mintedToken) || !strings.Contains(got, namespaceFilePath) {

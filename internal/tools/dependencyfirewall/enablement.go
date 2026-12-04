@@ -5,6 +5,7 @@ package dependencyfirewall
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"strings"
@@ -27,11 +28,22 @@ const (
 	enablementOperation = "read dependency firewall enablement"
 )
 
-// hintEnablement is what a refused read carries. The flag comes first: while
-// it is off every project answers 404, and a caller told only "not found"
-// would conclude the project is wrong.
-const hintEnablement = "GitLab answers 404 for every project while the " + EnablementFeatureFlag + " feature flag is off for the project's top-level group, " +
-	"which it is by default, and for a project the caller cannot read (verify it with project.get); the read needs GitLab Premium or Ultimate"
+// EnablementEntityAnswer is how a refused read says GitLab answered 404 with
+// the route's own entity, which only the mounted route writes, and does
+// while the feature flag is off.
+const EnablementEntityAnswer = "GitLab answered 404 with the route's entity, enabled false"
+
+// The hints a 404 carries. GitLab answers the route's entity with its 404
+// for every project while the flag is off, so that answer names the flag
+// first: a caller told only "not found" would conclude the project is wrong.
+// A 404 without the entity is a project GitLab does not find for the caller,
+// or an instance that does not serve the route, and names no flag.
+const (
+	hintEnablementFlagOff = EnablementEntityAnswer + ", which it does for every project while the " + EnablementFeatureFlag +
+		" feature flag is off for the project's top-level group, as it is by default; the read needs GitLab Premium or Ultimate"
+	hintEnablementNotFound = "GitLab found no project of that ID or path the caller can read (verify it with project.get), " +
+		"or the instance does not serve the route, which needs GitLab Premium or Ultimate"
+)
 
 // EnablementInput names the project whose Dependency Firewall status is read.
 type EnablementInput struct {
@@ -46,7 +58,9 @@ type EnablementOutput struct {
 }
 
 // GetEnablement reads whether the Dependency Firewall is on for a project,
-// through GET /projects/:id/dependency_firewall/enablement.
+// through GET /projects/:id/dependency_firewall/enablement. The response is
+// captured because client-go answers a 404 with its shared not-found error
+// and drops the body, and the body is what tells the route's own 404 apart.
 func GetEnablement(ctx context.Context, client *gitlabclient.Client, input EnablementInput) (EnablementOutput, error) {
 	if err := ctx.Err(); err != nil {
 		return EnablementOutput{}, err
@@ -54,8 +68,9 @@ func GetEnablement(ctx context.Context, client *gitlabclient.Client, input Enabl
 	if strings.TrimSpace(string(input.ProjectID)) == "" {
 		return EnablementOutput{}, toolutil.ErrRequiredString(enablementOperation, "project_id")
 	}
+	captureCtx, captured := gitlabclient.WithResponseCapture(ctx)
 	req, err := client.GL().NewRequest(http.MethodGet, fmt.Sprintf(enablementPath, gl.PathEscape(string(input.ProjectID))), nil,
-		[]gl.RequestOptionFunc{gl.WithContext(ctx)})
+		[]gl.RequestOptionFunc{gl.WithContext(captureCtx)})
 	if err != nil {
 		return EnablementOutput{}, toolutil.WrapErr(enablementOperation, err)
 	}
@@ -63,9 +78,28 @@ func GetEnablement(ctx context.Context, client *gitlabclient.Client, input Enabl
 		Enabled bool `json:"enabled"`
 	}
 	if _, err = client.GL().Do(req, &answer); err != nil {
-		return EnablementOutput{}, toolutil.WrapErrWithStatusHint(enablementOperation, err, http.StatusNotFound, hintEnablement)
+		if !toolutil.IsHTTPStatus(err, http.StatusNotFound) {
+			return EnablementOutput{}, toolutil.WrapErrWithMessage(enablementOperation, err)
+		}
+		if answersEntity(captured) {
+			return EnablementOutput{}, toolutil.WrapErrWithHint(enablementOperation, err, hintEnablementFlagOff)
+		}
+		return EnablementOutput{}, toolutil.WrapErrWithHint(enablementOperation, err, hintEnablementNotFound)
 	}
 	return EnablementOutput{ProjectID: string(input.ProjectID), Enabled: answer.Enabled}, nil
+}
+
+// answersEntity reports whether a captured 404 carries the route's entity,
+// an object with the enabled key, rather than the {"message": ...} or
+// {"error": ...} of a project GitLab does not find or a route it does not
+// mount.
+func answersEntity(captured *gitlabclient.ResponseCapture) bool {
+	var body map[string]json.RawMessage
+	if err := captured.Decode(&body); err != nil {
+		return false
+	}
+	_, entity := body["enabled"]
+	return entity
 }
 
 // FormatEnablementMarkdown renders whether the Dependency Firewall is on.

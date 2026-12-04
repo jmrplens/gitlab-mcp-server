@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/http"
 	"net/url"
 	"strings"
 
@@ -36,7 +35,7 @@ const terraformGetHeader = "X-Terraform-Get"
 // token is refused there, and it mints the archive's token only for a token
 // it resolved.
 const (
-	hintNamespaceUnauthorized = "the module registry's location route reads a personal access token as a Bearer alone, so an OAuth session is refused; connect with a personal access token that has read_api or read_package_registry"
+	hintNamespaceUnauthorized = "the module registry's location route reads a personal, deploy or job token as a Bearer alone, so an OAuth session is refused; connect with a personal access token that has read_api or read_package_registry and can read the module's project"
 	hintNamespaceNotFound     = "GitLab answers 404 for a module, a version or a namespace it does not find alike; module_namespace is the top-level group whose path the module's project sits under, and package.list on that project lists the module and its versions"
 	hintNamespaceNoToken      = "GitLab named the archive without the token it mints for it, which it does only for a personal, deploy or job token it resolved as a Bearer; connect with a personal access token"
 )
@@ -71,23 +70,22 @@ func GroupTerraformModuleDownload(ctx context.Context, client *gitlabclient.Clie
 	if err != nil {
 		return DownloadOutput{}, err
 	}
+	//gitlab:request mandatory: the location route mints the token the archive route reads, the only credential it accepts, so it runs before the archive on every call
 	_, resp, err := fetch(ctx, client, fmt.Sprintf(terraformNamespaceLocationPath, namespace, name, system, version),
-		fetchOptions{op: opTerraformNamespace, options: bearerAuth(client), notFound: hintNamespaceNotFound})
+		fetchOptions{op: opTerraformNamespace, options: bearerAuth(client), unauthorized: hintNamespaceUnauthorized, notFound: hintNamespaceNotFound})
 	if err != nil {
-		if toolutil.IsHTTPStatus(err, http.StatusUnauthorized) {
-			return DownloadOutput{}, toolutil.WrapErrWithHint(opTerraformNamespace, err, hintNamespaceUnauthorized)
-		}
 		return DownloadOutput{}, err
 	}
 	token := locationToken(header(resp, terraformGetHeader))
 	if token == "" {
 		return DownloadOutput{}, fmt.Errorf("%s: %s", opTerraformNamespace, hintNamespaceNoToken)
 	}
+	//gitlab:request mandatory: the archive route serves the module's bytes, the answer of the action, with the token the location route minted
 	out, err := download(ctx, client, fmt.Sprintf(terraformNamespaceFilePath, namespace, name, system, version),
 		input.ModuleName+"-"+input.ModuleSystem+"-"+input.ModuleVersion+".tgz",
-		fetchOptions{op: opTerraformNamespace, query: registryTokenQuery{Token: token}, notFound: hintNamespaceNotFound})
+		fetchOptions{op: opTerraformNamespace, query: registryTokenQuery{Token: token}, secretQuery: true, notFound: hintNamespaceNotFound})
 	if err != nil {
-		return DownloadOutput{}, withoutQuery(err)
+		return DownloadOutput{}, err
 	}
 	out.Location = ""
 	return out, nil
@@ -125,7 +123,9 @@ func locationToken(location string) string {
 
 // withoutQuery drops the query from the URL a transport error names, which
 // net/http renders whole and which carries the minted token on the archive
-// route. GitLab's own refusals name the path alone.
+// route. GitLab's own refusals name the path alone. It edits the error in
+// place, so it runs before anything renders the error into a wrapping's
+// text: [refusal] calls it first for a request whose query is secret.
 func withoutQuery(err error) error {
 	if urlErr, ok := errors.AsType[*url.Error](err); ok {
 		if parsed, parseErr := url.Parse(urlErr.URL); parseErr == nil {

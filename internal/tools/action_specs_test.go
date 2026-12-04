@@ -1470,8 +1470,6 @@ var clearingDeclarations = map[string]clearingDeclaration{
 	"pipeline.schedule_update.ref":                         clearRequired("a schedule runs on a ref"),
 	"project.approval_rule_update.name":                    clearRequired("an approval rule has a name"),
 	"project.approval_setting_rule_update.name":            clearRequired("an approval rule has a name"),
-	"project.approval_setting_rule_update.report_type":     clearRequired("a report_approver rule names the report it reads, and another rule type has none to clear"),
-	"project.approval_setting_rule_update.rule_type":       clearOneOf("one of regular, any_approver or report_approver"),
 	"project.badge_edit.image_url":                         clearRequired(reasonBadgeURL),
 	"project.badge_edit.link_url":                          clearRequired(reasonBadgeURL),
 	"project.board_update.name":                            clearRequired("a board has a name"),

@@ -5,6 +5,7 @@ package packageformats
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/base64"
 	"net/http"
@@ -32,17 +33,20 @@ const (
 )
 
 // fetchOptions is how one request is sent: the operation its errors are
-// wrapped with, the query, the request options that authenticate it the way
-// the route reads (or add the header it requires), whether those send the
-// token through HTTP Basic, and the hint a 404 carries. The path is passed
-// beside it, so what the request is sent to is read off the call that names
-// it.
+// wrapped with, the query, whether that query carries a credential, the
+// request options that authenticate it the way the route reads (or add the
+// header it requires), whether those send the token through HTTP Basic, the
+// hint a refused credential carries when the route's own differs from
+// [hintUnauthorized], and the hint a 404 carries. The path is passed beside
+// it, so what the request is sent to is read off the call that names it.
 type fetchOptions struct {
-	op       string
-	query    any
-	options  []gl.RequestOptionFunc
-	basic    bool
-	notFound string
+	op           string
+	query        any
+	secretQuery  bool
+	options      []gl.RequestOptionFunc
+	basic        bool
+	unauthorized string
+	notFound     string
 }
 
 // DownloadOutput is one file a registry route served, its bytes
@@ -126,8 +130,13 @@ func header(resp *gl.Response, name string) string {
 
 // refusal wraps what a request failed with, with the way out its cause
 // names: a body over a ceiling, a 401 in a session sending its token as
-// Bearer to a route that reads Basic, any other 401 or 403, and a 404.
+// Bearer to a route that reads Basic, any other 401 or 403, and a 404. A
+// query that carries a credential is taken off a transport error's URL
+// first, because the wrapping renders the error's text once and for good.
 func refusal(client *gitlabclient.Client, how fetchOptions, err error) error {
+	if how.secretQuery {
+		err = withoutQuery(err)
+	}
 	if toolutil.IsDownloadTooLarge(err) {
 		return toolutil.WrapErrWithHint(how.op, err, hintTooLarge)
 	}
@@ -135,7 +144,7 @@ func refusal(client *gitlabclient.Client, how fetchOptions, err error) error {
 		return toolutil.WrapErrWithHint(how.op, err, hintBasicOAuth)
 	}
 	if toolutil.IsPermissionRefusal(err) {
-		return toolutil.WrapErrWithHint(how.op, err, hintUnauthorized)
+		return toolutil.WrapErrWithHint(how.op, err, cmp.Or(how.unauthorized, hintUnauthorized))
 	}
 	return toolutil.WrapErrWithStatusHint(how.op, err, http.StatusNotFound, how.notFound)
 }

@@ -150,11 +150,18 @@ func TestGroupIntegrations_Lifecycle_SetGetListAndDelete(t *testing.T) {
 // Jira Cloud installation.
 const actionProjectJiraConnectSubscribe harness.ActionID = "project.jira_connect_subscribe"
 
+// jiraConnectInvalidJWT is the refusal the subscription route writes for a
+// JWT it cannot verify, unauthorized!('Invalid JWT token')
+// (lib/api/integrations/jira_connect/subscriptions.rb), a 401 a route that
+// is not mounted never answers.
+const jiraConnectInvalidJWT = "Invalid JWT token"
+
 // TestJiraConnect_Subscribe_RefusesAnUnverifiedJWT sends a subscription for
 // a group of the run's own with a JWT no Jira installation issued, which
 // GitLab refuses after the request reached it: a real subscription needs the
 // Jira app's own installation and a call out to Jira, which no Docker
-// instance has.
+// instance has. The refusal is held to the route's own answer, the 401 that
+// names the JWT invalid.
 func TestJiraConnect_Subscribe_RefusesAnUnverifiedJWT(t *testing.T) {
 	e := harness.New(t)
 	group := fixture.NewGroup(e, fixture.WithGroupNamePrefix("jiraconnect"))
@@ -167,6 +174,6 @@ func TestJiraConnect_Subscribe_RefusesAnUnverifiedJWT(t *testing.T) {
 		if !harness.RefusedByGitLab(err) {
 			e.T.Fatalf("jira_connect_subscribe answered %v, want GitLab's refusal of the JWT", err)
 		}
-		e.T.Logf("the unverified JWT is refused: %s", firstLine(err.Error()))
+		assertMentions(e, "the subscription with an unverified JWT", err.Error(), ": 401", jiraConnectInvalidJWT)
 	})
 }

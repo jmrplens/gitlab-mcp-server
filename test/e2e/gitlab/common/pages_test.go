@@ -135,12 +135,20 @@ func TestPages_SettingsAndDomains_ReadUpdateAndRoundTrip(t *testing.T) {
 			e.T.Errorf("pages_domain_update answered %+v, want the domain %q with automatic SSL off", changed, domain)
 		}
 		// Nothing resolves the domain, so GitLab finds no verification
-		// record: the check is held to GitLab's own answer, a domain still
-		// unverified or its refusal.
+		// record: VerifyPagesDomainService unverifies the domain and the
+		// route answers the service's "Couldn't verify <domain>", which
+		// only it writes. An instance with domain verification off verifies
+		// any domain instead, and answers it verified.
 		verified, err := harness.Try[pages.DomainOutput](s, actionProjectPagesDomainVerify, named)
-		answeredByGitLab(e, actionProjectPagesDomainVerify, err)
-		if err == nil && (verified.Domain != domain || verified.Verified) {
-			e.T.Errorf("pages_domain_verify answered %+v, want %q still unverified", verified, domain)
+		switch {
+		case err == nil:
+			if verified.Domain != domain || !verified.Verified {
+				e.T.Errorf("pages_domain_verify answered %+v, want %q verified, as GitLab answers only with verification off", verified, domain)
+			}
+		case harness.RefusedByGitLab(err):
+			assertMentions(e, "the verification of a domain nothing resolves", err.Error(), "couldn't verify "+domain)
+		default:
+			e.T.Errorf("pages_domain_verify did not reach GitLab: %v", err)
 		}
 		access := harness.Do[pages.AccessOutput](s, actionProjectPagesAccess, params)
 		if !access.Allowed {
