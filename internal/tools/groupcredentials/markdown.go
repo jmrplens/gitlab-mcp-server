@@ -150,12 +150,17 @@ func FormatResourceTokenMarkdown(out ResourceTokenOutput) string {
 }
 
 // resourceLabel names the group or project a token belongs to, empty for a
-// personal access token, which belongs to neither.
+// personal access token, which belongs to neither, and the type alone when
+// GitLab sent no ID, so no ID of 0 is shown.
 func resourceLabel(out ResourceTokenOutput) string {
-	if out.ResourceType == "" {
+	switch {
+	case out.ResourceType == "":
 		return ""
+	case out.ResourceID == 0:
+		return out.ResourceType
+	default:
+		return fmt.Sprintf("%s %d", out.ResourceType, out.ResourceID)
 	}
-	return fmt.Sprintf("%s %d", out.ResourceType, out.ResourceID)
 }
 
 // FormatResourceTokenListMarkdown renders a page of the inventory's group
