@@ -159,6 +159,8 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/virtualregistry"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/vulnerabilities"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/wikis"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/workitemdiscussions"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/workitemnotes"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/workitems"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/workitemsavedviews"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
@@ -420,18 +422,21 @@ func buildGroupSCIMActionSpecs(client *gitlabclient.Client) []ActionSpecGroup {
 
 // buildIssueActionSpecs contributes the gitlab_issue catalog group by
 // merging issue, issue note, issue link, issue discussion, issue
-// statistics, work item, work item saved view, issue award emoji, and issue
-// resource event specs. Project and group iteration specs (Premium,
-// self-tagged) are always included; the central tier filter gates them by the
-// instance tier.
+// statistics, work item, work item REST note and discussion, work item saved
+// view, issue award emoji, and issue resource event specs. Project and group
+// iteration specs (Premium, self-tagged) are always included; the central
+// tier filter gates them by the instance tier, as it does the group work item
+// discussion resolve, which tags itself Premium.
 func buildIssueActionSpecs(client *gitlabclient.Client) []ActionSpecGroup {
-	specs := make([]toolutil.ActionSpec, 0, 70)
+	specs := make([]toolutil.ActionSpec, 0, 100)
 	specs = append(specs, issues.ActionSpecs(client)...)
 	specs = append(specs, issuenotes.ActionSpecs(client)...)
 	specs = append(specs, issuelinks.ActionSpecs(client)...)
 	specs = append(specs, issuediscussions.ActionSpecs(client)...)
 	specs = append(specs, issuestatistics.ActionSpecs(client)...)
 	specs = append(specs, workitems.ActionSpecs(client)...)
+	specs = append(specs, workitemnotes.ActionSpecs(client)...)
+	specs = append(specs, workitemdiscussions.ActionSpecs(client)...)
 	specs = append(specs, workitemsavedviews.ActionSpecs(client)...)
 	specs = append(specs, awardemoji.IssueActionSpecs(client)...)
 	specs = append(specs, resourceevents.IssueActionSpecs(client)...)

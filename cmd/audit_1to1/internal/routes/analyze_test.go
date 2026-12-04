@@ -1344,8 +1344,10 @@ func protocolProblems(report Report) (astray, unused []string) {
 // attachment and detachment are covered by the issue.work_item_* actions in
 // every scope. A group's work item's discussions, notes and children are
 // covered by the group.epic_* actions too, whose GraphQL reads any work item
-// of the group by its iid, whatever its type. The rest is tracked, the
-// resolution of a discussion among it.
+// of the group by its iid, whatever its type. The notes and discussions of a
+// project's and a namespace's work item, and the resolution of a group's
+// work item discussion, are reached by the work item REST actions, so they
+// are no longer answered here. The rest is tracked.
 func TestRun_Repository_HoldsTheWorkItemRoutesToTheActionsThatDoTheirOperation(t *testing.T) {
 	report := repositoryReport(t)
 	got := map[string]map[string]int{}
@@ -1367,9 +1369,9 @@ func TestRun_Repository_HoldsTheWorkItemRoutesToTheActionsThatDoTheirOperation(t
 		}
 	}
 	want := map[string]map[string]int{
-		"groups":     {categoryCoveredByGraphQL: 22, categoryTracked: 10},
-		"projects":   {categoryCoveredByGraphQL: 7, categoryTracked: 25},
-		"namespaces": {categoryCoveredByGraphQL: 7, categoryTracked: 25},
+		"groups":     {categoryCoveredByGraphQL: 22, categoryTracked: 9},
+		"projects":   {categoryCoveredByGraphQL: 7, categoryTracked: 11},
+		"namespaces": {categoryCoveredByGraphQL: 7, categoryTracked: 11},
 	}
 	if !reflect.DeepEqual(got, want) || len(astray) != 0 {
 		t.Errorf("work item routes by scope and category = %v, want %v; covered by an action of another domain: %q", got, want, astray)
