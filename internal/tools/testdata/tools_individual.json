@@ -184633,7 +184633,10 @@
                 ]
               },
               "duration": {
-                "type": "integer"
+                "type": [
+                  "null",
+                  "integer"
+                ]
               },
               "finished_at": {
                 "type": "string"
@@ -184711,7 +184714,10 @@
                 "type": "integer"
               },
               "queued_duration": {
-                "type": "integer"
+                "type": [
+                  "null",
+                  "integer"
+                ]
               },
               "ref": {
                 "type": "string"

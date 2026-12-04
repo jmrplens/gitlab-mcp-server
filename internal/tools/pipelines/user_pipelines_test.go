@@ -4,7 +4,8 @@
 // user_pipelines_test.go covers the list of the pipelines the caller
 // triggered (GET /pipelines): the filters it sends, the keyset continuation
 // it follows and the bare cursor it accepts, the conversion of every key the
-// entity sends, the refusals before and after a request, the context the
+// entity sends, the durations read off the captured answer so a null stays
+// apart from 0, the refusals before and after a request, the context the
 // request carries, and the Markdown of a page.
 package pipelines
 
@@ -19,6 +20,7 @@ import (
 	"strings"
 	"testing"
 
+	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
@@ -69,7 +71,7 @@ func TestListMine_Filters_ReachTheQueryAndEveryKeyIsKept(t *testing.T) {
 		WebURL:    "https://gitlab.example.com/g/p/-/pipelines/7",
 		CreatedAt: "2026-11-01T10:00:00Z", UpdatedAt: "2026-11-01T10:05:00Z",
 		StartedAt: "2026-11-01T10:01:00Z", FinishedAt: "2026-11-01T10:04:00Z",
-		Duration: 180, QueuedDuration: 60,
+		Duration: new(int64(180)), QueuedDuration: new(int64(60)),
 		DetailedStatus: &StatusOutput{
 			Icon: "status_success", Text: "Passed", Label: "passed", Group: "success", Tooltip: "passed",
 			HasDetails: true, DetailsPath: "/g/p/-/pipelines/7",
@@ -98,6 +100,64 @@ func TestListMine_NoProjectNorMergeRequest_LeavesThemOut(t *testing.T) {
 	}
 	if len(out.Pipelines) != 1 || out.Pipelines[0].MergeRequest != nil || out.Pipelines[0].Project != nil || out.Pipelines[0].DetailedStatus != nil {
 		t.Errorf("pipelines = %+v, want one with no merge request, project or detailed status", out.Pipelines)
+	}
+}
+
+// TestListMine_Durations_KeepZeroApartFromNull verifies the two durations are
+// read off the captured answer: a pipeline that ran in 0 seconds keeps its 0,
+// and one GitLab sends null for, a pipeline that has not run, carries none,
+// where client-go's int64 would read both as 0.
+func TestListMine_Durations_KeepZeroApartFromNull(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, `[
+			{"id":1,"status":"success","source":"push","ref":"main","sha":"abc","duration":0,"queued_duration":3},
+			{"id":2,"status":"created","source":"push","ref":"main","sha":"def","duration":null,"queued_duration":null}
+		]`)
+	}))
+	out, err := ListMine(t.Context(), client, ListMineInput{})
+	if err != nil {
+		t.Fatalf("ListMine() error: %v", err)
+	}
+	if len(out.Pipelines) != 2 {
+		t.Fatalf("pipelines = %+v, want two", out.Pipelines)
+	}
+	ran := out.Pipelines[0]
+	if ran.Duration == nil || *ran.Duration != 0 || ran.QueuedDuration == nil || *ran.QueuedDuration != 3 {
+		t.Errorf("the pipeline that ran reads duration %v and queued_duration %v, want 0 and 3", ran.Duration, ran.QueuedDuration)
+	}
+	if created := out.Pipelines[1]; created.Duration != nil || created.QueuedDuration != nil {
+		t.Errorf("the pipeline that has not run reads duration %v and queued_duration %v, want neither", created.Duration, created.QueuedDuration)
+	}
+}
+
+// TestCapturedMine_Refusals_NameTheFault verifies the reader of the captured
+// list refuses a body that is not a list and a count that differs from the
+// SDK's.
+func TestCapturedMine_Refusals_NameTheFault(t *testing.T) {
+	if _, err := capturedMine(gitlabclient.CapturedBody([]byte(`{"not":"a list"}`)), 0); err == nil {
+		t.Error("capturedMine(an object) error = nil, want a decode failure")
+	}
+	_, err := capturedMine(gitlabclient.CapturedBody([]byte(`[{"id":1},{"id":2}]`)), 1)
+	if err == nil || !strings.Contains(err.Error(), "holds 2 pipelines and the SDK decoded 1") {
+		t.Errorf("capturedMine(two for one) error = %v, want the count mismatch", err)
+	}
+}
+
+// TestListMine_CaptureRefused_ReturnsTheOperationError verifies a captured
+// answer the reader refuses fails the list under its operation, through the
+// seam no answer the SDK decodes can reach.
+func TestListMine_CaptureRefused_ReturnsTheOperationError(t *testing.T) {
+	refusal := errors.New("refused capture")
+	original := readCapturedMine
+	readCapturedMine = func(*gitlabclient.ResponseCapture, int) ([]mineExtra, error) { return nil, refusal }
+	t.Cleanup(func() { readCapturedMine = original })
+
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, `[`+userPipelineJSON+`]`)
+	}))
+	_, err := ListMine(t.Context(), client, ListMineInput{})
+	if !errors.Is(err, refusal) || !strings.Contains(err.Error(), opListMine) {
+		t.Errorf("ListMine() error = %v, want the refusal under %s", err, opListMine)
 	}
 }
 

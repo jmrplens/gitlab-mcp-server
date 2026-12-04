@@ -71,8 +71,8 @@ type MineOutput struct {
 	UpdatedAt      string                  `json:"updated_at,omitempty"`
 	StartedAt      string                  `json:"started_at,omitempty"`
 	FinishedAt     string                  `json:"finished_at,omitempty"`
-	Duration       int64                   `json:"duration,omitempty"`
-	QueuedDuration int64                   `json:"queued_duration,omitempty"`
+	Duration       *int64                  `json:"duration,omitempty"`
+	QueuedDuration *int64                  `json:"queued_duration,omitempty"`
 	DetailedStatus *StatusOutput           `json:"detailed_status,omitempty"`
 	MergeRequest   *MineMergeRequestOutput `json:"merge_request,omitempty"`
 	Project        *MineProjectOutput      `json:"project,omitempty"`
@@ -128,20 +128,26 @@ func ListMine(ctx context.Context, client *gitlabclient.Client, input ListMineIn
 		return ListMineOutput{}, fmt.Errorf("%s: %w", opListMine, err)
 	}
 	continuation := toolutil.KeysetContinuation(toolutil.KeysetPaginationInput{PageToken: input.PageToken})
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	pipelines, resp, err := client.GL().Pipelines.ListUserPipelines(opts, gl.WithContext(ctx), continuation)
 	if err != nil {
 		return ListMineOutput{}, toolutil.WrapErrWithStatusHint(opListMine, err, http.StatusBadRequest,
 			"source must be one of the documented pipeline sources, order_by only created_at and sort only desc; pass page_token back exactly as next_page_token published it")
 	}
+	extras, err := readCapturedMine(captured, len(pipelines))
+	if err != nil {
+		return ListMineOutput{}, fmt.Errorf("%s: %w", opListMine, err)
+	}
 	out := make([]MineOutput, len(pipelines))
 	for i, p := range pipelines {
-		out[i] = mineOutput(p)
+		out[i] = mineOutput(p, extras[i])
 	}
 	return ListMineOutput{Pipelines: out, Pagination: toolutil.PaginationFromResponse(resp)}, nil
 }
 
-// mineOutput converts one gl.UserPipeline to its output shape.
-func mineOutput(p *gl.UserPipeline) MineOutput {
+// mineOutput converts one gl.UserPipeline to its output shape, its two
+// durations taken from the captured answer so a null stays apart from 0.
+func mineOutput(p *gl.UserPipeline, extra mineExtra) MineOutput {
 	out := MineOutput{
 		ID:             p.ID,
 		IID:            p.IID,
@@ -156,8 +162,8 @@ func mineOutput(p *gl.UserPipeline) MineOutput {
 		UpdatedAt:      toolutil.FormatTimePtr(p.UpdatedAt),
 		StartedAt:      toolutil.FormatTimePtr(p.StartedAt),
 		FinishedAt:     toolutil.FormatTimePtr(p.FinishedAt),
-		Duration:       p.Duration,
-		QueuedDuration: p.QueuedDuration,
+		Duration:       extra.Duration,
+		QueuedDuration: extra.QueuedDuration,
 		DetailedStatus: detailedStatusOutput(p.DetailedStatus),
 	}
 	if p.MergeRequest != nil {
