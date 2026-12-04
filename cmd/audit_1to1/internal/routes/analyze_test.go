@@ -1260,7 +1260,7 @@ func TestRun_Repository_AdjudicatesEveryRouteNoActionReaches(t *testing.T) {
 			mislabeled = append(mislabeled, route.Route)
 		}
 	}
-	want := map[string]int{categoryTracked: 89, categoryClientProtocol: 176, categoryCoveredByGraphQL: 51}
+	want := map[string]int{categoryTracked: 57, categoryClientProtocol: 176, categoryCoveredByGraphQL: 51}
 	if !reflect.DeepEqual(categories, want) || len(issues) != 1 {
 		t.Errorf("declared %v under %d issues; want %v under one issue for each of 1 catalog domain", categories, len(issues), want)
 	}

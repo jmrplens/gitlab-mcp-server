@@ -25,6 +25,12 @@ import (
 // projects, and GitLab refuses the singular.
 const dataModel = "projects"
 
+// notPrimaryRefusal is the text of GitLab's own 400 for a checksum
+// recalculation on a site that is not a Geo primary. The scenario looks for
+// these words, not "primary site": the handler's hint for every 400 already
+// says "primary site", so that phrase would match any 400.
+const notPrimaryRefusal = "Endpoint only available on primary site"
+
 // TestAdminDataManagement_ReadAndChecksumRefusal lists the projects model,
 // reads the project the fixture created by its identifier, and holds the
 // recalculation of one record's checksum and of the whole model's to the
@@ -49,11 +55,11 @@ func TestAdminDataManagement_ReadAndChecksumRefusal(t *testing.T) {
 		}
 
 		refusal := harness.Refused(s, actionAdminDataChecksum, map[string]any{"model_name": dataModel, "record_identifier": project.ID}, harness.FailureToolError)
-		if !strings.Contains(refusal, "primary site") {
+		if !strings.Contains(refusal, notPrimaryRefusal) {
 			e.T.Errorf("%s was refused with %q, want the refusal of a site that is not a Geo primary", actionAdminDataChecksum, firstLine(refusal))
 		}
 		refusal = harness.Refused(s, actionAdminDataChecksumAll, map[string]any{"model_name": dataModel}, harness.FailureToolError)
-		if !strings.Contains(refusal, "primary site") {
+		if !strings.Contains(refusal, notPrimaryRefusal) {
 			e.T.Errorf("%s was refused with %q, want the refusal of a site that is not a Geo primary", actionAdminDataChecksumAll, firstLine(refusal))
 		}
 	})

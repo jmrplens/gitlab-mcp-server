@@ -184,7 +184,7 @@ func FormatUnlockMarkdown(out UnlockOutput) string {
 // output alone and the card says only what was downloaded.
 func FormatStateFileMarkdown(out StateFileOutput) string {
 	var b strings.Builder
-	c := toolutil.NewCard(&b, "Terraform State "+out.Name)
+	c := toolutil.NewCard(&b, stateHeading(out.Name))
 	c.Field("Project", out.ProjectID)
 	c.Field("Name", out.Name)
 	if out.Serial != 0 {

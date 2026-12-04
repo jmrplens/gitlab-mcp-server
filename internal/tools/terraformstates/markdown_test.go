@@ -22,7 +22,7 @@ func TestFormatStateFileMarkdown_NeverShowsTheDocument(t *testing.T) {
 	}{
 		{
 			name: "latest text", out: StateFileOutput{ProjectID: "1", Name: "prod", SizeBytes: 12, Content: `{"secret":1}`},
-			want: []string{"Terraform State prod", "latest", "12 bytes", "structured output's content"},
+			want: []string{"Terraform State: prod", "latest", "12 bytes", "structured output's content"},
 		},
 		{
 			name: "version base64", out: StateFileOutput{ProjectID: "1", Name: "prod", Serial: 4, SizeBytes: 2, ContentBase64: "//4="},
