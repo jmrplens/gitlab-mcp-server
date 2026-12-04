@@ -1570,7 +1570,12 @@ var knownNonKeywordDestructive = map[string]struct{}{
 	"group_member_unshare": {}, "unshare_from_group": {},
 	"mirror_force_push": {},
 	"db_migration_mark": {}, "terraform_state_unlock": {},
-	"detach": {},
+	// terraform_state_write stores a state document under its serial, which
+	// replaces the version a serial already names, and the version terraform
+	// plans against next is whatever the write held. See
+	// terraformStateWriteSpec in internal/tools/adminspecs/project_infra.go.
+	"terraform_state_write": {},
+	"detach":                {},
 	// push_subscription_unregister removes every push subscription of a
 	// device token, another user's included, so the device stops receiving
 	// notifications until it registers again.

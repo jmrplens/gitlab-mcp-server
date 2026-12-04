@@ -9,9 +9,11 @@ package errortracking
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
@@ -96,6 +98,76 @@ func TestEnableDisable_Error(t *testing.T) {
 	_, err := EnableDisable(t.Context(), client, EnableDisableInput{ProjectID: "1"})
 	if err == nil {
 		t.Fatal(errExpectedErr)
+	}
+}
+
+// TestCreateSettings_SendsBothFlags holds the create to its PUT and to the two
+// flags GitLab requires, both sent whatever their value.
+func TestCreateSettings_SendsBothFlags(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		if r.Method != http.MethodPut || r.URL.EscapedPath() != "/api/v4/projects/group%2Fproject/error_tracking/settings" ||
+			body["active"] != false || body["integrated"] != true {
+			t.Errorf("request = %s %s %v, want PUT with active false and integrated true", r.Method, r.URL.EscapedPath(), body)
+		}
+		testutil.RespondJSON(w, http.StatusOK, `{"active":false,"project_name":"project","integrated":true}`)
+	}))
+	active, integrated := false, true
+	out, err := CreateSettings(t.Context(), client, CreateSettingsInput{ProjectID: "group/project", Active: &active, Integrated: &integrated})
+	if err != nil {
+		t.Fatalf(fmtUnexpErr, err)
+	}
+	if out.Active || !out.Integrated || out.ProjectName != "project" {
+		t.Errorf("output = %+v, want the settings GitLab answered", out)
+	}
+}
+
+// TestCreateSettings_Refusals holds a missing flag to a refusal before any
+// request, and GitLab's 404 to the hint naming the feature flag.
+func TestCreateSettings_Refusals(t *testing.T) {
+	var sent atomic.Bool
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		sent.Store(true)
+		testutil.RespondJSON(w, http.StatusNotFound, `{"message":"404 Not Found"}`)
+	}))
+	on := true
+	tests := []struct {
+		name  string
+		input CreateSettingsInput
+		want  string
+	}{
+		{name: "no active", input: CreateSettingsInput{ProjectID: "1", Integrated: &on}, want: "active"},
+		{name: "no integrated", input: CreateSettingsInput{ProjectID: "1", Active: &on}, want: "integrated"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if _, err := CreateSettings(t.Context(), client, tt.input); err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Errorf("error = %v, want one naming %s", err, tt.want)
+			}
+		})
+	}
+	if sent.Load() {
+		t.Fatal("a refused input reached GitLab")
+	}
+	_, err := CreateSettings(t.Context(), client, CreateSettingsInput{ProjectID: "1", Active: &on, Integrated: &on})
+	if err == nil || !strings.Contains(err.Error(), "integrated_error_tracking") {
+		t.Errorf("error = %v, want the hint naming the integrated_error_tracking flag", err)
+	}
+}
+
+// TestCreateSettings_CarriesTheCallersContext proves the create hands its
+// context to the request it sends, and sends nothing on an ended one.
+func TestCreateSettings_CarriesTheCallersContext(t *testing.T) {
+	on := true
+	ctx, client := testutil.CancelOnArrival(t, func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, `{}`)
+	})
+	if _, err := CreateSettings(ctx, client, CreateSettingsInput{ProjectID: "1", Active: &on, Integrated: &on}); !errors.Is(err, context.Canceled) {
+		t.Fatalf("error = %v, want context.Canceled", err)
+	}
+	if _, err := CreateSettings(ctx, client, CreateSettingsInput{ProjectID: "1", Active: &on, Integrated: &on}); !errors.Is(err, context.Canceled) {
+		t.Fatalf("error on the ended context = %v, want context.Canceled", err)
 	}
 }
 

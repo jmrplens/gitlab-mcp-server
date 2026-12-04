@@ -75,6 +75,55 @@ func EnableDisable(ctx context.Context, client *gitlabclient.Client, input Enabl
 	}, nil
 }
 
+// CreateSettings.
+
+// CreateSettingsInput contains the two flags GitLab requires to create a
+// project's error tracking settings.
+type CreateSettingsInput struct {
+	ProjectID  toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
+	Active     *bool                `json:"active"     jsonschema:"Whether error tracking is enabled once the settings exist,required"`
+	Integrated *bool                `json:"integrated" jsonschema:"Whether the project uses GitLab's integrated error tracking backend rather than Sentry,required"`
+}
+
+// createSettingsOperation labels every error the create reports.
+const createSettingsOperation = "gitlab_admin_error_tracking_create_settings"
+
+// createSettingsNotFoundHint is what a 404 means: GitLab mounts the create
+// only while the integrated_error_tracking feature flag is on for the
+// project, which it is not by default (lib/api/error_tracking/
+// project_settings.rb), and answers a project it does not find the same way.
+const createSettingsNotFoundHint = "GitLab creates error tracking settings only while the integrated_error_tracking feature flag is on for the project; otherwise verify project_id with project.get"
+
+// CreateSettings creates or replaces a project's error tracking settings
+// through ErrorTracking.CreateErrorTrackingSettings, PUT
+// /projects/:id/error_tracking/settings, which a project that has none needs
+// before admin.error_tracking_get_settings and
+// admin.error_tracking_update_settings find any. GitLab requires both flags,
+// so neither is left to a default.
+func CreateSettings(ctx context.Context, client *gitlabclient.Client, input CreateSettingsInput) (SettingsOutput, error) {
+	if err := ctx.Err(); err != nil {
+		return SettingsOutput{}, err
+	}
+	if input.Active == nil {
+		return SettingsOutput{}, toolutil.ErrRequiredString(createSettingsOperation, "active")
+	}
+	if input.Integrated == nil {
+		return SettingsOutput{}, toolutil.ErrRequiredString(createSettingsOperation, "integrated")
+	}
+	opts := &gl.CreateErrorTrackingSettingsOptions{Active: input.Active, Integrated: input.Integrated}
+	s, _, err := client.GL().ErrorTracking.CreateErrorTrackingSettings(input.ProjectID.String(), opts, gl.WithContext(ctx))
+	if err != nil {
+		return SettingsOutput{}, toolutil.WrapErrWithStatusHint(createSettingsOperation, err, http.StatusNotFound, createSettingsNotFoundHint)
+	}
+	return SettingsOutput{
+		Active:            s.Active,
+		ProjectName:       s.ProjectName,
+		SentryExternalURL: s.SentryExternalURL,
+		APIURL:            s.APIURL,
+		Integrated:        s.Integrated,
+	}, nil
+}
+
 // ListClientKeys.
 
 // ListClientKeysInput contains parameters for listing error tracking client keys.

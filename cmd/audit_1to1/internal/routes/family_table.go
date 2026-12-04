@@ -173,19 +173,6 @@ var routeFamilies = []routeFamily{
 	// The administration domain (issueAdminRoutes), one block per sub-issue
 	// of issue 1614 so that each is reached by deleting its block whole.
 	//
-	// Sub-issue 1954, a project's infrastructure.
-	tracked(issueAdminRoutes, 4, on(), "/projects/*/cluster_agents/*/url_configurations/**",
-		"lists, reads, creates and deletes the URL configurations of an agent for Kubernetes, beside the agents and tokens admin.cluster_agent_* manage"),
-	tracked(issueAdminRoutes, 1, on(http.MethodGet), "/projects/*/secure_files/*/download",
-		"downloads a secure file, which admin.secure_file_* list, read, create and delete, through SecureFiles.DownloadSecureFile: a download is an action to implement, bounded by toolutil.MaxDownloadBytes"),
-	tracked(issueAdminRoutes, 4, on(), "/projects/*/terraform/state_protection_rules/**",
-		"lists, creates, updates and deletes a project's Terraform state protection rules"),
-	tracked(issueAdminRoutes, 2, on(), "/projects/*/terraform/state/*",
-		"downloads a Terraform state and writes one, the two requests of terraform's HTTP backend besides the lock admin.terraform_state_lock takes; the download, through TerraformStates.DownloadLatest, is an action to implement, bounded by toolutil.MaxDownloadBytes"),
-	tracked(issueAdminRoutes, 1, on(http.MethodGet), "/projects/*/terraform/state/*/versions/*",
-		"downloads one version of a Terraform state, which admin.terraform_version_delete deletes, through TerraformStates.Download: a download is an action to implement, bounded by toolutil.MaxDownloadBytes"),
-	tracked(issueAdminRoutes, 1, on(http.MethodPut), "/projects/*/error_tracking/settings",
-		"creates a project's error tracking settings, through ErrorTracking.CreateErrorTrackingSettings; admin.error_tracking_update_settings sends the PATCH that updates them, another route"),
 	// Sub-issue 1948, database and background maintenance.
 	tracked(issueAdminRoutes, 4, on(), "/admin/batched_background_migrations/**",
 		"an administrator lists and reads a database's batched background migrations and pauses or resumes one"),

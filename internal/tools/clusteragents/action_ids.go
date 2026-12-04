@@ -20,6 +20,9 @@ const (
 	actionTokenList   = "admin.cluster_agent_token_list"
 	actionTokenCreate = "admin.cluster_agent_token_create"
 	actionTokenRevoke = "admin.cluster_agent_token_revoke"
+
+	actionURLConfigList = "admin.cluster_agent_url_config_list"
+	actionURLConfigGet  = "admin.cluster_agent_url_config_get"
 )
 
 // publishedActionIDs returns every canonical action ID this package hands a
@@ -33,5 +36,7 @@ func publishedActionIDs() []string {
 		actionTokenList,
 		actionTokenCreate,
 		actionTokenRevoke,
+		actionURLConfigList,
+		actionURLConfigGet,
 	}
 }

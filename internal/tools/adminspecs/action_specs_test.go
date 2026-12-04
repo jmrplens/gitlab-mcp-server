@@ -640,6 +640,8 @@ func TestActionSpecs_InputSchemaOverrides_CoverExactlyTheDocumentedActions(t *te
 		"import_bitbucket",
 		"import_bitbucket_server",
 		"import_github",
+		"terraform_state_protection_rule_create",
+		"terraform_state_protection_rule_update",
 		"terraform_state_unlock",
 	}
 	if !slices.Equal(overridden, want) {

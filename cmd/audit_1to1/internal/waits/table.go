@@ -1271,7 +1271,35 @@ var upstreamWaits = []Entry{
 		Category:   CategoryUpstream,
 		Sites:      []string{"terraformstates.lockIDQuery"},
 		Predicates: []Predicate{TakesNoOptions{Method: "TerraformStates.Unlock"}},
-		Reason:     "TerraformStates.Unlock takes no options, so admin.terraform_state_unlock writes the lock ID GitLab matches the lock against into the query through a request option, only when the caller gives one",
+		Reason:     "TerraformStates.Unlock takes no options, so admin.terraform_state_unlock writes the lock ID GitLab matches the lock against into the query through a request option, only when the caller gives one; admin.terraform_state_write sends the same option",
+	},
+	{
+		Category:   CategoryUpstream,
+		Sites:      []string{"terraformstates.Write"},
+		Predicates: []Predicate{NoMethodFor{Route: "POST /projects/:/terraform/state/:"}},
+		Reason:     "client-go models the download of a Terraform state but not its write, POST /projects/:id/terraform/state/:name, the request terraform's HTTP backend sends on apply, so admin.terraform_state_write sends the state document through NewRequest",
+	},
+	{
+		Category: CategoryUpstream,
+		Sites:    []string{"terraformstates.sendRule"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "GET /projects/:/terraform/state_protection_rules"},
+			NoMethodFor{Route: "POST /projects/:/terraform/state_protection_rules"},
+			NoMethodFor{Route: "PATCH /projects/:/terraform/state_protection_rules/:"},
+			NoMethodFor{Route: "DELETE /projects/:/terraform/state_protection_rules/:"},
+		},
+		Reason: "client-go models none of a project's Terraform state protection rules (lib/api/terraform/state_protection_rules.rb), so the admin.terraform_state_protection_rule_* actions send each route through NewRequest and decode the rule into a type of their own",
+	},
+	{
+		Category: CategoryUpstream,
+		Sites:    []string{"clusteragents.sendURLConfig"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "GET /projects/:/cluster_agents/:/url_configurations"},
+			NoMethodFor{Route: "GET /projects/:/cluster_agents/:/url_configurations/:"},
+			NoMethodFor{Route: "POST /projects/:/cluster_agents/:/url_configurations"},
+			NoMethodFor{Route: "DELETE /projects/:/cluster_agents/:/url_configurations/:"},
+		},
+		Reason: "client-go's ClusterAgentsService models the agents and their tokens but none of an agent's URL configurations (ee/lib/api/clusters/agent_url_configurations.rb), so the admin.cluster_agent_url_config_* actions send each route through NewRequest and decode the configuration into a type of their own",
 	},
 }
 

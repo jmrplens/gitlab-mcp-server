@@ -4,6 +4,7 @@
 package terraformstates
 
 import (
+	"fmt"
 	"strconv"
 	"strings"
 
@@ -177,9 +178,108 @@ func FormatUnlockMarkdown(out UnlockOutput) string {
 	return b.String()
 }
 
+// FormatStateFileMarkdown renders a downloaded state document as the card of
+// one object. A Terraform state holds the values of every resource it
+// manages, secrets among them, so the document travels in the structured
+// output alone and the card says only what was downloaded.
+func FormatStateFileMarkdown(out StateFileOutput) string {
+	var b strings.Builder
+	c := toolutil.NewCard(&b, "Terraform State "+out.Name)
+	c.Field("Project", out.ProjectID)
+	c.Field("Name", out.Name)
+	if out.Serial != 0 {
+		c.Field("Serial", strconv.FormatUint(out.Serial, 10))
+	} else {
+		c.Field("Version", "latest")
+	}
+	c.Field("Size", fmt.Sprintf("%d bytes", out.SizeBytes))
+	switch {
+	case out.SizeBytes == 0:
+		c.Note("_The state holds no version yet, so GitLab answered no document._")
+	case out.ContentBase64 != "":
+		c.Note("_The document is not UTF-8 text; it is base64-encoded in the structured output's content_base64._")
+	default:
+		c.Note("_The state document is in the structured output's content. It can hold the secrets of the resources it manages._")
+	}
+	c.End(toolutil.HintAction(actionTerraformStateGet, "read the state's lock and latest serial"))
+	return b.String()
+}
+
+// FormatWriteMarkdown renders the outcome of a state write as the card of one
+// object.
+func FormatWriteMarkdown(out WriteOutput) string {
+	var b strings.Builder
+	c := toolutil.NewCard(&b, "Terraform State Write")
+	c.Bool("Success", out.Success)
+	c.Field("Message", out.Message)
+	c.End(toolutil.HintAction(actionTerraformStateDownload, "download the version just written"))
+	return b.String()
+}
+
+// FormatProtectionRuleMarkdown renders one protection rule as the card of one
+// object.
+func FormatProtectionRuleMarkdown(out ProtectionRuleOutput) string {
+	var b strings.Builder
+	c := toolutil.NewCard(&b, fmt.Sprintf("Terraform State Protection Rule #%d", out.ID))
+	c.Int("ID", out.ID)
+	c.Int("Project ID", out.ProjectID)
+	c.Field("State Name", out.StateName)
+	c.Field("Minimum Access Level For Write", out.MinimumAccessLevelForWrite)
+	c.Field("Allowed From", out.AllowedFrom)
+	c.End(toolutil.HintAction(actionProtectionRuleList, "see the project's other protection rules"))
+	return b.String()
+}
+
+// FormatProtectionRuleListMarkdown renders a project's protection rules as a
+// table.
+func FormatProtectionRuleListMarkdown(out ProtectionRuleListOutput) string {
+	if len(out.Rules) == 0 {
+		return toolutil.EmptyMessage("Terraform state protection rules")
+	}
+	var sb strings.Builder
+	toolutil.WriteListHeading(&sb, "Terraform State Protection Rules", len(out.Rules), toolutil.PaginationOutput{})
+	sb.WriteString(toolutil.MarkdownTableHeader("ID", "State Name", "Minimum Access Level For Write", "Allowed From"))
+	for _, r := range out.Rules {
+		sb.WriteString(toolutil.MarkdownTableRow(
+			strconv.FormatInt(r.ID, 10),
+			toolutil.EscapeMdTableCell(r.StateName),
+			toolutil.EscapeMdTableCell(r.MinimumAccessLevelForWrite),
+			toolutil.EscapeMdTableCell(r.AllowedFrom),
+		))
+	}
+	toolutil.WriteListFooter(&sb, toolutil.PaginationOutput{}, false,
+		toolutil.HintAction(actionProtectionRuleUpdate, "change a rule by its ID"))
+	return sb.String()
+}
+
+// FormatProtectionRuleDeleteMarkdown renders the outcome of a rule delete as
+// the card of one object.
+func FormatProtectionRuleDeleteMarkdown(out ProtectionRuleDeleteOutput) string {
+	var b strings.Builder
+	c := toolutil.NewCard(&b, "Terraform State Protection Rule Delete")
+	c.Bool("Success", out.Success)
+	c.Field("Message", out.Message)
+	c.End(toolutil.HintAction(actionProtectionRuleList, "check the rules the project still holds"))
+	return b.String()
+}
+
+// The action IDs the cards and tables of the state file and protection rule
+// actions point to.
+const (
+	actionTerraformStateGet      = "admin.terraform_state_get"
+	actionTerraformStateDownload = "admin.terraform_state_download"
+	actionProtectionRuleList     = "admin.terraform_state_protection_rule_list"
+	actionProtectionRuleUpdate   = "admin.terraform_state_protection_rule_update"
+)
+
 func init() {
 	toolutil.RegisterMarkdown(FormatListMarkdown)
 	toolutil.RegisterMarkdown(FormatStateMarkdown)
 	toolutil.RegisterMarkdown(FormatLockMarkdown)
 	toolutil.RegisterMarkdown(FormatUnlockMarkdown)
+	toolutil.RegisterMarkdown(FormatStateFileMarkdown)
+	toolutil.RegisterMarkdown(FormatWriteMarkdown)
+	toolutil.RegisterMarkdown(FormatProtectionRuleMarkdown)
+	toolutil.RegisterMarkdown(FormatProtectionRuleListMarkdown)
+	toolutil.RegisterMarkdown(FormatProtectionRuleDeleteMarkdown)
 }

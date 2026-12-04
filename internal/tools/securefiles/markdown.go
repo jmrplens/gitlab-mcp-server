@@ -134,7 +134,22 @@ func showHeading(name string) string {
 	return "Secure File: " + name
 }
 
+// FormatDownloadMarkdown renders a downloaded secure file as the card of one
+// object. The bytes are a certificate, a key or a profile, so they travel in
+// the structured output alone and the card never shows them.
+func FormatDownloadMarkdown(out DownloadOutput) string {
+	var b strings.Builder
+	c := toolutil.NewCard(&b, "Secure File #"+strconv.FormatInt(out.FileID, 10))
+	c.Field("Project", out.ProjectID)
+	c.Int("File ID", out.FileID)
+	c.Field("Size", strconv.Itoa(out.SizeBytes)+" bytes")
+	c.Note("_Content is base64-encoded in the structured JSON output._")
+	c.End(toolutil.HintAction("admin.secure_file_get", "read the file's name, checksum and expiry"))
+	return b.String()
+}
+
 func init() {
 	toolutil.RegisterMarkdown(FormatListMarkdown)
 	toolutil.RegisterMarkdown(FormatShowMarkdown)
+	toolutil.RegisterMarkdown(FormatDownloadMarkdown)
 }

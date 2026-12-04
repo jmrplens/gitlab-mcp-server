@@ -119,9 +119,79 @@ func FormatTokenMarkdown(t AgentTokenItem) string {
 	return b.String()
 }
 
+// FormatURLConfigMarkdown renders one agent URL configuration as the card of
+// one object. The certificates are long PEM blocks, so the card says which
+// were set and leaves their text to the structured output.
+func FormatURLConfigMarkdown(cfg URLConfigOutput) string {
+	var b strings.Builder
+	c := toolutil.NewCard(&b, fmt.Sprintf("Agent URL Configuration #%d", cfg.ID))
+	c.Int("ID", cfg.ID)
+	c.Int("Agent ID", cfg.AgentID)
+	c.Code("URL", cfg.URL)
+	c.Field("TLS Host", cfg.TLSHost)
+	c.Field("Authentication", urlConfigAuthentication(cfg))
+	c.Flag(toolutil.EmojiLink, "CA Certificate Set", cfg.CACert != "")
+	c.End(
+		toolutil.HintAction(actionURLConfigList, "see the agent's URL configuration"),
+		toolutil.HintAction(actionAgentGet, "read the agent, which is receptive while it has one"),
+	)
+	return b.String()
+}
+
+// urlConfigAuthentication names how GitLab authenticates to the agent: mTLS
+// with the client certificate the configuration holds, or JWT signed with the
+// key pair GitLab generated, whose public key it answers.
+func urlConfigAuthentication(cfg URLConfigOutput) string {
+	switch {
+	case cfg.ClientCert != "":
+		return "mTLS (client certificate)"
+	case cfg.PublicKey != "":
+		return "JWT (public key in the structured output)"
+	default:
+		return ""
+	}
+}
+
+// FormatURLConfigListMarkdown renders an agent's URL configurations as a
+// table.
+func FormatURLConfigListMarkdown(out URLConfigListOutput) string {
+	if len(out.URLConfigurations) == 0 {
+		return toolutil.EmptyMessage("agent URL configurations")
+	}
+	var sb strings.Builder
+	toolutil.WriteListHeading(&sb, "Agent URL Configurations", len(out.URLConfigurations), toolutil.PaginationOutput{})
+	sb.WriteString(toolutil.MarkdownTableHeader("ID", "Agent ID", "URL", "TLS Host", "Authentication"))
+	for _, cfg := range out.URLConfigurations {
+		sb.WriteString(toolutil.MarkdownTableRow(
+			strconv.FormatInt(cfg.ID, 10),
+			strconv.FormatInt(cfg.AgentID, 10),
+			toolutil.EscapeMdTableCell(cfg.URL),
+			toolutil.EscapeMdTableCell(cfg.TLSHost),
+			urlConfigAuthentication(cfg),
+		))
+	}
+	toolutil.WriteListFooter(&sb, toolutil.PaginationOutput{}, false,
+		toolutil.HintAction(actionURLConfigGet, "read one configuration with its certificates"))
+	return sb.String()
+}
+
+// FormatURLConfigDeleteMarkdown renders the outcome of a URL configuration
+// delete as the card of one object.
+func FormatURLConfigDeleteMarkdown(out URLConfigDeleteOutput) string {
+	var b strings.Builder
+	c := toolutil.NewCard(&b, "Agent URL Configuration Delete")
+	c.Bool("Success", out.Success)
+	c.Field("Message", out.Message)
+	c.End(toolutil.HintAction(actionAgentGet, "check that the agent is no longer receptive"))
+	return b.String()
+}
+
 func init() {
 	toolutil.RegisterMarkdown(FormatAgentsListMarkdown)
 	toolutil.RegisterMarkdown(FormatAgentMarkdown)
 	toolutil.RegisterMarkdown(FormatTokensListMarkdown)
 	toolutil.RegisterMarkdown(FormatTokenMarkdown)
+	toolutil.RegisterMarkdown(FormatURLConfigMarkdown)
+	toolutil.RegisterMarkdown(FormatURLConfigListMarkdown)
+	toolutil.RegisterMarkdown(FormatURLConfigDeleteMarkdown)
 }
