@@ -13,8 +13,12 @@ package license
 import (
 	"bytes"
 	"context"
+	"encoding/csv"
+	"errors"
 	"fmt"
+	"io"
 	"net/http"
+	"strings"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
@@ -38,13 +42,22 @@ const (
 	opRefresh     = "license_refresh_billable_users"
 )
 
-// The hints of a refused request.
+// The hints of a refused request. GitLab mounts the license API only in its
+// Enterprise Edition codebase, so a Community Edition instance answers every
+// license route 404, the list included.
 const (
 	hintLicenseAdmin     = "license endpoints require administrator access on a GitLab Enterprise Edition instance"
-	hintLicenseNotFound  = "verify the license id with admin.license_list"
+	hintLicenseNotFound  = "GitLab holds no license with that id: verify it with admin.license_list. A Community Edition instance mounts no license API and answers 404 to every license route"
+	hintLicensesMissing  = "the license API is mounted only by GitLab's Enterprise Edition codebase, so a Community Edition instance answers 404"
 	hintUsageTooLarge    = "the usage export is larger than the server reads in one response"
+	hintUsageUnreadable  = "the usage export could not be read as CSV, so it is withheld rather than risk publishing the license key its header rows carry"
 	hintRefreshThrottled = "GitLab limits how often billable users are recalculated. Wait before asking again"
 )
+
+// licenseKeyCell is the first cell of the row the usage export carries the
+// instance's whole license key in (HistoricalUserData::CsvService#header_csv,
+// ee/app/services/historical_user_data/csv_service.rb at v19.6.1-ee).
+const licenseKeyCell = "License Key"
 
 // ListInput takes no parameter: GitLab lists every license.
 type ListInput struct{}
@@ -65,7 +78,9 @@ type GetByIDInput struct {
 type UsageExportInput struct{}
 
 // UsageExportOutput is the CSV GitLab exports of the current license's
-// historical user counts, bounded by [toolutil.MaxDownloadBytes].
+// historical user counts, bounded by [toolutil.MaxDownloadBytes], with the
+// license key of its first header row replaced by
+// [toolutil.RedactedSecretValue]. SizeBytes is the size of what GitLab sent.
 type UsageExportOutput struct {
 	toolutil.HintableOutput
 	SizeBytes int    `json:"size_bytes"`
@@ -121,6 +136,15 @@ func GetByID(ctx context.Context, client *gitlabclient.Client, input GetByIDInpu
 // UsageExport downloads the usage export of the current license, the CSV of
 // its historical user counts, through GET /license/usage_export, under the
 // shared download ceiling.
+//
+// GitLab opens the CSV with the row License Key and the instance's whole
+// license key, which anyone could install on another instance; every other
+// license read leaves the key out, so it is redacted here before the content
+// reaches the output or the card. The request is not a pure read either: on
+// an instance whose current license is an offline cloud license GitLab's
+// after hook records the export in the license_usage_data_exported setting
+// (ee/lib/api/license.rb:29-31 at v19.6.1-ee), which is why the catalog
+// classifies the action as a write.
 func UsageExport(ctx context.Context, client *gitlabclient.Client, _ UsageExportInput) (UsageExportOutput, error) {
 	if err := ctx.Err(); err != nil {
 		return UsageExportOutput{}, err
@@ -132,12 +156,57 @@ func UsageExport(ctx context.Context, client *gitlabclient.Client, _ UsageExport
 	}
 	var body bytes.Buffer
 	if _, err = client.GL().Do(req, &body); err != nil {
-		if toolutil.IsDownloadTooLarge(err) {
+		switch {
+		case toolutil.IsDownloadTooLarge(err):
 			return UsageExportOutput{}, toolutil.WrapErrWithHint(opUsageExport, err, hintUsageTooLarge)
+		case toolutil.IsHTTPStatus(err, http.StatusNotFound):
+			return UsageExportOutput{}, toolutil.WrapErrWithHint(opUsageExport, err, hintLicensesMissing)
+		case toolutil.IsPermissionRefusal(err):
+			return UsageExportOutput{}, toolutil.WrapErrWithHint(opUsageExport, err, hintLicenseAdmin)
+		default:
+			return UsageExportOutput{}, toolutil.WrapErrWithMessage(opUsageExport, err)
 		}
-		return UsageExportOutput{}, toolutil.WrapErrWithStatusHint(opUsageExport, err, http.StatusForbidden, hintLicenseAdmin)
 	}
-	return UsageExportOutput{SizeBytes: body.Len(), Content: body.String()}, nil
+	content, err := redactLicenseKey(body.String())
+	if err != nil {
+		return UsageExportOutput{}, toolutil.WrapErrWithHint(opUsageExport, err, hintUsageUnreadable)
+	}
+	return UsageExportOutput{SizeBytes: body.Len(), Content: content}, nil
+}
+
+// redactLicenseKey replaces the value of the usage export's License Key row
+// with [toolutil.RedactedSecretValue], leaving every other byte as GitLab
+// sent it. The key is a multi-line block GitLab's CSV writer quotes, so the
+// rows are read as CSV, up to the blank separator row that ends the header;
+// a header that does not read as CSV is an error rather than content
+// published unredacted.
+func redactLicenseKey(content string) (string, error) {
+	reader := csv.NewReader(strings.NewReader(content))
+	reader.FieldsPerRecord = -1
+	for {
+		start := reader.InputOffset()
+		record, err := reader.Read()
+		if errors.Is(err, io.EOF) {
+			return content, nil
+		}
+		if err != nil {
+			return "", err
+		}
+		end := reader.InputOffset()
+		if record[0] == licenseKeyCell {
+			row := licenseKeyCell + "," + toolutil.RedactedSecretValue
+			switch read := content[:end]; {
+			case strings.HasSuffix(read, "\r\n"):
+				row += "\r\n"
+			case strings.HasSuffix(read, "\n"):
+				row += "\n"
+			}
+			return content[:start] + row + content[end:], nil
+		}
+		if strings.Join(record, "") == "" {
+			return content, nil
+		}
+	}
 }
 
 // RefreshBillableUsers asks GitLab to recalculate a license's billable
@@ -165,14 +234,28 @@ func send(ctx context.Context, client *gitlabclient.Client, op, method, path str
 		return toolutil.WrapErr(op, err)
 	}
 	if _, err = client.GL().Do(req, out); err != nil {
-		switch {
-		case toolutil.IsHTTPStatus(err, http.StatusNotFound):
-			return toolutil.WrapErrWithHint(op, err, hintLicenseNotFound)
-		case toolutil.IsHTTPStatus(err, http.StatusTooManyRequests):
-			return toolutil.WrapErrWithHint(op, err, hintRefreshThrottled)
-		default:
-			return toolutil.WrapErrWithStatusHint(op, err, http.StatusForbidden, hintLicenseAdmin)
-		}
+		return refusal(op, err)
 	}
 	return nil
+}
+
+// refusal wraps what GitLab refused a license request with, adding the way
+// out its status names. A 404 names the license only for the two actions
+// that take its ID: the list's 404 can mean only that the instance mounts no
+// license API. The administrator hint follows a permission refusal rather
+// than a 403, since GitLab refuses a missing permission with 401 at a family
+// of REST routes, and the throttling hint follows only the recalculation.
+func refusal(op string, err error) error {
+	switch {
+	case toolutil.IsHTTPStatus(err, http.StatusNotFound) && op == opList:
+		return toolutil.WrapErrWithHint(op, err, hintLicensesMissing)
+	case toolutil.IsHTTPStatus(err, http.StatusNotFound):
+		return toolutil.WrapErrWithHint(op, err, hintLicenseNotFound)
+	case op == opRefresh && toolutil.IsHTTPStatus(err, http.StatusTooManyRequests):
+		return toolutil.WrapErrWithHint(op, err, hintRefreshThrottled)
+	case toolutil.IsPermissionRefusal(err):
+		return toolutil.WrapErrWithHint(op, err, hintLicenseAdmin)
+	default:
+		return toolutil.WrapErrWithMessage(op, err)
+	}
 }

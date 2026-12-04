@@ -136,16 +136,20 @@ func setJSONBody(req *retryablehttp.Request, body any) error {
 }
 
 // refusal wraps what GitLab refused a request with, adding the way out its
-// status names.
+// status names. The administrator hint follows a permission refusal rather
+// than a 403, since GitLab refuses a missing permission with 401 at a family
+// of REST routes, and the revocation hint follows only a revocation's 400.
 func refusal(op string, err error) error {
 	switch {
 	case toolutil.IsHTTPStatus(err, http.StatusUnprocessableEntity):
 		return toolutil.WrapErrWithHint(op, err, hintUnsupported)
 	case toolutil.IsHTTPStatus(err, http.StatusNotFound):
 		return toolutil.WrapErrWithHint(op, err, hintNotFound)
-	case toolutil.IsHTTPStatus(err, http.StatusBadRequest):
+	case op == opRevoke && toolutil.IsHTTPStatus(err, http.StatusBadRequest):
 		return toolutil.WrapErrWithHint(op, err, hintNotRevoked)
+	case toolutil.IsPermissionRefusal(err):
+		return toolutil.WrapErrWithHint(op, err, hintAdmin)
 	default:
-		return toolutil.WrapErrWithStatusHint(op, err, http.StatusForbidden, hintAdmin)
+		return toolutil.WrapErrWithMessage(op, err)
 	}
 }

@@ -364,6 +364,106 @@ var declaredUndocumentedEndpoints = []endpointDeclaration{
 			"unlike track_event beside it, which it spells out.",
 	},
 	{
+		Shape:    "/usage_data/*",
+		Methods:  []string{"POST"},
+		Category: categoryDocumentedElsewhere,
+		Reason: "usage_data.md spells out track_event and the reads, and not increment_counter and increment_unique_users, " +
+			"which lib/api/usage_data.rb mounts beside them for GitLab's own frontend and which only the generated OpenAPI " +
+			"documents under doc/api/openapi describe; the live record holds both, and admin.usage_data_increment_counter " +
+			"and admin.usage_data_increment_unique_users send them.",
+	},
+	{
+		Shape:    "/namespaces/*",
+		Methods:  []string{"PUT"},
+		Category: categoryUndocumentedMethod,
+		Reason: "namespaces.md documents GET /namespaces/:id and not the PUT ee/lib/ee/api/namespaces.rb mounts beside it for " +
+			"administrators, which sets a namespace's compute minutes, purchased storage and subscription for GitLab's " +
+			"subscription portal; the live record holds it, and admin.namespace_update sends it.",
+	},
+	{
+		Shape:    "/namespaces/*/gitlab_subscription",
+		Methods:  []string{"GET", "POST", "PUT"},
+		Category: categoryDocumentedElsewhere,
+		Reason: "a namespace's GitLab subscription is documented with the subscription portal's other routes in " +
+			"doc/development/internal_api/gitlab_subscriptions.md, not under doc/api. ee/lib/ee/api/namespaces.rb mounts " +
+			"its read, creation and update, the live record holds the three, and admin.namespace_subscription_get, " +
+			"_create and _update send them.",
+	},
+	{
+		Shape:    "/namespaces/*/minutes",
+		Methods:  []string{"POST"},
+		Category: categoryDocumentedElsewhere,
+		Reason: "the record of a namespace's purchased compute minute packs is documented in " +
+			"doc/development/internal_api/gitlab_subscriptions.md, not under doc/api; the live record holds it, and " +
+			"admin.namespace_compute_minutes_create sends it.",
+	},
+	{
+		Shape:    "/namespaces/*/minutes/move/*",
+		Methods:  []string{"PATCH"},
+		Category: categoryDocumentedElsewhere,
+		Reason: "the move of a namespace's compute minute packs to another is documented, as deprecated, in " +
+			"doc/development/internal_api/gitlab_subscriptions.md, not under doc/api; the live record holds it, and " +
+			"admin.namespace_compute_minutes_move sends it.",
+	},
+	{
+		Shape:    "/namespaces/*/subscription_add_on_purchase/*",
+		Methods:  []string{"GET", "POST", "PUT"},
+		Category: categoryDocumentedElsewhere,
+		Reason: "a namespace's add-on purchase is documented in doc/development/internal_api/gitlab_subscriptions.md, not " +
+			"under doc/api; the live record holds its read, creation and update, and admin.namespace_add_on_purchase_get, " +
+			"_create and _update send them.",
+	},
+	{
+		Shape:    "/namespaces/storage/limit_exclusions",
+		Methods:  []string{"GET"},
+		Category: categoryDocumentedElsewhere,
+		Reason: "the storage limit exclusions, which GitLab serves on GitLab.com only, are documented in " +
+			"doc/development/internal_api/_index.md, not under doc/api; the live record holds the list, and " +
+			"admin.storage_limit_exclusion_list sends it.",
+	},
+	{
+		Shape:    "/namespaces/*/storage/limit_exclusion",
+		Methods:  []string{"POST", "DELETE"},
+		Category: categoryDocumentedElsewhere,
+		Reason: "a namespace's storage limit exclusion is documented in doc/development/internal_api/_index.md, not under " +
+			"doc/api; the live record holds its creation and removal, and admin.storage_limit_exclusion_create and " +
+			"_delete send them.",
+	},
+	{
+		Shape:    "/user/*/credit_card_validation",
+		Methods:  []string{"PUT"},
+		Category: categoryUndocumentedAPI,
+		Reason: "lib/api/users.rb mounts the record of a user's credit card validation for GitLab's subscription portal, " +
+			"and no page spells it out: doc/development/internal_api/gitlab_subscriptions.md documents only its successor " +
+			"under /internal/gitlab_subscriptions/users/:user_id. The live record holds it, and " +
+			"admin.credit_card_validation_update sends it.",
+	},
+	{
+		Shape:    "/offline_exports/...",
+		Methods:  []string{"GET", "POST"},
+		Category: categoryDocumentedElsewhere,
+		Reason: "offline transfer exports are described only by the generated OpenAPI documents under doc/api/openapi, " +
+			"which doc/user/import/gitlab_instances/offline-transfer-migrations.md links to, and no page under doc/api " +
+			"spells them as a line. lib/api/offline_transfers.rb mounts the list, the read and the creation, the live " +
+			"record holds them, and admin.offline_export_list, _get and _create send them.",
+	},
+	{
+		Shape:    "/offline_imports",
+		Methods:  []string{"POST"},
+		Category: categoryDocumentedElsewhere,
+		Reason: "an offline transfer import is described only by the generated OpenAPI documents under doc/api/openapi, " +
+			"which doc/user/import/gitlab_instances/offline-transfer-migrations.md links to; the live record holds it, and " +
+			"admin.offline_import_create sends it.",
+	},
+	{
+		Shape:    "/hooks/*/custom_headers/*",
+		Methods:  []string{"PUT", "DELETE"},
+		Category: categoryUndocumentedAPI,
+		Reason: "lib/api/system_hooks.rb mounts API::Hooks::CustomHeaders for system hooks as the project and group " +
+			"webhooks do, and system_hooks.md spells out only the URL variables beside them; the live record holds both " +
+			"routes, and admin.system_hook_set_custom_header and admin.system_hook_delete_custom_header send them.",
+	},
+	{
 		Shape:    "/orbit/...",
 		Category: categoryUndocumentedAPI,
 		Reason: "the Knowledge Graph API is beta and GitLab.com only. doc/api/orbit.md at the release the documentation " +

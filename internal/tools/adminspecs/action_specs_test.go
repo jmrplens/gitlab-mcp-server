@@ -562,6 +562,10 @@ func TestActionSpecs_InputSchemaOverrides_ConstrainTheServedInputSchema(t *testi
 		// Atlassian account's email (issue 1272).
 		{action: "bulk_import_start", path: "configuration.url", wantFormat: "uri"},
 		{action: "import_bitbucket", path: "bitbucket_email", wantFormat: "email"},
+		// The card validation's timestamp and a compute minute pack's expiry,
+		// inside the packs list the central date format does not reach.
+		{action: "credit_card_validation_update", path: "credit_card_validated_at", wantFormat: "date-time"},
+		{action: "namespace_compute_minutes_create", path: "packs.expires_at", wantFormat: "date"},
 	}
 
 	for _, tt := range tests {
@@ -631,6 +635,7 @@ func TestActionSpecs_InputSchemaOverrides_CoverExactlyTheDocumentedActions(t *te
 		"bulk_import_entity_list",
 		"bulk_import_list",
 		"bulk_import_start",
+		"credit_card_validation_update",
 		"custom_attr_delete",
 		"custom_attr_get",
 		"custom_attr_list",
@@ -643,6 +648,7 @@ func TestActionSpecs_InputSchemaOverrides_CoverExactlyTheDocumentedActions(t *te
 		"import_bitbucket",
 		"import_bitbucket_server",
 		"import_github",
+		"namespace_compute_minutes_create",
 		"terraform_state_protection_rule_create",
 		"terraform_state_protection_rule_update",
 		"terraform_state_unlock",

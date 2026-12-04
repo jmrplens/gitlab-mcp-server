@@ -41,8 +41,9 @@ func TestSeedExternalAgents_SendsThePostAndPublishesTheMessage(t *testing.T) {
 	}
 }
 
-// TestSeedExternalAgents_Refusals_CarryTheirHints holds GitLab's 422, 404
-// and 403 to the way out each names.
+// TestSeedExternalAgents_Refusals_CarryTheirHints holds GitLab's 422, 404,
+// 403 and 401 to the way out each names, and a status no hint is about to
+// GitLab's message alone.
 func TestSeedExternalAgents_Refusals_CarryTheirHints(t *testing.T) {
 	tests := []struct {
 		status int
@@ -51,6 +52,8 @@ func TestSeedExternalAgents_Refusals_CarryTheirHints(t *testing.T) {
 		{status: http.StatusUnprocessableEntity, want: "could not seed"},
 		{status: http.StatusNotFound, want: "Enterprise Edition"},
 		{status: http.StatusForbidden, want: "administrator"},
+		{status: http.StatusUnauthorized, want: "administrator"},
+		{status: http.StatusConflict, want: "refused"},
 	}
 	for _, tt := range tests {
 		t.Run(http.StatusText(tt.status), func(t *testing.T) {

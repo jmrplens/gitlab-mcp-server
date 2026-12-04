@@ -89,24 +89,40 @@ func TestRevoke_SendsTheTokenInTheBodyOfTheDelete(t *testing.T) {
 	}
 }
 
-// TestRefusals_CarryTheirHintsAndNoToken holds GitLab's 422, 404, 400 and 403
-// to the way out each names, and every error to leaving the token out.
+// TestRefusals_CarryTheirHintsAndNoToken holds GitLab's 422, 404, 400, 403
+// and 401 to the way out each names, the revocation hint to the revocation
+// alone, and every error to leaving the token out.
 func TestRefusals_CarryTheirHintsAndNoToken(t *testing.T) {
+	revoke := func(ctx context.Context, client *gitlabclient.Client) error {
+		return Revoke(ctx, client, TokenInput{Token: secret})
+	}
+	identify := func(ctx context.Context, client *gitlabclient.Client) error {
+		_, err := Identify(ctx, client, TokenInput{Token: secret})
+		return err
+	}
 	tests := []struct {
-		status int
-		want   string
+		name    string
+		call    func(context.Context, *gitlabclient.Client) error
+		status  int
+		want    string
+		notWant string
 	}{
-		{status: http.StatusUnprocessableEntity, want: "prefix"},
-		{status: http.StatusNotFound, want: "holds no token"},
-		{status: http.StatusBadRequest, want: "could not revoke"},
-		{status: http.StatusForbidden, want: "administrator"},
+		{name: "revoke 422", call: revoke, status: http.StatusUnprocessableEntity, want: "prefix"},
+		{name: "revoke 404", call: revoke, status: http.StatusNotFound, want: "holds no token"},
+		{name: "revoke 400", call: revoke, status: http.StatusBadRequest, want: "could not revoke"},
+		{name: "identify 400", call: identify, status: http.StatusBadRequest, want: "refused", notWant: "could not revoke"},
+		{name: "revoke 403", call: revoke, status: http.StatusForbidden, want: "administrator"},
+		{name: "identify 401", call: identify, status: http.StatusUnauthorized, want: "administrator"},
 	}
 	for _, tt := range tests {
-		t.Run(http.StatusText(tt.status), func(t *testing.T) {
+		t.Run(tt.name, func(t *testing.T) {
 			var got atomic.Value
-			err := Revoke(t.Context(), recordingClient(t, tt.status, `{"message":"refused"}`, &got), TokenInput{Token: secret})
+			err := tt.call(t.Context(), recordingClient(t, tt.status, `{"message":"refused"}`, &got))
 			if err == nil || !strings.Contains(err.Error(), tt.want) || strings.Contains(err.Error(), secret) {
 				t.Errorf("error = %v, want one naming %q and not the token", err, tt.want)
+			}
+			if tt.notWant != "" && strings.Contains(err.Error(), tt.notWant) {
+				t.Errorf("error = %v, want none naming %q", err, tt.notWant)
 			}
 		})
 	}

@@ -115,15 +115,17 @@ func TestAssignmentActions_SendTheirRequest(t *testing.T) {
 	}
 }
 
-// TestRefusals_CarryTheirHints holds GitLab's 403 and 400 to the way out
-// each names.
+// TestRefusals_CarryTheirHints holds GitLab's 403, 401 and 400 to the way
+// out each names, and a status no hint is about to GitLab's message alone.
 func TestRefusals_CarryTheirHints(t *testing.T) {
 	tests := []struct {
 		status int
 		want   string
 	}{
 		{status: http.StatusForbidden, want: "team members"},
+		{status: http.StatusUnauthorized, want: "team members"},
 		{status: http.StatusBadRequest, want: "admin.experiment_list"},
+		{status: http.StatusConflict, want: "refused"},
 	}
 	for _, tt := range tests {
 		t.Run(http.StatusText(tt.status), func(t *testing.T) {

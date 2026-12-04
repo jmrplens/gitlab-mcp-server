@@ -58,8 +58,9 @@ var experimentsExemption = actionExemption{
 var offlineTransferExemption = actionExemption{
 	Category: categoryNoFixture,
 	Reason: "an offline transfer export is written to, and an import read from, an object storage bucket GitLab reaches " +
-		"with the credentials the call gives (lib/api/offline_transfers.rb): no Docker instance has one, GitLab answers " +
-		"the export with 422 Unable to access object storage bucket after dialing out, and with no export there is no ID " +
+		"with the credentials the call gives (lib/api/offline_transfers.rb): no Docker instance has one; with the flags " +
+		"and settings on, a Community Edition instance answers the export with 422 Unable to access object storage bucket " +
+		"after dialing out and an Enterprise Edition one with 404, and with no export there is no ID " +
 		"the read could name other than one GitLab answers with the generic 404. admin.offline_export_list has a scenario.",
 }
 

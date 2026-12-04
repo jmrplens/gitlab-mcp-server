@@ -105,8 +105,9 @@ func TestDelete_SendsTheID(t *testing.T) {
 	}
 }
 
-// TestRefusals_CarryTheirHints holds GitLab's 404, 422 and 403 to the way out
-// each names.
+// TestRefusals_CarryTheirHints holds GitLab's 404, 422, 400, 403 and 401 to
+// the way out each names, and a status no hint is about to GitLab's message
+// alone.
 func TestRefusals_CarryTheirHints(t *testing.T) {
 	tests := []struct {
 		status int
@@ -116,6 +117,8 @@ func TestRefusals_CarryTheirHints(t *testing.T) {
 		{status: http.StatusUnprocessableEntity, want: "OpenSSH"},
 		{status: http.StatusBadRequest, want: "OpenSSH"},
 		{status: http.StatusForbidden, want: "administrator"},
+		{status: http.StatusUnauthorized, want: "administrator"},
+		{status: http.StatusConflict, want: "refused"},
 	}
 	for _, tt := range tests {
 		t.Run(http.StatusText(tt.status), func(t *testing.T) {

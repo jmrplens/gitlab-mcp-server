@@ -1438,7 +1438,7 @@ var upstreamWaits = []Entry{
 	},
 	{
 		Category: CategoryUpstream,
-		Sites:    []string{"billingadmin.send", "billingadmin.ExclusionList"},
+		Sites:    []string{"billingadmin.send", "billingadmin.ExclusionList", "billingadmin.CreditCardUpdate"},
 		Predicates: []Predicate{
 			NoMethodFor{Route: "GET /namespaces/:/gitlab_subscription"},
 			NoMethodFor{Route: "POST /namespaces/:/gitlab_subscription"},

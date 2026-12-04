@@ -79,24 +79,89 @@ func TestGetByID_SendsTheID(t *testing.T) {
 	}
 }
 
-// TestUsageExport_PublishesTheCSV holds the export to its route, to the CSV
-// it publishes and to a card that shows it fenced.
-func TestUsageExport_PublishesTheCSV(t *testing.T) {
+// licenseKeyBlob is a license key as GitLab's CSV writer quotes it, a
+// multi-line block, which must reach neither the output nor the card.
+const licenseKeyBlob = "eyJkYXRhIjoiU2VjcmV0TGljZW5zZUtleSJ9\nTGljZW5zZUtleVNlY29uZExpbmU=\n"
+
+// usageExportCSV is a usage export shaped as GitLab's
+// HistoricalUserData::CsvService writes it: the header rows, the license
+// key first, a blank separator row, then the historical user counts.
+const usageExportCSV = "License Key,\"" + licenseKeyBlob + "\"\n" +
+	"Email,ops@acme.test\n" +
+	"License Start Date,2026-11-06\n" +
+	"Company,\"Acme, Inc\"\n" +
+	",\n" +
+	"Date,Billable User Count\n" +
+	"2026-12-01,3\n"
+
+// TestUsageExport_PublishesTheCSV_WithTheLicenseKeyRedacted holds the export
+// to its route, to the CSV it publishes with the License Key row redacted and
+// every other byte as GitLab sent it, and to a card that shows it fenced
+// without the key.
+func TestUsageExport_PublishesTheCSV_WithTheLicenseKeyRedacted(t *testing.T) {
 	var got atomic.Value
-	csv := "Date,Active User Count\n2026-12-01,3\n"
-	out, err := UsageExport(t.Context(), licensesClient(t, http.StatusOK, "csv:"+csv, &got), UsageExportInput{})
+	out, err := UsageExport(t.Context(), licensesClient(t, http.StatusOK, "csv:"+usageExportCSV, &got), UsageExportInput{})
 	if err != nil {
 		t.Fatalf("error: %v", err)
 	}
-	if req := got.Load().(recordedRequest); req.path != "/api/v4/license/usage_export" || out.Content != csv || out.SizeBytes != len(csv) {
+	want := "License Key," + toolutil.RedactedSecretValue + "\n" + strings.SplitN(usageExportCSV, "\"\n", 2)[1]
+	if req := got.Load().(recordedRequest); req.path != "/api/v4/license/usage_export" || out.Content != want || out.SizeBytes != len(usageExportCSV) {
 		t.Errorf("request = %+v, output = %+v", req, out)
 	}
-	if md := FormatUsageExportMarkdown(out); !strings.Contains(md, "```csv") || !strings.Contains(md, "2026-12-01,3") {
+	md := FormatUsageExportMarkdown(out)
+	for line := range strings.SplitSeq(strings.TrimSpace(licenseKeyBlob), "\n") {
+		if strings.Contains(out.Content, line) || strings.Contains(md, line) {
+			t.Errorf("the license key was published:\n%s\n%s", out.Content, md)
+		}
+	}
+	if !strings.Contains(md, "```csv") || !strings.Contains(md, "2026-12-01,3") || !strings.Contains(md, toolutil.RedactedSecretValue) {
 		t.Errorf("card = %s", md)
 	}
 	long := FormatUsageExportMarkdown(UsageExportOutput{Content: strings.Repeat("a,b\n", usageExportPreview), SizeBytes: 4 * usageExportPreview})
 	if !strings.Contains(long, "structured result") {
 		t.Errorf("a long export's card does not say it is cut:\n%s", long[:200])
+	}
+}
+
+// TestRedactLicenseKey_HeaderShapes_RedactOnlyTheKeyRow holds the redaction
+// to the License Key row wherever it stands in the header, to the line ending
+// GitLab wrote, to a CSV that has no such row, and to an unreadable header
+// that is refused rather than published.
+func TestRedactLicenseKey_HeaderShapes_RedactOnlyTheKeyRow(t *testing.T) {
+	tests := []struct {
+		name, in, want string
+		wantErr        bool
+	}{
+		{name: "unquoted key", in: "License Key,abc\n,\nDate,Count\n", want: "License Key,REDACTED\n,\nDate,Count\n"},
+		{name: "key after another row", in: "Email,a@b.test\r\nLicense Key,\"x\r\ny\"\r\n,\r\n", want: "Email,a@b.test\r\nLicense Key,REDACTED\r\n,\r\n"},
+		{name: "key on the last line", in: "License Key,abc", want: "License Key,REDACTED"},
+		{name: "no key row", in: "Date,Active User Count\n2026-12-01,3\n", want: "Date,Active User Count\n2026-12-01,3\n"},
+		{name: "a key cell after the separator is data", in: ",\nLicense Key,abc\n", want: ",\nLicense Key,abc\n"},
+		{name: "unterminated quote", in: "License Key,\"abc\n", wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := redactLicenseKey(tt.in)
+			if tt.wantErr {
+				if err == nil || strings.Contains(err.Error(), "abc") {
+					t.Errorf("redactLicenseKey(%q) = %q, %v, want an error that does not echo the content", tt.in, got, err)
+				}
+				return
+			}
+			if err != nil || got != tt.want {
+				t.Errorf("redactLicenseKey(%q) = %q, %v, want %q", tt.in, got, err, tt.want)
+			}
+		})
+	}
+}
+
+// TestUsageExport_UnreadableCSV_IsWithheld holds an export whose header does
+// not read as CSV to an error that publishes none of it.
+func TestUsageExport_UnreadableCSV_IsWithheld(t *testing.T) {
+	var got atomic.Value
+	_, err := UsageExport(t.Context(), licensesClient(t, http.StatusOK, "csv:License Key,\"SecretKeyBlob\n", &got), UsageExportInput{})
+	if err == nil || !strings.Contains(err.Error(), "withheld") || strings.Contains(err.Error(), "SecretKeyBlob") {
+		t.Errorf("error = %v, want the refusal that withholds the export", err)
 	}
 }
 
@@ -116,28 +181,57 @@ func TestRefreshBillableUsers_SendsThePut(t *testing.T) {
 	}
 }
 
-// TestLicenses_Refusals_CarryTheirHints holds GitLab's 404, 429 and 403 to
-// the way out each names.
+// TestLicenses_Refusals_CarryTheirHints holds GitLab's 404, 429, 403 and 401
+// to the way out each names for the action that sent the request: the
+// license ID only where one was passed, the Enterprise Edition codebase for
+// the list and the export, the throttling for the recalculation alone.
 func TestLicenses_Refusals_CarryTheirHints(t *testing.T) {
+	refresh := func(ctx context.Context, c *gitlabclient.Client) error {
+		_, err := RefreshBillableUsers(ctx, c, RefreshInput{ID: 2})
+		return err
+	}
+	list := func(ctx context.Context, c *gitlabclient.Client) error {
+		_, err := List(ctx, c, ListInput{})
+		return err
+	}
+	get := func(ctx context.Context, c *gitlabclient.Client) error {
+		_, err := GetByID(ctx, c, GetByIDInput{ID: 2})
+		return err
+	}
+	export := func(ctx context.Context, c *gitlabclient.Client) error {
+		_, err := UsageExport(ctx, c, UsageExportInput{})
+		return err
+	}
 	tests := []struct {
-		status int
-		want   string
+		name    string
+		call    func(context.Context, *gitlabclient.Client) error
+		status  int
+		want    string
+		notWant string
 	}{
-		{status: http.StatusNotFound, want: "admin.license_list"},
-		{status: http.StatusTooManyRequests, want: "Wait before"},
-		{status: http.StatusForbidden, want: "administrator"},
+		{name: "refresh 404", call: refresh, status: http.StatusNotFound, want: "admin.license_list"},
+		{name: "get 404", call: get, status: http.StatusNotFound, want: "admin.license_list"},
+		{name: "list 404", call: list, status: http.StatusNotFound, want: "Enterprise Edition", notWant: "admin.license_list"},
+		{name: "export 404", call: export, status: http.StatusNotFound, want: "Enterprise Edition"},
+		{name: "refresh 429", call: refresh, status: http.StatusTooManyRequests, want: "Wait before"},
+		{name: "list 429", call: list, status: http.StatusTooManyRequests, want: "refused", notWant: "Wait before"},
+		{name: "refresh 403", call: refresh, status: http.StatusForbidden, want: "administrator"},
+		{name: "list 401", call: list, status: http.StatusUnauthorized, want: "administrator"},
+		{name: "export 403", call: export, status: http.StatusForbidden, want: "administrator"},
+		{name: "export 401", call: export, status: http.StatusUnauthorized, want: "administrator"},
+		{name: "export 409", call: export, status: http.StatusConflict, want: "refused", notWant: "administrator"},
 	}
 	for _, tt := range tests {
-		t.Run(http.StatusText(tt.status), func(t *testing.T) {
+		t.Run(tt.name, func(t *testing.T) {
 			var got atomic.Value
-			if _, err := RefreshBillableUsers(t.Context(), licensesClient(t, tt.status, `{"message":"refused"}`, &got), RefreshInput{ID: 2}); err == nil || !strings.Contains(err.Error(), tt.want) {
-				t.Errorf("error = %v, want one naming %q", err, tt.want)
+			err := tt.call(t.Context(), licensesClient(t, tt.status, `{"message":"refused"}`, &got))
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Fatalf("error = %v, want one naming %q", err, tt.want)
+			}
+			if tt.notWant != "" && strings.Contains(err.Error(), tt.notWant) {
+				t.Errorf("error = %v, want none naming %q", err, tt.notWant)
 			}
 		})
-	}
-	var got atomic.Value
-	if _, err := UsageExport(t.Context(), licensesClient(t, http.StatusForbidden, `{"message":"403 Forbidden"}`, &got), UsageExportInput{}); err == nil || !strings.Contains(err.Error(), "administrator") {
-		t.Errorf("usage export refusal = %v", err)
 	}
 }
 

@@ -17,12 +17,14 @@ import (
 // paramNamespaceID is the parameter every namespace route is named by.
 const paramNamespaceID = "namespace_id"
 
-// The hints of a refused billing request. GitLab answers 404 for a namespace
-// or a purchase it does not find, and on a Community Edition instance for
-// every route but the card validation; 403 to a caller who is not an
-// administrator, and on a self-managed instance for the storage limit
-// exclusions, which GitLab serves on GitLab.com only; 400 or 422 for values
-// it does not accept.
+// The hints of a refused namespace billing request. GitLab answers 404 for a
+// namespace or a purchase it does not find, and on a Community Edition
+// instance for every one of these routes, which only the Enterprise Edition
+// codebase mounts; 401 or 403 to a caller who is not an administrator, and a
+// plain 403 on a self-managed instance for the storage limit exclusions,
+// which GitLab serves on GitLab.com only; 400 or 422 for values it does not
+// accept. The card validation, the Community Edition's own route, has its
+// refusals in credit_card.go.
 const (
 	hintBillingNotFound = "GitLab finds no such namespace or purchase. Pass the namespace's ID or full path. These routes are mounted only by GitLab's Enterprise Edition codebase"
 	hintBillingRefused  = "the billing routes answer administrators only, and the storage limit exclusions GitLab.com only"
@@ -42,16 +44,21 @@ func send(ctx context.Context, client *gitlabclient.Client, op, method, path str
 	return nil
 }
 
-// refusal wraps what GitLab refused a billing request with, adding the way
-// out its status names.
+// refusal wraps what GitLab refused a namespace billing request with, adding
+// the way out its status names. The administrator hint follows a permission
+// refusal rather than a 403, since GitLab refuses a missing permission with
+// 401 at a family of REST routes; the storage limit exclusions' plain 403
+// passes the same predicate, so the hint still names GitLab.com for them.
 func refusal(op string, err error) error {
 	switch {
 	case toolutil.IsHTTPStatus(err, http.StatusNotFound):
 		return toolutil.WrapErrWithHint(op, err, hintBillingNotFound)
 	case toolutil.IsHTTPStatus(err, http.StatusBadRequest), toolutil.IsHTTPStatus(err, http.StatusUnprocessableEntity):
 		return toolutil.WrapErrWithHint(op, err, hintBillingInvalid)
+	case toolutil.IsPermissionRefusal(err):
+		return toolutil.WrapErrWithHint(op, err, hintBillingRefused)
 	default:
-		return toolutil.WrapErrWithStatusHint(op, err, http.StatusForbidden, hintBillingRefused)
+		return toolutil.WrapErrWithMessage(op, err)
 	}
 }
 

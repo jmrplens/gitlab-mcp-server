@@ -530,6 +530,20 @@ func adminInputSchemaOverrides(individualTool string) []toolutil.InputSchemaOver
 			toolutil.SchemaEnumOverride("entities.source_type", "group_entity", "project_entity"),
 			toolutil.SchemaFormatOverride("configuration.url", "uri"),
 		}
+	case toolCreditCardValidation:
+		// API: lib/api/users.rb requires credit_card_validated_at as a
+		// DateTime, and the handler refuses any other value before the
+		// request.
+		return []toolutil.InputSchemaOverride{
+			toolutil.SchemaFormatOverride("credit_card_validated_at", "date-time"),
+		}
+	case toolMinutesCreate:
+		// API: ee/lib/api/ci/minutes.rb requires each pack's expires_at as a
+		// Date; the central date format reaches top-level parameters only,
+		// so a pack's is published here.
+		return []toolutil.InputSchemaOverride{
+			toolutil.SchemaFormatOverride("packs.expires_at", "date"),
+		}
 	case "gitlab_import_from_bitbucket_cloud":
 		// API: lib/api/import_bitbucket.rb sends bitbucket_email to Bitbucket
 		// as the account the API token authenticates, an Atlassian account's

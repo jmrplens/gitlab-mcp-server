@@ -55,14 +55,18 @@ func SeedExternalAgents(ctx context.Context, client *gitlabclient.Client, _ Seed
 }
 
 // refusal wraps what GitLab refused the seed with, adding the way out its
-// status names.
+// status names. The administrator hint follows a permission refusal rather
+// than a 403, since GitLab refuses a missing permission with 401 at a family
+// of REST routes.
 func refusal(err error) error {
 	switch {
 	case toolutil.IsHTTPStatus(err, http.StatusUnprocessableEntity):
 		return toolutil.WrapErrWithHint(opSeed, err, hintSeedFailed)
 	case toolutil.IsHTTPStatus(err, http.StatusNotFound):
 		return toolutil.WrapErrWithHint(opSeed, err, hintSeedNotFound)
+	case toolutil.IsPermissionRefusal(err):
+		return toolutil.WrapErrWithHint(opSeed, err, hintSeedRefused)
 	default:
-		return toolutil.WrapErrWithStatusHint(opSeed, err, http.StatusForbidden, hintSeedRefused)
+		return toolutil.WrapErrWithMessage(opSeed, err)
 	}
 }

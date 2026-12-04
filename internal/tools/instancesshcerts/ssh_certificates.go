@@ -147,14 +147,18 @@ func Delete(ctx context.Context, client *gitlabclient.Client, input DeleteInput)
 }
 
 // refusal wraps what GitLab refused a request with, adding the way out its
-// status names.
+// status names. The administrator hint follows a permission refusal rather
+// than a 403, since GitLab refuses a missing permission with 401 at a family
+// of REST routes.
 func refusal(op string, err error) error {
 	switch {
 	case toolutil.IsHTTPStatus(err, http.StatusNotFound):
 		return toolutil.WrapErrWithHint(op, err, hintNotFound)
 	case toolutil.IsHTTPStatus(err, http.StatusBadRequest), toolutil.IsHTTPStatus(err, http.StatusUnprocessableEntity):
 		return toolutil.WrapErrWithHint(op, err, hintInvalid)
+	case toolutil.IsPermissionRefusal(err):
+		return toolutil.WrapErrWithHint(op, err, hintAdmin)
 	default:
-		return toolutil.WrapErrWithStatusHint(op, err, http.StatusForbidden, hintAdmin)
+		return toolutil.WrapErrWithMessage(op, err)
 	}
 }

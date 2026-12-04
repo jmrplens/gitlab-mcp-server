@@ -67,11 +67,18 @@ const (
 // namespace billing routes are mounted only by the Enterprise Edition
 // codebase, so they are served from Premium. The card validation is the
 // Community Edition's own route.
+//
+// The usage export is sent as a GET and still classified as a write: when the
+// current license is an offline cloud license, GitLab's after hook on the
+// route records the export in the instance-wide license_usage_data_exported
+// setting (ee/lib/api/license.rb:29-31 at v19.6.1-ee), which tracks whether
+// the usage report that license owes has been exported. Read-only mode and
+// safe mode keep that change off a session that asked for none.
 func billingSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 	return []toolutil.ActionSpec{
 		adminReadSpec("license_list", ownerLicense, toolutil.RouteAction(client, license.List), toolLicenseList),
 		adminReadSpec("license_get_by_id", ownerLicense, toolutil.RouteAction(client, license.GetByID), toolLicenseGetByID),
-		adminReadSpec("license_usage_export", ownerLicense, toolutil.RouteAction(client, license.UsageExport), toolLicenseUsageExport),
+		adminUpdateSpec("license_usage_export", ownerLicense, toolutil.RouteAction(client, license.UsageExport), toolLicenseUsageExport),
 		adminUpdateSpec("license_refresh_billable_users", ownerLicense, toolutil.RouteAction(client, license.RefreshBillableUsers), toolLicenseRefresh),
 		enterpriseCodeSpec(adminReadSpec("namespace_subscription_get", ownerBillingAdmin, toolutil.RouteAction(client, billingadmin.SubscriptionGet), toolSubscriptionGet)),
 		enterpriseCodeSpec(adminCreateSpec("namespace_subscription_create", ownerBillingAdmin, toolutil.RouteAction(client, billingadmin.SubscriptionCreate), toolSubscriptionCreate)),
@@ -125,10 +132,10 @@ var billingMeta = map[string]adminActionMetaEntry{
 		guidance:    map[string]toolutil.ParameterGuidance{"id": guidanceLicenseID},
 	},
 	toolLicenseUsageExport: {
-		usage:       "Download the usage export of the current license: the CSV of its historical active user counts, as GitLab's sales team asks for at renewal.",
+		usage:       "Download the usage export of the current license: the CSV of its historical active user counts, as GitLab's sales team asks for at renewal. The license key GitLab puts in the first row is redacted. With an offline cloud license GitLab also records that the usage was exported, an instance setting, so read-only mode withholds the action.",
 		aliases:     []string{"license usage export", "download license usage", "historical user count csv"},
 		related:     []string{actionLicenseGet, actionLicenseList},
-		description: "Download the license usage export. Returns: the CSV content and its size. See also: gitlab_get_license.",
+		description: "Download the license usage export, its license key redacted. With an offline cloud license GitLab records the export in an instance setting. Returns: the CSV content and its size. See also: gitlab_get_license.",
 	},
 	toolLicenseRefresh: {
 		usage:       "Ask GitLab to recalculate a license's billable users now instead of waiting for the daily job. GitLab recalculates in the background.",
@@ -219,7 +226,7 @@ var billingMeta = map[string]adminActionMetaEntry{
 		guidance:    map[string]toolutil.ParameterGuidance{"namespace_id": guidanceBillingNamespace, "add_on_name": guidanceAddOnName},
 	},
 	toolCreditCardValidation: {
-		usage:       "Record that a user validated a credit card, with the card's network, last four digits, expiry and holder, as GitLab's subscription portal does. The card data is never shown back.",
+		usage:       "Record that a user validated a credit card, with the card's network, last four digits, expiry and holder, as GitLab's subscription portal does. The mask number must be exactly four digits, never the whole card number, or nothing is sent. The card data is never shown back.",
 		aliases:     []string{"credit card validation", "mark user card validated", "record card verification"},
 		related:     []string{"user.get"},
 		description: "Record a user's credit card validation. Returns: the user ID and the validation time, nothing of the card. See also: gitlab_get_user.",

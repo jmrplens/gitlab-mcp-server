@@ -222,8 +222,9 @@ func TestFormatters_ShowWhatGitLabSent(t *testing.T) {
 	}
 }
 
-// TestRefusals_CarryTheirHints holds GitLab's 404, 400, 422 and 403 to the
-// way out each names.
+// TestRefusals_CarryTheirHints holds GitLab's 404, 400, 422, 403 and 401 to
+// the way out each names, and a status no hint is about to GitLab's message
+// alone.
 func TestRefusals_CarryTheirHints(t *testing.T) {
 	tests := []struct {
 		status int
@@ -233,6 +234,8 @@ func TestRefusals_CarryTheirHints(t *testing.T) {
 		{status: http.StatusBadRequest, want: "YYYY-MM-DD"},
 		{status: http.StatusUnprocessableEntity, want: "YYYY-MM-DD"},
 		{status: http.StatusForbidden, want: "GitLab.com only"},
+		{status: http.StatusUnauthorized, want: "administrators only"},
+		{status: http.StatusConflict, want: "refused"},
 	}
 	for _, tt := range tests {
 		t.Run(http.StatusText(tt.status), func(t *testing.T) {
@@ -240,6 +243,37 @@ func TestRefusals_CarryTheirHints(t *testing.T) {
 			_, err := ExclusionCreate(t.Context(), recordingClient(t, tt.status, `{"message":"refused"}`, nil, &got), ExclusionCreateInput{NamespaceID: "8", Reason: "r"})
 			if err == nil || !strings.Contains(err.Error(), tt.want) {
 				t.Errorf("error = %v, want one naming %q", err, tt.want)
+			}
+		})
+	}
+}
+
+// TestCreditCardUpdate_Refusals_CarryTheirHints holds the card validation's
+// refusals to its own hints: the route is the Community Edition's, so a 404
+// names the user and never the Enterprise Edition codebase.
+func TestCreditCardUpdate_Refusals_CarryTheirHints(t *testing.T) {
+	tests := []struct {
+		status        int
+		want, notWant string
+	}{
+		{status: http.StatusNotFound, want: "user.get", notWant: "Enterprise Edition"},
+		{status: http.StatusBadRequest, want: "names the parameter"},
+		{status: http.StatusForbidden, want: "administrator token"},
+		{status: http.StatusUnauthorized, want: "administrator token"},
+		{status: http.StatusConflict, want: "refused", notWant: "administrator"},
+	}
+	for _, tt := range tests {
+		t.Run(http.StatusText(tt.status), func(t *testing.T) {
+			var got atomic.Value
+			_, err := CreditCardUpdate(t.Context(), recordingClient(t, tt.status, `{"message":"refused"}`, nil, &got), CreditCardInput{
+				UserID: "2", CreditCardValidatedAt: "2026-12-04T10:00:00Z", ExpirationMonth: 12, ExpirationYear: 2030,
+				HolderName: "h", MaskNumber: "4242", CardType: "visa",
+			})
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Fatalf("error = %v, want one naming %q", err, tt.want)
+			}
+			if tt.notWant != "" && strings.Contains(err.Error(), tt.notWant) {
+				t.Errorf("error = %v, want none naming %q", err, tt.notWant)
 			}
 		})
 	}
@@ -335,11 +369,35 @@ func TestRefusals_SendNothing(t *testing.T) {
 			_, err := CreditCardUpdate(ctx, client, c)
 			return err
 		}},
+		{name: "card with a whole card number as mask", want: paramMaskNumber, call: func(ctx context.Context) error {
+			c := card
+			c.MaskNumber = "4242424242424242"
+			_, err := CreditCardUpdate(ctx, client, c)
+			return err
+		}},
+		{name: "card with a mask of three digits", want: paramMaskNumber, call: func(ctx context.Context) error {
+			c := card
+			c.MaskNumber = "424"
+			_, err := CreditCardUpdate(ctx, client, c)
+			return err
+		}},
+		{name: "card with a mask that is not digits", want: paramMaskNumber, call: func(ctx context.Context) error {
+			c := card
+			c.MaskNumber = "42a2"
+			_, err := CreditCardUpdate(ctx, client, c)
+			return err
+		}},
+		{name: "card with a mask of non-ASCII digits", want: paramMaskNumber, call: func(ctx context.Context) error {
+			c := card
+			c.MaskNumber = "٤٢" // two Arabic-Indic digits, four bytes
+			_, err := CreditCardUpdate(ctx, client, c)
+			return err
+		}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if err := tt.call(t.Context()); err == nil || !strings.Contains(err.Error(), tt.want) {
-				t.Errorf("error = %v, want one naming %s", err, tt.want)
+			if err := tt.call(t.Context()); err == nil || !strings.Contains(err.Error(), tt.want) || strings.Contains(err.Error(), "4242424242424242") {
+				t.Errorf("error = %v, want one naming %s and echoing no card number", err, tt.want)
 			}
 		})
 	}
@@ -405,7 +463,7 @@ func TestRequests_CarryTheCallersContext(t *testing.T) {
 			return err
 		},
 		"credit card": func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := CreditCardUpdate(ctx, c, CreditCardInput{UserID: "2", CreditCardValidatedAt: "2026-12-04T10:00:00Z", ExpirationMonth: 1, ExpirationYear: 2030, HolderName: "h", MaskNumber: "1", CardType: "v"})
+			_, err := CreditCardUpdate(ctx, c, CreditCardInput{UserID: "2", CreditCardValidatedAt: "2026-12-04T10:00:00Z", ExpirationMonth: 1, ExpirationYear: 2030, HolderName: "h", MaskNumber: "0001", CardType: "v"})
 			return err
 		},
 	}

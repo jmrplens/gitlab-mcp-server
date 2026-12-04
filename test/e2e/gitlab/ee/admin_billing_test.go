@@ -22,6 +22,7 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/aicatalog"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/billingadmin"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/license"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/fixture"
 	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/harness"
 )
@@ -67,8 +68,8 @@ func TestAdminLicenses_ReadExportAndRefresh(t *testing.T) {
 			e.T.Errorf("%s answered %+v, want license %d with its plan", actionAdminLicenseGetByID, got.License, id)
 		}
 		export := harness.Do[license.UsageExportOutput](s, actionAdminLicenseUsageExport, nil)
-		if export.SizeBytes == 0 || export.SizeBytes != len(export.Content) {
-			e.T.Errorf("%s answered %d byte(s) of %d declared, want the CSV", actionAdminLicenseUsageExport, len(export.Content), export.SizeBytes)
+		if export.SizeBytes == 0 || !strings.HasPrefix(export.Content, "License Key,"+toolutil.RedactedSecretValue) {
+			e.T.Errorf("%s answered %d byte(s) of %d sent, want the CSV opening with its license key redacted", actionAdminLicenseUsageExport, len(export.Content), export.SizeBytes)
 		}
 		refreshed, err := harness.Try[license.RefreshOutput](s, actionAdminLicenseRefreshUsers, map[string]any{"id": id})
 		switch {
@@ -80,26 +81,22 @@ func TestAdminLicenses_ReadExportAndRefresh(t *testing.T) {
 	})
 }
 
-// billingGroups is the throwaway pair of top-level groups a billing scenario
-// writes to: the one subscribed and the one its compute minutes move to.
-type billingGroups struct {
-	from, to fixture.Group
-}
-
 // TestAdminNamespaceBilling_SubscriptionMinutesAndAddOns subscribes a
 // throwaway group, changes its seats and its compute minutes quota, records
 // a compute minute pack and moves it to a second group, and records, reads
 // and changes an add-on purchase, on every surface.
+//
+// Each surface makes its own pair of groups: GitLab keeps one subscription
+// per namespace (validates :namespace_id, uniqueness: true in
+// ee/app/models/gitlab_subscription.rb) and one purchase of an add-on, so a
+// second surface creating either on a shared group would be refused 400.
 func TestAdminNamespaceBilling_SubscriptionMinutesAndAddOns(t *testing.T) {
 	e := harness.New(t, harness.Needs(harness.Tier(edition.Premium), harness.NeedAdmin))
-	harness.SurfacesWith(e, func(e *harness.Env) billingGroups {
-		return billingGroups{
-			from: fixture.NewGroup(e, fixture.WithGroupNamePrefix("adm-billing")),
-			to:   fixture.NewGroup(e, fixture.WithGroupNamePrefix("adm-billing-to")),
-		}
-	}, func(e *harness.Env, surface harness.Surface, groups billingGroups) {
+	harness.EachSurface(e, func(e *harness.Env, surface harness.Surface) {
+		from := fixture.NewGroup(e, fixture.WithGroupNamePrefix("adm-billing"))
+		to := fixture.NewGroup(e, fixture.WithGroupNamePrefix("adm-billing-to"))
 		s := e.On(surface)
-		namespace := map[string]any{"namespace_id": strconv.FormatInt(groups.from.ID, 10)}
+		namespace := map[string]any{"namespace_id": strconv.FormatInt(from.ID, 10)}
 		today := time.Now().UTC().Format(time.DateOnly)
 		nextYear := time.Now().UTC().AddDate(1, 0, 0).Format(time.DateOnly)
 
@@ -127,15 +124,15 @@ func TestAdminNamespaceBilling_SubscriptionMinutesAndAddOns(t *testing.T) {
 		if len(packs.Packs) != 1 || packs.Packs[0].NumberOfMinutes != 1000 {
 			e.T.Errorf("%s answered %+v, want the one pack of 1000 minutes", actionAdminMinutesCreate, packs)
 		}
-		moved := harness.Do[billingadmin.MinutesMoveOutput](s, actionAdminMinutesMove, withParams(namespace, map[string]any{"target_id": strconv.FormatInt(groups.to.ID, 10)}))
+		moved := harness.Do[billingadmin.MinutesMoveOutput](s, actionAdminMinutesMove, withParams(namespace, map[string]any{"target_id": strconv.FormatInt(to.ID, 10)}))
 		e.T.Logf("%s answered %q", actionAdminMinutesMove, moved.Message)
 
 		addOn := withParams(namespace, map[string]any{"add_on_name": billingAddOn})
 		created := harness.Do[billingadmin.AddOnPurchase](s, actionAdminAddOnCreate, withParams(addOn, map[string]any{
 			"quantity": 5, "started_on": today, "expires_on": nextYear, "purchase_xid": e.Name("addon"),
 		}))
-		if created.Quantity != 5 || created.NamespaceID != groups.from.ID {
-			e.T.Errorf("%s answered %+v, want 5 seats on group %d", actionAdminAddOnCreate, created, groups.from.ID)
+		if created.Quantity != 5 || created.NamespaceID != from.ID {
+			e.T.Errorf("%s answered %+v, want 5 seats on group %d", actionAdminAddOnCreate, created, from.ID)
 		}
 		read := harness.Do[billingadmin.AddOnPurchase](s, actionAdminAddOnGet, addOn)
 		if read.Quantity != 5 {

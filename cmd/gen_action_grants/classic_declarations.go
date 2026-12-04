@@ -118,6 +118,10 @@ const (
 	// categoryAnotherCredential is an action that writes with a credential
 	// the caller passes, which GitLab authenticates instead of the token.
 	categoryAnotherCredential = "another-credential-authenticates"
+	// categoryWritesOnARead is an action whose request GitLab grants
+	// read_api, a GET, and that still changes the instance, so the catalog
+	// classifies it as a write for read-only mode and safe mode.
+	categoryWritesOnARead = "gitlab-writes-on-a-read"
 )
 
 // classicVariations are the actions whose ways of running need different
@@ -168,6 +172,10 @@ var annotationDisagreements = []classicDeclaration{
 	{
 		Action: "package.download", Category: categoryWritesOnlyLocally,
 		Reason: "it sends GitLab GETs only and writes the package file to output_path on the machine the server runs on",
+	},
+	{
+		Action: "admin.license_usage_export", Category: categoryWritesOnARead,
+		Reason: "it sends GET /license/usage_export, which lib/api/api.rb grants read_api as a GET, and ee/lib/api/license.rb:29-31 at v19.6.1-ee runs an after hook on the route that sets the instance-wide license_usage_data_exported setting whenever the current license is an offline cloud license, the record GitLab keeps of whether the usage report that license owes was exported. The catalog classifies it as a write so read-only mode withholds it and safe mode previews it; a read_api token is still served it, as GitLab accepts one",
 	},
 	{
 		Action: "access.token_personal_revoke_self", Category: categoryRevokesTheCallingToken,

@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"strings"
 
+	gl "gitlab.com/gitlab-org/api/client-go/v3"
+
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
@@ -19,6 +21,17 @@ const creditCardPath = "user/%s/credit_card_validation" //#nosec G101 -- route, 
 // opCreditCard is the operation the card validation wraps its errors with.
 const opCreditCard = "credit_card_validation_update"
 
+// paramMaskNumber is the parameter that carries the card's last four digits.
+const paramMaskNumber = "credit_card_mask_number"
+
+// The hints of a refused card validation. The route is the Community
+// Edition's own, so a 404 means the user does not exist rather than an
+// unmounted route; 401 or 403 answer a caller who is not an administrator.
+const (
+	hintCardUserNotFound = "GitLab finds no such user. Pass the user's numeric ID or username, as user.get shows them"
+	hintCardRefused      = "recording a credit card validation needs an administrator token"
+)
+
 // CreditCardInput records that a user validated a credit card. The card's
 // data is sent to GitLab and never published.
 type CreditCardInput struct {
@@ -27,7 +40,7 @@ type CreditCardInput struct {
 	ExpirationMonth        int64                `json:"credit_card_expiration_month"        jsonschema:"Month the card expires, 1 to 12,required"`
 	ExpirationYear         int64                `json:"credit_card_expiration_year"         jsonschema:"Year the card expires,required"`
 	HolderName             string               `json:"credit_card_holder_name"             jsonschema:"Name of the card's holder,required"`
-	MaskNumber             string               `json:"credit_card_mask_number"             jsonschema:"Last four digits of the card's number,required"`
+	MaskNumber             string               `json:"credit_card_mask_number"             jsonschema:"Exactly the last four digits of the card's number, never the whole number. Any other value is refused before anything is sent,required"`
 	CardType               string               `json:"credit_card_type"                    jsonschema:"Card network, such as visa or mastercard,required"`
 	StripeCardFingerprint  *string              `json:"stripe_card_fingerprint,omitempty"   jsonschema:"Stripe fingerprint of the card"`
 	StripePaymentMethodXID *string              `json:"stripe_payment_method_xid,omitempty" jsonschema:"ID of the Stripe payment method"`
@@ -75,13 +88,16 @@ func CreditCardUpdate(ctx context.Context, client *gitlabclient.Client, input Cr
 	if err := requireStrings(opCreditCard,
 		[2]string{"credit_card_validated_at", input.CreditCardValidatedAt},
 		[2]string{"credit_card_holder_name", input.HolderName},
-		[2]string{"credit_card_mask_number", input.MaskNumber},
+		[2]string{paramMaskNumber, input.MaskNumber},
 		[2]string{"credit_card_type", input.CardType},
 	); err != nil {
 		return CreditCardOutput{}, err
 	}
 	if _, err := toolutil.ParseTimeField("credit_card_validated_at", input.CreditCardValidatedAt); err != nil {
 		return CreditCardOutput{}, err
+	}
+	if !isLastFourDigits(input.MaskNumber) {
+		return CreditCardOutput{}, fmt.Errorf("%s: %s must be exactly the last four digits of the card's number, and nothing was sent", opCreditCard, paramMaskNumber)
 	}
 	body := creditCardBody{
 		CreditCardValidatedAt:  input.CreditCardValidatedAt,
@@ -95,7 +111,46 @@ func CreditCardUpdate(ctx context.Context, client *gitlabclient.Client, input Cr
 		StripeSetupIntentXID:   input.StripeSetupIntentXID,
 		ZuoraPaymentMethodXID:  input.ZuoraPaymentMethodXID,
 	}
+	req, err := client.GL().NewRequest(http.MethodPut, fmt.Sprintf(creditCardPath, toolutil.EscapePathSegment(input.UserID.String())), body, []gl.RequestOptionFunc{gl.WithContext(ctx)})
+	if err != nil {
+		return CreditCardOutput{}, toolutil.WrapErr(opCreditCard, err)
+	}
 	var out CreditCardOutput
-	err := send(ctx, client, opCreditCard, http.MethodPut, fmt.Sprintf(creditCardPath, toolutil.EscapePathSegment(input.UserID.String())), body, &out)
-	return out, err
+	if _, err = client.GL().Do(req, &out); err != nil {
+		return CreditCardOutput{}, creditCardRefusal(err)
+	}
+	return out, nil
+}
+
+// isLastFourDigits reports whether value is exactly four ASCII digits, the
+// only mask number GitLab stores. Anything longer could be a whole card
+// number, which GitLab would write to its request log before refusing it:
+// credit_card_mask_number matches none of its filtered parameter names.
+func isLastFourDigits(value string) bool {
+	if len(value) != 4 {
+		return false
+	}
+	for _, r := range value {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+// creditCardRefusal wraps what GitLab refused a card validation with, adding
+// the way out its status names. The administrator hint follows a permission
+// refusal rather than a 403, since GitLab refuses a missing permission with
+// 401 at a family of REST routes.
+func creditCardRefusal(err error) error {
+	switch {
+	case toolutil.IsHTTPStatus(err, http.StatusNotFound):
+		return toolutil.WrapErrWithHint(opCreditCard, err, hintCardUserNotFound)
+	case toolutil.IsHTTPStatus(err, http.StatusBadRequest), toolutil.IsHTTPStatus(err, http.StatusUnprocessableEntity):
+		return toolutil.WrapErrWithHint(opCreditCard, err, hintBillingInvalid)
+	case toolutil.IsPermissionRefusal(err):
+		return toolutil.WrapErrWithHint(opCreditCard, err, hintCardRefused)
+	default:
+		return toolutil.WrapErrWithMessage(opCreditCard, err)
+	}
 }

@@ -182,10 +182,16 @@ func TestAdminUsageData_Increments(t *testing.T) {
 // TestAdminOfflineExports_List turns the offline transfer exports on, flag
 // and setting, and lists the caller's exports on every surface. Starting one
 // needs an object storage bucket, so it and the reads of one are exempted.
+//
+// The setting is written before the flag on purpose. Each Puma process keeps
+// the application settings for application_settings_cache_seconds (60 s by
+// default), and the list answers 404 while the process it reaches still holds
+// the setting off (lib/api/offline_transfers.rb:104), so the flag's wait for
+// its own cache, about 61 s from the flag write, covers the setting's too.
 func TestAdminOfflineExports_List(t *testing.T) {
 	e := harness.New(t, harness.Needs(harness.NeedAdmin), harness.Locks(harness.LockInstanceGlobal), harness.Serial())
-	fixture.PinFeature(e, flagOfflineTransferExports, true)
 	pinOfflineExportsSetting(e)
+	fixture.PinFeature(e, flagOfflineTransferExports, true)
 	harness.EachSurface(e, func(e *harness.Env, surface harness.Surface) {
 		s := e.On(surface)
 		listed := harness.Do[bulkimports.OfflineExportListOutput](s, actionAdminOfflineExportList, map[string]any{"sort": "asc"})

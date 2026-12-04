@@ -218,10 +218,22 @@ func send(ctx context.Context, client *gitlabclient.Client, op, method, path str
 		return toolutil.WrapErr(op, err)
 	}
 	if _, err = client.GL().Do(req, out); err != nil {
-		if toolutil.IsHTTPStatus(err, http.StatusBadRequest) {
-			return toolutil.WrapErrWithHint(op, err, hintBadRequest)
-		}
-		return toolutil.WrapErrWithStatusHint(op, err, http.StatusForbidden, hintTeamMember)
+		return refusal(op, err)
 	}
 	return nil
+}
+
+// refusal wraps what GitLab refused an experiments request with, adding the
+// way out its status names. The team member hint follows a permission
+// refusal rather than a 403, since GitLab refuses a missing permission with
+// 401 at a family of REST routes.
+func refusal(op string, err error) error {
+	switch {
+	case toolutil.IsHTTPStatus(err, http.StatusBadRequest):
+		return toolutil.WrapErrWithHint(op, err, hintBadRequest)
+	case toolutil.IsPermissionRefusal(err):
+		return toolutil.WrapErrWithHint(op, err, hintTeamMember)
+	default:
+		return toolutil.WrapErrWithMessage(op, err)
+	}
 }
