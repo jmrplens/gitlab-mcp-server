@@ -1497,6 +1497,15 @@ var upstreamWaits = []Entry{
 		},
 		Reason: "client-go models neither the advanced search migrations, the Elasticsearch namespace rollout nor the Knowledge Graph's enabled namespaces, so admin.search_migration_*, admin.elasticsearch_namespace_* and admin.knowledge_graph_namespace_* send each route through NewRequest and decode the migration and the enabled namespace into types of their own",
 	},
+	{
+		Category: CategoryUpstream,
+		Sites:    []string{"ee.enableZoektIndexing"},
+		Predicates: []Predicate{
+			LacksKey{Type: "Settings", Key: "zoekt_indexing_enabled"},
+			LacksKey{Type: "UpdateSettingsOptions", Key: "zoekt_indexing_enabled"},
+		},
+		Reason: "client-go's Settings and UpdateSettingsOptions do not model zoekt_indexing_enabled, the application setting that turns Zoekt indexing on, so the admin search scenario reads and writes the setting through NewRequest",
+	},
 }
 
 // rawReasons are the raw requests and request options that wait on nothing
