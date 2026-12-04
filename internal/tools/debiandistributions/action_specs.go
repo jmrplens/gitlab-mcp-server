@@ -41,21 +41,25 @@ const (
 	toolGroupDelete = "gitlab_package_group_debian_distribution_delete"
 )
 
+// packageDomain is the catalog domain the twelve actions join, the prefix of
+// their canonical IDs.
+const packageDomain = "package."
+
 // The canonical IDs of the twelve actions, which the hints and the related
 // actions name.
 const (
-	actionList        = "package." + nameList
-	actionGet         = "package." + nameGet
-	actionKeyGet      = "package." + nameKeyGet
-	actionCreate      = "package." + nameCreate
-	actionUpdate      = "package." + nameUpdate
-	actionDelete      = "package." + nameDelete
-	actionGroupList   = "package." + nameGroupList
-	actionGroupGet    = "package." + nameGroupGet
-	actionGroupKeyGet = "package." + nameGroupKeyGet
-	actionGroupCreate = "package." + nameGroupCreate
-	actionGroupUpdate = "package." + nameGroupUpdate
-	actionGroupDelete = "package." + nameGroupDelete
+	actionList        = packageDomain + nameList
+	actionGet         = packageDomain + nameGet
+	actionKeyGet      = packageDomain + nameKeyGet
+	actionCreate      = packageDomain + nameCreate
+	actionUpdate      = packageDomain + nameUpdate
+	actionDelete      = packageDomain + nameDelete
+	actionGroupList   = packageDomain + nameGroupList
+	actionGroupGet    = packageDomain + nameGroupGet
+	actionGroupKeyGet = packageDomain + nameGroupKeyGet
+	actionGroupCreate = packageDomain + nameGroupCreate
+	actionGroupUpdate = packageDomain + nameGroupUpdate
+	actionGroupDelete = packageDomain + nameGroupDelete
 )
 
 // ActionSpecs returns the canonical specs of the Debian distribution

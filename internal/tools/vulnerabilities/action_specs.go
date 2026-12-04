@@ -135,25 +135,29 @@ const (
 	specOccurrenceList        = "occurrence_list"
 	specSASTScan              = "sast_scan"
 
-	actionVulnIssueLinkList           = "vulnerability." + specIssueLinkList
-	actionVulnIssueLinkCreate         = "vulnerability." + specIssueLinkCreate
-	actionVulnIssueLinkDelete         = "vulnerability." + specIssueLinkDelete
-	actionVulnAIDetectionUpdate       = "vulnerability." + specAIDetectionUpdate
-	actionVulnNoteList                = "vulnerability." + specNoteList
-	actionVulnNoteGet                 = "vulnerability." + specNoteGet
-	actionVulnNoteCreate              = "vulnerability." + specNoteCreate
-	actionVulnNoteUpdate              = "vulnerability." + specNoteUpdate
-	actionVulnNoteDelete              = "vulnerability." + specNoteDelete
-	actionVulnExportProjectCreate     = "vulnerability." + specExportProjectCreate
-	actionVulnExportGroupCreate       = "vulnerability." + specExportGroupCreate
-	actionVulnExportInstanceCreate    = "vulnerability." + specExportInstanceCreate
-	actionVulnExportGet               = "vulnerability." + specExportGet
-	actionVulnExportDownload          = "vulnerability." + specExportDownload
-	actionVulnArchiveExportCreate     = "vulnerability." + specArchiveExportCreate
-	actionVulnArchiveExportGet        = "vulnerability." + specArchiveExportGet
-	actionVulnArchiveExportDownload   = "vulnerability." + specArchiveExportDownload
-	actionVulnOccurrenceList          = "vulnerability." + specOccurrenceList
-	actionVulnSASTScan                = "vulnerability." + specSASTScan
+	// vulnerabilityDomain is the catalog domain these actions join, the
+	// prefix of their canonical IDs.
+	vulnerabilityDomain = "vulnerability."
+
+	actionVulnIssueLinkList           = vulnerabilityDomain + specIssueLinkList
+	actionVulnIssueLinkCreate         = vulnerabilityDomain + specIssueLinkCreate
+	actionVulnIssueLinkDelete         = vulnerabilityDomain + specIssueLinkDelete
+	actionVulnAIDetectionUpdate       = vulnerabilityDomain + specAIDetectionUpdate
+	actionVulnNoteList                = vulnerabilityDomain + specNoteList
+	actionVulnNoteGet                 = vulnerabilityDomain + specNoteGet
+	actionVulnNoteCreate              = vulnerabilityDomain + specNoteCreate
+	actionVulnNoteUpdate              = vulnerabilityDomain + specNoteUpdate
+	actionVulnNoteDelete              = vulnerabilityDomain + specNoteDelete
+	actionVulnExportProjectCreate     = vulnerabilityDomain + specExportProjectCreate
+	actionVulnExportGroupCreate       = vulnerabilityDomain + specExportGroupCreate
+	actionVulnExportInstanceCreate    = vulnerabilityDomain + specExportInstanceCreate
+	actionVulnExportGet               = vulnerabilityDomain + specExportGet
+	actionVulnExportDownload          = vulnerabilityDomain + specExportDownload
+	actionVulnArchiveExportCreate     = vulnerabilityDomain + specArchiveExportCreate
+	actionVulnArchiveExportGet        = vulnerabilityDomain + specArchiveExportGet
+	actionVulnArchiveExportDownload   = vulnerabilityDomain + specArchiveExportDownload
+	actionVulnOccurrenceList          = vulnerabilityDomain + specOccurrenceList
+	actionVulnSASTScan                = vulnerabilityDomain + specSASTScan
 	toolVulnIssueLinkList             = "gitlab_vulnerability_issue_link_list"
 	toolVulnIssueLinkCreate           = "gitlab_vulnerability_issue_link_create"
 	toolVulnIssueLinkDelete           = "gitlab_vulnerability_issue_link_delete"

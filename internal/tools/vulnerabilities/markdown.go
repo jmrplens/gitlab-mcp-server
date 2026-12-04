@@ -23,6 +23,13 @@ const (
 	stateResolved  = "RESOLVED"
 )
 
+// The labels more than one card and table write.
+const (
+	labelReportType = "Report Type"
+	labelLinkType   = "Link Type"
+	labelProjectID  = "Project ID"
+)
+
 // FormatListMarkdown renders a page of vulnerabilities as a Markdown table: a
 // collection of objects that share columns. The ID is a column because it is
 // what every other vulnerability action takes, and the list used to be a page
@@ -36,7 +43,7 @@ func FormatListMarkdown(out ListOutput) string {
 	// is shown and says whether more follows, which is all the response knows.
 	toolutil.WriteListHeading(&b, "Vulnerabilities", len(out.Vulnerabilities),
 		toolutil.PaginationOutput{HasMore: out.Pagination.HasNextPage})
-	b.WriteString(toolutil.MarkdownTableHeader("ID", "Severity", "Title", "State", "Scanner", "Report Type", "Detected"))
+	b.WriteString(toolutil.MarkdownTableHeader("ID", "Severity", "Title", "State", "Scanner", labelReportType, "Detected"))
 	// Whether the footer asks for links to be kept is read off the rows that
 	// were written, not decided in advance. The schema types webUrl non-null,
 	// so in practice every row carries one; a response that sent none would
@@ -114,7 +121,7 @@ func writeVulnerabilityRows(c *toolutil.Card, v Item) {
 	c.Field("Title", v.Title)
 	c.Field("Severity", toolutil.SeverityBadge(v.Severity))
 	c.Field("State", v.State)
-	c.Field("Report Type", v.ReportType)
+	c.Field(labelReportType, v.ReportType)
 	c.Field("Scanner", scannerLabel(v.Scanner))
 	if v.PrimaryID != nil {
 		// Both halves come out of the report's identifier object, so the name
@@ -275,7 +282,7 @@ func writeVulnerabilityCollections(c *toolutil.Card, v Item) {
 		}
 	}
 	if len(v.IssueLinks) > 0 {
-		table := c.Table("Linked Issues", "Issue", "State", "Link Type")
+		table := c.Table("Linked Issues", "Issue", "State", labelLinkType)
 		for _, link := range v.IssueLinks {
 			issue, state, url := "", "", ""
 			if link.Issue != nil {
@@ -538,7 +545,7 @@ func FormatIssueLinkListMarkdown(out IssueLinkListOutput) string {
 	}
 	var b strings.Builder
 	toolutil.WriteListHeading(&b, "Issues related to vulnerability "+strconv.FormatInt(out.VulnerabilityID, 10), len(out.Issues), toolutil.PaginationOutput{})
-	b.WriteString(toolutil.MarkdownTableHeader("Issue", "Title", "State", "Project", "Link ID", "Link Type"))
+	b.WriteString(toolutil.MarkdownTableHeader("Issue", "Title", "State", "Project", "Link ID", labelLinkType))
 	linked := false
 	for _, issue := range out.Issues {
 		linked = linked || toolutil.LinkableDestination(issue.WebURL)
@@ -564,19 +571,19 @@ func FormatIssueLinkListMarkdown(out IssueLinkListOutput) string {
 func FormatIssueLinkMarkdown(out IssueLinkOutput) string {
 	var b strings.Builder
 	card := toolutil.NewCard(&b, "Vulnerability Issue Link "+strconv.FormatInt(out.ID, 10))
-	card.Field("Link Type", out.LinkType)
+	card.Field(labelLinkType, out.LinkType)
 	if v := out.Vulnerability; v != nil {
 		sub := card.Section("Vulnerability")
 		sub.Int("ID", v.ID)
 		sub.Field("Title", v.Title)
 		sub.Field("Severity", v.Severity)
 		sub.Field("State", v.State)
-		sub.Field("Report Type", v.ReportType)
+		sub.Field(labelReportType, v.ReportType)
 	}
 	if i := out.Issue; i != nil {
 		sub := card.Section("Issue")
 		sub.Link("Issue", "#"+strconv.FormatInt(i.IID, 10)+" "+i.Title, i.WebURL)
-		sub.Int("Project ID", i.ProjectID)
+		sub.Int(labelProjectID, i.ProjectID)
 		sub.Field("State", i.State)
 	}
 	card.End(
@@ -635,7 +642,7 @@ func FormatExportMarkdown(out ExportOutput) string {
 	card.Field("Status", out.Status)
 	card.Field("Format", out.Format)
 	if out.ProjectID != nil {
-		card.Int("Project ID", *out.ProjectID)
+		card.Int(labelProjectID, *out.ProjectID)
 	}
 	if out.GroupID != nil {
 		card.Int("Group ID", *out.GroupID)
@@ -665,7 +672,7 @@ func FormatArchiveExportMarkdown(out ArchiveExportOutput) string {
 	card := toolutil.NewCard(&b, "Vulnerability Archive Export "+strconv.FormatInt(out.ID, 10))
 	card.Field("Status", out.Status)
 	card.Field("Format", out.Format)
-	card.Int("Project ID", out.ProjectID)
+	card.Int(labelProjectID, out.ProjectID)
 	card.Time("Created", out.CreatedAt)
 	card.Time("Started", out.StartedAt)
 	card.Time("Finished", out.FinishedAt)

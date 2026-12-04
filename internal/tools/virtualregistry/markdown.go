@@ -10,6 +10,17 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
+// The hints every kind of registry's card or listing ends with, and the
+// labels more than one card and table write.
+const (
+	hintMoveUpstream        = "move an upstream to another place by its registry upstream ID"
+	hintRenameRegistry      = "rename the registry or change its description"
+	hintReadRegistry        = "read one registry with its upstreams in priority order"
+	labelGroupID            = "Group ID"
+	labelRegistryUpstreamID = "Registry upstream ID"
+	labelRegistryID         = "Registry ID"
+)
+
 // The words a formatter fills in for one kind of registry: its title, and
 // the hints a registry's card and a listing end with, each written with the
 // canonical ID it names.
@@ -27,11 +38,11 @@ var (
 		title: "Container Virtual Registry", resource: "container virtual registries",
 		cardHints: []string{
 			toolutil.HintAction(actionContainerRegistryUpstreamList, "read the registry's upstreams in priority order"),
-			toolutil.HintAction(actionContainerRegistryUpstreamMove, "move an upstream to another place by its registry upstream ID"),
-			toolutil.HintAction(actionContainerRegistryUpdate, "rename the registry or change its description"),
+			toolutil.HintAction(actionContainerRegistryUpstreamMove, hintMoveUpstream),
+			toolutil.HintAction(actionContainerRegistryUpdate, hintRenameRegistry),
 		},
 		listHints: []string{
-			toolutil.HintAction(actionContainerRegistryGet, "read one registry with its upstreams in priority order"),
+			toolutil.HintAction(actionContainerRegistryGet, hintReadRegistry),
 			toolutil.HintAction(actionContainerRegistryCreate, "create another container virtual registry"),
 		},
 	}
@@ -39,22 +50,22 @@ var (
 		title: "Maven Virtual Registry", resource: "Maven virtual registries",
 		cardHints: []string{
 			toolutil.HintAction(actionMavenRegistryUpstreamList, "read the registry's upstreams in priority order"),
-			toolutil.HintAction(actionMavenRegistryUpstreamMove, "move an upstream to another place by its registry upstream ID"),
-			toolutil.HintAction(actionMavenRegistryUpdate, "rename the registry or change its description"),
+			toolutil.HintAction(actionMavenRegistryUpstreamMove, hintMoveUpstream),
+			toolutil.HintAction(actionMavenRegistryUpdate, hintRenameRegistry),
 		},
 		listHints: []string{
-			toolutil.HintAction(actionMavenRegistryGet, "read one registry with its upstreams in priority order"),
+			toolutil.HintAction(actionMavenRegistryGet, hintReadRegistry),
 			toolutil.HintAction(actionMavenRegistryCreate, "create another Maven virtual registry"),
 		},
 	}
 	npmKind = registryKind{
 		title: "npm Virtual Registry", resource: "npm virtual registries",
 		cardHints: []string{
-			toolutil.HintAction(actionNpmRegistryUpstreamMove, "move an upstream to another place by its registry upstream ID"),
-			toolutil.HintAction(actionNpmRegistryUpdate, "rename the registry or change its description"),
+			toolutil.HintAction(actionNpmRegistryUpstreamMove, hintMoveUpstream),
+			toolutil.HintAction(actionNpmRegistryUpdate, hintRenameRegistry),
 		},
 		listHints: []string{
-			toolutil.HintAction(actionNpmRegistryGet, "read one registry with its upstreams in priority order"),
+			toolutil.HintAction(actionNpmRegistryGet, hintReadRegistry),
 			toolutil.HintAction(actionNpmRegistryCreate, "create another npm virtual registry"),
 		},
 	}
@@ -109,12 +120,12 @@ func formatRegistry(kind registryKind, r RegistryFields, links [][]string) strin
 	var b strings.Builder
 	c := toolutil.NewCard(&b, kind.title+": "+r.Name)
 	c.Int("ID", r.ID)
-	c.Int("Group ID", r.GroupID)
+	c.Int(labelGroupID, r.GroupID)
 	c.Text("Description", r.Description)
 	c.Time("Created", r.CreatedAt)
 	c.Time("Updated", r.UpdatedAt)
 	if len(links) > 0 {
-		table := c.Table("Upstreams", "Position", "Registry upstream ID", "Upstream")
+		table := c.Table("Upstreams", "Position", labelRegistryUpstreamID, "Upstream")
 		for _, row := range links {
 			table.Row(row...)
 		}
@@ -177,7 +188,7 @@ func FormatContainerUpstreamMarkdown(out ContainerUpstreamOutput) string {
 	var b strings.Builder
 	c := toolutil.NewCard(&b, "Container Upstream: "+out.Name)
 	c.Int("ID", out.ID)
-	c.Int("Group ID", out.GroupID)
+	c.Int(labelGroupID, out.GroupID)
 	c.Code("URL", out.URL)
 	c.Field("Username", out.Username)
 	c.Int("Cache validity (hours)", out.CacheValidityHours)
@@ -198,7 +209,7 @@ func FormatMavenUpstreamMarkdown(out MavenUpstreamOutput) string {
 	var b strings.Builder
 	c := toolutil.NewCard(&b, "Maven Upstream: "+out.Name)
 	c.Int("ID", out.ID)
-	c.Int("Group ID", out.GroupID)
+	c.Int(labelGroupID, out.GroupID)
 	c.Field("Type", out.UpstreamType)
 	c.Code("URL", out.URL)
 	c.Field("Username", out.Username)
@@ -264,7 +275,7 @@ func writePlaces(c *toolutil.Card, places []place) {
 	if len(places) == 0 {
 		return
 	}
-	table := c.Table("Registries", "Registry upstream ID", "Registry ID", "Position")
+	table := c.Table("Registries", labelRegistryUpstreamID, labelRegistryID, "Position")
 	for _, p := range places {
 		registry := "-"
 		if p.registryID > 0 {
@@ -410,8 +421,8 @@ const (
 func formatLink(l UpstreamLink, localUpstreamID *int64, hints ...string) string {
 	var b strings.Builder
 	c := toolutil.NewCard(&b, "Registry Upstream "+strconv.FormatInt(l.ID, 10))
-	c.Int("Registry upstream ID", l.ID)
-	c.Count("Registry ID", l.RegistryID)
+	c.Int(labelRegistryUpstreamID, l.ID)
+	c.Count(labelRegistryID, l.RegistryID)
 	c.Count("Upstream ID", l.UpstreamID)
 	if localUpstreamID != nil {
 		c.Int("Local upstream ID", *localUpstreamID)
@@ -494,7 +505,7 @@ func FormatUpstreamTestMarkdown(out UpstreamTestOutput) string {
 func FormatCleanupPolicyMarkdown(out CleanupPolicyOutput) string {
 	var b strings.Builder
 	c := toolutil.NewCard(&b, "Virtual Registry Cleanup Policy")
-	c.Int("Group ID", out.GroupID)
+	c.Int(labelGroupID, out.GroupID)
 	c.Bool("Enabled", out.Enabled)
 	c.Field("Status", out.Status)
 	c.Int("Cadence (days)", out.Cadence)
@@ -519,7 +530,7 @@ func FormatCleanupPolicyMarkdown(out CleanupPolicyOutput) string {
 func FormatMavenDownloadMarkdown(out MavenDownloadOutput) string {
 	var b strings.Builder
 	c := toolutil.NewCard(&b, "Maven Virtual Registry Download")
-	c.Int("Registry ID", out.RegistryID)
+	c.Int(labelRegistryID, out.RegistryID)
 	c.Code("Path", out.Path)
 	c.Field("Content type", out.ContentType)
 	c.Int("Size (bytes)", int64(out.SizeBytes))

@@ -101,14 +101,24 @@ const (
 	toolGroupNugetSymbol     = "gitlab_package_group_nuget_symbol_file_download"
 )
 
+// packageDomain is the catalog domain the format actions join, the prefix of
+// their canonical IDs.
+const packageDomain = "package."
+
+// The tails of the descriptions that point a caller at another tool.
+const (
+	seeAlsoMavenFile   = " See also: gitlab_package_maven_file_download."
+	seeAlsoPackageList = " See also: gitlab_package_list."
+)
+
 // The canonical IDs of actions the hints and related actions name.
 const (
 	actionPackageList     = "package.list"
 	actionPackageFileList = "package.file_list"
 	actionFileDownload    = "package.file_download"
-	actionConanPing       = "package." + nameConanPing
-	actionNugetIndex      = "package." + nameNugetIndex
-	actionNugetV2Find     = "package." + nameNugetV2FindByID
+	actionConanPing       = packageDomain + nameConanPing
+	actionNugetIndex      = packageDomain + nameNugetIndex
+	actionNugetV2Find     = packageDomain + nameNugetV2FindByID
 )
 
 // ActionSpecs returns the canonical specs of the package format actions,
@@ -212,13 +222,13 @@ var metadata = map[string]specMeta{
 		usage:       "Download one file of a Maven package from a group's registry, which serves the packages of every project in it, by Maven path and file name." + bytesNote,
 		aliases:     []string{"download group maven file", "group maven jar download", "maven file from group registry", "fetch group maven artifact"},
 		related:     []string{nameRef(nameMavenFile), nameRef(nameInstanceMavenFile), "package.group_list"},
-		description: "Download a Maven package file from a group's registry. " + downloadRet + " See also: gitlab_package_maven_file_download.",
+		description: "Download a Maven package file from a group's registry. " + downloadRet + seeAlsoMavenFile,
 	},
 	nameInstanceMavenFile: {
 		usage:       "Download one file of a Maven package from the instance-level Maven endpoint, which finds the project by the package's Maven path." + bytesNote,
 		aliases:     []string{"download instance maven file", "instance maven artifact", "maven file without project", "fetch maven file from instance"},
 		related:     []string{nameRef(nameMavenFile), nameRef(nameGroupMavenFile)},
-		description: "Download a Maven package file from the instance-level endpoint. " + downloadRet + " See also: gitlab_package_maven_file_download.",
+		description: "Download a Maven package file from the instance-level endpoint. " + downloadRet + seeAlsoMavenFile,
 	},
 	namePypiFile: {
 		usage:       "Download one file of a PyPI package of a project by its SHA-256 digest and file name, as the project's simple index links it." + bytesNote,
@@ -242,13 +252,13 @@ var metadata = map[string]specMeta{
 		usage:       "Download the zip archive of a Composer package version of a project, given the package name (vendor included) and the commit SHA of the version." + bytesNote,
 		aliases:     []string{"download composer archive", "get composer package zip", "fetch php package archive", "composer dist download"},
 		related:     []string{actionPackageList, actionFileDownload},
-		description: "Download a Composer package's archive from a project. " + downloadRet + " See also: gitlab_package_list.",
+		description: "Download a Composer package's archive from a project. " + downloadRet + seeAlsoPackageList,
 	},
 	nameCargoCrate: {
 		usage:       "Download one version of a crate from a project's Cargo registry. The route reads the token as a Bearer alone." + bytesNote,
 		aliases:     []string{"download cargo crate", "get rust crate", "fetch crate version", "cargo package download"},
 		related:     []string{actionPackageList, actionFileDownload},
-		description: "Download a crate from a project's Cargo registry. " + downloadRet + " See also: gitlab_package_list.",
+		description: "Download a crate from a project's Cargo registry. " + downloadRet + seeAlsoPackageList,
 	},
 	nameGoModuleFile: {
 		usage:       "Download the go.mod of a Go module version from a project's module proxy, given the module path and a version tag of the project." + bytesNote,
@@ -266,7 +276,7 @@ var metadata = map[string]specMeta{
 		usage:       "Download a Helm chart from a project's repository, given the channel and the chart's file name." + basicNote + bytesNote,
 		aliases:     []string{"download helm chart", "get helm tgz", "fetch helm chart package", "helm chart download"},
 		related:     []string{actionPackageList, actionFileDownload},
-		description: "Download a Helm chart from a project's repository. " + downloadRet + " See also: gitlab_package_list.",
+		description: "Download a Helm chart from a project's repository. " + downloadRet + seeAlsoPackageList,
 	},
 	nameNugetPackage: {
 		usage:       "Download one file of a NuGet package version from a project's feed, such as its .nupkg." + numericNote + ownerNote + bytesNote,
@@ -284,7 +294,7 @@ var metadata = map[string]specMeta{
 		usage:       "Download a gem from a project's RubyGems repository by its file name." + basicNote + bytesNote,
 		aliases:     []string{"download ruby gem", "get gem file", "fetch rubygem", "gem package download"},
 		related:     []string{actionPackageList, actionFileDownload},
-		description: "Download a gem from a project's repository. " + downloadRet + " See also: gitlab_package_list.",
+		description: "Download a gem from a project's repository. " + downloadRet + seeAlsoPackageList,
 	},
 	nameDebianFile: {
 		usage:       "Download a Debian package file from a project's pool, given the distribution, the pool letter, the package, its version and the file name. GitLab serves the pool only while the debian_packages feature flag is on." + ownerNote + bytesNote,
@@ -314,7 +324,7 @@ var metadata = map[string]specMeta{
 		usage:       "Download a Maven package file through a project's dependency proxy for packages, which fetches it from the configured upstream and caches it in the project. Requires GitLab Premium." + bytesNote,
 		aliases:     []string{"dependency proxy maven download", "proxy maven artifact", "fetch maven through proxy", "maven upstream via gitlab"},
 		related:     []string{nameRef(nameMavenFile), nameRef(nameProxyNpm)},
-		description: "Download a Maven file through a project's dependency proxy for packages (Premium). " + downloadRet + " See also: gitlab_package_maven_file_download.",
+		description: "Download a Maven file through a project's dependency proxy for packages (Premium). " + downloadRet + seeAlsoMavenFile,
 	},
 	nameProxyNpm: {
 		usage:       "Download an npm tarball through a project's dependency proxy for packages, which fetches it from the configured upstream and caches it in the project. The route reads the token as a Bearer alone. Requires GitLab Premium." + bytesNote,
@@ -337,7 +347,7 @@ var metadata = map[string]specMeta{
 	nameInstanceConanRecipe: {
 		usage:       "Download a recipe file from the instance's Conan v1 remote, which finds the project by the recipe's user (its full path with + in place of /)." + basicNote + bytesNote,
 		aliases:     []string{"download instance conan recipe", "instance conanfile", "conan recipe from instance remote", "fetch instance conan export"},
-		related:     []string{nameRef(nameConanRecipe), nameRef(nameInstanceConanPackage), "package." + nameInstanceConanPing},
+		related:     []string{nameRef(nameConanRecipe), nameRef(nameInstanceConanPackage), packageDomain + nameInstanceConanPing},
 		description: "Download a recipe file from the instance's Conan v1 remote. " + downloadRet + " See also: gitlab_package_conan_recipe_file_download.",
 	},
 	nameInstanceConanPackage: {
@@ -361,7 +371,7 @@ var metadata = map[string]specMeta{
 	nameConanPing: {
 		usage:       "Check that a project's Conan remote answers, as conan remote add does, and read the capabilities it announces." + publicNote,
 		aliases:     []string{"conan ping", "check conan remote", "is conan registry available", "conan remote capabilities"},
-		related:     []string{"package." + nameInstanceConanPing, nameRef(nameConanRecipe)},
+		related:     []string{packageDomain + nameInstanceConanPing, nameRef(nameConanRecipe)},
 		description: "Check a project's Conan remote. Returns: whether it answered and the capabilities header it sent. See also: gitlab_package_instance_conan_ping.",
 	},
 	nameInstanceConanPing: {
@@ -440,5 +450,5 @@ var metadata = map[string]specMeta{
 
 // nameRef is the canonical ID of one of this package's actions.
 func nameRef(name string) string {
-	return "package." + name
+	return packageDomain + name
 }
