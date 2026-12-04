@@ -463,8 +463,15 @@ func TestAssemble_RealCatalog_NamesTheActionsRefusedToAnOAuthToken(t *testing.T)
 }
 
 // mustRealReference is realReference, failing the test on an error.
+//
+// It defers with the comparisons of a committed artifact, since the real
+// reference reads each action's classic scope from the generated fine-grained
+// table: below the top of a stack that table is regenerated only where the
+// stack lands, so a layer that adds an action would fail every caller on the
+// action's missing row rather than on anything the caller checks.
 func mustRealReference(t *testing.T) reference {
 	t.Helper()
+	freshness.SkipIfDeferred(t)
 	ref, err := realReference()
 	if err != nil {
 		t.Fatalf("real reference: %v", err)
