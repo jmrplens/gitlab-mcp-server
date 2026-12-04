@@ -8,8 +8,6 @@ import "net/http"
 // The issues the tracked rows name, one per domain of the catalog. Each
 // tracks every route of its domain the table declares tracked.
 const (
-	// issueGroupRoutes tracks the group routes no action reaches.
-	issueGroupRoutes = 1605
 	// issueIssueRoutes tracks the issue and work item routes no action reaches.
 	issueIssueRoutes = 1607
 	// issueAdminRoutes tracks the administration routes no action reaches.
@@ -89,7 +87,7 @@ const (
 // route, so every action still to implement stays a row whose issue names
 // it.
 var routeFamilies = []routeFamily{
-	// The group domain (issueGroupRoutes).
+	// The group domain tracks no route: issue 1605's are all reached.
 	// R-ROUTE's final stack reached the thirteen hierarchy and membership
 	// routes issue 1943 and its siblings tracked: the direct members
 	// (group.member_direct_list) and subgroups (group.subgroup_direct_list),
