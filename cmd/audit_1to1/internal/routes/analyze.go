@@ -36,7 +36,8 @@ const (
 	// caller names, which a slugRules row declares.
 	ClassSlugFromInput = "slug-from-input"
 	// ClassDeprecatedAlias is a /services/ route whose /integrations/ twin
-	// is reached or answered.
+	// is reached or answered, or a declared deprecated spelling whose twin
+	// an action reaches.
 	ClassDeprecatedAlias = "deprecated-alias"
 	// ClassInherited is a route whose every client-go method is decided in
 	// a way that holds for a route no request sends.
@@ -271,6 +272,7 @@ func buildReport(root string, opts Options) (Report, error) {
 		exceptions: skipExceptions,
 		graphql:    graphqlActions,
 		slugs:      slugRules,
+		spellings:  deprecatedSpellings,
 		families:   routeFamilies,
 	})
 	report.Requests = actionrequests.RecordPath
@@ -295,9 +297,10 @@ type judgeInput struct {
 	exceptions map[string]skipReason
 	// graphql names the GraphQL actions each client-go method decided
 	// COVERED_GRAPHQL stands for, which its decision carries with.
-	graphql  map[string][]string
-	slugs    []slugRule
-	families []routeFamily
+	graphql   map[string][]string
+	slugs     []slugRule
+	spellings []deprecatedSpelling
+	families  []routeFamily
 }
 
 // judge is one classification under way: the indexes the rules read, the
@@ -326,14 +329,16 @@ type judge struct {
 	reachedReasons map[string]bool
 	verdicts       map[string]*Route
 	// familyRoutes and slugRoutes are what each row answered, by its index,
+	// spellingRoutes whether each deprecated spelling answered its route,
 	// excepted the routes a skip exception answered, graphqlAsked the
 	// methods whose GraphQL actions a decision was read with, and problems
 	// what is wrong with the tables as the tree reads them.
-	familyRoutes [][]string
-	slugRoutes   [][]string
-	excepted     map[string]bool
-	graphqlAsked map[string]bool
-	problems     []string
+	familyRoutes   [][]string
+	slugRoutes     [][]string
+	spellingRoutes []bool
+	excepted       map[string]bool
+	graphqlAsked   map[string]bool
+	problems       []string
 }
 
 // judgeAll classifies every route of the record and assembles the report.
@@ -383,6 +388,7 @@ func newJudge(in judgeInput) *judge {
 		verdicts:       map[string]*Route{},
 		familyRoutes:   make([][]string, len(in.families)),
 		slugRoutes:     make([][]string, len(in.slugs)),
+		spellingRoutes: make([]bool, len(in.spellings)),
 		excepted:       map[string]bool{},
 		graphqlAsked:   map[string]bool{},
 	}
@@ -528,6 +534,7 @@ func (j *judge) checkTables() {
 	j.problems = append(j.problems, exceptionProblems(j.in.exceptions, j.excepted)...)
 	j.problems = append(j.problems, j.graphqlProblems()...)
 	j.problems = append(j.problems, slugProblems(j.in.slugs, j.slugRoutes, j.in.catalog)...)
+	j.problems = append(j.problems, spellingProblems(j.in.spellings, j.spellingRoutes)...)
 	for index, family := range j.in.families {
 		j.problems = append(j.problems, j.familyProblems(family, j.familyRoutes[index])...)
 	}

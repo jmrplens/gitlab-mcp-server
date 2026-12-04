@@ -635,16 +635,17 @@ func standInSeams(t *testing.T) {
 		exceptions map[string]skipReason
 		graphql    map[string][]string
 		slugs      []slugRule
+		spellings  []deprecatedSpelling
 		families   []routeFamily
 	}{
 		readRecord, readLive, clientGoDir, readSDK, catalogActions, acceptedMethods, declaredServices, waitEntries, marshalIndent,
-		skipReasons, skipExceptions, graphqlActions, slugRules, routeFamilies,
+		skipReasons, skipExceptions, graphqlActions, slugRules, deprecatedSpellings, routeFamilies,
 	}
 	t.Cleanup(func() {
 		readRecord, readLive, clientGoDir, readSDK = originals.record, originals.live, originals.dir, originals.read
 		catalogActions, acceptedMethods, declaredServices, waitEntries = originals.catalog, originals.accepted, originals.services, originals.waits
 		marshalIndent, skipReasons, skipExceptions, graphqlActions = originals.marshal, originals.skips, originals.exceptions, originals.graphql
-		slugRules, routeFamilies = originals.slugs, originals.families
+		slugRules, deprecatedSpellings, routeFamilies = originals.slugs, originals.spellings, originals.families
 	})
 	in := standInInput(t)
 	readRecord = func(string) (actionrequests.Record, error) { return in.record, nil }
@@ -667,7 +668,7 @@ func standInSeams(t *testing.T) {
 	declaredServices = func() map[string]sdk.ServiceDeclaration { return in.services }
 	waitEntries = func() []waits.Entry { return nil }
 	skipReasons, skipExceptions, graphqlActions = in.skips, in.exceptions, in.graphql
-	slugRules, routeFamilies = in.slugs, []routeFamily{trackedFeed()}
+	slugRules, deprecatedSpellings, routeFamilies = in.slugs, in.spellings, []routeFamily{trackedFeed()}
 }
 
 // TestRun_TheStandInTree_WritesTheReportAndGapsOnlyKeepsTheFindings runs the
@@ -1078,13 +1079,14 @@ func TestRun_Repository_HoldsTheDuoWorkflowRoutesToTheTokenThatCallsThem(t *test
 // the cache fill of the Maven virtual registry's downloads, the two
 // routes the GitLab Runner process sends with its own token, the Duo
 // Agent Platform's plumbing and the tokens GitLab Duo's clients mint, GitLab's
-// own MCP server and the Snowplow collector of Duo's billing events. Each is
-// the root of a client-protocol route, or it no longer describes the table.
+// own MCP server and Orbit's, and the Snowplow collector of Duo's billing
+// events. Each is the root of a client-protocol route, or it no longer
+// describes the table.
 var protocolRoots = []string{
 	"/packages/", "/group/:id/-/packages/", "/groups/:id/-/packages/", "/projects/:id/packages/", "/projects/:id/ml/mlflow/",
 	"/virtual_registries/packages/maven/:id/*path/upload",
 	"/jobs/request", "/runners/managers",
-	"/ai/duo_workflows/", "/code_suggestions/", "/ai/third_party_agents/", "/mcp", "/ai/billable_usage/",
+	"/ai/duo_workflows/", "/code_suggestions/", "/ai/third_party_agents/", "/mcp", "/orbit/mcp", "/ai/billable_usage/",
 }
 
 // conanReference is the path of a Conan v1 recipe reference on the
@@ -1107,7 +1109,6 @@ var protocolDownloads = map[string]string{
 	"GET /projects/:id" + conanReference + "/download_urls":                                   "the URLs of a recipe's files",
 	"GET /projects/:id" + conanReference + "/packages/:conan_package_reference/download_urls": "the URLs of a package's files",
 	"GET " + terraformModule + "/download":                                                    "the location of a module's latest version",
-	"GET " + terraformModule + "/*module_version/download":                                    "the location of a module version",
 	"GET /projects/:id/ml/mlflow/api/2.0/mlflow/model-versions/get-download-uri":              "the URI of a model version's artifacts",
 	"GET /projects/:id/packages/helm/:channel/index.yaml":                                     "a channel's chart index",
 	"GET /projects/:id/packages/rpm/repodata/*file_name":                                      "the repository's metadata files",

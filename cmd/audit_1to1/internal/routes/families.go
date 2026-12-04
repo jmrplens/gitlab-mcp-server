@@ -20,7 +20,7 @@ const (
 	// process (a job request and a manager's removal), of GitLab Duo's own
 	// clients (a running flow's plumbing, the WebSocket and gRPC stream
 	// Workhorse opens, the tokens an IDE client mints), of an MCP client
-	// talking to GitLab's MCP server, or of the Snowplow collector a
+	// talking to GitLab's MCP server or to Orbit's, or of the Snowplow collector a
 	// self-hosted AI gateway posts billing events to, which a client of
 	// that protocol speaks and an action does not. A route client-go sends
 	// is R-ACTION's, never this.
