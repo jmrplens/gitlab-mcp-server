@@ -813,6 +813,21 @@ var upstreamWaits = []Entry{
 	},
 	{
 		Category: CategoryUpstream,
+		Sites:    []string{"projectimportexport.sendJSON", "projectimportexport.RelationsExportDownload", "projectimportexport.RelationImport"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "POST /projects/:/export_relations"},
+			NoMethodFor{Route: "GET /projects/:/export_relations/status"},
+			NoMethodFor{Route: "GET /projects/:/export_relations/download"},
+			NoMethodFor{Route: "POST /projects/import-relation"},
+			NoMethodFor{Route: "GET /projects/:/relation-imports"},
+			NoMethodFor{Route: "POST /projects/remote-import"},
+			NoMethodFor{Route: "POST /projects/remote-import-s3"},
+			NoMethodFor{Route: "POST /projects/:/import/git"},
+		},
+		Reason: "client-go models a project's export and its import from a file and none of its relations export, its relation import, its import from a URL or an S3 bucket nor the import of a Git repository into it, so the project.relations_export_*, relation_import*, import_from_url, import_from_s3 and import_git actions send each request through NewRequest, the relation import's archive through UploadRequest",
+	},
+	{
+		Category: CategoryUpstream,
 		Sites:    []string{"vulnerabilities.ListIssueLinks", "vulnerabilities.CreateIssueLink", "vulnerabilities.DeleteIssueLink"},
 		Predicates: []Predicate{
 			NoMethodFor{Route: "GET /vulnerabilities/:/issue_links"},

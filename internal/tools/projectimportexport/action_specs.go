@@ -16,6 +16,17 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		projectImportExportReadSpec("export_download", toolutil.RouteAction(client, ExportDownload), "gitlab_download_project_export"),
 		projectImportExportCreateSpec("import_from_file", toolutil.RouteAction(client, ImportFromFile), "gitlab_import_project_from_file"),
 		projectImportExportReadSpec("import_status", toolutil.RouteAction(client, GetImportStatus), "gitlab_get_project_import_status"),
+
+		// The relations export and import and the imports GitLab fetches
+		// itself, which R-ROUTE's tracked rows of issue 1606 named.
+		projectImportExportCreateSpec(nameRelationsExportSchedule, toolutil.RouteAction(client, RelationsExportSchedule), toolRelationsExportSchedule),
+		projectImportExportReadSpec(nameRelationsExportStatus, toolutil.RouteAction(client, RelationsExportStatus), toolRelationsExportStatus),
+		projectImportExportReadSpec(nameRelationsExportDownload, toolutil.RouteAction(client, RelationsExportDownload), toolRelationsExportDownload),
+		projectImportExportCreateSpec(nameRelationImport, toolutil.RouteAction(client, RelationImport), toolRelationImport),
+		projectImportExportReadSpec(nameRelationImportStatus, toolutil.RouteAction(client, RelationImportStatus), toolRelationImportStatus),
+		projectImportExportCreateSpec(nameImportFromURL, toolutil.RouteAction(client, ImportFromURL), toolImportFromURL),
+		projectImportExportCreateSpec(nameImportFromS3, toolutil.RouteAction(client, ImportFromS3), toolImportFromS3),
+		projectImportExportCreateSpec(nameImportGit, toolutil.RouteAction(client, ImportGit), toolImportGit),
 	}
 }
 
@@ -68,6 +79,45 @@ type projectImportExportMetaEntry struct {
 	// overrides constrains the input schema where GitLab documents a closed
 	// value set that the SDK types as a plain string.
 	overrides []toolutil.InputSchemaOverride
+}
+
+// The spec names and individual tools of the relations export and import and
+// of the imports GitLab fetches itself, the tools named domain first as every
+// new action is.
+const (
+	nameRelationsExportSchedule = "relations_export_schedule"
+	nameRelationsExportStatus   = "relations_export_status"
+	nameRelationsExportDownload = "relations_export_download"
+	nameRelationImport          = "relation_import"
+	nameRelationImportStatus    = "relation_import_status"
+	nameImportFromURL           = "import_from_url"
+	nameImportFromS3            = "import_from_s3"
+	nameImportGit               = "import_git"
+
+	toolRelationsExportSchedule = "gitlab_project_relations_export_schedule"
+	toolRelationsExportStatus   = "gitlab_project_relations_export_status"
+	toolRelationsExportDownload = "gitlab_project_relations_export_download"
+	toolRelationImport          = "gitlab_project_relation_import"
+	toolRelationImportStatus    = "gitlab_project_relation_import_status"
+	toolImportFromURL           = "gitlab_project_import_from_url"
+	toolImportFromS3            = "gitlab_project_import_from_s3"
+	toolImportGit               = "gitlab_project_import_git"
+
+	actionRelationsExportSchedule = "project." + nameRelationsExportSchedule
+	actionRelationsExportStatus   = "project." + nameRelationsExportStatus
+	actionRelationsExportDownload = "project." + nameRelationsExportDownload
+	actionRelationImport          = "project." + nameRelationImport
+	actionRelationImportStatus    = "project." + nameRelationImportStatus
+	actionImportFromURL           = "project." + nameImportFromURL
+)
+
+// overrideEnums are the closed value sets of the override_params every
+// import that takes them documents (https://docs.gitlab.com/api/projects/#create-a-project).
+func overrideEnums() []toolutil.InputSchemaOverride {
+	return []toolutil.InputSchemaOverride{
+		toolutil.SchemaEnumOverride("override_params.visibility", "private", "internal", "public"),
+		toolutil.SchemaEnumOverride("override_params.merge_method", "merge", "rebase_merge", "ff"),
+	}
 }
 
 // Canonical action IDs used for cross-linking related actions, read by both
@@ -155,5 +205,69 @@ var projectImportExportMeta = map[string]projectImportExportMetaEntry{
 		related:     []string{actionImportFromFile, actionProjectGet},
 		guidance:    projectIDGuidance(),
 		description: "Get the import status of a project. Returns: import id, name, path, status, type, correlation id, import error, the relations that failed to import, and a GitHub import's fetched and imported counts. See also: gitlab_import_project_from_file.",
+	},
+	toolRelationsExportSchedule: {
+		usage:       "Schedule the export of every top-level relation of a project (issues, merge requests, labels and the rest), one archive per relation, as GitLab's direct transfer reads them. Needs the Owner role and the instance's bulk import setting on. Then poll project.relations_export_status and download each relation with project.relations_export_download.",
+		aliases:     []string{"export project relations", "schedule relations export", "direct transfer export of project", "export issues and merge requests of project"},
+		related:     []string{actionRelationsExportStatus, actionRelationsExportDownload, actionExportSchedule},
+		guidance:    projectIDGuidance(),
+		description: "Schedule a project's relations export. Returns: GitLab's acknowledgement. See also: gitlab_project_relations_export_status, gitlab_project_relations_export_download.",
+	},
+	toolRelationsExportStatus: {
+		usage:       "Read the export status of a project's relations, every relation or the one relation named, after project.relations_export_schedule: each relation's status, error, and for a batched export its batches.",
+		aliases:     []string{"relations export status", "is relations export ready", "check direct transfer export progress"},
+		related:     []string{actionRelationsExportSchedule, actionRelationsExportDownload},
+		guidance:    projectIDGuidance(),
+		description: "Read a project's relations export status. Returns: each relation's status, error, update time and batches. See also: gitlab_project_relations_export_download.",
+	},
+	toolRelationsExportDownload: {
+		usage:       "Download the export archive of one relation of a project once project.relations_export_status reports it finished, or with batched=true one batch of it by batch_number. Returns the bytes base64-encoded, up to the 32 MiB one response carries.",
+		aliases:     []string{"download relation export", "get relations export archive", "fetch exported issues archive"},
+		related:     []string{actionRelationsExportStatus, actionRelationImport},
+		guidance:    projectIDGuidance(),
+		description: "Download a relation's export archive. Returns: the archive base64-encoded and its size. See also: gitlab_project_relations_export_status.",
+	},
+	toolRelationImport: {
+		usage:   "Import one relation (issues, merge_requests, milestones or ci_pipelines) of a project export archive, a local file or base64 content, into the existing project at path. Needs the Maintainer role. GitLab imports in the background: poll project.relation_import_status.",
+		aliases: []string{"import project relation", "import issues from export", "restore merge requests from archive", "import one relation"},
+		related: []string{actionRelationImportStatus, actionExportDownload, actionImportFromFile},
+		guidance: map[string]toolutil.ParameterGuidance{
+			"path": {
+				SemanticRole:     "target_project",
+				ValueSource:      "Full path of the existing project the relation goes into.",
+				ExampleBinding:   `params.path:"my-group/my-project"`,
+				CommonConfusions: []string{"This is the existing target project, not a new one. The archive is supplied via file_path or content_base64."},
+			},
+		},
+		description: "Import one relation of a project export into an existing project. Returns: the import's id, relation and status. See also: gitlab_project_relation_import_status.",
+	},
+	toolRelationImportStatus: {
+		usage:       "List the relation imports of a project, each with its relation and status, after project.relation_import.",
+		aliases:     []string{"relation import status", "list relation imports", "did relation import finish"},
+		related:     []string{actionRelationImport},
+		guidance:    projectIDGuidance(),
+		description: "List a project's relation imports. Returns: each import's id, relation, status and times. See also: gitlab_project_relation_import.",
+	},
+	toolImportFromURL: {
+		usage:       "Import a project from a GitLab export archive at a URL the GitLab server fetches without authentication, at the path the new project takes, optionally in a namespace and with override_params. Poll project.import_status afterward. With overwrite=true GitLab replaces the project already at that path and nothing brings it back, so that call needs confirm=true (or an approved elicitation prompt): pass it only after the user approves.",
+		aliases:     []string{"import project from url", "remote project import", "import export archive from link"},
+		related:     []string{actionImportStatus, actionImportFromFile},
+		description: "Import a project from an export archive at a URL. Overwriting an existing project requires confirmation. Returns: the new project's import status. See also: gitlab_get_project_import_status, gitlab_import_project_from_file.",
+		overrides:   overrideEnums(),
+	},
+	toolImportFromS3: {
+		usage:       "Import a project from a GitLab export archive in an AWS S3 bucket, which the GitLab server fetches with the access key given. The secret access key goes to GitLab and is never returned. Poll project.import_status afterward. With overwrite=true GitLab replaces the project already at that path and nothing brings it back, so that call needs confirm=true (or an approved elicitation prompt).",
+		aliases:     []string{"import project from s3", "import export archive from aws bucket", "s3 project import"},
+		related:     []string{actionImportStatus, actionImportFromURL},
+		description: "Import a project from an export archive in AWS S3. Overwriting an existing project requires confirmation. Returns: the new project's import status. See also: gitlab_get_project_import_status, gitlab_project_import_from_url.",
+		overrides:   overrideEnums(),
+	},
+	toolImportGit: {
+		usage:       "Import a Git repository by its URL into an existing, empty project, which the GitLab server clones, optionally authenticating with a username and a password or token that go to GitLab and are never returned. Poll project.import_status afterward.",
+		aliases:     []string{"import git repository into project", "clone repository into project", "pull repository by url"},
+		related:     []string{actionImportStatus, actionProjectGet},
+		guidance:    projectIDGuidance(),
+		description: "Import a Git repository into an empty project. Returns: the project's import status. See also: gitlab_get_project_import_status.",
+		overrides:   []toolutil.InputSchemaOverride{toolutil.SchemaFormatOverride("import_url", "uri")},
 	},
 }

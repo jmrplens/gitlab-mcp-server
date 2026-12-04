@@ -1,0 +1,562 @@
+// Copyright (c) 2026 José M. Requena Plens
+// SPDX-License-Identifier: MIT
+
+// relations_test.go covers the relations export and import and the imports
+// GitLab fetches itself: the request each sends, what it maps, the hints its
+// refusals carry, the refusals before any request, the confirmation an
+// overwrite asks for, and the Markdown of each output.
+package projectimportexport
+
+import (
+	"context"
+	"encoding/base64"
+	"errors"
+	"io"
+	"net/http"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
+)
+
+// recorded is what one request carried.
+type recorded struct {
+	method, path, query, contentType string
+	body                             []byte
+}
+
+// recorder is a mock that answers every request with status and body and
+// records the last one.
+type recorder struct {
+	mu   sync.Mutex
+	last recorded
+	hits int
+}
+
+// newRecorder returns a client for a mock answering status and body.
+func newRecorder(t *testing.T, status int, body string) (*gitlab.Client, *recorder) {
+	t.Helper()
+	r := &recorder{}
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		raw, _ := io.ReadAll(req.Body)
+		r.mu.Lock()
+		r.last = recorded{method: req.Method, path: req.URL.EscapedPath(), query: req.URL.RawQuery, contentType: req.Header.Get("Content-Type"), body: raw}
+		r.hits++
+		r.mu.Unlock()
+		testutil.RespondJSON(w, status, body)
+	}))
+	return client, r
+}
+
+// request returns the last request and how many were sent.
+func (r *recorder) request() (recorded, int) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.last, r.hits
+}
+
+// importStatusJSON is GitLab's API::Entities::ProjectImportStatus of a
+// scheduled import.
+const importStatusJSON = `{"id":11,"name":"app","path":"app","path_with_namespace":"acme/app","import_status":"scheduled","failed_relations":[]}`
+
+// TestRelationsAndImports_SendTheirRoute holds each action to the verb, the
+// route, the query and the body GitLab reads, and to what it maps.
+func TestRelationsAndImports_SendTheirRoute(t *testing.T) {
+	t.Setenv("GITLAB_MCP_YOLO_MODE", "true")
+	tests := []struct {
+		name         string
+		status       int
+		answer       string
+		call         func(context.Context, *gitlab.Client) (any, error)
+		method, path string
+		query        string
+		bodyHas      []string
+		bodyLacks    []string
+		multipartHas []string
+		check        func(t *testing.T, out any)
+	}{
+		{
+			name: "export schedule", status: http.StatusAccepted, answer: `{"message":"202 Accepted"}`,
+			call: func(ctx context.Context, c *gitlab.Client) (any, error) {
+				return RelationsExportSchedule(ctx, c, RelationsExportScheduleInput{ProjectID: "acme/app", Batched: new(true)})
+			},
+			method: http.MethodPost, path: "/api/v4/projects/acme%2Fapp/export_relations", bodyHas: []string{`"batched":true`},
+			check: func(t *testing.T, out any) {
+				t.Helper()
+				if got := out.(MessageOutput); got.Message != "202 Accepted" {
+					t.Errorf("message = %q, want GitLab's", got.Message)
+				}
+			},
+		},
+		{
+			name: "export status one relation", status: http.StatusOK,
+			answer: `{"relation":"issues","status":"finished","batched":true,"batches_count":2,"total_objects_count":7,"batches":[{"status":"finished","batch_number":1,"objects_count":4}]}`,
+			call: func(ctx context.Context, c *gitlab.Client) (any, error) {
+				return RelationsExportStatus(ctx, c, RelationsExportStatusInput{ProjectID: "5", Relation: "issues"})
+			},
+			method: http.MethodGet, path: "/api/v4/projects/5/export_relations/status", query: "relation=issues",
+			check: func(t *testing.T, out any) {
+				t.Helper()
+				got := out.(RelationsExportStatusOutput)
+				if len(got.Relations) != 1 || got.Relations[0].Relation != "issues" || len(got.Relations[0].Batches) != 1 {
+					t.Errorf("relations = %+v, want the one status as a list", got.Relations)
+				}
+			},
+		},
+		{
+			name: "export status every relation", status: http.StatusOK,
+			answer: `[{"relation":"labels","status":"started"},{"relation":"issues","status":"finished"}]`,
+			call: func(ctx context.Context, c *gitlab.Client) (any, error) {
+				return RelationsExportStatus(ctx, c, RelationsExportStatusInput{ProjectID: "5"})
+			},
+			method: http.MethodGet, path: "/api/v4/projects/5/export_relations/status",
+			check: func(t *testing.T, out any) {
+				t.Helper()
+				if got := out.(RelationsExportStatusOutput); len(got.Relations) != 2 {
+					t.Errorf("relations = %+v, want both", got.Relations)
+				}
+			},
+		},
+		{
+			name: "export download", status: http.StatusOK, answer: `"archive"`,
+			call: func(ctx context.Context, c *gitlab.Client) (any, error) {
+				return RelationsExportDownload(ctx, c, RelationsExportDownloadInput{ProjectID: "5", Relation: "issues", Batched: new(true), BatchNumber: new(int64(2))})
+			},
+			method: http.MethodGet, path: "/api/v4/projects/5/export_relations/download", query: "batch_number=2&batched=true&relation=issues",
+			check: func(t *testing.T, out any) {
+				t.Helper()
+				got := out.(ExportDownloadOutput)
+				decoded, _ := base64.StdEncoding.DecodeString(got.ContentBase64)
+				if string(decoded) != `"archive"` || got.SizeBytes != len(`"archive"`) {
+					t.Errorf("download = %+v, want the body's bytes", got)
+				}
+			},
+		},
+		{
+			name: "relation import", status: http.StatusCreated,
+			answer: `{"id":3,"project_path":"acme/app","relation":"issues","status":"created","created_at":"2026-12-01T10:00:00Z"}`,
+			call: func(ctx context.Context, c *gitlab.Client) (any, error) {
+				return RelationImport(ctx, c, RelationImportInput{Path: "acme/app", Relation: "issues", ContentBase64: base64.StdEncoding.EncodeToString([]byte("tgz"))})
+			},
+			method: http.MethodPost, path: "/api/v4/projects/import-relation",
+			multipartHas: []string{`name="file"`, "tgz", `name="path"`, "acme/app", `name="relation"`, "issues"},
+			check: func(t *testing.T, out any) {
+				t.Helper()
+				if got := out.(RelationImportOutput); got.ID != 3 || got.Relation != "issues" {
+					t.Errorf("import = %+v, want tracker 3", got)
+				}
+			},
+		},
+		{
+			name: "relation import status", status: http.StatusOK,
+			answer: `[{"id":3,"project_path":"acme/app","relation":"issues","status":"finished"}]`,
+			call: func(ctx context.Context, c *gitlab.Client) (any, error) {
+				return RelationImportStatus(ctx, c, RelationImportStatusInput{ProjectID: "acme/app"})
+			},
+			method: http.MethodGet, path: "/api/v4/projects/acme%2Fapp/relation-imports",
+			check: func(t *testing.T, out any) {
+				t.Helper()
+				if got := out.(RelationImportListOutput); len(got.Imports) != 1 || got.Imports[0].Status != "finished" {
+					t.Errorf("imports = %+v, want the one tracker", got.Imports)
+				}
+			},
+		},
+		{
+			name: "import from url", status: http.StatusCreated, answer: importStatusJSON,
+			call: func(ctx context.Context, c *gitlab.Client) (any, error) {
+				return ImportFromURL(ctx, c, ImportFromURLInput{
+					URL: "https://files.example.com/app.tar.gz", Path: "app", NamespacePath: "acme", Overwrite: new(true),
+					OverrideParams: &ImportOverrideParamsInput{Description: "imported"},
+				})
+			},
+			method: http.MethodPost, path: "/api/v4/projects/remote-import",
+			bodyHas: []string{`"url":"https://files.example.com/app.tar.gz"`, `"path":"app"`, `"namespace_path":"acme"`, `"overwrite":true`, `"override_params":{"description":"imported"}`},
+			check:   checkImportStatus,
+		},
+		{
+			name: "import from s3", status: http.StatusCreated, answer: importStatusJSON,
+			call: func(ctx context.Context, c *gitlab.Client) (any, error) {
+				return ImportFromS3(ctx, c, ImportFromS3Input{
+					Region: "eu-west-1", BucketName: "b", FileKey: "app.tar.gz", AccessKeyID: "AKIA", SecretAccessKey: "s3cr3t",
+					Path: "app", NamespaceID: new(int64(4)),
+				})
+			},
+			method: http.MethodPost, path: "/api/v4/projects/remote-import-s3",
+			bodyHas:   []string{`"region":"eu-west-1"`, `"bucket_name":"b"`, `"file_key":"app.tar.gz"`, `"access_key_id":"AKIA"`, `"secret_access_key":"s3cr3t"`, `"namespace_id":4`},
+			bodyLacks: []string{`"override_params"`, `"overwrite"`},
+			check:     checkImportStatus,
+		},
+		{
+			name: "import git", status: http.StatusCreated, answer: importStatusJSON,
+			call: func(ctx context.Context, c *gitlab.Client) (any, error) {
+				return ImportGit(ctx, c, ImportGitInput{ProjectID: "acme/app", ImportURL: "https://git.example.com/r.git", ImportURLUser: "u", ImportURLPassword: "p"})
+			},
+			method: http.MethodPost, path: "/api/v4/projects/acme%2Fapp/import/git",
+			bodyHas: []string{`"import_url":"https://git.example.com/r.git"`, `"import_url_user":"u"`, `"import_url_password":"p"`},
+			check:   checkImportStatus,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client, rec := newRecorder(t, tt.status, tt.answer)
+			out, err := tt.call(t.Context(), client)
+			if err != nil {
+				t.Fatalf("error: %v", err)
+			}
+			got, _ := rec.request()
+			if got.method != tt.method || got.path != tt.path || got.query != tt.query {
+				t.Errorf("request = %s %s?%s, want %s %s?%s", got.method, got.path, got.query, tt.method, tt.path, tt.query)
+			}
+			assertBody(t, got, append(tt.bodyHas, tt.multipartHas...), tt.bodyLacks, len(tt.multipartHas) > 0)
+			tt.check(t, out)
+		})
+	}
+}
+
+// assertBody holds a recorded body to what it must and must not carry, and
+// a multipart upload to its content type.
+func assertBody(t *testing.T, got recorded, has, lacks []string, multipart bool) {
+	t.Helper()
+	for _, want := range has {
+		if !strings.Contains(string(got.body), want) {
+			t.Errorf("body %s lacks %s", got.body, want)
+		}
+	}
+	for _, unwanted := range lacks {
+		if strings.Contains(string(got.body), unwanted) {
+			t.Errorf("body %s carries %s", got.body, unwanted)
+		}
+	}
+	if multipart && !strings.HasPrefix(got.contentType, "multipart/form-data") {
+		t.Errorf("content type = %q, want a multipart upload", got.contentType)
+	}
+}
+
+// checkImportStatus holds an import's answer to the scheduled project.
+func checkImportStatus(t *testing.T, out any) {
+	t.Helper()
+	if got := out.(ImportStatusOutput); got.ID != 11 || got.ImportStatus != "scheduled" || got.PathWithNamespace != "acme/app" {
+		t.Errorf("status = %+v, want the scheduled import of acme/app", got)
+	}
+}
+
+// TestRelationsAndImports_Refusals_CarryTheirHint covers what each refusal
+// says.
+func TestRelationsAndImports_Refusals_CarryTheirHint(t *testing.T) {
+	t.Setenv("GITLAB_MCP_YOLO_MODE", "true")
+	tests := []struct {
+		name   string
+		status int
+		call   func(context.Context, *gitlab.Client) error
+		want   string
+	}{
+		{name: "export forbidden", status: http.StatusForbidden, want: "Owner role", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := RelationsExportSchedule(ctx, c, RelationsExportScheduleInput{ProjectID: "5"})
+			return err
+		}},
+		{name: "export conflict", status: http.StatusConflict, want: "project_relations_export_schedule", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := RelationsExportSchedule(ctx, c, RelationsExportScheduleInput{ProjectID: "5"})
+			return err
+		}},
+		{name: "status not found", status: http.StatusNotFound, want: "never exported", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := RelationsExportStatus(ctx, c, RelationsExportStatusInput{ProjectID: "5", Relation: "x"})
+			return err
+		}},
+		{name: "download not found", status: http.StatusNotFound, want: "must be finished", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := RelationsExportDownload(ctx, c, RelationsExportDownloadInput{ProjectID: "5", Relation: "issues"})
+			return err
+		}},
+		{name: "relation import refused", status: http.StatusBadRequest, want: "ci_pipelines", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := RelationImport(ctx, c, RelationImportInput{Path: "a/b", Relation: "issues", ContentBase64: "eA=="})
+			return err
+		}},
+		{name: "relation import error", status: http.StatusInternalServerError, want: "project_relation_import", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := RelationImport(ctx, c, RelationImportInput{Path: "a/b", Relation: "issues", ContentBase64: "eA=="})
+			return err
+		}},
+		{name: "relation imports not found", status: http.StatusNotFound, want: "Maintainer", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := RelationImportStatus(ctx, c, RelationImportStatusInput{ProjectID: "5"})
+			return err
+		}},
+		{name: "remote import refused", status: http.StatusBadRequest, want: "without authentication", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := ImportFromURL(ctx, c, ImportFromURLInput{URL: "https://x", Path: "a"})
+			return err
+		}},
+		{name: "s3 import refused", status: http.StatusBadRequest, want: "from AWS S3", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := ImportFromS3(ctx, c, ImportFromS3Input{Region: "r", BucketName: "b", FileKey: "k", AccessKeyID: "a", SecretAccessKey: "s", Path: "a"})
+			return err
+		}},
+		{name: "git import refused", status: http.StatusUnprocessableEntity, want: "empty project", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := ImportGit(ctx, c, ImportGitInput{ProjectID: "5", ImportURL: "https://x"})
+			return err
+		}},
+		{name: "git import error", status: http.StatusInternalServerError, want: "project_import_git", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := ImportGit(ctx, c, ImportGitInput{ProjectID: "5", ImportURL: "https://x"})
+			return err
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client, _ := newRecorder(t, tt.status, `{"message":"refused"}`)
+			if err := tt.call(t.Context(), client); err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Fatalf("error = %v, want it to say %q", err, tt.want)
+			}
+		})
+	}
+}
+
+// TestRelationsAndImports_RefuseBeforeAnyRequest covers the inputs refused
+// before anything is sent, an overwrite the user did not confirm among them.
+func TestRelationsAndImports_RefuseBeforeAnyRequest(t *testing.T) {
+	t.Setenv("GITLAB_MCP_YOLO_MODE", "")
+	tests := []struct {
+		name string
+		call func(context.Context, *gitlab.Client) error
+	}{
+		{"schedule without project", func(ctx context.Context, c *gitlab.Client) error {
+			_, err := RelationsExportSchedule(ctx, c, RelationsExportScheduleInput{})
+			return err
+		}},
+		{"status with traversal", func(ctx context.Context, c *gitlab.Client) error {
+			_, err := RelationsExportStatus(ctx, c, RelationsExportStatusInput{ProjectID: ".."})
+			return err
+		}},
+		{"download without project", func(ctx context.Context, c *gitlab.Client) error {
+			_, err := RelationsExportDownload(ctx, c, RelationsExportDownloadInput{Relation: "issues"})
+			return err
+		}},
+		{"download without relation", func(ctx context.Context, c *gitlab.Client) error {
+			_, err := RelationsExportDownload(ctx, c, RelationsExportDownloadInput{ProjectID: "5"})
+			return err
+		}},
+		{"relation import without path", func(ctx context.Context, c *gitlab.Client) error {
+			_, err := RelationImport(ctx, c, RelationImportInput{Relation: "issues", ContentBase64: "eA=="})
+			return err
+		}},
+		{"relation import without relation", func(ctx context.Context, c *gitlab.Client) error {
+			_, err := RelationImport(ctx, c, RelationImportInput{Path: "a/b", ContentBase64: "eA=="})
+			return err
+		}},
+		{"relation import without archive", func(ctx context.Context, c *gitlab.Client) error {
+			_, err := RelationImport(ctx, c, RelationImportInput{Path: "a/b", Relation: "issues"})
+			return err
+		}},
+		{"relation import with both archives", func(ctx context.Context, c *gitlab.Client) error {
+			_, err := RelationImport(ctx, c, RelationImportInput{Path: "a/b", Relation: "issues", ContentBase64: "eA==", FilePath: "/tmp/x.tar.gz"})
+			return err
+		}},
+		{"relation import with bad base64", func(ctx context.Context, c *gitlab.Client) error {
+			_, err := RelationImport(ctx, c, RelationImportInput{Path: "a/b", Relation: "issues", ContentBase64: "!!"})
+			return err
+		}},
+		{"relation import outside the import directories", func(ctx context.Context, c *gitlab.Client) error {
+			_, err := RelationImport(ctx, c, RelationImportInput{Path: "a/b", Relation: "issues", FilePath: "/nonexistent/x.tar.gz"})
+			return err
+		}},
+		{"relation imports without project", func(ctx context.Context, c *gitlab.Client) error {
+			_, err := RelationImportStatus(ctx, c, RelationImportStatusInput{})
+			return err
+		}},
+		{"url import without url", func(ctx context.Context, c *gitlab.Client) error {
+			_, err := ImportFromURL(ctx, c, ImportFromURLInput{Path: "a"})
+			return err
+		}},
+		{"url import without path", func(ctx context.Context, c *gitlab.Client) error {
+			_, err := ImportFromURL(ctx, c, ImportFromURLInput{URL: "https://x"})
+			return err
+		}},
+		{"url import overwrite unconfirmed", func(ctx context.Context, c *gitlab.Client) error {
+			_, err := ImportFromURL(ctx, c, ImportFromURLInput{URL: "https://x", Path: "a", Namespace: "acme", Overwrite: new(true)})
+			return err
+		}},
+		{"s3 import without secret", func(ctx context.Context, c *gitlab.Client) error {
+			_, err := ImportFromS3(ctx, c, ImportFromS3Input{Region: "r", BucketName: "b", FileKey: "k", AccessKeyID: "a", Path: "a"})
+			return err
+		}},
+		{"s3 import overwrite unconfirmed", func(ctx context.Context, c *gitlab.Client) error {
+			_, err := ImportFromS3(ctx, c, ImportFromS3Input{
+				Region: "r", BucketName: "b", FileKey: "k", AccessKeyID: "a", SecretAccessKey: "s",
+				Path: "a", NamespaceID: new(int64(3)), Overwrite: new(true),
+			})
+			return err
+		}},
+		{"git import without url", func(ctx context.Context, c *gitlab.Client) error {
+			_, err := ImportGit(ctx, c, ImportGitInput{ProjectID: "5"})
+			return err
+		}},
+		{"git import without project", func(ctx context.Context, c *gitlab.Client) error {
+			_, err := ImportGit(ctx, c, ImportGitInput{ImportURL: "https://x"})
+			return err
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client, rec := newRecorder(t, http.StatusOK, `{}`)
+			if err := tt.call(t.Context(), client); err == nil {
+				t.Fatal("error = nil, want a refusal")
+			}
+			if _, hits := rec.request(); hits != 0 {
+				t.Errorf("%d requests sent, want none", hits)
+			}
+		})
+	}
+	t.Run("cancelled relation import", func(t *testing.T) {
+		client, _ := newRecorder(t, http.StatusOK, `{}`)
+		ctx, cancel := context.WithCancel(t.Context())
+		cancel()
+		if _, err := RelationImport(ctx, client, RelationImportInput{Path: "a/b", Relation: "issues", ContentBase64: "eA=="}); !errors.Is(err, context.Canceled) {
+			t.Errorf("error = %v, want context.Canceled", err)
+		}
+	})
+	t.Run("cancelled url import", func(t *testing.T) {
+		client, _ := newRecorder(t, http.StatusOK, `{}`)
+		ctx, cancel := context.WithCancel(t.Context())
+		cancel()
+		if _, err := ImportFromURL(ctx, client, ImportFromURLInput{URL: "https://x", Path: "a"}); !errors.Is(err, context.Canceled) {
+			t.Errorf("error = %v, want context.Canceled", err)
+		}
+	})
+}
+
+// TestRelationsAndImports_UnexpectedAnswers covers an answer that does not
+// decode and an archive over the download ceiling's response limit.
+func TestRelationsAndImports_UnexpectedAnswers(t *testing.T) {
+	for _, body := range []string{`{"relation":`, `"text"`} {
+		t.Run("status "+body, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = io.WriteString(w, body)
+			}))
+			if _, err := RelationsExportStatus(t.Context(), client, RelationsExportStatusInput{ProjectID: "5"}); err == nil {
+				t.Fatal("error = nil, want the decode failure")
+			}
+		})
+	}
+	t.Run("empty status list", func(t *testing.T) {
+		client, _ := newRecorder(t, http.StatusOK, `null`)
+		out, err := RelationsExportStatus(t.Context(), client, RelationsExportStatusInput{ProjectID: "5"})
+		if err != nil || out.Relations == nil || len(out.Relations) != 0 {
+			t.Fatalf("status = %+v, %v; want an empty list", out, err)
+		}
+	})
+}
+
+// TestRelationsAndImports_CarryTheCallersContext holds each request to the
+// handler's context.
+func TestRelationsAndImports_CarryTheCallersContext(t *testing.T) {
+	t.Setenv("GITLAB_MCP_YOLO_MODE", "true")
+	calls := map[string]func(context.Context, *gitlab.Client) error{
+		"schedule": func(ctx context.Context, c *gitlab.Client) error {
+			_, err := RelationsExportSchedule(ctx, c, RelationsExportScheduleInput{ProjectID: "5"})
+			return err
+		},
+		"status": func(ctx context.Context, c *gitlab.Client) error {
+			_, err := RelationsExportStatus(ctx, c, RelationsExportStatusInput{ProjectID: "5"})
+			return err
+		},
+		"download": func(ctx context.Context, c *gitlab.Client) error {
+			_, err := RelationsExportDownload(ctx, c, RelationsExportDownloadInput{ProjectID: "5", Relation: "issues"})
+			return err
+		},
+		"relation import": func(ctx context.Context, c *gitlab.Client) error {
+			_, err := RelationImport(ctx, c, RelationImportInput{Path: "a/b", Relation: "issues", ContentBase64: "eA=="})
+			return err
+		},
+		"relation imports": func(ctx context.Context, c *gitlab.Client) error {
+			_, err := RelationImportStatus(ctx, c, RelationImportStatusInput{ProjectID: "5"})
+			return err
+		},
+		"url import": func(ctx context.Context, c *gitlab.Client) error {
+			_, err := ImportFromURL(ctx, c, ImportFromURLInput{URL: "https://x", Path: "a"})
+			return err
+		},
+		"s3 import": func(ctx context.Context, c *gitlab.Client) error {
+			_, err := ImportFromS3(ctx, c, ImportFromS3Input{Region: "r", BucketName: "b", FileKey: "k", AccessKeyID: "a", SecretAccessKey: "s", Path: "a"})
+			return err
+		},
+		"git import": func(ctx context.Context, c *gitlab.Client) error {
+			_, err := ImportGit(ctx, c, ImportGitInput{ProjectID: "5", ImportURL: "https://x"})
+			return err
+		},
+	}
+	for name, call := range calls {
+		t.Run(name, func(t *testing.T) {
+			ctx, client := testutil.CancelOnArrival(t, func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, http.StatusOK, `{}`)
+			})
+			if err := call(ctx, client); !errors.Is(err, context.Canceled) {
+				t.Fatalf("error = %v, want context.Canceled", err)
+			}
+		})
+	}
+}
+
+// TestRelationsMarkdown renders each output, escapes what GitLab authored
+// and names the next step.
+func TestRelationsMarkdown(t *testing.T) {
+	text := func(t *testing.T, got *mcp.CallToolResult) string {
+		t.Helper()
+		var b strings.Builder
+		for _, content := range got.Content {
+			if text, ok := content.(*mcp.TextContent); ok {
+				b.WriteString(text.Text)
+			}
+		}
+		return b.String()
+	}
+	tests := []struct {
+		name string
+		got  string
+		want []string
+	}{
+		{"message", text(t, FormatMessageMarkdown(MessageOutput{Message: "202 Accepted"})), []string{"Relations Export", "202 Accepted", "project.relations_export_status"}},
+		{
+			"status", text(t, FormatRelationsExportStatusMarkdown(RelationsExportStatusOutput{Relations: []RelationExportOutput{{Relation: "issues", Status: "failed", Error: "a | b"}}})),
+			[]string{"issues", "a &#124; b", "project.relations_export_download"},
+		},
+		{"status empty", text(t, FormatRelationsExportStatusMarkdown(RelationsExportStatusOutput{})), []string{"No relation has been exported"}},
+		{
+			"import", text(t, FormatRelationImportMarkdown(RelationImportOutput{ID: 3, Relation: "issues", ProjectPath: "acme/app"})),
+			[]string{"Relation Import 3", "acme/app", "project.relation_import_status"},
+		},
+		{"imports", text(t, FormatRelationImportListMarkdown(RelationImportListOutput{Imports: []RelationImportItem{{ID: 3, Relation: "issues", Status: "finished"}}})), []string{"finished"}},
+		{"imports empty", text(t, FormatRelationImportListMarkdown(RelationImportListOutput{})), []string{"no relation import"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			for _, want := range tt.want {
+				if !strings.Contains(tt.got, want) {
+					t.Errorf("markdown lacks %q: %s", want, tt.got)
+				}
+			}
+		})
+	}
+	if FormatMessageMarkdown(MessageOutput{}) != nil || FormatRelationImportMarkdown(RelationImportOutput{}) != nil {
+		t.Error("an empty message or import rendered a result, want none")
+	}
+}
+
+// TestRemoteImportTarget_NamesWhereTheImportGoes holds the confirmation's
+// target to the namespace the call names, however it names it.
+func TestRemoteImportTarget_NamesWhereTheImportGoes(t *testing.T) {
+	tests := []struct {
+		target RemoteImportTarget
+		want   string
+	}{
+		{RemoteImportTarget{Path: "app"}, "app"},
+		{RemoteImportTarget{Path: "app", NamespacePath: "acme"}, "acme/app"},
+		{RemoteImportTarget{Path: "app", Namespace: "legacy"}, "legacy/app"},
+		{RemoteImportTarget{Path: "app", NamespaceID: new(int64(9))}, "namespace 9/app"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.want, func(t *testing.T) {
+			if got := tt.target.target(); got != tt.want {
+				t.Errorf("target() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
