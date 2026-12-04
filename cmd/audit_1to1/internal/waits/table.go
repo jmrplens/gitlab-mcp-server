@@ -379,6 +379,21 @@ var upstreamWaits = []Entry{
 	},
 	{
 		Category: CategoryUpstream,
+		Sites:    []string{"organizations.createRequest", "organizations.Restore", "organizations.ListUsers", "organizations.sendUser", "organizations.sendVoid"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "POST /organizations"},
+			NoMethodFor{Route: "DELETE /organizations/:"},
+			NoMethodFor{Route: "POST /organizations/:/restore"},
+			NoMethodFor{Route: "POST /organizations/:/transfer_users"},
+			NoMethodFor{Route: "GET /organizations/:/users"},
+			NoMethodFor{Route: "POST /organizations/:/users"},
+			NoMethodFor{Route: "PUT /organizations/:/users/:"},
+			NoMethodFor{Route: "DELETE /organizations/:/users/:"},
+		},
+		Reason: "client-go models no organization route (lib/api/organizations.rb): the create, the soft delete, the 19.6 restore and user transfer, and the list, add, update and remove of an organization's users. The group.organization_* and admin.organization_* actions send each route through NewRequest, the create with an avatar as a multipart form through UploadRequest, and decode the Organization and OrganizationUser entities into types of their own",
+	},
+	{
+		Category: CategoryUpstream,
 		Sites:    []string{"releases.rawAssetDownload", "releases.rawEvidenceCreate"},
 		Predicates: []Predicate{
 			NoMethodFor{Route: "GET /projects/:/releases/:/downloads/:"},

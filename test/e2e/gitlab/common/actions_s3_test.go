@@ -1,0 +1,26 @@
+// Copyright (c) 2026 José M. Requena Plens
+// SPDX-License-Identifier: MIT
+
+//go:build e2e
+
+// actions_s3_test.go names the catalog actions the third layer of the
+// R-ROUTE stack adds that any instance serves, once each, for the same
+// reason actions_test.go does: the static gate reads typed constants and a
+// literal would be invisible to it.
+
+package common
+
+import "github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/harness"
+
+// The organization actions: the six on the group domain and the two an
+// administrator calls on the admin one.
+const (
+	actionOrganizationCreate        harness.ActionID = "group.organization_create"
+	actionOrganizationDelete        harness.ActionID = "group.organization_delete"
+	actionOrganizationUserList      harness.ActionID = "group.organization_user_list"
+	actionOrganizationUserAdd       harness.ActionID = "group.organization_user_add"
+	actionOrganizationUserUpdate    harness.ActionID = "group.organization_user_update"
+	actionOrganizationUserRemove    harness.ActionID = "group.organization_user_remove"
+	actionOrganizationRestore       harness.ActionID = "admin.organization_restore"
+	actionOrganizationTransferUsers harness.ActionID = "admin.organization_transfer_users"
+)
