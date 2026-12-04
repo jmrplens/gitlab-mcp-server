@@ -24,3 +24,13 @@ const (
 	actionOrganizationRestore       harness.ActionID = "admin.organization_restore"
 	actionOrganizationTransferUsers harness.ActionID = "admin.organization_transfer_users"
 )
+
+// The downloads of a group's Markdown upload and of a finished relations
+// export, and the two label routes that name the label in the body.
+const (
+	actionGroupUploadDownloadByID     harness.ActionID = "group.group_upload_download_by_id"
+	actionGroupUploadDownloadBySecret harness.ActionID = "group.group_upload_download_by_secret"
+	actionGroupRelationsDownload      harness.ActionID = "group.group_relations_download"
+	actionGroupLabelUpdateByBody      harness.ActionID = "group.group_label_update_by_body"
+	actionGroupLabelDeleteByName      harness.ActionID = "group.group_label_delete_by_name"
+)

@@ -102,16 +102,6 @@ var routeFamilies = []routeFamily{
 	// awaiting it (group.group_member_approve and approve_all, and
 	// group.group_pending_member_list) and a user's membership state
 	// (group.group_member_state_update).
-	tracked(issueGroupRoutes, 2, on(http.MethodPut, http.MethodDelete), "/groups/*/labels",
-		"updates or deletes a group label named in the body; group.group_label_update and group.group_label_delete hand client-go the label as a string, so its nil check always sends the PUT and DELETE /groups/:id/labels/:name spelling, which names it in the path"),
-	tracked(issueGroupRoutes, 2, on(http.MethodGet), "/groups/*/uploads/**",
-		"downloads a group's Markdown upload by its ID or by its secret and name, through GroupMarkdownUploads; group.group_upload uploads one, group.group_upload_* list and delete them, and a download is an action to implement, bounded by toolutil.MaxDownloadBytes"),
-	tracked(issueGroupRoutes, 1, on(http.MethodGet), "/groups/*/export_relations/download",
-		"downloads a group's relations export, which group.group_relations_schedule schedules, through GroupRelationsExport.ExportDownload: a download is an action to implement, bounded by toolutil.MaxDownloadBytes"),
-	tracked(issueGroupRoutes, 5, on(), "/groups/*/wiki_pages/*/notes/**",
-		"lists, reads, creates, updates and deletes the comments on a group wiki page; group.wiki_* manage the pages"),
-	tracked(issueGroupRoutes, 1, on(http.MethodPost), "/groups/*/wikis/attachments",
-		"uploads an attachment to a group wiki; wiki.upload_attachment uploads one to a project's"),
 	// R-ROUTE's final stack reached the eighteen epic routes issue 1955
 	// tracked over the Epics REST API: an epic's and its notes' award emoji
 	// (group.emoji_epic_list, get, create and delete and

@@ -16,6 +16,7 @@ import (
 func init() {
 	toolutil.RegisterMarkdownResult(UploadToolResult)
 	toolutil.RegisterMarkdown(FormatListMarkdownString)
+	toolutil.RegisterMarkdown(FormatDownloadMarkdown)
 }
 
 // UploadToolResult renders a group upload as the uploads package renders a

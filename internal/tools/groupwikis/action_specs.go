@@ -16,6 +16,12 @@ const (
 	actionGroupWikiCreate = "group.wiki_create"
 	actionGroupWikiEdit   = "group.wiki_edit"
 	actionGroupWikiDelete = "group.wiki_delete"
+
+	actionGroupWikiNoteList   = "group.wiki_note_list"
+	actionGroupWikiNoteGet    = "group.wiki_note_get"
+	actionGroupWikiNoteCreate = "group.wiki_note_create"
+	actionGroupWikiNoteUpdate = "group.wiki_note_update"
+	actionGroupWikiNoteDelete = "group.wiki_note_delete"
 )
 
 // ActionSpecs returns canonical specs for group wiki actions.
@@ -26,6 +32,12 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		groupWikiCreateSpec("wiki_create", toolutil.RouteAction(client, Create), "gitlab_group_wiki_create"),
 		groupWikiUpdateSpec("wiki_edit", toolutil.RouteAction(client, Edit), "gitlab_group_wiki_edit"),
 		groupWikiDeleteSpec("wiki_delete", toolutil.DestructiveVoidAction(client, Delete), "gitlab_group_wiki_delete"),
+		groupWikiReadSpec("wiki_note_list", toolutil.RouteAction(client, ListNotes), "gitlab_group_wiki_note_list"),
+		groupWikiReadSpec("wiki_note_get", toolutil.RouteAction(client, GetNote), "gitlab_group_wiki_note_get"),
+		groupWikiCreateSpec("wiki_note_create", toolutil.RouteAction(client, CreateNote), "gitlab_group_wiki_note_create"),
+		groupWikiUpdateSpec("wiki_note_update", toolutil.RouteAction(client, UpdateNote), "gitlab_group_wiki_note_update"),
+		groupWikiDeleteSpec("wiki_note_delete", toolutil.DestructiveVoidAction(client, DeleteNote), "gitlab_group_wiki_note_delete"),
+		groupWikiCreateSpec("wiki_upload_attachment", toolutil.RouteAction(client, UploadAttachment), "gitlab_group_wiki_upload_attachment"),
 	}
 }
 
@@ -92,6 +104,12 @@ func decorateGroupWikiMeta(options *toolutil.ActionSpecOptions, individualTool s
 		options.InputSchemaOverrides = []toolutil.InputSchemaOverride{
 			toolutil.SchemaEnumOverride("format", "markdown", "rdoc", "asciidoc", "org"),
 		}
+	case "gitlab_group_wiki_note_list":
+		options.InputSchemaOverrides = []toolutil.InputSchemaOverride{
+			toolutil.SchemaEnumOverride("activity_filter", noteActivityFilters...),
+			toolutil.SchemaEnumOverride("order_by", "created_at", "updated_at"),
+			toolutil.SchemaEnumOverride("sort", "asc", "desc"),
+		}
 	}
 }
 
@@ -136,5 +154,41 @@ var groupWikiActionMeta = map[string]groupWikiActionMetaEntry{
 		aliases:     []string{"delete group wiki page", "remove group wiki page", "destroy group wiki page", "drop group wiki page"},
 		related:     []string{actionGroupWikiGet, actionGroupWikiList, actionGroupWikiEdit},
 		description: "Delete a group wiki page permanently. Returns: a success confirmation for the removed page. See also: gitlab_group_wiki_get, gitlab_group_wiki_list.",
+	},
+	"gitlab_group_wiki_note_list": {
+		usage:       "List the comments (notes) on a group wiki page, system notes included (GitLab Premium). Pass the page's wiki_page_meta_id, which group.wiki_get answers, never its slug. Filter with activity_filter, order with order_by and sort, and page with page and per_page.",
+		aliases:     []string{"list group wiki page comments", "show group wiki page notes", "read group wiki page discussion"},
+		related:     []string{actionGroupWikiNoteGet, actionGroupWikiNoteCreate, actionGroupWikiGet},
+		description: "List the notes (comments) on a group wiki page. Returns: notes with author, body, system flag, and pagination metadata. See also: gitlab_group_wiki_note_get, gitlab_group_wiki_note_create, gitlab_group_wiki_get.",
+	},
+	"gitlab_group_wiki_note_get": {
+		usage:       "Get one comment on a group wiki page by params.note_id, with the page's wiki_page_meta_id (GitLab Premium).",
+		aliases:     []string{"get group wiki page comment", "show group wiki page note", "fetch group wiki page note"},
+		related:     []string{actionGroupWikiNoteList, actionGroupWikiNoteUpdate, actionGroupWikiNoteDelete},
+		description: "Get a single note on a group wiki page by its ID. Returns: the note with author, body, and timestamps. See also: gitlab_group_wiki_note_list, gitlab_group_wiki_note_update, gitlab_group_wiki_note_delete.",
+	},
+	"gitlab_group_wiki_note_create": {
+		usage:       "Add a comment (note) to a group wiki page (GitLab Premium). Pass the page's wiki_page_meta_id, which group.wiki_get and group.wiki_create answer, never its slug. Set internal to show the comment only to group members with at least the Reporter role.",
+		aliases:     []string{"comment on group wiki page", "add group wiki page comment", "post group wiki page note"},
+		related:     []string{actionGroupWikiGet, actionGroupWikiNoteList, actionGroupWikiNoteGet},
+		description: "Add a comment (note) to a group wiki page. Returns: the created note with id, author, body, and timestamps. See also: gitlab_group_wiki_note_list, gitlab_group_wiki_note_get, gitlab_group_wiki_get.",
+	},
+	"gitlab_group_wiki_note_update": {
+		usage:       "Replace the body of a comment on a group wiki page (GitLab Premium). Only the note's author or a Maintainer or Owner can edit it, and system notes cannot be edited.",
+		aliases:     []string{"edit group wiki page comment", "update group wiki page note", "amend group wiki page comment"},
+		related:     []string{actionGroupWikiNoteGet, actionGroupWikiNoteList, actionGroupWikiNoteDelete},
+		description: "Update a group wiki page note's body. Returns: the updated note with its new body and updated_at timestamp. See also: gitlab_group_wiki_note_get, gitlab_group_wiki_note_list, gitlab_group_wiki_note_delete.",
+	},
+	"gitlab_group_wiki_note_delete": {
+		usage:       "Permanently delete a comment on a group wiki page (GitLab Premium). Destructive and irreversible. Only the note's author or a Maintainer or Owner can delete it, and system notes cannot be deleted. Requires explicit confirmation.",
+		aliases:     []string{"delete group wiki page comment", "remove group wiki page note", "delete group wiki page note"},
+		related:     []string{actionGroupWikiNoteGet, actionGroupWikiNoteList, actionGroupWikiGet},
+		description: "Delete a group wiki page note permanently. Returns: a success confirmation. See also: gitlab_group_wiki_note_get, gitlab_group_wiki_note_list.",
+	},
+	"gitlab_group_wiki_upload_attachment": {
+		usage:       "Upload a file to a group wiki's uploads folder so it can be referenced from group wiki pages (GitLab Premium). Provide either content_base64 or file_path, plus a filename and optional branch.",
+		aliases:     []string{"upload group wiki attachment", "attach file to group wiki", "add group wiki attachment"},
+		related:     []string{actionGroupWikiEdit, actionGroupWikiGet, actionGroupWikiList},
+		description: "Upload an attachment to a group wiki repository. Returns: the attachment file name, file path, branch, URL, and ready-to-paste Markdown link. See also: gitlab_group_wiki_edit, gitlab_group_wiki_get.",
 	},
 }

@@ -34,7 +34,19 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		groupLabelDeleteSpec("group_label_delete", toolutil.DestructiveVoidAction(client, Delete), "gitlab_group_label_delete"),
 		groupLabelUpdateSpec("group_label_subscribe", toolutil.RouteAction(client, Subscribe), "gitlab_group_label_subscribe"),
 		groupLabelUpdateSpec("group_label_unsubscribe", toolutil.RouteVoidAction(client, Unsubscribe), "gitlab_group_label_unsubscribe"),
+		groupLabelUpdateByBodySpec(client),
+		groupLabelDeleteSpec("group_label_delete_by_name", toolutil.DestructiveVoidAction(client, DeleteByName), "gitlab_group_label_delete_by_name"),
 	}
+}
+
+// groupLabelUpdateByBodySpec builds the spec of the update that names the
+// label in the body, with the oneOf GitLab's exactly_one_of :label_id,
+// :name declares. The catalog keeps it as data and the handler enforces it.
+func groupLabelUpdateByBodySpec(client *gitlabclient.Client) toolutil.ActionSpec {
+	options := groupLabelOptions("gitlab_group_label_update_by_body")
+	decorateGroupLabelMeta(&options, "gitlab_group_label_update_by_body")
+	options.InputSchemaOverrides = []toolutil.InputSchemaOverride{toolutil.SchemaOneOfRequired("label_id", "name")}
+	return toolutil.NewUpdateActionSpec("group_label_update_by_body", toolutil.RouteAction(client, UpdateByBody), options)
 }
 
 func groupLabelReadSpec(name string, route toolutil.ActionRoute, individualTool string) toolutil.ActionSpec {
@@ -145,5 +157,17 @@ var groupLabelActionMeta = map[string]groupLabelActionMetaEntry{
 		aliases:     []string{"unsubscribe from group label", "unfollow group label", "unwatch group label", "stop group label notifications"},
 		related:     []string{actionGroupLabelGet, actionGroupLabelSubscribe},
 		description: "Unsubscribe from a group label's notifications. Returns: a success confirmation. See also: gitlab_group_label_get, gitlab_group_label_subscribe.",
+	},
+	"gitlab_group_label_update_by_body": {
+		usage:       "Update a group label named in the request body by exactly one of label_id or name, not both, rather than in the path. Provide at least one of new_name, color, description, or archived to change. group.group_label_update does the same naming the label in the path.",
+		aliases:     []string{"update group label by name", "edit group label named in body", "rename group label by current name"},
+		related:     []string{actionGroupLabelUpdate, actionGroupLabelList, "group.group_label_delete_by_name"},
+		description: "Update a group label named by its ID or name in the request body. Send exactly one of label_id or name. Returns: the updated label with id, name, color, text color, description, and subscription state. See also: gitlab_group_label_update, gitlab_group_label_list.",
+	},
+	"gitlab_group_label_delete_by_name": {
+		usage:       "Permanently delete a group label named by its exact name in the request body rather than in the path. Destructive. Confirm group_id and name before calling. group.group_label_delete does the same naming the label in the path.",
+		aliases:     []string{"delete group label by name", "remove group label named in body", "drop group label by name"},
+		related:     []string{actionGroupLabelDelete, actionGroupLabelList},
+		description: "Delete a group label permanently, named by its name in the request body. Returns: a success confirmation. See also: gitlab_group_label_delete, gitlab_group_label_list.",
 	},
 }

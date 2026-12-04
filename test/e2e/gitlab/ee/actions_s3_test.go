@@ -31,3 +31,14 @@ const (
 	actionGroupApprovalRuleCreate        harness.ActionID = "group.approval_rule_create"
 	actionGroupApprovalRuleUpdate        harness.ActionID = "group.approval_rule_update"
 )
+
+// The comments on a group wiki page and the upload of an attachment to a
+// group wiki.
+const (
+	actionGroupWikiNoteList         harness.ActionID = "group.wiki_note_list"
+	actionGroupWikiNoteGet          harness.ActionID = "group.wiki_note_get"
+	actionGroupWikiNoteCreate       harness.ActionID = "group.wiki_note_create"
+	actionGroupWikiNoteUpdate       harness.ActionID = "group.wiki_note_update"
+	actionGroupWikiNoteDelete       harness.ActionID = "group.wiki_note_delete"
+	actionGroupWikiUploadAttachment harness.ActionID = "group.wiki_upload_attachment"
+)

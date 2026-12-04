@@ -450,6 +450,26 @@ var upstreamWaits = []Entry{
 	},
 	{
 		Category: CategoryUpstream,
+		Sites:    []string{"groupwikis.ListNotes", "groupwikis.sendNote", "groupwikis.DeleteNote", "groupwikis.UploadAttachment"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "GET /groups/:/wiki_pages/:/notes"},
+			NoMethodFor{Route: "GET /groups/:/wiki_pages/:/notes/:"},
+			NoMethodFor{Route: "POST /groups/:/wiki_pages/:/notes"},
+			NoMethodFor{Route: "PUT /groups/:/wiki_pages/:/notes/:"},
+			NoMethodFor{Route: "DELETE /groups/:/wiki_pages/:/notes/:"},
+			NoMethodFor{Route: "POST /groups/:/wikis/attachments"},
+			LacksKey{Type: "ListOptions", Key: "activity_filter"},
+		},
+		Reason: "client-go has no method for the notes of a group wiki page, GET, POST, PUT and DELETE /groups/:id/wiki_pages/:noteable_id/notes(/:note_id), nor for a group wiki's attachment upload, POST /groups/:id/wikis/attachments (it uploads a project wiki's), so group.wiki_note_* send their request through NewRequest and decode it into client-go's Note, and group.wiki_upload_attachment sends its multipart form through UploadRequest and decodes client-go's WikiAttachment",
+	},
+	{
+		Category:   CategoryUpstream,
+		Sites:      []string{"grouplabels.UpdateByBody"},
+		Predicates: []Predicate{LacksKey{Type: "UpdateGroupLabelOptions", Key: "label_id"}},
+		Reason:     "client-go's UpdateGroupLabel sends PUT /groups/:id/labels for a nil label but names the label by its name alone, while GitLab also accepts label_id there (exactly_one_of :label_id, :name in lib/api/group_labels.rb), so group.group_label_update_by_body sends the route through NewRequest with client-go's options and the label_id beside them",
+	},
+	{
+		Category: CategoryUpstream,
 		Sites:    []string{"releases.rawAssetDownload", "releases.rawEvidenceCreate"},
 		Predicates: []Predicate{
 			NoMethodFor{Route: "GET /projects/:/releases/:/downloads/:"},
