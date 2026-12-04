@@ -2132,7 +2132,6 @@
       "internal/tools/events | ProjectEventNoteOutput | note | confidential | ProjectEvent",
       "internal/tools/events | ProjectEventNoteOutput | note | imported | ProjectEvent",
       "internal/tools/events | ProjectEventNoteOutput | note | imported_from | ProjectEvent",
-      "internal/tools/events | ProjectEventNoteOutput | note | internal | ProjectEvent",
       "internal/tools/events | ProjectEventNoteOutput | note | position | ProjectEvent",
       "internal/tools/events | ProjectEventNoteOutput | note | project_id | ProjectEvent",
       "internal/tools/events | ProjectEventNoteOutput | note | resolvable | ProjectEvent",
@@ -3920,6 +3919,7 @@
     ],
     "required.fields_unjudged": [
       "group.epic_list | full_path",
+      "project.clear_runner_cache | project_id",
       "security_finding.list | project_path",
       "vulnerability.list | project_path"
     ],
@@ -5196,6 +5196,7 @@
       "bulkimports | output | EntitySummary | v3.BulkImportEntity | failures | []bulkimports.EntityFailure | []*v3.BulkImportEntityFailure",
       "bulkimports | output | EntitySummary | v3.BulkImportEntity | stats | bulkimports.EntityStats | v3.BulkImportEntityStats",
       "cilint | output | Output | v3.ProjectLintResult | includes | []cilint.Include | []v3.Include",
+      "cilint | output | Output | v3.ProjectLintResult | jobs | []toolutil.LintJobOutput | []v3.ProjectLintJob",
       "civariables | input | DeleteInput | v3.RemoveProjectVariableOptions | filter | *civariables.Filter | *v3.VariableFilter",
       "civariables | input | GetInput | v3.GetProjectVariableOptions | filter | *civariables.Filter | *v3.VariableFilter",
       "civariables | input | UpdateInput | v3.UpdateProjectVariableOptions | filter | *civariables.Filter | *v3.VariableFilter",

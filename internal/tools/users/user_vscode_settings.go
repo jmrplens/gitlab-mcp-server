@@ -68,6 +68,13 @@ type VSCodeResourceUpdateInput struct {
 	SettingsContextHash string `json:"settings_context_hash,omitempty" jsonschema:"Settings context hash, which the extensions resource requires and the others ignore"`
 }
 
+// vscodeUpdateContentType is the Content-Type the POST is sent with. The
+// settings_sync resource declares content_type :json twice, for
+// application/json and then for text/plain, and Grape keeps one MIME type per
+// format, the last, so it answers application/json with 415 and parses a
+// text/plain body as JSON, which is what VS Code sends.
+const vscodeUpdateContentType = "text/plain"
+
 // vscodeUpdateBody is the JSON body of the POST. GitLab reads content and
 // version from the params without declaring them, so the live record lists
 // neither, and CreateOrUpdateService refuses a resource without both.
@@ -242,7 +249,7 @@ func VSCodeSettingsUpdate(ctx context.Context, client *gitlabclient.Client, inpu
 	}
 	path := vscodePath(input.SettingsContextHash, vscodeResourcePath+gl.PathEscape(input.ResourceName))
 	var answer json.RawMessage
-	resp, err := accountPost(ctx, client, path, vscodeUpdateBody{Content: input.Content, Version: input.Version}, &answer)
+	resp, err := accountPostAs(ctx, client, path, vscodeUpdateContentType, vscodeUpdateBody{Content: input.Content, Version: input.Version}, &answer)
 	if err != nil {
 		return VSCodeUpdateOutput{}, toolutil.WrapErrWithStatusHint(opVSCodeUpdate, err, http.StatusBadRequest, vscodeResourceHint)
 	}

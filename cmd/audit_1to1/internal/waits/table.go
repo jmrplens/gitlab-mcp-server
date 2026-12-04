@@ -449,8 +449,9 @@ var upstreamWaits = []Entry{
 			NoMethodFor{Route: "DELETE /projects/:/invitations/:"},
 			NoMethodFor{Route: "DELETE /groups/:/invitations/:"},
 			LacksKey{Type: "PendingInvite", Key: "invite_token"},
+			FieldKind{Type: "PendingInvite", Field: "ExpiresAt", Kind: "*time.Time"},
 		},
-		Reason: "client-go's InvitesService lists and sends invitations but has no method for PUT and DELETE /projects/:id/invitations/:email and /groups/:id/invitations/:email, so access.invite_update_project, invite_update_group, invite_delete_project and invite_delete_group send their request through NewRequest and decode the Invitation entity into client-go's PendingInvite and the invite_token it does not model beside it",
+		Reason: "client-go's InvitesService lists and sends invitations but has no method for PUT and DELETE /projects/:id/invitations/:email and /groups/:id/invitations/:email, so access.invite_update_project, invite_update_group, invite_delete_project and invite_delete_group send their request through NewRequest and decode the Invitation entity into client-go's PendingInvite, the invite_token it does not model beside it, and expires_at over it, which PendingInvite decodes into a time.Time that refuses the date GitLab sends",
 	},
 	{
 		Category: CategoryUpstream,
@@ -478,7 +479,7 @@ var upstreamWaits = []Entry{
 	},
 	{
 		Category: CategoryUpstream,
-		Sites:    []string{"users.accountGet", "users.accountPost", "users.accountPut", "users.accountPatch", "users.accountDelete"},
+		Sites:    []string{"users.accountGet", "users.accountPost", "users.accountPostAs", "users.accountPut", "users.accountPatch", "users.accountDelete"},
 		Predicates: []Predicate{
 			NoMethodFor{Route: "GET /user/preferences"},
 			NoMethodFor{Route: "PUT /user/preferences"},

@@ -418,7 +418,7 @@ func jobOptionsForAction(individualTool string, extraTags ...string) toolutil.Ac
 // the listing of an artifacts archive, whose path and recursive params need
 // guidance of their own: path names a directory to list and never a file.
 func decorateArtifactsTree(options *toolutil.ActionSpecOptions) {
-	options.Usage = "List the files and directories of a CI job's artifacts archive by project_id and job_id, with each entry's path, type, size and mode, without downloading the archive. Use it to find the artifact_path job.download_single_artifact takes. Name a directory in path to list it instead of the root, set recursive to list everything under it at any depth, and page with page and per_page. Needs GitLab 18.8 or later and an archive uploaded with its metadata, which GitLab Runner sends."
+	options.Usage = "List the files and directories of a CI job's artifacts archive by project_id and job_id, with each entry's path, type, size and mode, without downloading the archive. Use it to find the artifact_path job.download_single_artifact takes. Name a directory in path to list it instead of the root, and page with page and per_page. recursive asks for everything under path at any depth, but GitLab 19.6 answers the direct children with it too, so walk a subdirectory by listing it as path. Needs GitLab 18.8 or later and an archive uploaded with its metadata, which GitLab Runner sends."
 	options.Aliases = []string{"list job artifact files", "browse job artifacts", "show artifacts archive contents", "list files in artifacts archive"}
 	options.RelatedActions = []string{actionJobDownloadSingle, actionJobArtifacts, actionJobGet}
 	options.ParameterGuidance = map[string]toolutil.ParameterGuidance{
@@ -431,10 +431,10 @@ func decorateArtifactsTree(options *toolutil.ActionSpecOptions) {
 		},
 		"recursive": {
 			SemanticRole:     "listing_depth",
-			ValueSource:      "true to list every entry under path at any depth. Leave it out for the direct children alone.",
+			ValueSource:      "true to ask for every entry under path at any depth. Leave it out for the direct children alone.",
 			ExampleBinding:   "params.recursive:true",
-			CommonConfusions: []string{"A recursive listing of a large archive spans many pages: page through it with page and per_page."},
+			CommonConfusions: []string{"GitLab 19.6 answers the direct children of path whether recursive is set or not: list a subdirectory by passing it as path."},
 		},
 	}
-	options.IndividualTool.Description = "List the files and directories of a CI job's artifacts archive, at one directory or recursively, with pagination. Returns: entries with name, path, type (file or directory), size and Unix mode. See also: gitlab_job_download_single_artifact, gitlab_job_artifacts, gitlab_job_get."
+	options.IndividualTool.Description = "List the files and directories of a CI job's artifacts archive, one directory at a time, with pagination. Returns: entries with name, path, type (file or directory), size and Unix mode. See also: gitlab_job_download_single_artifact, gitlab_job_artifacts, gitlab_job_get."
 }

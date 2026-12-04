@@ -32,13 +32,13 @@ From Premium the project also carries approval rules and approval settings, push
 
 ## Availability
 
-How many of these actions an instance serves at each tier, out of a total of 146:
+How many of these actions an instance serves at each tier, out of a total of 147:
 
-- **Free**: 125
-- **Premium**: 144
-- **Ultimate**: 146
+- **Free**: 126
+- **Premium**: 145
+- **Ultimate**: 147
 
-Read-only actions: 60 of 146, the ones a deployment in read-only mode keeps. A token with `read_api` and not `api` is served 59 of the 146.
+Read-only actions: 60 of 147, the ones a deployment in read-only mode keeps. A token with `read_api` and not `api` is served 59 of the 147.
 
 ## Actions
 
@@ -70,6 +70,7 @@ The description of each action, and of each of its parameters, is the text the s
 | [`project.board_list_list`](#projectboard_list_list)                                   | Free     | `gitlab_board_list_lists`                      |
 | [`project.board_list_update`](#projectboard_list_update)                               | Free     | `gitlab_board_list_update`                     |
 | [`project.board_update`](#projectboard_update)                                         | Free     | `gitlab_board_update`                          |
+| [`project.clear_runner_cache`](#projectclear_runner_cache)                             | Free     | `gitlab_project_clear_runner_cache`            |
 | [`project.create`](#projectcreate)                                                     | Free     | `gitlab_project_create`                        |
 | [`project.create_for_user`](#projectcreate_for_user)                                   | Free     | `gitlab_project_create_for_user`               |
 | [`project.create_fork_relation`](#projectcreate_fork_relation)                         | Free     | `gitlab_project_create_fork_relation`          |
@@ -632,6 +633,21 @@ The description of each action, and of each of its parameters, is the text the s
 | `milestone_id` (Premium) | `integer`        | no        | Milestone ID the board is scoped to: 0 for issues with no milestone, -1 to remove the milestone from the scope, -2 for upcoming and -3 for started milestones. Omit the field to leave it untouched |
 | `name`                   | `string`         | no        | Board name                                                                                                                                                                                          |
 | `weight` (Premium)       | `integer`        | no        | Weight from 0 to 9 the board is scoped to                                                                                                                                                           |
+
+### `project.clear_runner_cache`
+
+> Clear a project's CI/CD runner caches by moving it to a new cache index, which deletes no stored cache. Returns: a success confirmation naming the project. See also: [`pipeline.create`](/gitlab-mcp-server/reference/tools/pipeline/#pipelinecreate), [`project.get`](#projectget).
+
+- **Meta-tool**: `gitlab_project`, action `clear_runner_cache`
+- **Individual tool**: `gitlab_project_clear_runner_cache`
+- **Tier**: Free
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Runner: Update at project. Some calls also need: Project: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#project))
+- **Behavior**: writes, not idempotent
+
+| Parameter    | Type             | Mandatory | Description                    |
+| ------------ | ---------------- | --------- | ------------------------------ |
+| `project_id` | `string/integer` | yes       | Project ID or URL-encoded path |
 
 ### `project.create`
 

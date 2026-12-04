@@ -34,7 +34,7 @@ type ArtifactsTreeInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id"          jsonschema:"Project ID or URL-encoded path,required"`
 	JobID     int64                `json:"job_id"              jsonschema:"Job ID whose artifacts archive to list,required"`
 	Path      string               `json:"path,omitempty"      jsonschema:"Directory of the archive to list, such as coverage/reports. Defaults to the root of the archive"`
-	Recursive bool                 `json:"recursive,omitempty" jsonschema:"List every entry under path at any depth, instead of only its direct children"`
+	Recursive bool                 `json:"recursive,omitempty" jsonschema:"Ask GitLab for every entry under path at any depth instead of only its direct children. GitLab 19.6 still answers the direct children either way, so list a subdirectory by passing it as path"`
 	toolutil.PaginationInput
 }
 
@@ -61,7 +61,10 @@ type ArtifactsTreeOutput struct {
 
 // artifactsTreeQuery is the query of the listing, which NewRequest encodes
 // for a GET. recursive is sent only when the caller asks for it, since
-// GitLab's default is the direct children. The page travels in
+// GitLab's default is the direct children. GitLab 19.6 answers the direct
+// children with recursive=true as well: the route reads the metadata
+// recursively, then lists Metadata::Entry#children, whose pattern matches one
+// level below the directory. The page travels in
 // [toolutil.PaginationRequestOption] rather than in an embedded
 // gl.ListOptions, whose order_by and sort the route does not declare.
 type artifactsTreeQuery struct {

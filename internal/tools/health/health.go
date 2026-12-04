@@ -37,9 +37,8 @@ type Output struct {
 	GitLabEnterprise *bool      `json:"gitlab_enterprise,omitempty"`
 	GitLabKAS        *KASOutput `json:"gitlab_kas,omitempty"`
 	// GitLabPlan is the plan of the license the instance runs under, which
-	// GET /metadata sends from GitLab 19.6 and client-go's Metadata does not
-	// model, read from the captured response (ADR-0021); absent on GitLab.com,
-	// where GitLab sends null, and before 19.6.
+	// GET /metadata sends from GitLab 19.6; absent on GitLab.com, where
+	// GitLab sends null, and before 19.6.
 	GitLabPlan     *string `json:"gitlab_plan,omitempty"`
 	Authenticated  bool    `json:"authenticated"`
 	Username       string  `json:"username,omitempty"`
@@ -150,8 +149,7 @@ func Check(ctx context.Context, client *gitlabclient.Client, _ Input) (Output, e
 
 	start := time.Now()
 
-	metaCtx, captured := gitlabclient.WithResponseCapture(ctx)
-	meta, _, err := client.GL().Metadata.GetMetadata(gl.WithContext(metaCtx))
+	meta, _, err := client.GL().Metadata.GetMetadata(gl.WithContext(ctx))
 	out.ResponseTimeMS = time.Since(start).Milliseconds()
 
 	if err != nil {
@@ -159,13 +157,7 @@ func Check(ctx context.Context, client *gitlabclient.Client, _ Input) (Output, e
 		out.Error = withoutUserinfo(fmt.Sprintf("connectivity check failed: %v", err), base.User)
 		return out, nil
 	}
-	extra, err := toolutil.CapturedMetadata(captured)
-	if err != nil {
-		out.Status = "unhealthy"
-		out.Error = withoutUserinfo(fmt.Sprintf("connectivity check failed: %v", err), base.User)
-		return out, nil
-	}
-	out.GitLabPlan = extra.Plan
+	out.GitLabPlan = meta.Plan
 
 	out.GitLabVersion = meta.Version
 	out.GitLabRevision = meta.Revision

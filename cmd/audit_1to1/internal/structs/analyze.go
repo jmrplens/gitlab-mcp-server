@@ -56,14 +56,13 @@ const (
 	docGroupMembersList   = "group_members.md#list-all-group-members"
 	docProjectMembersList = "project_members.md#list-all-members-of-a-project"
 	// The pages for the structs the review found short by a field each print
-	// that field in their example bodies, except that the lint page prints
-	// the jobs array on the existing-configuration example alone and the
-	// runner pages print job_execution_status and never created_by. The key
-	// page left the list when client-go v3.19.0 modeled the key's three, and
-	// the two pipeline pages when v3.36.0 modeled the pipeline's archived.
+	// that field in their example bodies, except that the runner pages print
+	// job_execution_status and never created_by. The key page left the list
+	// when client-go v3.19.0 modeled the key's three, the two pipeline pages
+	// when v3.36.0 modeled the pipeline's archived, and the lint page when
+	// v3.60.0 modeled the jobs array.
 	docRunnersList     = "runners.md#list-all-runners"
 	docRunnersDetails  = "runners.md#retrieve-runners-details"
-	docLintExisting    = "lint.md#validate-existing-cicd-configuration"
 	docLabelsList      = "labels.md#list-all-project-labels"
 	docGroupLabelsList = "group_labels.md#list-group-labels"
 
@@ -579,7 +578,7 @@ var docAddedFields = &declarationTable{name: "docAddedFields", entries: map[stri
 	"members.Output.group_scim_identity":      docProjectMembersList,
 	"members.Output.override":                 docProjectMembersList,
 
-	// runners, cilint, labels, pipelines: one field each (three on a runner)
+	// runners and labels: one field each (three on a runner)
 	// that the entity sends on every object and the client-go struct does not
 	// declare, read from the captured response (ADR-0021, the readers in
 	// toolutil/sent_shapes.go).
@@ -589,7 +588,6 @@ var docAddedFields = &declarationTable{name: "docAddedFields", entries: map[stri
 	"runners.DetailsOutput.created_at":           docRunnersDetails,
 	"runners.DetailsOutput.created_by":           docRunnersDetails,
 	"runners.DetailsOutput.job_execution_status": docRunnersDetails,
-	"cilint.Output.jobs":                         docLintExisting,
 	"labeldata.Output.description_html":          docLabelsList,
 	"labels.Output.description_html":             docLabelsList,
 	"grouplabels.Output.description_html":        docGroupLabelsList,

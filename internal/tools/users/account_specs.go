@@ -90,7 +90,7 @@ var accountToolMetadata = map[string]userToolMeta{
 		description:    "Update the current user's preferences. Returns: every preference after the update. See also: gitlab_user_preferences_get, gitlab_user_push_subscription_register.",
 	},
 	"gitlab_user_update_status": {
-		usage:          "Change some fields of the authenticated user's status and keep the rest: send only emoji, message, availability or clear_status_after. Use user.set_status to replace the whole status instead.",
+		usage:          "Change some fields of the authenticated user's status and keep the rest: send only emoji, message, availability or clear_status_after. GitLab keeps the message and clear time left out, but sets the speech_balloon emoji and the not_set availability when either is left out, so send them again to keep them. Use user.set_status to replace the whole status instead.",
 		aliases:        []string{"patch my status", "change my availability", "update status message", "set busy"},
 		relatedActions: []string{"user.set_status", actionUserCurrentStatus, "user.get_status"},
 		description:    "Update part of the current user's status. Returns: the emoji, message, availability and clear-status time after the update. See also: gitlab_set_user_status, gitlab_current_user_status, gitlab_get_user_status.",

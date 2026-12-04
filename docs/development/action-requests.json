@@ -761,6 +761,9 @@
         {
           "kind": "rest",
           "route": "GET /groups/:id/invitations",
+          "placeholders": {
+            "id": "group_id"
+          },
           "class": "mandatory",
           "classic": "read_api",
           "sites": [
@@ -787,6 +790,9 @@
         {
           "kind": "rest",
           "route": "GET /projects/:id/invitations",
+          "placeholders": {
+            "id": "project_id"
+          },
           "class": "mandatory",
           "classic": "read_api",
           "sites": [
@@ -24352,6 +24358,56 @@
       ]
     },
     {
+      "id": "project.clear_runner_cache",
+      "handlers": [
+        "projects.ClearRunnerCacheOutput"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id",
+          "placeholders": {
+            "id": "project_id"
+          },
+          "class": "optional",
+          "classic": "read_api",
+          "sites": [
+            "projects.runnerCacheProjectID"
+          ],
+          "sdk_methods": [
+            "Projects.GetProject"
+          ],
+          "directives": [
+            "optional: a path is read into its ID only when the caller names the project by it, since client-go's ClearRunnerCache takes an integer"
+          ]
+        },
+        {
+          "kind": "graphql",
+          "operation": "mutation runnerCacheClear (Projects.ClearRunnerCache)",
+          "root_fields": [
+            "runnerCacheClear"
+          ],
+          "positions": [
+            "runnerCacheClear"
+          ],
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "projects.ClearRunnerCache"
+          ],
+          "sdk_methods": [
+            "Projects.ClearRunnerCache"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          1
+        ]
+      ]
+    },
+    {
       "id": "project.create",
       "handlers": [
         "projects.Create"
@@ -38423,7 +38479,7 @@
           "class": "alternative",
           "classic": "api",
           "sites": [
-            "users.accountPost"
+            "users.accountPostAs"
           ]
         },
         {
@@ -38436,7 +38492,7 @@
           "class": "alternative",
           "classic": "api",
           "sites": [
-            "users.accountPost"
+            "users.accountPostAs"
           ]
         }
       ],

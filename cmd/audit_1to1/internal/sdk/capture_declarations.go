@@ -302,6 +302,11 @@ var valueCaptures = []captureDeclaration{
 		},
 		Reason: "a draft note update that keeps the draft's position sends it back whole, and client-go's NotePosition cannot hold an image position's width, height, x and y, so the position is read into the PositionOptions the update sends",
 	},
+	{
+		Type: "invites.invitationResponse", Key: "expires_at", Category: keptForValue,
+		Predicates: []waits.Predicate{waits.FieldKind{Type: "PendingInvite", Field: "ExpiresAt", Kind: "*time.Time"}},
+		Reason:     "API::Entities::Invitation exposes the member's expiry, a date column GitLab sends as 2099-12-31, and client-go's PendingInvite decodes it into a time.Time, which refuses it and fails the whole pending listing, so the listing is read off the capture with the expiry as the date it is",
+	},
 }
 
 // siblingCaptures are the keys one client-go struct a captured type is paired

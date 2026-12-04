@@ -1863,12 +1863,12 @@ Sin parámetros.
 - **Token de grano fino**: Status: Update en usuario ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#user))
 - **Comportamiento**: escribe, idempotente
 
-| Parámetro            | Tipo                                                                                  | Requerido | Descripción                                                                                                                                   |
-| -------------------- | ------------------------------------------------------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `availability`       | `string` (`busy`, `not_set`)                                                          | no        | Availability: busy or not_set                                                                                                                 |
-| `clear_status_after` | `string` (`30_minutes`, `3_hours`, `8_hours`, `1_day`, `3_days`, `7_days`, `30_days`) | no        | Time after which the status clears itself: 30_minutes, 3_hours, 8_hours, 1_day, 3_days, 7_days or 30_days                                     |
-| `emoji`              | `string`                                                                              | no        | Name of the emoji to use as the status, such as coffee. Left out, the emoji stays as it is                                                    |
-| `message`            | `string`                                                                              | no        | Status message of at most 100 characters, which may contain emoji codes. Left out, the message stays as it is, and an empty string removes it |
+| Parámetro            | Tipo                                                                                  | Requerido | Descripción                                                                                                                                                            |
+| -------------------- | ------------------------------------------------------------------------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `availability`       | `string` (`busy`, `not_set`)                                                          | no        | Availability: busy or not_set. Left out, GitLab sets not_set rather than keeping the availability the status had                                                       |
+| `clear_status_after` | `string` (`30_minutes`, `3_hours`, `8_hours`, `1_day`, `3_days`, `7_days`, `30_days`) | no        | Time after which the status clears itself: 30_minutes, 3_hours, 8_hours, 1_day, 3_days, 7_days or 30_days                                                              |
+| `emoji`              | `string`                                                                              | no        | Name of the emoji to use as the status, such as coffee. Left out, GitLab sets speech_balloon rather than keeping the emoji the status had, so send it again to keep it |
+| `message`            | `string`                                                                              | no        | Status message of at most 100 characters, which may contain emoji codes. Left out, the message stays as it is, and an empty string removes it                          |
 
 ### `user.upload_avatar`
 

@@ -246,11 +246,11 @@ func TestFormatGetMarkdown_NoKAS_Coverage(t *testing.T) {
 	}
 }
 
-// TestGet_Plan_IsReadOffTheCaptureAndLeftOutWhenNullOrAbsent verifies the
-// plan GET /metadata sends from GitLab 19.6, which client-go's Metadata does
-// not model: published as GitLab spelled it, shown on the card, and left out
-// for the null GitLab.com sends and for an older instance's answer.
-func TestGet_Plan_IsReadOffTheCaptureAndLeftOutWhenNullOrAbsent(t *testing.T) {
+// TestGet_Plan_IsPublishedAndLeftOutWhenNullOrAbsent verifies the plan GET
+// /metadata sends from GitLab 19.6, read from client-go's Metadata.Plan:
+// published as GitLab spelled it, shown on the card, and left out for the
+// null GitLab.com sends and for an older instance's answer.
+func TestGet_Plan_IsPublishedAndLeftOutWhenNullOrAbsent(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		body string
@@ -278,15 +278,17 @@ func TestGet_Plan_IsReadOffTheCaptureAndLeftOutWhenNullOrAbsent(t *testing.T) {
 	}
 }
 
-// TestGet_APlanTheTypeCannotHold_IsReported verifies a plan in a shape the
-// extra cannot hold is reported rather than published as no plan.
+// TestGet_APlanTheTypeCannotHold_IsReported verifies a plan in a shape
+// client-go's Metadata cannot hold is reported rather than published as no
+// plan.
 func TestGet_APlanTheTypeCannotHold_IsReported(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		testutil.RespondJSON(w, http.StatusOK, `{"version":"19.6.1","plan":7}`)
 	}))
-	testutil.AssertCapturedDecodeFailures(t, []testutil.CapturedCase{
-		{Name: "get", Call: func() error { _, err := Get(t.Context(), client, GetInput{}); return err }},
-	})
+	out, err := Get(t.Context(), client, GetInput{})
+	if err == nil {
+		t.Fatalf("Get() = %+v, want the decode failure of the plan", out)
+	}
 }
 
 // TestGet_ReadsTheWholeMetadataObject verifies that the handler surfaces the

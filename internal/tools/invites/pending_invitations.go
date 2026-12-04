@@ -83,11 +83,17 @@ type invitationUpdateBody struct {
 	MemberRoleID *int64      `json:"member_role_id,omitempty"`
 }
 
-// invitationResponse decodes the entity an update answers: client-go's own
-// PendingInvite for every field it models, and the invite_token it does not.
+// invitationResponse decodes API::Entities::Invitation, which an update and
+// a pending listing both answer with: client-go's own PendingInvite for every
+// field it decodes, the invite_token it does not model, and expires_at, which
+// it decodes into a time.Time although GitLab sends the member's expiry as
+// the date it is (2099-12-31), which a time.Time refuses, failing the whole
+// answer. The field here is at a shallower depth than the embedded one, so
+// encoding/json fills it and leaves PendingInvite's alone.
 type invitationResponse struct {
 	gl.PendingInvite
-	InviteToken string `json:"invite_token"`
+	ExpiresAt   *gl.ISOTime `json:"expires_at"`
+	InviteToken string      `json:"invite_token"`
 }
 
 // invitationScope carries what differs between the project and the group
@@ -171,7 +177,7 @@ func updateInvitation(ctx context.Context, client *gitlabclient.Client, scope in
 		return InvitationOutput{}, invitationWriteError(scope, err, http.StatusBadRequest,
 			"access_level must be a level the "+scopeNoun(scope)+" grants ("+inviteLevels(scope.scopeField).Choices()+"), expires_at a date in YYYY-MM-DD form, and member_role_id a custom role whose base level matches")
 	}
-	return InvitationOutput{PendingInviteOutput: toPendingInviteOutput(&invitation.PendingInvite, toolutil.InvitationExtra{InviteToken: invitation.InviteToken})}, nil
+	return InvitationOutput{PendingInviteOutput: toPendingInviteOutput(&invitation.PendingInvite, invitation.ExpiresAt, invitation.InviteToken)}, nil
 }
 
 // deleteInvitation checks the call and sends the delete, which GitLab answers

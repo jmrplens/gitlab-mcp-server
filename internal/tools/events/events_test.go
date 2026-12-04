@@ -1014,7 +1014,7 @@ func TestToProjectEventOutput_FullMirror(t *testing.T) {
 		},
 		Note: gl.ProjectEventNote{
 			ID: 9, Body: "body", Attachment: "att", System: true,
-			NoteableID: 3, NoteableType: "Issue", NoteableIID: 4, CreatedAt: &ts,
+			NoteableID: 3, NoteableType: "Issue", Internal: true, NoteableIID: 4, CreatedAt: &ts,
 			Author: gl.ProjectEventNoteAuthor{ID: 6, Username: "na", Email: "n@e", Name: "N", State: "active", AvatarURL: "av", WebURL: "wu"},
 		},
 		Data: gl.ProjectEventData{
@@ -1043,7 +1043,7 @@ func TestToProjectEventOutput_FullMirror(t *testing.T) {
 	out := toProjectEventOutput(e)
 	assertTrue(t, out.Author != nil && out.Author.ID == 5, "author")
 	assertTrue(t, out.PushData != nil && out.PushData.CommitTitle == "ct", "push_data")
-	assertTrue(t, out.Note != nil && out.Note.NoteableType == "Issue" && out.Note.Author != nil && out.Note.Author.Email == "n@e" && out.Note.CreatedAt != "", "note")
+	assertTrue(t, out.Note != nil && out.Note.NoteableType == "Issue" && out.Note.Internal && out.Note.Author != nil && out.Note.Author.Email == "n@e" && out.Note.CreatedAt != "", "note")
 }
 
 // TestToProjectEventOutput_EmptySubObjects verifies zero-valued ProjectEvent sub
@@ -1348,6 +1348,7 @@ func TestToProjectEventNoteOutput_AnySingleFilledFieldMakesTheNotePresent(t *tes
 		"system":        {System: true},
 		"noteable_id":   {NoteableID: 9},
 		"noteable_type": {NoteableType: "Issue"},
+		"internal":      {Internal: true},
 		"noteable_iid":  {NoteableIID: 11},
 	} {
 		t.Run(name, func(t *testing.T) {

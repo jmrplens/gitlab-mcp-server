@@ -105,6 +105,7 @@ func ActionSpecs(client *gitlabclient.Client, enterprise bool) []toolutil.Action
 		projectPremiumSpec(projectMutationSpec("pull_mirror_configure", toolutil.RouteAction(client, ConfigurePullMirror), "gitlab_project_pull_mirror_configure", tagMirror)),
 		projectPremiumSpec(projectMutationSpec("start_mirroring", toolutil.RouteAction(client, StartMirroringOutput), "gitlab_project_start_mirroring", tagMirror)),
 		projectMutationSpec("start_housekeeping", toolutil.RouteAction(client, StartHousekeepingOutput), "gitlab_project_start_housekeeping"),
+		projectAdditiveSpec("clear_runner_cache", toolutil.RouteAction(client, ClearRunnerCacheOutput), "gitlab_project_clear_runner_cache"),
 		projectReadSpec("repository_storage_get", toolutil.RouteAction(client, GetRepositoryStorage), "gitlab_project_repository_storage_get"),
 		projectCreateSpec("create_for_user", toolutil.RouteAction(client, CreateForUser), "gitlab_project_create_for_user", "admin"),
 	}
@@ -265,6 +266,14 @@ func projectNamedCreateSpec(name string, route toolutil.ActionRoute, individualT
 
 func projectMutationSpec(name string, route toolutil.ActionRoute, individualTool string, extraTags ...string) toolutil.ActionSpec {
 	return toolutil.NewUpdateActionSpec(name, route, projectOptions(individualTool, extraTags...))
+}
+
+// projectAdditiveSpec is a write whose repetition changes the result, so its
+// idempotentHint stays false. Clearing the runner caches is one: each call
+// moves the project to a new cache index, so a retried call also sets aside
+// the caches jobs saved after the first.
+func projectAdditiveSpec(name string, route toolutil.ActionRoute, individualTool string, extraTags ...string) toolutil.ActionSpec {
+	return toolutil.NewAdditiveActionSpec(name, route, projectOptions(individualTool, extraTags...))
 }
 
 // projectArchiveSpec is an update that asks for confirmation. Archiving does
@@ -563,6 +572,12 @@ var projectActionMeta = map[string]projectActionMetaEntry{
 		aliases:     []string{"start project housekeeping", "run repository garbage collection", "optimize project repository"},
 		related:     []string{"project.repository_storage_get", actionProjectGet},
 		description: "Start housekeeping for a project. Returns: a success confirmation naming the project. See also: gitlab_project_repository_storage_get, gitlab_project_get.",
+	},
+	"gitlab_project_clear_runner_cache": {
+		usage:       "Clear a project's CI/CD runner caches, as the Clear runner caches button of its pipelines page does. Send project_id. GitLab moves the project to a new cache index and deletes no stored cache: jobs stop using the caches saved before the clear and save new ones under the new index. Each call moves the index again, so do not repeat it to retry. Requires the Maintainer or Owner role.",
+		aliases:     []string{"clear runner caches", "reset ci cache", "clear pipeline cache", "invalidate job cache"},
+		related:     []string{"pipeline.create", "pipeline.retry", actionProjectGet},
+		description: "Clear a project's CI/CD runner caches by moving it to a new cache index, which deletes no stored cache. Returns: a success confirmation naming the project. See also: gitlab_pipeline_create, gitlab_project_get.",
 	},
 	"gitlab_project_repository_storage_get": {
 		usage:       "Get the repository storage shard a project is stored on (admin only). Send project_id.",

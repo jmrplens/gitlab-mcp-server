@@ -61,10 +61,16 @@ func CapturedRunners(capture *gitlabclient.ResponseCapture, decoded int) ([]Runn
 
 // LintJobOutput is one job of the jobs array a CI lint answer carries when
 // include_jobs is set, built by lib/gitlab/ci/lint.rb from the processed
-// configuration; client-go's ProjectLintResult does not carry the array. A
-// static check carries only, except and needs as the configuration spelled
-// them, so those three keep the JSON shape GitLab sent, and environment is
-// the name on a pipeline simulation and the configuration on a static check.
+// configuration: the name, stage and scripts client-go's ProjectLintJob
+// decodes, and the rest of the job as [LintJobExtra] reads it. A static
+// check carries only, except and needs as the configuration spelled them,
+// so those three keep the JSON shape GitLab sent, and environment is the
+// name on a pipeline simulation and the configuration on a static check.
+//
+// It is a type of its own rather than ProjectLintJob because it publishes
+// more than ProjectLintJob carries, which is why the 1:1 audit's structs
+// scope reports cilint.Output's jobs as a type mismatch and the committed
+// baseline holds that finding.
 type LintJobOutput struct {
 	Name         string   `json:"name"`
 	Stage        string   `json:"stage"`
@@ -80,16 +86,61 @@ type LintJobOutput struct {
 	Needs        any      `json:"needs,omitempty"`
 }
 
-// LintExtra is what lib/api/entities/ci/lint/result.rb sends that
-// client-go's ProjectLintResult does not carry.
-type LintExtra struct {
-	Jobs []LintJobOutput `json:"jobs"`
+// LintJobExtra is what one job of a CI lint answer carries that client-go's
+// ProjectLintJob does not: everything but the name, the stage and the three
+// scripts.
+type LintJobExtra struct {
+	TagList      []string `json:"tag_list"`
+	Only         any      `json:"only,omitempty"`
+	Except       any      `json:"except,omitempty"`
+	Environment  any      `json:"environment,omitempty"`
+	When         string   `json:"when"`
+	AllowFailure bool     `json:"allow_failure"`
+	Needs        any      `json:"needs,omitempty"`
 }
 
-// CapturedLint reads, off the captured answer to a lint request, the jobs
-// array client-go does not model.
+// LintExtra is what lib/api/entities/ci/lint/result.rb sends that
+// client-go's ProjectLintResult does not carry: the part of each job
+// ProjectLintJob leaves out, in the order GitLab sent the jobs.
+type LintExtra struct {
+	Jobs []LintJobExtra `json:"jobs"`
+}
+
+// CapturedLint reads, off the captured answer to a lint request, the part
+// of each job client-go does not model.
 func CapturedLint(capture *gitlabclient.ResponseCapture) (LintExtra, error) {
 	return capturedOne[LintExtra](capture)
+}
+
+// LintJobs joins each job client-go decoded to the part of it the capture
+// read, by position, since both decoded the same array. A count that
+// differs is reported rather than joined, as [capturedList] reports it.
+func LintJobs(jobs []gl.ProjectLintJob, extra LintExtra) ([]LintJobOutput, error) {
+	if len(extra.Jobs) != len(jobs) {
+		return nil, fmt.Errorf("the captured answer holds %d lint jobs and the SDK decoded %d", len(extra.Jobs), len(jobs))
+	}
+	if jobs == nil {
+		return nil, nil
+	}
+	out := make([]LintJobOutput, len(jobs))
+	for i, job := range jobs {
+		rest := extra.Jobs[i]
+		out[i] = LintJobOutput{
+			Name:         job.Name,
+			Stage:        job.Stage,
+			BeforeScript: job.BeforeScript,
+			Script:       job.Script,
+			AfterScript:  job.AfterScript,
+			TagList:      rest.TagList,
+			Only:         rest.Only,
+			Except:       rest.Except,
+			Environment:  rest.Environment,
+			When:         rest.When,
+			AllowFailure: rest.AllowFailure,
+			Needs:        rest.Needs,
+		}
+	}
+	return out, nil
 }
 
 // LabelExtra is what lib/api/entities/label.rb sends on a label that
@@ -600,20 +651,6 @@ type BoardExtra struct {
 	Weight *int64                   `json:"weight"`
 }
 
-// MetadataExtra is what lib/api/entities/metadata.rb sends that client-go's
-// Metadata does not model: from GitLab 19.6 the plan of the license the
-// instance runs under, null where subscriptions are scoped to each namespace
-// rather than to the instance, as on GitLab.com (metadata.md). Both the
-// metadata action and the health check ask GET /metadata, so it is shared.
-type MetadataExtra struct {
-	Plan *string `json:"plan"`
-}
-
-// CapturedMetadata reads it off the captured answer to GET /metadata.
-func CapturedMetadata(capture *gitlabclient.ResponseCapture) (MetadataExtra, error) {
-	return capturedOne[MetadataExtra](capture)
-}
-
 // CapturedBoard reads it off the captured answer to a request for one board.
 func CapturedBoard(capture *gitlabclient.ResponseCapture) (BoardExtra, error) {
 	return capturedOne[BoardExtra](capture)
@@ -1039,21 +1076,6 @@ type BillableMemberExtra struct {
 // SDK decoded.
 func CapturedBillableMembers(capture *gitlabclient.ResponseCapture, decoded int) ([]BillableMemberExtra, error) {
 	return capturedList[BillableMemberExtra](capture, decoded, "billable members")
-}
-
-// InvitationExtra is the token lib/api/entities/invitation.rb exposes under no
-// condition and client-go's PendingInvite does not model. It is what the
-// invitation URL a recipient follows is built from, so a caller allowed to
-// list a group's pending invitations can reissue one without the mail.
-type InvitationExtra struct {
-	InviteToken string `json:"invite_token"`
-}
-
-// CapturedPendingInvites reads it off the captured answer to a list of pending
-// invitations, one extra per invitation in order, the count held to what the
-// SDK decoded.
-func CapturedPendingInvites(capture *gitlabclient.ResponseCapture, decoded int) ([]InvitationExtra, error) {
-	return capturedList[InvitationExtra](capture, decoded, "invitations")
 }
 
 // MergeRequestExtra is what lib/api/entities/merge_request_basic.rb sends that

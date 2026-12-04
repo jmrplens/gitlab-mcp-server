@@ -43,7 +43,7 @@ PKGS=./cmd/... ./internal/...
 # Keep in lockstep with MCP_PUBLISHER_VERSION in .github/workflows/release.yml:
 # this one validates the manifest, that one publishes it. check-server-json
 # refuses to run when the two disagree.
-MCP_PUBLISHER_VERSION=v1.8.9
+MCP_PUBLISHER_VERSION=v1.8.21
 # The publisher is installed once per pinned version into a directory named
 # after that version, so a stale binary can never validate with another
 # release, and CI caches that directory by version instead of resolving the
@@ -1234,8 +1234,8 @@ check-site-headers:
 # a test of cmd/audit_image_vulns holds the two to one version. Its signature
 # verifies against Aqua's release workflow at that tag:
 #   cosign verify $(TRIVY_IMAGE) --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-#     --certificate-identity https://github.com/aquasecurity/trivy/.github/workflows/reusable-release.yaml@refs/tags/v0.76.2
-TRIVY_IMAGE=ghcr.io/aquasecurity/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
+#     --certificate-identity https://github.com/aquasecurity/trivy/.github/workflows/reusable-release.yaml@refs/tags/v0.77.0
+TRIVY_IMAGE=ghcr.io/aquasecurity/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
 IMAGE_VULNS_PLATFORMS ?= linux/amd64,linux/arm64
 IMAGE_VULNS_DIR=dist/image-vulns
 
@@ -1834,7 +1834,7 @@ sync-npm-version:
 	go run ./cmd/release_packages/ npm --sync-only --version "$$(tr -d '[:space:]' < VERSION)"
 
 ## validate-npm: build the npm packages and validate them inside a clean
-## node:24 container, so the check never installs anything on the host. Runs
+## node:26 container, so the check never installs anything on the host. Runs
 ## structural checks on all 7 packages plus a real install + MCP handshake for
 ## the container's native platform (linux-x64).
 ##   make validate-npm NPM_BINARIES=dist
@@ -1845,7 +1845,7 @@ validate-npm: release-packages-tool-linux
 	BINARIES=$$(CDPATH= cd -- "$(NPM_BINARIES)" && pwd) || exit 1; \
 	docker run --rm \
 		-v "$(CURDIR):/work" -v "$$BINARIES:/binaries:ro" \
-		-w /work node:24 sh -euc ' \
+		-w /work node:26 sh -euc ' \
 			$(RELEASE_PACKAGES_LINUX) npm --binaries /binaries --version '"$$VER"' && \
 			$(RELEASE_PACKAGES_LINUX) validate-npm --version '"$$VER"
 
@@ -1937,7 +1937,7 @@ gen-nuget: release-packages-tool
 ## behaviour is an SDK property (10.0.404 is what was verified); bump the
 ## digest deliberately.
 ##   make validate-nuget NUGET_BINARIES=dist
-NUGET_SDK_IMAGE=mcr.microsoft.com/dotnet/sdk:10.0.404@sha256:fe0fd4e93bd2fbb47c883b7a6369e5c8d3db8bf01cdc5981f6ee35fbdf3ff4fb
+NUGET_SDK_IMAGE=mcr.microsoft.com/dotnet/sdk:10.0.404@sha256:cf3f65c82e25016f002204a1940137934f5a368b4fa7084b6b744b08a4832eff
 validate-nuget: release-packages-tool-linux
 	@command -v docker >/dev/null || { echo "ERROR: Docker is required for isolated validation (or use validate-nuget-local)"; exit 1; }
 	@test -n "$(NUGET_BINARIES)" || { echo "ERROR: set NUGET_BINARIES=<dir of release binaries>"; exit 1; }
@@ -1984,7 +1984,7 @@ publish-nuget: release-packages-tool
 # Pinned: the CLI has already changed its verb contract under this target
 # once (publish -> update, a new positional gitUrl); bump deliberately after
 # verifying `plugin update --dir` still holds.
-LOBEHUB_MARKET_CLI_VERSION := 0.0.46
+LOBEHUB_MARKET_CLI_VERSION := 0.0.49
 
 publish-lobehub: check-lhm-manifest
 	@command -v node >/dev/null || { echo "ERROR: Node.js >= 22 is required"; exit 1; }

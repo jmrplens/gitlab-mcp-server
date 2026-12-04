@@ -108623,7 +108623,7 @@
   },
   {
     "name": "gitlab_job_artifacts_tree",
-    "description": "List the files and directories of a CI job's artifacts archive, at one directory or recursively, with pagination. Returns: entries with name, path, type (file or directory), size and Unix mode. See also: gitlab_job_download_single_artifact, gitlab_job_artifacts, gitlab_job_get.",
+    "description": "List the files and directories of a CI job's artifacts archive, one directory at a time, with pagination. Returns: entries with name, path, type (file or directory), size and Unix mode. See also: gitlab_job_download_single_artifact, gitlab_job_artifacts, gitlab_job_get.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -108654,7 +108654,7 @@
           ]
         },
         "recursive": {
-          "description": "List every entry under path at any depth, instead of only its direct children",
+          "description": "Ask GitLab for every entry under path at any depth instead of only its direct children. GitLab 19.6 still answers the direct children either way, so list a subdirectory by passing it as path",
           "type": "boolean"
         }
       },
@@ -181866,6 +181866,57 @@
     }
   },
   {
+    "name": "gitlab_project_clear_runner_cache",
+    "description": "Clear a project's CI/CD runner caches by moving it to a new cache index, which deletes no stored cache. Returns: a success confirmation naming the project. See also: gitlab_pipeline_create, gitlab_project_get.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "project_id": {
+          "description": "Project ID or URL-encoded path",
+          "type": [
+            "string",
+            "integer"
+          ]
+        }
+      },
+      "required": [
+        "project_id"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "message": {
+          "type": "string"
+        },
+        "next_steps": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "status",
+        "message"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    }
+  },
+  {
     "name": "gitlab_project_create",
     "description": "Create a new GitLab project. Returns: the created project with id, path_with_namespace, default_branch, visibility, and web URL. See also: gitlab_project_get, gitlab_project_update, gitlab_project_create_for_user.",
     "inputSchema": {
@@ -187017,6 +187068,9 @@
                   "id": {
                     "type": "integer"
                   },
+                  "internal": {
+                    "type": "boolean"
+                  },
                   "noteable_id": {
                     "type": "integer"
                   },
@@ -187032,7 +187086,8 @@
                 },
                 "required": [
                   "id",
-                  "system"
+                  "system",
+                  "internal"
                 ],
                 "type": [
                   "null",
@@ -221223,7 +221278,7 @@
       "additionalProperties": false,
       "properties": {
         "exclude_paths": {
-          "description": "Paths to leave out of the archive",
+          "description": "Paths to leave out of the archive, each one the commit holds: GitLab answers 404 for a path it does not",
           "items": {
             "type": "string"
           },
@@ -251581,7 +251636,7 @@
       "additionalProperties": false,
       "properties": {
         "availability": {
-          "description": "Availability: busy or not_set",
+          "description": "Availability: busy or not_set. Left out, GitLab sets not_set rather than keeping the availability the status had",
           "enum": [
             "busy",
             "not_set"
@@ -251608,7 +251663,7 @@
           ]
         },
         "emoji": {
-          "description": "Name of the emoji to use as the status, such as coffee. Left out, the emoji stays as it is",
+          "description": "Name of the emoji to use as the status, such as coffee. Left out, GitLab sets speech_balloon rather than keeping the emoji the status had, so send it again to keep it",
           "type": [
             "null",
             "string"

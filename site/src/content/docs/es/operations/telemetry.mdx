@@ -296,7 +296,7 @@ Grafana está en `http://localhost:3000`, sin inicio de sesión, y su vista
 La [tabla de arriba](#autenticarse-ante-tu-colector) es la mitad de cada
 esquema que corresponde al servidor. La mitad del colector es una extensión de
 autenticación en su receptor: `bearertokenauth` para un token bearer,
-`basicauth` para la autenticación básica, y otra vez `bearertokenauth`, con un
+`basic_auth` para la autenticación básica, y otra vez `bearertokenauth`, con un
 nombre de cabecera propio y sin esquema, para una clave de API. Cada bloque de
 abajo es una capa que se superpone. Guárdalo junto a la configuración, móntalo
 en el colector y arranca el colector con los dos ficheros, que fusiona en orden:
@@ -334,7 +334,7 @@ service:
 ```yaml title="auth-basic.yaml"
 # Servidor: OTEL_EXPORTER_OTLP_HEADERS=Authorization=Basic%20<base64 de usuario:clave>
 extensions:
-  basicauth:
+  basic_auth:
     htpasswd:
       inline: |
         ${env:COLLECTOR_USER}:${env:COLLECTOR_PASSWORD}
@@ -343,12 +343,12 @@ receivers:
     protocols:
       grpc:
         auth:
-          authenticator: basicauth
+          authenticator: basic_auth
       http:
         auth:
-          authenticator: basicauth
+          authenticator: basic_auth
 service:
-  extensions: [basicauth]
+  extensions: [basic_auth]
 ```
 
 ```yaml title="auth-api-key.yaml"

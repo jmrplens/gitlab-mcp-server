@@ -50,7 +50,7 @@ type ArchiveDownloadInput struct {
 	RefType         string               `json:"ref_type,omitempty"          jsonschema:"Type of the ref in sha when a branch and a tag share its name: heads (the branch) or tags (the tag)"`
 	Format          string               `json:"format,omitempty"            jsonschema:"Archive format: tar.gz, tar.bz2, tbz, tbz2, tb2, bz2, tar, gz, tgz or zip (default: tar.gz)"`
 	Path            string               `json:"path,omitempty"              jsonschema:"Subdirectory of the repository to archive (default: the whole repository)"`
-	ExcludePaths    []string             `json:"exclude_paths,omitempty"     jsonschema:"Paths to leave out of the archive"`
+	ExcludePaths    []string             `json:"exclude_paths,omitempty"     jsonschema:"Paths to leave out of the archive, each one the commit holds: GitLab answers 404 for a path it does not"`
 	IncludeLFSBlobs *bool                `json:"include_lfs_blobs,omitempty" jsonschema:"Include the objects of Git LFS files rather than their pointers (default true)"`
 }
 
@@ -111,7 +111,7 @@ func DownloadArchive(ctx context.Context, client *gitlabclient.Client, input Arc
 			return ArchiveDownloadOutput{}, toolutil.WrapErrWithHint(opArchiveDownload, err, errArchiveTooLarge)
 		}
 		return ArchiveDownloadOutput{}, toolutil.WrapErrWithStatusHint(opArchiveDownload, err, http.StatusNotFound,
-			"verify project_id with project.get and sha with branch.list or tag.list; an empty repository has no archive")
+			"verify project_id with project.get and sha with branch.list or tag.list; path and every exclude_paths entry must exist at sha, and an empty repository has no archive")
 	}
 	return ArchiveDownloadOutput{
 		ProjectID:     string(input.ProjectID),

@@ -5,9 +5,12 @@
 // Compact two-state light/dark theme toggle (no "auto") for the header.
 // Integrates with Starlight's own theme system: it writes the same
 // `starlight-theme` localStorage key and `documentElement.dataset.theme` that
-// Starlight's built-in ThemeSelect uses, and calls
-// `StarlightThemeProvider.updatePickers()` so any other theme picker on the
-// page (e.g. the mobile menu drawer) stays in sync. The icon shown is the
+// Starlight's built-in ThemeSelect uses, and sets the value of every
+// `starlight-theme-select select` on the page (e.g. the mobile menu drawer's)
+// so it stays in sync, the way ThemeSelect's own change handler does; Starlight
+// 0.43 removed the `StarlightThemeProvider.updatePickers()` global this used
+// to call. Setting a value fires no change event, so the pickers' own handling
+// is left as it is. The icon shown is the
 // *target* mode: a sun while dark (tap → light), a moon while light
 // (tap → dark).
 import { Icon } from "@astrojs/starlight/components";
@@ -41,12 +44,11 @@ const label = Astro.locals.t("themeSelect.accessibleLabel");
 				} catch {
 					/* localStorage unavailable (private mode): theme still applies for this page */
 				}
-				const provider = (
-					window as unknown as {
-						StarlightThemeProvider?: { updatePickers(theme: string): void };
-					}
-				).StarlightThemeProvider;
-				provider?.updatePickers(next);
+				document
+					.querySelectorAll<HTMLSelectElement>("starlight-theme-select select")
+					.forEach((select) => {
+						select.value = next;
+					});
 			});
 		}
 	}

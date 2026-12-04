@@ -1,6 +1,6 @@
 # gitlab-mcp-server. Full Reference
 
-> Version 3.8.0 | up to 1194 tools | 34 base meta-tools; 51 self-managed enterprise meta-tools; 52 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
+> Version 3.8.0 | up to 1195 tools | 34 base meta-tools; 51 self-managed enterprise meta-tools; 52 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
 
 ## Dynamic Toolset
 
@@ -5505,7 +5505,7 @@ Use {"action":"list","params":{...}}. The only top-level keys are action and par
 Action params schema: gitlab://tools/gitlab_job.<action>. A domain.action ID below is the action after the dot on the gitlab_<domain> tool, or that tool itself where it takes no action, so job.list is {"action":"list"} on this one.
 Action guidance:
 - artifacts: Download the full artifact archive for a CI job by project_id and job_id. Use this to retrieve all build outputs as a base64-encoded archive, or one report the job produced (junit, cobertura, sast, dotenv and the rest) by naming it in file_type, which needs GitLab 19.4 or later: an older instance ignores file_type and answers with the archive. An artifact over 1 MB comes back with its size and no content, since a prefix of one cannot be opened. Prefer job.download_single_artifact for one file of the archive, taking its path from the job's artifacts:paths.
-- artifacts_tree: List the files and directories of a CI job's artifacts archive by project_id and job_id, with each entry's path, type, size and mode, without downloading the archive. Use it to find the artifact_path job.download_single_artifact takes. Name a directory in path to list it instead of the root, set recursive to list everything under it at any depth, and page with page and per_page. Needs GitLab 18.8 or later and an archive uploaded with its metadata, which GitLab Runner sends.
+- artifacts_tree: List the files and directories of a CI job's artifacts archive by project_id and job_id, with each entry's path, type, size and mode, without downloading the archive. Use it to find the artifact_path job.download_single_artifact takes. Name a directory in path to list it instead of the root, and page with page and per_page. recursive asks for everything under path at any depth, but GitLab 19.6 answers the direct children with it too, so walk a subdirectory by listing it as path. Needs GitLab 18.8 or later and an archive uploaded with its metadata, which GitLab Runner sends.
 - cancel: Cancel a running or pending CI job by project_id and job_id. Use force:true to cancel jobs already in a non-cancellable state (requires GitLab v17.2+).
 - delete_artifacts: Delete the artifacts for one CI job by project_id and job_id. Use this destructive action to free storage for a finished job. Requires Maintainer+ role.
 - delete_project_artifacts: Delete every eligible artifact across a project by project_id. Use this irreversible bulk action to reclaim storage across all jobs. Requires Maintainer+ role.
@@ -5537,7 +5537,7 @@ Parameter guidance:
 - artifacts_tree.job_id: job_identifier. Source: Numeric CI job ID from pipeline/job list output or user-provided context. Avoid: job_id is the global database ID, not the per-pipeline index. Do not pass a pipeline ID as job_id.
 - artifacts_tree.path: artifact_directory. Source: A directory of the archive, as the path of a directory entry an earlier listing answered. Leave it out to list the root. Avoid: path names a directory to list, not a file to read: a file's path goes to job.download_single_artifact as artifact_path.
 - artifacts_tree.project_id: scope_project. Source: Project ID or full namespace path that owns the job. Avoid: Use project_id for project scope. pipeline_id and job_id are not substitutes for project_id.
-- artifacts_tree.recursive: listing_depth. Source: true to list every entry under path at any depth. Leave it out for the direct children alone. Avoid: A recursive listing of a large archive spans many pages: page through it with page and per_page.
+- artifacts_tree.recursive: listing_depth. Source: true to ask for every entry under path at any depth. Leave it out for the direct children alone. Avoid: GitLab 19.6 answers the direct children of path whether recursive is set or not: list a subdirectory by passing it as path.
 - cancel.job_id: job_identifier. Source: Numeric CI job ID from pipeline/job list output or user-provided context. Avoid: job_id is the global database ID, not the per-pipeline index. Do not pass a pipeline ID as job_id.
 - cancel.project_id: scope_project. Source: Project ID or full namespace path that owns the job. Avoid: Use project_id for project scope. pipeline_id and job_id are not substitutes for project_id.
 - delete_artifacts.job_id: job_identifier. Source: Numeric CI job ID from pipeline/job list output or user-provided context. Avoid: job_id is the global database ID, not the per-pipeline index. Do not pass a pipeline ID as job_id.
@@ -7727,6 +7727,7 @@ Action guidance:
 - board_list_list: Enumerate the columns of an issue board in order to see how the kanban workflow stages are arranged.
 - board_list_update: Move an issue board column to a new position to reorder the kanban workflow stages.
 - board_update: Rename an issue board or toggle its Open and Closed columns, and on Premium and Ultimate retune its assignee, milestone, label, and weight scope.
+- clear_runner_cache: Clear a project's CI/CD runner caches, as the Clear runner caches button of its pipelines page does. Send project_id. GitLab moves the project to a new cache index and deletes no stored cache: jobs stop using the caches saved before the clear and save new ones under the new index. Each call moves the index again, so do not repeat it to retry. Requires the Maintainer or Owner role.
 - create: Create a new project in a namespace you can write to. Provide name, path or both (GitLab derives the one left out), and optionally namespace_id, visibility, description. Use create_for_user to create on behalf of another user as admin.
 - create_for_user: Create a project owned by a specific user (admin only). Provide user_id and name. The project is created in that user's personal namespace.
 - create_fork_relation: Create a fork relationship linking a project to an upstream source project. Send project_id and the upstream fork_id (or forked_from_id). The response is the downstream project itself.
@@ -7854,6 +7855,7 @@ Parameter guidance:
 - board_list_list.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - board_list_update.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - board_update.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
+- clear_runner_cache.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - create.namespace_id: scope_namespace. Source: Namespace ID (numeric) of the target group or user namespace.
 - create.path: path_component. Source: Path component relative to the project or repository root (no leading slash).
 - create_for_user.namespace_id: scope_namespace. Source: Namespace ID (numeric) of the target group or user namespace.
@@ -8343,6 +8345,14 @@ Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
 
 ```json
 {"additionalProperties":false,"properties":{"assignee":{"additionalProperties":false,"properties":{"avatar_url":{"type":"string"},"id":{"type":"integer"},"name":{"type":"string"},"state":{"type":"string"},"username":{"type":"string"},"web_url":{"type":"string"}},"required":["id","username","name","state","avatar_url","web_url"],"type":["null","object"]},"group":{"additionalProperties":false,"properties":{"id":{"type":"integer"},"name":{"type":"string"},"web_url":{"type":"string"}},"required":["id","name"],"type":["null","object"]},"hide_backlog_list":{"type":"boolean"},"hide_closed_list":{"type":"boolean"},"id":{"type":"integer"},"labels":{"items":{"additionalProperties":false,"properties":{"color":{"type":"string"},"description":{"type":"string"},"id":{"type":"integer"},"name":{"type":"string"}},"required":["id","name","color","description"],"type":["null","object"]},"type":["null","array"]},"lists":{"items":{"additionalProperties":false,"properties":{"assignee":{"additionalProperties":false,"properties":{"id":{"type":"integer"},"name":{"type":"string"},"username":{"type":"string"}},"required":["id","name","username"],"type":["null","object"]},"id":{"type":"integer"},"iteration":{"additionalProperties":false,"properties":{"created_at":{"type":"string"},"description":{"type":"string"},"due_date":{"type":"string"},"group_id":{"type":"integer"},"id":{"type":"integer"},"iid":{"type":"integer"},"sequence":{"type":"integer"},"start_date":{"type":"string"},"state":{"type":"integer"},"title":{"type":"string"},"updated_at":{"type":"string"},"web_url":{"type":"string"}},"required":["id","iid","sequence","group_id","title","description","state","web_url"],"type":["null","object"]},"label":{"additionalProperties":false,"properties":{"color":{"type":"string"},"description":{"type":"string"},"name":{"type":"string"}},"required":["name","color","description"],"type":["null","object"]},"limit_metric":{"type":"string"},"max_issue_count":{"type":"integer"},"max_issue_weight":{"type":"integer"},"milestone":{"additionalProperties":false,"properties":{"created_at":{"type":"string"},"description":{"type":"string"},"due_date":{"type":"string"},"id":{"type":"integer"},"iid":{"type":"integer"},"project_id":{"type":"integer"},"start_date":{"type":"string"},"state":{"type":"string"},"title":{"type":"string"},"updated_at":{"type":"string"},"web_url":{"type":"string"}},"required":["id","iid","project_id","title","description","state","web_url"],"type":["null","object"]},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"position":{"type":"integer"},"status":{"additionalProperties":false,"properties":{"category":{"type":"string"},"color":{"type":"string"},"description":{"type":"string"},"icon_name":{"type":"string"},"id":{"type":"integer"},"name":{"type":"string"},"position":{"type":"integer"}},"required":["id","name","icon_name","color","position","category"],"type":["null","object"]}},"required":["id","position"],"type":"object"},"type":["null","array"]},"milestone":{"additionalProperties":false,"properties":{"created_at":{"type":"string"},"description":{"type":"string"},"due_date":{"type":"string"},"id":{"type":"integer"},"iid":{"type":"integer"},"project_id":{"type":"integer"},"start_date":{"type":"string"},"state":{"type":"string"},"title":{"type":"string"},"updated_at":{"type":"string"},"web_url":{"type":"string"}},"required":["id","iid","project_id","title","description","state","web_url"],"type":["null","object"]},"name":{"type":"string"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"project":{"additionalProperties":false,"properties":{"avatar_url":{"type":"string"},"created_at":{"type":"string"},"default_branch":{"type":"string"},"forks_count":{"type":"integer"},"http_url_to_repo":{"type":"string"},"id":{"type":"integer"},"last_activity_at":{"type":"string"},"name":{"type":"string"},"name_with_namespace":{"type":"string"},"path":{"type":"string"},"path_with_namespace":{"type":"string"},"readme_url":{"type":"string"},"ssh_url_to_repo":{"type":"string"},"star_count":{"type":"integer"},"tag_list":{"items":{"type":"string"},"type":["null","array"]},"topics":{"items":{"type":"string"},"type":["null","array"]},"web_url":{"type":"string"}},"required":["id"],"type":["null","object"]},"weight":{"type":["null","integer"]}},"required":["id","name","hide_backlog_list","hide_closed_list"],"type":"object"}
+```
+
+</details>
+
+<details><summary>clear_runner_cache</summary>
+
+```json
+{"additionalProperties":false,"properties":{"message":{"type":"string"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"status":{"type":"string"}},"required":["status","message"],"type":"object"}
 ```
 
 </details>
@@ -11894,7 +11904,7 @@ Action guidance:
 - unblock: Unblock a previously blocked user by user_id (admin only). Use when the prompt asks to restore a blocked user's access.
 - unfollow: Unfollow a user by user_id as the authenticated user. Unfollowing a user not followed changes nothing and says so.
 - update_service_account: Update an instance-level service account. Allows updating name, username, and email. Returns: updated service account with id, username, name, email, and unconfirmed_email. Admin-only.
-- update_status: Change some fields of the authenticated user's status and keep the rest: send only emoji, message, availability or clear_status_after. Use user.set_status to replace the whole status instead.
+- update_status: Change some fields of the authenticated user's status and keep the rest: send only emoji, message, availability or clear_status_after. GitLab keeps the message and clear time left out, but sets the speech_balloon emoji and the not_set availability when either is left out, so send them again to keep them. Use user.set_status to replace the whole status instead.
 - upload_avatar: Set or replace the current authenticated user's avatar image. Provide a filename plus exactly one of file_path (a local image on the MCP server) or content_base64 (base64-encoded JPG/PNG/GIF under 200 KB). Targets the token's own user. There is no user_id parameter.
 - vscode_settings_delete_all: Delete every VS Code setting the authenticated user synced through GitLab, in every context, in one call. Destructive and irreversible: to change one resource, store it with user.vscode_settings_update instead of deleting them all.
 - vscode_settings_get: Read one synced VS Code resource by resource_name and id. GitLab keeps one version of each resource and answers it whatever the id. A resource never stored is answered as not found.
@@ -12383,7 +12393,7 @@ Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
 <details><summary>event_list_project</summary>
 
 ```json
-{"additionalProperties":false,"properties":{"events":{"items":{"additionalProperties":false,"properties":{"action_name":{"type":"string"},"author":{"additionalProperties":false,"properties":{"avatar_url":{"type":"string"},"created_at":{"type":"string"},"id":{"type":"integer"},"name":{"type":"string"},"state":{"type":"string"},"username":{"type":"string"},"web_url":{"type":"string"}},"required":["id"],"type":["null","object"]},"author_id":{"type":"integer"},"author_username":{"type":"string"},"created_at":{"type":"string"},"id":{"type":"integer"},"imported":{"type":"boolean"},"imported_from":{"type":"string"},"note":{"additionalProperties":false,"properties":{"attachment":{"type":"string"},"author":{"additionalProperties":false,"properties":{"avatar_url":{"type":"string"},"email":{"type":"string"},"id":{"type":"integer"},"name":{"type":"string"},"state":{"type":"string"},"username":{"type":"string"},"web_url":{"type":"string"}},"required":["id"],"type":["null","object"]},"body":{"type":"string"},"created_at":{"type":"string"},"id":{"type":"integer"},"noteable_id":{"type":"integer"},"noteable_iid":{"type":"integer"},"noteable_type":{"type":"string"},"system":{"type":"boolean"}},"required":["id","system"],"type":["null","object"]},"project_id":{"type":"integer"},"push_data":{"additionalProperties":false,"properties":{"action":{"type":"string"},"commit_count":{"type":"integer"},"commit_from":{"type":"string"},"commit_title":{"type":"string"},"commit_to":{"type":"string"},"ref":{"type":"string"},"ref_type":{"type":"string"}},"required":["commit_count"],"type":["null","object"]},"target_id":{"type":"integer"},"target_iid":{"type":"integer"},"target_title":{"type":"string"},"target_type":{"type":"string"},"target_url":{"type":"string"},"wiki_page":{"additionalProperties":false,"properties":{"format":{"type":"string"},"slug":{"type":"string"},"title":{"type":"string"},"wiki_page_meta_id":{"type":"integer"}},"type":["null","object"]}},"required":["id","project_id","action_name","author_id","imported"],"type":"object"},"type":["null","array"]},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"pagination":{"additionalProperties":false,"properties":{"has_more":{"type":"boolean"},"next_page":{"type":"integer"},"next_page_token":{"type":"string"},"page":{"type":"integer"},"per_page":{"type":"integer"},"prev_page":{"type":"integer"},"total_items":{"type":"integer"},"total_pages":{"type":"integer"}},"required":["page","per_page","total_items","total_pages","next_page","prev_page","has_more"],"type":"object"}},"required":["events","pagination"],"type":"object"}
+{"additionalProperties":false,"properties":{"events":{"items":{"additionalProperties":false,"properties":{"action_name":{"type":"string"},"author":{"additionalProperties":false,"properties":{"avatar_url":{"type":"string"},"created_at":{"type":"string"},"id":{"type":"integer"},"name":{"type":"string"},"state":{"type":"string"},"username":{"type":"string"},"web_url":{"type":"string"}},"required":["id"],"type":["null","object"]},"author_id":{"type":"integer"},"author_username":{"type":"string"},"created_at":{"type":"string"},"id":{"type":"integer"},"imported":{"type":"boolean"},"imported_from":{"type":"string"},"note":{"additionalProperties":false,"properties":{"attachment":{"type":"string"},"author":{"additionalProperties":false,"properties":{"avatar_url":{"type":"string"},"email":{"type":"string"},"id":{"type":"integer"},"name":{"type":"string"},"state":{"type":"string"},"username":{"type":"string"},"web_url":{"type":"string"}},"required":["id"],"type":["null","object"]},"body":{"type":"string"},"created_at":{"type":"string"},"id":{"type":"integer"},"internal":{"type":"boolean"},"noteable_id":{"type":"integer"},"noteable_iid":{"type":"integer"},"noteable_type":{"type":"string"},"system":{"type":"boolean"}},"required":["id","system","internal"],"type":["null","object"]},"project_id":{"type":"integer"},"push_data":{"additionalProperties":false,"properties":{"action":{"type":"string"},"commit_count":{"type":"integer"},"commit_from":{"type":"string"},"commit_title":{"type":"string"},"commit_to":{"type":"string"},"ref":{"type":"string"},"ref_type":{"type":"string"}},"required":["commit_count"],"type":["null","object"]},"target_id":{"type":"integer"},"target_iid":{"type":"integer"},"target_title":{"type":"string"},"target_type":{"type":"string"},"target_url":{"type":"string"},"wiki_page":{"additionalProperties":false,"properties":{"format":{"type":"string"},"slug":{"type":"string"},"title":{"type":"string"},"wiki_page_meta_id":{"type":"integer"}},"type":["null","object"]}},"required":["id","project_id","action_name","author_id","imported"],"type":"object"},"type":["null","array"]},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"pagination":{"additionalProperties":false,"properties":{"has_more":{"type":"boolean"},"next_page":{"type":"integer"},"next_page_token":{"type":"string"},"page":{"type":"integer"},"per_page":{"type":"integer"},"prev_page":{"type":"integer"},"total_items":{"type":"integer"},"total_pages":{"type":"integer"}},"required":["page","per_page","total_items","total_pages","next_page","prev_page","has_more"],"type":"object"}},"required":["events","pagination"],"type":"object"}
 ```
 
 </details>
@@ -14459,7 +14469,7 @@ Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
 
 ## Individual Tools
 
-When `GITLAB_MCP_TOOL_SURFACE=individual`, up to 1194 individual tools are registered on GitLab.com Enterprise/Premium; self-managed Enterprise/Premium registers 1173.
+When `GITLAB_MCP_TOOL_SURFACE=individual`, up to 1195 individual tools are registered on GitLab.com Enterprise/Premium; self-managed Enterprise/Premium registers 1174.
 Grouped by domain:
 
 ### access (8 tools)
@@ -21978,7 +21988,7 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_job_artifacts_tree
 
-List the files and directories of a CI job's artifacts archive, at one directory or recursively, with pagination. Returns: entries with name, path, type (file or directory), size and Unix mode. See also: gitlab_job_download_single_artifact, gitlab_job_artifacts, gitlab_job_get.
+List the files and directories of a CI job's artifacts archive, one directory at a time, with pagination. Returns: entries with name, path, type (file or directory), size and Unix mode. See also: gitlab_job_download_single_artifact, gitlab_job_artifacts, gitlab_job_get.
 
 **Parameters:**
 
@@ -21987,7 +21997,7 @@ List the files and directories of a CI job's artifacts archive, at one directory
 - `path` (string): Directory of the archive to list, such as coverage/reports. Defaults to the root of the archive
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `recursive` (boolean): List every entry under path at any depth, instead of only its direct children
+- `recursive` (boolean): Ask GitLab for every entry under path at any depth instead of only its direct children. GitLab 19.6 still answers the direct children either way, so list a subdirectory by passing it as path
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -26191,7 +26201,7 @@ Preview how a project badge's link_url and image_url resolve after placeholder i
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
-### project (96 tools)
+### project (97 tools)
 
 #### gitlab_project_access_token_create
 
@@ -26406,6 +26416,16 @@ Archive a project, making it read-only in GitLab. Requires confirmation. Returns
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 
 Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
+#### gitlab_project_clear_runner_cache
+
+Clear a project's CI/CD runner caches by moving it to a new cache index, which deletes no stored cache. Returns: a success confirmation naming the project. See also: gitlab_pipeline_create, gitlab_project_get.
+
+**Parameters:**
+
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+
+Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
 
 #### gitlab_project_create
 
@@ -28614,7 +28634,7 @@ Download a repository archive of a ref, optionally of one subdirectory and witho
 
 **Parameters:**
 
-- `exclude_paths` (array of strings): Paths to leave out of the archive
+- `exclude_paths` (array of strings): Paths to leave out of the archive, each one the commit holds: GitLab answers 404 for a path it does not
 - `format` (string): Archive format: tar.gz, tar.bz2, tbz, tbz2, tb2, bz2, tar, gz, tgz or zip (default: tar.gz)
 - `include_lfs_blobs` (boolean): Include the objects of Git LFS files rather than their pointers (default true)
 - `path` (string): Subdirectory of the repository to archive (default: the whole repository)
@@ -31178,9 +31198,9 @@ Update part of the current user's status. Returns: the emoji, message, availabil
 
 **Parameters:**
 
-- `availability` (string): Availability: busy or not_set
+- `availability` (string): Availability: busy or not_set. Left out, GitLab sets not_set rather than keeping the availability the status had
 - `clear_status_after` (string): Time after which the status clears itself: 30_minutes, 3_hours, 8_hours, 1_day, 3_days, 7_days or 30_days
-- `emoji` (string): Name of the emoji to use as the status, such as coffee. Left out, the emoji stays as it is
+- `emoji` (string): Name of the emoji to use as the status, such as coffee. Left out, GitLab sets speech_balloon rather than keeping the emoji the status had, so send it again to keep it
 - `message` (string): Status message of at most 100 characters, which may contain emoji codes. Left out, the message stays as it is, and an empty string removes it
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true

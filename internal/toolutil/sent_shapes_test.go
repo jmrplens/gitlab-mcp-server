@@ -41,7 +41,7 @@ func TestCapturedReaders_ReadWhatTheSDKDoesNotModel(t *testing.T) {
 			body: `{"valid":true,"jobs":[{"name":"job","stage":"test","before_script":[],"script":["echo"],"after_script":[],"tag_list":[],"only":{"refs":["branches"]},"except":null,"environment":null,"when":"on_success","allow_failure":false,"needs":null}]}`,
 			want: func(v any) bool {
 				l, _ := v.(LintExtra)
-				return len(l.Jobs) == 1 && l.Jobs[0].Name == "job" && l.Jobs[0].Script[0] == "echo" && l.Jobs[0].Only != nil && l.Jobs[0].Except == nil && l.Jobs[0].When == "on_success"
+				return len(l.Jobs) == 1 && l.Jobs[0].TagList != nil && l.Jobs[0].Only != nil && l.Jobs[0].Except == nil && l.Jobs[0].When == "on_success"
 			},
 		},
 		{
@@ -68,6 +68,33 @@ func TestCapturedReaders_ReadWhatTheSDKDoesNotModel(t *testing.T) {
 				t.Errorf("read on a capture nothing ran under = %v, want ErrNoResponseCaptured", err)
 			}
 		})
+	}
+}
+
+// TestLintJobs_JoinsEachJobByPosition verifies a lint job is published with
+// the name, stage and scripts client-go decoded and the rest the capture
+// read, that no jobs stay no jobs, and that a count the two decodes do not
+// share is reported rather than joined.
+func TestLintJobs_JoinsEachJobByPosition(t *testing.T) {
+	jobs := []gl.ProjectLintJob{
+		{Name: "build", Stage: "test", Script: []string{"make"}},
+		{Name: "deploy", Stage: "deploy", Script: []string{"ship"}},
+	}
+	extra := LintExtra{Jobs: []LintJobExtra{
+		{TagList: []string{"docker"}, When: "manual", AllowFailure: true},
+		{TagList: []string{"linux"}, When: "on_success"},
+	}}
+	got, err := LintJobs(jobs, extra)
+	if err != nil || len(got) != 2 ||
+		got[0].Name != "build" || got[0].Script[0] != "make" || got[0].TagList[0] != "docker" || got[0].When != "manual" || !got[0].AllowFailure ||
+		got[1].Name != "deploy" || got[1].Script[0] != "ship" || got[1].TagList[0] != "linux" || got[1].When != "on_success" || got[1].AllowFailure {
+		t.Errorf("LintJobs() = %+v, %v; want each job joined to the captured rest at its own position", got, err)
+	}
+	if none, noneErr := LintJobs(nil, LintExtra{}); noneErr != nil || none != nil {
+		t.Errorf("LintJobs(no jobs) = %+v, %v; want nil, nil", none, noneErr)
+	}
+	if short, shortErr := LintJobs(jobs, LintExtra{}); shortErr == nil || !strings.Contains(shortErr.Error(), "0 lint jobs and the SDK decoded 2") {
+		t.Errorf("LintJobs(count mismatch) = %+v, %v; want the counts named", short, shortErr)
 	}
 }
 
@@ -536,15 +563,6 @@ func tailReaderCases() []capturedReaderCase {
 				return len(e) == 1 && e[0].Locked && e[0].PublicEmail == "pub@example.com"
 			},
 		},
-		{
-			name: "pending invitation",
-			read: first(func(c *gitlabclient.ResponseCapture, n int) (any, error) { return CapturedPendingInvites(c, n) }),
-			body: `[{"invite_email":"invitee@example.com","invite_token":"abc123"}]`,
-			want: func(v any) bool {
-				e, _ := v.([]InvitationExtra)
-				return len(e) == 1 && e[0].InviteToken == "abc123"
-			},
-		},
 	}
 }
 
@@ -705,10 +723,6 @@ func TestCapturedTailListReaders_HoldTheCountToTheSDKs(t *testing.T) {
 		}},
 		{"billable members", func(c *gitlabclient.ResponseCapture, n int) (int, error) {
 			x, e := CapturedBillableMembers(c, n)
-			return len(x), e
-		}},
-		{"invitations", func(c *gitlabclient.ResponseCapture, n int) (int, error) {
-			x, e := CapturedPendingInvites(c, n)
 			return len(x), e
 		}},
 	} {
