@@ -2,7 +2,7 @@
 title: "Packages and container registry"
 description: "The package registry and the container registry: publish and download generic packages, browse and delete packages, images and tags, and manage protection rules."
 sidebar:
-  order: 29
+  order: 30
 tableOfContents:
   maxHeadingLevel: 2
 ---
@@ -26,52 +26,388 @@ Protection rules restrict who may push or delete packages and container images: 
 
 ## How to call it
 
-- **Dynamic**, the default surface: call `gitlab_execute_action` with `action` set to the action's ID, such as `package.delete`, and its parameters in `params`. `gitlab_find_action` finds an ID from a description of the task.
-- **Meta** (`GITLAB_MCP_TOOL_SURFACE=meta`): call `gitlab_package` with `action` set to the action's name, such as `delete`, and its parameters in `params`.
-- **Individual** (`GITLAB_MCP_TOOL_SURFACE=individual`): call the action's own tool, such as `gitlab_package_delete`, with its parameters as the arguments.
+- **Dynamic**, the default surface: call `gitlab_execute_action` with `action` set to the action's ID, such as `package.cargo_crate_download`, and its parameters in `params`. `gitlab_find_action` finds an ID from a description of the task.
+- **Meta** (`GITLAB_MCP_TOOL_SURFACE=meta`): call `gitlab_package` with `action` set to the action's name, such as `cargo_crate_download`, and its parameters in `params`.
+- **Individual** (`GITLAB_MCP_TOOL_SURFACE=individual`): call the action's own tool, such as `gitlab_package_cargo_crate_download`, with its parameters as the arguments.
 
 ## Availability
 
-Every tier serves the whole group, on self-managed instances and on GitLab.com alike.
+How many of these actions an instance serves at each tier, out of a total of 83:
 
-Read-only actions: 12 of 30, the ones a deployment in read-only mode keeps. A token with `read_api` and not `api` is served 13 of the 30.
+- **Free**: 81
+- **Premium**: 83
+- **Ultimate**: 83
+
+Read-only actions: 59 of 83, the ones a deployment in read-only mode keeps. A token with `read_api` and not `api` is served 60 of the 83.
 
 ## Actions
 
 The description of each action, and of each of its parameters, is the text the server serves for it on the default surface, quoted as served. The token lines say what GitLab 19.6.1 requires of a token for the requests each action sends; on an instance with Admin Mode turned on, an action only an administrator may run also needs `admin_mode`. A destructive action runs only once confirmed, unless `GITLAB_MCP_YOLO_MODE` (or `AUTOPILOT`) skips that step: the dynamic surface needs `confirm: true` on `gitlab_execute_action`, and the other two take a `confirm` parameter or the client's prompt ([Destructive actions](/gitlab-mcp-server/operations/security/#destructive-actions)).
 
-| Action                                                                 | Individual                              |
-| ---------------------------------------------------------------------- | --------------------------------------- |
-| [`package.delete`](#packagedelete)                                     | `gitlab_package_delete`                 |
-| [`package.download`](#packagedownload)                                 | `gitlab_package_download`               |
-| [`package.file_delete`](#packagefile_delete)                           | `gitlab_package_file_delete`            |
-| [`package.file_list`](#packagefile_list)                               | `gitlab_package_file_list`              |
-| [`package.get`](#packageget)                                           | `gitlab_package_get`                    |
-| [`package.group_list`](#packagegroup_list)                             | `gitlab_list_group_packages`            |
-| [`package.list`](#packagelist)                                         | `gitlab_package_list`                   |
-| [`package.protection_rule_create`](#packageprotection_rule_create)     | `gitlab_create_package_protection_rule` |
-| [`package.protection_rule_delete`](#packageprotection_rule_delete)     | `gitlab_delete_package_protection_rule` |
-| [`package.protection_rule_list`](#packageprotection_rule_list)         | `gitlab_list_package_protection_rules`  |
-| [`package.protection_rule_update`](#packageprotection_rule_update)     | `gitlab_update_package_protection_rule` |
-| [`package.publish`](#packagepublish)                                   | `gitlab_package_publish`                |
-| [`package.publish_and_link`](#packagepublish_and_link)                 | `gitlab_package_publish_and_link`       |
-| [`package.publish_directory`](#packagepublish_directory)               | `gitlab_package_publish_directory`      |
-| [`package.registry_delete`](#packageregistry_delete)                   | `gitlab_registry_delete_repository`     |
-| [`package.registry_get`](#packageregistry_get)                         | `gitlab_registry_get_repository`        |
-| [`package.registry_list_group`](#packageregistry_list_group)           | `gitlab_registry_list_group`            |
-| [`package.registry_list_project`](#packageregistry_list_project)       | `gitlab_registry_list_project`          |
-| [`package.registry_rule_create`](#packageregistry_rule_create)         | `gitlab_registry_protection_create`     |
-| [`package.registry_rule_delete`](#packageregistry_rule_delete)         | `gitlab_registry_protection_delete`     |
-| [`package.registry_rule_list`](#packageregistry_rule_list)             | `gitlab_registry_protection_list`       |
-| [`package.registry_rule_update`](#packageregistry_rule_update)         | `gitlab_registry_protection_update`     |
-| [`package.registry_tag_delete`](#packageregistry_tag_delete)           | `gitlab_registry_delete_tag`            |
-| [`package.registry_tag_delete_bulk`](#packageregistry_tag_delete_bulk) | `gitlab_registry_delete_tags_bulk`      |
-| [`package.registry_tag_get`](#packageregistry_tag_get)                 | `gitlab_registry_get_tag`               |
-| [`package.registry_tag_list`](#packageregistry_tag_list)               | `gitlab_registry_list_tags`             |
-| [`package.registry_tag_rule_create`](#packageregistry_tag_rule_create) | `gitlab_registry_tag_protection_create` |
-| [`package.registry_tag_rule_delete`](#packageregistry_tag_rule_delete) | `gitlab_registry_tag_protection_delete` |
-| [`package.registry_tag_rule_list`](#packageregistry_tag_rule_list)     | `gitlab_registry_tag_protection_list`   |
-| [`package.registry_tag_rule_update`](#packageregistry_tag_rule_update) | `gitlab_registry_tag_protection_update` |
+| Action                                                                                         | Tier    | Individual                                            |
+| ---------------------------------------------------------------------------------------------- | ------- | ----------------------------------------------------- |
+| [`package.cargo_crate_download`](#packagecargo_crate_download)                                 | Free    | `gitlab_package_cargo_crate_download`                 |
+| [`package.composer_archive_download`](#packagecomposer_archive_download)                       | Free    | `gitlab_package_composer_archive_download`            |
+| [`package.conan_package_file_download`](#packageconan_package_file_download)                   | Free    | `gitlab_package_conan_package_file_download`          |
+| [`package.conan_ping`](#packageconan_ping)                                                     | Free    | `gitlab_package_conan_ping`                           |
+| [`package.conan_recipe_file_download`](#packageconan_recipe_file_download)                     | Free    | `gitlab_package_conan_recipe_file_download`           |
+| [`package.conan_v2_package_file_download`](#packageconan_v2_package_file_download)             | Free    | `gitlab_package_conan_v2_package_file_download`       |
+| [`package.conan_v2_recipe_file_download`](#packageconan_v2_recipe_file_download)               | Free    | `gitlab_package_conan_v2_recipe_file_download`        |
+| [`package.debian_distribution_create`](#packagedebian_distribution_create)                     | Free    | `gitlab_package_debian_distribution_create`           |
+| [`package.debian_distribution_delete`](#packagedebian_distribution_delete)                     | Free    | `gitlab_package_debian_distribution_delete`           |
+| [`package.debian_distribution_get`](#packagedebian_distribution_get)                           | Free    | `gitlab_package_debian_distribution_get`              |
+| [`package.debian_distribution_key_get`](#packagedebian_distribution_key_get)                   | Free    | `gitlab_package_debian_distribution_key_get`          |
+| [`package.debian_distribution_list`](#packagedebian_distribution_list)                         | Free    | `gitlab_package_debian_distribution_list`             |
+| [`package.debian_distribution_update`](#packagedebian_distribution_update)                     | Free    | `gitlab_package_debian_distribution_update`           |
+| [`package.debian_file_download`](#packagedebian_file_download)                                 | Free    | `gitlab_package_debian_file_download`                 |
+| [`package.delete`](#packagedelete)                                                             | Free    | `gitlab_package_delete`                               |
+| [`package.dependency_proxy_maven_download`](#packagedependency_proxy_maven_download)           | Premium | `gitlab_package_dependency_proxy_maven_download`      |
+| [`package.dependency_proxy_npm_download`](#packagedependency_proxy_npm_download)               | Premium | `gitlab_package_dependency_proxy_npm_download`        |
+| [`package.download`](#packagedownload)                                                         | Free    | `gitlab_package_download`                             |
+| [`package.file_delete`](#packagefile_delete)                                                   | Free    | `gitlab_package_file_delete`                          |
+| [`package.file_download`](#packagefile_download)                                               | Free    | `gitlab_package_file_download`                        |
+| [`package.file_list`](#packagefile_list)                                                       | Free    | `gitlab_package_file_list`                            |
+| [`package.get`](#packageget)                                                                   | Free    | `gitlab_package_get`                                  |
+| [`package.go_module_file_download`](#packagego_module_file_download)                           | Free    | `gitlab_package_go_module_file_download`              |
+| [`package.go_module_source_download`](#packagego_module_source_download)                       | Free    | `gitlab_package_go_module_source_download`            |
+| [`package.group_debian_distribution_create`](#packagegroup_debian_distribution_create)         | Free    | `gitlab_package_group_debian_distribution_create`     |
+| [`package.group_debian_distribution_delete`](#packagegroup_debian_distribution_delete)         | Free    | `gitlab_package_group_debian_distribution_delete`     |
+| [`package.group_debian_distribution_get`](#packagegroup_debian_distribution_get)               | Free    | `gitlab_package_group_debian_distribution_get`        |
+| [`package.group_debian_distribution_key_get`](#packagegroup_debian_distribution_key_get)       | Free    | `gitlab_package_group_debian_distribution_key_get`    |
+| [`package.group_debian_distribution_list`](#packagegroup_debian_distribution_list)             | Free    | `gitlab_package_group_debian_distribution_list`       |
+| [`package.group_debian_distribution_update`](#packagegroup_debian_distribution_update)         | Free    | `gitlab_package_group_debian_distribution_update`     |
+| [`package.group_debian_file_download`](#packagegroup_debian_file_download)                     | Free    | `gitlab_package_group_debian_file_download`           |
+| [`package.group_list`](#packagegroup_list)                                                     | Free    | `gitlab_list_group_packages`                          |
+| [`package.group_maven_file_download`](#packagegroup_maven_file_download)                       | Free    | `gitlab_package_group_maven_file_download`            |
+| [`package.group_nuget_index`](#packagegroup_nuget_index)                                       | Free    | `gitlab_package_group_nuget_index`                    |
+| [`package.group_nuget_symbol_file_download`](#packagegroup_nuget_symbol_file_download)         | Free    | `gitlab_package_group_nuget_symbol_file_download`     |
+| [`package.group_nuget_v2_index`](#packagegroup_nuget_v2_index)                                 | Free    | `gitlab_package_group_nuget_v2_index`                 |
+| [`package.group_nuget_v2_metadata`](#packagegroup_nuget_v2_metadata)                           | Free    | `gitlab_package_group_nuget_v2_metadata`              |
+| [`package.group_pypi_file_download`](#packagegroup_pypi_file_download)                         | Free    | `gitlab_package_group_pypi_file_download`             |
+| [`package.helm_chart_download`](#packagehelm_chart_download)                                   | Free    | `gitlab_package_helm_chart_download`                  |
+| [`package.instance_conan_package_file_download`](#packageinstance_conan_package_file_download) | Free    | `gitlab_package_instance_conan_package_file_download` |
+| [`package.instance_conan_ping`](#packageinstance_conan_ping)                                   | Free    | `gitlab_package_instance_conan_ping`                  |
+| [`package.instance_conan_recipe_file_download`](#packageinstance_conan_recipe_file_download)   | Free    | `gitlab_package_instance_conan_recipe_file_download`  |
+| [`package.instance_maven_file_download`](#packageinstance_maven_file_download)                 | Free    | `gitlab_package_instance_maven_file_download`         |
+| [`package.list`](#packagelist)                                                                 | Free    | `gitlab_package_list`                                 |
+| [`package.maven_file_download`](#packagemaven_file_download)                                   | Free    | `gitlab_package_maven_file_download`                  |
+| [`package.npm_tarball_download`](#packagenpm_tarball_download)                                 | Free    | `gitlab_package_npm_tarball_download`                 |
+| [`package.nuget_index`](#packagenuget_index)                                                   | Free    | `gitlab_package_nuget_index`                          |
+| [`package.nuget_package_download`](#packagenuget_package_download)                             | Free    | `gitlab_package_nuget_package_download`               |
+| [`package.nuget_symbol_file_download`](#packagenuget_symbol_file_download)                     | Free    | `gitlab_package_nuget_symbol_file_download`           |
+| [`package.nuget_v2_find_by_id`](#packagenuget_v2_find_by_id)                                   | Free    | `gitlab_package_nuget_v2_find_by_id`                  |
+| [`package.nuget_v2_index`](#packagenuget_v2_index)                                             | Free    | `gitlab_package_nuget_v2_index`                       |
+| [`package.nuget_v2_metadata`](#packagenuget_v2_metadata)                                       | Free    | `gitlab_package_nuget_v2_metadata`                    |
+| [`package.nuget_v2_package_get`](#packagenuget_v2_package_get)                                 | Free    | `gitlab_package_nuget_v2_package_get`                 |
+| [`package.nuget_v2_package_list`](#packagenuget_v2_package_list)                               | Free    | `gitlab_package_nuget_v2_package_list`                |
+| [`package.pipeline_list`](#packagepipeline_list)                                               | Free    | `gitlab_package_pipeline_list`                        |
+| [`package.protection_rule_create`](#packageprotection_rule_create)                             | Free    | `gitlab_create_package_protection_rule`               |
+| [`package.protection_rule_delete`](#packageprotection_rule_delete)                             | Free    | `gitlab_delete_package_protection_rule`               |
+| [`package.protection_rule_list`](#packageprotection_rule_list)                                 | Free    | `gitlab_list_package_protection_rules`                |
+| [`package.protection_rule_update`](#packageprotection_rule_update)                             | Free    | `gitlab_update_package_protection_rule`               |
+| [`package.publish`](#packagepublish)                                                           | Free    | `gitlab_package_publish`                              |
+| [`package.publish_and_link`](#packagepublish_and_link)                                         | Free    | `gitlab_package_publish_and_link`                     |
+| [`package.publish_directory`](#packagepublish_directory)                                       | Free    | `gitlab_package_publish_directory`                    |
+| [`package.pypi_file_download`](#packagepypi_file_download)                                     | Free    | `gitlab_package_pypi_file_download`                   |
+| [`package.registry_delete`](#packageregistry_delete)                                           | Free    | `gitlab_registry_delete_repository`                   |
+| [`package.registry_get`](#packageregistry_get)                                                 | Free    | `gitlab_registry_get_repository`                      |
+| [`package.registry_list_group`](#packageregistry_list_group)                                   | Free    | `gitlab_registry_list_group`                          |
+| [`package.registry_list_project`](#packageregistry_list_project)                               | Free    | `gitlab_registry_list_project`                        |
+| [`package.registry_rule_create`](#packageregistry_rule_create)                                 | Free    | `gitlab_registry_protection_create`                   |
+| [`package.registry_rule_delete`](#packageregistry_rule_delete)                                 | Free    | `gitlab_registry_protection_delete`                   |
+| [`package.registry_rule_list`](#packageregistry_rule_list)                                     | Free    | `gitlab_registry_protection_list`                     |
+| [`package.registry_rule_update`](#packageregistry_rule_update)                                 | Free    | `gitlab_registry_protection_update`                   |
+| [`package.registry_tag_delete`](#packageregistry_tag_delete)                                   | Free    | `gitlab_registry_delete_tag`                          |
+| [`package.registry_tag_delete_bulk`](#packageregistry_tag_delete_bulk)                         | Free    | `gitlab_registry_delete_tags_bulk`                    |
+| [`package.registry_tag_get`](#packageregistry_tag_get)                                         | Free    | `gitlab_registry_get_tag`                             |
+| [`package.registry_tag_list`](#packageregistry_tag_list)                                       | Free    | `gitlab_registry_list_tags`                           |
+| [`package.registry_tag_rule_create`](#packageregistry_tag_rule_create)                         | Free    | `gitlab_registry_tag_protection_create`               |
+| [`package.registry_tag_rule_delete`](#packageregistry_tag_rule_delete)                         | Free    | `gitlab_registry_tag_protection_delete`               |
+| [`package.registry_tag_rule_list`](#packageregistry_tag_rule_list)                             | Free    | `gitlab_registry_tag_protection_list`                 |
+| [`package.registry_tag_rule_update`](#packageregistry_tag_rule_update)                         | Free    | `gitlab_registry_tag_protection_update`               |
+| [`package.rpm_file_download`](#packagerpm_file_download)                                       | Free    | `gitlab_package_rpm_file_download`                    |
+| [`package.rubygem_download`](#packagerubygem_download)                                         | Free    | `gitlab_package_rubygem_download`                     |
+| [`package.terraform_module_download`](#packageterraform_module_download)                       | Free    | `gitlab_package_terraform_module_download`            |
+| [`package.terraform_module_version_download`](#packageterraform_module_version_download)       | Free    | `gitlab_package_terraform_module_version_download`    |
+
+### `package.cargo_crate_download`
+
+> Download a crate from a project's Cargo registry. Returns: the file bytes base64-encoded in content_base64, its content type and decoded size_bytes. See also: [`package.list`](#packagelist).
+
+- **Meta-tool**: `gitlab_package`, action `cargo_crate_download`
+- **Individual tool**: `gitlab_package_cargo_crate_download`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Package: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
+- **Behavior**: read-only, idempotent
+
+| Parameter         | Type             | Mandatory | Description                      |
+| ----------------- | ---------------- | --------- | -------------------------------- |
+| `package_name`    | `string`         | yes       | The crate name                   |
+| `package_version` | `string`         | yes       | The crate version, such as 1.0.0 |
+| `project_id`      | `string/integer` | yes       | Project ID or URL-encoded path   |
+
+### `package.composer_archive_download`
+
+> Download a Composer package's archive from a project. Returns: the file bytes base64-encoded in content_base64, its content type and decoded size_bytes. See also: [`package.list`](#packagelist).
+
+- **Meta-tool**: `gitlab_package`, action `composer_archive_download`
+- **Individual tool**: `gitlab_package_composer_archive_download`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Package: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
+- **Behavior**: read-only, idempotent
+
+| Parameter      | Type             | Mandatory | Description                                                                                      |
+| -------------- | ---------------- | --------- | ------------------------------------------------------------------------------------------------ |
+| `package_name` | `string`         | yes       | The Composer package name, vendor included, such as my-vendor/my-package                         |
+| `project_id`   | `string/integer` | yes       | Project ID or URL-encoded path                                                                   |
+| `sha`          | `string`         | yes       | The commit SHA of the package version, as its dist reference in the repository metadata names it |
+
+### `package.conan_package_file_download`
+
+> Download a package file from a project's Conan v1 remote. Returns: the file bytes base64-encoded in content_base64, its content type and decoded size_bytes. See also: [`package.conan_recipe_file_download`](#packageconan_recipe_file_download), [`package.conan_v2_package_file_download`](#packageconan_v2_package_file_download).
+
+- **Meta-tool**: `gitlab_package`, action `conan_package_file_download`
+- **Individual tool**: `gitlab_package_conan_package_file_download`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Package: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
+- **Behavior**: read-only, idempotent
+
+| Parameter                 | Type             | Mandatory | Description                                                                                              |
+| ------------------------- | ---------------- | --------- | -------------------------------------------------------------------------------------------------------- |
+| `conan_package_reference` | `string`         | yes       | The package reference, the hash Conan computes from the package's settings and options                   |
+| `file_name`               | `string`         | yes       | The package file, such as conaninfo.txt, conanmanifest.txt or conan_package.tgz                          |
+| `package_channel`         | `string`         | yes       | The recipe's channel, such as stable, or _ for a recipe published without one                            |
+| `package_name`            | `string`         | yes       | The recipe name                                                                                          |
+| `package_username`        | `string`         | yes       | The recipe's user: the project's full path with + in place of /, or _ for a recipe published without one |
+| `package_version`         | `string`         | yes       | The recipe version, such as 1.0.0                                                                        |
+| `project_id`              | `string/integer` | yes       | Project ID or URL-encoded path                                                                           |
+| `package_revision`        | `string`         | no        | The package revision. The v1 remote serves revision 0 alone, its default                                 |
+| `recipe_revision`         | `string`         | no        | The recipe revision. The v1 remote serves revision 0 alone, its default                                  |
+
+### `package.conan_ping`
+
+> Check a project's Conan remote. Returns: whether it answered and the capabilities header it sent. See also: [`package.instance_conan_ping`](#packageinstance_conan_ping).
+
+- **Meta-tool**: `gitlab_package`, action `conan_ping`
+- **Individual tool**: `gitlab_package_conan_ping`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: a request GitLab does not judge by the grant ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
+- **Behavior**: read-only, idempotent
+
+| Parameter    | Type             | Mandatory | Description                    |
+| ------------ | ---------------- | --------- | ------------------------------ |
+| `project_id` | `string/integer` | yes       | Project ID or URL-encoded path |
+
+### `package.conan_recipe_file_download`
+
+> Download a recipe file from a project's Conan v1 remote. Returns: the file bytes base64-encoded in content_base64, its content type and decoded size_bytes. See also: [`package.conan_package_file_download`](#packageconan_package_file_download), [`package.conan_v2_recipe_file_download`](#packageconan_v2_recipe_file_download).
+
+- **Meta-tool**: `gitlab_package`, action `conan_recipe_file_download`
+- **Individual tool**: `gitlab_package_conan_recipe_file_download`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Package: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
+- **Behavior**: read-only, idempotent
+
+| Parameter          | Type             | Mandatory | Description                                                                                              |
+| ------------------ | ---------------- | --------- | -------------------------------------------------------------------------------------------------------- |
+| `file_name`        | `string`         | yes       | The recipe file, such as conanfile.py, conanmanifest.txt or conan_export.tgz                             |
+| `package_channel`  | `string`         | yes       | The recipe's channel, such as stable, or _ for a recipe published without one                            |
+| `package_name`     | `string`         | yes       | The recipe name                                                                                          |
+| `package_username` | `string`         | yes       | The recipe's user: the project's full path with + in place of /, or _ for a recipe published without one |
+| `package_version`  | `string`         | yes       | The recipe version, such as 1.0.0                                                                        |
+| `project_id`       | `string/integer` | yes       | Project ID or URL-encoded path                                                                           |
+| `recipe_revision`  | `string`         | no        | The recipe revision. The v1 remote serves revision 0 alone, its default                                  |
+
+### `package.conan_v2_package_file_download`
+
+> Download a package file from a project's Conan v2 remote. Returns: the file bytes base64-encoded in content_base64, its content type and decoded size_bytes. See also: [`package.conan_v2_recipe_file_download`](#packageconan_v2_recipe_file_download).
+
+- **Meta-tool**: `gitlab_package`, action `conan_v2_package_file_download`
+- **Individual tool**: `gitlab_package_conan_v2_package_file_download`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Package: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
+- **Behavior**: read-only, idempotent
+
+| Parameter                 | Type             | Mandatory | Description                                                                                              |
+| ------------------------- | ---------------- | --------- | -------------------------------------------------------------------------------------------------------- |
+| `conan_package_reference` | `string`         | yes       | The package reference, the hash Conan computes from the package's settings and options                   |
+| `file_name`               | `string`         | yes       | The package file, such as conaninfo.txt, conanmanifest.txt or conan_package.tgz                          |
+| `package_channel`         | `string`         | yes       | The recipe's channel, such as stable, or _ for a recipe published without one                            |
+| `package_name`            | `string`         | yes       | The recipe name                                                                                          |
+| `package_revision`        | `string`         | yes       | The package revision, the hash conan list prints for it                                                  |
+| `package_username`        | `string`         | yes       | The recipe's user: the project's full path with + in place of /, or _ for a recipe published without one |
+| `package_version`         | `string`         | yes       | The recipe version, such as 1.0.0                                                                        |
+| `project_id`              | `string/integer` | yes       | Project ID or URL-encoded path                                                                           |
+| `recipe_revision`         | `string`         | yes       | The recipe revision, the hash conan list prints for it                                                   |
+
+### `package.conan_v2_recipe_file_download`
+
+> Download a recipe file from a project's Conan v2 remote. Returns: the file bytes base64-encoded in content_base64, its content type and decoded size_bytes. See also: [`package.conan_v2_package_file_download`](#packageconan_v2_package_file_download).
+
+- **Meta-tool**: `gitlab_package`, action `conan_v2_recipe_file_download`
+- **Individual tool**: `gitlab_package_conan_v2_recipe_file_download`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Package: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
+- **Behavior**: read-only, idempotent
+
+| Parameter          | Type             | Mandatory | Description                                                                                              |
+| ------------------ | ---------------- | --------- | -------------------------------------------------------------------------------------------------------- |
+| `file_name`        | `string`         | yes       | The recipe file, such as conanfile.py, conanmanifest.txt or conan_export.tgz                             |
+| `package_channel`  | `string`         | yes       | The recipe's channel, such as stable, or _ for a recipe published without one                            |
+| `package_name`     | `string`         | yes       | The recipe name                                                                                          |
+| `package_username` | `string`         | yes       | The recipe's user: the project's full path with + in place of /, or _ for a recipe published without one |
+| `package_version`  | `string`         | yes       | The recipe version, such as 1.0.0                                                                        |
+| `project_id`       | `string/integer` | yes       | Project ID or URL-encoded path                                                                           |
+| `recipe_revision`  | `string`         | yes       | The recipe revision, the hash conan list prints for it                                                   |
+
+### `package.debian_distribution_create`
+
+> Create a Debian distribution in a project. Returns: the created distribution with its components and architectures. See also: [`package.debian_distribution_update`](#packagedebian_distribution_update), [`package.debian_distribution_list`](#packagedebian_distribution_list).
+
+- **Meta-tool**: `gitlab_package`, action `debian_distribution_create`
+- **Individual tool**: `gitlab_package_debian_distribution_create`
+- **Tier**: Free
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Debian Distribution: Create at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
+- **Behavior**: writes, not idempotent
+
+| Parameter                     | Type             | Mandatory | Description                                                                                           |
+| ----------------------------- | ---------------- | --------- | ----------------------------------------------------------------------------------------------------- |
+| `codename`                    | `string`         | yes       | The codename of the new distribution, such as sid or bookworm                                         |
+| `project_id`                  | `string/integer` | yes       | Project ID or URL-encoded path                                                                        |
+| `architectures`               | `string[]`       | no        | The architectures of the distribution, such as amd64 and arm64. GitLab adds all to every distribution |
+| `components`                  | `string[]`       | no        | The components of the distribution, such as main and contrib                                          |
+| `description`                 | `string`         | no        | The description of the distribution                                                                   |
+| `label`                       | `string`         | no        | The Debian label written to the Release file                                                          |
+| `origin`                      | `string`         | no        | The Debian origin written to the Release file                                                         |
+| `suite`                       | `string`         | no        | The Debian suite (unstable, stable), letters, digits, dots and dashes                                 |
+| `valid_time_duration_seconds` | `integer`        | no        | Seconds before a client considers the Release file expired, at least 86400                            |
+| `version`                     | `string`         | no        | The Debian version of the distribution, such as 12                                                    |
+
+### `package.debian_distribution_delete`
+
+> Delete a project's Debian distribution. Returns: a deletion confirmation. See also: [`package.debian_distribution_list`](#packagedebian_distribution_list), [`package.debian_distribution_create`](#packagedebian_distribution_create).
+
+- **Meta-tool**: `gitlab_package`, action `debian_distribution_delete`
+- **Individual tool**: `gitlab_package_debian_distribution_delete`
+- **Tier**: Free
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Debian Distribution: Delete at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
+- **Behavior**: writes, destructive (needs confirmation), idempotent
+
+| Parameter    | Type             | Mandatory | Description                                               |
+| ------------ | ---------------- | --------- | --------------------------------------------------------- |
+| `codename`   | `string`         | yes       | The codename of the distribution, such as sid or bookworm |
+| `project_id` | `string/integer` | yes       | Project ID or URL-encoded path                            |
+
+### `package.debian_distribution_get`
+
+> Get one Debian distribution of a project by codename. Returns: its id, codename, suite, origin, label, version, description, validity, components and architectures. See also: [`package.debian_distribution_list`](#packagedebian_distribution_list), [`package.debian_distribution_key_get`](#packagedebian_distribution_key_get).
+
+- **Meta-tool**: `gitlab_package`, action `debian_distribution_get`
+- **Individual tool**: `gitlab_package_debian_distribution_get`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Debian Distribution: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
+- **Behavior**: read-only, idempotent
+
+| Parameter    | Type             | Mandatory | Description                                               |
+| ------------ | ---------------- | --------- | --------------------------------------------------------- |
+| `codename`   | `string`         | yes       | The codename of the distribution, such as sid or bookworm |
+| `project_id` | `string/integer` | yes       | Project ID or URL-encoded path                            |
+
+### `package.debian_distribution_key_get`
+
+> Get the public signing key of a project's Debian distribution. Returns: the codename and the ASCII-armored public key. See also: [`package.debian_distribution_get`](#packagedebian_distribution_get).
+
+- **Meta-tool**: `gitlab_package`, action `debian_distribution_key_get`
+- **Individual tool**: `gitlab_package_debian_distribution_key_get`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Debian Distribution: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
+- **Behavior**: read-only, idempotent
+
+| Parameter    | Type             | Mandatory | Description                                               |
+| ------------ | ---------------- | --------- | --------------------------------------------------------- |
+| `codename`   | `string`         | yes       | The codename of the distribution, such as sid or bookworm |
+| `project_id` | `string/integer` | yes       | Project ID or URL-encoded path                            |
+
+### `package.debian_distribution_list`
+
+> List the Debian distributions of a project. Returns: each distribution's id, codename, suite, origin, label, version, description, validity, components and architectures, with pagination. See also: [`package.debian_distribution_get`](#packagedebian_distribution_get), [`package.debian_distribution_create`](#packagedebian_distribution_create).
+
+- **Meta-tool**: `gitlab_package`, action `debian_distribution_list`
+- **Individual tool**: `gitlab_package_debian_distribution_list`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Debian Distribution: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
+- **Behavior**: read-only, idempotent
+
+| Parameter                     | Type             | Mandatory | Description                                                                                                           |
+| ----------------------------- | ---------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `project_id`                  | `string/integer` | yes       | Project ID or URL-encoded path                                                                                        |
+| `architectures`               | `string[]`       | no        | The architectures of the distribution, such as amd64 and arm64. GitLab adds all to every distribution                 |
+| `codename`                    | `string`         | no        | Return only the distribution with this codename                                                                       |
+| `components`                  | `string[]`       | no        | The components of the distribution, such as main and contrib                                                          |
+| `description`                 | `string`         | no        | The description of the distribution                                                                                   |
+| `label`                       | `string`         | no        | The Debian label written to the Release file                                                                          |
+| `origin`                      | `string`         | no        | The Debian origin written to the Release file                                                                         |
+| `page`                        | `integer`        | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page`                    | `integer`        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
+| `suite`                       | `string`         | no        | The Debian suite (unstable, stable), letters, digits, dots and dashes                                                 |
+| `valid_time_duration_seconds` | `integer`        | no        | Seconds before a client considers the Release file expired, at least 86400                                            |
+| `version`                     | `string`         | no        | The Debian version of the distribution, such as 12                                                                    |
+
+### `package.debian_distribution_update`
+
+> Update a project's Debian distribution. Returns: the updated distribution. See also: [`package.debian_distribution_get`](#packagedebian_distribution_get), [`package.debian_distribution_delete`](#packagedebian_distribution_delete).
+
+- **Meta-tool**: `gitlab_package`, action `debian_distribution_update`
+- **Individual tool**: `gitlab_package_debian_distribution_update`
+- **Tier**: Free
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Debian Distribution: Update at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
+- **Behavior**: writes, idempotent
+
+| Parameter                     | Type             | Mandatory | Description                                                                                                   |
+| ----------------------------- | ---------------- | --------- | ------------------------------------------------------------------------------------------------------------- |
+| `codename`                    | `string`         | yes       | The codename of the distribution to change, which itself cannot change                                        |
+| `project_id`                  | `string/integer` | yes       | Project ID or URL-encoded path                                                                                |
+| `architectures`               | `string[]`       | no        | The architectures of the distribution, which replace the current ones. GitLab keeps all on every distribution |
+| `components`                  | `string[]`       | no        | The components of the distribution, which replace the current ones                                            |
+| `description`                 | `string`         | no        | The description of the distribution. Empty clears it                                                          |
+| `label`                       | `string`         | no        | The Debian label written to the Release file. Empty clears it                                                 |
+| `origin`                      | `string`         | no        | The Debian origin written to the Release file. Empty clears it                                                |
+| `suite`                       | `string`         | no        | The Debian suite (unstable, stable), letters, digits, dots and dashes. Empty clears it                        |
+| `valid_time_duration_seconds` | `integer`        | no        | Seconds before a client considers the Release file expired, at least 86400                                    |
+| `version`                     | `string`         | no        | The Debian version of the distribution, such as 12. Empty clears it                                           |
+
+### `package.debian_file_download`
+
+> Download a Debian package file from a project's pool. Returns: the file bytes base64-encoded in content_base64, its content type and decoded size_bytes. See also: [`package.group_debian_file_download`](#packagegroup_debian_file_download), [`package.debian_distribution_list`](#packagedebian_distribution_list).
+
+- **Meta-tool**: `gitlab_package`, action `debian_file_download`
+- **Individual tool**: `gitlab_package_debian_file_download`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: User: Read at user; Package: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
+- **Behavior**: read-only, idempotent
+
+| Parameter         | Type             | Mandatory | Description                                                                                                                |
+| ----------------- | ---------------- | --------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `distribution`    | `string`         | yes       | The codename or suite of the distribution, such as sid                                                                     |
+| `file_name`       | `string`         | yes       | The file to download, such as my-package_1.0-1_amd64.deb                                                                   |
+| `letter`          | `string`         | yes       | The pool letter of the source package: its first letter, or lib and its fourth letter for a lib package, such as m or libm |
+| `package_name`    | `string`         | yes       | The source package name                                                                                                    |
+| `package_version` | `string`         | yes       | The package version, such as 1.0-1                                                                                         |
+| `project_id`      | `string/integer` | yes       | Project ID or URL-encoded path                                                                                             |
 
 ### `package.delete`
 
@@ -88,6 +424,40 @@ The description of each action, and of each of its parameters, is the text the s
 | ------------ | ---------------- | --------- | ------------------------------ |
 | `package_id` | `string/integer` | yes       | Package ID to delete           |
 | `project_id` | `string/integer` | yes       | Project ID or URL-encoded path |
+
+### `package.dependency_proxy_maven_download`
+
+> Download a Maven file through a project's dependency proxy for packages (Premium). Returns: the file bytes base64-encoded in content_base64, its content type and decoded size_bytes. See also: [`package.maven_file_download`](#packagemaven_file_download).
+
+- **Meta-tool**: `gitlab_package`, action `dependency_proxy_maven_download`
+- **Individual tool**: `gitlab_package_dependency_proxy_maven_download`
+- **Tier**: Premium
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Package: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
+- **Behavior**: read-only, idempotent
+
+| Parameter    | Type             | Mandatory | Description                                                                                                                                 |
+| ------------ | ---------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `file_name`  | `string`         | yes       | The file to download, such as junit-4.13.jar                                                                                                |
+| `path`       | `string`         | yes       | The Maven path of the package version: the group ID with its dots as slashes, the artifact ID and the version, such as org/junit/junit/4.13 |
+| `project_id` | `string/integer` | yes       | Project ID or URL-encoded path                                                                                                              |
+
+### `package.dependency_proxy_npm_download`
+
+> Download an npm tarball through a project's dependency proxy for packages (Premium). Returns: the file bytes base64-encoded in content_base64, its content type and decoded size_bytes. See also: [`package.npm_tarball_download`](#packagenpm_tarball_download).
+
+- **Meta-tool**: `gitlab_package`, action `dependency_proxy_npm_download`
+- **Individual tool**: `gitlab_package_dependency_proxy_npm_download`
+- **Tier**: Premium
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Package: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
+- **Behavior**: read-only, idempotent
+
+| Parameter      | Type             | Mandatory | Description                                                        |
+| -------------- | ---------------- | --------- | ------------------------------------------------------------------ |
+| `file_name`    | `string`         | yes       | The tarball's file name, such as my-package-1.0.0.tgz              |
+| `package_name` | `string`         | yes       | The npm package name, scope included, such as @my-scope/my-package |
+| `project_id`   | `string/integer` | yes       | Project ID or URL-encoded path                                     |
 
 ### `package.download`
 
@@ -126,6 +496,24 @@ The description of each action, and of each of its parameters, is the text the s
 | `package_id`      | `string/integer` | yes       | Package ID                     |
 | `project_id`      | `string/integer` | yes       | Project ID or URL-encoded path |
 
+### `package.file_download`
+
+> Download one package file by its package and file IDs. Returns: the file bytes base64-encoded in content_base64, its content type and decoded size_bytes. See also: [`package.file_list`](#packagefile_list), [`package.download`](#packagedownload).
+
+- **Meta-tool**: `gitlab_package`, action `file_download`
+- **Individual tool**: `gitlab_package_file_download`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Package: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
+- **Behavior**: read-only, idempotent
+
+| Parameter         | Type                         | Mandatory | Description                                                                                                                                                                                                                                                                                                                                                                 |
+| ----------------- | ---------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `package_file_id` | `integer`                    | yes       | Package file ID, as package.file_list returns it                                                                                                                                                                                                                                                                                                                            |
+| `package_id`      | `integer`                    | yes       | Package ID, as package.list or package.group_list returns it                                                                                                                                                                                                                                                                                                                |
+| `project_id`      | `string/integer`             | yes       | Project ID or URL-encoded path                                                                                                                                                                                                                                                                                                                                              |
+| `download_mode`   | `string` (`proxy`, `direct`) | no        | How GitLab hands over a file kept in object storage: proxy streams it through GitLab, direct redirects to object storage or a CDN, which the server follows without the credential headers once the redirect leaves the instance's host and its subdomains. GitLab honors it only when its object storage configuration allows that mode. Leave it out to keep that default |
+
 ### `package.file_list`
 
 > List the files within a single package. Returns: package files with name, size, checksums, creation time, the pipelines that built each, and pagination metadata. See also: [`package.download`](#packagedownload), [`package.file_delete`](#packagefile_delete), [`package.list`](#packagelist).
@@ -162,6 +550,183 @@ The description of each action, and of each of its parameters, is the text the s
 | `package_id` | `string/integer` | yes       | Package ID, as package.list or package.group_list returns it |
 | `project_id` | `string/integer` | yes       | Project ID or URL-encoded path                               |
 
+### `package.go_module_file_download`
+
+> Download a Go module version's go.mod from a project's proxy. Returns: the file bytes base64-encoded in content_base64, its content type and decoded size_bytes. See also: [`package.go_module_source_download`](#packagego_module_source_download).
+
+- **Meta-tool**: `gitlab_package`, action `go_module_file_download`
+- **Individual tool**: `gitlab_package_go_module_file_download`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Package: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
+- **Behavior**: read-only, idempotent
+
+| Parameter        | Type             | Mandatory | Description                                                                                                                                                          |
+| ---------------- | ---------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `module_name`    | `string`         | yes       | The module path, such as gitlab.example.com/my-group/my-project, with any uppercase letter written as ! and its lowercase as the Go module proxy protocol escapes it |
+| `module_version` | `string`         | yes       | The module version, such as v1.0.0, a tag of the project                                                                                                             |
+| `project_id`     | `string/integer` | yes       | Project ID or URL-encoded path                                                                                                                                       |
+
+### `package.go_module_source_download`
+
+> Download a Go module version's source archive from a project's proxy. Returns: the file bytes base64-encoded in content_base64, its content type and decoded size_bytes. See also: [`package.go_module_file_download`](#packagego_module_file_download).
+
+- **Meta-tool**: `gitlab_package`, action `go_module_source_download`
+- **Individual tool**: `gitlab_package_go_module_source_download`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Package: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
+- **Behavior**: read-only, idempotent
+
+| Parameter        | Type             | Mandatory | Description                                                                                                                                                          |
+| ---------------- | ---------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `module_name`    | `string`         | yes       | The module path, such as gitlab.example.com/my-group/my-project, with any uppercase letter written as ! and its lowercase as the Go module proxy protocol escapes it |
+| `module_version` | `string`         | yes       | The module version, such as v1.0.0, a tag of the project                                                                                                             |
+| `project_id`     | `string/integer` | yes       | Project ID or URL-encoded path                                                                                                                                       |
+
+### `package.group_debian_distribution_create`
+
+> Create a Debian distribution in a group. Returns: the created distribution with its components and architectures. See also: [`package.group_debian_distribution_update`](#packagegroup_debian_distribution_update), [`package.group_debian_distribution_list`](#packagegroup_debian_distribution_list).
+
+- **Meta-tool**: `gitlab_package`, action `group_debian_distribution_create`
+- **Individual tool**: `gitlab_package_group_debian_distribution_create`
+- **Tier**: Free
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Debian Distribution: Create at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
+- **Behavior**: writes, not idempotent
+
+| Parameter                     | Type             | Mandatory | Description                                                                                           |
+| ----------------------------- | ---------------- | --------- | ----------------------------------------------------------------------------------------------------- |
+| `codename`                    | `string`         | yes       | The codename of the new distribution, such as sid or bookworm                                         |
+| `group_id`                    | `string/integer` | yes       | Group ID or URL-encoded path                                                                          |
+| `architectures`               | `string[]`       | no        | The architectures of the distribution, such as amd64 and arm64. GitLab adds all to every distribution |
+| `components`                  | `string[]`       | no        | The components of the distribution, such as main and contrib                                          |
+| `description`                 | `string`         | no        | The description of the distribution                                                                   |
+| `label`                       | `string`         | no        | The Debian label written to the Release file                                                          |
+| `origin`                      | `string`         | no        | The Debian origin written to the Release file                                                         |
+| `suite`                       | `string`         | no        | The Debian suite (unstable, stable), letters, digits, dots and dashes                                 |
+| `valid_time_duration_seconds` | `integer`        | no        | Seconds before a client considers the Release file expired, at least 86400                            |
+| `version`                     | `string`         | no        | The Debian version of the distribution, such as 12                                                    |
+
+### `package.group_debian_distribution_delete`
+
+> Delete a group's Debian distribution. Returns: a deletion confirmation. See also: [`package.group_debian_distribution_list`](#packagegroup_debian_distribution_list), [`package.group_debian_distribution_create`](#packagegroup_debian_distribution_create).
+
+- **Meta-tool**: `gitlab_package`, action `group_debian_distribution_delete`
+- **Individual tool**: `gitlab_package_group_debian_distribution_delete`
+- **Tier**: Free
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Debian Distribution: Delete at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
+- **Behavior**: writes, destructive (needs confirmation), idempotent
+
+| Parameter  | Type             | Mandatory | Description                                               |
+| ---------- | ---------------- | --------- | --------------------------------------------------------- |
+| `codename` | `string`         | yes       | The codename of the distribution, such as sid or bookworm |
+| `group_id` | `string/integer` | yes       | Group ID or URL-encoded path                              |
+
+### `package.group_debian_distribution_get`
+
+> Get one Debian distribution of a group by codename. Returns: its id, codename, suite, origin, label, version, description, validity, components and architectures. See also: [`package.group_debian_distribution_list`](#packagegroup_debian_distribution_list), [`package.group_debian_distribution_key_get`](#packagegroup_debian_distribution_key_get).
+
+- **Meta-tool**: `gitlab_package`, action `group_debian_distribution_get`
+- **Individual tool**: `gitlab_package_group_debian_distribution_get`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Debian Distribution: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
+- **Behavior**: read-only, idempotent
+
+| Parameter  | Type             | Mandatory | Description                                               |
+| ---------- | ---------------- | --------- | --------------------------------------------------------- |
+| `codename` | `string`         | yes       | The codename of the distribution, such as sid or bookworm |
+| `group_id` | `string/integer` | yes       | Group ID or URL-encoded path                              |
+
+### `package.group_debian_distribution_key_get`
+
+> Get the public signing key of a group's Debian distribution. Returns: the codename and the ASCII-armored public key. See also: [`package.group_debian_distribution_get`](#packagegroup_debian_distribution_get).
+
+- **Meta-tool**: `gitlab_package`, action `group_debian_distribution_key_get`
+- **Individual tool**: `gitlab_package_group_debian_distribution_key_get`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Debian Distribution: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
+- **Behavior**: read-only, idempotent
+
+| Parameter  | Type             | Mandatory | Description                                               |
+| ---------- | ---------------- | --------- | --------------------------------------------------------- |
+| `codename` | `string`         | yes       | The codename of the distribution, such as sid or bookworm |
+| `group_id` | `string/integer` | yes       | Group ID or URL-encoded path                              |
+
+### `package.group_debian_distribution_list`
+
+> List the Debian distributions of a group. Returns: each distribution's id, codename, suite, origin, label, version, description, validity, components and architectures, with pagination. See also: [`package.group_debian_distribution_get`](#packagegroup_debian_distribution_get), [`package.debian_distribution_list`](#packagedebian_distribution_list).
+
+- **Meta-tool**: `gitlab_package`, action `group_debian_distribution_list`
+- **Individual tool**: `gitlab_package_group_debian_distribution_list`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Debian Distribution: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
+- **Behavior**: read-only, idempotent
+
+| Parameter                     | Type             | Mandatory | Description                                                                                                           |
+| ----------------------------- | ---------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `group_id`                    | `string/integer` | yes       | Group ID or URL-encoded path                                                                                          |
+| `architectures`               | `string[]`       | no        | The architectures of the distribution, such as amd64 and arm64. GitLab adds all to every distribution                 |
+| `codename`                    | `string`         | no        | Return only the distribution with this codename                                                                       |
+| `components`                  | `string[]`       | no        | The components of the distribution, such as main and contrib                                                          |
+| `description`                 | `string`         | no        | The description of the distribution                                                                                   |
+| `label`                       | `string`         | no        | The Debian label written to the Release file                                                                          |
+| `origin`                      | `string`         | no        | The Debian origin written to the Release file                                                                         |
+| `page`                        | `integer`        | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page`                    | `integer`        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
+| `suite`                       | `string`         | no        | The Debian suite (unstable, stable), letters, digits, dots and dashes                                                 |
+| `valid_time_duration_seconds` | `integer`        | no        | Seconds before a client considers the Release file expired, at least 86400                                            |
+| `version`                     | `string`         | no        | The Debian version of the distribution, such as 12                                                                    |
+
+### `package.group_debian_distribution_update`
+
+> Update a group's Debian distribution. Returns: the updated distribution. See also: [`package.group_debian_distribution_get`](#packagegroup_debian_distribution_get), [`package.group_debian_distribution_delete`](#packagegroup_debian_distribution_delete).
+
+- **Meta-tool**: `gitlab_package`, action `group_debian_distribution_update`
+- **Individual tool**: `gitlab_package_group_debian_distribution_update`
+- **Tier**: Free
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Debian Distribution: Update at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
+- **Behavior**: writes, idempotent
+
+| Parameter                     | Type             | Mandatory | Description                                                                                                   |
+| ----------------------------- | ---------------- | --------- | ------------------------------------------------------------------------------------------------------------- |
+| `codename`                    | `string`         | yes       | The codename of the distribution to change, which itself cannot change                                        |
+| `group_id`                    | `string/integer` | yes       | Group ID or URL-encoded path                                                                                  |
+| `architectures`               | `string[]`       | no        | The architectures of the distribution, which replace the current ones. GitLab keeps all on every distribution |
+| `components`                  | `string[]`       | no        | The components of the distribution, which replace the current ones                                            |
+| `description`                 | `string`         | no        | The description of the distribution. Empty clears it                                                          |
+| `label`                       | `string`         | no        | The Debian label written to the Release file. Empty clears it                                                 |
+| `origin`                      | `string`         | no        | The Debian origin written to the Release file. Empty clears it                                                |
+| `suite`                       | `string`         | no        | The Debian suite (unstable, stable), letters, digits, dots and dashes. Empty clears it                        |
+| `valid_time_duration_seconds` | `integer`        | no        | Seconds before a client considers the Release file expired, at least 86400                                    |
+| `version`                     | `string`         | no        | The Debian version of the distribution, such as 12. Empty clears it                                           |
+
+### `package.group_debian_file_download`
+
+> Download a Debian package file from a group's pool. Returns: the file bytes base64-encoded in content_base64, its content type and decoded size_bytes. See also: [`package.debian_file_download`](#packagedebian_file_download), [`package.group_debian_distribution_list`](#packagegroup_debian_distribution_list).
+
+- **Meta-tool**: `gitlab_package`, action `group_debian_file_download`
+- **Individual tool**: `gitlab_package_group_debian_file_download`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: User: Read at user; Package: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
+- **Behavior**: read-only, idempotent
+
+| Parameter         | Type             | Mandatory | Description                                                                                                                |
+| ----------------- | ---------------- | --------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `distribution`    | `string`         | yes       | The codename or suite of the distribution, such as sid                                                                     |
+| `file_name`       | `string`         | yes       | The file to download, such as my-package_1.0-1_amd64.deb                                                                   |
+| `group_id`        | `string/integer` | yes       | Group ID or URL-encoded path                                                                                               |
+| `letter`          | `string`         | yes       | The pool letter of the source package: its first letter, or lib and its fourth letter for a lib package, such as m or libm |
+| `package_name`    | `string`         | yes       | The source package name                                                                                                    |
+| `package_version` | `string`         | yes       | The package version, such as 1.0-1                                                                                         |
+| `project_id`      | `integer`        | yes       | The numeric ID of the project in the group that holds the package                                                          |
+
 ### `package.group_list`
 
 > List packages across a group and its descendant projects with optional filters and ordering. Returns: matching packages with type, status, owning project id/path, pipeline metadata, tags, _links, and pagination metadata. See also: [`package.list`](#packagelist), [`package.get`](#packageget), [`package.file_list`](#packagefile_list), [`package.delete`](#packagedelete).
@@ -187,6 +752,191 @@ The description of each action, and of each of its parameters, is the text the s
 | `sort`                | `string` (`asc`, `desc`)                                                                                         | no        | Sort direction: asc or desc                                                                                                         |
 | `status`              | `string` (`default`, `hidden`, `processing`, `error`, `pending_destruction`, `deprecated`)                       | no        | Filter by status: default, hidden, processing, error, pending_destruction, or deprecated.                                           |
 
+### `package.group_maven_file_download`
+
+> Download a Maven package file from a group's registry. Returns: the file bytes base64-encoded in content_base64, its content type and decoded size_bytes. See also: [`package.maven_file_download`](#packagemaven_file_download).
+
+- **Meta-tool**: `gitlab_package`, action `group_maven_file_download`
+- **Individual tool**: `gitlab_package_group_maven_file_download`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Package: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
+- **Behavior**: read-only, idempotent
+
+| Parameter   | Type             | Mandatory | Description                                                                                                                                              |
+| ----------- | ---------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `file_name` | `string`         | yes       | The file to download, such as my-app-1.0.jar, my-app-1.0.pom or maven-metadata.xml                                                                       |
+| `group_id`  | `string/integer` | yes       | Group ID or URL-encoded path                                                                                                                             |
+| `path`      | `string`         | yes       | The Maven path of the package version: the group ID with its dots as slashes, the artifact ID and the version, such as com/mycompany/my-app/1.0-SNAPSHOT |
+
+### `package.group_nuget_index`
+
+> Read the NuGet V3 service index of a group. Returns: the document as GitLab wrote it in content, its content type and size. See also: [`package.nuget_index`](#packagenuget_index).
+
+- **Meta-tool**: `gitlab_package`, action `group_nuget_index`
+- **Individual tool**: `gitlab_package_group_nuget_index`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: a request GitLab does not judge by the grant ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
+- **Behavior**: read-only, idempotent
+
+| Parameter  | Type             | Mandatory | Description                  |
+| ---------- | ---------------- | --------- | ---------------------------- |
+| `group_id` | `string/integer` | yes       | Group ID or URL-encoded path |
+
+### `package.group_nuget_symbol_file_download`
+
+> Download a symbol file from a group's NuGet symbol server. Returns: the file bytes base64-encoded in content_base64, its content type and decoded size_bytes. See also: [`package.nuget_symbol_file_download`](#packagenuget_symbol_file_download).
+
+- **Meta-tool**: `gitlab_package`, action `group_nuget_symbol_file_download`
+- **Individual tool**: `gitlab_package_group_nuget_symbol_file_download`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: a request GitLab does not judge by the grant ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
+- **Behavior**: read-only, idempotent
+
+| Parameter   | Type             | Mandatory | Description                                                                                                                    |
+| ----------- | ---------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `checksum`  | `string`         | yes       | The SHA-256 checksum of the symbol file, with or without its SHA256: prefix, sent as the Symbolchecksum header GitLab requires |
+| `file_name` | `string`         | yes       | The symbol file name, such as mypackage.pdb                                                                                    |
+| `group_id`  | `string/integer` | yes       | Group ID or URL-encoded path                                                                                                   |
+| `signature` | `string`         | yes       | The symbol file's signature, as the debugger asks for it, such as k813f89485474661234z7109cve5709eFFFFFFFF                     |
+
+### `package.group_nuget_v2_index`
+
+> Read the NuGet V2 service index of a group. Returns: the document as GitLab wrote it in content, its content type and size. See also: [`package.nuget_v2_index`](#packagenuget_v2_index).
+
+- **Meta-tool**: `gitlab_package`, action `group_nuget_v2_index`
+- **Individual tool**: `gitlab_package_group_nuget_v2_index`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: a request GitLab does not judge by the grant ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
+- **Behavior**: read-only, idempotent
+
+| Parameter  | Type             | Mandatory | Description                  |
+| ---------- | ---------------- | --------- | ---------------------------- |
+| `group_id` | `string/integer` | yes       | Group ID or URL-encoded path |
+
+### `package.group_nuget_v2_metadata`
+
+> Read the NuGet V2 $metadata document of a group. Returns: the document as GitLab wrote it in content, its content type and size. See also: [`package.nuget_v2_metadata`](#packagenuget_v2_metadata).
+
+- **Meta-tool**: `gitlab_package`, action `group_nuget_v2_metadata`
+- **Individual tool**: `gitlab_package_group_nuget_v2_metadata`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: a request GitLab does not judge by the grant ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
+- **Behavior**: read-only, idempotent
+
+| Parameter  | Type             | Mandatory | Description                  |
+| ---------- | ---------------- | --------- | ---------------------------- |
+| `group_id` | `string/integer` | yes       | Group ID or URL-encoded path |
+
+### `package.group_pypi_file_download`
+
+> Download a PyPI package file from a group's index. Returns: the file bytes base64-encoded in content_base64, its content type and decoded size_bytes. See also: [`package.pypi_file_download`](#packagepypi_file_download).
+
+- **Meta-tool**: `gitlab_package`, action `group_pypi_file_download`
+- **Individual tool**: `gitlab_package_group_pypi_file_download`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Package: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
+- **Behavior**: read-only, idempotent
+
+| Parameter         | Type             | Mandatory | Description                                                                         |
+| ----------------- | ---------------- | --------- | ----------------------------------------------------------------------------------- |
+| `file_identifier` | `string`         | yes       | The file name, such as my_package-1.0.0-py3-none-any.whl or my_package-1.0.0.tar.gz |
+| `group_id`        | `string/integer` | yes       | Group ID or URL-encoded path                                                        |
+| `sha256`          | `string`         | yes       | The SHA-256 digest of the file, as the simple index links it                        |
+
+### `package.helm_chart_download`
+
+> Download a Helm chart from a project's repository. Returns: the file bytes base64-encoded in content_base64, its content type and decoded size_bytes. See also: [`package.list`](#packagelist).
+
+- **Meta-tool**: `gitlab_package`, action `helm_chart_download`
+- **Individual tool**: `gitlab_package_helm_chart_download`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Package: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
+- **Behavior**: read-only, idempotent
+
+| Parameter    | Type             | Mandatory | Description                                                        |
+| ------------ | ---------------- | --------- | ------------------------------------------------------------------ |
+| `channel`    | `string`         | yes       | The Helm channel the chart was published to, such as stable        |
+| `file_name`  | `string`         | yes       | The chart's file name, with or without .tgz, such as mychart-0.1.0 |
+| `project_id` | `string/integer` | yes       | Project ID or URL-encoded path                                     |
+
+### `package.instance_conan_package_file_download`
+
+> Download a package file from the instance's Conan v1 remote. Returns: the file bytes base64-encoded in content_base64, its content type and decoded size_bytes. See also: [`package.conan_package_file_download`](#packageconan_package_file_download).
+
+- **Meta-tool**: `gitlab_package`, action `instance_conan_package_file_download`
+- **Individual tool**: `gitlab_package_instance_conan_package_file_download`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Package: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
+- **Behavior**: read-only, idempotent
+
+| Parameter                 | Type     | Mandatory | Description                                                                                              |
+| ------------------------- | -------- | --------- | -------------------------------------------------------------------------------------------------------- |
+| `conan_package_reference` | `string` | yes       | The package reference, the hash Conan computes from the package's settings and options                   |
+| `file_name`               | `string` | yes       | The package file, such as conaninfo.txt, conanmanifest.txt or conan_package.tgz                          |
+| `package_channel`         | `string` | yes       | The recipe's channel, such as stable, or _ for a recipe published without one                            |
+| `package_name`            | `string` | yes       | The recipe name                                                                                          |
+| `package_username`        | `string` | yes       | The recipe's user: the project's full path with + in place of /, or _ for a recipe published without one |
+| `package_version`         | `string` | yes       | The recipe version, such as 1.0.0                                                                        |
+| `package_revision`        | `string` | no        | The package revision. The v1 remote serves revision 0 alone, its default                                 |
+| `recipe_revision`         | `string` | no        | The recipe revision. The v1 remote serves revision 0 alone, its default                                  |
+
+### `package.instance_conan_ping`
+
+> Check the instance's Conan remote. Returns: whether it answered and the capabilities header it sent. See also: [`package.conan_ping`](#packageconan_ping).
+
+- **Meta-tool**: `gitlab_package`, action `instance_conan_ping`
+- **Individual tool**: `gitlab_package_instance_conan_ping`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: a request GitLab does not judge by the grant ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
+- **Behavior**: read-only, idempotent
+
+No parameters.
+
+### `package.instance_conan_recipe_file_download`
+
+> Download a recipe file from the instance's Conan v1 remote. Returns: the file bytes base64-encoded in content_base64, its content type and decoded size_bytes. See also: [`package.conan_recipe_file_download`](#packageconan_recipe_file_download).
+
+- **Meta-tool**: `gitlab_package`, action `instance_conan_recipe_file_download`
+- **Individual tool**: `gitlab_package_instance_conan_recipe_file_download`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Package: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
+- **Behavior**: read-only, idempotent
+
+| Parameter          | Type     | Mandatory | Description                                                                                              |
+| ------------------ | -------- | --------- | -------------------------------------------------------------------------------------------------------- |
+| `file_name`        | `string` | yes       | The recipe file, such as conanfile.py, conanmanifest.txt or conan_export.tgz                             |
+| `package_channel`  | `string` | yes       | The recipe's channel, such as stable, or _ for a recipe published without one                            |
+| `package_name`     | `string` | yes       | The recipe name                                                                                          |
+| `package_username` | `string` | yes       | The recipe's user: the project's full path with + in place of /, or _ for a recipe published without one |
+| `package_version`  | `string` | yes       | The recipe version, such as 1.0.0                                                                        |
+| `recipe_revision`  | `string` | no        | The recipe revision. The v1 remote serves revision 0 alone, its default                                  |
+
+### `package.instance_maven_file_download`
+
+> Download a Maven package file from the instance-level endpoint. Returns: the file bytes base64-encoded in content_base64, its content type and decoded size_bytes. See also: [`package.maven_file_download`](#packagemaven_file_download).
+
+- **Meta-tool**: `gitlab_package`, action `instance_maven_file_download`
+- **Individual tool**: `gitlab_package_instance_maven_file_download`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Package: Read at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
+- **Behavior**: read-only, idempotent
+
+| Parameter   | Type     | Mandatory | Description                                                                                                                                              |
+| ----------- | -------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `file_name` | `string` | yes       | The file to download, such as my-app-1.0.jar, my-app-1.0.pom or maven-metadata.xml                                                                       |
+| `path`      | `string` | yes       | The Maven path of the package version: the group ID with its dots as slashes, the artifact ID and the version, such as com/mycompany/my-app/1.0-SNAPSHOT |
+
 ### `package.list`
 
 > List packages in a project with optional filters and ordering. Returns: matching packages with type, status, pipeline metadata, tags, _links, and pagination metadata. See also: [`package.get`](#packageget), [`package.file_list`](#packagefile_list), [`package.publish`](#packagepublish), [`package.delete`](#packagedelete).
@@ -210,6 +960,188 @@ The description of each action, and of each of its parameters, is the text the s
 | `per_page`            | `integer`                                                                                                        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
 | `sort`                | `string` (`asc`, `desc`)                                                                                         | no        | Sort direction: asc or desc                                                                                           |
 | `status`              | `string` (`default`, `hidden`, `processing`, `error`, `pending_destruction`, `deprecated`)                       | no        | Filter by status: default, hidden, processing, error, pending_destruction, or deprecated.                             |
+
+### `package.maven_file_download`
+
+> Download a Maven package file of a project. Returns: the file bytes base64-encoded in content_base64, its content type and decoded size_bytes. See also: [`package.group_maven_file_download`](#packagegroup_maven_file_download), [`package.file_download`](#packagefile_download).
+
+- **Meta-tool**: `gitlab_package`, action `maven_file_download`
+- **Individual tool**: `gitlab_package_maven_file_download`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Package: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
+- **Behavior**: read-only, idempotent
+
+| Parameter    | Type             | Mandatory | Description                                                                                                                                              |
+| ------------ | ---------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `file_name`  | `string`         | yes       | The file to download, such as my-app-1.0.jar, my-app-1.0.pom or maven-metadata.xml                                                                       |
+| `path`       | `string`         | yes       | The Maven path of the package version: the group ID with its dots as slashes, the artifact ID and the version, such as com/mycompany/my-app/1.0-SNAPSHOT |
+| `project_id` | `string/integer` | yes       | Project ID or URL-encoded path                                                                                                                           |
+
+### `package.npm_tarball_download`
+
+> Download an npm package's tarball from a project. Returns: the file bytes base64-encoded in content_base64, its content type and decoded size_bytes. See also: [`package.list`](#packagelist), [`package.file_download`](#packagefile_download).
+
+- **Meta-tool**: `gitlab_package`, action `npm_tarball_download`
+- **Individual tool**: `gitlab_package_npm_tarball_download`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Package: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
+- **Behavior**: read-only, idempotent
+
+| Parameter      | Type             | Mandatory | Description                                                        |
+| -------------- | ---------------- | --------- | ------------------------------------------------------------------ |
+| `file_name`    | `string`         | yes       | The tarball's file name, such as my-package-1.0.0.tgz              |
+| `package_name` | `string`         | yes       | The npm package name, scope included, such as @my-scope/my-package |
+| `project_id`   | `string/integer` | yes       | Project ID or URL-encoded path                                     |
+
+### `package.nuget_index`
+
+> Read the NuGet V3 service index of a project. Returns: the document as GitLab wrote it in content, its content type and size. See also: [`package.group_nuget_index`](#packagegroup_nuget_index), [`package.nuget_v2_index`](#packagenuget_v2_index).
+
+- **Meta-tool**: `gitlab_package`, action `nuget_index`
+- **Individual tool**: `gitlab_package_nuget_index`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: a request GitLab does not judge by the grant ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
+- **Behavior**: read-only, idempotent
+
+| Parameter    | Type             | Mandatory | Description                                                    |
+| ------------ | ---------------- | --------- | -------------------------------------------------------------- |
+| `project_id` | `string/integer` | yes       | Numeric project ID: GitLab's NuGet routes take no project path |
+
+### `package.nuget_package_download`
+
+> Download a NuGet package's content from a project's feed. Returns: the file bytes base64-encoded in content_base64, its content type and decoded size_bytes. See also: [`package.nuget_index`](#packagenuget_index), [`package.file_download`](#packagefile_download).
+
+- **Meta-tool**: `gitlab_package`, action `nuget_package_download`
+- **Individual tool**: `gitlab_package_nuget_package_download`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: User: Read at user; Package: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
+- **Behavior**: read-only, idempotent
+
+| Parameter          | Type             | Mandatory | Description                                                              |
+| ------------------ | ---------------- | --------- | ------------------------------------------------------------------------ |
+| `package_filename` | `string`         | yes       | The file to download, such as my.package.1.0.0.nupkg                     |
+| `package_name`     | `string`         | yes       | The NuGet package ID, lowercase as the feed names it, such as my.package |
+| `package_version`  | `string`         | yes       | The package version, such as 1.0.0                                       |
+| `project_id`       | `string/integer` | yes       | Numeric project ID: GitLab's NuGet routes take no project path           |
+
+### `package.nuget_symbol_file_download`
+
+> Download a symbol file from a project's NuGet symbol server. Returns: the file bytes base64-encoded in content_base64, its content type and decoded size_bytes. See also: [`package.group_nuget_symbol_file_download`](#packagegroup_nuget_symbol_file_download).
+
+- **Meta-tool**: `gitlab_package`, action `nuget_symbol_file_download`
+- **Individual tool**: `gitlab_package_nuget_symbol_file_download`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: a request GitLab does not judge by the grant ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
+- **Behavior**: read-only, idempotent
+
+| Parameter    | Type             | Mandatory | Description                                                                                                                    |
+| ------------ | ---------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `checksum`   | `string`         | yes       | The SHA-256 checksum of the symbol file, with or without its SHA256: prefix, sent as the Symbolchecksum header GitLab requires |
+| `file_name`  | `string`         | yes       | The symbol file name, such as mypackage.pdb                                                                                    |
+| `project_id` | `string/integer` | yes       | Numeric project ID: GitLab's NuGet routes take no project path                                                                 |
+| `signature`  | `string`         | yes       | The symbol file's signature, as the debugger asks for it, such as k813f89485474661234z7109cve5709eFFFFFFFF                     |
+
+### `package.nuget_v2_find_by_id`
+
+> Read every version of a NuGet package from a project's V2 feed. Returns: the document as GitLab wrote it in content, its content type and size. See also: [`package.nuget_v2_package_get`](#packagenuget_v2_package_get), [`package.nuget_package_download`](#packagenuget_package_download).
+
+- **Meta-tool**: `gitlab_package`, action `nuget_v2_find_by_id`
+- **Individual tool**: `gitlab_package_nuget_v2_find_by_id`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: a request GitLab does not judge by the grant ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
+- **Behavior**: read-only, idempotent
+
+| Parameter      | Type             | Mandatory | Description                                                    |
+| -------------- | ---------------- | --------- | -------------------------------------------------------------- |
+| `package_name` | `string`         | yes       | The NuGet package ID, such as My.Package                       |
+| `project_id`   | `string/integer` | yes       | Numeric project ID: GitLab's NuGet routes take no project path |
+
+### `package.nuget_v2_index`
+
+> Read the NuGet V2 service index of a project. Returns: the document as GitLab wrote it in content, its content type and size. See also: [`package.nuget_v2_metadata`](#packagenuget_v2_metadata), [`package.nuget_index`](#packagenuget_index).
+
+- **Meta-tool**: `gitlab_package`, action `nuget_v2_index`
+- **Individual tool**: `gitlab_package_nuget_v2_index`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: a request GitLab does not judge by the grant ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
+- **Behavior**: read-only, idempotent
+
+| Parameter    | Type             | Mandatory | Description                                                    |
+| ------------ | ---------------- | --------- | -------------------------------------------------------------- |
+| `project_id` | `string/integer` | yes       | Numeric project ID: GitLab's NuGet routes take no project path |
+
+### `package.nuget_v2_metadata`
+
+> Read the NuGet V2 $metadata document of a project. Returns: the document as GitLab wrote it in content, its content type and size. See also: [`package.nuget_v2_index`](#packagenuget_v2_index).
+
+- **Meta-tool**: `gitlab_package`, action `nuget_v2_metadata`
+- **Individual tool**: `gitlab_package_nuget_v2_metadata`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: a request GitLab does not judge by the grant ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
+- **Behavior**: read-only, idempotent
+
+| Parameter    | Type             | Mandatory | Description                                                    |
+| ------------ | ---------------- | --------- | -------------------------------------------------------------- |
+| `project_id` | `string/integer` | yes       | Numeric project ID: GitLab's NuGet routes take no project path |
+
+### `package.nuget_v2_package_get`
+
+> Read one NuGet package version from a project's V2 feed. Returns: the document as GitLab wrote it in content, its content type and size. See also: [`package.nuget_v2_find_by_id`](#packagenuget_v2_find_by_id), [`package.nuget_package_download`](#packagenuget_package_download).
+
+- **Meta-tool**: `gitlab_package`, action `nuget_v2_package_get`
+- **Individual tool**: `gitlab_package_nuget_v2_package_get`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: a request GitLab does not judge by the grant ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
+- **Behavior**: read-only, idempotent
+
+| Parameter         | Type             | Mandatory | Description                                                    |
+| ----------------- | ---------------- | --------- | -------------------------------------------------------------- |
+| `package_name`    | `string`         | yes       | The NuGet package ID, such as My.Package                       |
+| `package_version` | `string`         | yes       | The package version, such as 1.0.0                             |
+| `project_id`      | `string/integer` | yes       | Numeric project ID: GitLab's NuGet routes take no project path |
+
+### `package.nuget_v2_package_list`
+
+> Enumerate a NuGet package's versions from a project's V2 feed. Returns: the document as GitLab wrote it in content, its content type and size. See also: [`package.nuget_v2_find_by_id`](#packagenuget_v2_find_by_id).
+
+- **Meta-tool**: `gitlab_package`, action `nuget_v2_package_list`
+- **Individual tool**: `gitlab_package_nuget_v2_package_list`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: a request GitLab does not judge by the grant ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
+- **Behavior**: read-only, idempotent
+
+| Parameter      | Type             | Mandatory | Description                                                    |
+| -------------- | ---------------- | --------- | -------------------------------------------------------------- |
+| `package_name` | `string`         | yes       | The NuGet package ID, such as My.Package                       |
+| `project_id`   | `string/integer` | yes       | Numeric project ID: GitLab's NuGet routes take no project path |
+
+### `package.pipeline_list`
+
+> List the pipelines that built a package. Returns: each pipeline's id, iid, status, ref, sha, source, the user who ran it, its web URL and timestamps, and a cursor to the next page. See also: [`package.get`](#packageget), [`package.list`](#packagelist).
+
+- **Meta-tool**: `gitlab_package`, action `pipeline_list`
+- **Individual tool**: `gitlab_package_pipeline_list`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Package: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
+- **Behavior**: read-only, idempotent
+
+| Parameter    | Type             | Mandatory | Description                                                                                                                                                                                                      |
+| ------------ | ---------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `package_id` | `integer`        | yes       | Package ID, as package.list or package.group_list returns it                                                                                                                                                     |
+| `project_id` | `string/integer` | yes       | Project ID or URL-encoded path                                                                                                                                                                                   |
+| `page_token` | `string`         | no        | Next page of the listing: the next_page_token of the previous response of this action, passed back unchanged. Leave it empty for the first page. GitLab pages this list by cursor only, so it has no page number |
+| `per_page`   | `integer`        | no        | Items per page, from 1 to 20 (GitLab's own ceiling for this list). Defaults to 20                                                                                                                                |
 
 ### `package.protection_rule_create`
 
@@ -350,6 +1282,23 @@ The description of each action, and of each of its parameters, is the text the s
 | `project_id`      | `string/integer`               | yes       | Project ID or URL-encoded path                                                                                                                                          |
 | `include_pattern` | `string`                       | no        | Single glob pattern to filter files within the directory (e.g. \*.txt or \*.tar.gz). If omitted, all regular files are included. Do not pass comma-separated filenames. |
 | `status`          | `string` (`default`, `hidden`) | no        | Package status: default or hidden                                                                                                                                       |
+
+### `package.pypi_file_download`
+
+> Download a PyPI package file of a project. Returns: the file bytes base64-encoded in content_base64, its content type and decoded size_bytes. See also: [`package.group_pypi_file_download`](#packagegroup_pypi_file_download), [`package.file_download`](#packagefile_download).
+
+- **Meta-tool**: `gitlab_package`, action `pypi_file_download`
+- **Individual tool**: `gitlab_package_pypi_file_download`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Package: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
+- **Behavior**: read-only, idempotent
+
+| Parameter         | Type             | Mandatory | Description                                                                         |
+| ----------------- | ---------------- | --------- | ----------------------------------------------------------------------------------- |
+| `file_identifier` | `string`         | yes       | The file name, such as my_package-1.0.0-py3-none-any.whl or my_package-1.0.0.tar.gz |
+| `project_id`      | `string/integer` | yes       | Project ID or URL-encoded path                                                      |
+| `sha256`          | `string`         | yes       | The SHA-256 digest of the file, as the simple index links it                        |
 
 ### `package.registry_delete`
 
@@ -639,3 +1588,73 @@ Also needs at least one of: `minimum_access_level_for_push`; `minimum_access_lev
 | `minimum_access_level_for_delete` | `string`         | no        | Minimum access level to delete matching tags (maintainer, owner, admin). Pass an empty string to remove it, which GitLab accepts while the push level stays set. Omit the field to leave it untouched |
 | `minimum_access_level_for_push`   | `string`         | no        | Minimum access level to push matching tags (maintainer, owner, admin). Pass an empty string to remove it, which GitLab accepts while the delete level stays set. Omit the field to leave it untouched |
 | `tag_name_pattern`                | `string`         | no        | Tag name pattern as a RE2 regular expression                                                                                                                                                          |
+
+### `package.rpm_file_download`
+
+> Download an RPM package file from a project's repository. Returns: the file bytes base64-encoded in content_base64, its content type and decoded size_bytes. See also: [`package.file_list`](#packagefile_list).
+
+- **Meta-tool**: `gitlab_package`, action `rpm_file_download`
+- **Individual tool**: `gitlab_package_rpm_file_download`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: User: Read at user; Package: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
+- **Behavior**: read-only, idempotent
+
+| Parameter         | Type             | Mandatory | Description                                              |
+| ----------------- | ---------------- | --------- | -------------------------------------------------------- |
+| `file_name`       | `string`         | yes       | The RPM file's name, such as my-package-1.0-1.x86_64.rpm |
+| `package_file_id` | `integer`        | yes       | The package file ID, as package.file_list returns it     |
+| `project_id`      | `string/integer` | yes       | Project ID or URL-encoded path                           |
+
+### `package.rubygem_download`
+
+> Download a gem from a project's repository. Returns: the file bytes base64-encoded in content_base64, its content type and decoded size_bytes. See also: [`package.list`](#packagelist).
+
+- **Meta-tool**: `gitlab_package`, action `rubygem_download`
+- **Individual tool**: `gitlab_package_rubygem_download`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Package: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
+- **Behavior**: read-only, idempotent
+
+| Parameter    | Type             | Mandatory | Description                                   |
+| ------------ | ---------------- | --------- | --------------------------------------------- |
+| `file_name`  | `string`         | yes       | The gem's file name, such as my_gem-1.0.0.gem |
+| `project_id` | `string/integer` | yes       | Project ID or URL-encoded path                |
+
+### `package.terraform_module_download`
+
+> Download a project's Terraform module, latest version. Returns: the archive base64-encoded in content_base64 with its size, or the location GitLab names with terraform_get. See also: [`package.terraform_module_version_download`](#packageterraform_module_version_download).
+
+- **Meta-tool**: `gitlab_package`, action `terraform_module_download`
+- **Individual tool**: `gitlab_package_terraform_module_download`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: User: Read at user; Package: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
+- **Behavior**: read-only, idempotent
+
+| Parameter       | Type             | Mandatory | Description                                                                                                                                              |
+| --------------- | ---------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `module_name`   | `string`         | yes       | The module name, such as infra-registry                                                                                                                  |
+| `module_system` | `string`         | yes       | The module's provider system, such as aws                                                                                                                |
+| `project_id`    | `string/integer` | yes       | Project ID or URL-encoded path                                                                                                                           |
+| `terraform_get` | `boolean`        | no        | Ask for the download location rather than the archive: GitLab answers with the X-Terraform-Get header, published as location, as terraform init reads it |
+
+### `package.terraform_module_version_download`
+
+> Download one version of a project's Terraform module. Returns: the archive base64-encoded in content_base64 with its size, or the location GitLab names with terraform_get. See also: [`package.terraform_module_download`](#packageterraform_module_download).
+
+- **Meta-tool**: `gitlab_package`, action `terraform_module_version_download`
+- **Individual tool**: `gitlab_package_terraform_module_version_download`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: User: Read at user; Package: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
+- **Behavior**: read-only, idempotent
+
+| Parameter        | Type             | Mandatory | Description                                                                                                                                              |
+| ---------------- | ---------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `module_name`    | `string`         | yes       | The module name, such as infra-registry                                                                                                                  |
+| `module_system`  | `string`         | yes       | The module's provider system, such as aws                                                                                                                |
+| `module_version` | `string`         | yes       | The module version, a semantic version such as 1.0.0                                                                                                     |
+| `project_id`     | `string/integer` | yes       | Project ID or URL-encoded path                                                                                                                           |
+| `terraform_get`  | `boolean`        | no        | Ask for the download location rather than the archive: GitLab answers with the X-Terraform-Get header, published as location, as terraform init reads it |

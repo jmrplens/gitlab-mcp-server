@@ -1,6 +1,6 @@
 # gitlab-mcp-server. Medium Reference
 
-> Version 3.8.0 | up to 1233 tools | 34 base meta-tools; 51 self-managed enterprise meta-tools; 52 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
+> Version 3.8.0 | up to 1384 tools | 34 base meta-tools; 53 self-managed enterprise meta-tools; 54 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
 
 Every tool and action with its description, without the per-action JSON schemas.
 Fetch the exact schema for one action from `gitlab://tools/{id}`, or read llms-full.txt for the complete schemas.
@@ -197,7 +197,7 @@ Actions (27): changes_get, diff_version_get, diff_versions_list, discussion_crea
 
 Manage GitLab package registry, container registry, and protection rules.
 
-Actions (30): delete, download, file_delete, file_list, get, group_list, list, protection_rule_create, protection_rule_delete, protection_rule_list, protection_rule_update, publish, publish_and_link, publish_directory, registry_delete, registry_get, registry_list_group, registry_list_project, registry_rule_create, registry_rule_delete, registry_rule_list, registry_rule_update, registry_tag_delete, registry_tag_delete_bulk, registry_tag_get, registry_tag_list, registry_tag_rule_create, registry_tag_rule_delete, registry_tag_rule_list, registry_tag_rule_update
+Actions (83): cargo_crate_download, composer_archive_download, conan_package_file_download, conan_ping, conan_recipe_file_download, conan_v2_package_file_download, conan_v2_recipe_file_download, debian_distribution_create, debian_distribution_delete, debian_distribution_get, debian_distribution_key_get, debian_distribution_list, debian_distribution_update, debian_file_download, delete, dependency_proxy_maven_download, dependency_proxy_npm_download, download, file_delete, file_download, file_list, get, go_module_file_download, go_module_source_download, group_debian_distribution_create, group_debian_distribution_delete, group_debian_distribution_get, group_debian_distribution_key_get, group_debian_distribution_list, group_debian_distribution_update, group_debian_file_download, group_list, group_maven_file_download, group_nuget_index, group_nuget_symbol_file_download, group_nuget_v2_index, group_nuget_v2_metadata, group_pypi_file_download, helm_chart_download, instance_conan_package_file_download, instance_conan_ping, instance_conan_recipe_file_download, instance_maven_file_download, list, maven_file_download, npm_tarball_download, nuget_index, nuget_package_download, nuget_symbol_file_download, nuget_v2_find_by_id, nuget_v2_index, nuget_v2_metadata, nuget_v2_package_get, nuget_v2_package_list, pipeline_list, protection_rule_create, protection_rule_delete, protection_rule_list, protection_rule_update, publish, publish_and_link, publish_directory, pypi_file_download, registry_delete, registry_get, registry_list_group, registry_list_project, registry_rule_create, registry_rule_delete, registry_rule_list, registry_rule_update, registry_tag_delete, registry_tag_delete_bulk, registry_tag_get, registry_tag_list, registry_tag_rule_create, registry_tag_rule_delete, registry_tag_rule_list, registry_tag_rule_update, rpm_file_download, rubygem_download, terraform_module_download, terraform_module_version_download
 
 ### gitlab_pipeline
 
@@ -341,6 +341,14 @@ Get DORA metrics: deployment frequency, lead time, MTTR, change failure rate, an
 
 Actions (3): deployment_frequency, group, project
 
+### gitlab_duo
+
+**Duo**
+
+GitLab duo actions.
+
+Actions (18): agent_audit_event_create, agent_identity_register, agent_session_complete, agent_session_create, agent_session_list, chat_completion, code_completion, code_suggestions_enabled, git_command, workflow_agent_privilege_list, workflow_create, workflow_restart, workflow_resume, workflow_session_file_download, workflow_session_file_get, workflow_session_file_upload, workflow_tool_list, workflow_trace
+
 ### gitlab_enterprise_user
 
 **Enterprise User**
@@ -437,17 +445,25 @@ Attach, detach, and inspect GitLab security scan profiles via GraphQL (Ultimate)
 
 Actions (3): attach, detach, list_project_statuses
 
+### gitlab_virtual_registry
+
+**Virtual Registry**
+
+GitLab virtual registry actions.
+
+Actions (61): cleanup_policy_create, cleanup_policy_delete, cleanup_policy_get, cleanup_policy_update, container_cache_entry_delete, container_cache_entry_list, container_registry_create, container_registry_delete, container_registry_get, container_registry_list, container_registry_purge_cache, container_registry_update, container_registry_upstream_add, container_registry_upstream_list, container_registry_upstream_move, container_registry_upstream_remove, container_upstream_create, container_upstream_delete, container_upstream_get, container_upstream_list, container_upstream_purge_cache, container_upstream_test, container_upstream_test_url, container_upstream_update, maven_cache_entry_delete, maven_cache_entry_list, maven_download, maven_local_upstream_create, maven_local_upstream_delete, maven_local_upstream_get, maven_local_upstream_update, maven_registry_create, maven_registry_delete, maven_registry_get, maven_registry_list, maven_registry_purge_cache, maven_registry_update, maven_registry_upstream_add, maven_registry_upstream_list, maven_registry_upstream_move, maven_registry_upstream_remove, maven_upstream_create, maven_upstream_delete, maven_upstream_get, maven_upstream_list, maven_upstream_purge_cache, maven_upstream_test, maven_upstream_test_stored, maven_upstream_test_url, maven_upstream_update, npm_cache_entry_delete, npm_cache_entry_list, npm_registry_create, npm_registry_delete, npm_registry_get, npm_registry_list, npm_registry_purge_cache, npm_registry_update, npm_registry_upstream_add, npm_registry_upstream_move, npm_registry_upstream_remove
+
 ### gitlab_vulnerability
 
 **Vulnerability**
 
 List, triage, and summarize project vulnerabilities (Premium/Ultimate, GraphQL).
 
-Actions (8): confirm, dismiss, get, list, pipeline_security_summary, resolve, revert, severity_count
+Actions (27): ai_detection_update, archive_export_create, archive_export_download, archive_export_get, confirm, dismiss, export_download, export_get, export_group_create, export_instance_create, export_project_create, get, issue_link_create, issue_link_delete, issue_link_list, list, note_create, note_delete, note_get, note_list, note_update, occurrence_list, pipeline_security_summary, resolve, revert, sast_scan, severity_count
 
 ## Individual Tools
 
-Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1233 tools, one per operation.
+Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1384 tools, one per operation.
 
 - gitlab_access_request_approve_group: Approve a pending group access request, granting the user membership at access_level, or Developer when it is left out.
 - gitlab_access_request_approve_project: Approve a pending project access request, granting the user membership at access_level, or Developer when it is left out.
@@ -672,6 +688,24 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1233 tools, one per operation
 - gitlab_download_group_export: Download a group's finished export archive.
 - gitlab_download_ml_model_package: Download one artifact file from a project ML model registry package version by project, model version, path (empty for a file at the package root), and filename...
 - gitlab_download_project_export: Download a finished project export archive as base64.
+- gitlab_duo_agent_audit_event_create: Ingest the audit events of an external agent session.
+- gitlab_duo_agent_identity_register: Register an external agent identity on a project.
+- gitlab_duo_agent_session_complete: Complete or fail an external agent session.
+- gitlab_duo_agent_session_create: Create an external agent session on a project.
+- gitlab_duo_agent_session_list: List the external agent sessions of a project.
+- gitlab_duo_chat_completion: Ask GitLab Duo Chat a question.
+- gitlab_duo_code_completion: Generate code completions with GitLab Duo Code Suggestions.
+- gitlab_duo_code_suggestions_enabled: Check whether GitLab Duo Code Suggestions is on for a project.
+- gitlab_duo_git_command: Generate Git commands from a description in natural language.
+- gitlab_duo_workflow_agent_privilege_list: List the privileges a GitLab Duo Agent Platform agent can be given.
+- gitlab_duo_workflow_create: Create, and optionally start, a GitLab Duo Agent Platform flow.
+- gitlab_duo_workflow_restart: Restart a failed or stopped GitLab Duo Agent Platform workflow as a new session.
+- gitlab_duo_workflow_resume: Resume a paused GitLab Duo Agent Platform workflow with a human decision.
+- gitlab_duo_workflow_session_file_download: Download the raw contents of a file attached to a GitLab Duo Agent Platform workflow.
+- gitlab_duo_workflow_session_file_get: Get a file attached to a GitLab Duo Agent Platform workflow.
+- gitlab_duo_workflow_session_file_upload: Upload an image to a GitLab Duo Agent Platform workflow.
+- gitlab_duo_workflow_tool_list: List the tools the GitLab Duo Agent Platform offers a flow.
+- gitlab_duo_workflow_trace: Read the trace of a GitLab Duo Agent Platform workflow.
 - gitlab_edit_geo_site: Edit a Geo site's settings.
 - gitlab_edit_group_badge: Edit a group badge's name, link_url, or image_url.
 - gitlab_edit_project_badge: Edit a project badge's name, link_url, or image_url.
@@ -1257,15 +1291,68 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1233 tools, one per operation
 - gitlab_orbit_unexclude_group: Lift a top-level group's exclusion from GitLab Orbit (Knowledge Graph) automatic indexing by group_path.
 - gitlab_orbit_update: Turn GitLab Orbit (Knowledge Graph) on or off for a top-level group by group_path.
 - gitlab_orbit_update_settings: Set the token user's GitLab Orbit (Knowledge Graph) agent settings: whether Orbit, its agent, agentic chat, other foundational agents and custom agents are enab...
+- gitlab_package_cargo_crate_download: Download a crate from a project's Cargo registry.
+- gitlab_package_composer_archive_download: Download a Composer package's archive from a project.
+- gitlab_package_conan_package_file_download: Download a package file from a project's Conan v1 remote.
+- gitlab_package_conan_ping: Check a project's Conan remote.
+- gitlab_package_conan_recipe_file_download: Download a recipe file from a project's Conan v1 remote.
+- gitlab_package_conan_v2_package_file_download: Download a package file from a project's Conan v2 remote.
+- gitlab_package_conan_v2_recipe_file_download: Download a recipe file from a project's Conan v2 remote.
+- gitlab_package_debian_distribution_create: Create a Debian distribution in a project.
+- gitlab_package_debian_distribution_delete: Delete a project's Debian distribution.
+- gitlab_package_debian_distribution_get: Get one Debian distribution of a project by codename.
+- gitlab_package_debian_distribution_key_get: Get the public signing key of a project's Debian distribution.
+- gitlab_package_debian_distribution_list: List the Debian distributions of a project.
+- gitlab_package_debian_distribution_update: Update a project's Debian distribution.
+- gitlab_package_debian_file_download: Download a Debian package file from a project's pool.
 - gitlab_package_delete: Delete a package permanently.
+- gitlab_package_dependency_proxy_maven_download: Download a Maven file through a project's dependency proxy for packages (Premium).
+- gitlab_package_dependency_proxy_npm_download: Download an npm tarball through a project's dependency proxy for packages (Premium).
 - gitlab_package_download: Download a single file from the Generic Package Registry to a local path.
 - gitlab_package_file_delete: Delete a single file from a package permanently.
+- gitlab_package_file_download: Download one package file by its package and file IDs.
 - gitlab_package_file_list: List the files within a single package.
 - gitlab_package_get: Get one package of a project with its other versions.
+- gitlab_package_go_module_file_download: Download a Go module version's go.mod from a project's proxy.
+- gitlab_package_go_module_source_download: Download a Go module version's source archive from a project's proxy.
+- gitlab_package_group_debian_distribution_create: Create a Debian distribution in a group.
+- gitlab_package_group_debian_distribution_delete: Delete a group's Debian distribution.
+- gitlab_package_group_debian_distribution_get: Get one Debian distribution of a group by codename.
+- gitlab_package_group_debian_distribution_key_get: Get the public signing key of a group's Debian distribution.
+- gitlab_package_group_debian_distribution_list: List the Debian distributions of a group.
+- gitlab_package_group_debian_distribution_update: Update a group's Debian distribution.
+- gitlab_package_group_debian_file_download: Download a Debian package file from a group's pool.
+- gitlab_package_group_maven_file_download: Download a Maven package file from a group's registry.
+- gitlab_package_group_nuget_index: Read the NuGet V3 service index of a group.
+- gitlab_package_group_nuget_symbol_file_download: Download a symbol file from a group's NuGet symbol server.
+- gitlab_package_group_nuget_v2_index: Read the NuGet V2 service index of a group.
+- gitlab_package_group_nuget_v2_metadata: Read the NuGet V2 $metadata document of a group.
+- gitlab_package_group_pypi_file_download: Download a PyPI package file from a group's index.
+- gitlab_package_helm_chart_download: Download a Helm chart from a project's repository.
+- gitlab_package_instance_conan_package_file_download: Download a package file from the instance's Conan v1 remote.
+- gitlab_package_instance_conan_ping: Check the instance's Conan remote.
+- gitlab_package_instance_conan_recipe_file_download: Download a recipe file from the instance's Conan v1 remote.
+- gitlab_package_instance_maven_file_download: Download a Maven package file from the instance-level endpoint.
 - gitlab_package_list: List packages in a project with optional filters and ordering.
+- gitlab_package_maven_file_download: Download a Maven package file of a project.
+- gitlab_package_npm_tarball_download: Download an npm package's tarball from a project.
+- gitlab_package_nuget_index: Read the NuGet V3 service index of a project.
+- gitlab_package_nuget_package_download: Download a NuGet package's content from a project's feed.
+- gitlab_package_nuget_symbol_file_download: Download a symbol file from a project's NuGet symbol server.
+- gitlab_package_nuget_v2_find_by_id: Read every version of a NuGet package from a project's V2 feed.
+- gitlab_package_nuget_v2_index: Read the NuGet V2 service index of a project.
+- gitlab_package_nuget_v2_metadata: Read the NuGet V2 $metadata document of a project.
+- gitlab_package_nuget_v2_package_get: Read one NuGet package version from a project's V2 feed.
+- gitlab_package_nuget_v2_package_list: Enumerate a NuGet package's versions from a project's V2 feed.
+- gitlab_package_pipeline_list: List the pipelines that built a package.
 - gitlab_package_publish: Publish a single file to the Generic Package Registry.
 - gitlab_package_publish_and_link: Publish a file to the Generic Package Registry and link it to a release in one call.
 - gitlab_package_publish_directory: Publish every regular file from a local directory to the Generic Package Registry.
+- gitlab_package_pypi_file_download: Download a PyPI package file of a project.
+- gitlab_package_rpm_file_download: Download an RPM package file from a project's repository.
+- gitlab_package_rubygem_download: Download a gem from a project's repository.
+- gitlab_package_terraform_module_download: Download a project's Terraform module, latest version.
+- gitlab_package_terraform_module_version_download: Download one version of a project's Terraform module.
 - gitlab_pages_domain_create: Add a new custom Pages domain to a project.
 - gitlab_pages_domain_delete: Remove a custom Pages domain from a project (destructive).
 - gitlab_pages_domain_get: Get a single Pages custom domain by name.
@@ -1662,6 +1749,86 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1233 tools, one per operation
 - gitlab_user_vscode_settings_list: List the stored versions of a VS Code resource.
 - gitlab_user_vscode_settings_manifest: Read the VS Code Settings Sync manifest. Returns: the session and the latest version ID of each stored resource.
 - gitlab_user_vscode_settings_update: Store a synced VS Code resource.
+- gitlab_virtual_registry_cleanup_policy_create: Create a group's virtual registry cleanup policy.
+- gitlab_virtual_registry_cleanup_policy_delete: Delete a group's virtual registry cleanup policy.
+- gitlab_virtual_registry_cleanup_policy_get: Get a group's virtual registry cleanup policy.
+- gitlab_virtual_registry_cleanup_policy_update: Update a group's virtual registry cleanup policy.
+- gitlab_virtual_registry_container_cache_entry_delete: Delete one cache entry of a container upstream.
+- gitlab_virtual_registry_container_cache_entry_list: List the cache entries of a container upstream.
+- gitlab_virtual_registry_container_registry_create: Create a container virtual registry in a top-level group.
+- gitlab_virtual_registry_container_registry_delete: Delete a container virtual registry.
+- gitlab_virtual_registry_container_registry_get: Get one container virtual registry.
+- gitlab_virtual_registry_container_registry_list: List the container virtual registries of a top-level group.
+- gitlab_virtual_registry_container_registry_purge_cache: Purge the cache of every upstream of a container virtual registry.
+- gitlab_virtual_registry_container_registry_update: Update a container virtual registry's name or description.
+- gitlab_virtual_registry_container_registry_upstream_add: Place a container upstream in a container virtual registry.
+- gitlab_virtual_registry_container_registry_upstream_list: List the upstreams of a container virtual registry in priority order.
+- gitlab_virtual_registry_container_registry_upstream_move: Move a container upstream to another position in its registry.
+- gitlab_virtual_registry_container_registry_upstream_remove: Remove a container upstream from a registry, keeping the upstream.
+- gitlab_virtual_registry_container_upstream_create: Create a container upstream in a container virtual registry.
+- gitlab_virtual_registry_container_upstream_delete: Delete a container upstream.
+- gitlab_virtual_registry_container_upstream_get: Get one container upstream.
+- gitlab_virtual_registry_container_upstream_list: List the container upstreams of a top-level group.
+- gitlab_virtual_registry_container_upstream_purge_cache: Purge a container upstream's cache.
+- gitlab_virtual_registry_container_upstream_test: Test a container upstream's connection.
+- gitlab_virtual_registry_container_upstream_test_url: Test a container registry URL before creating an upstream.
+- gitlab_virtual_registry_container_upstream_update: Update a container upstream.
+- gitlab_virtual_registry_maven_cache_entry_delete: Delete one cache entry of a remote Maven upstream.
+- gitlab_virtual_registry_maven_cache_entry_list: List the cache entries of a remote Maven upstream.
+- gitlab_virtual_registry_maven_download: Download a Maven package file through a Maven virtual registry.
+- gitlab_virtual_registry_maven_local_upstream_create: Create a local Maven upstream for a group or project in a Maven virtual registry.
+- gitlab_virtual_registry_maven_local_upstream_delete: Delete a local Maven upstream.
+- gitlab_virtual_registry_maven_local_upstream_get: Get one local Maven upstream.
+- gitlab_virtual_registry_maven_local_upstream_update: Update a local Maven upstream.
+- gitlab_virtual_registry_maven_registry_create: Create a Maven virtual registry in a top-level group.
+- gitlab_virtual_registry_maven_registry_delete: Delete a Maven virtual registry.
+- gitlab_virtual_registry_maven_registry_get: Get one Maven virtual registry.
+- gitlab_virtual_registry_maven_registry_list: List the Maven virtual registries of a top-level group.
+- gitlab_virtual_registry_maven_registry_purge_cache: Purge the cache of every upstream of a Maven virtual registry.
+- gitlab_virtual_registry_maven_registry_update: Update a Maven virtual registry's name or description.
+- gitlab_virtual_registry_maven_registry_upstream_add: Place a remote or local Maven upstream in a Maven virtual registry.
+- gitlab_virtual_registry_maven_registry_upstream_list: List the upstreams of a Maven virtual registry in priority order.
+- gitlab_virtual_registry_maven_registry_upstream_move: Move a Maven upstream to another position in its registry.
+- gitlab_virtual_registry_maven_registry_upstream_remove: Remove a Maven upstream from a registry, keeping the upstream.
+- gitlab_virtual_registry_maven_upstream_create: Create a remote Maven upstream in a Maven virtual registry.
+- gitlab_virtual_registry_maven_upstream_delete: Delete a remote Maven upstream.
+- gitlab_virtual_registry_maven_upstream_get: Get one remote Maven upstream.
+- gitlab_virtual_registry_maven_upstream_list: List the Maven upstreams of a top-level group, remote and local.
+- gitlab_virtual_registry_maven_upstream_purge_cache: Purge a remote Maven upstream's cache.
+- gitlab_virtual_registry_maven_upstream_test: Test a remote Maven upstream's connection with overrides.
+- gitlab_virtual_registry_maven_upstream_test_stored: Test a remote Maven upstream's connection as stored.
+- gitlab_virtual_registry_maven_upstream_test_url: Test a Maven repository URL before creating an upstream.
+- gitlab_virtual_registry_maven_upstream_update: Update a remote Maven upstream.
+- gitlab_virtual_registry_npm_cache_entry_delete: Delete one cache entry of a remote npm upstream.
+- gitlab_virtual_registry_npm_cache_entry_list: List the cache entries of a remote npm upstream.
+- gitlab_virtual_registry_npm_registry_create: Create an npm virtual registry in a top-level group.
+- gitlab_virtual_registry_npm_registry_delete: Delete an npm virtual registry.
+- gitlab_virtual_registry_npm_registry_get: Get one npm virtual registry.
+- gitlab_virtual_registry_npm_registry_list: List the npm virtual registries of a top-level group.
+- gitlab_virtual_registry_npm_registry_purge_cache: Purge the cache of every upstream of an npm virtual registry.
+- gitlab_virtual_registry_npm_registry_update: Update an npm virtual registry's name or description.
+- gitlab_virtual_registry_npm_registry_upstream_add: Place an npm upstream in an npm virtual registry.
+- gitlab_virtual_registry_npm_registry_upstream_move: Move an npm upstream to another position in its registry.
+- gitlab_virtual_registry_npm_registry_upstream_remove: Remove an npm upstream from a registry, keeping the upstream.
+- gitlab_vulnerability_ai_detection_update: Record an AI false positive detection result on a vulnerability.
+- gitlab_vulnerability_archive_export_create: Create an export of a project's archived vulnerabilities.
+- gitlab_vulnerability_archive_export_download: Download a finished vulnerability archive export.
+- gitlab_vulnerability_archive_export_get: Get a vulnerability archive export.
+- gitlab_vulnerability_export_download: Download a finished vulnerability export.
+- gitlab_vulnerability_export_get: Get a vulnerability export.
+- gitlab_vulnerability_export_group_create: Create an export of a group's vulnerabilities.
+- gitlab_vulnerability_export_instance_create: Create an export of the caller's instance Security Dashboard projects.
+- gitlab_vulnerability_export_project_create: Create an export of a project's vulnerabilities.
+- gitlab_vulnerability_issue_link_create: Relate an issue to a vulnerability.
+- gitlab_vulnerability_issue_link_delete: Remove a link between an issue and a vulnerability.
+- gitlab_vulnerability_issue_link_list: List the issues related to a vulnerability.
+- gitlab_vulnerability_note_create: Add a note to a vulnerability.
+- gitlab_vulnerability_note_delete: Delete a vulnerability note.
+- gitlab_vulnerability_note_get: Get one note of a vulnerability.
+- gitlab_vulnerability_note_list: List the notes on a vulnerability.
+- gitlab_vulnerability_note_update: Update a vulnerability note's body.
+- gitlab_vulnerability_occurrence_list: List the vulnerabilities of a dependency occurrence.
+- gitlab_vulnerability_sast_scan: Scan a file's content with GitLab's SAST scanner service.
 - gitlab_vulnerability_severity_count: Count a project's vulnerabilities grouped by severity.
 - gitlab_web_commit_public_key: Get the public key GitLab signs web interface commits with.
 - gitlab_wiki_create: Create a new wiki page.

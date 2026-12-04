@@ -25,8 +25,8 @@ which is the ground the boundary test sanctions it on.
 | ---------------------- | ----------: |
 | Cases                  |         258 |
 | Steps declared         |         464 |
-| Catalog actions named  | 313 of 1211 |
-| Catalog domains named  |    42 of 46 |
+| Catalog actions named  | 313 of 1362 |
+| Catalog domains named  |    42 of 48 |
 | Standalone tools named |           5 |
 | Worlds asked for       |    74 of 74 |
 
@@ -59,7 +59,7 @@ which is the ground the boundary test sanctions it on.
 | merge_train           |             3 |                      4 |
 | model_registry        |             1 |                      2 |
 | mr_review             |             9 |                     27 |
-| package               |             4 |                     30 |
+| package               |             4 |                     83 |
 | pipeline              |            16 |                     36 |
 | project               |            37 |                    147 |
 | project_alias         |             4 |                      4 |
@@ -74,7 +74,7 @@ which is the ground the boundary test sanctions it on.
 | tag                   |             3 |                      9 |
 | template              |             1 |                     12 |
 | user                  |             5 |                    102 |
-| vulnerability         |             5 |                      8 |
+| vulnerability         |             5 |                     27 |
 | wiki                  |             5 |                     11 |
 
 ## Actions the corpus names

@@ -1,10 +1,10 @@
 # gitlab-mcp-server. Individual Tools Reference
 
-> Version 3.8.0 | up to 1233 tools | 34 base meta-tools; 51 self-managed enterprise meta-tools; 52 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
+> Version 3.8.0 | up to 1384 tools | 34 base meta-tools; 53 self-managed enterprise meta-tools; 54 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
 
 ## Individual Tools
 
-When `GITLAB_MCP_TOOL_SURFACE=individual`, up to 1233 individual tools are registered on GitLab.com Enterprise/Premium; self-managed Enterprise/Premium registers 1212.
+When `GITLAB_MCP_TOOL_SURFACE=individual`, up to 1384 individual tools are registered on GitLab.com Enterprise/Premium; self-managed Enterprise/Premium registers 1363.
 Grouped by domain:
 
 ### access (8 tools)
@@ -3067,6 +3067,248 @@ Download a finished project export archive as base64. Returns: base64 archive co
 **Parameters:**
 
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+### duo (18 tools)
+
+#### gitlab_duo_agent_audit_event_create
+
+Ingest the audit events of an external agent session. Returns: how many events GitLab accepted. See also: gitlab_duo_agent_session_create.
+
+**Parameters:**
+
+- `events` (array of objects) (required): The audit events, 1 to 500
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+- `session_id` (integer) (required): ID of the session the events belong to
+
+Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
+
+#### gitlab_duo_agent_identity_register
+
+Register an external agent identity on a project. Returns: the identity's id, agent type, creation and revocation times. See also: gitlab_duo_agent_session_create.
+
+**Parameters:**
+
+- `agent_type` (string) (required): Type of the agent being registered
+- `machine_fingerprint` (string) (required): SHA-256 hash of the machine identifier, as 64 hexadecimal characters
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+
+Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
+
+#### gitlab_duo_agent_session_complete
+
+Complete or fail an external agent session. Returns: the session with its final status and times. See also: gitlab_duo_agent_session_list.
+
+**Parameters:**
+
+- `jsonl_sha256` (string): SHA-256 of the session's transcript file, as 64 hexadecimal characters
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+- `session_id` (integer) (required): ID of the session
+- `status` (string) (required): Terminal status of the session
+
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_duo_agent_session_create
+
+Create an external agent session on a project. Returns: the session with id, status, agent and versions. See also: gitlab_duo_agent_session_complete, gitlab_duo_agent_audit_event_create.
+
+**Parameters:**
+
+- `agent_identity_id` (integer) (required): ID of the registered agent identity, from duo.agent_identity_register
+- `agent_type` (string) (required): Type of the agent
+- `agent_version` (string): Version of the agent that ran the session
+- `glab_version` (string): Version of the glab binary that created the session
+- `goal` (string): Description of the session the user gave
+- `idempotency_key` (string): Client-generated UUID that makes a retry return the session already created
+- `parent_idempotency_key` (string): Key shared by the sessions of one agent run, one per project the agent worked in. Not used for idempotency
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+- `started_at` (string): When the session started, ISO 8601. A past time backfills it
+- `sync_type` (string) (required): How the session was synced
+- `workflow_definition` (string): Workflow definition identifier of the session
+
+Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
+
+#### gitlab_duo_agent_session_list
+
+List the external agent sessions of a project. Returns: each session's id, agent, status and times, with pagination. See also: gitlab_duo_agent_session_create.
+
+**Parameters:**
+
+- `agent_type` (string): Return only the sessions of this agent type
+- `created_after` (string): Return only the sessions created after this time, ISO 8601
+- `created_before` (string): Return only the sessions created before this time, ISO 8601
+- `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
+- `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+- `status` (string): Return only the sessions in this status
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_duo_chat_completion
+
+Ask GitLab Duo Chat a question. Returns: Duo Chat's answer. See also: gitlab_duo_git_command, gitlab_duo_code_completion.
+
+**Parameters:**
+
+- `additional_context` (array of objects): Additional context passed to the question
+- `client_subscription_id` (string): Client subscription ID
+- `content` (string) (required): Question sent to Duo Chat
+- `current_file` (object): The file the question is asked about
+- `project_id` (integer): ID of the project. Required when resource_type is commit
+- `referer_url` (string): Referer URL of the question
+- `resource_id` (string or integer): ID of the resource: a numeric ID, or a commit SHA for resource_type commit
+- `resource_type` (string): Type of the resource the question is about
+- `with_clean_history` (boolean): When true, resets the Chat history before and after the question
+
+Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
+
+#### gitlab_duo_code_completion
+
+Generate code completions with GitLab Duo Code Suggestions. Returns: the completions with the model that wrote them. See also: gitlab_duo_code_suggestions_enabled.
+
+**Parameters:**
+
+- `context` (array of objects): Additional files or snippets to use as context
+- `current_file` (object) (required): The file suggestions are generated for
+- `generation_type` (string): Type of the event that triggered a generation request, such as comment, empty_function or small_file
+- `intent` (string): Intent of the request: completion of the code at the cursor, or generation from a comment or an instruction
+- `project_path` (string): Full path of the project the file belongs to
+- `stream` (boolean): When true, GitLab streams the answer in chunks, which this action returns as the text it received
+- `user_instruction` (string): The user's instruction for Code Suggestions
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_duo_code_suggestions_enabled
+
+Check whether GitLab Duo Code Suggestions is on for a project. Returns: whether it is enabled and why not. See also: gitlab_duo_code_completion.
+
+**Parameters:**
+
+- `project_path` (string) (required): Full path of the project, such as group/project
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_duo_git_command
+
+Generate Git commands from a description in natural language. Returns: the candidate answers GitLab Duo gave. See also: gitlab_duo_chat_completion.
+
+**Parameters:**
+
+- `prompt` (string) (required): What the Git commands should do, in natural language, shorter than 300 characters
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_duo_workflow_agent_privilege_list
+
+List the privileges a GitLab Duo Agent Platform agent can be given. Returns: each privilege's id, name, description and default. See also: gitlab_duo_workflow_create.
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_duo_workflow_create
+
+Create, and optionally start, a GitLab Duo Agent Platform flow. Returns: the session with id, web_url, status, privileges and workload. See also: gitlab_duo_workflow_trace, gitlab_duo_workflow_agent_privilege_list.
+
+**Parameters:**
+
+- `additional_context` (array of objects): Additional context for the flow, each element with a Category and a Content
+- `agent_privileges` (array of integers): Privilege IDs the agent may use, from duo.workflow_agent_privilege_list. GitLab defaults to all of them
+- `ai_catalog_item_consumer_id` (integer): ID of the AI Catalog item consumer that configures which catalog item to run. Needs project_id
+- `ai_catalog_item_version_id` (integer): ID of the AI Catalog item version that sourced the flow configuration
+- `allow_agent_to_request_user` (boolean): When true (GitLab's default), the agent may pause to ask the user questions. When false it runs to completion without input
+- `callback_hook_id` (integer): ID of a webhook with Duo flow callbacks turned on, which GitLab sends the flow's lifecycle events to
+- `client_reference` (string): Opaque string, at most 255 characters, echoed back in every callback payload. No effect without callback_hook_id
+- `environment` (string): Execution environment of the flow
+- `goal` (string): Description of the task for the agent to complete, for example Fix the failing pipeline
+- `image` (string): Container image the flow runs in when it runs in a CI pipeline
+- `issue_id` (integer): IID of the issue to associate the flow with. Needs project_id
+- `merge_request_id` (integer): IID of the merge request to associate the flow with. Needs project_id
+- `namespace_id` (string or integer): ID or path of the namespace to associate the flow with
+- `pre_approved_agent_privileges` (array of integers): Privilege IDs the agent may use without asking for approval, a subset of agent_privileges
+- `project_id` (string or integer): ID or path of the project to associate the flow with
+- `source` (string): Where the session was triggered from: a GitLab feature entry point such as merge_request_code_conflict, or a client surface such as ide_extension
+- `source_branch` (string): Source branch of the CI pipeline the flow runs in. GitLab defaults to the branch the goal names or the default branch
+- `start_workflow` (boolean): When true, starts the flow right after creating it
+- `workflow_definition` (string): Flow type identifier, for example developer/v1. Not with ai_catalog_item_consumer_id, which takes precedence
+
+Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
+
+#### gitlab_duo_workflow_restart
+
+Restart a failed or stopped GitLab Duo Agent Platform workflow as a new session. Returns: the new session with id, web_url and status. See also: gitlab_duo_workflow_trace, gitlab_duo_workflow_create.
+
+**Parameters:**
+
+- `workflow_id` (integer) (required): ID of the failed or stopped workflow to restart
+
+Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
+
+#### gitlab_duo_workflow_resume
+
+Resume a paused GitLab Duo Agent Platform workflow with a human decision. Returns: the workflow with its status and workload. See also: gitlab_duo_workflow_trace.
+
+**Parameters:**
+
+- `human_approval` (boolean) (required): True approves resuming the workflow, false declines it
+- `human_message` (string): Message accompanying the decision, which the agent reads
+- `workflow_id` (integer) (required): ID of the paused workflow to resume
+
+Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
+
+#### gitlab_duo_workflow_session_file_download
+
+Download the raw contents of a file attached to a GitLab Duo Agent Platform workflow. Returns: the base64 contents, media type and size. See also: gitlab_duo_workflow_session_file_get.
+
+**Parameters:**
+
+- `file_id` (integer) (required): ID of the session file
+- `workflow_id` (integer) (required): ID of the workflow
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_duo_workflow_session_file_get
+
+Get a file attached to a GitLab Duo Agent Platform workflow. Returns: the file's id, filename, content type, size and base64 contents. See also: gitlab_duo_workflow_session_file_download.
+
+**Parameters:**
+
+- `file_id` (integer) (required): ID of the session file
+- `workflow_id` (integer) (required): ID of the workflow
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_duo_workflow_session_file_upload
+
+Upload an image to a GitLab Duo Agent Platform workflow. Returns: the file's id, filename, content type and size. See also: gitlab_duo_workflow_session_file_get.
+
+**Parameters:**
+
+- `content_base64` (string): Base64-encoded image content. Only one of file_path or content_base64 should be provided.
+- `file_path` (string): Absolute path to a local image file on the MCP server filesystem. Alternative to content_base64. Only one of file_path or content_base64 should be provided.
+- `filename` (string) (required): Name the uploaded image is stored under
+- `workflow_id` (integer) (required): ID of the workflow the image is attached to
+
+Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
+
+#### gitlab_duo_workflow_tool_list
+
+List the tools the GitLab Duo Agent Platform offers a flow. Returns: each tool as the Duo Workflow Service describes it. See also: gitlab_duo_workflow_create, gitlab_duo_workflow_agent_privilege_list.
+
+**Parameters:**
+
+- `workflow_definition` (string): Flow type identifier whose tools are listed, for example software_developer
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_duo_workflow_trace
+
+Read the trace of a GitLab Duo Agent Platform workflow. Returns: each line's channel and fields, the goal first. See also: gitlab_duo_workflow_resume, gitlab_duo_workflow_restart.
+
+**Parameters:**
+
+- `full` (boolean): When true, includes internal channels such as the conversation history and the handover. Only the workflow's owner may ask
+- `thread` (string): Thread to return: latest for the most recent one, or a thread ID. Left out, the trace covers every thread
+- `workflow_id` (integer) (required): ID of the workflow
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -11407,7 +11649,217 @@ Set the token user's GitLab Orbit (Knowledge Graph) agent settings: whether Orbi
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
-### package (9 tools)
+### package (62 tools)
+
+#### gitlab_package_cargo_crate_download
+
+Download a crate from a project's Cargo registry. Returns: the file bytes base64-encoded in content_base64, its content type and decoded size_bytes. See also: gitlab_package_list.
+
+**Parameters:**
+
+- `package_name` (string) (required): The crate name
+- `package_version` (string) (required): The crate version, such as 1.0.0
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_package_composer_archive_download
+
+Download a Composer package's archive from a project. Returns: the file bytes base64-encoded in content_base64, its content type and decoded size_bytes. See also: gitlab_package_list.
+
+**Parameters:**
+
+- `package_name` (string) (required): The Composer package name, vendor included, such as my-vendor/my-package
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+- `sha` (string) (required): The commit SHA of the package version, as its dist reference in the repository metadata names it
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_package_conan_package_file_download
+
+Download a package file from a project's Conan v1 remote. Returns: the file bytes base64-encoded in content_base64, its content type and decoded size_bytes. See also: gitlab_package_conan_recipe_file_download, gitlab_package_conan_v2_package_file_download.
+
+**Parameters:**
+
+- `conan_package_reference` (string) (required): The package reference, the hash Conan computes from the package's settings and options
+- `file_name` (string) (required): The package file, such as conaninfo.txt, conanmanifest.txt or conan_package.tgz
+- `package_channel` (string) (required): The recipe's channel, such as stable, or _ for a recipe published without one
+- `package_name` (string) (required): The recipe name
+- `package_revision` (string): The package revision. The v1 remote serves revision 0 alone, its default
+- `package_username` (string) (required): The recipe's user: the project's full path with + in place of /, or _ for a recipe published without one
+- `package_version` (string) (required): The recipe version, such as 1.0.0
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+- `recipe_revision` (string): The recipe revision. The v1 remote serves revision 0 alone, its default
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_package_conan_ping
+
+Check a project's Conan remote. Returns: whether it answered and the capabilities header it sent. See also: gitlab_package_instance_conan_ping.
+
+**Parameters:**
+
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_package_conan_recipe_file_download
+
+Download a recipe file from a project's Conan v1 remote. Returns: the file bytes base64-encoded in content_base64, its content type and decoded size_bytes. See also: gitlab_package_conan_package_file_download, gitlab_package_conan_v2_recipe_file_download.
+
+**Parameters:**
+
+- `file_name` (string) (required): The recipe file, such as conanfile.py, conanmanifest.txt or conan_export.tgz
+- `package_channel` (string) (required): The recipe's channel, such as stable, or _ for a recipe published without one
+- `package_name` (string) (required): The recipe name
+- `package_username` (string) (required): The recipe's user: the project's full path with + in place of /, or _ for a recipe published without one
+- `package_version` (string) (required): The recipe version, such as 1.0.0
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+- `recipe_revision` (string): The recipe revision. The v1 remote serves revision 0 alone, its default
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_package_conan_v2_package_file_download
+
+Download a package file from a project's Conan v2 remote. Returns: the file bytes base64-encoded in content_base64, its content type and decoded size_bytes. See also: gitlab_package_conan_v2_recipe_file_download.
+
+**Parameters:**
+
+- `conan_package_reference` (string) (required): The package reference, the hash Conan computes from the package's settings and options
+- `file_name` (string) (required): The package file, such as conaninfo.txt, conanmanifest.txt or conan_package.tgz
+- `package_channel` (string) (required): The recipe's channel, such as stable, or _ for a recipe published without one
+- `package_name` (string) (required): The recipe name
+- `package_revision` (string) (required): The package revision, the hash conan list prints for it
+- `package_username` (string) (required): The recipe's user: the project's full path with + in place of /, or _ for a recipe published without one
+- `package_version` (string) (required): The recipe version, such as 1.0.0
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+- `recipe_revision` (string) (required): The recipe revision, the hash conan list prints for it
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_package_conan_v2_recipe_file_download
+
+Download a recipe file from a project's Conan v2 remote. Returns: the file bytes base64-encoded in content_base64, its content type and decoded size_bytes. See also: gitlab_package_conan_v2_package_file_download.
+
+**Parameters:**
+
+- `file_name` (string) (required): The recipe file, such as conanfile.py, conanmanifest.txt or conan_export.tgz
+- `package_channel` (string) (required): The recipe's channel, such as stable, or _ for a recipe published without one
+- `package_name` (string) (required): The recipe name
+- `package_username` (string) (required): The recipe's user: the project's full path with + in place of /, or _ for a recipe published without one
+- `package_version` (string) (required): The recipe version, such as 1.0.0
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+- `recipe_revision` (string) (required): The recipe revision, the hash conan list prints for it
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_package_debian_distribution_create
+
+Create a Debian distribution in a project. Returns: the created distribution with its components and architectures. See also: gitlab_package_debian_distribution_update, gitlab_package_debian_distribution_list.
+
+**Parameters:**
+
+- `architectures` (array of strings): The architectures of the distribution, such as amd64 and arm64. GitLab adds all to every distribution
+- `codename` (string) (required): The codename of the new distribution, such as sid or bookworm
+- `components` (array of strings): The components of the distribution, such as main and contrib
+- `description` (string): The description of the distribution
+- `label` (string): The Debian label written to the Release file
+- `origin` (string): The Debian origin written to the Release file
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+- `suite` (string): The Debian suite (unstable, stable), letters, digits, dots and dashes
+- `valid_time_duration_seconds` (integer): Seconds before a client considers the Release file expired, at least 86400
+- `version` (string): The Debian version of the distribution, such as 12
+
+Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
+
+#### gitlab_package_debian_distribution_delete
+
+Delete a project's Debian distribution. Returns: a deletion confirmation. See also: gitlab_package_debian_distribution_list, gitlab_package_debian_distribution_create.
+
+**Parameters:**
+
+- `codename` (string) (required): The codename of the distribution, such as sid or bookworm
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+
+Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
+#### gitlab_package_debian_distribution_get
+
+Get one Debian distribution of a project by codename. Returns: its id, codename, suite, origin, label, version, description, validity, components and architectures. See also: gitlab_package_debian_distribution_list, gitlab_package_debian_distribution_key_get.
+
+**Parameters:**
+
+- `codename` (string) (required): The codename of the distribution, such as sid or bookworm
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_package_debian_distribution_key_get
+
+Get the public signing key of a project's Debian distribution. Returns: the codename and the ASCII-armored public key. See also: gitlab_package_debian_distribution_get.
+
+**Parameters:**
+
+- `codename` (string) (required): The codename of the distribution, such as sid or bookworm
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_package_debian_distribution_list
+
+List the Debian distributions of a project. Returns: each distribution's id, codename, suite, origin, label, version, description, validity, components and architectures, with pagination. See also: gitlab_package_debian_distribution_get, gitlab_package_debian_distribution_create.
+
+**Parameters:**
+
+- `architectures` (array of strings): The architectures of the distribution, such as amd64 and arm64. GitLab adds all to every distribution
+- `codename` (string): Return only the distribution with this codename
+- `components` (array of strings): The components of the distribution, such as main and contrib
+- `description` (string): The description of the distribution
+- `label` (string): The Debian label written to the Release file
+- `origin` (string): The Debian origin written to the Release file
+- `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
+- `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+- `suite` (string): The Debian suite (unstable, stable), letters, digits, dots and dashes
+- `valid_time_duration_seconds` (integer): Seconds before a client considers the Release file expired, at least 86400
+- `version` (string): The Debian version of the distribution, such as 12
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_package_debian_distribution_update
+
+Update a project's Debian distribution. Returns: the updated distribution. See also: gitlab_package_debian_distribution_get, gitlab_package_debian_distribution_delete.
+
+**Parameters:**
+
+- `architectures` (array of strings): The architectures of the distribution, which replace the current ones. GitLab keeps all on every distribution
+- `codename` (string) (required): The codename of the distribution to change, which itself cannot change
+- `components` (array of strings): The components of the distribution, which replace the current ones
+- `description` (string): The description of the distribution. Empty clears it
+- `label` (string): The Debian label written to the Release file. Empty clears it
+- `origin` (string): The Debian origin written to the Release file. Empty clears it
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+- `suite` (string): The Debian suite (unstable, stable), letters, digits, dots and dashes. Empty clears it
+- `valid_time_duration_seconds` (integer): Seconds before a client considers the Release file expired, at least 86400
+- `version` (string): The Debian version of the distribution, such as 12. Empty clears it
+
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_package_debian_file_download
+
+Download a Debian package file from a project's pool. Returns: the file bytes base64-encoded in content_base64, its content type and decoded size_bytes. See also: gitlab_package_group_debian_file_download, gitlab_package_debian_distribution_list.
+
+**Parameters:**
+
+- `distribution` (string) (required): The codename or suite of the distribution, such as sid
+- `file_name` (string) (required): The file to download, such as my-package_1.0-1_amd64.deb
+- `letter` (string) (required): The pool letter of the source package: its first letter, or lib and its fourth letter for a lib package, such as m or libm
+- `package_name` (string) (required): The source package name
+- `package_version` (string) (required): The package version, such as 1.0-1
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_package_delete
 
@@ -11420,6 +11872,30 @@ Delete a package permanently. Returns: a success confirmation naming the deleted
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 
 Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
+#### gitlab_package_dependency_proxy_maven_download
+
+Download a Maven file through a project's dependency proxy for packages (Premium). Returns: the file bytes base64-encoded in content_base64, its content type and decoded size_bytes. See also: gitlab_package_maven_file_download.
+
+**Parameters:**
+
+- `file_name` (string) (required): The file to download, such as junit-4.13.jar
+- `path` (string) (required): The Maven path of the package version: the group ID with its dots as slashes, the artifact ID and the version, such as org/junit/junit/4.13
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_package_dependency_proxy_npm_download
+
+Download an npm tarball through a project's dependency proxy for packages (Premium). Returns: the file bytes base64-encoded in content_base64, its content type and decoded size_bytes. See also: gitlab_package_npm_tarball_download.
+
+**Parameters:**
+
+- `file_name` (string) (required): The tarball's file name, such as my-package-1.0.0.tgz
+- `package_name` (string) (required): The npm package name, scope included, such as @my-scope/my-package
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_package_download
 
@@ -11449,6 +11925,19 @@ Delete a single file from a package permanently. Returns: a success confirmation
 
 Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
 
+#### gitlab_package_file_download
+
+Download one package file by its package and file IDs. Returns: the file bytes base64-encoded in content_base64, its content type and decoded size_bytes. See also: gitlab_package_file_list, gitlab_package_download.
+
+**Parameters:**
+
+- `download_mode` (string): How GitLab hands over a file kept in object storage: proxy streams it through GitLab, direct redirects to object storage or a CDN, which the server follows without the credential headers once the redirect leaves the instance's host and its subdomains. GitLab honors it only when its object storage configuration allows that mode. Leave it out to keep that default
+- `package_file_id` (integer) (required): Package file ID, as package.file_list returns it
+- `package_id` (integer) (required): Package ID, as package.list or package.group_list returns it
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
 #### gitlab_package_file_list
 
 List the files within a single package. Returns: package files with name, size, checksums, creation time, the pipelines that built each, and pagination metadata. See also: gitlab_package_download, gitlab_package_file_delete, gitlab_package_list.
@@ -11475,6 +11964,267 @@ Get one package of a project with its other versions. Returns: the package's typ
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
+#### gitlab_package_go_module_file_download
+
+Download a Go module version's go.mod from a project's proxy. Returns: the file bytes base64-encoded in content_base64, its content type and decoded size_bytes. See also: gitlab_package_go_module_source_download.
+
+**Parameters:**
+
+- `module_name` (string) (required): The module path, such as gitlab.example.com/my-group/my-project, with any uppercase letter written as ! and its lowercase as the Go module proxy protocol escapes it
+- `module_version` (string) (required): The module version, such as v1.0.0, a tag of the project
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_package_go_module_source_download
+
+Download a Go module version's source archive from a project's proxy. Returns: the file bytes base64-encoded in content_base64, its content type and decoded size_bytes. See also: gitlab_package_go_module_file_download.
+
+**Parameters:**
+
+- `module_name` (string) (required): The module path, such as gitlab.example.com/my-group/my-project, with any uppercase letter written as ! and its lowercase as the Go module proxy protocol escapes it
+- `module_version` (string) (required): The module version, such as v1.0.0, a tag of the project
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_package_group_debian_distribution_create
+
+Create a Debian distribution in a group. Returns: the created distribution with its components and architectures. See also: gitlab_package_group_debian_distribution_update, gitlab_package_group_debian_distribution_list.
+
+**Parameters:**
+
+- `architectures` (array of strings): The architectures of the distribution, such as amd64 and arm64. GitLab adds all to every distribution
+- `codename` (string) (required): The codename of the new distribution, such as sid or bookworm
+- `components` (array of strings): The components of the distribution, such as main and contrib
+- `description` (string): The description of the distribution
+- `group_id` (string or integer) (required): Group ID or URL-encoded path
+- `label` (string): The Debian label written to the Release file
+- `origin` (string): The Debian origin written to the Release file
+- `suite` (string): The Debian suite (unstable, stable), letters, digits, dots and dashes
+- `valid_time_duration_seconds` (integer): Seconds before a client considers the Release file expired, at least 86400
+- `version` (string): The Debian version of the distribution, such as 12
+
+Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
+
+#### gitlab_package_group_debian_distribution_delete
+
+Delete a group's Debian distribution. Returns: a deletion confirmation. See also: gitlab_package_group_debian_distribution_list, gitlab_package_group_debian_distribution_create.
+
+**Parameters:**
+
+- `codename` (string) (required): The codename of the distribution, such as sid or bookworm
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `group_id` (string or integer) (required): Group ID or URL-encoded path
+
+Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
+#### gitlab_package_group_debian_distribution_get
+
+Get one Debian distribution of a group by codename. Returns: its id, codename, suite, origin, label, version, description, validity, components and architectures. See also: gitlab_package_group_debian_distribution_list, gitlab_package_group_debian_distribution_key_get.
+
+**Parameters:**
+
+- `codename` (string) (required): The codename of the distribution, such as sid or bookworm
+- `group_id` (string or integer) (required): Group ID or URL-encoded path
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_package_group_debian_distribution_key_get
+
+Get the public signing key of a group's Debian distribution. Returns: the codename and the ASCII-armored public key. See also: gitlab_package_group_debian_distribution_get.
+
+**Parameters:**
+
+- `codename` (string) (required): The codename of the distribution, such as sid or bookworm
+- `group_id` (string or integer) (required): Group ID or URL-encoded path
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_package_group_debian_distribution_list
+
+List the Debian distributions of a group. Returns: each distribution's id, codename, suite, origin, label, version, description, validity, components and architectures, with pagination. See also: gitlab_package_group_debian_distribution_get, gitlab_package_debian_distribution_list.
+
+**Parameters:**
+
+- `architectures` (array of strings): The architectures of the distribution, such as amd64 and arm64. GitLab adds all to every distribution
+- `codename` (string): Return only the distribution with this codename
+- `components` (array of strings): The components of the distribution, such as main and contrib
+- `description` (string): The description of the distribution
+- `group_id` (string or integer) (required): Group ID or URL-encoded path
+- `label` (string): The Debian label written to the Release file
+- `origin` (string): The Debian origin written to the Release file
+- `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
+- `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
+- `suite` (string): The Debian suite (unstable, stable), letters, digits, dots and dashes
+- `valid_time_duration_seconds` (integer): Seconds before a client considers the Release file expired, at least 86400
+- `version` (string): The Debian version of the distribution, such as 12
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_package_group_debian_distribution_update
+
+Update a group's Debian distribution. Returns: the updated distribution. See also: gitlab_package_group_debian_distribution_get, gitlab_package_group_debian_distribution_delete.
+
+**Parameters:**
+
+- `architectures` (array of strings): The architectures of the distribution, which replace the current ones. GitLab keeps all on every distribution
+- `codename` (string) (required): The codename of the distribution to change, which itself cannot change
+- `components` (array of strings): The components of the distribution, which replace the current ones
+- `description` (string): The description of the distribution. Empty clears it
+- `group_id` (string or integer) (required): Group ID or URL-encoded path
+- `label` (string): The Debian label written to the Release file. Empty clears it
+- `origin` (string): The Debian origin written to the Release file. Empty clears it
+- `suite` (string): The Debian suite (unstable, stable), letters, digits, dots and dashes. Empty clears it
+- `valid_time_duration_seconds` (integer): Seconds before a client considers the Release file expired, at least 86400
+- `version` (string): The Debian version of the distribution, such as 12. Empty clears it
+
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_package_group_debian_file_download
+
+Download a Debian package file from a group's pool. Returns: the file bytes base64-encoded in content_base64, its content type and decoded size_bytes. See also: gitlab_package_debian_file_download, gitlab_package_group_debian_distribution_list.
+
+**Parameters:**
+
+- `distribution` (string) (required): The codename or suite of the distribution, such as sid
+- `file_name` (string) (required): The file to download, such as my-package_1.0-1_amd64.deb
+- `group_id` (string or integer) (required): Group ID or URL-encoded path
+- `letter` (string) (required): The pool letter of the source package: its first letter, or lib and its fourth letter for a lib package, such as m or libm
+- `package_name` (string) (required): The source package name
+- `package_version` (string) (required): The package version, such as 1.0-1
+- `project_id` (integer) (required): The numeric ID of the project in the group that holds the package
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_package_group_maven_file_download
+
+Download a Maven package file from a group's registry. Returns: the file bytes base64-encoded in content_base64, its content type and decoded size_bytes. See also: gitlab_package_maven_file_download.
+
+**Parameters:**
+
+- `file_name` (string) (required): The file to download, such as my-app-1.0.jar, my-app-1.0.pom or maven-metadata.xml
+- `group_id` (string or integer) (required): Group ID or URL-encoded path
+- `path` (string) (required): The Maven path of the package version: the group ID with its dots as slashes, the artifact ID and the version, such as com/mycompany/my-app/1.0-SNAPSHOT
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_package_group_nuget_index
+
+Read the NuGet V3 service index of a group. Returns: the document as GitLab wrote it in content, its content type and size. See also: gitlab_package_nuget_index.
+
+**Parameters:**
+
+- `group_id` (string or integer) (required): Group ID or URL-encoded path
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_package_group_nuget_symbol_file_download
+
+Download a symbol file from a group's NuGet symbol server. Returns: the file bytes base64-encoded in content_base64, its content type and decoded size_bytes. See also: gitlab_package_nuget_symbol_file_download.
+
+**Parameters:**
+
+- `checksum` (string) (required): The SHA-256 checksum of the symbol file, with or without its SHA256: prefix, sent as the Symbolchecksum header GitLab requires
+- `file_name` (string) (required): The symbol file name, such as mypackage.pdb
+- `group_id` (string or integer) (required): Group ID or URL-encoded path
+- `signature` (string) (required): The symbol file's signature, as the debugger asks for it, such as k813f89485474661234z7109cve5709eFFFFFFFF
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_package_group_nuget_v2_index
+
+Read the NuGet V2 service index of a group. Returns: the document as GitLab wrote it in content, its content type and size. See also: gitlab_package_nuget_v2_index.
+
+**Parameters:**
+
+- `group_id` (string or integer) (required): Group ID or URL-encoded path
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_package_group_nuget_v2_metadata
+
+Read the NuGet V2 $metadata document of a group. Returns: the document as GitLab wrote it in content, its content type and size. See also: gitlab_package_nuget_v2_metadata.
+
+**Parameters:**
+
+- `group_id` (string or integer) (required): Group ID or URL-encoded path
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_package_group_pypi_file_download
+
+Download a PyPI package file from a group's index. Returns: the file bytes base64-encoded in content_base64, its content type and decoded size_bytes. See also: gitlab_package_pypi_file_download.
+
+**Parameters:**
+
+- `file_identifier` (string) (required): The file name, such as my_package-1.0.0-py3-none-any.whl or my_package-1.0.0.tar.gz
+- `group_id` (string or integer) (required): Group ID or URL-encoded path
+- `sha256` (string) (required): The SHA-256 digest of the file, as the simple index links it
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_package_helm_chart_download
+
+Download a Helm chart from a project's repository. Returns: the file bytes base64-encoded in content_base64, its content type and decoded size_bytes. See also: gitlab_package_list.
+
+**Parameters:**
+
+- `channel` (string) (required): The Helm channel the chart was published to, such as stable
+- `file_name` (string) (required): The chart's file name, with or without .tgz, such as mychart-0.1.0
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_package_instance_conan_package_file_download
+
+Download a package file from the instance's Conan v1 remote. Returns: the file bytes base64-encoded in content_base64, its content type and decoded size_bytes. See also: gitlab_package_conan_package_file_download.
+
+**Parameters:**
+
+- `conan_package_reference` (string) (required): The package reference, the hash Conan computes from the package's settings and options
+- `file_name` (string) (required): The package file, such as conaninfo.txt, conanmanifest.txt or conan_package.tgz
+- `package_channel` (string) (required): The recipe's channel, such as stable, or _ for a recipe published without one
+- `package_name` (string) (required): The recipe name
+- `package_revision` (string): The package revision. The v1 remote serves revision 0 alone, its default
+- `package_username` (string) (required): The recipe's user: the project's full path with + in place of /, or _ for a recipe published without one
+- `package_version` (string) (required): The recipe version, such as 1.0.0
+- `recipe_revision` (string): The recipe revision. The v1 remote serves revision 0 alone, its default
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_package_instance_conan_ping
+
+Check the instance's Conan remote. Returns: whether it answered and the capabilities header it sent. See also: gitlab_package_conan_ping.
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_package_instance_conan_recipe_file_download
+
+Download a recipe file from the instance's Conan v1 remote. Returns: the file bytes base64-encoded in content_base64, its content type and decoded size_bytes. See also: gitlab_package_conan_recipe_file_download.
+
+**Parameters:**
+
+- `file_name` (string) (required): The recipe file, such as conanfile.py, conanmanifest.txt or conan_export.tgz
+- `package_channel` (string) (required): The recipe's channel, such as stable, or _ for a recipe published without one
+- `package_name` (string) (required): The recipe name
+- `package_username` (string) (required): The recipe's user: the project's full path with + in place of /, or _ for a recipe published without one
+- `package_version` (string) (required): The recipe version, such as 1.0.0
+- `recipe_revision` (string): The recipe revision. The v1 remote serves revision 0 alone, its default
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_package_instance_maven_file_download
+
+Download a Maven package file from the instance-level endpoint. Returns: the file bytes base64-encoded in content_base64, its content type and decoded size_bytes. See also: gitlab_package_maven_file_download.
+
+**Parameters:**
+
+- `file_name` (string) (required): The file to download, such as my-app-1.0.jar, my-app-1.0.pom or maven-metadata.xml
+- `path` (string) (required): The Maven path of the package version: the group ID with its dots as slashes, the artifact ID and the version, such as com/mycompany/my-app/1.0-SNAPSHOT
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
 #### gitlab_package_list
 
 List packages in a project with optional filters and ordering. Returns: matching packages with type, status, pipeline metadata, tags, _links, and pagination metadata. See also: gitlab_package_get, gitlab_package_file_list, gitlab_package_publish, gitlab_package_delete.
@@ -11491,6 +12241,133 @@ List packages in a project with optional filters and ordering. Returns: matching
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `sort` (string): Sort direction: asc or desc
 - `status` (string): Filter by status: default, hidden, processing, error, pending_destruction, or deprecated.
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_package_maven_file_download
+
+Download a Maven package file of a project. Returns: the file bytes base64-encoded in content_base64, its content type and decoded size_bytes. See also: gitlab_package_group_maven_file_download, gitlab_package_file_download.
+
+**Parameters:**
+
+- `file_name` (string) (required): The file to download, such as my-app-1.0.jar, my-app-1.0.pom or maven-metadata.xml
+- `path` (string) (required): The Maven path of the package version: the group ID with its dots as slashes, the artifact ID and the version, such as com/mycompany/my-app/1.0-SNAPSHOT
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_package_npm_tarball_download
+
+Download an npm package's tarball from a project. Returns: the file bytes base64-encoded in content_base64, its content type and decoded size_bytes. See also: gitlab_package_list, gitlab_package_file_download.
+
+**Parameters:**
+
+- `file_name` (string) (required): The tarball's file name, such as my-package-1.0.0.tgz
+- `package_name` (string) (required): The npm package name, scope included, such as @my-scope/my-package
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_package_nuget_index
+
+Read the NuGet V3 service index of a project. Returns: the document as GitLab wrote it in content, its content type and size. See also: gitlab_package_group_nuget_index, gitlab_package_nuget_v2_index.
+
+**Parameters:**
+
+- `project_id` (string or integer) (required): Numeric project ID: GitLab's NuGet routes take no project path
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_package_nuget_package_download
+
+Download a NuGet package's content from a project's feed. Returns: the file bytes base64-encoded in content_base64, its content type and decoded size_bytes. See also: gitlab_package_nuget_index, gitlab_package_file_download.
+
+**Parameters:**
+
+- `package_filename` (string) (required): The file to download, such as my.package.1.0.0.nupkg
+- `package_name` (string) (required): The NuGet package ID, lowercase as the feed names it, such as my.package
+- `package_version` (string) (required): The package version, such as 1.0.0
+- `project_id` (string or integer) (required): Numeric project ID: GitLab's NuGet routes take no project path
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_package_nuget_symbol_file_download
+
+Download a symbol file from a project's NuGet symbol server. Returns: the file bytes base64-encoded in content_base64, its content type and decoded size_bytes. See also: gitlab_package_group_nuget_symbol_file_download.
+
+**Parameters:**
+
+- `checksum` (string) (required): The SHA-256 checksum of the symbol file, with or without its SHA256: prefix, sent as the Symbolchecksum header GitLab requires
+- `file_name` (string) (required): The symbol file name, such as mypackage.pdb
+- `project_id` (string or integer) (required): Numeric project ID: GitLab's NuGet routes take no project path
+- `signature` (string) (required): The symbol file's signature, as the debugger asks for it, such as k813f89485474661234z7109cve5709eFFFFFFFF
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_package_nuget_v2_find_by_id
+
+Read every version of a NuGet package from a project's V2 feed. Returns: the document as GitLab wrote it in content, its content type and size. See also: gitlab_package_nuget_v2_package_get, gitlab_package_nuget_package_download.
+
+**Parameters:**
+
+- `package_name` (string) (required): The NuGet package ID, such as My.Package
+- `project_id` (string or integer) (required): Numeric project ID: GitLab's NuGet routes take no project path
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_package_nuget_v2_index
+
+Read the NuGet V2 service index of a project. Returns: the document as GitLab wrote it in content, its content type and size. See also: gitlab_package_nuget_v2_metadata, gitlab_package_nuget_index.
+
+**Parameters:**
+
+- `project_id` (string or integer) (required): Numeric project ID: GitLab's NuGet routes take no project path
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_package_nuget_v2_metadata
+
+Read the NuGet V2 $metadata document of a project. Returns: the document as GitLab wrote it in content, its content type and size. See also: gitlab_package_nuget_v2_index.
+
+**Parameters:**
+
+- `project_id` (string or integer) (required): Numeric project ID: GitLab's NuGet routes take no project path
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_package_nuget_v2_package_get
+
+Read one NuGet package version from a project's V2 feed. Returns: the document as GitLab wrote it in content, its content type and size. See also: gitlab_package_nuget_v2_find_by_id, gitlab_package_nuget_package_download.
+
+**Parameters:**
+
+- `package_name` (string) (required): The NuGet package ID, such as My.Package
+- `package_version` (string) (required): The package version, such as 1.0.0
+- `project_id` (string or integer) (required): Numeric project ID: GitLab's NuGet routes take no project path
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_package_nuget_v2_package_list
+
+Enumerate a NuGet package's versions from a project's V2 feed. Returns: the document as GitLab wrote it in content, its content type and size. See also: gitlab_package_nuget_v2_find_by_id.
+
+**Parameters:**
+
+- `package_name` (string) (required): The NuGet package ID, such as My.Package
+- `project_id` (string or integer) (required): Numeric project ID: GitLab's NuGet routes take no project path
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_package_pipeline_list
+
+List the pipelines that built a package. Returns: each pipeline's id, iid, status, ref, sha, source, the user who ran it, its web URL and timestamps, and a cursor to the next page. See also: gitlab_package_get, gitlab_package_list.
+
+**Parameters:**
+
+- `package_id` (integer) (required): Package ID, as package.list or package.group_list returns it
+- `page_token` (string): Next page of the listing: the next_page_token of the previous response of this action, passed back unchanged. Leave it empty for the first page. GitLab pages this list by cursor only, so it has no page number
+- `per_page` (integer): Items per page, from 1 to 20 (GitLab's own ceiling for this list). Defaults to 20
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -11544,6 +12421,68 @@ Publish every regular file from a local directory to the Generic Package Registr
 - `status` (string): Package status: default or hidden
 
 Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
+
+#### gitlab_package_pypi_file_download
+
+Download a PyPI package file of a project. Returns: the file bytes base64-encoded in content_base64, its content type and decoded size_bytes. See also: gitlab_package_group_pypi_file_download, gitlab_package_file_download.
+
+**Parameters:**
+
+- `file_identifier` (string) (required): The file name, such as my_package-1.0.0-py3-none-any.whl or my_package-1.0.0.tar.gz
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+- `sha256` (string) (required): The SHA-256 digest of the file, as the simple index links it
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_package_rpm_file_download
+
+Download an RPM package file from a project's repository. Returns: the file bytes base64-encoded in content_base64, its content type and decoded size_bytes. See also: gitlab_package_file_list.
+
+**Parameters:**
+
+- `file_name` (string) (required): The RPM file's name, such as my-package-1.0-1.x86_64.rpm
+- `package_file_id` (integer) (required): The package file ID, as package.file_list returns it
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_package_rubygem_download
+
+Download a gem from a project's repository. Returns: the file bytes base64-encoded in content_base64, its content type and decoded size_bytes. See also: gitlab_package_list.
+
+**Parameters:**
+
+- `file_name` (string) (required): The gem's file name, such as my_gem-1.0.0.gem
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_package_terraform_module_download
+
+Download a project's Terraform module, latest version. Returns: the archive base64-encoded in content_base64 with its size, or the location GitLab names with terraform_get. See also: gitlab_package_terraform_module_version_download.
+
+**Parameters:**
+
+- `module_name` (string) (required): The module name, such as infra-registry
+- `module_system` (string) (required): The module's provider system, such as aws
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+- `terraform_get` (boolean): Ask for the download location rather than the archive: GitLab answers with the X-Terraform-Get header, published as location, as terraform init reads it
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_package_terraform_module_version_download
+
+Download one version of a project's Terraform module. Returns: the archive base64-encoded in content_base64 with its size, or the location GitLab names with terraform_get. See also: gitlab_package_terraform_module_download.
+
+**Parameters:**
+
+- `module_name` (string) (required): The module name, such as infra-registry
+- `module_system` (string) (required): The module's provider system, such as aws
+- `module_version` (string) (required): The module version, a semantic version such as 1.0.0
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+- `terraform_get` (boolean): Ask for the download location rather than the archive: GitLab answers with the X-Terraform-Get header, published as location, as terraform init reads it
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 ### pages (9 tools)
 
@@ -17284,7 +18223,962 @@ Store a synced VS Code resource. Returns: a confirmation and the stored version'
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
-### vulnerability (1 tool)
+### virtual (61 tools)
+
+#### gitlab_virtual_registry_cleanup_policy_create
+
+Create a group's virtual registry cleanup policy. Returns: the created policy with its next run. See also: gitlab_virtual_registry_cleanup_policy_get, gitlab_virtual_registry_cleanup_policy_update.
+
+**Parameters:**
+
+- `cadence` (integer): Days between two runs: 1, 7, 14, 30 or 90
+- `enabled` (boolean): Whether the policy runs
+- `group_id` (string or integer) (required): Top-level group ID or URL-encoded full path
+- `keep_n_days_after_download` (integer): Days a cache entry is kept after its last download, 1 to 365
+- `notify_on_failure` (boolean): Whether the group's owners are notified of a failed run
+- `notify_on_success` (boolean): Whether the group's owners are notified of a successful run
+
+Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
+
+#### gitlab_virtual_registry_cleanup_policy_delete
+
+Delete a group's virtual registry cleanup policy. Requires confirmation. Returns: a success confirmation. See also: gitlab_virtual_registry_cleanup_policy_update.
+
+**Parameters:**
+
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `group_id` (string or integer) (required): Top-level group ID or URL-encoded full path
+
+Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
+#### gitlab_virtual_registry_cleanup_policy_get
+
+Get a group's virtual registry cleanup policy. Returns: its settings, next and last run, and the last run's results. See also: gitlab_virtual_registry_cleanup_policy_update, gitlab_virtual_registry_cleanup_policy_create.
+
+**Parameters:**
+
+- `group_id` (string or integer) (required): Top-level group ID or URL-encoded full path
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_virtual_registry_cleanup_policy_update
+
+Update a group's virtual registry cleanup policy. Returns: the policy as stored after the change. See also: gitlab_virtual_registry_cleanup_policy_get.
+
+**Parameters:**
+
+- `cadence` (integer): Days between two runs: 1, 7, 14, 30 or 90
+- `enabled` (boolean): Whether the policy runs
+- `group_id` (string or integer) (required): Top-level group ID or URL-encoded full path
+- `keep_n_days_after_download` (integer): Days a cache entry is kept after its last download, 1 to 365
+- `notify_on_failure` (boolean): Whether the group's owners are notified of a failed run
+- `notify_on_success` (boolean): Whether the group's owners are notified of a successful run
+
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_virtual_registry_container_cache_entry_delete
+
+Delete one cache entry of a container upstream. Requires confirmation. Returns: a success confirmation. See also: gitlab_virtual_registry_container_cache_entry_list.
+
+**Parameters:**
+
+- `cache_entry_id` (string) (required): Cache entry ID as the cache entry listing returns it: a base64 string GitLab derives from the upstream and the entry
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+
+Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
+#### gitlab_virtual_registry_container_cache_entry_list
+
+List the cache entries of a container upstream. Returns: each entry's ID, relative path, size and downloads, with pagination. See also: gitlab_virtual_registry_container_cache_entry_delete.
+
+**Parameters:**
+
+- `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
+- `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
+- `search` (string): Return only the entries whose relative path matches this text
+- `upstream_id` (integer) (required): Upstream ID
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_virtual_registry_container_registry_create
+
+Create a container virtual registry in a top-level group. Returns: the created registry with its ID. See also: gitlab_virtual_registry_container_upstream_create, gitlab_virtual_registry_container_registry_list.
+
+**Parameters:**
+
+- `description` (string): Description of the registry
+- `group_id` (string or integer) (required): Top-level group ID or URL-encoded full path
+- `name` (string) (required): Name of the registry, unique among the group's registries of the kind
+
+Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
+
+#### gitlab_virtual_registry_container_registry_delete
+
+Delete a container virtual registry. Requires confirmation. Returns: a success confirmation. See also: gitlab_virtual_registry_container_registry_list.
+
+**Parameters:**
+
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `registry_id` (integer) (required): Virtual registry ID
+
+Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
+#### gitlab_virtual_registry_container_registry_get
+
+Get one container virtual registry. Returns: the registry with its upstreams' places in priority order. See also: gitlab_virtual_registry_container_registry_upstream_list, gitlab_virtual_registry_container_registry_update.
+
+**Parameters:**
+
+- `registry_id` (integer) (required): Virtual registry ID
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_virtual_registry_container_registry_list
+
+List the container virtual registries of a top-level group. Returns: each registry's ID, name, description and dates. See also: gitlab_virtual_registry_container_registry_get, gitlab_virtual_registry_container_registry_create.
+
+**Parameters:**
+
+- `group_id` (string or integer) (required): Top-level group ID or URL-encoded full path
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_virtual_registry_container_registry_purge_cache
+
+Purge the cache of every upstream of a container virtual registry. Requires confirmation. Returns: a success confirmation. See also: gitlab_virtual_registry_container_upstream_purge_cache.
+
+**Parameters:**
+
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `registry_id` (integer) (required): Virtual registry ID
+
+Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
+#### gitlab_virtual_registry_container_registry_update
+
+Update a container virtual registry's name or description. Returns: a success confirmation. See also: gitlab_virtual_registry_container_registry_get.
+
+**Parameters:**
+
+- `description` (string): New description of the registry, not blank
+- `name` (string): New name of the registry, not blank
+- `registry_id` (integer) (required): Virtual registry ID
+
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_virtual_registry_container_registry_upstream_add
+
+Place a container upstream in a container virtual registry. Returns: the link with its ID and position. See also: gitlab_virtual_registry_container_registry_upstream_move, gitlab_virtual_registry_container_upstream_list.
+
+**Parameters:**
+
+- `registry_id` (integer) (required): Virtual registry ID
+- `upstream_id` (integer) (required): ID of the upstream to place in the registry
+
+Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
+
+#### gitlab_virtual_registry_container_registry_upstream_list
+
+List the upstreams of a container virtual registry in priority order. Returns: each upstream with its place in the registry. See also: gitlab_virtual_registry_container_registry_upstream_move, gitlab_virtual_registry_container_upstream_get.
+
+**Parameters:**
+
+- `registry_id` (integer) (required): Virtual registry ID
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_virtual_registry_container_registry_upstream_move
+
+Move a container upstream to another position in its registry. Returns: a success confirmation. See also: gitlab_virtual_registry_container_registry_get.
+
+**Parameters:**
+
+- `position` (integer) (required): New place of the upstream in the registry, 1 (asked first) to 20
+- `registry_upstream_id` (integer) (required): Registry upstream ID: the id of the link between a registry and an upstream, as a registry's registry_upstreams list it
+
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_virtual_registry_container_registry_upstream_remove
+
+Remove a container upstream from a registry, keeping the upstream. Requires confirmation. Returns: a success confirmation. See also: gitlab_virtual_registry_container_registry_upstream_add.
+
+**Parameters:**
+
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `registry_upstream_id` (integer) (required): Registry upstream ID: the id of the link between a registry and an upstream, as a registry's registry_upstreams list it
+
+Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
+#### gitlab_virtual_registry_container_upstream_create
+
+Create a container upstream in a container virtual registry. Returns: the upstream with its place in the registry. See also: gitlab_virtual_registry_container_upstream_test_url, gitlab_virtual_registry_container_registry_upstream_list.
+
+**Parameters:**
+
+- `cache_validity_hours` (integer): Hours a cached file stays valid, 0 or more. GitLab defaults to 24
+- `description` (string): Description of the upstream
+- `name` (string) (required): Name of the upstream
+- `password` (string): Password or token for the upstream, sent with username
+- `registry_id` (integer) (required): Container virtual registry ID
+- `url` (string) (required): URL of the upstream container registry
+- `username` (string): Username for the upstream, sent with password
+
+Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
+
+#### gitlab_virtual_registry_container_upstream_delete
+
+Delete a container upstream. Requires confirmation. Returns: a success confirmation. See also: gitlab_virtual_registry_container_upstream_list.
+
+**Parameters:**
+
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `upstream_id` (integer) (required): Upstream ID
+
+Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
+#### gitlab_virtual_registry_container_upstream_get
+
+Get one container upstream. Returns: the upstream with its URL, username, cache validity and places. See also: gitlab_virtual_registry_container_upstream_update, gitlab_virtual_registry_container_upstream_test.
+
+**Parameters:**
+
+- `upstream_id` (integer) (required): Upstream ID
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_virtual_registry_container_upstream_list
+
+List the container upstreams of a top-level group. Returns: each upstream's ID, name, URL and cache validity, with pagination. See also: gitlab_virtual_registry_container_upstream_get, gitlab_virtual_registry_container_registry_upstream_add.
+
+**Parameters:**
+
+- `group_id` (string or integer) (required): Top-level group ID or URL-encoded full path
+- `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
+- `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
+- `upstream_name` (string): Return only the upstreams with this name
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_virtual_registry_container_upstream_purge_cache
+
+Purge a container upstream's cache. Requires confirmation. Returns: a success confirmation. See also: gitlab_virtual_registry_container_cache_entry_list.
+
+**Parameters:**
+
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `upstream_id` (integer) (required): Upstream ID
+
+Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
+#### gitlab_virtual_registry_container_upstream_test
+
+Test a container upstream's connection. Returns: success, or the error GitLab met. See also: gitlab_virtual_registry_container_upstream_update, gitlab_virtual_registry_container_upstream_test_url.
+
+**Parameters:**
+
+- `password` (string): Password to test in place of the stored one
+- `upstream_id` (integer) (required): Upstream ID
+- `url` (string): URL to test in place of the stored one
+- `username` (string): Username to test in place of the stored one
+
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_virtual_registry_container_upstream_test_url
+
+Test a container registry URL before creating an upstream. Returns: success, or the error GitLab met. See also: gitlab_virtual_registry_container_upstream_create.
+
+**Parameters:**
+
+- `group_id` (string or integer) (required): Top-level group ID or URL-encoded full path
+- `password` (string): Password or token for the upstream, sent with username
+- `url` (string) (required): URL of the upstream registry to test
+- `username` (string): Username for the upstream, sent with password
+
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_virtual_registry_container_upstream_update
+
+Update a container upstream. Returns: a success confirmation. See also: gitlab_virtual_registry_container_upstream_get, gitlab_virtual_registry_container_upstream_test.
+
+**Parameters:**
+
+- `cache_validity_hours` (integer): New cache validity in hours
+- `description` (string): New description
+- `name` (string): New name, not blank
+- `password` (string): New password or token
+- `upstream_id` (integer) (required): Upstream ID
+- `url` (string): New URL, not blank
+- `username` (string): New username
+
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_virtual_registry_maven_cache_entry_delete
+
+Delete one cache entry of a remote Maven upstream. Requires confirmation. Returns: a success confirmation. See also: gitlab_virtual_registry_maven_cache_entry_list.
+
+**Parameters:**
+
+- `cache_entry_id` (string) (required): Cache entry ID as the cache entry listing returns it: a base64 string GitLab derives from the upstream and the entry
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+
+Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
+#### gitlab_virtual_registry_maven_cache_entry_list
+
+List the cache entries of a remote Maven upstream. Returns: each entry's ID, relative path, size, checksums and downloads, with pagination. See also: gitlab_virtual_registry_maven_cache_entry_delete.
+
+**Parameters:**
+
+- `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
+- `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
+- `search` (string): Return only the entries whose relative path matches this text
+- `upstream_id` (integer) (required): Upstream ID
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_virtual_registry_maven_download
+
+Download a Maven package file through a Maven virtual registry. Returns: the file as base64 with its content type and size. See also: gitlab_virtual_registry_maven_registry_get, gitlab_virtual_registry_maven_cache_entry_list.
+
+**Parameters:**
+
+- `path` (string) (required): Path of the file in the Maven repository layout, such as com/example/app/1.0/app-1.0.jar or com/example/app/maven-metadata.xml
+- `registry_id` (integer) (required): Maven virtual registry ID
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_virtual_registry_maven_local_upstream_create
+
+Create a local Maven upstream for a group or project in a Maven virtual registry. Returns: the upstream with its target and place. See also: gitlab_virtual_registry_maven_local_upstream_get, gitlab_virtual_registry_maven_upstream_create.
+
+**Parameters:**
+
+- `cache_validity_hours` (integer): Hours a cached file stays valid, 0 or more. GitLab defaults to 24
+- `description` (string): Description of the local upstream
+- `local_group_id` (integer): ID of the group whose Maven packages the upstream serves. Exactly one of local_group_id and local_project_id
+- `local_project_id` (integer): ID of the project whose Maven packages the upstream serves. Exactly one of local_group_id and local_project_id
+- `metadata_cache_validity_hours` (integer): Hours cached metadata stays valid, 1 or more. GitLab defaults to 1
+- `name` (string) (required): Name of the local upstream
+- `registry_id` (integer) (required): Maven virtual registry ID
+
+Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
+
+#### gitlab_virtual_registry_maven_local_upstream_delete
+
+Delete a local Maven upstream. Requires confirmation. Returns: a success confirmation. See also: gitlab_virtual_registry_maven_upstream_list.
+
+**Parameters:**
+
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `upstream_id` (integer) (required): Upstream ID
+
+Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
+#### gitlab_virtual_registry_maven_local_upstream_get
+
+Get one local Maven upstream. Returns: the upstream with its target group or project and places. See also: gitlab_virtual_registry_maven_local_upstream_update.
+
+**Parameters:**
+
+- `upstream_id` (integer) (required): Upstream ID
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_virtual_registry_maven_local_upstream_update
+
+Update a local Maven upstream. Returns: a success confirmation. See also: gitlab_virtual_registry_maven_local_upstream_get.
+
+**Parameters:**
+
+- `cache_validity_hours` (integer): New cache validity in hours
+- `description` (string): New description
+- `metadata_cache_validity_hours` (integer): New metadata cache validity in hours
+- `name` (string): New name, not blank
+- `upstream_id` (integer) (required): Local upstream ID
+
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_virtual_registry_maven_registry_create
+
+Create a Maven virtual registry in a top-level group. Returns: the created registry with its ID. See also: gitlab_virtual_registry_maven_upstream_create, gitlab_virtual_registry_maven_local_upstream_create.
+
+**Parameters:**
+
+- `description` (string): Description of the registry
+- `group_id` (string or integer) (required): Top-level group ID or URL-encoded full path
+- `name` (string) (required): Name of the registry, unique among the group's registries of the kind
+
+Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
+
+#### gitlab_virtual_registry_maven_registry_delete
+
+Delete a Maven virtual registry. Requires confirmation. Returns: a success confirmation. See also: gitlab_virtual_registry_maven_registry_list.
+
+**Parameters:**
+
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `registry_id` (integer) (required): Virtual registry ID
+
+Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
+#### gitlab_virtual_registry_maven_registry_get
+
+Get one Maven virtual registry. Returns: the registry with its upstreams' places in priority order. See also: gitlab_virtual_registry_maven_registry_upstream_list, gitlab_virtual_registry_maven_download.
+
+**Parameters:**
+
+- `registry_id` (integer) (required): Virtual registry ID
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_virtual_registry_maven_registry_list
+
+List the Maven virtual registries of a top-level group. Returns: each registry's ID, name, description and dates. See also: gitlab_virtual_registry_maven_registry_get, gitlab_virtual_registry_maven_registry_create.
+
+**Parameters:**
+
+- `group_id` (string or integer) (required): Top-level group ID or URL-encoded full path
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_virtual_registry_maven_registry_purge_cache
+
+Purge the cache of every upstream of a Maven virtual registry. Requires confirmation. Returns: a success confirmation. See also: gitlab_virtual_registry_maven_upstream_purge_cache.
+
+**Parameters:**
+
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `registry_id` (integer) (required): Virtual registry ID
+
+Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
+#### gitlab_virtual_registry_maven_registry_update
+
+Update a Maven virtual registry's name or description. Returns: a success confirmation. See also: gitlab_virtual_registry_maven_registry_get.
+
+**Parameters:**
+
+- `description` (string): New description of the registry, not blank
+- `name` (string): New name of the registry, not blank
+- `registry_id` (integer) (required): Virtual registry ID
+
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_virtual_registry_maven_registry_upstream_add
+
+Place a remote or local Maven upstream in a Maven virtual registry. Returns: the link with its ID and position. See also: gitlab_virtual_registry_maven_registry_upstream_move, gitlab_virtual_registry_maven_upstream_list.
+
+**Parameters:**
+
+- `local_upstream_id` (integer): ID of the local upstream to place in the registry. Exactly one of upstream_id and local_upstream_id
+- `registry_id` (integer) (required): Maven virtual registry ID
+- `upstream_id` (integer): ID of the remote upstream to place in the registry. Exactly one of upstream_id and local_upstream_id
+
+Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
+
+#### gitlab_virtual_registry_maven_registry_upstream_list
+
+List the upstreams of a Maven virtual registry in priority order. Returns: each upstream with its place in the registry. See also: gitlab_virtual_registry_maven_registry_upstream_move, gitlab_virtual_registry_maven_upstream_get.
+
+**Parameters:**
+
+- `registry_id` (integer) (required): Virtual registry ID
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_virtual_registry_maven_registry_upstream_move
+
+Move a Maven upstream to another position in its registry. Returns: a success confirmation. See also: gitlab_virtual_registry_maven_registry_get.
+
+**Parameters:**
+
+- `position` (integer) (required): New place of the upstream in the registry, 1 (asked first) to 20
+- `registry_upstream_id` (integer) (required): Registry upstream ID: the id of the link between a registry and an upstream, as a registry's registry_upstreams list it
+
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_virtual_registry_maven_registry_upstream_remove
+
+Remove a Maven upstream from a registry, keeping the upstream. Requires confirmation. Returns: a success confirmation. See also: gitlab_virtual_registry_maven_registry_upstream_add.
+
+**Parameters:**
+
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `registry_upstream_id` (integer) (required): Registry upstream ID: the id of the link between a registry and an upstream, as a registry's registry_upstreams list it
+
+Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
+#### gitlab_virtual_registry_maven_upstream_create
+
+Create a remote Maven upstream in a Maven virtual registry. Returns: the upstream with its place in the registry. See also: gitlab_virtual_registry_maven_upstream_test_url, gitlab_virtual_registry_maven_local_upstream_create.
+
+**Parameters:**
+
+- `cache_validity_hours` (integer): Hours a cached file stays valid, 0 or more. GitLab defaults to 24, and forces 0 for Maven Central
+- `description` (string): Description of the upstream
+- `metadata_cache_validity_hours` (integer): Hours cached metadata stays valid, 1 or more. GitLab defaults to 24
+- `name` (string) (required): Name of the upstream
+- `password` (string): Password or token for the upstream, sent with username
+- `registry_id` (integer) (required): Maven virtual registry ID
+- `url` (string) (required): URL of the upstream Maven repository
+- `username` (string): Username for the upstream, sent with password
+
+Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
+
+#### gitlab_virtual_registry_maven_upstream_delete
+
+Delete a remote Maven upstream. Requires confirmation. Returns: a success confirmation. See also: gitlab_virtual_registry_maven_upstream_list.
+
+**Parameters:**
+
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `upstream_id` (integer) (required): Upstream ID
+
+Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
+#### gitlab_virtual_registry_maven_upstream_get
+
+Get one remote Maven upstream. Returns: the upstream with its URL, username, cache validities and places. See also: gitlab_virtual_registry_maven_upstream_update, gitlab_virtual_registry_maven_upstream_test.
+
+**Parameters:**
+
+- `upstream_id` (integer) (required): Upstream ID
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_virtual_registry_maven_upstream_list
+
+List the Maven upstreams of a top-level group, remote and local. Returns: each upstream's ID, name, type, URL or target and cache validities, with pagination. See also: gitlab_virtual_registry_maven_upstream_get, gitlab_virtual_registry_maven_registry_upstream_add.
+
+**Parameters:**
+
+- `group_id` (string or integer) (required): Top-level group ID or URL-encoded full path
+- `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
+- `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
+- `upstream_name` (string): Return only the upstreams with this name
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_virtual_registry_maven_upstream_purge_cache
+
+Purge a remote Maven upstream's cache. Requires confirmation. Returns: a success confirmation. See also: gitlab_virtual_registry_maven_cache_entry_list.
+
+**Parameters:**
+
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `upstream_id` (integer) (required): Upstream ID
+
+Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
+#### gitlab_virtual_registry_maven_upstream_test
+
+Test a remote Maven upstream's connection with overrides. Returns: success, or the error GitLab met. See also: gitlab_virtual_registry_maven_upstream_test_stored, gitlab_virtual_registry_maven_upstream_update.
+
+**Parameters:**
+
+- `password` (string): Password to test in place of the stored one
+- `upstream_id` (integer) (required): Upstream ID
+- `url` (string): URL to test in place of the stored one
+- `username` (string): Username to test in place of the stored one
+
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_virtual_registry_maven_upstream_test_stored
+
+Test a remote Maven upstream's connection as stored. Returns: success, or the error GitLab met. See also: gitlab_virtual_registry_maven_upstream_test, gitlab_virtual_registry_maven_upstream_get.
+
+**Parameters:**
+
+- `upstream_id` (integer) (required): Upstream ID
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_virtual_registry_maven_upstream_test_url
+
+Test a Maven repository URL before creating an upstream. Returns: success, or the error GitLab met. See also: gitlab_virtual_registry_maven_upstream_create.
+
+**Parameters:**
+
+- `group_id` (string or integer) (required): Top-level group ID or URL-encoded full path
+- `password` (string): Password or token for the upstream, sent with username
+- `url` (string) (required): URL of the upstream registry to test
+- `username` (string): Username for the upstream, sent with password
+
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_virtual_registry_maven_upstream_update
+
+Update a remote Maven upstream. Returns: a success confirmation. See also: gitlab_virtual_registry_maven_upstream_get, gitlab_virtual_registry_maven_upstream_test.
+
+**Parameters:**
+
+- `cache_validity_hours` (integer): New cache validity in hours
+- `description` (string): New description
+- `metadata_cache_validity_hours` (integer): New metadata cache validity in hours
+- `name` (string): New name, not blank
+- `password` (string): New password or token
+- `upstream_id` (integer) (required): Upstream ID
+- `url` (string): New URL, not blank
+- `username` (string): New username
+
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_virtual_registry_npm_cache_entry_delete
+
+Delete one cache entry of a remote npm upstream. Requires confirmation. Returns: a success confirmation. See also: gitlab_virtual_registry_npm_cache_entry_list.
+
+**Parameters:**
+
+- `cache_entry_id` (string) (required): Cache entry ID as the cache entry listing returns it: a base64 string GitLab derives from the upstream and the entry
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+
+Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
+#### gitlab_virtual_registry_npm_cache_entry_list
+
+List the cache entries of a remote npm upstream. Returns: each entry's ID, relative path, size, checksums and downloads, with pagination. See also: gitlab_virtual_registry_npm_cache_entry_delete.
+
+**Parameters:**
+
+- `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
+- `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
+- `search` (string): Return only the entries whose relative path matches this text
+- `upstream_id` (integer) (required): Upstream ID
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_virtual_registry_npm_registry_create
+
+Create an npm virtual registry in a top-level group. Returns: the created registry with its ID. See also: gitlab_virtual_registry_npm_registry_list, gitlab_virtual_registry_npm_registry_upstream_add.
+
+**Parameters:**
+
+- `description` (string): Description of the registry
+- `group_id` (string or integer) (required): Top-level group ID or URL-encoded full path
+- `name` (string) (required): Name of the registry, unique among the group's registries of the kind
+
+Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
+
+#### gitlab_virtual_registry_npm_registry_delete
+
+Delete an npm virtual registry. Requires confirmation. Returns: a success confirmation. See also: gitlab_virtual_registry_npm_registry_list.
+
+**Parameters:**
+
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `registry_id` (integer) (required): Virtual registry ID
+
+Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
+#### gitlab_virtual_registry_npm_registry_get
+
+Get one npm virtual registry. Returns: the registry with its upstreams' places in priority order. See also: gitlab_virtual_registry_npm_registry_update, gitlab_virtual_registry_npm_registry_upstream_move.
+
+**Parameters:**
+
+- `registry_id` (integer) (required): Virtual registry ID
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_virtual_registry_npm_registry_list
+
+List the npm virtual registries of a top-level group. Returns: each registry's ID, name, description and dates. See also: gitlab_virtual_registry_npm_registry_get, gitlab_virtual_registry_npm_registry_create.
+
+**Parameters:**
+
+- `group_id` (string or integer) (required): Top-level group ID or URL-encoded full path
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_virtual_registry_npm_registry_purge_cache
+
+Purge the cache of every upstream of an npm virtual registry. Requires confirmation. Returns: a success confirmation. See also: gitlab_virtual_registry_npm_cache_entry_list.
+
+**Parameters:**
+
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `registry_id` (integer) (required): Virtual registry ID
+
+Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
+#### gitlab_virtual_registry_npm_registry_update
+
+Update an npm virtual registry's name or description. Returns: a success confirmation. See also: gitlab_virtual_registry_npm_registry_get.
+
+**Parameters:**
+
+- `description` (string): New description of the registry, not blank
+- `name` (string): New name of the registry, not blank
+- `registry_id` (integer) (required): Virtual registry ID
+
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_virtual_registry_npm_registry_upstream_add
+
+Place an npm upstream in an npm virtual registry. Returns: the link with its ID and position. See also: gitlab_virtual_registry_npm_registry_upstream_move, gitlab_virtual_registry_npm_registry_get.
+
+**Parameters:**
+
+- `registry_id` (integer) (required): Virtual registry ID
+- `upstream_id` (integer) (required): ID of the upstream to place in the registry
+
+Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
+
+#### gitlab_virtual_registry_npm_registry_upstream_move
+
+Move an npm upstream to another position in its registry. Returns: a success confirmation. See also: gitlab_virtual_registry_npm_registry_get.
+
+**Parameters:**
+
+- `position` (integer) (required): New place of the upstream in the registry, 1 (asked first) to 20
+- `registry_upstream_id` (integer) (required): Registry upstream ID: the id of the link between a registry and an upstream, as a registry's registry_upstreams list it
+
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_virtual_registry_npm_registry_upstream_remove
+
+Remove an npm upstream from a registry, keeping the upstream. Requires confirmation. Returns: a success confirmation. See also: gitlab_virtual_registry_npm_registry_upstream_add.
+
+**Parameters:**
+
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `registry_upstream_id` (integer) (required): Registry upstream ID: the id of the link between a registry and an upstream, as a registry's registry_upstreams list it
+
+Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
+### vulnerability (20 tools)
+
+#### gitlab_vulnerability_ai_detection_update
+
+Record an AI false positive detection result on a vulnerability. Returns: GitLab's confirmation and whether the result created a new flag. See also: gitlab_get_vulnerability, gitlab_dismiss_vulnerability.
+
+**Parameters:**
+
+- `confidence_score` (integer) (required): Confidence, from 0 to 100, that the vulnerability is a false positive. GitLab derives the flag's status from it
+- `description` (string) (required): Explanation of the detection result, up to 100,000 characters (GitLab truncates a longer one)
+- `origin` (string): Origin of the AI detection, 1 to 255 characters. GitLab uses ai_sast_fp_detection when omitted, and keeps one flag per origin
+- `vulnerability_id` (string or integer) (required): Numeric ID of the vulnerability, or its global ID (gid://gitlab/Vulnerability/42) as vulnerability.list and vulnerability.get answer it
+
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_vulnerability_archive_export_create
+
+Create an export of a project's archived vulnerabilities. Returns: the export with ID, format, status and download link. See also: gitlab_vulnerability_archive_export_get, gitlab_vulnerability_archive_export_download.
+
+**Parameters:**
+
+- `end_date` (string) (required): End of the date range, YYYY-MM-DD
+- `export_format` (string): Format of the export: csv, the only one GitLab offers and its default
+- `project_id` (string or integer) (required): ID or URL-encoded path of the project
+- `start_date` (string) (required): Start of the date range, YYYY-MM-DD
+
+Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
+
+#### gitlab_vulnerability_archive_export_download
+
+Download a finished vulnerability archive export. Returns: the file's content type, size and content. See also: gitlab_vulnerability_archive_export_get.
+
+**Parameters:**
+
+- `export_id` (integer) (required): ID of the export, from the answer of the action that created it
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_vulnerability_archive_export_get
+
+Get a vulnerability archive export. Returns: its status, format, timestamps and download link. See also: gitlab_vulnerability_archive_export_download, gitlab_vulnerability_archive_export_create.
+
+**Parameters:**
+
+- `export_id` (integer) (required): ID of the export, from the answer of the action that created it
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_vulnerability_export_download
+
+Download a finished vulnerability export. Returns: the file's content type, size and content (text, or base64 for a PDF). See also: gitlab_vulnerability_export_get.
+
+**Parameters:**
+
+- `export_id` (integer) (required): ID of the export, from the answer of the action that created it
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_vulnerability_export_get
+
+Get a vulnerability export. Returns: its status, format, timestamps, expiry and download link. See also: gitlab_vulnerability_export_download, gitlab_vulnerability_export_project_create.
+
+**Parameters:**
+
+- `export_id` (integer) (required): ID of the export, from the answer of the action that created it
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_vulnerability_export_group_create
+
+Create an export of a group's vulnerabilities. Returns: the export with ID, format, status and download link. See also: gitlab_vulnerability_export_get, gitlab_vulnerability_export_download.
+
+**Parameters:**
+
+- `export_format` (string): Format of the report: csv (GitLab's default) or pdf
+- `group_id` (string or integer) (required): ID or URL-encoded path of the group
+- `report_data` (object): Report components a PDF embeds, keyed by component (project_vulnerabilities_history, group_vulnerabilities_over_time, project_security_status, total_risk_score, open_vulnerabilities_over_time, vulnerabilities_by_age, vulnerabilities_by_severity_count, dashboard_type, full_path). GitLab discards an unsupported key
+- `send_email` (boolean): Email the requesting user when the export completes (GitLab's default: true for pdf, false for csv)
+
+Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
+
+#### gitlab_vulnerability_export_instance_create
+
+Create an export of the caller's instance Security Dashboard projects. Returns: the export with ID, format, status, expiry and download link. See also: gitlab_vulnerability_export_get, gitlab_vulnerability_export_download.
+
+**Parameters:**
+
+- `export_format` (string): Format of the report: csv (GitLab's default) or pdf
+- `send_email` (boolean): Email the requesting user when the export completes (GitLab's default: true for pdf, false for csv)
+
+Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
+
+#### gitlab_vulnerability_export_project_create
+
+Create an export of a project's vulnerabilities. Returns: the export with ID, format, status and download link. See also: gitlab_vulnerability_export_get, gitlab_vulnerability_export_download.
+
+**Parameters:**
+
+- `export_format` (string): Format of the report: csv (GitLab's default) or pdf
+- `filters` (object): Filters the vulnerabilities the export holds
+- `project_id` (string or integer) (required): ID or URL-encoded path of the project
+- `report_data` (object): Report components a PDF embeds, keyed by component (project_vulnerabilities_history, group_vulnerabilities_over_time, project_security_status, total_risk_score, open_vulnerabilities_over_time, vulnerabilities_by_age, vulnerabilities_by_severity_count, dashboard_type, full_path). GitLab discards an unsupported key
+- `send_email` (boolean): Email the requesting user when the export completes (GitLab's default: true for pdf, false for csv)
+
+Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
+
+#### gitlab_vulnerability_issue_link_create
+
+Relate an issue to a vulnerability. Returns: the link with its ID and type, the vulnerability and the issue. See also: gitlab_vulnerability_issue_link_list, gitlab_vulnerability_issue_link_delete.
+
+**Parameters:**
+
+- `link_type` (string): Kind of link: related (GitLab's default) or created, which says the issue was created for the vulnerability
+- `target_issue_iid` (integer) (required): Internal ID (IID) of the issue to relate to the vulnerability
+- `target_project_id` (string or integer): ID or URL-encoded path of the project the issue belongs to. GitLab uses the vulnerability's own project when omitted
+- `vulnerability_id` (string or integer) (required): Numeric ID of the vulnerability, or its global ID (gid://gitlab/Vulnerability/42) as vulnerability.list and vulnerability.get answer it
+
+Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
+
+#### gitlab_vulnerability_issue_link_delete
+
+Remove a link between an issue and a vulnerability. Requires confirmation. Returns: the removed link with both of its ends. See also: gitlab_vulnerability_issue_link_list, gitlab_vulnerability_issue_link_create.
+
+**Parameters:**
+
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `issue_link_id` (integer) (required): ID of the vulnerability-issue link, the vulnerability_link_id vulnerability.issue_link_list answers for each issue
+- `vulnerability_id` (string or integer) (required): Numeric ID of the vulnerability, or its global ID (gid://gitlab/Vulnerability/42) as vulnerability.list and vulnerability.get answer it
+
+Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
+#### gitlab_vulnerability_issue_link_list
+
+List the issues related to a vulnerability. Returns: each issue with IID, title, state, labels, assignees and web URL, and the vulnerability_link_id and type of its link. See also: gitlab_vulnerability_issue_link_create, gitlab_vulnerability_issue_link_delete.
+
+**Parameters:**
+
+- `vulnerability_id` (string or integer) (required): Numeric ID of the vulnerability, or its global ID (gid://gitlab/Vulnerability/42) as vulnerability.list and vulnerability.get answer it
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_vulnerability_note_create
+
+Add a note to a vulnerability. Returns: the created note with ID, author, body and flags. See also: gitlab_vulnerability_note_list, gitlab_get_vulnerability.
+
+**Parameters:**
+
+- `body` (string) (required): Content of the note (Markdown supported), up to 1,000,000 characters
+- `confirm` (boolean): Confirms running the quick actions the text carries. Pass true only after the user approves that. Only required when a line of the text begins with a quick action GitLab runs when it saves the text, such as /unassign or /remove_parent. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked
+- `created_at` (string): Backdate the note to this RFC 3339 timestamp (e.g. 2026-01-15T10:00:00Z), on or after 1970-01-01. Requires administrator or project/group owner rights
+- `internal` (boolean): Mark the note internal, visible only to project members with at least the Reporter role (GitLab's default: false)
+- `project_id` (string or integer) (required): ID or URL-encoded path of the project the vulnerability belongs to
+- `vulnerability_id` (string or integer) (required): Numeric ID of the vulnerability, or its global ID (gid://gitlab/Vulnerability/42) as vulnerability.list and vulnerability.get answer it
+
+Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
+
+#### gitlab_vulnerability_note_delete
+
+Delete a vulnerability note. Requires confirmation. Returns: a deletion confirmation. See also: gitlab_vulnerability_note_list, gitlab_vulnerability_note_get.
+
+**Parameters:**
+
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `note_id` (integer) (required): ID of the note to delete
+- `project_id` (string or integer) (required): ID or URL-encoded path of the project the vulnerability belongs to
+- `vulnerability_id` (string or integer) (required): Numeric ID of the vulnerability, or its global ID (gid://gitlab/Vulnerability/42) as vulnerability.list and vulnerability.get answer it
+
+Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
+#### gitlab_vulnerability_note_get
+
+Get one note of a vulnerability. Returns: the note with author, body, flags and timestamps. See also: gitlab_vulnerability_note_list, gitlab_vulnerability_note_update.
+
+**Parameters:**
+
+- `note_id` (integer) (required): ID of the note
+- `project_id` (string or integer) (required): ID or URL-encoded path of the project the vulnerability belongs to
+- `vulnerability_id` (string or integer) (required): Numeric ID of the vulnerability, or its global ID (gid://gitlab/Vulnerability/42) as vulnerability.list and vulnerability.get answer it
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_vulnerability_note_list
+
+List the notes on a vulnerability. Returns: notes with ID, author, body, system and internal flags, timestamps, and pagination. See also: gitlab_vulnerability_note_get, gitlab_vulnerability_note_create.
+
+**Parameters:**
+
+- `activity_filter` (string): Which notes to list: all_notes (GitLab's default), only_comments or only_activity (system notes alone)
+- `order_by` (string): Field to order the notes by: created_at (GitLab's default) or updated_at
+- `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
+- `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
+- `project_id` (string or integer) (required): ID or URL-encoded path of the project the vulnerability belongs to
+- `sort` (string): Sort direction: desc (GitLab's default) or asc
+- `vulnerability_id` (string or integer) (required): Numeric ID of the vulnerability, or its global ID (gid://gitlab/Vulnerability/42) as vulnerability.list and vulnerability.get answer it
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_vulnerability_note_update
+
+Update a vulnerability note's body. Returns: the updated note. See also: gitlab_vulnerability_note_get, gitlab_vulnerability_note_delete.
+
+**Parameters:**
+
+- `body` (string) (required): New content of the note (Markdown supported), which replaces the whole body
+- `confirm` (boolean): Confirms running the quick actions the text carries. Pass true only after the user approves that. Only required when a line of the text begins with a quick action GitLab runs when it saves the text, such as /unassign or /remove_parent. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked
+- `note_id` (integer) (required): ID of the note to edit
+- `project_id` (string or integer) (required): ID or URL-encoded path of the project the vulnerability belongs to
+- `vulnerability_id` (string or integer) (required): Numeric ID of the vulnerability, or its global ID (gid://gitlab/Vulnerability/42) as vulnerability.list and vulnerability.get answer it
+
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_vulnerability_occurrence_list
+
+List the vulnerabilities of a dependency occurrence. Returns: each vulnerability's ID, name, severity and URL. See also: gitlab_list_project_dependencies, gitlab_get_vulnerability.
+
+**Parameters:**
+
+- `occurrence_id` (integer) (required): ID of the dependency occurrence (Sbom::Occurrence), sent as GitLab's id param
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_vulnerability_sast_scan
+
+Scan a file's content with GitLab's SAST scanner service. Returns: the scanner's answer as GitLab relays it. See also: gitlab_list_vulnerabilities.
+
+**Parameters:**
+
+- `content` (string) (required): Content of the file to scan
+- `file_path` (string) (required): Path of the file to scan, relative to the project
+- `project_id` (string or integer) (required): ID or URL-encoded path of the project the file belongs to
+- `sast_endpoint` (string): Name of the SAST scanner service endpoint to call, which must contain scan (default: scan)
+
+Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
 
 #### gitlab_vulnerability_severity_count
 

@@ -5537,6 +5537,139 @@
       }
     },
     {
+      "package": "internal/tools/debiandistributions",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/:group_id/-/debian_distributions",
+      "query": [
+        "page"
+      ],
+      "identifiers": {
+        ":group_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/debiandistributions",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/groups/:group_id/-/debian_distributions",
+      "body": [
+        "codename"
+      ],
+      "identifiers": {
+        ":group_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/debiandistributions",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/:group_id/-/debian_distributions/bookworm",
+      "identifiers": {
+        ":group_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/debiandistributions",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/groups/:group_id/-/debian_distributions/sid",
+      "identifiers": {
+        ":group_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/debiandistributions",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/groups/:group_id/-/debian_distributions/sid",
+      "body": [
+        "components",
+        "description"
+      ],
+      "identifiers": {
+        ":group_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/debiandistributions",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/:group_id/-/debian_distributions/sid/key.asc",
+      "identifiers": {
+        ":group_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/debiandistributions",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/debian_distributions",
+      "query": [
+        "codename",
+        "components",
+        "per_page",
+        "suite"
+      ],
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/debiandistributions",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/projects/:project_id/debian_distributions",
+      "body": [
+        "architectures",
+        "codename",
+        "suite",
+        "valid_time_duration_seconds"
+      ],
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/debiandistributions",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/projects/:project_id/debian_distributions/sid",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/debiandistributions",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/debian_distributions/sid",
+      "identifiers": {
+        ":project_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/debiandistributions",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/projects/:project_id/debian_distributions/sid",
+      "body": [
+        "label"
+      ],
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/debiandistributions",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/debian_distributions/sid/key.asc",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
       "package": "internal/tools/dependencies",
       "kind": "rest",
       "method": "GET",
@@ -6090,6 +6223,219 @@
       ],
       "identifiers": {
         ":project_id": 3
+      }
+    },
+    {
+      "package": "internal/tools/duo",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/ai/duo_workflows/list_tools",
+      "query": [
+        "workflow_definition"
+      ]
+    },
+    {
+      "package": "internal/tools/duo",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/ai/duo_workflows/workflows",
+      "body": [
+        "additional_context",
+        "agent_privileges",
+        "goal",
+        "issue_id",
+        "pre_approved_agent_privileges",
+        "project_id",
+        "start_workflow",
+        "workflow_definition"
+      ]
+    },
+    {
+      "package": "internal/tools/duo",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/ai/duo_workflows/workflows/:workflow_id/restart",
+      "identifiers": {
+        ":workflow_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/duo",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/ai/duo_workflows/workflows/:workflow_id/resume",
+      "body": [
+        "human_approval",
+        "human_message"
+      ],
+      "identifiers": {
+        ":workflow_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/duo",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/ai/duo_workflows/workflows/:workflow_id/session_files",
+      "body": [
+        "file"
+      ],
+      "identifiers": {
+        ":workflow_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/duo",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/ai/duo_workflows/workflows/:workflow_id/session_files/:session_file_id",
+      "identifiers": {
+        ":session_file_id": 1,
+        ":workflow_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/duo",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/ai/duo_workflows/workflows/:workflow_id/session_files/:session_file_id/raw",
+      "identifiers": {
+        ":session_file_id": 1,
+        ":workflow_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/duo",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/ai/duo_workflows/workflows/:workflow_id/trace.jsonl",
+      "query": [
+        "full",
+        "thread"
+      ],
+      "identifiers": {
+        ":workflow_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/duo",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/ai/duo_workflows/workflows/agent_privileges"
+    },
+    {
+      "package": "internal/tools/duo",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/ai/llm/git_command",
+      "body": [
+        "prompt"
+      ]
+    },
+    {
+      "package": "internal/tools/duo",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/chat/completions",
+      "body": [
+        "additional_context",
+        "content",
+        "project_id",
+        "resource_id",
+        "resource_type",
+        "with_clean_history"
+      ]
+    },
+    {
+      "package": "internal/tools/duo",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/code_suggestions/completions",
+      "body": [
+        "context",
+        "current_file",
+        "intent",
+        "stream"
+      ]
+    },
+    {
+      "package": "internal/tools/duo",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/code_suggestions/enabled",
+      "body": [
+        "project_path"
+      ]
+    },
+    {
+      "package": "internal/tools/duo",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/projects/:project_id/ai_agent/audit_events",
+      "body": [
+        "events",
+        "session_id"
+      ],
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/duo",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/projects/:project_id/ai_agent/identities",
+      "body": [
+        "agent_type",
+        "machine_fingerprint"
+      ],
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/duo",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/ai_agent/sessions",
+      "query": [
+        "agent_type",
+        "created_after",
+        "status"
+      ],
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/duo",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/projects/:project_id/ai_agent/sessions",
+      "body": [
+        "agent_identity_id",
+        "agent_type",
+        "goal",
+        "idempotency_key",
+        "started_at",
+        "sync_type"
+      ],
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/duo",
+      "kind": "rest",
+      "method": "PATCH",
+      "path": "/projects/:project_id/ai_agent/sessions/:session_id",
+      "body": [
+        "jsonl_sha256",
+        "status"
+      ],
+      "identifiers": {
+        ":project_id": 1,
+        ":session_id": 1
       }
     },
     {
@@ -15910,6 +16256,407 @@
       "path": "/orbit/skills/orbit/references/100%25%20a%2520b.md"
     },
     {
+      "package": "internal/tools/packageformats",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/:group_id/-/packages/maven/com/acme/app/1.0/app-1.0.pom",
+      "identifiers": {
+        ":group_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/packageformats",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/:group_id/-/packages/nuget/index",
+      "identifiers": {
+        ":group_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/packageformats",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/:group_id/-/packages/nuget/symbolfiles/my.pdb/sig123/my.pdb",
+      "identifiers": {
+        ":group_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/packageformats",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/:group_id/-/packages/nuget/v2",
+      "identifiers": {
+        ":group_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/packageformats",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/:group_id/-/packages/nuget/v2/$metadata",
+      "identifiers": {
+        ":group_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/packageformats",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/g/-/packages/debian/pool/sid/:sid_id/libm/libmy/1.0-1/libmy_1.0-1_amd64.deb",
+      "identifiers": {
+        ":sid_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/packageformats",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/g/-/packages/pypi/files/def/pkg-1.0-py3-none-any.whl"
+    },
+    {
+      "package": "internal/tools/packageformats",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/packages/conan/v1/files/zlib/1.3/g+p/stable/:stable_id/export/conanmanifest.txt",
+      "identifiers": {
+        ":stable_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/packageformats",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/packages/conan/v1/files/zlib/1.3/g+p/stable/:stable_id/package/abc123/:abc123_id/conaninfo.txt",
+      "identifiers": {
+        ":abc123_id": 1,
+        ":stable_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/packageformats",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/packages/conan/v1/ping"
+    },
+    {
+      "package": "internal/tools/packageformats",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/packages/maven/com/acme/app/maven-metadata.xml"
+    },
+    {
+      "package": "internal/tools/packageformats",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/dependency_proxy/packages/maven/org/junit/junit/4.13/junit-4.13.jar",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/packageformats",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/dependency_proxy/packages/npm/lodash/-/lodash-4.17.21.tgz",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/packageformats",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/dependency_proxy/packages/npm/p/-/p.tgz",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/packageformats",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/packages/cargo/serde/1.0.0/download",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/packageformats",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/packages/composer/archives/vendor/pkg.zip",
+      "query": [
+        "sha"
+      ],
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/packageformats",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/packages/conan/v1/files/zlib/1.3/g+p/stable/:stable_id/export/conanfile.py",
+      "identifiers": {
+        ":project_id": 1,
+        ":stable_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/packageformats",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/packages/conan/v1/files/zlib/1.3/g+p/stable/:stable_id/package/abc123/:abc123_id/conan_package.tgz",
+      "identifiers": {
+        ":abc123_id": 1,
+        ":project_id": 1,
+        ":stable_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/packageformats",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/packages/conan/v1/ping",
+      "identifiers": {
+        ":project_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/packageformats",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/packages/conan/v2/conans/zlib/1.3/g+p/stable/revisions/rrev/files/conanfile.py",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/packageformats",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/packages/conan/v2/conans/zlib/1.3/g+p/stable/revisions/rrev/packages/abc123/revisions/prev/files/conan_package.tgz",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/packageformats",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/packages/debian/pool/sid/libm/libmy/1.0-1/libmy_1.0-1_amd64.deb",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/packageformats",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/packages/go/gitlab.example.com/g/p/@v/v1.0.0.mod",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/packageformats",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/packages/go/gitlab.example.com/g/p/@v/v1.0.0.zip",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/packageformats",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/packages/helm/stable/charts/chart-0.1.0.tgz",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/packageformats",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/packages/maven/a/b/1.0/b.jar",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/packageformats",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/packages/maven/com/acme/app/1.0/app-1.0.jar",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/packageformats",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/packages/npm/pkg/-/pkg-1.0.0.tgz",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/packageformats",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/packages/nuget/download/my.pkg/1.0.0/my.pkg.1.0.0.nupkg",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/packageformats",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/packages/nuget/index",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/packageformats",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/packages/nuget/symbolfiles/my.pdb/sig123/my.pdb",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/packageformats",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/packages/nuget/v2",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/packageformats",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/packages/nuget/v2/$metadata",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/packageformats",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/packages/nuget/v2/FindPackagesById()",
+      "query": [
+        "id"
+      ],
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/packageformats",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/packages/nuget/v2/Packages()",
+      "query": [
+        "$filter"
+      ],
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/packageformats",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/packages/nuget/v2/Packages(Id='My.Package',Version='1.0.0')",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/packageformats",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/packages/pypi/files/abc/pkg-1.0.tar.gz",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/packageformats",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/packages/rpm/:rpm_id/pkg-1.0-1.x86_64.rpm",
+      "identifiers": {
+        ":project_id": 1,
+        ":rpm_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/packageformats",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/packages/rubygems/gems/g.gem",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/packageformats",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/packages/rubygems/gems/gem-1.0.0.gem",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/packageformats",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/packages/rubygems/gems/x.gem",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/packageformats",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/packages/terraform/modules/infra/aws",
+      "query": [
+        "terraform-get"
+      ],
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/packageformats",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/packages/terraform/modules/infra/aws/1.0.0",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/packageformats",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/user"
+    },
+    {
       "package": "internal/tools/packages",
       "kind": "rest",
       "method": "GET",
@@ -15993,6 +16740,34 @@
       "path": "/projects/:project_id/packages/:package_id/package_files/:package_file_id",
       "identifiers": {
         ":package_file_id": 1,
+        ":package_id": 1,
+        ":project_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/packages",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/packages/:package_id/package_files/:package_file_id/download",
+      "query": [
+        "download_mode"
+      ],
+      "identifiers": {
+        ":package_file_id": 2,
+        ":package_id": 2,
+        ":project_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/packages",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/packages/:package_id/pipelines",
+      "query": [
+        "cursor",
+        "per_page"
+      ],
+      "identifiers": {
         ":package_id": 1,
         ":project_id": 2
       }
@@ -22540,6 +23315,729 @@
       "path": "/vscode/settings_sync/v1/resource/settings/uuid-1"
     },
     {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/groups/:group_id/-/virtual_registries/cleanup/policy",
+      "identifiers": {
+        ":group_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/:group_id/-/virtual_registries/cleanup/policy",
+      "identifiers": {
+        ":group_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "PATCH",
+      "path": "/groups/:group_id/-/virtual_registries/cleanup/policy",
+      "body": [
+        "cadence",
+        "enabled",
+        "keep_n_days_after_download",
+        "notify_on_success"
+      ],
+      "identifiers": {
+        ":group_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/groups/:group_id/-/virtual_registries/cleanup/policy",
+      "body": [
+        "cadence",
+        "enabled",
+        "keep_n_days_after_download",
+        "notify_on_success"
+      ],
+      "identifiers": {
+        ":group_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/:group_id/-/virtual_registries/container/registries",
+      "identifiers": {
+        ":group_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/groups/:group_id/-/virtual_registries/container/registries",
+      "body": [
+        "description",
+        "name"
+      ],
+      "identifiers": {
+        ":group_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/:group_id/-/virtual_registries/container/upstreams",
+      "query": [
+        "page",
+        "per_page",
+        "upstream_name"
+      ],
+      "identifiers": {
+        ":group_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/groups/:group_id/-/virtual_registries/container/upstreams/test",
+      "body": [
+        "password",
+        "url",
+        "username"
+      ],
+      "identifiers": {
+        ":group_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/:group_id/-/virtual_registries/packages/maven/registries",
+      "identifiers": {
+        ":group_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/groups/:group_id/-/virtual_registries/packages/maven/registries",
+      "body": [
+        "description",
+        "name"
+      ],
+      "identifiers": {
+        ":group_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/:group_id/-/virtual_registries/packages/maven/upstreams",
+      "identifiers": {
+        ":group_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/groups/:group_id/-/virtual_registries/packages/maven/upstreams/test",
+      "body": [
+        "url"
+      ],
+      "identifiers": {
+        ":group_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/:group_id/-/virtual_registries/packages/npm/registries",
+      "identifiers": {
+        ":group_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/groups/:group_id/-/virtual_registries/packages/npm/registries",
+      "body": [
+        "description",
+        "name"
+      ],
+      "identifiers": {
+        ":group_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/g/-/virtual_registries/container/registries"
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/g/-/virtual_registries/container/upstreams"
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/g/-/virtual_registries/packages/maven/registries"
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/g/-/virtual_registries/packages/maven/upstreams"
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/g/-/virtual_registries/packages/npm/registries"
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/groups/g/-/virtual_registries/packages/npm/registries",
+      "body": [
+        "name"
+      ]
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/virtual_registries/container/cache_entries/MjMgNTAw"
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/virtual_registries/container/registries/:registry_id",
+      "identifiers": {
+        ":registry_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/virtual_registries/container/registries/:registry_id",
+      "identifiers": {
+        ":registry_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "PATCH",
+      "path": "/virtual_registries/container/registries/:registry_id",
+      "body": [
+        "description",
+        "name"
+      ],
+      "identifiers": {
+        ":registry_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/virtual_registries/container/registries/:registry_id/cache",
+      "identifiers": {
+        ":registry_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/virtual_registries/container/registries/:registry_id/upstreams",
+      "identifiers": {
+        ":registry_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/virtual_registries/container/registries/:registry_id/upstreams",
+      "body": [
+        "cache_validity_hours",
+        "description",
+        "name",
+        "password",
+        "url",
+        "username"
+      ],
+      "identifiers": {
+        ":registry_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/virtual_registries/container/registry_upstreams",
+      "body": [
+        "registry_id",
+        "upstream_id"
+      ]
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/virtual_registries/container/registry_upstreams/:registry_upstream_id",
+      "identifiers": {
+        ":registry_upstream_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "PATCH",
+      "path": "/virtual_registries/container/registry_upstreams/:registry_upstream_id",
+      "body": [
+        "position"
+      ],
+      "identifiers": {
+        ":registry_upstream_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/virtual_registries/container/upstreams/:upstream_id",
+      "identifiers": {
+        ":upstream_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/virtual_registries/container/upstreams/:upstream_id",
+      "identifiers": {
+        ":upstream_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "PATCH",
+      "path": "/virtual_registries/container/upstreams/:upstream_id",
+      "body": [
+        "cache_validity_hours",
+        "name"
+      ],
+      "identifiers": {
+        ":upstream_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/virtual_registries/container/upstreams/:upstream_id/cache",
+      "identifiers": {
+        ":upstream_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/virtual_registries/container/upstreams/:upstream_id/cache_entries",
+      "query": [
+        "page",
+        "per_page",
+        "search"
+      ],
+      "identifiers": {
+        ":upstream_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/virtual_registries/container/upstreams/:upstream_id/test",
+      "body": [
+        "username"
+      ],
+      "identifiers": {
+        ":upstream_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/virtual_registries/packages/maven/:maven_id/a.jar",
+      "identifiers": {
+        ":maven_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/virtual_registries/packages/maven/:maven_id/a.pom",
+      "identifiers": {
+        ":maven_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/virtual_registries/packages/maven/:maven_id/a/b.pom",
+      "identifiers": {
+        ":maven_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/virtual_registries/packages/maven/:maven_id/com/example/my%20app/1.0/app-1.0.pom",
+      "identifiers": {
+        ":maven_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/virtual_registries/packages/maven/cache_entries/MSAy"
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/virtual_registries/packages/maven/cache_entries/MSAy="
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/virtual_registries/packages/maven/local/upstreams/:upstream_id",
+      "identifiers": {
+        ":upstream_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/virtual_registries/packages/maven/local/upstreams/:upstream_id",
+      "identifiers": {
+        ":upstream_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "PATCH",
+      "path": "/virtual_registries/packages/maven/local/upstreams/:upstream_id",
+      "body": [
+        "name"
+      ],
+      "identifiers": {
+        ":upstream_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/virtual_registries/packages/maven/registries/:registry_id",
+      "identifiers": {
+        ":registry_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/virtual_registries/packages/maven/registries/:registry_id",
+      "identifiers": {
+        ":registry_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "PATCH",
+      "path": "/virtual_registries/packages/maven/registries/:registry_id",
+      "body": [
+        "description",
+        "name"
+      ],
+      "identifiers": {
+        ":registry_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/virtual_registries/packages/maven/registries/:registry_id/cache",
+      "identifiers": {
+        ":registry_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/virtual_registries/packages/maven/registries/:registry_id/local/upstreams",
+      "body": [
+        "cache_validity_hours",
+        "local_project_id",
+        "name"
+      ],
+      "identifiers": {
+        ":registry_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/virtual_registries/packages/maven/registries/:registry_id/upstreams",
+      "identifiers": {
+        ":registry_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/virtual_registries/packages/maven/registries/:registry_id/upstreams",
+      "body": [
+        "metadata_cache_validity_hours",
+        "name",
+        "url"
+      ],
+      "identifiers": {
+        ":registry_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/virtual_registries/packages/maven/registry_upstreams",
+      "body": [
+        "local_upstream_id",
+        "registry_id",
+        "upstream_id"
+      ]
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/virtual_registries/packages/maven/registry_upstreams/:registry_upstream_id",
+      "identifiers": {
+        ":registry_upstream_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "PATCH",
+      "path": "/virtual_registries/packages/maven/registry_upstreams/:registry_upstream_id",
+      "body": [
+        "position"
+      ],
+      "identifiers": {
+        ":registry_upstream_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/virtual_registries/packages/maven/upstreams/:upstream_id",
+      "identifiers": {
+        ":upstream_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/virtual_registries/packages/maven/upstreams/:upstream_id",
+      "identifiers": {
+        ":upstream_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "PATCH",
+      "path": "/virtual_registries/packages/maven/upstreams/:upstream_id",
+      "body": [
+        "metadata_cache_validity_hours"
+      ],
+      "identifiers": {
+        ":upstream_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/virtual_registries/packages/maven/upstreams/:upstream_id/cache",
+      "identifiers": {
+        ":upstream_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/virtual_registries/packages/maven/upstreams/:upstream_id/cache_entries",
+      "query": [
+        "page",
+        "per_page",
+        "search"
+      ],
+      "identifiers": {
+        ":upstream_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/virtual_registries/packages/maven/upstreams/:upstream_id/test",
+      "identifiers": {
+        ":upstream_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/virtual_registries/packages/maven/upstreams/:upstream_id/test",
+      "body": [
+        "password",
+        "url"
+      ],
+      "identifiers": {
+        ":upstream_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/virtual_registries/packages/npm/registries/:registry_id",
+      "identifiers": {
+        ":registry_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/virtual_registries/packages/npm/registries/:registry_id",
+      "identifiers": {
+        ":registry_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "PATCH",
+      "path": "/virtual_registries/packages/npm/registries/:registry_id",
+      "body": [
+        "name"
+      ],
+      "identifiers": {
+        ":registry_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/virtual_registries/packages/npm/registries/:registry_id/cache",
+      "identifiers": {
+        ":registry_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/virtual_registries/packages/npm/registry_upstreams",
+      "body": [
+        "registry_id",
+        "upstream_id"
+      ]
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/virtual_registries/packages/npm/registry_upstreams/:registry_upstream_id",
+      "identifiers": {
+        ":registry_upstream_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "PATCH",
+      "path": "/virtual_registries/packages/npm/registry_upstreams/:registry_upstream_id",
+      "body": [
+        "position"
+      ],
+      "identifiers": {
+        ":registry_upstream_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/virtual_registries/packages/npm/remote/cache_entries/MjMgNTAw"
+    },
+    {
+      "package": "internal/tools/virtualregistry",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/virtual_registries/packages/npm/remote/upstreams/:upstream_id/cache_entries",
+      "query": [
+        "page",
+        "per_page",
+        "search"
+      ],
+      "identifiers": {
+        ":upstream_id": 1
+      }
+    },
+    {
       "package": "internal/tools/vulnerabilities",
       "kind": "graphql",
       "method": "POST",
@@ -22617,9 +24115,241 @@
       "package": "internal/tools/vulnerabilities",
       "kind": "rest",
       "method": "GET",
+      "path": "/occurrences/vulnerabilities",
+      "query": [
+        "id"
+      ]
+    },
+    {
+      "package": "internal/tools/vulnerabilities",
+      "kind": "rest",
+      "method": "GET",
       "path": "/projects/:project_id",
       "identifiers": {
         ":project_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/vulnerabilities",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/projects/:project_id/security_scans/sast/scan",
+      "body": [
+        "content",
+        "file_path"
+      ],
+      "identifiers": {
+        ":project_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/vulnerabilities",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/projects/:project_id/security_scans/sast/scan_v2",
+      "body": [
+        "content",
+        "file_path"
+      ],
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/vulnerabilities",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/vulnerabilities/:vulnerability_id/notes",
+      "query": [
+        "activity_filter",
+        "order_by",
+        "sort"
+      ],
+      "identifiers": {
+        ":project_id": 2,
+        ":vulnerability_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/vulnerabilities",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/projects/:project_id/vulnerabilities/:vulnerability_id/notes",
+      "body": [
+        "body",
+        "created_at",
+        "internal"
+      ],
+      "identifiers": {
+        ":project_id": 1,
+        ":vulnerability_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/vulnerabilities",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/projects/:project_id/vulnerabilities/:vulnerability_id/notes/:note_id",
+      "identifiers": {
+        ":note_id": 2,
+        ":project_id": 1,
+        ":vulnerability_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/vulnerabilities",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/vulnerabilities/:vulnerability_id/notes/:note_id",
+      "identifiers": {
+        ":note_id": 2,
+        ":project_id": 1,
+        ":vulnerability_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/vulnerabilities",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/projects/:project_id/vulnerabilities/:vulnerability_id/notes/:note_id",
+      "body": [
+        "body"
+      ],
+      "identifiers": {
+        ":note_id": 2,
+        ":project_id": 1,
+        ":vulnerability_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/vulnerabilities",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/security/groups/:group_id/vulnerability_exports",
+      "identifiers": {
+        ":group_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/vulnerabilities",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/security/projects/:project_id/vulnerability_archive_exports",
+      "body": [
+        "end_date",
+        "export_format",
+        "start_date"
+      ],
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/vulnerabilities",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/security/projects/:project_id/vulnerability_exports",
+      "body": [
+        "export_format",
+        "filters",
+        "report_data",
+        "send_email"
+      ],
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/vulnerabilities",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/security/vulnerability_archive_exports/:vulnerability_archive_export_id",
+      "identifiers": {
+        ":vulnerability_archive_export_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/vulnerabilities",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/security/vulnerability_archive_exports/:vulnerability_archive_export_id/download",
+      "identifiers": {
+        ":vulnerability_archive_export_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/vulnerabilities",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/security/vulnerability_exports",
+      "body": [
+        "export_format",
+        "send_email"
+      ]
+    },
+    {
+      "package": "internal/tools/vulnerabilities",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/security/vulnerability_exports/:vulnerability_export_id",
+      "identifiers": {
+        ":vulnerability_export_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/vulnerabilities",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/security/vulnerability_exports/:vulnerability_export_id/download",
+      "identifiers": {
+        ":vulnerability_export_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/vulnerabilities",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/vulnerabilities/:vulnerability_id/flags/ai_detection",
+      "body": [
+        "confidence_score",
+        "description",
+        "origin"
+      ],
+      "identifiers": {
+        ":vulnerability_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/vulnerabilities",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/vulnerabilities/:vulnerability_id/issue_links",
+      "identifiers": {
+        ":vulnerability_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/vulnerabilities",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/vulnerabilities/:vulnerability_id/issue_links",
+      "body": [
+        "link_type",
+        "target_issue_iid",
+        "target_project_id"
+      ],
+      "identifiers": {
+        ":vulnerability_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/vulnerabilities",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/vulnerabilities/:vulnerability_id/issue_links/:issue_link_id",
+      "identifiers": {
+        ":issue_link_id": 1,
+        ":vulnerability_id": 1
       }
     },
     {

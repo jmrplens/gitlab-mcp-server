@@ -1,0 +1,393 @@
+---
+title: "GitLab Duo"
+description: "GitLab Duo: los flujos de Duo Agent Platform, Duo Chat, Code Suggestions, el asistente de comandos de Git y las sesiones que un agente de código externo registra en un proyecto."
+sidebar:
+  order: 19
+tableOfContents:
+  maxHeadingLevel: 2
+---
+
+{/*Generado por cmd/gen_tool_reference a partir del catálogo de acciones y de cmd/gen_tool_reference/domains.json. Edita esos y ejecuta make gen-tool-reference.*/}
+
+Todas las acciones necesitan GitLab Premium o Ultimate con GitLab Duo activado en el espacio de nombres y un puesto de Duo o acceso a Duo Core para quien llama. `duo.workflow_create` crea e inicia un flujo de Duo Agent Platform para un proyecto o un espacio de nombres, con los privilegios que nombra `duo.workflow_agent_privilege_list`; `duo.workflow_trace` lee lo que hizo el agente, `duo.workflow_resume` le responde cuando se detiene y `duo.workflow_restart` vuelve a iniciar uno fallido o detenido como una sesión nueva. Las imágenes adjuntas a una sesión se suben y se leen con las acciones `duo.workflow_session_file_*`.
+
+`duo.chat_completion` hace una pregunta a Duo Chat, `duo.git_command` convierte una descripción en comandos de Git y `duo.code_completion` pide a Code Suggestions que complete un archivo, cosa que `duo.code_suggestions_enabled` dice si está activada en un proyecto. Las acciones `duo.agent_*` registran un agente de código externo como Claude Code o Codex en un proyecto y anotan sus sesiones y sus eventos de auditoría. La fontanería del propio flujo, su WebSocket y los tokens que emiten los clientes de Duo para el IDE no son acciones: son el protocolo de esos clientes.
+
+## Preguntas de ejemplo
+
+- "Inicia un flujo de Duo que arregle el pipeline fallido del proyecto 42"
+- "¿Qué hizo el agente de Duo en la sesión 1234?"
+- "¿Qué comando de Git une mis tres últimos commits?"
+
+## Cómo llamarlo
+
+- **Dinámica**, la superficie predeterminada: llama a `gitlab_execute_action` con `action` igual al ID de la acción, como `duo.agent_audit_event_create`, y sus parámetros en `params`. `gitlab_find_action` encuentra un ID a partir de una descripción de la tarea.
+- **Meta** (`GITLAB_MCP_TOOL_SURFACE=meta`): llama a `gitlab_duo` con `action` igual al nombre de la acción, como `agent_audit_event_create`, y sus parámetros en `params`.
+- **Individual** (`GITLAB_MCP_TOOL_SURFACE=individual`): llama a la herramienta propia de la acción, como `gitlab_duo_agent_audit_event_create`, pasándole directamente sus parámetros.
+
+## Disponibilidad
+
+Cuántas de estas acciones sirve una instancia en cada nivel, de un total de 18:
+
+- **Free**: 0
+- **Premium**: 18
+- **Ultimate**: 18
+
+Acciones de solo lectura: 9 de 18, las que conserva un despliegue en modo de solo lectura. A un token con `read_api` y sin `api` se le sirven 6 de las 18.
+
+## Acciones
+
+La descripción de cada acción, y la de cada uno de sus parámetros, es el texto que sirve el servidor para ella en la superficie predeterminada, citado tal cual; por eso está en inglés. Las líneas de token dicen lo que exige GitLab 19.6.1 a un token para las peticiones que envía cada acción; en una instancia con Admin Mode activado, una acción que solo puede ejecutar un administrador necesita además `admin_mode`.
+
+| Acción                                                                     | Individual                                  |
+| -------------------------------------------------------------------------- | ------------------------------------------- |
+| [`duo.agent_audit_event_create`](#duoagent_audit_event_create)             | `gitlab_duo_agent_audit_event_create`       |
+| [`duo.agent_identity_register`](#duoagent_identity_register)               | `gitlab_duo_agent_identity_register`        |
+| [`duo.agent_session_complete`](#duoagent_session_complete)                 | `gitlab_duo_agent_session_complete`         |
+| [`duo.agent_session_create`](#duoagent_session_create)                     | `gitlab_duo_agent_session_create`           |
+| [`duo.agent_session_list`](#duoagent_session_list)                         | `gitlab_duo_agent_session_list`             |
+| [`duo.chat_completion`](#duochat_completion)                               | `gitlab_duo_chat_completion`                |
+| [`duo.code_completion`](#duocode_completion)                               | `gitlab_duo_code_completion`                |
+| [`duo.code_suggestions_enabled`](#duocode_suggestions_enabled)             | `gitlab_duo_code_suggestions_enabled`       |
+| [`duo.git_command`](#duogit_command)                                       | `gitlab_duo_git_command`                    |
+| [`duo.workflow_agent_privilege_list`](#duoworkflow_agent_privilege_list)   | `gitlab_duo_workflow_agent_privilege_list`  |
+| [`duo.workflow_create`](#duoworkflow_create)                               | `gitlab_duo_workflow_create`                |
+| [`duo.workflow_restart`](#duoworkflow_restart)                             | `gitlab_duo_workflow_restart`               |
+| [`duo.workflow_resume`](#duoworkflow_resume)                               | `gitlab_duo_workflow_resume`                |
+| [`duo.workflow_session_file_download`](#duoworkflow_session_file_download) | `gitlab_duo_workflow_session_file_download` |
+| [`duo.workflow_session_file_get`](#duoworkflow_session_file_get)           | `gitlab_duo_workflow_session_file_get`      |
+| [`duo.workflow_session_file_upload`](#duoworkflow_session_file_upload)     | `gitlab_duo_workflow_session_file_upload`   |
+| [`duo.workflow_tool_list`](#duoworkflow_tool_list)                         | `gitlab_duo_workflow_tool_list`             |
+| [`duo.workflow_trace`](#duoworkflow_trace)                                 | `gitlab_duo_workflow_trace`                 |
+
+### `duo.agent_audit_event_create`
+
+> Ingest the audit events of an external agent session. Returns: how many events GitLab accepted. See also: [`duo.agent_session_create`](#duoagent_session_create).
+
+- **Meta-herramienta**: `gitlab_duo`, acción `agent_audit_event_create`
+- **Herramienta individual**: `gitlab_duo_agent_audit_event_create`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: AI Agent Audit Event: Create en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#duo))
+- **Comportamiento**: escribe, no idempotente
+
+| Parámetro    | Tipo             | Requerido | Descripción                            |
+| ------------ | ---------------- | --------- | -------------------------------------- |
+| `events`     | `object[]`       | sí        | The audit events, 1 to 500             |
+| `project_id` | `string/integer` | sí        | Project ID or URL-encoded path         |
+| `session_id` | `integer`        | sí        | ID of the session the events belong to |
+
+### `duo.agent_identity_register`
+
+> Register an external agent identity on a project. Returns: the identity's id, agent type, creation and revocation times. See also: [`duo.agent_session_create`](#duoagent_session_create).
+
+- **Meta-herramienta**: `gitlab_duo`, acción `agent_identity_register`
+- **Herramienta individual**: `gitlab_duo_agent_identity_register`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: AI Agent Identity: Create en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#duo))
+- **Comportamiento**: escribe, no idempotente
+
+| Parámetro             | Tipo                                                    | Requerido | Descripción                                                          |
+| --------------------- | ------------------------------------------------------- | --------- | -------------------------------------------------------------------- |
+| `agent_type`          | `string` (`claude-code`, `opencode`, `cursor`, `codex`) | sí        | Type of the agent being registered                                   |
+| `machine_fingerprint` | `string`                                                | sí        | SHA-256 hash of the machine identifier, as 64 hexadecimal characters |
+| `project_id`          | `string/integer`                                        | sí        | Project ID or URL-encoded path                                       |
+
+### `duo.agent_session_complete`
+
+> Complete or fail an external agent session. Returns: the session with its final status and times. See also: [`duo.agent_session_list`](#duoagent_session_list).
+
+- **Meta-herramienta**: `gitlab_duo`, acción `agent_session_complete`
+- **Herramienta individual**: `gitlab_duo_agent_session_complete`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: AI Agent Session: Update en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#duo))
+- **Comportamiento**: escribe, idempotente
+
+| Parámetro      | Tipo                             | Requerido | Descripción                                                            |
+| -------------- | -------------------------------- | --------- | ---------------------------------------------------------------------- |
+| `project_id`   | `string/integer`                 | sí        | Project ID or URL-encoded path                                         |
+| `session_id`   | `integer`                        | sí        | ID of the session                                                      |
+| `status`       | `string` (`completed`, `failed`) | sí        | Terminal status of the session                                         |
+| `jsonl_sha256` | `string`                         | no        | SHA-256 of the session's transcript file, as 64 hexadecimal characters |
+
+### `duo.agent_session_create`
+
+> Create an external agent session on a project. Returns: the session with id, status, agent and versions. See also: [`duo.agent_session_complete`](#duoagent_session_complete), [`duo.agent_audit_event_create`](#duoagent_audit_event_create).
+
+- **Meta-herramienta**: `gitlab_duo`, acción `agent_session_create`
+- **Herramienta individual**: `gitlab_duo_agent_session_create`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: AI Agent Session: Create en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#duo))
+- **Comportamiento**: escribe, no idempotente
+
+| Parámetro                | Tipo                                                    | Requerido | Descripción                                                                                                |
+| ------------------------ | ------------------------------------------------------- | --------- | ---------------------------------------------------------------------------------------------------------- |
+| `agent_identity_id`      | `integer`                                               | sí        | ID of the registered agent identity, from duo.agent_identity_register                                      |
+| `agent_type`             | `string` (`claude-code`, `opencode`, `cursor`, `codex`) | sí        | Type of the agent                                                                                          |
+| `project_id`             | `string/integer`                                        | sí        | Project ID or URL-encoded path                                                                             |
+| `sync_type`              | `string` (`hook`, `fallback`, `manual`)                 | sí        | How the session was synced                                                                                 |
+| `agent_version`          | `string`                                                | no        | Version of the agent that ran the session                                                                  |
+| `glab_version`           | `string`                                                | no        | Version of the glab binary that created the session                                                        |
+| `goal`                   | `string`                                                | no        | Description of the session the user gave                                                                   |
+| `idempotency_key`        | `string`                                                | no        | Client-generated UUID that makes a retry return the session already created                                |
+| `parent_idempotency_key` | `string`                                                | no        | Key shared by the sessions of one agent run, one per project the agent worked in. Not used for idempotency |
+| `started_at`             | `string`                                                | no        | When the session started, ISO 8601. A past time backfills it                                               |
+| `workflow_definition`    | `string`                                                | no        | Workflow definition identifier of the session                                                              |
+
+### `duo.agent_session_list`
+
+> List the external agent sessions of a project. Returns: each session's id, agent, status and times, with pagination. See also: [`duo.agent_session_create`](#duoagent_session_create).
+
+- **Meta-herramienta**: `gitlab_duo`, acción `agent_session_list`
+- **Herramienta individual**: `gitlab_duo_agent_session_list`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token de grano fino**: AI Agent Session: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#duo))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro        | Tipo                                                             | Requerido | Descripción                                                                                                           |
+| ---------------- | ---------------------------------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `project_id`     | `string/integer`                                                 | sí        | Project ID or URL-encoded path                                                                                        |
+| `agent_type`     | `string` (`claude-code`, `opencode`, `cursor`, `codex`)          | no        | Return only the sessions of this agent type                                                                           |
+| `created_after`  | `string`                                                         | no        | Return only the sessions created after this time, ISO 8601                                                            |
+| `created_before` | `string`                                                         | no        | Return only the sessions created before this time, ISO 8601                                                           |
+| `page`           | `integer`                                                        | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page`       | `integer`                                                        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
+| `status`         | `string` (`created`, `running`, `finished`, `failed`, `stopped`) | no        | Return only the sessions in this status                                                                               |
+
+### `duo.chat_completion`
+
+> Ask GitLab Duo Chat a question. Returns: Duo Chat's answer. See also: [`duo.git_command`](#duogit_command), [`duo.code_completion`](#duocode_completion).
+
+- **Meta-herramienta**: `gitlab_duo`, acción `chat_completion`
+- **Herramienta individual**: `gitlab_duo_chat_completion`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Chat Completion: Create en usuario ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#duo))
+- **Comportamiento**: escribe, no idempotente
+
+| Parámetro                | Tipo                                                                                            | Requerido | Descripción                                                                |
+| ------------------------ | ----------------------------------------------------------------------------------------------- | --------- | -------------------------------------------------------------------------- |
+| `content`                | `string`                                                                                        | sí        | Question sent to Duo Chat                                                  |
+| `additional_context`     | `object[]`                                                                                      | no        | Additional context passed to the question                                  |
+| `client_subscription_id` | `string`                                                                                        | no        | Client subscription ID                                                     |
+| `current_file`           | `object`                                                                                        | no        | The file the question is asked about                                       |
+| `project_id`             | `integer`                                                                                       | no        | ID of the project. Required when resource_type is commit                   |
+| `referer_url`            | `string`                                                                                        | no        | Referer URL of the question                                                |
+| `resource_id`            | `string/integer`                                                                                | no        | ID of the resource: a numeric ID, or a commit SHA for resource_type commit |
+| `resource_type`          | `string` (`issue`, `epic`, `group`, `project`, `merge_request`, `commit`, `build`, `work_item`) | no        | Type of the resource the question is about                                 |
+| `with_clean_history`     | `boolean`                                                                                       | no        | When true, resets the Chat history before and after the question           |
+
+### `duo.code_completion`
+
+> Generate code completions with GitLab Duo Code Suggestions. Returns: the completions with the model that wrote them. See also: [`duo.code_suggestions_enabled`](#duocode_suggestions_enabled).
+
+- **Meta-herramienta**: `gitlab_duo`, acción `code_completion`
+- **Herramienta individual**: `gitlab_duo_code_completion`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Code Suggestion Completion: Create en usuario ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#duo))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro          | Tipo                                  | Requerido | Descripción                                                                                                 |
+| ------------------ | ------------------------------------- | --------- | ----------------------------------------------------------------------------------------------------------- |
+| `current_file`     | `object`                              | sí        | The file suggestions are generated for                                                                      |
+| `context`          | `object[]`                            | no        | Additional files or snippets to use as context                                                              |
+| `generation_type`  | `string`                              | no        | Type of the event that triggered a generation request, such as comment, empty_function or small_file        |
+| `intent`           | `string` (`completion`, `generation`) | no        | Intent of the request: completion of the code at the cursor, or generation from a comment or an instruction |
+| `project_path`     | `string`                              | no        | Full path of the project the file belongs to                                                                |
+| `stream`           | `boolean`                             | no        | When true, GitLab streams the answer in chunks, which this action returns as the text it received           |
+| `user_instruction` | `string`                              | no        | The user's instruction for Code Suggestions                                                                 |
+
+### `duo.code_suggestions_enabled`
+
+> Check whether GitLab Duo Code Suggestions is on for a project. Returns: whether it is enabled and why not. See also: [`duo.code_completion`](#duocode_completion).
+
+- **Meta-herramienta**: `gitlab_duo`, acción `code_suggestions_enabled`
+- **Herramienta individual**: `gitlab_duo_code_suggestions_enabled`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Code Suggestion Enabled Status: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#duo))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro      | Tipo     | Requerido | Descripción                                     |
+| -------------- | -------- | --------- | ----------------------------------------------- |
+| `project_path` | `string` | sí        | Full path of the project, such as group/project |
+
+### `duo.git_command`
+
+> Generate Git commands from a description in natural language. Returns: the candidate answers GitLab Duo gave. See also: [`duo.chat_completion`](#duochat_completion).
+
+- **Meta-herramienta**: `gitlab_duo`, acción `git_command`
+- **Herramienta individual**: `gitlab_duo_git_command`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Git Command: Create en usuario ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#duo))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro | Tipo     | Requerido | Descripción                                                                       |
+| --------- | -------- | --------- | --------------------------------------------------------------------------------- |
+| `prompt`  | `string` | sí        | What the Git commands should do, in natural language, shorter than 300 characters |
+
+### `duo.workflow_agent_privilege_list`
+
+> List the privileges a GitLab Duo Agent Platform agent can be given. Returns: each privilege's id, name, description and default. See also: [`duo.workflow_create`](#duoworkflow_create).
+
+- **Meta-herramienta**: `gitlab_duo`, acción `workflow_agent_privilege_list`
+- **Herramienta individual**: `gitlab_duo_workflow_agent_privilege_list`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token de grano fino**: Duo Workflow: Read en usuario ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#duo))
+- **Comportamiento**: solo lectura, idempotente
+
+Sin parámetros.
+
+### `duo.workflow_create`
+
+> Create, and optionally start, a GitLab Duo Agent Platform flow. Returns: the session with id, web_url, status, privileges and workload. See also: [`duo.workflow_trace`](#duoworkflow_trace), [`duo.workflow_agent_privilege_list`](#duoworkflow_agent_privilege_list).
+
+- **Meta-herramienta**: `gitlab_duo`, acción `workflow_create`
+- **Herramienta individual**: `gitlab_duo_workflow_create`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Duo Workflow: Create en usuario ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#duo))
+- **Comportamiento**: escribe, no idempotente
+
+| Parámetro                       | Tipo                                                       | Requerido | Descripción                                                                                                                                       |
+| ------------------------------- | ---------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `additional_context`            | `object[]`                                                 | no        | Additional context for the flow, each element with a Category and a Content                                                                       |
+| `agent_privileges`              | `integer[]`                                                | no        | Privilege IDs the agent may use, from duo.workflow_agent_privilege_list. GitLab defaults to all of them                                           |
+| `ai_catalog_item_consumer_id`   | `integer`                                                  | no        | ID of the AI Catalog item consumer that configures which catalog item to run. Needs project_id                                                    |
+| `ai_catalog_item_version_id`    | `integer`                                                  | no        | ID of the AI Catalog item version that sourced the flow configuration                                                                             |
+| `allow_agent_to_request_user`   | `boolean`                                                  | no        | When true (GitLab's default), the agent may pause to ask the user questions. When false it runs to completion without input                       |
+| `callback_hook_id`              | `integer`                                                  | no        | ID of a webhook with Duo flow callbacks turned on, which GitLab sends the flow's lifecycle events to                                              |
+| `client_reference`              | `string`                                                   | no        | Opaque string, at most 255 characters, echoed back in every callback payload. No effect without callback_hook_id                                  |
+| `environment`                   | `string` (`ide`, `web`, `chat_partial`, `chat`, `ambient`) | no        | Execution environment of the flow                                                                                                                 |
+| `goal`                          | `string`                                                   | no        | Description of the task for the agent to complete, for example Fix the failing pipeline                                                           |
+| `image`                         | `string`                                                   | no        | Container image the flow runs in when it runs in a CI pipeline                                                                                    |
+| `issue_id`                      | `integer`                                                  | no        | IID of the issue to associate the flow with. Needs project_id                                                                                     |
+| `merge_request_id`              | `integer`                                                  | no        | IID of the merge request to associate the flow with. Needs project_id                                                                             |
+| `namespace_id`                  | `string/integer`                                           | no        | ID or path of the namespace to associate the flow with                                                                                            |
+| `pre_approved_agent_privileges` | `integer[]`                                                | no        | Privilege IDs the agent may use without asking for approval, a subset of agent_privileges                                                         |
+| `project_id`                    | `string/integer`                                           | no        | ID or path of the project to associate the flow with                                                                                              |
+| `source`                        | `string`                                                   | no        | Where the session was triggered from: a GitLab feature entry point such as merge_request_code_conflict, or a client surface such as ide_extension |
+| `source_branch`                 | `string`                                                   | no        | Source branch of the CI pipeline the flow runs in. GitLab defaults to the branch the goal names or the default branch                             |
+| `start_workflow`                | `boolean`                                                  | no        | When true, starts the flow right after creating it                                                                                                |
+| `workflow_definition`           | `string`                                                   | no        | Flow type identifier, for example developer/v1. Not with ai_catalog_item_consumer_id, which takes precedence                                      |
+
+### `duo.workflow_restart`
+
+> Restart a failed or stopped GitLab Duo Agent Platform workflow as a new session. Returns: the new session with id, web_url and status. See also: [`duo.workflow_trace`](#duoworkflow_trace), [`duo.workflow_create`](#duoworkflow_create).
+
+- **Meta-herramienta**: `gitlab_duo`, acción `workflow_restart`
+- **Herramienta individual**: `gitlab_duo_workflow_restart`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Duo Workflow: Restart en usuario ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#duo))
+- **Comportamiento**: escribe, no idempotente
+
+| Parámetro     | Tipo      | Requerido | Descripción                                     |
+| ------------- | --------- | --------- | ----------------------------------------------- |
+| `workflow_id` | `integer` | sí        | ID of the failed or stopped workflow to restart |
+
+### `duo.workflow_resume`
+
+> Resume a paused GitLab Duo Agent Platform workflow with a human decision. Returns: the workflow with its status and workload. See also: [`duo.workflow_trace`](#duoworkflow_trace).
+
+- **Meta-herramienta**: `gitlab_duo`, acción `workflow_resume`
+- **Herramienta individual**: `gitlab_duo_workflow_resume`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Duo Workflow: Resume en usuario ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#duo))
+- **Comportamiento**: escribe, no idempotente
+
+| Parámetro        | Tipo      | Requerido | Descripción                                              |
+| ---------------- | --------- | --------- | -------------------------------------------------------- |
+| `human_approval` | `boolean` | sí        | True approves resuming the workflow, false declines it   |
+| `workflow_id`    | `integer` | sí        | ID of the paused workflow to resume                      |
+| `human_message`  | `string`  | no        | Message accompanying the decision, which the agent reads |
+
+### `duo.workflow_session_file_download`
+
+> Download the raw contents of a file attached to a GitLab Duo Agent Platform workflow. Returns: the base64 contents, media type and size. See also: [`duo.workflow_session_file_get`](#duoworkflow_session_file_get).
+
+- **Meta-herramienta**: `gitlab_duo`, acción `workflow_session_file_download`
+- **Herramienta individual**: `gitlab_duo_workflow_session_file_download`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token de grano fino**: Duo Workflow: Read en usuario ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#duo))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro     | Tipo      | Requerido | Descripción            |
+| ------------- | --------- | --------- | ---------------------- |
+| `file_id`     | `integer` | sí        | ID of the session file |
+| `workflow_id` | `integer` | sí        | ID of the workflow     |
+
+### `duo.workflow_session_file_get`
+
+> Get a file attached to a GitLab Duo Agent Platform workflow. Returns: the file's id, filename, content type, size and base64 contents. See also: [`duo.workflow_session_file_download`](#duoworkflow_session_file_download).
+
+- **Meta-herramienta**: `gitlab_duo`, acción `workflow_session_file_get`
+- **Herramienta individual**: `gitlab_duo_workflow_session_file_get`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token de grano fino**: Duo Workflow: Read en usuario ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#duo))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro     | Tipo      | Requerido | Descripción            |
+| ------------- | --------- | --------- | ---------------------- |
+| `file_id`     | `integer` | sí        | ID of the session file |
+| `workflow_id` | `integer` | sí        | ID of the workflow     |
+
+### `duo.workflow_session_file_upload`
+
+> Upload an image to a GitLab Duo Agent Platform workflow. Returns: the file's id, filename, content type and size. See also: [`duo.workflow_session_file_get`](#duoworkflow_session_file_get).
+
+- **Meta-herramienta**: `gitlab_duo`, acción `workflow_session_file_upload`
+- **Herramienta individual**: `gitlab_duo_workflow_session_file_upload`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Duo Workflow: Update en usuario ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#duo))
+- **Comportamiento**: escribe, no idempotente
+
+| Parámetro        | Tipo      | Requerido | Descripción                                                                                                                                                  |
+| ---------------- | --------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `filename`       | `string`  | sí        | Name the uploaded image is stored under                                                                                                                      |
+| `workflow_id`    | `integer` | sí        | ID of the workflow the image is attached to                                                                                                                  |
+| `content_base64` | `string`  | no        | Base64-encoded image content. Only one of file_path or content_base64 should be provided.                                                                    |
+| `file_path`      | `string`  | no        | Absolute path to a local image file on the MCP server filesystem. Alternative to content_base64. Only one of file_path or content_base64 should be provided. |
+
+### `duo.workflow_tool_list`
+
+> List the tools the GitLab Duo Agent Platform offers a flow. Returns: each tool as the Duo Workflow Service describes it. See also: [`duo.workflow_create`](#duoworkflow_create), [`duo.workflow_agent_privilege_list`](#duoworkflow_agent_privilege_list).
+
+- **Meta-herramienta**: `gitlab_duo`, acción `workflow_tool_list`
+- **Herramienta individual**: `gitlab_duo_workflow_tool_list`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token de grano fino**: Duo Workflow: Read en usuario ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#duo))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro             | Tipo     | Requerido | Descripción                                                                 |
+| --------------------- | -------- | --------- | --------------------------------------------------------------------------- |
+| `workflow_definition` | `string` | no        | Flow type identifier whose tools are listed, for example software_developer |
+
+### `duo.workflow_trace`
+
+> Read the trace of a GitLab Duo Agent Platform workflow. Returns: each line's channel and fields, the goal first. See also: [`duo.workflow_resume`](#duoworkflow_resume), [`duo.workflow_restart`](#duoworkflow_restart).
+
+- **Meta-herramienta**: `gitlab_duo`, acción `workflow_trace`
+- **Herramienta individual**: `gitlab_duo_workflow_trace`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token de grano fino**: Duo Workflow: Read en usuario ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#duo))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro     | Tipo      | Requerido | Descripción                                                                                                                |
+| ------------- | --------- | --------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `workflow_id` | `integer` | sí        | ID of the workflow                                                                                                         |
+| `full`        | `boolean` | no        | When true, includes internal channels such as the conversation history and the handover. Only the workflow's owner may ask |
+| `thread`      | `string`  | no        | Thread to return: latest for the most recent one, or a thread ID. Left out, the trace covers every thread                  |

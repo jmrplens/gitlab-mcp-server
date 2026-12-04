@@ -59,18 +59,18 @@
 
 | Metric                    | Count                                                                                                        |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| MCP Tools (individual)    | By instance tier: ~875 Free/CE; ~1030 Premium; ~1096 Ultimate (self-managed) / ~1111 on GitLab.com Ultimate with Orbit |
-| Catalog groups            | By instance tier: 29 Free/CE; 35 Premium; 46 Ultimate                                                       |
-| Meta-mode tools           | 34 base (Free/CE) / 40 Premium / 51 self-managed Ultimate / 52 GitLab.com Ultimate (Orbit); `gitlab_server` is served on every one of them and is counted here |
+| MCP Tools (individual)    | By instance tier: ~1006 Free/CE; ~1259 Premium; ~1363 Ultimate (self-managed) / ~1384 on GitLab.com Ultimate with Orbit |
+| Catalog groups            | By instance tier: 29 Free/CE; 37 Premium; 48 Ultimate                                                       |
+| Meta-mode tools           | 34 base (Free/CE) / 42 Premium / 53 self-managed Ultimate / 54 GitLab.com Ultimate (Orbit); `gitlab_server` is served on every one of them and is counted here |
 | Dynamic-mode tools        | 2 dynamic tools (`gitlab_find_action`, `gitlab_execute_action`) — see Dynamic toolset mode below |
 | MCP Resources             | 45 across dynamic/full, meta/full, and individual/full modes; `gitlab://tools` adapts to the active surface |
 | MCP Prompts               | 37 (12 core + 4 cross-project + 4 team + 5 project-reports + 4 analytics + 4 milestone-label + 2 git-workflow + 2 audit)      |
 | Completion argument names | 18                                                                                                           |
 | MCP Capabilities          | 4 (progress, elicitation, completions, resource subscriptions)                     |
 | MCP Icons                 | 52 icons (51 domain + brand mark), each a 3-entry `[]mcp.Icon`: one SVG (base64 data URI, `Sizes: ["any"]`, `currentColor`) plus light/dark 16×16 lossless WebP fallbacks (`Theme`-tagged, `cmd/gen_icon_webp`) for clients that reject SVG. The brand mark is the generated "fan-out" (`cmd/gen_brand` → `brandmark_gen.go`), original artwork replacing the former tanuki |
-| Source files (tools)      | 812 non-test Go files under `internal/tools/`                                                                |
-| Test files (tools)        | 515 test files under `internal/tools/`                                                                       |
-| Go packages               | 337 in the module (`go list ./...`); 378 directories hold tracked `.go` files, the forty-one more being what `go list` leaves out: forty `testdata` fixture packages (the three stand-in programs, the model evaluation's stand-in server among them, the coverage audit's planted trees, the closed-server audit's planted module, the stand-in module the SDK route reader's tests read, the platform module the condition measurement's discovery lists and the four-package module its condition count reads, the escaping audit's two catalog fixtures and the person-facing text gate's two planted modules) and `test/e2e/modeleval/internal/provider`, whose every file sits behind a build tag. 183 under `internal/tools/...` (the root package plus 182 sub-packages) |
+| Source files (tools)      | 903 non-test Go files under `internal/tools/`                                                                |
+| Test files (tools)        | 601 test files under `internal/tools/`                                                                       |
+| Go packages               | 341 in the module (`go list ./...`); 382 directories hold tracked `.go` files, the forty-one more being what `go list` leaves out: forty `testdata` fixture packages (the three stand-in programs, the model evaluation's stand-in server among them, the coverage audit's planted trees, the closed-server audit's planted module, the stand-in module the SDK route reader's tests read, the platform module the condition measurement's discovery lists and the four-package module its condition count reads, the escaping audit's two catalog fixtures and the person-facing text gate's two planted modules) and `test/e2e/modeleval/internal/provider`, whose every file sits behind a build tag. 187 under `internal/tools/...` (the root package plus 186 sub-packages) |
 
 ### Orbit live tests
 
@@ -171,7 +171,7 @@ gitlab-mcp-server/
 │   ├── telemetry/                    # The one place that knows the OpenTelemetry SDK
 │   ├── toolutil/                     # Shared tool utilities (errors, pagination, markdown, logging)
 │   ├── testutil/                     # Shared test helpers (NewTestClient, RespondJSON); netfixture/ for an address nothing answers; docblocks/ for a block a page prints
-│   ├── tools/                        # Tool orchestration layer + 182 sub-packages
+│   ├── tools/                        # Tool orchestration layer + 186 sub-packages
 │   │   ├── action_catalog.go         # Builds the canonical action catalog from domain ActionSpecs
 │   │   ├── actiongrants/             # The generated fine-grained table (table_gen.go, never edited)
 │   │   ├── catalog_filter.go         # Read-only, token-scope and --exclude-tools filters
@@ -258,7 +258,7 @@ Every documentation example must name a tool the surface it shows actually regis
 
 ### Error handling in tool handlers
 
-Four error wrapping functions in `internal/toolutil/errors.go`, used across the 182 sub-packages under `internal/tools/`:
+Four error wrapping functions in `internal/toolutil/errors.go`, used across the 186 sub-packages under `internal/tools/`:
 
 - `WrapErr(op, err)` — read-only operations (list, get, search). Generic classification only.
 - `WrapErrWithMessage(op, err)` — mutating operations (create, update, delete). Includes GitLab-specific error detail via `ExtractGitLabMessage`.
@@ -610,7 +610,7 @@ ADRs document key decisions in `docs/development/adr`:
 
 | ADR      | Decision                                                       | Status                                       |
 | -------- | -------------------------------------------------------------- | -------------------------------------------- |
-| ADR-0004 | Modular sub-packages under `internal/tools/{domain}/`          | Accepted (182 `internal/tools` sub-packages; tools by tier: ~875 Free/CE, ~1030 Premium, ~1096 Ultimate self-managed, ~1111 GitLab.com Ultimate) |
+| ADR-0004 | Modular sub-packages under `internal/tools/{domain}/`          | Accepted (186 `internal/tools` sub-packages; tools by tier: ~1006 Free/CE, ~1259 Premium, ~1363 Ultimate self-managed, ~1384 GitLab.com Ultimate) |
 | ADR-0005 | Meta-tool consolidation into a compact domain catalog          | Accepted (refines ADR-0004; its runtime mechanics are superseded by the catalog-first architecture of ADR-0014) |
 | ADR-0006 | Raw GraphQL.Do() for domains without client-go service wrappers | Accepted (7 GraphQL-only domains)             |
 | ADR-0007 | Rich error semantics for LLM-actionable diagnostics            | Accepted (WrapErrWithMessage, WrapErrWithHint) |
@@ -637,7 +637,7 @@ ADRs document key decisions in `docs/development/adr`:
 
 ### Modular tools sub-packages (ADR-0004)
 
-The `internal/tools/` package family is split into 183 packages, the root package plus 182 sub-packages. Runtime tool surfaces are projected from canonical `ActionSpec` and surface specs. Package-local `RegisterTools` functions have been removed for ordinary GitLab API actions; the catalog-first runtime is the exclusive registration model. This provides:
+The `internal/tools/` package family is split into 187 packages, the root package plus 186 sub-packages. Runtime tool surfaces are projected from canonical `ActionSpec` and surface specs. Package-local `RegisterTools` functions have been removed for ordinary GitLab API actions; the catalog-first runtime is the exclusive registration model. This provides:
 
 - Package-level namespace eliminates need for domain prefixes on types (`branches.Output` vs old `BranchOutput`)
 - Each sub-package is independently testable with isolated `httptest` mocks
@@ -653,7 +653,7 @@ Markdown formatters use a type-based registry in `internal/toolutil/md_registry.
 - `toolutil.RegisterMarkdownResult[T](fn)`: registers a formatter for output type `T` that builds the `*mcp.CallToolResult` itself, for a result that carries more than text, such as an upload's image
 - `toolutil.MarkdownForResult(result any)`: looks up and invokes the registered formatter by `reflect.Type`
 - `internal/tools/markdown.go` is a thin delegator that calls `toolutil.MarkdownForResult`
-- 693 output types have a Markdown formatter, declared in 169 packages (the sub-packages that register one, and `toolutil`). The figures count types, not registration calls (`RegisterMarkdownPair` and `RegisterMarkdownTriple` register two and three), and leave out the fixtures `internal/tools` registers from its own tests; `TestAllMarkdownFormattersRegistered` holds them to the registry and, when a formatter is added or removed, names the figures to write. The comparison is a freshness check, so the layers of a stack defer it to the top
+- 746 output types have a Markdown formatter, declared in 173 packages (the sub-packages that register one, and `toolutil`). The figures count types, not registration calls (`RegisterMarkdownPair` and `RegisterMarkdownTriple` register two and three), and leave out the fixtures `internal/tools` registers from its own tests; `TestAllMarkdownFormattersRegistered` holds them to the registry and, when a formatter is added or removed, names the figures to write. The comparison is a freshness check, so the layers of a stack defer it to the top
 
 A formatter escapes what it interpolates: `toolutil.EscapeMdTableCell` on every GitLab-authored string between two pipes of a table row and on every single-line list value, `toolutil.EscapeMdHeading` on the one value that lands in a heading, and `toolutil.MdTitleLink` on both halves of a link rather than hand-writing `[%s](%s)`; an address shown as its own text is written once, `<url>`, by `toolutil.MdAutolink` (or `MdTitleLink` with that title), and a card or table leaves an avatar to `structuredContent` unless the avatar is the whole answer (issue 1396). A code block around GitLab-authored content is built with `toolutil.MarkdownFencedBlock`, or its fence sized with `toolutil.MarkdownCodeFence`, never written as three backticks: a fixed fence is closed by the first run of three the body contains, and everything after it renders as Markdown of the response. `make check-md-escaping` (`cmd/audit_md_escaping`) is the gate for both; a value that needs none is declared in its own package with `//gitlab:allow-unescaped <expression>: <reason>`, and a declaration that excuses nothing fails too.
 
@@ -671,7 +671,7 @@ Find combines canonical `domain.action` IDs, domain/action names, aliases, natur
 
 ### Enterprise tool gating
 
-The licensing tier (`GITLAB_MCP_TIER`, `--tier`, or detected per credential) decides which actions exist on every surface, and `pruneSchemaFieldsByTier` in `internal/tools/action_catalog.go` prunes each action's input schema strictly and its output schema leniently, by the `tier:"premium"` / `tier:"ultimate"` struct tags on its fields. An action's minimum tier is its `ActionSpec.Edition`, set by the domain package or for a whole package by `editionTaggedSpecs` in `internal/tools/action_specs.go`, and an empty one is Free. On meta, 17 dedicated groups are Premium or Ultimate (an eighteenth, `gitlab_orbit`, exists on GitLab.com only) and paid actions join seven base groups; on dynamic, find never lists and execute never runs an action above the resolved tier, and execute answers one as withheld with the tier it needs. The groups and actions each tier adds, surface by surface, are in [Tier Gating](docs/development/tier-gating.md).
+The licensing tier (`GITLAB_MCP_TIER`, `--tier`, or detected per credential) decides which actions exist on every surface, and `pruneSchemaFieldsByTier` in `internal/tools/action_catalog.go` prunes each action's input schema strictly and its output schema leniently, by the `tier:"premium"` / `tier:"ultimate"` struct tags on its fields. An action's minimum tier is its `ActionSpec.Edition`, set by the domain package or for a whole package by `editionTaggedSpecs` in `internal/tools/action_specs.go`, and an empty one is Free. On meta, 19 dedicated groups are Premium or Ultimate (a twentieth, `gitlab_orbit`, exists on GitLab.com only) and paid actions join seven base groups; on dynamic, find never lists and execute never runs an action above the resolved tier, and execute answers one as withheld with the tier it needs. The groups and actions each tier adds, surface by surface, are in [Tier Gating](docs/development/tier-gating.md).
 
 ### OAuth admission, per-action write gating, and HTTP routing
 
