@@ -786,6 +786,8 @@ var upstreamWaits = []Entry{
 			NoMethodFor{Route: "GET /groups/:/-/packages/debian/pool/:/:/:/:/:/:"},
 			NoMethodFor{Route: "GET /projects/:/packages/terraform/modules/:/:"},
 			NoMethodFor{Route: "GET /projects/:/packages/terraform/modules/:/:/:"},
+			NoMethodFor{Route: "GET /packages/terraform/modules/v1/:/:/:/:/download"},
+			NoMethodFor{Route: "GET /packages/terraform/modules/v1/:/:/:/:/file"},
 			NoMethodFor{Route: "GET /projects/:/dependency_proxy/packages/maven/:/:"},
 			NoMethodFor{Route: "GET /projects/:/dependency_proxy/packages/npm/:/-/:"},
 			NoMethodFor{Route: "GET /projects/:/packages/conan/v1/files/:/:/:/:/:/export/:"},
@@ -978,6 +980,11 @@ var rawReasons = []Entry{
 		Category: CategoryFixtureProtocol,
 		Sites:    []string{"fixture.publishNpmPackage"},
 		Reason:   "the e2e fixture publishes an npm package by putting the npm client's publish document, a protocol no client-go method speaks",
+	},
+	{
+		Category: CategoryFixtureProtocol,
+		Sites:    []string{"fixture.publishTerraformModule"},
+		Reason:   "the e2e fixture publishes a Terraform module by putting its archive as the body of the module registry's upload route, a protocol no client-go method speaks",
 	},
 	{
 		Category: CategoryProbe,

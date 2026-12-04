@@ -18,6 +18,8 @@
 package common
 
 import (
+	"bytes"
+	"encoding/base64"
 	"strconv"
 	"strings"
 	"testing"
@@ -47,6 +49,7 @@ const (
 	actionGroupDebianFileDownload     harness.ActionID = "package.group_debian_file_download"
 	actionTerraformModuleDownload     harness.ActionID = "package.terraform_module_download"
 	actionTerraformVersionDownload    harness.ActionID = "package.terraform_module_version_download"
+	actionGroupTerraformDownload      harness.ActionID = "package.group_terraform_module_download"
 	actionConanRecipeFileDownload     harness.ActionID = "package.conan_recipe_file_download"
 	actionConanPackageFileDownload    harness.ActionID = "package.conan_package_file_download"
 	actionInstanceConanRecipeDownload harness.ActionID = "package.instance_conan_recipe_file_download"
@@ -213,6 +216,44 @@ func TestPackageFormats_FeedsAndRemotes_AnswerForAnyProject(t *testing.T) {
 		})
 		if !strings.Contains(location.Location, "archive=tgz") {
 			e.T.Errorf("terraform_module_download with terraform_get answered %+v, want the X-Terraform-Get location", location)
+		}
+	})
+}
+
+// TestPackageFormats_NamespaceModule_DownloadsThePublishedArchive publishes
+// a Terraform module in a project of a top-level group and downloads it, on
+// every surface, from the group's namespace of the instance's module
+// registry, through the location route and the archive route it names: the
+// bytes are the archive published, and an absent version is refused at the
+// location route.
+func TestPackageFormats_NamespaceModule_DownloadsThePublishedArchive(t *testing.T) {
+	e := harness.New(t)
+
+	type moduleFixture struct {
+		group  fixture.Group
+		module fixture.TerraformModule
+	}
+	harness.SurfacesWith(e, func(e *harness.Env) moduleFixture {
+		group := fixture.NewGroup(e, fixture.WithGroupNamePrefix("tfmodule"))
+		project := fixture.NewProject(e, fixture.InGroup(group), fixture.WithNamePrefix("tfmodule"))
+		return moduleFixture{group: group, module: fixture.NewTerraformModule(e, project)}
+	}, func(e *harness.Env, surface harness.Surface, f moduleFixture) {
+		s := e.On(surface)
+		params := map[string]any{
+			"module_namespace": f.group.Path, "module_name": f.module.Name,
+			"module_system": f.module.System, "module_version": f.module.Version,
+		}
+		out := harness.Do[packageformats.DownloadOutput](s, actionGroupTerraformDownload, params)
+		archive, err := base64.StdEncoding.DecodeString(out.ContentBase64)
+		if err != nil || !bytes.Equal(archive, f.module.Archive) || out.Location != "" {
+			e.T.Errorf("%s answered %d bytes (location %q, %v), want the %d bytes published and no location",
+				actionGroupTerraformDownload, out.SizeBytes, out.Location, err, len(f.module.Archive))
+		}
+
+		_, err = harness.Try[packageformats.DownloadOutput](s, actionGroupTerraformDownload,
+			withParams(params, map[string]any{"module_version": "9.9.9"}))
+		if err == nil || !harness.RefusedByGitLab(err) {
+			e.T.Errorf("%s of an absent version answered %v, want GitLab's refusal", actionGroupTerraformDownload, err)
 		}
 	})
 }
