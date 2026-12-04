@@ -469,7 +469,7 @@ single-user local deployment only. The full table is in
 | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Declare the host with `--public-url` | The proxy forwards the client's `Host`, and a host nobody declared is refused with `403` as a DNS-rebinding attempt. `--public-url` is what declares it. Listing the proxy's own address in `--trusted-proxies`, together with the `--trusted-proxy-header` it requires, is the alternative: a hop the operator vouched for may forward any host, which is what a deployment fronting several names does. OAuth mode still requires `--public-url` |
 | No response buffering                | Streamable HTTP answers with `text/event-stream`. A proxy that holds the body, buffering it or compressing it, turns a live stream into one delivery at the end                                                                                                                                                                                                                                                                                    |
-| Long read timeout                    | A `subscriptions/listen` stream is silent between notifications. The server's SSE keep-alive fires every 25 seconds, under nginx's 60-second default, but a quiet stream still wants headroom. A tool call that writes nothing until its result gets no keep-alive, so one silent for longer than the read timeout is cut too: set it above the longest call you expect                                                                            |
+| Long read timeout                    | A `subscriptions/listen` stream is silent between notifications, and a tool call waiting on GitLab until its result. The SSE keep-alive fires every 25 seconds on both, under nginx's 60-second default, but a quiet stream still wants headroom                                                                                                                                                                                                   |
 | HTTP/1.1 upstream                    | HTTP/1.0 to the upstream has no chunked transfer, which is what an SSE body uses                                                                                                                                                                                                                                                                                                                                                                   |
 | Forward `Authorization`              | OAuth mode reads the bearer token from it; stripping it turns every request into a `401`                                                                                                                                                                                                                                                                                                                                                           |
 | Forward `PRIVATE-TOKEN`              | Legacy mode's header                                                                                                                                                                                                                                                                                                                                                                                                                               |
@@ -802,13 +802,12 @@ every request it forwards, and refuses a request that already carries one with
 a `403` and its error 1000, before the request reaches the tunnel.
 
 Two Cloudflare behaviours to check before blaming the server. The proxy applies
-an inactivity limit to a response, and what keeps a quiet `subscriptions/listen`
-stream under it is the server's keep-alive: an SSE comment (`: keep-alive`)
-written into the response body after 25 seconds without a write, not a
-TCP-level keep-alive, so it reaches the edge only if nothing on the way holds
-the body back. A tool call that writes nothing until its result gets no
-keep-alive, so one silent for longer than that limit, 125 seconds unless an
-Enterprise plan raised it, is cut too, and the client is answered with a `524`.
+an inactivity limit to a response, 125 seconds unless an Enterprise plan raised
+it, and what keeps a quiet `subscriptions/listen` stream or a tool call waiting
+on GitLab under it is the keep-alive: an SSE comment written into the response
+body after 25 seconds without a write, not a TCP-level keep-alive, so it
+reaches the edge only if nothing on the way holds the body back. A response
+cut there is answered to the client with a `524`.
 And Cloudflare's own CORS and caching rules, if enabled for the hostname, land
 in exactly the same collision as a proxy-level `Access-Control-Allow-Origin`.
 

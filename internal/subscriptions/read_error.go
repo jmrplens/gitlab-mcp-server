@@ -9,7 +9,6 @@ import (
 	"net/http"
 
 	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
@@ -62,10 +61,9 @@ func TranslateReadError(err error) error {
 // polling for it until its absolute lifetime ran out.
 func isResourceNotFound(err error) bool {
 	var rpcErr *jsonrpc.Error
-	// Compared against the SDK's own variable rather than the constant it
-	// now points at: MCPGODEBUG=customresnotfounderrcode=1 flips it back to
-	// the pre-1.7.0 -32002, and the value this server must recognize is
-	// whatever the SDK is emitting, not whichever code the spec settled on.
-	//nolint:staticcheck // SA1019: deprecated, but it is the value actually produced
-	return errors.As(err, &rpcErr) && rpcErr.Code == mcp.CodeResourceNotFound
+	// mcp.ResourceNotFoundError answers -32602, as SEP-2164 specifies. Up to
+	// go-sdk v1.8.0 MCPGODEBUG=customresnotfounderrcode=1 could flip it back
+	// to the pre-1.7.0 -32002, so this compared against the SDK's deprecated
+	// variable; v1.9.0 removed the switch, and the code is fixed.
+	return errors.As(err, &rpcErr) && rpcErr.Code == jsonrpc.CodeInvalidParams
 }

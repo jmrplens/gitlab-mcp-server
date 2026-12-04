@@ -763,8 +763,9 @@ func TestDecisions_TierFallback_IsINV008sRecordedException(t *testing.T) {
 }
 
 // TestDecisions_ToolCallRefusal_AnswersF20UnderIssue961 pins what the work of
-// issue 961 answered on RTC-001: the tools/call refusal a middleware makes now
-// carries the resultType its revision requires, so the row records the issue
+// issue 961 answered on RTC-001: the tools/call refusal a middleware makes
+// carries the resultType its revision requires (labeled by the middleware up
+// to go-sdk v1.8.0 and by go-sdk since v1.9.0), so the row records the issue
 // and no longer carries F-20. F-21, which the same issue tracks, is still
 // carried, since the issue stays open for it, and F-20 stays in the register's
 // list, filed as issue 961's.

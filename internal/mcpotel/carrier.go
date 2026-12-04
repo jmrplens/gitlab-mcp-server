@@ -5,7 +5,6 @@ package mcpotel
 
 import (
 	"context"
-	"reflect"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"go.opentelemetry.io/otel/propagation"
@@ -188,18 +187,12 @@ func carrierFor(req mcp.Request) propagation.TextMapCarrier {
 // were panicking on a hosted deployment before this was written, all of them on
 // methods a client issues once at startup.
 //
-// The SDK knows the case exists: Params declares isNil for exactly this. It is
-// unexported, so a middleware outside that package has to ask reflect instead.
+// go-sdk v1.9.0 answers the question itself with mcp.HasParams
+// (https://github.com/modelcontextprotocol/go-sdk/pull/1269), which replaced
+// the reflect check this used to carry.
 func paramsOf(req mcp.Request) mcp.Params {
-	if req == nil {
+	if req == nil || !mcp.HasParams(req) {
 		return nil
 	}
-	params := req.GetParams()
-	if params == nil {
-		return nil
-	}
-	if value := reflect.ValueOf(params); value.Kind() == reflect.Pointer && value.IsNil() {
-		return nil
-	}
-	return params
+	return req.GetParams()
 }

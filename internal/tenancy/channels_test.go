@@ -9,7 +9,7 @@ import (
 )
 
 // TestCarriages_AreTheCarriedChannelMatrix pins the carried-channel matrix row
-// by row: the channels go-sdk v1.8.0 carries for each method and era (spec:
+// by row: the channels go-sdk v1.9.0 carries for each method and era (spec:
 // Refusal channels). An SDK upgrade that changes what is carried edits this
 // table and the matrix in the same change.
 func TestCarriages_AreTheCarriedChannelMatrix(t *testing.T) {

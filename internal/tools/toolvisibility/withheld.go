@@ -85,8 +85,7 @@ func (t *ToolActions) withheldAnswer(name, action string) (string, bool) {
 // individual or meta tool sending params its action's tier left out of the
 // served schema ([ToolActions.TierPrunedRefusal], issue 1239), counted as
 // invalid params. The answer is a tool result returned in the dispatcher's
-// place, so it carries the resultType the call's revision requires
-// ([toolutil.LabelForRevision]).
+// place.
 //
 // A call it lets through carries, for the meta dispatcher, the withheld
 // answer, which the dispatcher consults before it calls an action unknown,
@@ -106,11 +105,11 @@ func NarrowedCallMiddleware(actions func() *ToolActions) mcp.Middleware {
 			}
 			if message, withheld := index.WithheldMessage(raw.Name, raw.Arguments); withheld {
 				toolutil.LogToolRefusal(ctx, nil, raw.Name+"/"+actionArgument(raw.Arguments), toolutil.RefusalUnknownAction)
-				return toolutil.LabelForRevision(req, toolutil.ErrorResult(message)), nil
+				return toolutil.ErrorResult(message), nil
 			}
 			if refusal, callName := index.TierPrunedRefusal(raw.Name, raw.Arguments); refusal != nil {
 				toolutil.LogToolRefusal(ctx, nil, callName, toolutil.RefusalInvalidParams)
-				return toolutil.LabelForRevision(req, refusal), nil
+				return refusal, nil
 			}
 			ctx = toolutil.WithWithheldAnswer(ctx, index.withheldAnswer)
 			if index.tierKnown {

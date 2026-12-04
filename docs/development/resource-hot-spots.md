@@ -531,11 +531,11 @@ it never writes to the params it is handed, because the legacy path hands one
 params value to every subscriber: it forwards a new request of the same shape
 carrying a copy of the params without the key. It used to strip the key in place
 and restore it after the send, which held only while the SDK delivered to one
-session at a time; go-sdk's main after v1.8.0 sends to each session on a
-goroutine of its own, and that design then lost notifications and sent the key
-to clients. The `_meta` map is
-never written to either: the stripped one is a new map, and on v1.8.0 the shared
-one is where the SDK stamps its own subscription id.
+session at a time; go-sdk v1.9.0 sends to each session on a goroutine of its
+own, and that design then lost notifications and sent the key to clients. The
+`_meta` map is never written to either: the stripped one is a new map, which on
+v1.8.0 mattered because the shared one was where the SDK stamped its own
+subscription id (v1.9.0 clones it per session first).
 
 The invariant, stated so it can be tested: two credentials listening to the same
 resource URI each receive exactly their own watcher's notifications, with their

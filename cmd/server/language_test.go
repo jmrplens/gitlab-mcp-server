@@ -14,6 +14,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/config"
@@ -441,9 +442,9 @@ func questionOf(params *mcp.ElicitParams) question {
 func callAs(t *testing.T, server *mcp.Server, call modelFacingCall) conversation {
 	t.Helper()
 	var options *mcp.ClientOptions
-	// The handler and the middleware run on the client's goroutines, so the
+	// The handler and the connection run on the client's goroutines, so the
 	// handler hands each question over a channel the test goroutine drains
-	// after the call returns, and the middleware counts with an atomic.
+	// after the call returns, and the connection counts with an atomic.
 	questions := make(chan question, 8)
 	if call.asks {
 		options = &mcp.ClientOptions{
@@ -457,20 +458,26 @@ func callAs(t *testing.T, server *mcp.Server, call modelFacingCall) conversation
 		}
 	}
 	client := mcp.NewClient(&mcp.Implementation{Name: "test-client", Version: "0"}, options)
+	// Counted where the server's messages arrive, not in the client's
+	// receiving middleware: go-sdk's client hands the input requests of a
+	// 2026-07-28 result to that middleware as elicitation/create too, though
+	// the server never sent one.
 	var requests atomic.Int32
-	client.AddReceivingMiddleware(func(next mcp.MethodHandler) mcp.MethodHandler {
-		return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
-			if method == "elicitation/create" {
-				requests.Add(1)
-			}
-			return next(ctx, method, req)
-		}
-	})
 	var sessionOptions *mcp.ClientSessionOptions
 	if call.protocol != "" {
 		sessionOptions = &mcp.ClientSessionOptions{ProtocolVersion: call.protocol}
 	}
-	session := newInMemorySessionWith(t, server, client, sessionOptions)
+	serverEnd, clientEnd := mcp.NewInMemoryTransports()
+	serverSession, err := server.Connect(t.Context(), serverEnd, nil)
+	if err != nil {
+		t.Fatalf("server connect: %v", err)
+	}
+	t.Cleanup(func() { _ = serverSession.Close() })
+	session, err := client.Connect(t.Context(), &requestCounting{Transport: clientEnd, method: "elicitation/create", count: &requests}, sessionOptions)
+	if err != nil {
+		t.Fatalf("client connect: %v", err)
+	}
+	t.Cleanup(func() { _ = session.Close() })
 	if negotiated := session.InitializeResult().ProtocolVersion; call.protocol != "" && negotiated != call.protocol {
 		t.Fatalf("a client asking for %s was negotiated %s", call.protocol, negotiated)
 	}
@@ -491,4 +498,38 @@ func callAs(t *testing.T, server *mcp.Server, call modelFacingCall) conversation
 		t.Fatalf("encoding the result of %s: %v", call.tool, err)
 	}
 	return conversation{answer: string(body), asked: asked, requests: int(requests.Load())}
+}
+
+// requestCounting is a client transport that counts the requests naming method
+// the server sends over it.
+type requestCounting struct {
+	mcp.Transport
+	method string
+	count  *atomic.Int32
+}
+
+// Connect connects the wrapped transport and counts on what it reads.
+func (r *requestCounting) Connect(ctx context.Context) (mcp.Connection, error) {
+	conn, err := r.Transport.Connect(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &requestCountingConn{Connection: conn, method: r.method, count: r.count}, nil
+}
+
+// requestCountingConn is the connection [requestCounting] returns.
+type requestCountingConn struct {
+	mcp.Connection
+	method string
+	count  *atomic.Int32
+}
+
+// Read reads the next message from the server and counts it when it is a
+// request naming the method.
+func (c *requestCountingConn) Read(ctx context.Context) (jsonrpc.Message, error) {
+	msg, err := c.Connection.Read(ctx)
+	if req, ok := msg.(*jsonrpc.Request); ok && req.Method == c.method {
+		c.count.Add(1)
+	}
+	return msg, err
 }

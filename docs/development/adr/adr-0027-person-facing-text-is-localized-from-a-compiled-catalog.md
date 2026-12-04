@@ -30,7 +30,7 @@ Spanish; the software was not, and the OpenSSF Best Practices silver criterion
 Three facts shaped the decision:
 
 - **No client sends its user's language.** No revision of the MCP specification carries one,
-  the Go SDK (v1.8.0) has no field for it, and none of the clients documented to render
+  the Go SDK (v1.8.0, and v1.9.0 after it) has no field for it, and none of the clients documented to render
   elicitation (VS Code, Claude Code, OpenAI Codex, Goose) sends one; each shows the server's
   text as it arrives. Cursor lists elicitation as supported and documents neither how it renders
   the questions nor what it sends. SEP-2792 adds a per-request language in `_meta`; the core maintainers accepted

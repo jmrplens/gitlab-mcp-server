@@ -117,12 +117,15 @@ func FlowFromRequest(ctx context.Context, req *mcp.CallToolRequest) (*Flow, erro
 	// having handshaken, so the session-level value is whatever the first
 	// request on that session happened to say. Without a per-request value the
 	// accessor falls back to InitializeParams, which holds the version the
-	// client asked for in initialize and not the one negotiated: a client that
-	// asked for 2026-07-28 is negotiated down to 2025-11-25 and still served the
-	// multi round-trip flow. The SDK's own check reads the same value, and
-	// agreeing with it is deliberate
-	// (https://github.com/modelcontextprotocol/go-sdk/issues/1258);
-	// test/e2e/stdio/elicitation_declared_version_test.go pins it.
+	// client asked for in initialize and not the one negotiated, and go-sdk
+	// exposes no accessor for the negotiated one: a client that asked for
+	// 2026-07-28 and was negotiated down to 2025-11-25 is answered here with
+	// input requests. Since go-sdk v1.9.0
+	// (https://github.com/modelcontextprotocol/go-sdk/pull/1266) the SDK
+	// chooses by the negotiated version and fulfills such input requests itself,
+	// with an elicitation/create per request, before it runs the handler again
+	// with the answers, so that client is served the legacy flow;
+	// test/e2e/stdio/elicitation_declared_version_test.go holds it.
 	if !multiRoundTrip(req.ProtocolVersion()) {
 		return f, nil
 	}

@@ -436,10 +436,16 @@ What the protocol and the SDK leave a server:
 - **No "retry later" code exists in MCP.** A delay is HTTP (`Retry-After` on a 429 or a
   503, from the gate only) or prose a model reads.
 - **Once the SDK handler runs, the only statuses an in-band error produces are 404 and
-  400**, and only on protocol 2026-07-28. Any other status (401, 403, 413, 429, 503) is
-  available only in the gate in front of the SDK, whose body is a JSON-RPC error.
-- **An in-band error carries a JSON-RPC code**, never a plain Go error, which a client
-  receives as code 0. It never uses `-32601` to explain itself, since the SDK replaces that
+  400**: 400 for `-32022` (unsupported protocol version) in both eras, which no row of the
+  register emits, and 404 for `-32601` and 400 for `-32602` and `-32021` on protocol
+  2026-07-28 alone. Any other status (401, 403, 413, 429, 503) is available only in the
+  gate in front of the SDK, whose body is a JSON-RPC error. Over HTTP the status is written
+  only while nothing has committed the headers: a POST stream the SDK's keep-alive (or an
+  earlier event, such as a progress notification) has already started takes the error as
+  an event at 200.
+- **An in-band error carries a JSON-RPC code of its own**, never a plain Go error, which a
+  client receives as `-32603` (internal error) with the error's text, so it cannot be told
+  from a crash. It never uses `-32601` to explain itself, since the SDK replaces that
   message.
 - **A code this server allocates sits outside the JSON-RPC reserved range.** The gate's
   codes mirror their status multiplied by -100 (`-40100`, `-40300`, `-42900`, `-50300`),
@@ -459,21 +465,23 @@ What the protocol and the SDK leave a server:
 
 The same test holds the half of that list that is about the SDK, over the same three
 transports unless this says otherwise: an in-band error takes no status but 404 and 400,
-and those at 2026-07-28 alone, whichever kind of HTTP answer carries it; a plain Go error
-arrives as code 0, a wrapped JSON-RPC error keeps its code and takes the outer text, and a
+400 for `-32022` in both eras and the rest at 2026-07-28 alone, whichever kind of HTTP
+answer carries it; a plain Go error arrives as `-32603` with its text, a wrapped JSON-RPC
+error keeps its code and takes the outer text, and a
 `-32601` loses its text to the SDK's own; every in-band refusal the register declares
 reaches the client with its code and its text, `Prefix` included; and a listen is refused
 before the acknowledgment, which a 2026-07-28 Go SDK client, driven in memory, never sees.
 It also holds three facts other decisions rest on without being rows:
 
 - **A typed nil result is not a refusal.** A receiving middleware that answers with one
-  and no error gets a `null` result at 2025-11-25, and at 2026-07-28 a panic after the
-  middleware chain has returned, which ends the process. No middleware can recover it: the
-  test answers it in a child process of its own, in memory, whose outermost middleware
-  recovers any panic the chain raises, and the process still ends. A refusal is therefore
+  and no error gets a `null` result in both eras, which tells the client nothing about
+  why. Up to go-sdk v1.8.0 it was a panic at 2026-07-28, after the middleware chain had
+  returned, that ended the process; the test still answers it in a child process of its
+  own, in memory, whose outermost middleware recovers any panic the chain raises, so a
+  bump that brings the panic back fails without ending the suite. A refusal is therefore
   always an error.
 - **Load shedding is not a "retry later".** A handler that answers with an empty
-  input-request map gets a code 0 `the server is busy, retry later` at 2025-11-25, and at
+  input-request map gets a `-32603` `the server is busy, retry later` at 2025-11-25, and at
   2026-07-28 an `input_required` result that a Go SDK client, driven in memory, retries
   three times and then turns into a local error the model never reads. No row carries it.
 - **A listen is ended through its handler's context.** Application code can build a
@@ -1031,25 +1039,20 @@ now; two thousand invented tokens at once put two thousand verification requests
 flight before, and sixteen now. `ADM-002`, `ADM-005` and `POL-006` carry neither finding
 any longer, and `ADM-005` and `ADM-014` record the decision. F-20 is answered by a change
 of code made under [issue 961](https://github.com/jmrplens/gitlab-mcp-server/issues/961),
-which stays open for F-21, F-22 and F-24. go-sdk v1.8.0 labels a `tools/call` result with
+which stays open for F-21, F-22 and F-24. go-sdk v1.8.0 labeled a `tools/call` result with
 the `resultType` 2026-07-28 requires only inside its own tool dispatcher, so `RTC-001`'s
 refusal of a `tools/call`, a tool error its middleware returns in the dispatcher's place,
-reached a 2026-07-28 client without the field. The middleware now labels it
-(`toolutil.LabelForRevision`): a request
-naming 2026-07-28 or later in its `_meta` is refused with `resultType: "complete"`, as a
-call the dispatcher serves is answered, and one of an earlier revision with no
-`resultType`. That is the test go-sdk v1.8.0 applies to the results it labels once the
-middleware chain returns, and the one its fix applies to every result; its tool
-dispatcher reads instead the revision the session recorded when it began, and the two
-differ only where that revision and a request's `_meta` disagree: a client negotiated
-down from 2026-07-28 gets the dispatcher's label and not this one, which its revision
-does not require, and a client that negotiated an earlier revision and then names
-2026-07-28 in a request's `_meta`, which v1.8.0 accepts over stdio, gets this label and
-not the dispatcher's, which is what that revision requires and what the fix sends. The
-refusal keeps its channel, its text and its error flag, and
-`HLD-011`'s refusal of a `tools/call` is labeled the same way, as is the third tool result
-a middleware here makes, the refusal of a withheld call that `AUT-007` and `AUT-008`
-declare (below). `RTC-001` records the issue and no longer carries F-20.
+reached a 2026-07-28 client without the field. The middleware labeled it itself until
+go-sdk v1.9.0, whose
+[pull request 1226](https://github.com/modelcontextprotocol/go-sdk/pull/1226) labels every
+result a middleware returns as it labels the dispatcher's: a request naming 2026-07-28 or
+later in its `_meta` is refused with `resultType: "complete"`, as a call the dispatcher
+serves is answered, and one of an earlier revision with no `resultType`. The refusal keeps
+its channel, its text and its error flag, and `HLD-011`'s refusal of a `tools/call` is
+labeled the same way, as is the third tool result a middleware here makes, the refusal of
+a withheld call that `AUT-007` and `AUT-008` declare (below);
+`test/e2e/http/result_type_test.go` holds the label on the wire through the real binary.
+`RTC-001` records the issue and no longer carries F-20.
 F-17, that a fine-grained personal access token was misread, is answered by issue 952
 ([ADR-0024](adr/adr-0024-fine-grained-token-authority-per-action.md)). Its scope list is
 the single value `granular`, which names no authority: read as scopes, it narrowed such a
@@ -1076,8 +1079,8 @@ before a call's target is known. Both refuse a
 `tools/call` on the `Withheld` channel with a stable prefix and leave the action out of
 `tools/list` on the `Absent` channel, answered Widen the scope, charge no failure budget
 and key nothing on the grant (`INV-010`), the authority going with the pool entry
-`POL-001` and `POL-002` already bound; neither carries F-20, since the call middleware
-labels its refusal of a withheld call as `RTC-001`'s middleware labels its own. `RQB-011`
+`POL-001` and `POL-002` already bound; neither carries F-20, since go-sdk labels the call
+middleware's refusal of a withheld call as it labels `RTC-001`'s. `RQB-011`
 bounds the read of the grant, 1 MiB and 1000 scopes, under a per-request ceiling below
 `RQB-009`'s, because every project or group a scope names becomes a scope of its own and
 the minter sizes the grant. `AUT-001`, `ADM-001` and `ADM-002` carry F-17 no longer and

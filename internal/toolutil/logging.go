@@ -24,9 +24,12 @@ import (
 // operator's error dashboard with entries nobody can act on — a long list on
 // stdio, where canceling a slow call is ordinary.
 //
-// The reason a client sent with the cancellation cannot be logged: go-sdk reads
-// CancelledParams.RequestID and discards Reason before any application code
-// runs, so what is left to record is the outcome and how long it took.
+// The reason a client sent with the cancellation is not logged. Up to go-sdk
+// v1.8.0 it could not be, since the SDK discarded it; since v1.9.0 it is the
+// cause of the handler's context ("request cancelled by the peer: <reason>"),
+// but it is free text the client chose, and nothing it says changes what an
+// operator does about the call, so what is recorded is the outcome and how
+// long it took.
 func wasCancelled(err error) bool {
 	return errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)
 }

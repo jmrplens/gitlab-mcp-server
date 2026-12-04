@@ -3144,7 +3144,7 @@ func effectiveIdleTimeout(d time.Duration) time.Duration {
 // middleware exists to keep.
 func sseWriteDeadlineMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		writer := &sseAwareWriter{ResponseWriter: w, disconnected: r.Context().Done()}
+		writer := &sseAwareWriter{ResponseWriter: w, disconnected: r.Context().Done(), sdkKeepsAlive: r.Method == http.MethodPost}
 		defer writer.stopKeepAlive()
 		next.ServeHTTP(writer, r)
 	})
@@ -3159,10 +3159,13 @@ func sseWriteDeadlineMiddleware(next http.Handler) http.Handler {
 // mobile carrier NATs are less generous still. A standalone GET stream is silent
 // by design until something happens, and a streamed POST is silent for as long
 // as GitLab takes, so the streams this transport depends on are exactly the ones
-// an idle timer collects. The heartbeat reaches a stream once it has committed,
-// though, and go-sdk v1.8.0 commits a streamed POST only with its first event
-// (see [sseAwareWriter.Write]). 25 seconds leaves room for two frames inside the
-// tightest of those windows.
+// an idle timer collects. go-sdk keeps a streamed POST alive itself since
+// v1.9.0 (StreamableHTTPOptions.StreamKeepAlive), committing it with a comment
+// after an interval of silence even before its first event, which a heartbeat
+// that starts at the commit cannot do; [streamableHTTPOptions] hands it this
+// interval, and [sseAwareWriter] heartbeats the streams the SDK leaves alone,
+// the standalone GET among them. 25 seconds leaves room for two frames inside
+// the tightest of those windows.
 //
 // A var, not a const, only so tests can shorten it; nothing at runtime writes it.
 var sseKeepAliveInterval = 25 * time.Second
@@ -3173,7 +3176,8 @@ var sseKeepAliveInterval = 25 * time.Second
 var sseKeepAliveFrame = []byte(": keep-alive\n\n")
 
 // sseAwareWriter clears the write deadline, sets X-Accel-Buffering, and starts a
-// keep-alive the moment a response commits to text/event-stream.
+// keep-alive the moment a response commits to text/event-stream, unless go-sdk
+// keeps that stream alive itself.
 type sseAwareWriter struct {
 	http.ResponseWriter
 	// disconnected is the request context's Done channel rather than the
@@ -3181,6 +3185,11 @@ type sseAwareWriter struct {
 	// Context stored in a struct outlives the call it belongs to.
 	disconnected <-chan struct{}
 	wroteHeader  bool
+	// sdkKeepsAlive is set on the response to a POST, whose event stream
+	// go-sdk keeps alive at the interval [streamableHTTPOptions] gives it. A
+	// heartbeat of this writer's own there would not reset the SDK's timer,
+	// which never sees it, so the stream would carry two.
+	sdkKeepsAlive bool
 
 	// mu serializes the handler's writes with the keep-alive goroutine's. An
 	// http.ResponseWriter is not safe for concurrent use, and the SDK emits one
@@ -3225,18 +3234,18 @@ func (w *sseAwareWriter) WriteHeader(code int) {
 		}
 	}
 	w.ResponseWriter.WriteHeader(code)
-	if streaming {
+	if streaming && !w.sdkKeepsAlive {
 		w.startKeepAlive()
 	}
 }
 
 // Write commits a response nothing has committed yet, which is how go-sdk
-// commits a streamed POST: it never calls WriteHeader, and its first Write is
-// its first event. The heartbeat starts there and not before, so on go-sdk
-// v1.8.0 a tool call that sends nothing before its result puts no byte on the
-// wire, its headers included, until the result ends the stream. A go-sdk
-// release carrying https://github.com/modelcontextprotocol/go-sdk/pull/1477
-// ends that.
+// commits a stream: it never calls WriteHeader, and its first Write is its
+// first event or keep-alive comment. On a streamed POST that first Write is
+// go-sdk's own keep-alive when the call is silent for an interval
+// (https://github.com/modelcontextprotocol/go-sdk/pull/1477, in v1.9.0), so a
+// tool call that sends nothing before its result still puts bytes on the wire
+// for a proxy's idle timer.
 func (w *sseAwareWriter) Write(b []byte) (int, error) {
 	if !w.wroteHeader {
 		w.WriteHeader(http.StatusOK)
@@ -4097,6 +4106,12 @@ func streamableHTTPOptions(cfg *config.Config) *mcp.StreamableHTTPOptions {
 		// in stateless mode; [requestCarriers] covers everything else, which
 		// is every client that has no notifications/cancelled to send.
 		PropagateRequestCancellation: true,
+		// The SDK keeps a streamed POST alive with a comment after this much
+		// silence, committing it before its first event if it must, so a slow
+		// tool call outlives a proxy's idle timeout. The interval is the one
+		// [sseAwareWriter] keeps the other streams alive at; the SDK's own
+		// default is 30 seconds.
+		StreamKeepAlive: sseKeepAliveInterval,
 	}
 }
 

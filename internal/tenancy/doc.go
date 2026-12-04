@@ -28,7 +28,7 @@
 //     written in ([Boundary], [GrantAccess], [NamespaceKind]);
 //   - the table of authentication failures and what each is charged
 //     ([Failures]);
-//   - the channels go-sdk v1.8.0 carries for each method ([Carriages]);
+//   - the channels go-sdk v1.9.0 carries for each method ([Carriages]);
 //   - [Validate] and [ValidateFailures], which turn the specification's
 //     invariants into errors, so that a share on a key a caller can mint, a
 //     per-caller ceiling on a process resource with no process partner, or a

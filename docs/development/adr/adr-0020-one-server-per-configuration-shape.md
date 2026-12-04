@@ -189,12 +189,12 @@ request of the shape it was handed, for the same session, carrying a copy of the
 params whose `_meta` lacks the key, and drops a request of any other shape. It
 first stripped the key in place and put it back after the send, which held only
 while delivery within one `ResourceUpdated` call was sequential: go-sdk v1.8.0
-delivers one session at a time, and go-sdk's main after it sends to each session
-on a goroutine of its own, where that design lost notifications and sent the key
-to clients. The map itself is
-never mutated: the stripped `_meta` is a new map, which matters because on
-v1.8.0 the per-session copies share one and the SDK stamps its own subscription
-id into it.
+delivered one session at a time, and v1.9.0 sends to each session on a goroutine
+of its own, where that design lost notifications and sent the key to clients.
+The map itself is never mutated: the stripped `_meta` is a new map. On v1.8.0
+the per-session copies shared one and the SDK stamped its own subscription id
+into it; v1.9.0 clones it per session before stamping, and a map the middleware
+does not own is still not one it writes to.
 
 ### Session ownership is recorded, not derived
 
@@ -238,7 +238,7 @@ credential's own streams as well, by owner, which is what makes the SDK write
 the completion result the specification asks for; the client's next request
 builds a new entry. Where a terminated session is involved, re-initializing is
 the client's to do, and a client that follows the 2025-11-25 transport does;
-the Go SDK client (v1.8.0) does not, and fails its connection or stays on the
+the Go SDK client (v1.9.0) does not, and fails its connection or stays on the
 dead session instead.
 
 That reaches everything a 2026-07-28 subscriber holds, because there the
@@ -292,17 +292,18 @@ away from its sessions.
 
 ## What in the go-sdk this rests on
 
-Verified against v1.8.0, the version `go.mod` pins
-(`$(go env GOMODCACHE)/github.com/modelcontextprotocol/go-sdk@v1.8.0/mcp/`). The
-section was first written against v1.7.0, and none of the facts below changed
-between the two: `ResourceUpdated`, `notifySubscribedSessions`,
-`injectMetaSubscriptionID`, `notifySessions`, `newRequest`, `handleNotify` and
-`defaultSendingMethodHandler` are the same code in both tags, and so are the
-subscription table's type and `GetSessionID`'s signature. go-sdk's main after
-v1.8.0 sends to each session on a goroutine of its own, which the sending
-middleware below
-already allows for; the section is verified again when the dependency is next
-bumped (issue 961).
+Verified against v1.9.0, the version `go.mod` pins
+(`$(go env GOMODCACHE)/github.com/modelcontextprotocol/go-sdk@v1.9.0/mcp/`). The
+section was first written against v1.7.0, and checked again at v1.8.0 and at
+v1.9.0. `ResourceUpdated`, `notifySubscribedSessions`, `injectMetaSubscriptionID`,
+`notifySessions`, `newRequest`, `handleNotify` and `defaultSendingMethodHandler`
+are still the path, and the subscription table's type and `GetSessionID`'s
+signature are unchanged. What v1.9.0 changed is how they deliver:
+`notifySessions` and `notifySubscribedSessions` send to each session on a
+goroutine of its own, each under its own deadline, and
+`injectMetaSubscriptionID` clones `_meta` before it stamps the subscription id.
+The sending middleware below already allowed for both; the section is verified
+again when the dependency is next bumped.
 
 - `Server.resourceSubscriptions` is keyed by resource URI and then by session,
   and holds for each session the id of the request that subscribed it, the
@@ -489,7 +490,7 @@ bumped (issue 961).
   rebuilt entry for the same credential is a different owner. A client whose
   entry is rebuilt mid-session is refused on its session id with a 404, and
   re-initializes if it follows the 2025-11-25 transport; the Go SDK client
-  (v1.8.0) does not, so its
+  (v1.9.0) does not, so its
   application has to reconnect. That was already true when the session tag was
   per server.
 

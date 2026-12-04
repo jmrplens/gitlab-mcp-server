@@ -34,7 +34,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -169,32 +168,6 @@ func initializes(sent []sentRequest) int {
 		}
 	}
 	return n
-}
-
-// protocolErrorBodiesIgnored reports whether this test process runs go-sdk
-// with MCPGODEBUG=noprotocolerrorbody=1, the compatibility switch that makes
-// its client ignore the body of a non-2xx response. go-sdk reads the variable
-// once, when its package initializes, and splits it the same way.
-func protocolErrorBodiesIgnored() bool {
-	for part := range strings.SplitSeq(os.Getenv("MCPGODEBUG"), ",") {
-		key, value, _ := strings.Cut(part, "=")
-		if strings.TrimSpace(key) == "noprotocolerrorbody" && strings.TrimSpace(value) == "1" {
-			return true
-		}
-	}
-	return false
-}
-
-// skipWhereProtocolErrorBodiesAreIgnored skips a test about the decoded body
-// when the switch that turns the decoding off is set, so a developer who set
-// it is told why rather than shown failures blaming go-sdk.
-func skipWhereProtocolErrorBodiesAreIgnored(t *testing.T) {
-	t.Helper()
-	if protocolErrorBodiesIgnored() {
-		t.Skip("MCPGODEBUG=noprotocolerrorbody=1 turns off the body decoding this test pins: a call carrying an id then " +
-			"takes the path a request carrying none takes, which the stream and notification cases of " +
-			"TestSessionNotFound_GoSDKClient_AfterTheSessionExpires pin")
-	}
 }
 
 // newSessionClient is the go-sdk client every test here connects, with the
@@ -343,7 +316,7 @@ func refusedAfter(sent []sentRequest, from int, httpMethod, rpcMethod, sessionID
 }
 
 // TestSessionNotFound_GoSDKClient_ForeignCredential_KeepsTheRefusedSession pins
-// what a go-sdk v1.8.0 client does after this server refuses its live session
+// what a go-sdk v1.9.0 client does after this server refuses its live session
 // because the credential presented with it is not the one that opened it.
 //
 // The call carries an id, so the gate's 404 carries a JSON-RPC error go-sdk
@@ -357,7 +330,6 @@ func refusedAfter(sent []sentRequest, from int, httpMethod, rpcMethod, sessionID
 // goroutine of its own, and what the client does with a refused stream is the
 // other path, which the expiry test pins.
 func TestSessionNotFound_GoSDKClient_ForeignCredential_KeepsTheRefusedSession(t *testing.T) {
-	skipWhereProtocolErrorBodiesAreIgnored(t)
 	gitlab := startTokenAwareGitLab(t)
 	srv := startServer(t, nil, "--gitlab-url="+gitlab.url, "--stateless=false")
 
@@ -369,7 +341,7 @@ func TestSessionNotFound_GoSDKClient_ForeignCredential_KeepsTheRefusedSession(t 
 }
 
 // TestSessionNotFound_GoSDKClient_AfterTheSessionExpires pins what a go-sdk
-// v1.8.0 client does when the server has ended its session, which is what an
+// v1.9.0 client does when the server has ended its session, which is what an
 // idle timeout, an eviction and a restart all come to: the session ID is
 // unknown, and the gate answers any request carrying it with 404. The idle
 // timeout is the one a test can trigger with the owner's own credential and
@@ -400,7 +372,6 @@ func TestSessionNotFound_GoSDKClient_AfterTheSessionExpires(t *testing.T) {
 
 	t.Run("a call keeps the refused session", func(t *testing.T) {
 		t.Parallel()
-		skipWhereProtocolErrorBodiesAreIgnored(t)
 		transport := &sessionRecordingTransport{token: "glpat-expired-call"}
 		cs, sessionID := connectAtSessionEra(t, srv, newSessionClient(), transport, false)
 

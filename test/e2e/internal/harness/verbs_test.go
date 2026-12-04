@@ -640,11 +640,10 @@ func TestSession_TrySubscribe_OlderProtocol_TakesTheRequestsAnswer(t *testing.T)
 //
 // The stub's handlers only count, so what this proves is the harness's own
 // claim and release, and that a released URI is asked of the server again. It
-// cannot prove that the second subscription delivers: against the real server
-// on protocol 2026-07-28 a re-subscribe that lands before the first listen's
-// teardown is acknowledged and never delivers, which is why
-// [Session.TrySubscribe] tells a test re-subscribing a URI to take a private
-// session per subscription.
+// cannot prove that the second subscription delivers, which is the server's
+// side: since go-sdk v1.9.0 a re-subscribe on protocol 2026-07-28 opens a
+// listen the server keeps apart from the first one's, as
+// [Session.TrySubscribe] says.
 func TestSession_TrySubscribe_SecondOnOneSession_IsTurnedAwayBeforeAnythingIsSent(t *testing.T) {
 	shortAckWait(t, 5*time.Second)
 	env := newEnv(t, offlineInstance())

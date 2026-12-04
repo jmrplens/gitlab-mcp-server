@@ -10261,6 +10261,9 @@ func TestStreamableHTTPOptions_MapsConfigFields(t *testing.T) {
 			if opts.MaxRequestBodyBytes != tt.cfg.MaxRequestBodyBytes {
 				t.Errorf("MaxRequestBodyBytes = %d, want %d", opts.MaxRequestBodyBytes, tt.cfg.MaxRequestBodyBytes)
 			}
+			if opts.StreamKeepAlive != sseKeepAliveInterval {
+				t.Errorf("StreamKeepAlive = %v, want sseKeepAliveInterval (%v), the interval every other stream is kept alive at", opts.StreamKeepAlive, sseKeepAliveInterval)
+			}
 		})
 	}
 }
@@ -12163,11 +12166,11 @@ func TestTransportRejections_AreJSONRPCErrorsNotPlainText(t *testing.T) {
 // by design between them, so it is precisely what an idle timer collects.
 //
 // The heartbeat starts when a response commits to text/event-stream, and this
-// test used to commit it by calling WriteHeader itself, which no streamed POST
-// of go-sdk v1.8.0 does: the SDK commits the standalone GET as it opens it,
-// writing ": ok", and a streamed POST only with its first event, so a tool call
-// that sends nothing before its result never starts the heartbeat (see
-// TestSSEKeepAlive_ASilentToolCall_GetsNoByteBeforeItsResult).
+// test used to commit it by calling WriteHeader itself, which go-sdk never
+// does: the SDK commits the standalone GET as it opens it, writing ": ok". A
+// streamed POST is the SDK's own to keep alive (see
+// TestSSEKeepAlive_ASilentToolCall_IsKeptAliveByTheSDKAlone), and this one is
+// not: go-sdk v1.9.0 keeps no GET stream alive.
 //
 // A comment frame is the cheapest legal thing to send: a line starting with ':'
 // carries no field, so a conforming reader discards it without producing an
@@ -12253,18 +12256,22 @@ func openKeepAliveSession(t *testing.T, url string) string {
 	return session
 }
 
-// TestSSEKeepAlive_ASilentToolCall_GetsNoByteBeforeItsResult pins the stream
-// the heartbeat does not reach on go-sdk v1.8.0: a streamed POST whose tool
-// call sends nothing before its result.
+// TestSSEKeepAlive_ASilentToolCall_IsKeptAliveByTheSDKAlone holds the stream
+// this writer's heartbeat cannot reach and go-sdk's can: a streamed POST whose
+// tool call sends nothing before its result.
 //
-// The SDK sets text/event-stream on such a response and writes nothing, its
-// headers included, until its first event, and the heartbeat starts when the
-// response commits, so a tool call with no progress to report is silent on the
-// wire for as long as it runs: behind nginx's default proxy_read_timeout, a
-// call that outlives sixty seconds is cut, and the client waits for headers
-// rather than for an event. The tool here stands in for one waiting on GitLab,
-// and the request carries no progress token.
-func TestSSEKeepAlive_ASilentToolCall_GetsNoByteBeforeItsResult(t *testing.T) {
+// The SDK writes nothing on such a response, its headers included, until its
+// first event, and this writer's heartbeat starts when a response commits, so
+// up to go-sdk v1.8.0 a tool call with no progress to report was silent on the
+// wire for as long as it ran: behind nginx's default proxy_read_timeout, a
+// call that outlived sixty seconds was cut. go-sdk v1.9.0 writes a comment of
+// its own after StreamKeepAlive of silence, which commits the response, and
+// the server hands it the interval every other stream is kept alive at. The
+// response commits while the tool is still running, carries the SDK's comment
+// and not this writer's, so a stream never carries two heartbeats, and then
+// the result. The tool here stands in for one waiting on GitLab, and the
+// request carries no progress token.
+func TestSSEKeepAlive_ASilentToolCall_IsKeptAliveByTheSDKAlone(t *testing.T) {
 	restore := sseKeepAliveInterval
 	sseKeepAliveInterval = 10 * time.Millisecond
 	t.Cleanup(func() { sseKeepAliveInterval = restore })
@@ -12279,7 +12286,7 @@ func TestSSEKeepAlive_ASilentToolCall_GetsNoByteBeforeItsResult(t *testing.T) {
 		return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: "done"}}}, nil, nil
 	})
 	ts := httptest.NewServer(sseWriteDeadlineMiddleware(mcp.NewStreamableHTTPHandler(
-		func(*http.Request) *mcp.Server { return server }, &mcp.StreamableHTTPOptions{Stateless: true},
+		func(*http.Request) *mcp.Server { return server }, streamableHTTPOptions(&config.Config{Stateless: true}),
 	)))
 	t.Cleanup(ts.Close)
 	var once sync.Once
@@ -12320,8 +12327,8 @@ func TestSSEKeepAlive_ASilentToolCall_GetsNoByteBeforeItsResult(t *testing.T) {
 
 	select {
 	case <-committed:
-		t.Fatalf("a tool call still running had its response committed before its result. %s", silentToolCallFix)
-	case <-time.After(30 * sseKeepAliveInterval):
+	case <-time.After(5 * time.Second):
+		t.Fatal("a tool call silent for 5 s had no byte on the wire, its headers included: nothing keeps a streamed POST alive before its first event")
 	}
 	letGo()
 
@@ -12329,20 +12336,13 @@ func TestSSEKeepAlive_ASilentToolCall_GetsNoByteBeforeItsResult(t *testing.T) {
 	if got.err != nil {
 		t.Fatalf("POST: %v", got.err)
 	}
-	if !strings.HasPrefix(got.body, "event: message") || !strings.Contains(got.body, `"done"`) {
-		t.Errorf("the tool call's stream is %q, want its result as its first bytes. %s", got.body, silentToolCallFix)
+	if !strings.HasPrefix(got.body, ":\n\n") || !strings.Contains(got.body, "event: message") || !strings.Contains(got.body, `"done"`) {
+		t.Errorf("the tool call's stream is %q, want go-sdk's keep-alive comment first and then the result", got.body)
+	}
+	if strings.Contains(got.body, string(sseKeepAliveFrame)) {
+		t.Errorf("the tool call's stream is %q, which carries this writer's heartbeat beside go-sdk's: a POST stream is the SDK's to keep alive", got.body)
 	}
 }
-
-// silentToolCallFix is what a failure of the test above asks for: the go-sdk
-// the module is built against commits a streamed POST before its first event,
-// as go-sdk#1477 does with a comment of its own after each interval of
-// silence, and the heartbeat now reaches a silent tool call.
-const silentToolCallFix = "go-sdk now commits a streamed POST before its first event, so the heartbeat reaches a silent tool call: " +
-	"update the keep-alive paragraph of site/src/content/docs/operations/http-server.mdx, " +
-	"the read timeout row and the Cloudflare paragraph of site/src/content/docs/operations/remote-deployment.mdx, " +
-	"the proxy row of site/src/content/docs/operations/troubleshooting.mdx, each with its Spanish twin, " +
-	"the comment of sseAwareWriter.Write and this test, in the same pull request."
 
 // TestSSEKeepAlive_ComesOneIntervalAfterTheLastWrite pins how long a stream
 // stays silent after its last event: one interval, not up to two.

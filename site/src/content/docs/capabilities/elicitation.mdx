@@ -103,13 +103,11 @@ The wizard runs again from the start on every round, replaying the answers carri
 
 ### Which protocol version decides?
 
-The version that decides is the one the client **declared**, not the one its session negotiated, and on the legacy handshake those two can differ. `initialize` is deprecated in `2026-07-28`, so the Go SDK this server is built on (v1.8.0) answers an `initialize` asking for `2026-07-28` with `2025-11-25`, while keeping the version the client asked for. The server reads the version the request states, which a `2026-07-28` client sends with every request and an older client stated once in `initialize`. A client that asks for `2026-07-28` in `initialize` is therefore served multi-round-trip input requests although its session negotiated `2025-11-25`.
-
-The SDK decides the same way, and its own client answers `inputRequests` whatever version it negotiated, so a client built on it is unaffected. A client that claimed `2026-07-28` in `initialize` and cannot handle `inputRequests` would receive a result it cannot act on. The negotiated version should drive both sides, which is the SDK's to change; until it does, a client that cannot handle `inputRequests` should not ask for `2026-07-28` in `initialize`.
+The version the session **negotiated** decides, and on the legacy handshake it can differ from the one the client asked for. `initialize` is deprecated in `2026-07-28`, so the Go SDK this server is built on (v1.9.0) answers an `initialize` asking for `2026-07-28` with `2025-11-25`. A `2026-07-28` client states its version with every request and is served multi-round-trip input requests; a client whose session negotiated `2025-11-25` is asked with synchronous `elicitation/create` requests, even when it asked for `2026-07-28` in `initialize`. The SDK reconciles the two: when a flow on such a session answers with input requests, the SDK sends each one to the client as an `elicitation/create` request and runs the flow again with the answers, so the client never receives `inputRequests` it did not negotiate.
 
 ### What is `resultType`?
 
-On a `2026-07-28` session every tool result carries `resultType`: `input_required` on a result that asks for input, `complete` on any other. It follows the declared version too, so a client that asked for `2026-07-28` in `initialize` gets `resultType: "complete"` on ordinary calls that elicit nothing. Results on a legacy session carry no `resultType`.
+On a `2026-07-28` session every tool result carries `resultType`: `input_required` on a result that asks for input, `complete` on any other. It follows the version each request states, so a result on a session that negotiated `2025-11-25` carries none, even when its client asked for `2026-07-28` in `initialize`. Results on a legacy session carry no `resultType`.
 
 ### Which transports carry it?
 

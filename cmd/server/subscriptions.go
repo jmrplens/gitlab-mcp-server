@@ -215,6 +215,100 @@ type sessionBridge struct {
 	// move instead of sleeping across a lease and reading the clock, which is
 	// the shape that failed on a loaded runner.
 	renewals atomic.Int64
+
+	// watchLocks serializes the subscribes and unsubscribes of one watch. See
+	// [sessionBridge.Unsubscribe].
+	watchLocks watchLocks
+	// beforeWatchStops, when set by a test, runs inside an unsubscribe that
+	// has released the last hold, before the watch is stopped.
+	beforeWatchStops func()
+}
+
+// watchLocks hands out one lock per watch, by session and URI, so the
+// subscribes and unsubscribes of one watch run one at a time while those of
+// different watches, each of which may wait on GitLab, do not wait on each
+// other. A lock lives only while somebody holds or wants it.
+type watchLocks struct {
+	mu    sync.Mutex
+	locks map[watchHold]*watchLock
+}
+
+// watchLock is the lock of one watch and the number of callers holding or
+// waiting for it. Holding the one slot of held is holding the lock, which a
+// waiter can give up on when its request ends.
+type watchLock struct {
+	held       chan struct{}
+	contenders int
+}
+
+// lock takes the lock of key's watch and returns the function that gives it
+// back, or ctx's error if ctx ends first, having taken nothing. Neither it nor
+// [watchLocks.lockToTheEnd] runs while sessionBridge.mu is held, which is
+// taken inside them.
+func (w *watchLocks) lock(ctx context.Context, key watchHold) (unlock func(), err error) {
+	l, leave := w.enter(key)
+	select {
+	case l.held <- struct{}{}:
+		return l.unlocker(leave), nil
+	case <-ctx.Done():
+		leave()
+		return nil, ctx.Err()
+	}
+}
+
+// lockToTheEnd takes the lock of key's watch however long that takes, for a
+// caller that must not give up, such as an unsubscribe whose listen has
+// already ended, and returns the function that gives it back.
+func (w *watchLocks) lockToTheEnd(key watchHold) (unlock func()) {
+	l, leave := w.enter(key)
+	l.held <- struct{}{}
+	return l.unlocker(leave)
+}
+
+// enter counts the caller among the contenders of key's watch, creating its
+// lock if nobody holds or wants it, and returns that lock and the function
+// that stops counting the caller.
+func (w *watchLocks) enter(key watchHold) (l *watchLock, leave func()) {
+	w.mu.Lock()
+	if w.locks == nil {
+		w.locks = make(map[watchHold]*watchLock)
+	}
+	l = w.locks[key]
+	if l == nil {
+		l = &watchLock{held: make(chan struct{}, 1)}
+		w.locks[key] = l
+	}
+	l.contenders++
+	w.mu.Unlock()
+
+	return l, func() {
+		w.mu.Lock()
+		l.contenders--
+		if l.contenders == 0 {
+			delete(w.locks, key)
+		}
+		w.mu.Unlock()
+	}
+}
+
+// unlocker returns the function that gives a taken lock back and stops
+// counting its holder.
+func (l *watchLock) unlocker(leave func()) func() {
+	return func() {
+		<-l.held
+		leave()
+	}
+}
+
+// contenders reports how many callers hold or wait for the lock of key's
+// watch, which is how a test tells a caller blocked on it from one that ran.
+func (w *watchLocks) contenders(key watchHold) int {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if l := w.locks[key]; l != nil {
+		return l.contenders
+	}
+	return 0
 }
 
 // watchHold identifies one watch as the manager counts it: by session and URI.
@@ -238,10 +332,21 @@ func (b *sessionBridge) Subscribe(ctx context.Context, req *mcp.SubscribeRequest
 	// disconnects while the first read is still in flight still has its
 	// interest released.
 	b.awaitEnd(req.Session)
-	if err := wireSubscribeError(b.manager.Subscribe(ctx, req.Session, req.Params.URI)); err != nil {
+	// The join and the hold that records it happen under the watch's lock, so
+	// an unsubscribe of the same watch cannot stop it between the two, or after
+	// it decided no hold remained; see [sessionBridge.Unsubscribe]. A request
+	// that ends while it waits for the lock stops waiting, as it would have in
+	// the manager's own wait for a first read.
+	unlock, err := b.watchLocks.lock(ctx, watchHold{session: req.Session, uri: req.Params.URI})
+	if err != nil {
+		return wireSubscribeError(err)
+	}
+	if err = wireSubscribeError(b.manager.Subscribe(ctx, req.Session, req.Params.URI)); err != nil {
+		unlock()
 		return err
 	}
 	b.hold(req.Session, req.Params.URI, listenStreamOf(ctx))
+	unlock()
 	b.renewWhileStreaming(ctx, req.Session)
 	return nil
 }
@@ -417,9 +522,9 @@ const (
 // wireSubscribeError classifies a subscription failure for the wire.
 //
 // The manager speaks in sentinels because its callers branch with
-// errors.Is; the SDK, however, marshals any error that is not a
-// *jsonrpc.Error with code 0, which generic clients render as "unknown
-// error". This boundary is where the sentinel becomes a deliberate code:
+// errors.Is; the SDK, however, sends any error that is not a
+// *jsonrpc.Error as -32603 (code 0 up to go-sdk v1.8.0), which says only that
+// something failed. This boundary is where the sentinel becomes a deliberate code:
 // a URI that is deliberately not subscribable is an invalid parameter, an
 // unreadable resource gets the code the SDK itself answers an unknown
 // resources/read with, a refusal saying the caller made too many requests
@@ -435,8 +540,8 @@ func wireSubscribeError(err error) error {
 	// already carries.
 	//
 	// That order matters since resource reads began carrying a JSON-RPC code of
-	// their own: internal/resources marks an upstream failure -32603 so it does
-	// not reach a client as code 0, and an inaccessible resource arrives here
+	// their own: internal/resources marks an upstream failure -32603 (it reached
+	// a client as code 0 up to go-sdk v1.8.0), and an inaccessible resource arrives here
 	// wrapped in ErrInaccessible around exactly such an error. Honoring the
 	// carried code first would answer -32603 for a subscription the caller
 	// simply may not have, which is -32602 and is what the caller has to act
@@ -447,8 +552,8 @@ func wireSubscribeError(err error) error {
 		code = jsonrpc.CodeInvalidParams
 	case errors.Is(err, subscriptions.ErrInaccessible):
 		// The SDK's CodeResourceNotFound is deprecated in favor of exactly
-		// this: from 1.7.0 "resource not found" IS invalid params (-32002
-		// survives only behind a compat switch this server does not honor).
+		// this: from 1.7.0 "resource not found" IS invalid params, and since
+		// v1.9.0 no compatibility switch brings back -32002.
 		code = jsonrpc.CodeInvalidParams
 	case errors.Is(err, subscriptions.ErrRateLimited),
 		errors.Is(err, subscriptions.ErrTooManySubscriptions):
@@ -479,9 +584,22 @@ func wireSubscribeError(err error) error {
 // when that listen ends, and with the session as the only identity, the first
 // stream to close released a watch its sibling was still waiting on. The
 // sibling's stream stayed open and acknowledged, and could never fire again.
+//
+// The release and the stop run under the watch's lock, which a subscribe of
+// the same watch also takes. Without it, a session subscribing to a URI again
+// while its earlier listen on that URI was being torn down could join the
+// watch after the teardown had found it unheld and before it stopped it, and
+// be acknowledged on a watch that no longer existed. Since go-sdk v1.9.0 keeps
+// one delivery entry per listen, that resubscribe is something a client does.
 func (b *sessionBridge) Unsubscribe(ctx context.Context, req *mcp.UnsubscribeRequest) error {
+	// The listen's context has usually ended by now, and its teardown has to
+	// run all the same, so the wait does not end with it.
+	defer b.watchLocks.lockToTheEnd(watchHold{session: req.Session, uri: req.Params.URI})()
 	if !b.release(req.Session, req.Params.URI, listenStreamOf(ctx)) {
 		return nil
+	}
+	if b.beforeWatchStops != nil {
+		b.beforeWatchStops()
 	}
 	return b.manager.Unsubscribe(req.Session, req.Params.URI)
 }

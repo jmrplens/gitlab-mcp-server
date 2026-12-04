@@ -103,13 +103,11 @@ El asistente vuelve a ejecutarse desde el principio en cada ronda, y reproduce l
 
 ### ¿Qué versión del protocolo decide?
 
-Decide la versión que el cliente **declaró**, no la que negoció su sesión, y en el handshake heredado ambas pueden diferir. `initialize` queda obsoleto en `2026-07-28`, así que el SDK de Go sobre el que está construido este servidor (v1.8.0) responde a un `initialize` que pide `2026-07-28` con `2025-11-25`, aunque conserva la versión que pidió el cliente. El servidor lee la versión que indica la petición, que un cliente de `2026-07-28` envía con cada petición y un cliente anterior indicó una sola vez en `initialize`. Por eso un cliente que pide `2026-07-28` en `initialize` recibe peticiones de entrada multi-ronda aunque su sesión haya negociado `2025-11-25`.
-
-El SDK decide del mismo modo, y su propio cliente atiende `inputRequests` sea cual sea la versión negociada, así que un cliente construido sobre él no se ve afectado. Un cliente que dijera `2026-07-28` en `initialize` y no supiera tratar `inputRequests` recibiría un resultado con el que no puede hacer nada. La versión negociada debería gobernar ambos lados, y cambiarlo le corresponde al SDK; mientras tanto, un cliente que no sepa tratar `inputRequests` no debería pedir `2026-07-28` en `initialize`.
+Decide la versión que **negoció** la sesión, y en el handshake heredado puede diferir de la que pidió el cliente. `initialize` queda obsoleto en `2026-07-28`, así que el SDK de Go sobre el que está construido este servidor (v1.9.0) responde a un `initialize` que pide `2026-07-28` con `2025-11-25`. Un cliente de `2026-07-28` indica su versión con cada petición y recibe peticiones de entrada multi-ronda; a un cliente cuya sesión negoció `2025-11-25` se le pregunta con peticiones `elicitation/create` síncronas, aunque pidiera `2026-07-28` en `initialize`. El SDK concilia ambos casos: cuando un flujo en esa sesión responde con peticiones de entrada, el SDK envía cada una al cliente como una petición `elicitation/create` y vuelve a ejecutar el flujo con las respuestas, así que el cliente nunca recibe `inputRequests` que no negoció.
 
 ### ¿Qué es `resultType`?
 
-En una sesión de `2026-07-28` todo resultado de herramienta lleva `resultType`: `input_required` en un resultado que pide entrada, `complete` en cualquier otro. También sigue a la versión declarada, así que un cliente que pidió `2026-07-28` en `initialize` recibe `resultType: "complete"` en llamadas corrientes que no piden ninguna entrada. Los resultados de una sesión heredada no llevan `resultType`.
+En una sesión de `2026-07-28` todo resultado de herramienta lleva `resultType`: `input_required` en un resultado que pide entrada, `complete` en cualquier otro. Sigue a la versión que indica cada petición, así que un resultado en una sesión que negoció `2025-11-25` no lo lleva, aunque su cliente pidiera `2026-07-28` en `initialize`. Los resultados de una sesión heredada no llevan `resultType`.
 
 ### ¿Qué transportes la llevan?
 
