@@ -42,6 +42,62 @@ func TestFormatMarkdown(t *testing.T) {
 	}
 }
 
+// TestFormat_GroupResults_NameTheGroupActions holds every rendering of a
+// group's result to next steps that continue at the group: the project
+// actions it used to name need a project the caller never gave. A project's
+// result names the project actions and no group one. No project action ID is
+// a substring of a group one, since those insert group_ after the domain.
+func TestFormat_GroupResults_NameTheGroupActions(t *testing.T) {
+	distribution := Output{ID: 5, Codename: "sid"}
+	group := distribution
+	group.Group = true
+	cases := []struct {
+		name      string
+		rendering string
+		want      []string
+		notWant   []string
+	}{
+		{
+			name:      "group list",
+			rendering: FormatListMarkdown(ListOutput{Distributions: []Output{distribution}, Group: true}),
+			want:      []string{actionGroupGet, actionGroupKeyGet},
+			notWant:   []string{actionGet, actionKeyGet},
+		},
+		{
+			name:      "group card",
+			rendering: FormatMarkdown(group),
+			want:      []string{actionGroupKeyGet, actionGroupUpdate},
+			notWant:   []string{actionKeyGet, actionUpdate},
+		},
+		{
+			name:      "group key",
+			rendering: FormatKeyMarkdown(KeyOutput{Codename: "sid", PublicKey: "k", Group: true}),
+			want:      []string{actionGroupGet},
+			notWant:   []string{actionGet},
+		},
+		{
+			name:      "project list",
+			rendering: FormatListMarkdown(ListOutput{Distributions: []Output{distribution}}),
+			want:      []string{actionGet, actionKeyGet},
+			notWant:   []string{actionGroupGet, actionGroupKeyGet},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			for _, want := range tc.want {
+				if !strings.Contains(tc.rendering, want) {
+					t.Errorf("rendering lacks %q:\n%s", want, tc.rendering)
+				}
+			}
+			for _, notWant := range tc.notWant {
+				if strings.Contains(tc.rendering, notWant) {
+					t.Errorf("rendering names %q:\n%s", notWant, tc.rendering)
+				}
+			}
+		})
+	}
+}
+
 // TestFormatKeyMarkdown holds the key to a fence longer than any run of
 // backticks it holds.
 func TestFormatKeyMarkdown(t *testing.T) {

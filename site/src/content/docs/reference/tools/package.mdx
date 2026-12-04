@@ -171,7 +171,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Meta-tool**: `gitlab_package`, action `conan_package_file_download`
 - **Individual tool**: `gitlab_package_conan_package_file_download`
 - **Tier**: Free
-- **Classic or OAuth token**: `read_api` (or `api`)
+- **Classic or OAuth token**: `read_api` (or `api`); not an OAuth token, which GitLab refuses on `GET /projects/:id/packages/conan/v1/files/:package_name/:package_version/:package_username/:package_channel/:recipe_revision/package/:conan_package_reference/:package_revision/:file_name`
 - **Fine-grained token**: Package: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
 - **Behavior**: read-only, idempotent
 
@@ -209,7 +209,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Meta-tool**: `gitlab_package`, action `conan_recipe_file_download`
 - **Individual tool**: `gitlab_package_conan_recipe_file_download`
 - **Tier**: Free
-- **Classic or OAuth token**: `read_api` (or `api`)
+- **Classic or OAuth token**: `read_api` (or `api`); not an OAuth token, which GitLab refuses on `GET /projects/:id/packages/conan/v1/files/:package_name/:package_version/:package_username/:package_channel/:recipe_revision/export/:file_name`
 - **Fine-grained token**: Package: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
 - **Behavior**: read-only, idempotent
 
@@ -230,7 +230,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Meta-tool**: `gitlab_package`, action `conan_v2_package_file_download`
 - **Individual tool**: `gitlab_package_conan_v2_package_file_download`
 - **Tier**: Free
-- **Classic or OAuth token**: `read_api` (or `api`)
+- **Classic or OAuth token**: `read_api` (or `api`); not an OAuth token, which GitLab refuses on `GET /projects/:id/packages/conan/v2/conans/:package_name/:package_version/:package_username/:package_channel/revisions/:recipe_revision/packages/:conan_package_reference/revisions/:package_revision/files/:file_name`
 - **Fine-grained token**: Package: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
 - **Behavior**: read-only, idempotent
 
@@ -253,7 +253,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Meta-tool**: `gitlab_package`, action `conan_v2_recipe_file_download`
 - **Individual tool**: `gitlab_package_conan_v2_recipe_file_download`
 - **Tier**: Free
-- **Classic or OAuth token**: `read_api` (or `api`)
+- **Classic or OAuth token**: `read_api` (or `api`); not an OAuth token, which GitLab refuses on `GET /projects/:id/packages/conan/v2/conans/:package_name/:package_version/:package_username/:package_channel/revisions/:recipe_revision/files/:file_name`
 - **Fine-grained token**: Package: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
 - **Behavior**: read-only, idempotent
 
@@ -274,7 +274,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Meta-tool**: `gitlab_package`, action `debian_distribution_create`
 - **Individual tool**: `gitlab_package_debian_distribution_create`
 - **Tier**: Free
-- **Classic or OAuth token**: `api`
+- **Classic or OAuth token**: `api`; not an OAuth token, which GitLab refuses on `POST /projects/:id/debian_distributions`
 - **Fine-grained token**: Debian Distribution: Create at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
 - **Behavior**: writes, not idempotent
 
@@ -298,7 +298,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Meta-tool**: `gitlab_package`, action `debian_distribution_delete`
 - **Individual tool**: `gitlab_package_debian_distribution_delete`
 - **Tier**: Free
-- **Classic or OAuth token**: `api`
+- **Classic or OAuth token**: `api`; not an OAuth token, which GitLab refuses on `DELETE /projects/:id/debian_distributions/:codename`
 - **Fine-grained token**: Debian Distribution: Delete at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
 - **Behavior**: writes, destructive (needs confirmation), idempotent
 
@@ -314,7 +314,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Meta-tool**: `gitlab_package`, action `debian_distribution_get`
 - **Individual tool**: `gitlab_package_debian_distribution_get`
 - **Tier**: Free
-- **Classic or OAuth token**: `read_api` (or `api`)
+- **Classic or OAuth token**: `read_api` (or `api`); not an OAuth token, which GitLab refuses on `GET /projects/:id/debian_distributions/:codename`
 - **Fine-grained token**: Debian Distribution: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
 - **Behavior**: read-only, idempotent
 
@@ -330,7 +330,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Meta-tool**: `gitlab_package`, action `debian_distribution_key_get`
 - **Individual tool**: `gitlab_package_debian_distribution_key_get`
 - **Tier**: Free
-- **Classic or OAuth token**: `read_api` (or `api`)
+- **Classic or OAuth token**: `read_api` (or `api`); not an OAuth token, which GitLab refuses on `GET /projects/:id/debian_distributions/:codename/key.asc`
 - **Fine-grained token**: Debian Distribution: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
 - **Behavior**: read-only, idempotent
 
@@ -346,7 +346,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Meta-tool**: `gitlab_package`, action `debian_distribution_list`
 - **Individual tool**: `gitlab_package_debian_distribution_list`
 - **Tier**: Free
-- **Classic or OAuth token**: `read_api` (or `api`)
+- **Classic or OAuth token**: `read_api` (or `api`); not an OAuth token, which GitLab refuses on `GET /projects/:id/debian_distributions`
 - **Fine-grained token**: Debian Distribution: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
 - **Behavior**: read-only, idempotent
 
@@ -372,7 +372,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Meta-tool**: `gitlab_package`, action `debian_distribution_update`
 - **Individual tool**: `gitlab_package_debian_distribution_update`
 - **Tier**: Free
-- **Classic or OAuth token**: `api`
+- **Classic or OAuth token**: `api`; not an OAuth token, which GitLab refuses on `PUT /projects/:id/debian_distributions/:codename`
 - **Fine-grained token**: Debian Distribution: Update at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
 - **Behavior**: writes, idempotent
 
@@ -396,7 +396,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Meta-tool**: `gitlab_package`, action `debian_file_download`
 - **Individual tool**: `gitlab_package_debian_file_download`
 - **Tier**: Free
-- **Classic or OAuth token**: `read_api` (or `api`)
+- **Classic or OAuth token**: `read_api` (or `api`); not an OAuth token, which GitLab refuses on `GET /projects/:id/packages/debian/pool/:distribution/:letter/:package_name/:package_version/:file_name`
 - **Fine-grained token**: User: Read at user; Package: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
 - **Behavior**: read-only, idempotent
 
@@ -591,7 +591,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Meta-tool**: `gitlab_package`, action `group_debian_distribution_create`
 - **Individual tool**: `gitlab_package_group_debian_distribution_create`
 - **Tier**: Free
-- **Classic or OAuth token**: `api`
+- **Classic or OAuth token**: `api`; not an OAuth token, which GitLab refuses on `POST /groups/:id/-/debian_distributions`
 - **Fine-grained token**: Debian Distribution: Create at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
 - **Behavior**: writes, not idempotent
 
@@ -615,7 +615,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Meta-tool**: `gitlab_package`, action `group_debian_distribution_delete`
 - **Individual tool**: `gitlab_package_group_debian_distribution_delete`
 - **Tier**: Free
-- **Classic or OAuth token**: `api`
+- **Classic or OAuth token**: `api`; not an OAuth token, which GitLab refuses on `DELETE /groups/:id/-/debian_distributions/:codename`
 - **Fine-grained token**: Debian Distribution: Delete at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
 - **Behavior**: writes, destructive (needs confirmation), idempotent
 
@@ -631,7 +631,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Meta-tool**: `gitlab_package`, action `group_debian_distribution_get`
 - **Individual tool**: `gitlab_package_group_debian_distribution_get`
 - **Tier**: Free
-- **Classic or OAuth token**: `read_api` (or `api`)
+- **Classic or OAuth token**: `read_api` (or `api`); not an OAuth token, which GitLab refuses on `GET /groups/:id/-/debian_distributions/:codename`
 - **Fine-grained token**: Debian Distribution: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
 - **Behavior**: read-only, idempotent
 
@@ -647,7 +647,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Meta-tool**: `gitlab_package`, action `group_debian_distribution_key_get`
 - **Individual tool**: `gitlab_package_group_debian_distribution_key_get`
 - **Tier**: Free
-- **Classic or OAuth token**: `read_api` (or `api`)
+- **Classic or OAuth token**: `read_api` (or `api`); not an OAuth token, which GitLab refuses on `GET /groups/:id/-/debian_distributions/:codename/key.asc`
 - **Fine-grained token**: Debian Distribution: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
 - **Behavior**: read-only, idempotent
 
@@ -663,7 +663,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Meta-tool**: `gitlab_package`, action `group_debian_distribution_list`
 - **Individual tool**: `gitlab_package_group_debian_distribution_list`
 - **Tier**: Free
-- **Classic or OAuth token**: `read_api` (or `api`)
+- **Classic or OAuth token**: `read_api` (or `api`); not an OAuth token, which GitLab refuses on `GET /groups/:id/-/debian_distributions`
 - **Fine-grained token**: Debian Distribution: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
 - **Behavior**: read-only, idempotent
 
@@ -689,7 +689,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Meta-tool**: `gitlab_package`, action `group_debian_distribution_update`
 - **Individual tool**: `gitlab_package_group_debian_distribution_update`
 - **Tier**: Free
-- **Classic or OAuth token**: `api`
+- **Classic or OAuth token**: `api`; not an OAuth token, which GitLab refuses on `PUT /groups/:id/-/debian_distributions/:codename`
 - **Fine-grained token**: Debian Distribution: Update at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
 - **Behavior**: writes, idempotent
 
@@ -713,7 +713,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Meta-tool**: `gitlab_package`, action `group_debian_file_download`
 - **Individual tool**: `gitlab_package_group_debian_file_download`
 - **Tier**: Free
-- **Classic or OAuth token**: `read_api` (or `api`)
+- **Classic or OAuth token**: `read_api` (or `api`); not an OAuth token, which GitLab refuses on `GET /groups/:id/-/packages/debian/pool/:distribution/:project_id/:letter/:package_name/:package_version/:file_name`
 - **Fine-grained token**: User: Read at user; Package: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
 - **Behavior**: read-only, idempotent
 
@@ -856,7 +856,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Meta-tool**: `gitlab_package`, action `helm_chart_download`
 - **Individual tool**: `gitlab_package_helm_chart_download`
 - **Tier**: Free
-- **Classic or OAuth token**: `read_api` (or `api`)
+- **Classic or OAuth token**: `read_api` (or `api`); not an OAuth token, which GitLab refuses on `GET /projects/:id/packages/helm/:channel/charts/:file_name.tgz`
 - **Fine-grained token**: Package: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
 - **Behavior**: read-only, idempotent
 
@@ -873,7 +873,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Meta-tool**: `gitlab_package`, action `instance_conan_package_file_download`
 - **Individual tool**: `gitlab_package_instance_conan_package_file_download`
 - **Tier**: Free
-- **Classic or OAuth token**: `read_api` (or `api`)
+- **Classic or OAuth token**: `read_api` (or `api`); not an OAuth token, which GitLab refuses on `GET /packages/conan/v1/files/:package_name/:package_version/:package_username/:package_channel/:recipe_revision/package/:conan_package_reference/:package_revision/:file_name`
 - **Fine-grained token**: Package: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
 - **Behavior**: read-only, idempotent
 
@@ -908,7 +908,7 @@ No parameters.
 - **Meta-tool**: `gitlab_package`, action `instance_conan_recipe_file_download`
 - **Individual tool**: `gitlab_package_instance_conan_recipe_file_download`
 - **Tier**: Free
-- **Classic or OAuth token**: `read_api` (or `api`)
+- **Classic or OAuth token**: `read_api` (or `api`); not an OAuth token, which GitLab refuses on `GET /packages/conan/v1/files/:package_name/:package_version/:package_username/:package_channel/:recipe_revision/export/:file_name`
 - **Fine-grained token**: Package: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
 - **Behavior**: read-only, idempotent
 
@@ -1017,7 +1017,7 @@ No parameters.
 - **Meta-tool**: `gitlab_package`, action `nuget_package_download`
 - **Individual tool**: `gitlab_package_nuget_package_download`
 - **Tier**: Free
-- **Classic or OAuth token**: `read_api` (or `api`)
+- **Classic or OAuth token**: `read_api` (or `api`); not an OAuth token, which GitLab refuses on `GET /projects/:id/packages/nuget/download/*package_name/*package_version/*package_filename`
 - **Fine-grained token**: User: Read at user; Package: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
 - **Behavior**: read-only, idempotent
 
@@ -1596,7 +1596,7 @@ Also needs at least one of: `minimum_access_level_for_push`; `minimum_access_lev
 - **Meta-tool**: `gitlab_package`, action `rpm_file_download`
 - **Individual tool**: `gitlab_package_rpm_file_download`
 - **Tier**: Free
-- **Classic or OAuth token**: `read_api` (or `api`)
+- **Classic or OAuth token**: `read_api` (or `api`); not an OAuth token, which GitLab refuses on `GET /projects/:id/packages/rpm/*package_file_id/*file_name`
 - **Fine-grained token**: User: Read at user; Package: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
 - **Behavior**: read-only, idempotent
 
@@ -1613,7 +1613,7 @@ Also needs at least one of: `minimum_access_level_for_push`; `minimum_access_lev
 - **Meta-tool**: `gitlab_package`, action `rubygem_download`
 - **Individual tool**: `gitlab_package_rubygem_download`
 - **Tier**: Free
-- **Classic or OAuth token**: `read_api` (or `api`)
+- **Classic or OAuth token**: `read_api` (or `api`); not an OAuth token, which GitLab refuses on `GET /projects/:id/packages/rubygems/gems/:file_name`
 - **Fine-grained token**: Package: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
 - **Behavior**: read-only, idempotent
 
@@ -1629,7 +1629,7 @@ Also needs at least one of: `minimum_access_level_for_push`; `minimum_access_lev
 - **Meta-tool**: `gitlab_package`, action `terraform_module_download`
 - **Individual tool**: `gitlab_package_terraform_module_download`
 - **Tier**: Free
-- **Classic or OAuth token**: `read_api` (or `api`)
+- **Classic or OAuth token**: `read_api` (or `api`); not an OAuth token, which GitLab refuses on `GET /projects/:id/packages/terraform/modules/:module_name/:module_system`
 - **Fine-grained token**: User: Read at user; Package: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
 - **Behavior**: read-only, idempotent
 
@@ -1647,7 +1647,7 @@ Also needs at least one of: `minimum_access_level_for_push`; `minimum_access_lev
 - **Meta-tool**: `gitlab_package`, action `terraform_module_version_download`
 - **Individual tool**: `gitlab_package_terraform_module_version_download`
 - **Tier**: Free
-- **Classic or OAuth token**: `read_api` (or `api`)
+- **Classic or OAuth token**: `read_api` (or `api`); not an OAuth token, which GitLab refuses on `GET /projects/:id/packages/terraform/modules/:module_name/:module_system/*module_version`
 - **Fine-grained token**: User: Read at user; Package: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
 - **Behavior**: read-only, idempotent
 

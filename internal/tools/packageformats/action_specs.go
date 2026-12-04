@@ -187,7 +187,7 @@ type specMeta struct {
 // options builds the spec options of one action from its metadata.
 func options(name, tool string) toolutil.ActionSpecOptions {
 	m := metadata[name]
-	return toolutil.ActionSpecOptions{
+	opts := toolutil.ActionSpecOptions{
 		Aliases:        append([]string{tool}, m.aliases...),
 		Tags:           []string{"package", "package_registry"},
 		Usage:          m.usage,
@@ -196,7 +196,27 @@ func options(name, tool string) toolutil.ActionSpecOptions {
 		OwnerPackage:   ownerPackage,
 		IndividualTool: toolutil.IndividualToolSpec{Name: tool, Title: toolutil.TitleFromName(tool), Description: m.description},
 	}
+	if numericProjectActions[name] {
+		opts.InputSchemaOverrides = []toolutil.InputSchemaOverride{
+			toolutil.SchemaPropertyOverride(fieldProjectID, map[string]any{"examples": []any{numericProjectExample}}),
+		}
+	}
+	return opts
 }
+
+// numericProjectActions are the actions whose project_id GitLab takes by its
+// numeric ID alone, the project NuGet routes, which numericProject holds a
+// call to before anything is sent. project_id stays a string or an integer,
+// as every project_id is, so their schema carries a number as its example:
+// the path the type would otherwise suggest is refused.
+var numericProjectActions = map[string]bool{
+	nameNugetPackage: true, nameNugetIndex: true, nameNugetV2Index: true, nameNugetV2Metadata: true,
+	nameNugetV2FindByID: true, nameNugetV2PackageList: true, nameNugetV2PackageGet: true, nameNugetSymbol: true,
+}
+
+// numericProjectExample is the numeric project ID those schemas offer as
+// their example.
+const numericProjectExample = 123
 
 // The sentences the usages share.
 const (

@@ -77,7 +77,7 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 
 		readSpec("cleanup_policy_get", toolutil.RouteAction(client, GetCleanupPolicy), toolCleanupPolicyGet),
 		createSpec("cleanup_policy_create", toolutil.RouteAction(client, CreateCleanupPolicy), toolCleanupPolicyCreate),
-		cleanupUpdateSpec("cleanup_policy_update", toolutil.RouteAction(client, UpdateCleanupPolicy), toolCleanupPolicyUpdate),
+		updateSpec("cleanup_policy_update", toolutil.RouteAction(client, UpdateCleanupPolicy), toolCleanupPolicyUpdate),
 		deleteSpec("cleanup_policy_delete", toolutil.DestructiveVoidAction(client, DeleteCleanupPolicy), toolCleanupPolicyDelete),
 	}
 }
@@ -98,17 +98,6 @@ func updateSpec(name string, route toolutil.ActionRoute, individualTool string) 
 	return toolutil.NewUpdateActionSpec(name, route, specOptions(individualTool))
 }
 
-// cleanupUpdateSpec builds the change of a cleanup policy, which names at
-// least one setting: GitLab answers a body naming none with 400
-// (at_least_one_of), so the handler refuses it first.
-func cleanupUpdateSpec(name string, route toolutil.ActionRoute, individualTool string) toolutil.ActionSpec {
-	options := specOptions(individualTool)
-	options.InputSchemaOverrides = []toolutil.InputSchemaOverride{
-		toolutil.SchemaAnyOfRequired("enabled", "keep_n_days_after_download", "cadence", "notify_on_success", "notify_on_failure"),
-	}
-	return toolutil.NewUpdateActionSpec(name, route, options)
-}
-
 // deleteSpec builds a deletion, destructive because nothing brings back what
 // it removes: a registry, an upstream, a cache, a cache entry, a link or a
 // cleanup policy.
@@ -116,33 +105,66 @@ func deleteSpec(name string, route toolutil.ActionRoute, individualTool string) 
 	return toolutil.NewDeleteActionSpec(name, route, specOptions(individualTool))
 }
 
-// testSpec builds a connection test sent as a POST. It changes nothing, so a
-// repetition is harmless, but GitLab takes it as a write: a read_api token
-// is refused it.
+// testSpec builds a connection test sent as a POST. It stores nothing, so a
+// repetition is harmless, but it stays a write rather than a read: GitLab
+// authorizes each of the four with update_virtual_registry, the permission
+// of a registry's writes, refuses it to a read_api token, and makes the
+// instance connect to a URL, with credentials, the caller names (in place of
+// the stored ones for an upstream's own test). Read-only mode and safe mode
+// keep that outbound request from the instance off a session that asked for
+// no side effect; the stored upstream's GET test stays a read.
 func testSpec(name string, route toolutil.ActionRoute, individualTool string) toolutil.ActionSpec {
 	options := specOptions(individualTool)
 	options.Idempotent = true
 	return toolutil.NewActionSpec(name, route, options)
 }
 
-// specOptions fills the metadata of one action from actionMetadata.
+// specOptions fills the metadata of one action from actionMetadata, and the
+// choice of parameters it requires from requiredChoices.
 func specOptions(individualTool string) toolutil.ActionSpecOptions {
 	meta := actionMetadata[individualTool]
 	return toolutil.ActionSpecOptions{
-		Aliases:           append([]string{individualTool}, meta.aliases...),
-		Tags:              []string{"virtual_registry", "packages", meta.kind},
-		Usage:             meta.usage,
-		RelatedActions:    meta.related,
-		ParameterGuidance: guidanceFor(meta.params...),
-		OpenWorld:         true,
-		Edition:           "premium",
-		OwnerPackage:      "virtualregistry",
+		Aliases:              append([]string{individualTool}, meta.aliases...),
+		Tags:                 []string{"virtual_registry", "packages", meta.kind},
+		Usage:                meta.usage,
+		RelatedActions:       meta.related,
+		ParameterGuidance:    guidanceFor(meta.params...),
+		InputSchemaOverrides: requiredChoices[individualTool],
+		OpenWorld:            true,
+		Edition:              "premium",
+		OwnerPackage:         "virtualregistry",
 		IndividualTool: toolutil.IndividualToolSpec{
 			Name:        individualTool,
 			Title:       toolutil.TitleFromName(individualTool),
 			Description: meta.description,
 		},
 	}
+}
+
+// requiredChoices are the parameters an action requires one or more of
+// rather than each, as catalog data that find's example and the tool
+// reference read. GitLab answers a body that names none of an update's
+// fields with 400 (at_least_one_of) and one that names both or neither of a
+// pair with 400 (exactly_one_of), and each handler refuses such a call
+// first, naming the parameters.
+var requiredChoices = map[string][]toolutil.InputSchemaOverride{
+	toolContainerRegistryUpdate: {toolutil.SchemaAnyOfRequired("name", "description")},
+	toolMavenRegistryUpdate:     {toolutil.SchemaAnyOfRequired("name", "description")},
+	toolNpmRegistryUpdate:       {toolutil.SchemaAnyOfRequired("name", "description")},
+	toolContainerUpstreamUpdate: {
+		toolutil.SchemaAnyOfRequired("name", "description", "url", "username", "password", "cache_validity_hours"),
+	},
+	toolMavenUpstreamUpdate: {
+		toolutil.SchemaAnyOfRequired("name", "description", "url", "username", "password", "cache_validity_hours", "metadata_cache_validity_hours"),
+	},
+	toolMavenLocalUpstreamUpdate: {
+		toolutil.SchemaAnyOfRequired("name", "description", "cache_validity_hours", "metadata_cache_validity_hours"),
+	},
+	toolMavenRegistryUpstreamAdd: {toolutil.SchemaOneOfRequired("upstream_id", "local_upstream_id")},
+	toolMavenLocalUpstreamCreate: {toolutil.SchemaOneOfRequired("local_group_id", "local_project_id")},
+	toolCleanupPolicyUpdate: {
+		toolutil.SchemaAnyOfRequired("enabled", "keep_n_days_after_download", "cadence", "notify_on_success", "notify_on_failure"),
+	},
 }
 
 // actionMeta is the discovery metadata of one action.

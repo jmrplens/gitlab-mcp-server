@@ -171,7 +171,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Meta-herramienta**: `gitlab_package`, acción `conan_package_file_download`
 - **Herramienta individual**: `gitlab_package_conan_package_file_download`
 - **Nivel**: Free
-- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token clásico u OAuth**: `read_api` (o `api`); no un token OAuth, que GitLab rechaza en `GET /projects/:id/packages/conan/v1/files/:package_name/:package_version/:package_username/:package_channel/:recipe_revision/package/:conan_package_reference/:package_revision/:file_name`
 - **Token de grano fino**: Package: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#package))
 - **Comportamiento**: solo lectura, idempotente
 
@@ -209,7 +209,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Meta-herramienta**: `gitlab_package`, acción `conan_recipe_file_download`
 - **Herramienta individual**: `gitlab_package_conan_recipe_file_download`
 - **Nivel**: Free
-- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token clásico u OAuth**: `read_api` (o `api`); no un token OAuth, que GitLab rechaza en `GET /projects/:id/packages/conan/v1/files/:package_name/:package_version/:package_username/:package_channel/:recipe_revision/export/:file_name`
 - **Token de grano fino**: Package: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#package))
 - **Comportamiento**: solo lectura, idempotente
 
@@ -230,7 +230,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Meta-herramienta**: `gitlab_package`, acción `conan_v2_package_file_download`
 - **Herramienta individual**: `gitlab_package_conan_v2_package_file_download`
 - **Nivel**: Free
-- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token clásico u OAuth**: `read_api` (o `api`); no un token OAuth, que GitLab rechaza en `GET /projects/:id/packages/conan/v2/conans/:package_name/:package_version/:package_username/:package_channel/revisions/:recipe_revision/packages/:conan_package_reference/revisions/:package_revision/files/:file_name`
 - **Token de grano fino**: Package: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#package))
 - **Comportamiento**: solo lectura, idempotente
 
@@ -253,7 +253,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Meta-herramienta**: `gitlab_package`, acción `conan_v2_recipe_file_download`
 - **Herramienta individual**: `gitlab_package_conan_v2_recipe_file_download`
 - **Nivel**: Free
-- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token clásico u OAuth**: `read_api` (o `api`); no un token OAuth, que GitLab rechaza en `GET /projects/:id/packages/conan/v2/conans/:package_name/:package_version/:package_username/:package_channel/revisions/:recipe_revision/files/:file_name`
 - **Token de grano fino**: Package: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#package))
 - **Comportamiento**: solo lectura, idempotente
 
@@ -274,7 +274,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Meta-herramienta**: `gitlab_package`, acción `debian_distribution_create`
 - **Herramienta individual**: `gitlab_package_debian_distribution_create`
 - **Nivel**: Free
-- **Token clásico u OAuth**: `api`
+- **Token clásico u OAuth**: `api`; no un token OAuth, que GitLab rechaza en `POST /projects/:id/debian_distributions`
 - **Token de grano fino**: Debian Distribution: Create en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#package))
 - **Comportamiento**: escribe, no idempotente
 
@@ -298,7 +298,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Meta-herramienta**: `gitlab_package`, acción `debian_distribution_delete`
 - **Herramienta individual**: `gitlab_package_debian_distribution_delete`
 - **Nivel**: Free
-- **Token clásico u OAuth**: `api`
+- **Token clásico u OAuth**: `api`; no un token OAuth, que GitLab rechaza en `DELETE /projects/:id/debian_distributions/:codename`
 - **Token de grano fino**: Debian Distribution: Delete en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#package))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
 
@@ -314,7 +314,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Meta-herramienta**: `gitlab_package`, acción `debian_distribution_get`
 - **Herramienta individual**: `gitlab_package_debian_distribution_get`
 - **Nivel**: Free
-- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token clásico u OAuth**: `read_api` (o `api`); no un token OAuth, que GitLab rechaza en `GET /projects/:id/debian_distributions/:codename`
 - **Token de grano fino**: Debian Distribution: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#package))
 - **Comportamiento**: solo lectura, idempotente
 
@@ -330,7 +330,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Meta-herramienta**: `gitlab_package`, acción `debian_distribution_key_get`
 - **Herramienta individual**: `gitlab_package_debian_distribution_key_get`
 - **Nivel**: Free
-- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token clásico u OAuth**: `read_api` (o `api`); no un token OAuth, que GitLab rechaza en `GET /projects/:id/debian_distributions/:codename/key.asc`
 - **Token de grano fino**: Debian Distribution: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#package))
 - **Comportamiento**: solo lectura, idempotente
 
@@ -346,7 +346,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Meta-herramienta**: `gitlab_package`, acción `debian_distribution_list`
 - **Herramienta individual**: `gitlab_package_debian_distribution_list`
 - **Nivel**: Free
-- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token clásico u OAuth**: `read_api` (o `api`); no un token OAuth, que GitLab rechaza en `GET /projects/:id/debian_distributions`
 - **Token de grano fino**: Debian Distribution: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#package))
 - **Comportamiento**: solo lectura, idempotente
 
@@ -372,7 +372,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Meta-herramienta**: `gitlab_package`, acción `debian_distribution_update`
 - **Herramienta individual**: `gitlab_package_debian_distribution_update`
 - **Nivel**: Free
-- **Token clásico u OAuth**: `api`
+- **Token clásico u OAuth**: `api`; no un token OAuth, que GitLab rechaza en `PUT /projects/:id/debian_distributions/:codename`
 - **Token de grano fino**: Debian Distribution: Update en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#package))
 - **Comportamiento**: escribe, idempotente
 
@@ -396,7 +396,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Meta-herramienta**: `gitlab_package`, acción `debian_file_download`
 - **Herramienta individual**: `gitlab_package_debian_file_download`
 - **Nivel**: Free
-- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token clásico u OAuth**: `read_api` (o `api`); no un token OAuth, que GitLab rechaza en `GET /projects/:id/packages/debian/pool/:distribution/:letter/:package_name/:package_version/:file_name`
 - **Token de grano fino**: User: Read en usuario; Package: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#package))
 - **Comportamiento**: solo lectura, idempotente
 
@@ -591,7 +591,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Meta-herramienta**: `gitlab_package`, acción `group_debian_distribution_create`
 - **Herramienta individual**: `gitlab_package_group_debian_distribution_create`
 - **Nivel**: Free
-- **Token clásico u OAuth**: `api`
+- **Token clásico u OAuth**: `api`; no un token OAuth, que GitLab rechaza en `POST /groups/:id/-/debian_distributions`
 - **Token de grano fino**: Debian Distribution: Create en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#package))
 - **Comportamiento**: escribe, no idempotente
 
@@ -615,7 +615,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Meta-herramienta**: `gitlab_package`, acción `group_debian_distribution_delete`
 - **Herramienta individual**: `gitlab_package_group_debian_distribution_delete`
 - **Nivel**: Free
-- **Token clásico u OAuth**: `api`
+- **Token clásico u OAuth**: `api`; no un token OAuth, que GitLab rechaza en `DELETE /groups/:id/-/debian_distributions/:codename`
 - **Token de grano fino**: Debian Distribution: Delete en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#package))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
 
@@ -631,7 +631,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Meta-herramienta**: `gitlab_package`, acción `group_debian_distribution_get`
 - **Herramienta individual**: `gitlab_package_group_debian_distribution_get`
 - **Nivel**: Free
-- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token clásico u OAuth**: `read_api` (o `api`); no un token OAuth, que GitLab rechaza en `GET /groups/:id/-/debian_distributions/:codename`
 - **Token de grano fino**: Debian Distribution: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#package))
 - **Comportamiento**: solo lectura, idempotente
 
@@ -647,7 +647,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Meta-herramienta**: `gitlab_package`, acción `group_debian_distribution_key_get`
 - **Herramienta individual**: `gitlab_package_group_debian_distribution_key_get`
 - **Nivel**: Free
-- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token clásico u OAuth**: `read_api` (o `api`); no un token OAuth, que GitLab rechaza en `GET /groups/:id/-/debian_distributions/:codename/key.asc`
 - **Token de grano fino**: Debian Distribution: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#package))
 - **Comportamiento**: solo lectura, idempotente
 
@@ -663,7 +663,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Meta-herramienta**: `gitlab_package`, acción `group_debian_distribution_list`
 - **Herramienta individual**: `gitlab_package_group_debian_distribution_list`
 - **Nivel**: Free
-- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token clásico u OAuth**: `read_api` (o `api`); no un token OAuth, que GitLab rechaza en `GET /groups/:id/-/debian_distributions`
 - **Token de grano fino**: Debian Distribution: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#package))
 - **Comportamiento**: solo lectura, idempotente
 
@@ -689,7 +689,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Meta-herramienta**: `gitlab_package`, acción `group_debian_distribution_update`
 - **Herramienta individual**: `gitlab_package_group_debian_distribution_update`
 - **Nivel**: Free
-- **Token clásico u OAuth**: `api`
+- **Token clásico u OAuth**: `api`; no un token OAuth, que GitLab rechaza en `PUT /groups/:id/-/debian_distributions/:codename`
 - **Token de grano fino**: Debian Distribution: Update en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#package))
 - **Comportamiento**: escribe, idempotente
 
@@ -713,7 +713,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Meta-herramienta**: `gitlab_package`, acción `group_debian_file_download`
 - **Herramienta individual**: `gitlab_package_group_debian_file_download`
 - **Nivel**: Free
-- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token clásico u OAuth**: `read_api` (o `api`); no un token OAuth, que GitLab rechaza en `GET /groups/:id/-/packages/debian/pool/:distribution/:project_id/:letter/:package_name/:package_version/:file_name`
 - **Token de grano fino**: User: Read en usuario; Package: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#package))
 - **Comportamiento**: solo lectura, idempotente
 
@@ -856,7 +856,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Meta-herramienta**: `gitlab_package`, acción `helm_chart_download`
 - **Herramienta individual**: `gitlab_package_helm_chart_download`
 - **Nivel**: Free
-- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token clásico u OAuth**: `read_api` (o `api`); no un token OAuth, que GitLab rechaza en `GET /projects/:id/packages/helm/:channel/charts/:file_name.tgz`
 - **Token de grano fino**: Package: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#package))
 - **Comportamiento**: solo lectura, idempotente
 
@@ -873,7 +873,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Meta-herramienta**: `gitlab_package`, acción `instance_conan_package_file_download`
 - **Herramienta individual**: `gitlab_package_instance_conan_package_file_download`
 - **Nivel**: Free
-- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token clásico u OAuth**: `read_api` (o `api`); no un token OAuth, que GitLab rechaza en `GET /packages/conan/v1/files/:package_name/:package_version/:package_username/:package_channel/:recipe_revision/package/:conan_package_reference/:package_revision/:file_name`
 - **Token de grano fino**: Package: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#package))
 - **Comportamiento**: solo lectura, idempotente
 
@@ -908,7 +908,7 @@ Sin parámetros.
 - **Meta-herramienta**: `gitlab_package`, acción `instance_conan_recipe_file_download`
 - **Herramienta individual**: `gitlab_package_instance_conan_recipe_file_download`
 - **Nivel**: Free
-- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token clásico u OAuth**: `read_api` (o `api`); no un token OAuth, que GitLab rechaza en `GET /packages/conan/v1/files/:package_name/:package_version/:package_username/:package_channel/:recipe_revision/export/:file_name`
 - **Token de grano fino**: Package: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#package))
 - **Comportamiento**: solo lectura, idempotente
 
@@ -1017,7 +1017,7 @@ Sin parámetros.
 - **Meta-herramienta**: `gitlab_package`, acción `nuget_package_download`
 - **Herramienta individual**: `gitlab_package_nuget_package_download`
 - **Nivel**: Free
-- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token clásico u OAuth**: `read_api` (o `api`); no un token OAuth, que GitLab rechaza en `GET /projects/:id/packages/nuget/download/*package_name/*package_version/*package_filename`
 - **Token de grano fino**: User: Read en usuario; Package: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#package))
 - **Comportamiento**: solo lectura, idempotente
 
@@ -1596,7 +1596,7 @@ Además necesita al menos uno de estos: `minimum_access_level_for_push`; `minimu
 - **Meta-herramienta**: `gitlab_package`, acción `rpm_file_download`
 - **Herramienta individual**: `gitlab_package_rpm_file_download`
 - **Nivel**: Free
-- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token clásico u OAuth**: `read_api` (o `api`); no un token OAuth, que GitLab rechaza en `GET /projects/:id/packages/rpm/*package_file_id/*file_name`
 - **Token de grano fino**: User: Read en usuario; Package: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#package))
 - **Comportamiento**: solo lectura, idempotente
 
@@ -1613,7 +1613,7 @@ Además necesita al menos uno de estos: `minimum_access_level_for_push`; `minimu
 - **Meta-herramienta**: `gitlab_package`, acción `rubygem_download`
 - **Herramienta individual**: `gitlab_package_rubygem_download`
 - **Nivel**: Free
-- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token clásico u OAuth**: `read_api` (o `api`); no un token OAuth, que GitLab rechaza en `GET /projects/:id/packages/rubygems/gems/:file_name`
 - **Token de grano fino**: Package: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#package))
 - **Comportamiento**: solo lectura, idempotente
 
@@ -1629,7 +1629,7 @@ Además necesita al menos uno de estos: `minimum_access_level_for_push`; `minimu
 - **Meta-herramienta**: `gitlab_package`, acción `terraform_module_download`
 - **Herramienta individual**: `gitlab_package_terraform_module_download`
 - **Nivel**: Free
-- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token clásico u OAuth**: `read_api` (o `api`); no un token OAuth, que GitLab rechaza en `GET /projects/:id/packages/terraform/modules/:module_name/:module_system`
 - **Token de grano fino**: User: Read en usuario; Package: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#package))
 - **Comportamiento**: solo lectura, idempotente
 
@@ -1647,7 +1647,7 @@ Además necesita al menos uno de estos: `minimum_access_level_for_push`; `minimu
 - **Meta-herramienta**: `gitlab_package`, acción `terraform_module_version_download`
 - **Herramienta individual**: `gitlab_package_terraform_module_version_download`
 - **Nivel**: Free
-- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token clásico u OAuth**: `read_api` (o `api`); no un token OAuth, que GitLab rechaza en `GET /projects/:id/packages/terraform/modules/:module_name/:module_system/*module_version`
 - **Token de grano fino**: User: Read en usuario; Package: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#package))
 - **Comportamiento**: solo lectura, idempotente
 

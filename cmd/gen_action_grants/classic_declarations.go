@@ -59,6 +59,10 @@ var classicRoutes = []join.ClassicDeclaration{
 		Reason: "lib/api/markdown.rb:7-8 at v19.4.1-ee grants read_api to the route, its comment calling the POST a read-only operation. Measured on 19.4.1 CE and EE: a read_api token is answered 201",
 	},
 	{
+		Route: "POST /projects/:id/security_scans/sast/:sast_endpoint", Category: categoryReadAPIEveryMethod, Scope: finegrained.ClassicReadAPI,
+		Reason: "ee/lib/api/security_scans.rb:7-8 at v19.5.0-ee (and v19.6.1-ee) grants read_api to the route, its comment calling the POST a read-only operation: it stores nothing and relays the SAST scanner's answer, so vulnerability.sast_scan is a read. Not measured with a read_api token, since the route answers 401 on every instance without the Cloud Connector scanner service; listing the action leaves GitLab's own answer to say if it refuses",
+	},
+	{
 		Route: "POST /glql", Category: categoryReadAPIEveryMethod, Scope: finegrained.ClassicReadAPI,
 		Reason: "lib/api/glql.rb:18 at 19.5.0-pre (f23a2b35383) grants read_api to every route of API::Glql, its comment calling the POST a read-only operation: the query only reads the work items, merge requests and the other sources it names. Not measured with a read_api token; listing the action leaves GitLab's own 403 to answer if it refuses",
 	},

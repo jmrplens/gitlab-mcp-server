@@ -8,9 +8,20 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/actioncatalog"
 )
+
+// recentInstantParams are the date-time parameters that say when something
+// already happened, which GitLab holds to a window around the present (an
+// external agent's audit event: within the last 90 days and at most an hour
+// ahead), so the future timestamp every other date-time is given would be
+// refused. Their example is the current hour instead.
+var recentInstantParams = map[string]bool{"occurred_at": true}
+
+// exampleNow is the clock a recent instant's example reads; a test fixes it.
+var exampleNow = time.Now
 
 // The values an example fills a constrained string with. Each satisfies the
 // format or pattern it stands for, which is the whole point: the example used
@@ -257,6 +268,9 @@ func exampleFormatted(name string, schema map[string]any) string {
 	case "date":
 		return exampleDate
 	case "date-time":
+		if recentInstantParams[name] {
+			return exampleNow().UTC().Truncate(time.Hour).Format(time.RFC3339)
+		}
 		return exampleDateTime
 	case "uri":
 		return exampleURL

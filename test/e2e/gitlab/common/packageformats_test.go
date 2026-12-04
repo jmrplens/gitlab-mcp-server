@@ -138,10 +138,14 @@ func TestPackageFormats_DownloadsOfAnAbsentPackage_AreRefusedByTheRegistry(t *te
 			{actionNugetSymbolFileDownload, withParams(numeric, map[string]any{"file_name": absentPackage + ".pdb", "signature": strings.Repeat("0", 40), "checksum": strings.Repeat("0", 64)})},
 			{actionGroupNugetSymbolDownload, withParams(group, map[string]any{"file_name": absentPackage + ".pdb", "signature": strings.Repeat("0", 40), "checksum": strings.Repeat("0", 64)})},
 		} {
-			if _, err := harness.Try[packageformats.DownloadOutput](s, call.id, call.params); err != nil {
-				e.T.Logf("%s refused the absent package: %s", call.id, firstLine(err.Error()))
-			} else {
+			_, err := harness.Try[packageformats.DownloadOutput](s, call.id, call.params)
+			switch {
+			case err == nil:
 				e.T.Errorf("%s answered a file for a package the project does not hold", call.id)
+			case !harness.RefusedByGitLab(err):
+				e.T.Errorf("%s did not reach the registry: %s", call.id, firstLine(err.Error()))
+			default:
+				e.T.Logf("%s refused the absent package: %s", call.id, firstLine(err.Error()))
 			}
 		}
 	})
@@ -188,6 +192,8 @@ func TestPackageFormats_FeedsAndRemotes_AnswerForAnyProject(t *testing.T) {
 		_, err := harness.Try[packageformats.DocumentOutput](s, actionNugetV2PackageGet, withParams(numeric, map[string]any{"package_name": absentPackage, "package_version": "1.0.0"}))
 		if err == nil {
 			e.T.Errorf("%s answered an entry for a package the feed does not hold", actionNugetV2PackageGet)
+		} else if !harness.RefusedByGitLab(err) {
+			e.T.Errorf("%s did not reach the feed: %s", actionNugetV2PackageGet, firstLine(err.Error()))
 		}
 
 		for _, call := range []struct {

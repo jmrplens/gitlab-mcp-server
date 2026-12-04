@@ -30,11 +30,19 @@ func FormatListMarkdown(out ListOutput) string {
 			toolutil.EscapeMdTableCell(strings.Join(d.Architectures, ", ")),
 		))
 	}
-	toolutil.WriteListFooter(&b, out.Pagination, false,
+	// A group's page names the group actions, so a next step continues
+	// where the call was made rather than asking for a project.
+	hints := []string{
 		toolutil.HintAction(actionGet, "read one distribution, given its codename"),
-		toolutil.HintAction(actionGroupGet, "read one of a group's distributions"),
 		toolutil.HintAction(actionKeyGet, "read the key apt trusts a distribution with"),
-	)
+	}
+	if out.Group {
+		hints = []string{
+			toolutil.HintAction(actionGroupGet, "read one distribution, given its codename"),
+			toolutil.HintAction(actionGroupKeyGet, "read the key apt trusts a distribution with"),
+		}
+	}
+	toolutil.WriteListFooter(&b, out.Pagination, false, hints...)
 	return b.String()
 }
 
@@ -54,6 +62,13 @@ func FormatMarkdown(out Output) string {
 	}
 	c.Field("Components", strings.Join(out.Components, ", "))
 	c.Field("Architectures", strings.Join(out.Architectures, ", "))
+	if out.Group {
+		c.End(
+			toolutil.HintAction(actionGroupKeyGet, "read the key apt trusts this distribution with"),
+			toolutil.HintAction(actionGroupUpdate, "change its attributes"),
+		)
+		return b.String()
+	}
 	c.End(
 		toolutil.HintAction(actionKeyGet, "read the key apt trusts this distribution with"),
 		toolutil.HintAction(actionUpdate, "change its attributes"),
@@ -68,6 +83,10 @@ func FormatKeyMarkdown(out KeyOutput) string {
 	c := toolutil.NewCard(&b, "Debian Distribution Key: "+out.Codename)
 	c.Field("Codename", out.Codename)
 	c.Fence("Public Key", "text", out.PublicKey)
+	if out.Group {
+		c.End(toolutil.HintAction(actionGroupGet, "read the distribution the key signs"))
+		return b.String()
+	}
 	c.End(toolutil.HintAction(actionGet, "read the distribution the key signs"))
 	return b.String()
 }

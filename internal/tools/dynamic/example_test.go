@@ -478,6 +478,27 @@ func elementSchema(schema map[string]any) map[string]any {
 	return element
 }
 
+// TestExampleValue_RecentInstant_IsTheCurrentHour verifies that a date-time
+// saying when something already happened is given the current hour rather
+// than the future timestamp every other date-time takes: GitLab refuses an
+// external agent's audit event whose occurred_at lies more than an hour
+// ahead or more than 90 days back, so the shared 2030 example was refused.
+// Any other date-time keeps the shared example.
+func TestExampleValue_RecentInstant_IsTheCurrentHour(t *testing.T) {
+	fixed := time.Date(2026, time.December, 4, 10, 37, 12, 0, time.FixedZone("CET", 3600))
+	previous := exampleNow
+	exampleNow = func() time.Time { return fixed }
+	t.Cleanup(func() { exampleNow = previous })
+	dateTime := map[string]any{"type": "string", "format": "date-time"}
+
+	if got, want := exampleValue("occurred_at", dateTime), "2026-12-04T09:00:00Z"; got != want {
+		t.Errorf("exampleValue(occurred_at) = %#v, want %#v", got, want)
+	}
+	if got := exampleValue("expires_at", dateTime); got != exampleDateTime {
+		t.Errorf("exampleValue(expires_at) = %#v, want %#v", got, exampleDateTime)
+	}
+}
+
 // TestExampleValue_SchemaExamples_AreOfferedFirst verifies that a parameter
 // whose schema carries a JSON Schema example is offered that example, as the
 // schema writes it: a value its own schema accepts that the name alone could

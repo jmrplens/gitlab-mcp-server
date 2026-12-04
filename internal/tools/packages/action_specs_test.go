@@ -204,6 +204,29 @@ func TestActionSpecs_GroupListVersionFilter_SaysHowItMeetsIncludeVersionless(t *
 	}
 }
 
+// TestActionSpecs_PipelineListPerPage_PublishesGitLabsCeiling verifies the
+// pipeline list's schema bounds per_page to 1..20, the range GitLab accepts and
+// the handler holds a call to, rather than the shared ceiling of 100 every
+// other per_page takes: a per_page of 50 passed the published schema and was
+// then refused before any request.
+func TestActionSpecs_PipelineListPerPage_PublishesGitLabsCeiling(t *testing.T) {
+	byTool := packageSpecsByTool(t, ActionSpecs(testutil.NewTestClient(t, packageActionHandler())))
+	properties, ok := byTool[toolPackagePipelineList].Route.InputSchema["properties"].(map[string]any)
+	if !ok {
+		t.Fatal("pipeline list schema has no properties")
+	}
+	perPage, ok := properties["per_page"].(map[string]any)
+	if !ok {
+		t.Fatal("pipeline list schema has no per_page")
+	}
+	if got := perPage["maximum"]; got != maxPipelinesPerPage {
+		t.Errorf("per_page maximum = %v, want %d", got, maxPipelinesPerPage)
+	}
+	if got := perPage["minimum"]; got != 1 {
+		t.Errorf("per_page minimum = %v, want 1", got)
+	}
+}
+
 // TestActionSpecs_GetRoute_NotFoundIsAResultNotAnError verifies the get route
 // turns GitLab's 404 into the structured not-found output naming the package
 // and the project as the caller gave them, and hands every other refusal back

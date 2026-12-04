@@ -155,6 +155,38 @@ func TestClassify_EveryRefusal_LandsInItsOwnClass(t *testing.T) {
 	}
 }
 
+// TestRefusedByGitLab_OnlyAnAnswerGitLabGave reads the error Try builds from
+// each kind of unhappy answer and holds it to whether GitLab gave the
+// answer: a 404, a permission refusal and a tool error carrying GitLab's
+// status are; a handler's refusal before any request, a dispatcher's refusal
+// of the arguments or of the action, a protocol error and no error at all are
+// not. A scenario that drove a call at GitLab's refusal used to pass on any
+// error, including a refusal the server made before sending anything.
+func TestRefusedByGitLab_OnlyAnAnswerGitLabGave(t *testing.T) {
+	tryError := func(answer callResult) error { return errors.New(answer.describe()) }
+	cases := []struct {
+		name string
+		err  error
+		want bool
+	}{
+		{name: "not found", err: tryError(classify(errorResult("get package: GET http://gitlab.example/api/v4/projects/7/packages/helm/stable/charts/x.tgz: 404 {message: 404 Not Found}"), nil)), want: true},
+		{name: "forbidden", err: tryError(classify(errorResult("download: GET http://gitlab.example/api/v4/projects/7/packages/rpm/1/x.rpm: 401 {message: 401 Unauthorized}"), nil)), want: true},
+		{name: "another status GitLab answered", err: tryError(classify(errorResult("create: POST http://gitlab.example/api/v4/projects/404/x: 422 {error: invalid}"), nil)), want: true},
+		{name: "a handler's refusal before any request", err: tryError(classify(errorResult("package_nuget_index: project_id must be the numeric project ID, which GitLab's NuGet routes require; read it with project.get"), nil))},
+		{name: "a dispatcher's refusal of the arguments", err: tryError(classify(errorResult("missing required params: project_id"), nil))},
+		{name: "an action the dispatcher does not know", err: tryError(classify(errorResult(`unknown action "package.nope"`), nil))},
+		{name: "a protocol error", err: tryError(classify(nil, errors.New("calling tool: unknown tool")))},
+		{name: "no error", err: nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := RefusedByGitLab(tc.err); got != tc.want {
+				t.Errorf("RefusedByGitLab(%v) = %t, want %t", tc.err, got, tc.want)
+			}
+		})
+	}
+}
+
 // TestClassify_Success_IsOk checks that an ordinary answer is not classified
 // as anything.
 func TestClassify_Success_IsOk(t *testing.T) {

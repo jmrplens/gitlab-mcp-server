@@ -371,6 +371,32 @@ func Try[O any](s *Session, id ActionID, params map[string]any, opts ...CallOpti
 	return output, nil
 }
 
+// gitLabStatus matches the status client-go writes after the request it made,
+// "METHOD URL: 422 body", for any status GitLab can refuse with. Like
+// [answeredStatus] it asks for the colon and the space, so a number in a path
+// is not read as one.
+var gitLabStatus = regexp.MustCompile(`: [45]\d\d\b`)
+
+// RefusedByGitLab reports whether an error [Try] returned is GitLab's own
+// refusal: a 404, a 401 or 403, or another tool error whose text carries the
+// status GitLab answered with. It is false for arguments the dispatcher
+// rejected, an action it does not know, a handler's refusal before any
+// request (which names no status), a protocol or transport error and a result
+// that did not decode, so a scenario that drives a call at GitLab's refusal
+// cannot be passed by a call that never reached GitLab.
+func RefusedByGitLab(err error) bool {
+	if err == nil {
+		return false
+	}
+	said := err.Error()
+	for _, class := range []Failure{FailureNotFound, FailureForbidden} {
+		if strings.HasPrefix(said, e2ecalls.RefusedOutcome(string(class))+" ") {
+			return true
+		}
+	}
+	return strings.HasPrefix(said, e2ecalls.OutcomeToolError+" ") && gitLabStatus.MatchString(said)
+}
+
 // Undo runs an action from a cleanup: under the ledger's context, recorded as
 // a cleanup, and answering with the error rather than ending the test, since
 // one resource nobody can delete must not strand every other cleanup behind

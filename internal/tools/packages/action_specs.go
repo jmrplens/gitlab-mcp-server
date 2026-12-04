@@ -307,6 +307,14 @@ func packageOptions(actionName, individualTool string) toolutil.ActionSpecOption
 			}),
 		}
 	}
+	if actionName == actionNamePipelineList {
+		// GitLab restricts this list's per_page to 1..20, so the schema says
+		// so rather than taking the shared ceiling of 100, which the handler
+		// would refuse above 20.
+		options.InputSchemaOverrides = []toolutil.InputSchemaOverride{
+			toolutil.SchemaPropertyOverride("per_page", map[string]any{"minimum": 1, "maximum": maxPipelinesPerPage}),
+		}
+	}
 	if actionName == actionNameGet {
 		options.ParameterGuidance = map[string]toolutil.ParameterGuidance{
 			paramPackageID: {

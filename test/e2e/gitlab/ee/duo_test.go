@@ -19,7 +19,6 @@ package ee
 import (
 	"encoding/base64"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/edition"
@@ -37,23 +36,21 @@ const duoCloudEventID = "0f8fad5b-d9cb-469f-a165-70867728950e"
 
 // gitLabAnswered asserts that a call the instance may serve or refuse came
 // back either served or as GitLab's own refusal: a 404, a permission refusal
-// or another error GitLab answered, and never as arguments the dispatcher
-// rejected, an action it does not know, or a protocol error. It logs which,
-// since the answer depends on the Duo settings of the instance.
+// or another error carrying the status GitLab answered with
+// ([harness.RefusedByGitLab]), and never as arguments the dispatcher
+// rejected, an action it does not know, a handler's refusal before any
+// request, or a protocol error. It logs which, since the answer depends on
+// the Duo settings of the instance.
 func gitLabAnswered(e *harness.Env, id harness.ActionID, err error) {
 	e.T.Helper()
-	if err == nil {
+	switch {
+	case err == nil:
 		e.T.Logf("%s was served", id)
-		return
+	case harness.RefusedByGitLab(err):
+		e.T.Logf("%s was refused by GitLab: %s", id, err)
+	default:
+		e.T.Errorf("%s did not reach GitLab: %s", id, err)
 	}
-	said := err.Error()
-	for _, refused := range []string{string(harness.FailureNotFound), string(harness.FailureForbidden), string(harness.FailureToolError)} {
-		if strings.HasPrefix(said, refused) {
-			e.T.Logf("%s was refused by GitLab: %s", id, said)
-			return
-		}
-	}
-	e.T.Errorf("%s did not reach GitLab: %s", id, said)
 }
 
 // TestDuo_AgentPlatform_ReadsAndRefusals reads the agent privileges, which

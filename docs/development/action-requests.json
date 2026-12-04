@@ -43769,7 +43769,7 @@
       "handlers": [
         "vulnerabilities.ScanSAST"
       ],
-      "classic": "api",
+      "classic": "read_api",
       "requests": [
         {
           "kind": "rest",
@@ -43779,7 +43779,8 @@
             "sast_endpoint": "sast_endpoint"
           },
           "class": "mandatory",
-          "classic": "api",
+          "classic": "read_api",
+          "classic_declaration": "read-api-every-method",
           "sites": [
             "vulnerabilities.ScanSAST"
           ]

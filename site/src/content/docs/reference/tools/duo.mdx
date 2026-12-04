@@ -360,6 +360,8 @@ No parameters.
 | `content_base64` | `string`  | no        | Base64-encoded image content. Only one of file_path or content_base64 should be provided.                                                                    |
 | `file_path`      | `string`  | no        | Absolute path to a local image file on the MCP server filesystem. Alternative to content_base64. Only one of file_path or content_base64 should be provided. |
 
+Also needs exactly one of: `file_path`; `content_base64`.
+
 ### `duo.workflow_tool_list`
 
 > List the tools the GitLab Duo Agent Platform offers a flow. Returns: each tool as the Duo Workflow Service describes it. See also: [`duo.workflow_create`](#duoworkflow_create), [`duo.workflow_agent_privilege_list`](#duoworkflow_agent_privilege_list).

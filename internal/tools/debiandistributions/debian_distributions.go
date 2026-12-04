@@ -172,6 +172,9 @@ type Output struct {
 	ValidTimeDurationSeconds int64    `json:"valid_time_duration_seconds,omitempty"`
 	Components               []string `json:"components"`
 	Architectures            []string `json:"architectures"`
+	// Group is set when the distribution is a group's, so the card's next
+	// steps name the group actions; it is not published.
+	Group bool `json:"-"`
 }
 
 // ListOutput is one page of distributions.
@@ -179,6 +182,9 @@ type ListOutput struct {
 	toolutil.HintableOutput
 	Distributions []Output                  `json:"distributions"`
 	Pagination    toolutil.PaginationOutput `json:"pagination"`
+	// Group is set when the page is a group's, so the table's next steps
+	// name the group actions; it is not published.
+	Group bool `json:"-"`
 }
 
 // KeyOutput is the ASCII-armored public key GitLab signs a distribution's
@@ -187,6 +193,16 @@ type KeyOutput struct {
 	toolutil.HintableOutput
 	Codename  string `json:"codename"`
 	PublicKey string `json:"public_key"`
+	// Group is set when the distribution is a group's, so the card's next
+	// step names the group action; it is not published.
+	Group bool `json:"-"`
+}
+
+// groupScoped marks a distribution a group action answered as the group's,
+// and passes an error through.
+func groupScoped(out Output, err error) (Output, error) {
+	out.Group = err == nil
+	return out, err
 }
 
 // distributionResponse decodes the entity; Output carries the hint block
@@ -230,7 +246,9 @@ func ListGroup(ctx context.Context, client *gitlabclient.Client, input GroupList
 		return ListOutput{}, err
 	}
 	path := fmt.Sprintf(groupDistributionsPath, gl.PathEscape(input.GroupID.String()))
-	return list(ctx, client, path, listOptions{Page: input.Page, PerPage: input.PerPage, Codename: input.Codename, Fields: input.Fields})
+	out, err := list(ctx, client, path, listOptions{Page: input.Page, PerPage: input.PerPage, Codename: input.Codename, Fields: input.Fields})
+	out.Group = err == nil
+	return out, err
 }
 
 // GetProject reads one distribution of a project, through GET
@@ -250,7 +268,7 @@ func GetGroup(ctx context.Context, client *gitlabclient.Client, input GroupGetIn
 		return Output{}, err
 	}
 	path := fmt.Sprintf(groupDistributionPath, gl.PathEscape(input.GroupID.String()), url.PathEscape(input.Codename))
-	return send(ctx, client, opGet, http.MethodGet, path, nil)
+	return groupScoped(send(ctx, client, opGet, http.MethodGet, path, nil))
 }
 
 // KeyProject reads the public key of a project's distribution, through GET
@@ -270,7 +288,9 @@ func KeyGroup(ctx context.Context, client *gitlabclient.Client, input GroupGetIn
 		return KeyOutput{}, err
 	}
 	path := fmt.Sprintf(groupDistributionKeyPath, gl.PathEscape(input.GroupID.String()), url.PathEscape(input.Codename))
-	return readKey(ctx, client, path, input.Codename)
+	out, err := readKey(ctx, client, path, input.Codename)
+	out.Group = err == nil
+	return out, err
 }
 
 // CreateProject creates a distribution of a project, through POST
@@ -290,7 +310,7 @@ func CreateGroup(ctx context.Context, client *gitlabclient.Client, input GroupCr
 		return Output{}, err
 	}
 	path := fmt.Sprintf(groupDistributionsPath, gl.PathEscape(input.GroupID.String()))
-	return send(ctx, client, opCreate, http.MethodPost, path, createBody{Codename: input.Codename, Fields: input.Fields})
+	return groupScoped(send(ctx, client, opCreate, http.MethodPost, path, createBody{Codename: input.Codename, Fields: input.Fields}))
 }
 
 // UpdateProject changes a distribution of a project, through PUT
@@ -312,7 +332,7 @@ func UpdateGroup(ctx context.Context, client *gitlabclient.Client, input GroupUp
 		return Output{}, err
 	}
 	path := fmt.Sprintf(groupDistributionPath, gl.PathEscape(input.GroupID.String()), url.PathEscape(input.Codename))
-	return send(ctx, client, opUpdate, http.MethodPut, path, input.UpdateFields)
+	return groupScoped(send(ctx, client, opUpdate, http.MethodPut, path, input.UpdateFields))
 }
 
 // DeleteProject deletes a distribution of a project, through DELETE

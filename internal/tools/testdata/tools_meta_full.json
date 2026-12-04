@@ -12568,6 +12568,38 @@
         },
         "workflow_session_file_upload": {
           "additionalProperties": false,
+          "oneOf": [
+            {
+              "additionalProperties": true,
+              "properties": {
+                "file_path": {
+                  "minItems": 1,
+                  "minLength": 1,
+                  "not": {
+                    "type": "null"
+                  }
+                }
+              },
+              "required": [
+                "file_path"
+              ]
+            },
+            {
+              "additionalProperties": true,
+              "properties": {
+                "content_base64": {
+                  "minItems": 1,
+                  "minLength": 1,
+                  "not": {
+                    "type": "null"
+                  }
+                }
+              },
+              "required": [
+                "content_base64"
+              ]
+            }
+          ],
           "properties": {
             "content_base64": {
               "description": "Base64-encoded image content. Only one of file_path or content_base64 should be provided.",
@@ -48636,6 +48668,9 @@
           "properties": {
             "project_id": {
               "description": "Numeric project ID: GitLab's NuGet routes take no project path",
+              "examples": [
+                123
+              ],
               "type": [
                 "string",
                 "integer"
@@ -48671,6 +48706,9 @@
             },
             "project_id": {
               "description": "Numeric project ID: GitLab's NuGet routes take no project path",
+              "examples": [
+                123
+              ],
               "type": [
                 "string",
                 "integer"
@@ -48705,6 +48743,9 @@
             },
             "project_id": {
               "description": "Numeric project ID: GitLab's NuGet routes take no project path",
+              "examples": [
+                123
+              ],
               "type": [
                 "string",
                 "integer"
@@ -48739,6 +48780,9 @@
             },
             "project_id": {
               "description": "Numeric project ID: GitLab's NuGet routes take no project path",
+              "examples": [
+                123
+              ],
               "type": [
                 "string",
                 "integer"
@@ -48763,6 +48807,9 @@
           "properties": {
             "project_id": {
               "description": "Numeric project ID: GitLab's NuGet routes take no project path",
+              "examples": [
+                123
+              ],
               "type": [
                 "string",
                 "integer"
@@ -48786,6 +48833,9 @@
           "properties": {
             "project_id": {
               "description": "Numeric project ID: GitLab's NuGet routes take no project path",
+              "examples": [
+                123
+              ],
               "type": [
                 "string",
                 "integer"
@@ -48817,6 +48867,9 @@
             },
             "project_id": {
               "description": "Numeric project ID: GitLab's NuGet routes take no project path",
+              "examples": [
+                123
+              ],
               "type": [
                 "string",
                 "integer"
@@ -48846,6 +48899,9 @@
             },
             "project_id": {
               "description": "Numeric project ID: GitLab's NuGet routes take no project path",
+              "examples": [
+                123
+              ],
               "type": [
                 "string",
                 "integer"
@@ -48878,7 +48934,7 @@
             },
             "per_page": {
               "description": "Items per page, from 1 to 20 (GitLab's own ceiling for this list). Defaults to 20",
-              "maximum": 100,
+              "maximum": 20,
               "minimum": 1,
               "type": "integer"
             },
@@ -78191,6 +78247,18 @@
         },
         "container_registry_update": {
           "additionalProperties": false,
+          "anyOf": [
+            {
+              "required": [
+                "name"
+              ]
+            },
+            {
+              "required": [
+                "description"
+              ]
+            }
+          ],
           "properties": {
             "description": {
               "description": "New description of the registry, not blank",
@@ -78592,6 +78660,38 @@
         },
         "container_upstream_update": {
           "additionalProperties": false,
+          "anyOf": [
+            {
+              "required": [
+                "name"
+              ]
+            },
+            {
+              "required": [
+                "description"
+              ]
+            },
+            {
+              "required": [
+                "url"
+              ]
+            },
+            {
+              "required": [
+                "username"
+              ]
+            },
+            {
+              "required": [
+                "password"
+              ]
+            },
+            {
+              "required": [
+                "cache_validity_hours"
+              ]
+            }
+          ],
           "properties": {
             "cache_validity_hours": {
               "description": "New cache validity in hours",
@@ -78755,6 +78855,38 @@
         },
         "maven_local_upstream_create": {
           "additionalProperties": false,
+          "oneOf": [
+            {
+              "additionalProperties": true,
+              "properties": {
+                "local_group_id": {
+                  "minItems": 1,
+                  "minLength": 1,
+                  "not": {
+                    "type": "null"
+                  }
+                }
+              },
+              "required": [
+                "local_group_id"
+              ]
+            },
+            {
+              "additionalProperties": true,
+              "properties": {
+                "local_project_id": {
+                  "minItems": 1,
+                  "minLength": 1,
+                  "not": {
+                    "type": "null"
+                  }
+                }
+              },
+              "required": [
+                "local_project_id"
+              ]
+            }
+          ],
           "properties": {
             "cache_validity_hours": {
               "description": "Hours a cached file stays valid, 0 or more. GitLab defaults to 24",
@@ -78860,6 +78992,28 @@
         },
         "maven_local_upstream_update": {
           "additionalProperties": false,
+          "anyOf": [
+            {
+              "required": [
+                "name"
+              ]
+            },
+            {
+              "required": [
+                "description"
+              ]
+            },
+            {
+              "required": [
+                "cache_validity_hours"
+              ]
+            },
+            {
+              "required": [
+                "metadata_cache_validity_hours"
+              ]
+            }
+          ],
           "properties": {
             "cache_validity_hours": {
               "description": "New cache validity in hours",
@@ -79051,6 +79205,18 @@
         },
         "maven_registry_update": {
           "additionalProperties": false,
+          "anyOf": [
+            {
+              "required": [
+                "name"
+              ]
+            },
+            {
+              "required": [
+                "description"
+              ]
+            }
+          ],
           "properties": {
             "description": {
               "description": "New description of the registry, not blank",
@@ -79088,6 +79254,38 @@
         },
         "maven_registry_upstream_add": {
           "additionalProperties": false,
+          "oneOf": [
+            {
+              "additionalProperties": true,
+              "properties": {
+                "upstream_id": {
+                  "minItems": 1,
+                  "minLength": 1,
+                  "not": {
+                    "type": "null"
+                  }
+                }
+              },
+              "required": [
+                "upstream_id"
+              ]
+            },
+            {
+              "additionalProperties": true,
+              "properties": {
+                "local_upstream_id": {
+                  "minItems": 1,
+                  "minLength": 1,
+                  "not": {
+                    "type": "null"
+                  }
+                }
+              },
+              "required": [
+                "local_upstream_id"
+              ]
+            }
+          ],
           "properties": {
             "local_upstream_id": {
               "description": "ID of the local upstream to place in the registry. Exactly one of upstream_id and local_upstream_id",
@@ -79493,6 +79691,43 @@
         },
         "maven_upstream_update": {
           "additionalProperties": false,
+          "anyOf": [
+            {
+              "required": [
+                "name"
+              ]
+            },
+            {
+              "required": [
+                "description"
+              ]
+            },
+            {
+              "required": [
+                "url"
+              ]
+            },
+            {
+              "required": [
+                "username"
+              ]
+            },
+            {
+              "required": [
+                "password"
+              ]
+            },
+            {
+              "required": [
+                "cache_validity_hours"
+              ]
+            },
+            {
+              "required": [
+                "metadata_cache_validity_hours"
+              ]
+            }
+          ],
           "properties": {
             "cache_validity_hours": {
               "description": "New cache validity in hours",
@@ -79771,6 +80006,18 @@
         },
         "npm_registry_update": {
           "additionalProperties": false,
+          "anyOf": [
+            {
+              "required": [
+                "name"
+              ]
+            },
+            {
+              "required": [
+                "description"
+              ]
+            }
+          ],
           "properties": {
             "description": {
               "description": "New description of the registry, not blank",

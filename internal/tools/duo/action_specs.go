@@ -235,6 +235,9 @@ var duoMeta = map[string]duoActionMeta{
 		related:     []string{actionSessionFileGet, actionSessionFileDownload, actionWorkflowTrace},
 		description: "Upload an image to a GitLab Duo Agent Platform workflow. Returns: the file's id, filename, content type and size. See also: gitlab_duo_workflow_session_file_get.",
 		guidance:    workflowIDGuidance,
+		// The image comes from exactly one of the two sources, which the
+		// handler holds a call to before it sends anything.
+		enums: []toolutil.InputSchemaOverride{toolutil.SchemaOneOfRequired("file_path", "content_base64")},
 	},
 	toolSessionFileGet: {
 		usage:       "Read a file attached to a Duo Agent Platform workflow, with its contents base64-encoded." + duoAvailability,

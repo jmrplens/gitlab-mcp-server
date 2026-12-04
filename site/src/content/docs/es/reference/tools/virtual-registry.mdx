@@ -303,6 +303,8 @@ Además necesita al menos uno de estos: `enabled`; `keep_n_days_after_download`;
 | `description` | `string`  | no        | New description of the registry, not blank |
 | `name`        | `string`  | no        | New name of the registry, not blank        |
 
+Además necesita al menos uno de estos: `name`; `description`.
+
 ### `virtual_registry.container_registry_upstream_add`
 
 > Place a container upstream in a container virtual registry. Returns: the link with its ID and position. See also: [`virtual_registry.container_registry_upstream_move`](#virtual_registrycontainer_registry_upstream_move), [`virtual_registry.container_upstream_list`](#virtual_registrycontainer_upstream_list).
@@ -506,6 +508,8 @@ Además necesita al menos uno de estos: `enabled`; `keep_n_days_after_download`;
 | `url`                  | `string`  | no        | New URL, not blank          |
 | `username`             | `string`  | no        | New username                |
 
+Además necesita al menos uno de estos: `name`; `description`; `url`; `username`; `password`; `cache_validity_hours`.
+
 ### `virtual_registry.maven_cache_entry_delete`
 
 > Delete one cache entry of a remote Maven upstream. Requires confirmation. Returns: a success confirmation. See also: [`virtual_registry.maven_cache_entry_list`](#virtual_registrymaven_cache_entry_list).
@@ -576,6 +580,8 @@ Además necesita al menos uno de estos: `enabled`; `keep_n_days_after_download`;
 | `local_project_id`              | `integer` | no        | ID of the project whose Maven packages the upstream serves. Exactly one of local_group_id and local_project_id |
 | `metadata_cache_validity_hours` | `integer` | no        | Hours cached metadata stays valid, 1 or more. GitLab defaults to 1                                             |
 
+Además necesita exactamente uno de estos: `local_group_id`; `local_project_id`.
+
 ### `virtual_registry.maven_local_upstream_delete`
 
 > Delete a local Maven upstream. Requires confirmation. Returns: a success confirmation. See also: [`virtual_registry.maven_upstream_list`](#virtual_registrymaven_upstream_list).
@@ -624,6 +630,8 @@ Además necesita al menos uno de estos: `enabled`; `keep_n_days_after_download`;
 | `description`                   | `string`  | no        | New description                      |
 | `metadata_cache_validity_hours` | `integer` | no        | New metadata cache validity in hours |
 | `name`                          | `string`  | no        | New name, not blank                  |
+
+Además necesita al menos uno de estos: `name`; `description`; `cache_validity_hours`; `metadata_cache_validity_hours`.
 
 ### `virtual_registry.maven_registry_create`
 
@@ -719,6 +727,8 @@ Además necesita al menos uno de estos: `enabled`; `keep_n_days_after_download`;
 | `description` | `string`  | no        | New description of the registry, not blank |
 | `name`        | `string`  | no        | New name of the registry, not blank        |
 
+Además necesita al menos uno de estos: `name`; `description`.
+
 ### `virtual_registry.maven_registry_upstream_add`
 
 > Place a remote or local Maven upstream in a Maven virtual registry. Returns: the link with its ID and position. See also: [`virtual_registry.maven_registry_upstream_move`](#virtual_registrymaven_registry_upstream_move), [`virtual_registry.maven_upstream_list`](#virtual_registrymaven_upstream_list).
@@ -735,6 +745,8 @@ Además necesita al menos uno de estos: `enabled`; `keep_n_days_after_download`;
 | `registry_id`       | `integer` | sí        | Maven virtual registry ID                                                                            |
 | `local_upstream_id` | `integer` | no        | ID of the local upstream to place in the registry. Exactly one of upstream_id and local_upstream_id  |
 | `upstream_id`       | `integer` | no        | ID of the remote upstream to place in the registry. Exactly one of upstream_id and local_upstream_id |
+
+Además necesita exactamente uno de estos: `upstream_id`; `local_upstream_id`.
 
 ### `virtual_registry.maven_registry_upstream_list`
 
@@ -940,6 +952,8 @@ Además necesita al menos uno de estos: `enabled`; `keep_n_days_after_download`;
 | `url`                           | `string`  | no        | New URL, not blank                   |
 | `username`                      | `string`  | no        | New username                         |
 
+Además necesita al menos uno de estos: `name`; `description`; `url`; `username`; `password`; `cache_validity_hours`; `metadata_cache_validity_hours`.
+
 ### `virtual_registry.npm_cache_entry_delete`
 
 > Delete one cache entry of a remote npm upstream. Requires confirmation. Returns: a success confirmation. See also: [`virtual_registry.npm_cache_entry_list`](#virtual_registrynpm_cache_entry_list).
@@ -1066,6 +1080,8 @@ Además necesita al menos uno de estos: `enabled`; `keep_n_days_after_download`;
 | `registry_id` | `integer` | sí        | Virtual registry ID                        |
 | `description` | `string`  | no        | New description of the registry, not blank |
 | `name`        | `string`  | no        | New name of the registry, not blank        |
+
+Además necesita al menos uno de estos: `name`; `description`.
 
 ### `virtual_registry.npm_registry_upstream_add`
 

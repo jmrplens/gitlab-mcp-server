@@ -35567,7 +35567,7 @@ Scan a file's content with GitLab's SAST scanner service. Returns: the scanner's
 - `project_id` (string or integer) (required): ID or URL-encoded path of the project the file belongs to
 - `sast_endpoint` (string): Name of the SAST scanner service endpoint to call, which must contain scan (default: scan)
 
-Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_vulnerability_severity_count
 

@@ -20,11 +20,11 @@
 
 | Metric                                                |  Value |
 | ----------------------------------------------------- | -----: |
-| Total test functions                                  | 25,260 |
-| Unit test functions                                   | 23,300 |
-| E2E test functions                                    |  1,960 |
+| Total test functions                                  | 25,265 |
+| Unit test functions                                   | 23,304 |
+| E2E test functions                                    |  1,961 |
 | cmd test functions                                    |  6,261 |
-| Test files (internal/)                                |    874 |
+| Test files (internal/)                                |    875 |
 | Test files (cmd/)                                     |    529 |
 | Test files (test/e2e/)                                |    480 |
 | Tool sub-packages tested                              |    186 |
@@ -37,9 +37,9 @@
 
 | Pattern                                |  Count |     % |
 | -------------------------------------- | -----: | ----: |
-| `TestFunc_Scenario` (2-part)           | 14,173 | 56.1% |
+| `TestFunc_Scenario` (2-part)           | 14,174 | 56.1% |
 | `TestFunc` (no underscore)             |    945 |  3.7% |
-| `TestFunc_Scenario_Expected` (3+ part) | 10,142 | 40.2% |
+| `TestFunc_Scenario_Expected` (3+ part) | 10,146 | 40.2% |
 
 ## Test Distribution
 
@@ -49,10 +49,10 @@
 | ----------------------- | -------------: | ---------: | ----------------------------------------------------------------------------------------------- |
 | Core packages           |          4,394 |        273 | shared runtime packages such as config, GitLab client, OAuth, resources, prompts, and utilities |
 | Tools orchestration     |            459 |         17 | registration, meta-tool dispatch, safe mode, validation, markdown, and routing tests            |
-| Tool sub-packages (186) |         12,186 |        584 | domain-specific GitLab tool handlers                                                            |
-| E2E integration         |          1,960 |        480 | build-tagged; only test/e2e/gitlab and test/e2e/orbit need a real instance                      |
+| Tool sub-packages (186) |         12,190 |        585 | domain-specific GitLab tool handlers                                                            |
+| E2E integration         |          1,961 |        480 | build-tagged; only test/e2e/gitlab and test/e2e/orbit need a real instance                      |
 | cmd packages            |          6,261 |        529 | server entry point and developer command utilities                                              |
-| **Total**               |     **25,260** |  **1,883** |                                                                                                 |
+| **Total**               |     **25,265** |  **1,884** |                                                                                                 |
 
 ### Core Packages
 
@@ -104,11 +104,11 @@
 | mergerequests     |   381 |   100.0% |    36 |
 | users             |   347 |   100.0% |    62 |
 | groups            |   345 |   100.0% |    38 |
-| dynamic           |   328 |   100.0% |     2 |
+| dynamic           |   329 |   100.0% |     2 |
 | issues            |   327 |   100.0% |    27 |
 | search            |   197 |   100.0% |    13 |
 | jobs              |   194 |   100.0% |    18 |
-| packages          |   188 |   100.0% |    12 |
+| packages          |   189 |   100.0% |    12 |
 | orbit             |   176 |    99.9% |    21 |
 | commits           |   164 |   100.0% |    15 |
 | pipelines         |   161 |   100.0% |    13 |
@@ -166,7 +166,7 @@
 | customattributes        |         46 |          2 |   100.0% |         4 |
 | customemoji             |         39 |          3 |   100.0% |         3 |
 | dbmigrations            |          7 |          1 |   100.0% |         1 |
-| debiandistributions     |          9 |          2 |      n/a |        12 |
+| debiandistributions     |         10 |          2 |      n/a |        12 |
 | dependencies            |         31 |          4 |   100.0% |         6 |
 | dependencyfirewall      |         23 |          3 |   100.0% |         1 |
 | dependencyproxy         |          4 |          1 |   100.0% |         1 |
@@ -177,7 +177,7 @@
 | dockerfiletemplates     |         25 |          3 |   100.0% |         2 |
 | dorametrics             |         27 |          3 |   100.0% |         3 |
 | duo                     |         48 |          6 |      n/a |        18 |
-| dynamic                 |        328 |          9 |   100.0% |         2 |
+| dynamic                 |        329 |          9 |   100.0% |         2 |
 | dynamiccatalog          |         14 |          1 |   100.0% |         0 |
 | elicitationtools        |         75 |          2 |   100.0% |         4 |
 | enterpriseusers         |         48 |          3 |   100.0% |         5 |
@@ -257,8 +257,8 @@
 | namespaces              |         52 |          2 |   100.0% |         4 |
 | notifications           |         41 |          2 |   100.0% |         6 |
 | orbit                   |        176 |         13 |    99.9% |        21 |
-| packageformats          |         16 |          5 |      n/a |        39 |
-| packages                |        188 |          8 |   100.0% |        12 |
+| packageformats          |         17 |          6 |      n/a |        39 |
+| packages                |        189 |          8 |   100.0% |        12 |
 | pages                   |         67 |          2 |   100.0% |         9 |
 | pipelines               |        161 |          6 |   100.0% |        13 |
 | pipelineschedules       |        117 |          4 |   100.0% |        12 |
@@ -319,7 +319,7 @@
 | wikis                   |         91 |          3 |   100.0% |        11 |
 | workitems               |        147 |          6 |   100.0% |         6 |
 | workitemsavedviews      |         63 |          4 |   100.0% |         7 |
-| **Total**               | **12,186** |    **584** |          | **1,480** |
+| **Total**               | **12,190** |    **585** |          | **1,480** |
 
 </details>
 

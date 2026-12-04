@@ -50,7 +50,11 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		vulnerabilityReadSpec(specArchiveExportGet, toolutil.RouteAction(client, GetArchiveExport), toolVulnArchiveExportGet),
 		vulnerabilityReadSpec(specArchiveExportDownload, toolutil.RouteAction(client, DownloadArchiveExport), toolVulnArchiveExportDownload),
 		vulnerabilityReadSpec(specOccurrenceList, toolutil.RouteAction(client, ListOccurrenceVulnerabilities), toolVulnOccurrenceList),
-		vulnerabilityCreateSpec(specSASTScan, toolutil.RouteAction(client, ScanSAST), toolVulnSASTScan),
+		// The SAST scan is a POST that stores nothing and relays the
+		// scanner's answer: GitLab grants the route read_api for that reason
+		// (ee/lib/api/security_scans.rb), so it is a read, served in
+		// read-only mode and run rather than previewed in safe mode.
+		vulnerabilityReadSpec(specSASTScan, toolutil.RouteAction(client, ScanSAST), toolVulnSASTScan),
 	}
 }
 

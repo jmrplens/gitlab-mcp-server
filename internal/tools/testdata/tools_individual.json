@@ -185743,6 +185743,9 @@
       "properties": {
         "project_id": {
           "description": "Numeric project ID: GitLab's NuGet routes take no project path",
+          "examples": [
+            123
+          ],
           "type": [
             "string",
             "integer"
@@ -185813,6 +185816,9 @@
         },
         "project_id": {
           "description": "Numeric project ID: GitLab's NuGet routes take no project path",
+          "examples": [
+            123
+          ],
           "type": [
             "string",
             "integer"
@@ -185884,6 +185890,9 @@
         },
         "project_id": {
           "description": "Numeric project ID: GitLab's NuGet routes take no project path",
+          "examples": [
+            123
+          ],
           "type": [
             "string",
             "integer"
@@ -185955,6 +185964,9 @@
         },
         "project_id": {
           "description": "Numeric project ID: GitLab's NuGet routes take no project path",
+          "examples": [
+            123
+          ],
           "type": [
             "string",
             "integer"
@@ -186014,6 +186026,9 @@
       "properties": {
         "project_id": {
           "description": "Numeric project ID: GitLab's NuGet routes take no project path",
+          "examples": [
+            123
+          ],
           "type": [
             "string",
             "integer"
@@ -186072,6 +186087,9 @@
       "properties": {
         "project_id": {
           "description": "Numeric project ID: GitLab's NuGet routes take no project path",
+          "examples": [
+            123
+          ],
           "type": [
             "string",
             "integer"
@@ -186138,6 +186156,9 @@
         },
         "project_id": {
           "description": "Numeric project ID: GitLab's NuGet routes take no project path",
+          "examples": [
+            123
+          ],
           "type": [
             "string",
             "integer"
@@ -186202,6 +186223,9 @@
         },
         "project_id": {
           "description": "Numeric project ID: GitLab's NuGet routes take no project path",
+          "examples": [
+            123
+          ],
           "type": [
             "string",
             "integer"
@@ -186269,7 +186293,7 @@
         },
         "per_page": {
           "description": "Items per page, from 1 to 20 (GitLab's own ceiling for this list). Defaults to 20",
-          "maximum": 100,
+          "maximum": 20,
           "minimum": 1,
           "type": "integer"
         },
@@ -278624,9 +278648,9 @@
     },
     "annotations": {
       "destructiveHint": false,
-      "idempotentHint": false,
+      "idempotentHint": true,
       "openWorldHint": true,
-      "readOnlyHint": false
+      "readOnlyHint": true
     }
   },
   {
