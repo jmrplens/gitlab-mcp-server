@@ -124,9 +124,11 @@ func TestUsageExport_PublishesTheCSV_WithTheLicenseKeyRedacted(t *testing.T) {
 }
 
 // TestRedactLicenseKey_HeaderShapes_RedactOnlyTheKeyRow holds the redaction
-// to the License Key row wherever it stands in the header, to the line ending
-// GitLab wrote, to a CSV that has no such row, and to an unreadable header
-// that is refused rather than published.
+// to the License Key row wherever it stands in the header and to the line
+// ending GitLab wrote, and holds a header that ends without that row, or that
+// does not read as CSV, to a refusal rather than content published with the
+// key in it. A License Key cell after the separator is data, but a header
+// that ended before any key row is refused all the same.
 func TestRedactLicenseKey_HeaderShapes_RedactOnlyTheKeyRow(t *testing.T) {
 	tests := []struct {
 		name, in, want string
@@ -135,8 +137,13 @@ func TestRedactLicenseKey_HeaderShapes_RedactOnlyTheKeyRow(t *testing.T) {
 		{name: "unquoted key", in: "License Key,abc\n,\nDate,Count\n", want: "License Key,REDACTED\n,\nDate,Count\n"},
 		{name: "key after another row", in: "Email,a@b.test\r\nLicense Key,\"x\r\ny\"\r\n,\r\n", want: "Email,a@b.test\r\nLicense Key,REDACTED\r\n,\r\n"},
 		{name: "key on the last line", in: "License Key,abc", want: "License Key,REDACTED"},
-		{name: "no key row", in: "Date,Active User Count\n2026-12-01,3\n", want: "Date,Active User Count\n2026-12-01,3\n"},
-		{name: "a key cell after the separator is data", in: ",\nLicense Key,abc\n", want: ",\nLicense Key,abc\n"},
+		{name: "no key row", in: "Date,Active User Count\n2026-12-01,abc\n", wantErr: true},
+		{name: "a key cell after the separator", in: ",\nLicense Key,abc\n", wantErr: true},
+		{name: "byte order mark before the key", in: "\xef\xbb\xbfLicense Key,abc\n,\n", wantErr: true},
+		{name: "recased label", in: "license key,abc\n,\n", wantErr: true},
+		{name: "a column in front of the key", in: "Instance,License Key,abc\n,\n", wantErr: true},
+		{name: "header without the key row", in: "Email,abc@b.test\n,\n", wantErr: true},
+		{name: "empty export", in: "", wantErr: true},
 		{name: "unterminated quote", in: "License Key,\"abc\n", wantErr: true},
 	}
 	for _, tt := range tests {
@@ -160,6 +167,17 @@ func TestRedactLicenseKey_HeaderShapes_RedactOnlyTheKeyRow(t *testing.T) {
 func TestUsageExport_UnreadableCSV_IsWithheld(t *testing.T) {
 	var got atomic.Value
 	_, err := UsageExport(t.Context(), licensesClient(t, http.StatusOK, "csv:License Key,\"SecretKeyBlob\n", &got), UsageExportInput{})
+	if err == nil || !strings.Contains(err.Error(), "withheld") || strings.Contains(err.Error(), "SecretKeyBlob") {
+		t.Errorf("error = %v, want the refusal that withholds the export", err)
+	}
+}
+
+// TestUsageExport_HeaderWithoutKeyRow_IsWithheld holds an export whose
+// header ends without a License Key row GitLab's label names, here behind a
+// byte order mark, to an error that publishes none of it.
+func TestUsageExport_HeaderWithoutKeyRow_IsWithheld(t *testing.T) {
+	var got atomic.Value
+	_, err := UsageExport(t.Context(), licensesClient(t, http.StatusOK, "csv:\xef\xbb\xbfLicense Key,SecretKeyBlob\n,\nDate,Count\n", &got), UsageExportInput{})
 	if err == nil || !strings.Contains(err.Error(), "withheld") || strings.Contains(err.Error(), "SecretKeyBlob") {
 		t.Errorf("error = %v, want the refusal that withholds the export", err)
 	}

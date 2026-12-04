@@ -50,7 +50,7 @@ const (
 	hintLicenseNotFound  = "GitLab holds no license with that id: verify it with admin.license_list. A Community Edition instance mounts no license API and answers 404 to every license route"
 	hintLicensesMissing  = "the license API is mounted only by GitLab's Enterprise Edition codebase, so a Community Edition instance answers 404"
 	hintUsageTooLarge    = "the usage export is larger than the server reads in one response"
-	hintUsageUnreadable  = "the usage export could not be read as CSV, so it is withheld rather than risk publishing the license key its header rows carry"
+	hintUsageUnreadable  = "the usage export's header could not be read as CSV or has no License Key row where GitLab writes one, so it is withheld rather than risk publishing the license key its header rows carry"
 	hintRefreshThrottled = "GitLab limits how often billable users are recalculated. Wait before asking again"
 )
 
@@ -174,12 +174,19 @@ func UsageExport(ctx context.Context, client *gitlabclient.Client, _ UsageExport
 	return UsageExportOutput{SizeBytes: body.Len(), Content: content}, nil
 }
 
+// errNoLicenseKeyRow is what [redactLicenseKey] answers a usage export whose
+// header ends, at the blank separator row or at the end of the content,
+// without the License Key row. It names no byte of the content.
+var errNoLicenseKeyRow = errors.New("the usage export's header carries no " + licenseKeyCell + " row")
+
 // redactLicenseKey replaces the value of the usage export's License Key row
 // with [toolutil.RedactedSecretValue], leaving every other byte as GitLab
 // sent it. The key is a multi-line block GitLab's CSV writer quotes, so the
-// rows are read as CSV, up to the blank separator row that ends the header;
-// a header that does not read as CSV is an error rather than content
-// published unredacted.
+// rows are read as CSV, up to the blank separator row that ends the header.
+// It fails closed: a header that does not read as CSV, and one that ends
+// before any row whose first cell is License Key (a renamed or recased
+// label, a byte order mark before it, a column put in front of it), are
+// errors rather than content published with the key in it.
 func redactLicenseKey(content string) (string, error) {
 	reader := csv.NewReader(strings.NewReader(content))
 	reader.FieldsPerRecord = -1
@@ -187,7 +194,7 @@ func redactLicenseKey(content string) (string, error) {
 		start := reader.InputOffset()
 		record, err := reader.Read()
 		if errors.Is(err, io.EOF) {
-			return content, nil
+			return "", errNoLicenseKeyRow
 		}
 		if err != nil {
 			return "", err
@@ -204,7 +211,7 @@ func redactLicenseKey(content string) (string, error) {
 			return content[:start] + row + content[end:], nil
 		}
 		if strings.Join(record, "") == "" {
-			return content, nil
+			return "", errNoLicenseKeyRow
 		}
 	}
 }

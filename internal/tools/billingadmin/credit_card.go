@@ -27,10 +27,13 @@ const paramMaskNumber = "credit_card_mask_number"
 
 // The hints of a refused card validation. The route is the Community
 // Edition's own, so a 404 means the user does not exist rather than an
-// unmounted route; 401 or 403 answer a caller who is not an administrator.
+// unmounted route; 401 or 403 answer a caller who is not an administrator;
+// 400 or 422 answer values it does not accept, and the one moment the route
+// takes is a date and time rather than the billing routes' plain dates.
 const (
 	hintCardUserNotFound = "GitLab finds no such user. Pass the user's numeric ID, as user.get shows it"
 	hintCardRefused      = "recording a credit card validation needs an administrator token"
+	hintCardInvalid      = "GitLab refused the values, and the message names the parameter. credit_card_validated_at is an ISO 8601 date and time, such as 2026-12-04T10:00:00Z"
 )
 
 // CreditCardInput records that a user validated a credit card. The card's
@@ -155,7 +158,7 @@ func creditCardRefusal(err error) error {
 	case toolutil.IsHTTPStatus(err, http.StatusNotFound):
 		return toolutil.WrapErrWithHint(opCreditCard, err, hintCardUserNotFound)
 	case toolutil.IsHTTPStatus(err, http.StatusBadRequest), toolutil.IsHTTPStatus(err, http.StatusUnprocessableEntity):
-		return toolutil.WrapErrWithHint(opCreditCard, err, hintBillingInvalid)
+		return toolutil.WrapErrWithHint(opCreditCard, err, hintCardInvalid)
 	case toolutil.IsPermissionRefusal(err):
 		return toolutil.WrapErrWithHint(opCreditCard, err, hintCardRefused)
 	default:

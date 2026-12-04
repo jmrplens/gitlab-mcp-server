@@ -257,7 +257,8 @@ func TestCreditCardUpdate_Refusals_CarryTheirHints(t *testing.T) {
 		want, notWant string
 	}{
 		{status: http.StatusNotFound, want: "user.get", notWant: "Enterprise Edition"},
-		{status: http.StatusBadRequest, want: "names the parameter"},
+		{status: http.StatusBadRequest, want: "ISO 8601 date and time", notWant: "YYYY-MM-DD"},
+		{status: http.StatusUnprocessableEntity, want: "names the parameter", notWant: "YYYY-MM-DD"},
 		{status: http.StatusForbidden, want: "administrator token"},
 		{status: http.StatusUnauthorized, want: "administrator token"},
 		{status: http.StatusConflict, want: "refused", notWant: "administrator"},

@@ -7,8 +7,8 @@
 // governance (issue 1952) and of licensing and namespace billing (issue
 // 1950) that only an Enterprise Edition instance serves, once each, for the
 // reason actions_test.go gives. The five experiments actions answer GitLab
-// team members only and are exempted in cmd/audit_e2e_coverage/exemptions.go
-// instead.
+// team members only, so their scenario holds each to the 403 an instance
+// answers only because it mounts the route.
 
 package ee
 
@@ -21,6 +21,15 @@ const (
 	actionAdminLicenseGetByID      harness.ActionID = "admin.license_get_by_id"
 	actionAdminLicenseUsageExport  harness.ActionID = "admin.license_usage_export"
 	actionAdminLicenseRefreshUsers harness.ActionID = "admin.license_refresh_billable_users"
+)
+
+// The experiments API, which answers GitLab team members only.
+const (
+	actionAdminExperimentList             harness.ActionID = "admin.experiment_list"
+	actionAdminExperimentAssignmentGet    harness.ActionID = "admin.experiment_assignment_get"
+	actionAdminExperimentAssignmentCreate harness.ActionID = "admin.experiment_assignment_create"
+	actionAdminExperimentAssignmentDelete harness.ActionID = "admin.experiment_assignment_delete"
+	actionAdminExperimentCacheDelete      harness.ActionID = "admin.experiment_cache_delete"
 )
 
 // A namespace's subscription, plan settings, compute minutes, add-on
