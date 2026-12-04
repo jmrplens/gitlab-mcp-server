@@ -5,7 +5,6 @@ package groups
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"strings"
@@ -38,13 +37,16 @@ type HookEventListInput struct {
 }
 
 // HookEventOutput is one delivery of a group hook, as GitLab's
-// API::Entities::WebHookLog exposes it.
+// API::Entities::WebHookLog exposes it. RequestData is the payload the hook
+// sent, a JSON object, published as decoded JSON: a json.RawMessage would
+// be given a byte-array schema, which the individual surface validates the
+// object against and refuses.
 type HookEventOutput struct {
 	ID                int64             `json:"id"`
 	URL               string            `json:"url"`
 	Trigger           string            `json:"trigger"`
 	RequestHeaders    map[string]string `json:"request_headers,omitempty"`
-	RequestData       json.RawMessage   `json:"request_data,omitempty"`
+	RequestData       any               `json:"request_data,omitempty"`
 	ResponseHeaders   map[string]string `json:"response_headers,omitempty"`
 	ResponseBody      string            `json:"response_body,omitempty"`
 	ExecutionDuration float64           `json:"execution_duration"`
@@ -75,7 +77,7 @@ type hookEventAPI struct {
 	URL               string            `json:"url"`
 	Trigger           string            `json:"trigger"`
 	RequestHeaders    map[string]string `json:"request_headers"`
-	RequestData       json.RawMessage   `json:"request_data"`
+	RequestData       any               `json:"request_data"`
 	ResponseHeaders   map[string]string `json:"response_headers"`
 	ResponseBody      string            `json:"response_body"`
 	ExecutionDuration float64           `json:"execution_duration"`

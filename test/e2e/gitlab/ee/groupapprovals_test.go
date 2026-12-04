@@ -129,8 +129,10 @@ func newMemberFixture(e *harness.Env, prefix string) memberFixture {
 }
 
 // TestGroupMemberOverride_WithoutLDAP_IsRefused sets and removes the LDAP
-// override of a member no LDAP link synced, which GitLab refuses, and each
-// refusal names the LDAP group link the override needs.
+// override of a member no LDAP link synced. GitLab refuses each with a 403,
+// which only the mounted route answers (an unmounted or misspelled route
+// answers the catch-all 404, and the hint follows that too). Each refusal
+// also names the LDAP group link the override needs.
 func TestGroupMemberOverride_WithoutLDAP_IsRefused(t *testing.T) {
 	e := harness.New(t, harness.Needs(harness.NeedAdmin))
 
@@ -140,7 +142,7 @@ func TestGroupMemberOverride_WithoutLDAP_IsRefused(t *testing.T) {
 		s := e.On(surface)
 		params := map[string]any{"group_id": f.group.IDParam(), "user_id": f.member.ID}
 		for _, action := range []harness.ActionID{actionGroupMemberOverrideSet, actionGroupMemberOverrideRemove} {
-			refused := harness.ExpectToolError(s, action, params, "LDAP")
+			refused := harness.ExpectToolError(s, action, params, "403")
 			assertMentions(e, string(action)+" of a member no LDAP link synced", refused, "LDAP group link")
 		}
 	})

@@ -19,15 +19,19 @@ import (
 )
 
 // TestMemberDirectList_Success_SendsTheDirectRoute holds the direct members
-// to GET /groups/:id/members, not /members/all, with the query it was given.
+// to GET /groups/:id/members, not /members/all, with the filters it was
+// given, and to no order_by or sort, which that route does not read.
 func TestMemberDirectList_Success_SendsTheDirectRoute(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.EscapedPath() != "/api/v4/groups/my%2Fgroup/members" || r.URL.Query().Get("query") != "jane" {
-			t.Errorf("request = %s?%s, want the direct members filtered by jane", r.URL.EscapedPath(), r.URL.RawQuery)
+		q := r.URL.Query()
+		if r.URL.EscapedPath() != "/api/v4/groups/my%2Fgroup/members" || q.Get("query") != "jane" ||
+			q.Get("user_ids[]") != "3" || q.Get("show_seat_info") != "true" || q.Has("order_by") || q.Has("sort") {
+			t.Errorf("request = %s?%s, want the direct members filtered by jane, user 3 and seat info, unordered", r.URL.EscapedPath(), r.URL.RawQuery)
 		}
 		testutil.RespondJSONWithPagination(w, http.StatusOK, `[{"id":3,"username":"jane","access_level":30,"locked":true}]`, testutil.PaginationHeaders{Page: "1", PerPage: "20", Total: "1", TotalPages: "1"})
 	}))
-	out, err := MemberDirectList(t.Context(), client, MembersListInput{GroupID: "my/group", Query: "jane"})
+	seatInfo := true
+	out, err := MemberDirectList(t.Context(), client, MemberDirectListInput{GroupID: "my/group", Query: "jane", UserIDs: []int64{3}, ShowSeatInfo: &seatInfo})
 	if err != nil {
 		t.Fatalf("MemberDirectList() error: %v", err)
 	}
@@ -64,7 +68,7 @@ func TestDirectLists_Refusals(t *testing.T) {
 		call   func(context.Context, *gitlabclient.Client) error
 	}{
 		{name: "members without group", want: "group_id", call: func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := MemberDirectList(ctx, c, MembersListInput{})
+			_, err := MemberDirectList(ctx, c, MemberDirectListInput{})
 			return err
 		}},
 		{name: "subgroups without group", want: "group_id", call: func(ctx context.Context, c *gitlabclient.Client) error {
@@ -76,7 +80,7 @@ func TestDirectLists_Refusals(t *testing.T) {
 			return err
 		}},
 		{name: "members of a missing group", status: http.StatusNotFound, want: "group.get", call: func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := MemberDirectList(ctx, c, MembersListInput{GroupID: "7"})
+			_, err := MemberDirectList(ctx, c, MemberDirectListInput{GroupID: "7"})
 			return err
 		}},
 		{name: "subgroups of a missing group", status: http.StatusNotFound, want: "group.subgroups", call: func(ctx context.Context, c *gitlabclient.Client) error {
@@ -84,7 +88,7 @@ func TestDirectLists_Refusals(t *testing.T) {
 			return err
 		}},
 		{name: "members with an undecodable capture", status: http.StatusOK, want: "group_member_direct_list", call: func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := MemberDirectList(ctx, c, MembersListInput{GroupID: "7"})
+			_, err := MemberDirectList(ctx, c, MemberDirectListInput{GroupID: "7"})
 			return err
 		}},
 	}
@@ -113,7 +117,7 @@ func TestDirectLists_Refusals(t *testing.T) {
 func TestDirectLists_CarriesTheCallersContext(t *testing.T) {
 	calls := map[string]func(context.Context, *gitlabclient.Client) error{
 		"members": func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := MemberDirectList(ctx, c, MembersListInput{GroupID: "7"})
+			_, err := MemberDirectList(ctx, c, MemberDirectListInput{GroupID: "7"})
 			return err
 		},
 		"subgroups": func(ctx context.Context, c *gitlabclient.Client) error {

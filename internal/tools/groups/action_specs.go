@@ -520,7 +520,7 @@ func applyGroupInputEnums(individualTool string, options *toolutil.ActionSpecOpt
 				"enum": []any{"name", "path", "id", "similarity"},
 			}),
 		)
-	case "gitlab_group_members_list", toolGroupMemberDirectList:
+	case "gitlab_group_members_list":
 		options.InputSchemaOverrides = append(
 			options.InputSchemaOverrides,
 			toolutil.SchemaPropertyOverride("order_by", map[string]any{

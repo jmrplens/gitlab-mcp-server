@@ -13,12 +13,38 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
+// MemberDirectListInput names the group whose direct members are listed and
+// the filters GET /groups/:id/members takes. It has no order_by or sort:
+// that route declares neither and GitLab never reads them there, so an
+// ordering sent to it would be dropped without an error.
+type MemberDirectListInput struct {
+	GroupID      toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
+	Query        string               `json:"query,omitempty"          jsonschema:"Filter members by name or username"`
+	UserIDs      []int64              `json:"user_ids,omitempty"       jsonschema:"Filter the result to the given user IDs"`
+	ShowSeatInfo *bool                `json:"show_seat_info,omitempty" jsonschema:"Include seat information for each member (Premium/Ultimate)"`
+	toolutil.PaginationInput
+}
+
+// memberDirectListOptions builds the query of the direct members listing:
+// the page and the three filters, and nothing else.
+func memberDirectListOptions(input MemberDirectListInput) *gl.ListGroupMembersOptions {
+	opts := &gl.ListGroupMembersOptions{ShowSeatInfo: input.ShowSeatInfo}
+	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
+	if input.Query != "" {
+		opts.Query = new(input.Query)
+	}
+	if len(input.UserIDs) > 0 {
+		opts.UserIDs = &input.UserIDs
+	}
+	return opts
+}
+
 // MemberDirectList lists a page of a group's direct members, through
 // Groups.ListGroupMembers (GET /groups/:id/members). group.members lists
 // every member, the inherited ones included, through GET
 // /groups/:id/members/all; this action leaves out a member who reaches the
 // group only through an ancestor or an invited group.
-func MemberDirectList(ctx context.Context, client *gitlabclient.Client, input MembersListInput) (MemberListOutput, error) {
+func MemberDirectList(ctx context.Context, client *gitlabclient.Client, input MemberDirectListInput) (MemberListOutput, error) {
 	const op = "group_member_direct_list"
 	if err := ctx.Err(); err != nil {
 		return MemberListOutput{}, err
@@ -27,7 +53,7 @@ func MemberDirectList(ctx context.Context, client *gitlabclient.Client, input Me
 		return MemberListOutput{}, toolutil.ErrRequiredString(op, paramGroupID)
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	members, resp, err := client.GL().Groups.ListGroupMembers(string(input.GroupID), membersListOptions(input), gl.WithContext(ctx))
+	members, resp, err := client.GL().Groups.ListGroupMembers(string(input.GroupID), memberDirectListOptions(input), gl.WithContext(ctx))
 	if err != nil {
 		return MemberListOutput{}, toolutil.WrapErrWithStatusHint(op, err, http.StatusNotFound,
 			"verify group_id with group.get; private group membership requires the caller to be a member")

@@ -103,7 +103,7 @@ func Resolve(ctx context.Context, client *gitlabclient.Client, input ResolveInpu
 		return Output{}, toolutil.ErrRequiredString(op, "discussion_id")
 	}
 	if input.Resolved == nil {
-		return Output{}, toolutil.ErrRequiredString(op, "resolved")
+		return Output{}, fmt.Errorf("%s: resolved is required (true to resolve the thread, false to reopen it)", op)
 	}
 	body := &gl.ResolveMergeRequestDiscussionOptions{Resolved: input.Resolved}
 	path := fmt.Sprintf(epicDiscussionPathFormat, gl.PathEscape(input.FullPath), input.EpicID, url.PathEscape(discussion))

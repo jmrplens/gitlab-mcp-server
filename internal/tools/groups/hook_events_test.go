@@ -9,12 +9,16 @@ package groups
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
 	"testing"
 
+	"github.com/google/jsonschema-go/jsonschema"
+
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
 // hookEventJSON is one WebHookLog entity, written by a release that did not
@@ -38,8 +42,11 @@ func TestHookEventList_Success_CapsThePageAndBlanksTheToken(t *testing.T) {
 		t.Fatalf("HookEventList() error: %v", err)
 	}
 	if len(out.Events) != 1 || out.HookID != 4 || out.Events[0].RequestHeaders["X-Gitlab-Token"] != redactedHeader ||
-		out.Events[0].RequestHeaders["Content-Type"] != "application/json" || string(out.Events[0].RequestData) != `{"event_name":"push"}` {
+		out.Events[0].RequestHeaders["Content-Type"] != "application/json" {
 		t.Fatalf("HookEventList() = %+v, want the one event with its token blanked", out)
+	}
+	if data, ok := out.Events[0].RequestData.(map[string]any); !ok || data["event_name"] != "push" {
+		t.Fatalf("RequestData = %#v, want the delivered payload as an object", out.Events[0].RequestData)
 	}
 	md := FormatHookEventListMarkdown(out)
 	if strings.Contains(md, "s3cret") || !strings.Contains(md, "push_hooks") || !strings.Contains(md, "0.25") {
@@ -50,6 +57,44 @@ func TestHookEventList_Success_CapsThePageAndBlanksTheToken(t *testing.T) {
 	}
 	if redactHookHeaders(nil) != nil {
 		t.Errorf("redactHookHeaders(nil) is not nil")
+	}
+}
+
+// TestHookEventList_OutputSchema_AcceptsADeliveredPayload holds the published
+// output schema to accepting a page whose event carries its request_data
+// object. The individual surface validates every result against that schema,
+// and a json.RawMessage field was given a byte-array schema that refused the
+// object, so the listing failed there for every page that held an event.
+func TestHookEventList_OutputSchema_AcceptsADeliveredPayload(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, `[`+hookEventJSON+`]`)
+	}))
+	out, err := HookEventList(t.Context(), client, HookEventListInput{GroupID: "7", HookID: 4})
+	if err != nil {
+		t.Fatalf("HookEventList() error: %v", err)
+	}
+	raw, err := json.Marshal(toolutil.SchemaForRoute[HookEventListOutput]())
+	if err != nil {
+		t.Fatalf("marshal schema: %v", err)
+	}
+	var schema jsonschema.Schema
+	if err = json.Unmarshal(raw, &schema); err != nil {
+		t.Fatalf("unmarshal schema: %v", err)
+	}
+	resolved, err := schema.Resolve(nil)
+	if err != nil {
+		t.Fatalf("resolve schema: %v", err)
+	}
+	body, err := json.Marshal(out)
+	if err != nil {
+		t.Fatalf("marshal output: %v", err)
+	}
+	var instance map[string]any
+	if err = json.Unmarshal(body, &instance); err != nil {
+		t.Fatalf("unmarshal output: %v", err)
+	}
+	if err = resolved.Validate(instance); err != nil {
+		t.Fatalf("output schema refuses a page with one event: %v", err)
 	}
 }
 

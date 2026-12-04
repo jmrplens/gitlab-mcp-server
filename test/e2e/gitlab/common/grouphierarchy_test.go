@@ -127,9 +127,11 @@ func TestGroupAvatar_UploadThenDownload_AnswersTheImage(t *testing.T) {
 }
 
 // TestGroupTransferToOrganization_AlreadyThere_IsRefused moves a group into
-// the default organization it already belongs to, which GitLab refuses, and
-// the refusal carries the hint naming the one organization of a self-managed
-// instance.
+// the default organization it already belongs to, which GitLab refuses with
+// a 400 of its own words. Only the mounted route answers those words: an
+// unmounted or misspelled route answers the catch-all 404, and the hint
+// follows that too. The refusal also carries the hint naming the one
+// organization of a self-managed instance.
 func TestGroupTransferToOrganization_AlreadyThere_IsRefused(t *testing.T) {
 	e := harness.New(t)
 
@@ -139,7 +141,7 @@ func TestGroupTransferToOrganization_AlreadyThere_IsRefused(t *testing.T) {
 		s := e.On(surface)
 		refused := harness.ExpectToolError(s, actionGroupTransferToOrganization, map[string]any{
 			"group_id": group.IDParam(), "organization_id": defaultOrganizationID,
-		}, "organization")
+		}, "already in the target organization")
 		assertMentions(e, "the move into the organization the group is in", refused, "one organization")
 	})
 }
