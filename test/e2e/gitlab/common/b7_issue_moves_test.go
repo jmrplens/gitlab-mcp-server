@@ -18,8 +18,10 @@
 package common
 
 import (
+	"slices"
 	"testing"
 
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/issuenotes"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/issues"
 	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/fixture"
 	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/harness"
@@ -64,8 +66,9 @@ func TestIssueMove_ToAnotherProject_AnswersTheIssueInTheTarget(t *testing.T) {
 // TestIssueClone_ToAnotherProject_AnswersTheCopyAndLeavesTheSource creates
 // an issue of its own on every surface in the source project, comments on
 // it, and clones it with its notes into the target project, reading the copy
-// off the answer and the source back from where it was: a clone, unlike a
-// move, leaves the source open in its own project.
+// off the answer, the comment off the copy's notes, and the source back from
+// where it was: a clone, unlike a move, leaves the source open in its own
+// project.
 func TestIssueClone_ToAnotherProject_AnswersTheCopyAndLeavesTheSource(t *testing.T) {
 	e := harness.New(t)
 
@@ -78,6 +81,13 @@ func TestIssueClone_ToAnotherProject_AnswersTheCopyAndLeavesTheSource(t *testing
 		s := e.On(surface)
 		title := "clone fixture for the " + string(surface) + " surface"
 		issue := fixture.NewIssue(e, f.source, title)
+		comment := "clone comment from the " + string(surface) + " surface"
+		note := harness.Do[issuenotes.Output](s, actionIssueNoteCreate, map[string]any{
+			"project_id": f.source.IDParam(), "issue_iid": issue.IID, "body": comment,
+		})
+		if note.ID == 0 || note.Body != comment {
+			e.T.Fatalf("note_create answered %+v, want the comment %q with an ID", note, comment)
+		}
 
 		copied := harness.Do[issues.Output](s, actionIssueClone, map[string]any{
 			"project_id": f.source.IDParam(), "issue_iid": issue.IID, "to_project_id": f.target.ID, "with_notes": true,
@@ -87,6 +97,14 @@ func TestIssueClone_ToAnotherProject_AnswersTheCopyAndLeavesTheSource(t *testing
 		}
 		if copied.ID == issue.ID {
 			e.T.Errorf("clone answered the source issue %d itself, want a copy of its own", issue.ID)
+		}
+		if copied.IID != 0 {
+			notes := harness.Do[issuenotes.ListOutput](s, actionIssueNoteList, map[string]any{
+				"project_id": f.target.IDParam(), "issue_iid": copied.IID,
+			})
+			if !slices.Contains(noteBodies(notes.Notes), comment) {
+				e.T.Errorf("the copy's notes are %q, want them to hold the source's comment %q", noteBodies(notes.Notes), comment)
+			}
 		}
 
 		source := harness.Do[issues.Output](s, actionIssueGet, map[string]any{"project_id": f.source.IDParam(), "issue_iid": issue.IID})

@@ -101,30 +101,44 @@ func suggestionApplied(s *harness.Session, params map[string]any, thread mrdiscu
 // then waits for the diff of the commit the apply made, suggests
 // replacements of the other two lines on two notes, applies both in one
 // commit and reads each back applied.
+//
+// The surfaces share one request and run one after another, so each
+// replacement names its surface: GitLab refuses to apply a suggestion whose
+// text the line already holds, which a replacement an earlier surface
+// committed would be. Each surface also waits for the diff of its batch
+// commit and hands those refs to the next, since a note opened on a diff
+// GitLab then replaces is outdated and its suggestion no longer appliable.
 func TestMRReviewSuggestions_ApplyOneThenBatch_CommitsEachToTheSourceBranch(t *testing.T) {
 	e := harness.New(t)
 
+	var settled *mergerequests.DiffRefsOutput
 	harness.SurfacesWith(e, newSuggestionFixture, func(e *harness.Env, surface harness.Surface, f suggestionFixture) {
 		s := e.On(surface)
 		params := f.params()
 
-		refs := diffRefsOtherThan(s, params, "")
-		first, firstNote := suggestOnLine(e, s, params, refs, 1, "line one, suggested")
+		var refs mergerequests.DiffRefsOutput
+		if settled != nil {
+			refs = *settled
+		} else {
+			refs = diffRefsOtherThan(s, params, "")
+		}
+		lineOne := "line one, suggested on " + string(surface)
+		first, firstNote := suggestOnLine(e, s, params, refs, 1, lineOne)
 		suggestionID := firstNote.Suggestions[0].ID
 
 		applied := harness.Do[mrdiscussions.SuggestionOutput](s, actionMRReviewSuggestionApply, map[string]any{
 			"suggestion_id": suggestionID, "commit_message": "Apply the " + string(surface) + " suggestion",
 		})
-		if applied.ID != suggestionID || !strings.Contains(applied.ToContent, "line one, suggested") {
-			e.T.Errorf("suggestion_apply answered %+v, want suggestion %d replacing line one", applied, suggestionID)
+		if applied.ID != suggestionID || !strings.Contains(applied.ToContent, lineOne) {
+			e.T.Errorf("suggestion_apply answered %+v, want suggestion %d replacing line one with %q", applied, suggestionID, lineOne)
 		}
 		if !suggestionApplied(s, params, first) {
 			e.T.Errorf("the suggestion of thread %s does not read as applied after its apply", first.ID)
 		}
 
 		refs = diffRefsOtherThan(s, params, refs.HeadSHA)
-		second, secondNote := suggestOnLine(e, s, params, refs, 2, "line two, suggested")
-		third, thirdNote := suggestOnLine(e, s, params, refs, 3, "line three, suggested")
+		second, secondNote := suggestOnLine(e, s, params, refs, 2, "line two, suggested on "+string(surface))
+		third, thirdNote := suggestOnLine(e, s, params, refs, 3, "line three, suggested on "+string(surface))
 		ids := []int64{secondNote.Suggestions[0].ID, thirdNote.Suggestions[0].ID}
 
 		batch := harness.Do[mrdiscussions.SuggestionListOutput](s, actionMRReviewSuggestionBatchApply, map[string]any{
@@ -142,5 +156,8 @@ func TestMRReviewSuggestions_ApplyOneThenBatch_CommitsEachToTheSourceBranch(t *t
 				e.T.Errorf("the suggestion of thread %s does not read as applied after the batch", thread.ID)
 			}
 		}
+
+		next := diffRefsOtherThan(s, params, refs.HeadSHA)
+		settled = &next
 	})
 }

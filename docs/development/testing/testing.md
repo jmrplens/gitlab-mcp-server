@@ -20,8 +20,8 @@
 
 | Metric                                                |  Value |
 | ----------------------------------------------------- | -----: |
-| Total test functions                                  | 25,089 |
-| Unit test functions                                   | 23,143 |
+| Total test functions                                  | 25,092 |
+| Unit test functions                                   | 23,146 |
 | E2E test functions                                    |  1,946 |
 | cmd test functions                                    |  6,259 |
 | Test files (internal/)                                |    845 |
@@ -37,9 +37,9 @@
 
 | Pattern                                |  Count |     % |
 | -------------------------------------- | -----: | ----: |
-| `TestFunc_Scenario` (2-part)           | 14,089 | 56.2% |
+| `TestFunc_Scenario` (2-part)           | 14,089 | 56.1% |
 | `TestFunc` (no underscore)             |    931 |  3.7% |
-| `TestFunc_Scenario_Expected` (3+ part) | 10,069 | 40.1% |
+| `TestFunc_Scenario_Expected` (3+ part) | 10,072 | 40.1% |
 
 ## Test Distribution
 
@@ -49,10 +49,10 @@
 | ----------------------- | -------------: | ---------: | ----------------------------------------------------------------------------------------------- |
 | Core packages           |          4,400 |        274 | shared runtime packages such as config, GitLab client, OAuth, resources, prompts, and utilities |
 | Tools orchestration     |            459 |         17 | registration, meta-tool dispatch, safe mode, validation, markdown, and routing tests            |
-| Tool sub-packages (182) |         12,025 |        554 | domain-specific GitLab tool handlers                                                            |
+| Tool sub-packages (182) |         12,028 |        554 | domain-specific GitLab tool handlers                                                            |
 | E2E integration         |          1,946 |        474 | build-tagged; only test/e2e/gitlab and test/e2e/orbit need a real instance                      |
 | cmd packages            |          6,259 |        529 | server entry point and developer command utilities                                              |
-| **Total**               |     **25,089** |  **1,848** |                                                                                                 |
+| **Total**               |     **25,092** |  **1,848** |                                                                                                 |
 
 ### Core Packages
 
@@ -111,7 +111,7 @@
 | packages          |   179 |   100.0% |    10 |
 | orbit             |   176 |    99.9% |    21 |
 | commits           |   164 |   100.0% |    15 |
-| pipelines         |   158 |   100.0% |    13 |
+| pipelines         |   161 |   100.0% |    13 |
 | runners           |   150 |   100.0% |    22 |
 | workitems         |   147 |   100.0% |     6 |
 | resourceevents    |   137 |   100.0% |    18 |
@@ -257,7 +257,7 @@
 | orbit                   |        176 |         13 |    99.9% |        21 |
 | packages                |        179 |          6 |   100.0% |        10 |
 | pages                   |         67 |          2 |   100.0% |         9 |
-| pipelines               |        158 |          6 |   100.0% |        13 |
+| pipelines               |        161 |          6 |   100.0% |        13 |
 | pipelineschedules       |        117 |          4 |   100.0% |        12 |
 | pipelinetriggers        |         71 |          2 |   100.0% |         6 |
 | planlimits              |         18 |          1 |   100.0% |         2 |
@@ -315,7 +315,7 @@
 | wikis                   |         91 |          3 |   100.0% |        11 |
 | workitems               |        147 |          6 |   100.0% |         6 |
 | workitemsavedviews      |         63 |          4 |   100.0% |         7 |
-| **Total**               | **12,025** |    **554** |          | **1,329** |
+| **Total**               | **12,028** |    **554** |          | **1,329** |
 
 </details>
 
