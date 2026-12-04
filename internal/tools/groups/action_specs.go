@@ -818,7 +818,7 @@ func applyGroupHierarchyMetadata(individualTool string, options *toolutil.Action
 		options.IndividualTool.Description = "Discover the certificate-based clusters in a GitLab group's hierarchy. Returns: the clusters (id, name) of each group and project that holds any. See also: gitlab_group_get, gitlab_subgroups_list."
 	case toolGroupHookEventList:
 		options.Usage = "List the events a group webhook delivered, with the request it sent and the answer it got, filtered by status code or class (Premium/Ultimate, Owner role). Pages hold at most 20 events. The hook's secret token is never shown."
-		options.Aliases = []string{"list group hook events", "webhook delivery log", "group webhook history"}
+		options.Aliases = []string{"list group hook events", "group webhook delivery log", "group webhook history"}
 		options.RelatedActions = []string{actionGroupHookGet, actionGroupHookList, "group.hook_resend_event"}
 		options.ParameterGuidance = groupIDParamGuidance("Group numeric ID or full path that owns the hook.")
 		options.ParameterGuidance[paramHookID] = toolutil.ParameterGuidance{SemanticRole: "hook_id", ValueSource: hintHookIDSource, ExampleBinding: "params.hook_id:7"}
