@@ -137,7 +137,7 @@ func TestRefusals_CarryTheirHints(t *testing.T) {
 		want   string
 	}{
 		{status: http.StatusBadRequest, want: "plural"},
-		{status: http.StatusNotFound, want: "admin.data_management_list"},
+		{status: http.StatusNotFound, want: "does not serve the data management API"},
 		{status: http.StatusForbidden, want: "Premium"},
 	}
 	for _, tt := range tests {
@@ -155,6 +155,51 @@ func TestRefusals_CarryTheirHints(t *testing.T) {
 	}
 	if _, err := List(t.Context(), recordingClient(t, http.StatusBadRequest, `{"error":"model_name does not have a valid value"}`, nil, &got), ListInput{ModelName: "project"}); err == nil || !strings.Contains(err.Error(), "plural") {
 		t.Errorf("list refusal = %v", err)
+	}
+}
+
+// TestRefusals_NotFound_NamesARecordOnlyWhereTheRouteNamesOne holds a 404 to
+// what it means on each route: a record GitLab did not find on the two that
+// name one, and an API nothing mounts on the list and the model-wide
+// recalculation, which send no record identifier to point at.
+func TestRefusals_NotFound_NamesARecordOnlyWhereTheRouteNamesOne(t *testing.T) {
+	tests := []struct {
+		name       string
+		call       func(context.Context, *gitlabclient.Client) error
+		wantRecord bool
+	}{
+		{name: "list", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := List(ctx, c, ListInput{ModelName: "projects"})
+			return err
+		}},
+		{name: "get", wantRecord: true, call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := Get(ctx, c, GetInput{ModelName: "projects", RecordIdentifier: "7"})
+			return err
+		}},
+		{name: "record checksum", wantRecord: true, call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := RecordChecksum(ctx, c, RecordChecksumInput{ModelName: "projects", RecordIdentifier: 7})
+			return err
+		}},
+		{name: "model checksum", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ModelChecksum(ctx, c, ModelChecksumInput{ModelName: "projects"})
+			return err
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var got atomic.Value
+			err := tt.call(t.Context(), recordingClient(t, http.StatusNotFound, `{"message":"404 Not Found"}`, nil, &got))
+			if err == nil {
+				t.Fatal("error = nil, want the 404")
+			}
+			want, unwanted := hintNotMounted, hintNotFound
+			if tt.wantRecord {
+				want, unwanted = hintNotFound, hintNotMounted
+			}
+			if msg := err.Error(); !strings.Contains(msg, want) || strings.Contains(msg, unwanted) {
+				t.Errorf("error = %v, want one carrying %q and not %q", err, want, unwanted)
+			}
+		})
 	}
 }
 

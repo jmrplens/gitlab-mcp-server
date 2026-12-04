@@ -42,10 +42,13 @@ const (
 // The hints of a refused data management request. GitLab answers 400 for a
 // model name it does not map, which must be plural, for a model Geo does not
 // verify when checksums are asked about, and on any site but a Geo primary
-// for a checksum recalculation; 404 for a record it does not find.
+// for a checksum recalculation; 404 for a record it does not find. A route
+// that names no record answers 404 only when nothing mounts it: the CE
+// codebase, or a release that predates the API.
 const (
 	hintBadRequest = "model_name is the plural GitLab maps to a data model, such as projects, lfs_objects, uploads or job_artifacts; a checksum filter or recalculation needs a model Geo verifies, and a recalculation runs only on a Geo primary site"
 	hintNotFound   = "GitLab has no record with that identifier; read the identifiers with admin.data_management_list"
+	hintNotMounted = "the instance does not serve the data management API: only the EE codebase mounts it, and only from the release that added it"
 	hintPremium    = "the data management API is a GitLab Premium experiment for administrators"
 )
 
@@ -149,7 +152,7 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	var records []Record
 	resp, err := client.GL().Do(req, &records)
 	if err != nil {
-		return ListOutput{}, refusal(opList, err)
+		return ListOutput{}, refusal(opList, err, hintNotMounted)
 	}
 	if records == nil {
 		records = []Record{}
@@ -168,7 +171,7 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (Reco
 	}
 	path := fmt.Sprintf(recordPath, url.PathEscape(input.ModelName), gl.PathEscape(input.RecordIdentifier.String()))
 	var record Record
-	err := send(ctx, client, opGet, http.MethodGet, path, nil, &record)
+	err := send(ctx, client, opGet, http.MethodGet, path, nil, &record, hintNotFound)
 	return record, err
 }
 
@@ -184,7 +187,7 @@ func RecordChecksum(ctx context.Context, client *gitlabclient.Client, input Reco
 	}
 	path := fmt.Sprintf(recordChecksumPath, url.PathEscape(input.ModelName), input.RecordIdentifier)
 	var record Record
-	err := send(ctx, client, opRecordChecksum, http.MethodPut, path, nil, &record)
+	err := send(ctx, client, opRecordChecksum, http.MethodPut, path, nil, &record, hintNotFound)
 	return record, err
 }
 
@@ -199,7 +202,7 @@ func ModelChecksum(ctx context.Context, client *gitlabclient.Client, input Model
 	path := fmt.Sprintf(modelChecksumPath, url.PathEscape(input.ModelName))
 	body := modelChecksumBody{Identifiers: input.Identifiers, ChecksumState: input.ChecksumState}
 	var out ChecksumOutput
-	err := send(ctx, client, opModelChecksum, http.MethodPut, path, body, &out)
+	err := send(ctx, client, opModelChecksum, http.MethodPut, path, body, &out, hintNotMounted)
 	return out, err
 }
 
@@ -216,26 +219,29 @@ func requireModel(ctx context.Context, op, modelName string) error {
 }
 
 // send sends one data management request and decodes its answer into out.
-func send(ctx context.Context, client *gitlabclient.Client, op, method, path string, body, out any) error {
+// notFoundHint is what a 404 of this route means.
+func send(ctx context.Context, client *gitlabclient.Client, op, method, path string, body, out any, notFoundHint string) error {
 	req, err := client.GL().NewRequest(method, path, body, []gl.RequestOptionFunc{gl.WithContext(ctx)})
 	if err != nil {
 		return toolutil.WrapErr(op, err)
 	}
 	if _, err = client.GL().Do(req, out); err != nil {
-		return refusal(op, err)
+		return refusal(op, err, notFoundHint)
 	}
 	return nil
 }
 
 // refusal wraps what GitLab refused a request with, adding the way out its
-// status names. The Premium hint, which names a license and administrators,
-// follows a refusal of the caller's permission, never a blocked account's.
-func refusal(op string, err error) error {
+// status names. A 404 means a missing record only on a route that names one,
+// so the caller passes the hint its route's 404 calls for. The Premium hint,
+// which names a license and administrators, follows a refusal of the caller's
+// permission, never a blocked account's.
+func refusal(op string, err error, notFoundHint string) error {
 	switch {
 	case toolutil.IsHTTPStatus(err, http.StatusBadRequest):
 		return toolutil.WrapErrWithHint(op, err, hintBadRequest)
 	case toolutil.IsHTTPStatus(err, http.StatusNotFound):
-		return toolutil.WrapErrWithHint(op, err, hintNotFound)
+		return toolutil.WrapErrWithHint(op, err, notFoundHint)
 	case toolutil.IsPermissionRefusal(err):
 		return toolutil.WrapErrWithHint(op, err, hintPremium)
 	default:

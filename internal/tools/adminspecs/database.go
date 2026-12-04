@@ -71,7 +71,7 @@ func databaseSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		adminReadSpec("db_migration_pending_list", ownerDBMigrations, toolutil.RouteAction(client, dbmigrations.ListPending), toolPendingMigrations),
 		adminReadSpec("batched_background_migration_list", ownerDBMigrations, toolutil.RouteAction(client, dbmigrations.ListBatchedMigrations), toolBBMList),
 		adminReadSpec("batched_background_migration_get", ownerDBMigrations, toolutil.RouteAction(client, dbmigrations.GetBatchedMigration), toolBBMGet),
-		adminUpdateSpec("batched_background_migration_pause", ownerDBMigrations, toolutil.RouteAction(client, dbmigrations.PauseBatchedMigration), toolBBMPause),
+		adminConfirmedUpdateSpec("batched_background_migration_pause", ownerDBMigrations, toolutil.RouteAction(client, dbmigrations.PauseBatchedMigration), toolBBMPause),
 		adminUpdateSpec("batched_background_migration_resume", ownerDBMigrations, toolutil.RouteAction(client, dbmigrations.ResumeBatchedMigration), toolBBMResume),
 		adminReadSpec("batched_background_operation_list", ownerDBMigrations, toolutil.RouteAction(client, dbmigrations.ListBatchedOperations), toolBBOList),
 		adminReadSpec("batched_background_operation_get", ownerDBMigrations, toolutil.RouteAction(client, dbmigrations.GetBatchedOperation), toolBBOGet),
@@ -108,9 +108,11 @@ func withEnums(spec toolutil.ActionSpec, overrides ...toolutil.InputSchemaOverri
 }
 
 // adminConfirmedUpdateSpec is an update that asks for confirmation. It is
-// what stopping a batched background operation takes: GitLab restarts a
-// stopped operation from where it stood only on an explicit restart, and the
-// rows it has not reached stay as they are meanwhile.
+// what halting a batched background migration or operation takes: GitLab
+// carries either on from where it stood only on an explicit resume or
+// restart, the rows it has not reached stay as they are meanwhile, and a
+// migration left paused holds up the next upgrade, whose checks want every
+// batched migration finished.
 func adminConfirmedUpdateSpec(name, owner string, route toolutil.ActionRoute, individualTool string) toolutil.ActionSpec {
 	options := adminOptions(owner, individualTool)
 	options.Destructive = true
@@ -173,10 +175,10 @@ var databaseMeta = map[string]adminActionMetaEntry{
 		guidance:    map[string]toolutil.ParameterGuidance{"id": guidanceBBMID, "database": guidanceDatabase},
 	},
 	toolBBMPause: {
-		usage:       "Pause an active batched background migration by id, instance-wide, until it is resumed.",
+		usage:       "Pause an active batched background migration by id, instance-wide, until it is resumed. Requires confirmation.",
 		aliases:     []string{"pause batched background migration", "pause background migration", "hold batched migration"},
 		related:     []string{actionBBMResume, actionBBMGet, actionBBMList},
-		description: "Pause a batched background migration. Returns: the migration with its new status. See also: gitlab_admin_batched_background_migration_resume, gitlab_admin_batched_background_migration_get.",
+		description: "Pause a batched background migration. Requires confirmation. Returns: the migration with its new status. See also: gitlab_admin_batched_background_migration_resume, gitlab_admin_batched_background_migration_get.",
 		guidance:    map[string]toolutil.ParameterGuidance{"id": guidanceBBMID, "database": guidanceDatabase},
 	},
 	toolBBMResume: {
