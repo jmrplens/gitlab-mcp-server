@@ -861,7 +861,12 @@ func assertCatalogMissingAction(t *testing.T, catalog *actioncatalog.Catalog, ac
 
 const (
 	// expectedBaseDynamicCatalogActions identifies the expected base (Free tier)
-	// dynamic catalog actions. 1056 = 1036 + the twenty Free actions of
+	// dynamic catalog actions. 1084 = 1056 + the twenty-eight Free actions of
+	// R-ROUTE layer S4, the work item REST notes and discussions (issue
+	// 1941): the ten issue.work_item_note_* and
+	// issue.namespace_work_item_note_* actions and the eighteen
+	// issue.work_item_discussion_* and issue.namespace_work_item_discussion_*
+	// actions. The 1056 was 1036 + the twenty Free actions of
 	// R-ROUTE layer S3 (issue 1605): the six group.organization_* actions
 	// and admin.organization_restore and admin.organization_transfer_users;
 	// group.group_upload_download_by_id, group.group_upload_download_by_secret,
@@ -941,9 +946,12 @@ const (
 	// 858 was 872 −11 group webhooks −3 MR dependencies gated to Premium
 	// (group_webhooks.md and merge request dependencies are
 	// Premium/Ultimate). See cmd/audit_edition_tier.
-	expectedBaseDynamicCatalogActions = 1056
+	expectedBaseDynamicCatalogActions = 1084
 	// expectedEnterpriseDynamicCatalogActions identifies the expected enterprise dynamic catalog actions constant used by this package.
-	// 1470 = 1429 + the forty-one actions of R-ROUTE layer S3 (issue 1605):
+	// 1499 = 1470 + the twenty-nine work item REST note and discussion
+	// actions of R-ROUTE layer S4 (issue 1941): the twenty-eight Free ones of
+	// the base count and issue.group_work_item_discussion_resolve (Premium).
+	// The 1470 was 1429 + the forty-one actions of R-ROUTE layer S3 (issue 1605):
 	// its twenty Free ones (see the base count), the fifteen paid ones of the
 	// group's identity, credential, secrets and approval rule routes (the
 	// three LDAP group actions, the four SAML identity actions, the four
@@ -1026,9 +1034,11 @@ const (
 	// 1069 + 7 work item saved view actions (get/list/create/update/
 	// delete/subscribe/unsubscribe, Free, client-go v2.62.0)
 	// + 1 Dependency Firewall package evaluation (Premium).
-	expectedEnterpriseDynamicCatalogActions = 1470
+	expectedEnterpriseDynamicCatalogActions = 1499
 	// expectedGitLabComEnterpriseCatalogActions identifies the expected GitLab com enterprise catalog actions constant used by this package.
-	// 1491 = 1450 + the forty-one actions of R-ROUTE layer S3 (see the
+	// 1520 = 1491 + the twenty-nine actions of R-ROUTE layer S4 (see the
+	// self-managed enterprise count). The 1491 was 1450 + the forty-one
+	// actions of R-ROUTE layer S3 (see the
 	// self-managed enterprise count). The 1450 was 1419 + the thirty-one
 	// actions of R-ROUTE layer S2 (see the
 	// self-managed enterprise count). The 1419 was 1388 + the thirty-one
@@ -1068,7 +1078,7 @@ const (
 	// + 12 achievement actions (Free, client-go v2.64.0), and the 1083 was
 	// 1075 + 7 work item saved view actions (Free, client-go v2.62.0)
 	// + 1 Dependency Firewall package evaluation (Premium).
-	expectedGitLabComEnterpriseCatalogActions = 1491
+	expectedGitLabComEnterpriseCatalogActions = 1520
 )
 
 // TestActionCatalog_BaselineCountsDoNotRegress covers ActionCatalog with table-driven subtests for baseline counts do not regress.
