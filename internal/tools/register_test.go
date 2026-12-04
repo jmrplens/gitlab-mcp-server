@@ -358,7 +358,10 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 		if err != nil {
 			t.Fatalf(fmtListToolsErr, err)
 		}
-		// 1363 = 1212 + the hundred and fifty-one actions of R-ROUTE wave 5:
+		// 1394 = 1363 + the thirty-one actions of R-ROUTE layer S1,
+		// twenty-one Free, six Premium and four Ultimate (issues 1606, 1615
+		// and 1617; expectedEnterpriseDynamicCatalogActions names them). The
+		// 1363 was 1212 + the hundred and fifty-one actions of R-ROUTE wave 5:
 		// the sixty-one Premium virtual_registry.* actions (issue 1616), the
 		// fifty-three of the package domain, fifty-one Free and two Premium
 		// (issue 1615), the nineteen Ultimate vulnerability.* actions (issue
@@ -395,7 +398,7 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 		// 1073 was 1065 + 7 work item saved view actions (get/list/create/
 		// update/delete/subscribe/unsubscribe, Free, client-go v2.62.0)
 		// + 1 Dependency Firewall package evaluation (Premium).
-		const expectedTools = 1363
+		const expectedTools = 1394
 		if len(result.Tools) != expectedTools {
 			t.Errorf("tool count = %d, want %d", len(result.Tools), expectedTools)
 			for _, tool := range result.Tools {
@@ -411,7 +414,9 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 			t.Fatalf(fmtListToolsErr, err)
 		}
 		t.Logf("CE tool count: %d", len(result.Tools))
-		// 1006 = 955 + the fifty-one Free actions of the package domain in
+		// 1027 = 1006 + the twenty-one Free actions of R-ROUTE layer S1
+		// (issues 1606 and 1615; expectedBaseDynamicCatalogActions names
+		// them). The 1006 was 955 + the fifty-one Free actions of the package domain in
 		// R-ROUTE wave 5 (issue 1615). The
 		// 955 was 942 + the thirteen Free actions of R-ROUTE wave 4 (issues
 		// 1604, 1608, 1609 and 1940; expectedBaseDynamicCatalogActions names
@@ -440,7 +445,7 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 		// (group_webhooks.md and merge request dependencies are
 		// Premium/Ultimate). See cmd/audit_edition_tier. The base moved from
 		// 861 with the 7 work item saved view actions, which are Free.
-		const expectedTools = 1006
+		const expectedTools = 1027
 		if len(result.Tools) != expectedTools {
 			t.Errorf("tool count = %d, want %d", len(result.Tools), expectedTools)
 			for _, tool := range result.Tools {
