@@ -828,6 +828,23 @@ var upstreamWaits = []Entry{
 	},
 	{
 		Category: CategoryUpstream,
+		Sites:    []string{"projects.sendProjectRequest"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "GET /projects/:/approval_settings"},
+			NoMethodFor{Route: "POST /projects/:/approval_settings/rules"},
+			NoMethodFor{Route: "PUT /projects/:/approval_settings/rules/:"},
+			NoMethodFor{Route: "DELETE /projects/:/approval_settings/rules/:"},
+			NoMethodFor{Route: "GET /projects/:/hooks/:/events"},
+			NoMethodFor{Route: "POST /projects/:/hooks/:/events/:/resend"},
+			NoMethodFor{Route: "GET /projects/:/share_locations"},
+			NoMethodFor{Route: "GET /projects/:/transfer_locations"},
+			NoMethodFor{Route: "POST /projects/:/import_project_members/:"},
+			NoMethodFor{Route: "POST /projects/:/repository_size"},
+		},
+		Reason: "client-go models a project's approval rules and hooks and none of its approval settings API, a hook's delivered events and their resend, the groups and namespaces it can be shared with and transferred to, the import of another project's members nor the recalculation of its repository size, so the project.approval_setting_*, hook_event_*, share_location_list, transfer_location_list, member_import and repository_size_recalculate actions send each request through NewRequest",
+	},
+	{
+		Category: CategoryUpstream,
 		Sites:    []string{"vulnerabilities.ListIssueLinks", "vulnerabilities.CreateIssueLink", "vulnerabilities.DeleteIssueLink"},
 		Predicates: []Predicate{
 			NoMethodFor{Route: "GET /vulnerabilities/:/issue_links"},

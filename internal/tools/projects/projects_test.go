@@ -5119,8 +5119,8 @@ func TestActionSpecs_Metadata(t *testing.T) {
 	specs := ActionSpecs(client, true)
 	byTool := projectSpecsByTool(t, specs)
 
-	if len(specs) != 58 {
-		t.Fatalf("len(ActionSpecs) = %d, want 58", len(specs))
+	if len(specs) != 68 {
+		t.Fatalf("len(ActionSpecs) = %d, want 68", len(specs))
 	}
 	if len(byTool) != len(specs) {
 		t.Fatalf("unique individual tools = %d, want %d", len(byTool), len(specs))

@@ -31,6 +31,7 @@ const (
 	actionSpecListedMemberJSON    = `{"id":12,"username":"carla","name":"Carla","state":"active","access_level":20,"web_url":"https://gitlab.example.com/carla"}`
 	actionSpecAddedMemberJSON     = `{"id":13,"username":"dana","name":"Dana","state":"active","access_level":10,"web_url":"https://gitlab.example.com/dana"}`
 	actionSpecEditedMemberJSON    = `{"id":14,"username":"erik","name":"Erik","state":"active","access_level":50,"web_url":"https://gitlab.example.com/erik"}`
+	actionSpecDirectMemberJSON    = `{"id":15,"username":"fiona","name":"Fiona","state":"active","access_level":40,"web_url":"https://gitlab.example.com/fiona"}`
 )
 
 // actionSpecMember is the [Output] one of those fixtures must arrive as. The
@@ -83,6 +84,20 @@ func TestActionSpecs_CallAllRoutes(t *testing.T) {
 				want := []Output{actionSpecMember(12, "carla", "Carla", 20)}
 				if !reflect.DeepEqual(out.Members, want) {
 					t.Errorf("listed members = %#v, want %#v", out.Members, want)
+				}
+			},
+		},
+		{
+			name: "direct_list", tool: "gitlab_project_member_direct_list", args: map[string]any{"project_id": "42"},
+			verify: func(t *testing.T, result any) {
+				t.Helper()
+				out, ok := result.(ListOutput)
+				if !ok {
+					t.Fatalf("route result = %T, want members.ListOutput", result)
+				}
+				want := []Output{actionSpecMember(15, "fiona", "Fiona", 40)}
+				if !reflect.DeepEqual(out.Members, want) {
+					t.Errorf("direct members = %#v, want %#v", out.Members, want)
 				}
 			},
 		},
@@ -281,6 +296,12 @@ var memberDiscoveryWant = map[string]memberDiscovery{
 		usage:       "Remove a member from a project by user_id.",
 		description: "Remove a member from a project (destructive, requires confirmation).",
 	},
+	"gitlab_project_member_direct_list": {
+		aliases:     []string{"direct project members", "project's own members", "members added to project directly"},
+		related:     []string{"project.members", "project.member_get", "project.member_add"},
+		usage:       "List the members of a project itself, without the ones it inherits from parent groups,",
+		description: "List a project's direct members, without inherited ones.",
+	},
 }
 
 // TestMemberOptions_EveryRegisteredTool_CarriesMetadataOfItsOwn verifies that
@@ -297,8 +318,8 @@ var memberDiscoveryWant = map[string]memberDiscovery{
 // decide whether the tool is the one it wants.
 func TestMemberOptions_EveryRegisteredTool_CarriesMetadataOfItsOwn(t *testing.T) {
 	specs := ActionSpecs(testutil.NewTestClient(t, memberActionHandler()))
-	if len(specs) != 6 {
-		t.Fatalf("len(ActionSpecs()) = %d, want 6", len(specs))
+	if len(specs) != 7 {
+		t.Fatalf("len(ActionSpecs()) = %d, want 7", len(specs))
 	}
 
 	defaults := memberOptions("gitlab_project_member_not_a_tool")
@@ -399,6 +420,9 @@ func memberActionHandler() http.Handler {
 	})
 	handler.HandleFunc("GET /api/v4/projects/42/members/10", func(w http.ResponseWriter, _ *http.Request) {
 		testutil.RespondJSON(w, http.StatusOK, actionSpecMemberJSON)
+	})
+	handler.HandleFunc("GET /api/v4/projects/42/members", func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, `[`+actionSpecDirectMemberJSON+`]`)
 	})
 	handler.HandleFunc("POST /api/v4/projects/42/members", func(w http.ResponseWriter, _ *http.Request) {
 		testutil.RespondJSON(w, http.StatusCreated, actionSpecAddedMemberJSON)
