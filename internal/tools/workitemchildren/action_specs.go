@@ -93,7 +93,7 @@ var metadata = map[string]specMeta{
 		overrides:   []toolutil.InputSchemaOverride{stateOverride},
 	},
 	nameReorder: {
-		usage:       "Move a child of a project's work item before or after one of its siblings, named by the child's ID and the sibling's ID (IDs, not IIDs, as the child list shows them). move_before_id wins when both are given. Attaching or detaching a child is issue.work_item_update with parent_id." + flagNote,
+		usage:       "Move a child of a project's work item before or after one of its siblings, named by the child's ID and the sibling's ID (IDs, not IIDs, as the child list shows them). move_before_id names the sibling the child goes after and move_after_id the one it goes before, and move_before_id wins when both are given. Attaching or detaching a child is issue.work_item_update with parent_id." + flagNote,
 		aliases:     []string{"reorder child work item in project", "move project subtask before sibling", "change order of project work item children"},
 		related:     []string{actionList, actionNamespaceReorder, actionWorkItemUpdate},
 		description: "Reorder a child of a project's work item before or after a sibling through the work item REST API. Experimental, behind the work_item_rest_api feature flag. Returns: the moved child with its id, iid, global id and title. See also: gitlab_issue_work_item_child_list, gitlab_issue_namespace_work_item_child_reorder, gitlab_update_work_item.",
@@ -106,7 +106,7 @@ var metadata = map[string]specMeta{
 		overrides:   []toolutil.InputSchemaOverride{stateOverride},
 	},
 	nameNamespaceReorder: {
-		usage:       "Move a child of a work item of a namespace named by its ID or full path before or after one of its siblings, named by the child's ID and the sibling's ID (IDs, not IIDs, as the child list shows them). move_before_id wins when both are given." + flagNote,
+		usage:       "Move a child of a work item of a namespace named by its ID or full path before or after one of its siblings, named by the child's ID and the sibling's ID (IDs, not IIDs, as the child list shows them). move_before_id names the sibling the child goes after and move_after_id the one it goes before, and move_before_id wins when both are given." + flagNote,
 		aliases:     []string{"reorder child work item in namespace", "move namespace subtask before sibling", "change order of namespace work item children"},
 		related:     []string{actionNamespaceList, actionReorder, actionWorkItemUpdate},
 		description: "Reorder a child of a namespace's work item before or after a sibling through the work item REST API. Experimental, behind the work_item_rest_api feature flag. Returns: the moved child with its id, iid, global id and title. See also: gitlab_issue_namespace_work_item_child_list, gitlab_issue_work_item_child_reorder, gitlab_update_work_item.",

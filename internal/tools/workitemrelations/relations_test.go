@@ -9,6 +9,7 @@ package workitemrelations
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"maps"
 	"net/http"
@@ -398,6 +399,30 @@ func branchRowComplete(ctx context.Context, c *gitlab.Client) (any, bool, error)
 	return b, b.Name == "2-fix-the-bug" && b.PipelineStatus != nil && b.PipelineStatus.Group == "success", nil
 }
 
+// TestLinkedItems_CreateNoteEmail_IsNotPublished holds a linked item whose
+// answer carries create_note_email, which GitLab sends when fields names it,
+// to an output that does not repeat it: the address is minted for the token's
+// own user and lets whoever holds it comment as that user.
+func TestLinkedItems_CreateNoteEmail_IsNotPublished(t *testing.T) {
+	const address = "incoming+g-p-5-reply-token-issue-4@gitlab.example.com"
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, `[{"id":19,"iid":4,"title":"Blocked","create_note_email":"`+address+`","link_id":23,"link_type":"blocks"}]`)
+	}))
+	out, err := ProjectLinkedItems(t.Context(), client, ProjectLinkedItemListInput{
+		ProjectWorkItem: project, Fields: []string{"create_note_email"},
+	})
+	if err != nil || len(out.LinkedItems) != 1 {
+		t.Fatalf("out = %+v, err = %v; want one linked item", out, err)
+	}
+	published, err := json.Marshal(out)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	if strings.Contains(string(published), "create_note_email") || strings.Contains(string(published), address) {
+		t.Errorf("output = %s, want no create_note_email", published)
+	}
+}
+
 // TestLists_EmptyPage_PublishesAnEmptyList holds a page with no rows to an
 // empty, non-nil list, which the output schema reads as an array.
 func TestLists_EmptyPage_PublishesAnEmptyList(t *testing.T) {
@@ -484,6 +509,46 @@ func TestLists_Refusals_CarryTheWayOut(t *testing.T) {
 			}
 			if tt.hint == "" && (strings.Contains(err.Error(), "work_item_rest_api") || strings.Contains(err.Error(), "page_token")) {
 				t.Errorf("error = %v, want no hint of another status", err)
+			}
+		})
+	}
+}
+
+// TestEmailParticipants_NotFound_NamesTheTypesThatHaveThem holds the 404 of
+// an email participant list to the hint naming the work item types that have
+// email participants, which GitLab refuses an epic for, beside the flag, and
+// every other list's 404 to the flag alone.
+func TestEmailParticipants_NotFound_NamesTheTypesThatHaveThem(t *testing.T) {
+	const typeCause = "only issues, incidents, tasks and tickets have email participants"
+	tests := []struct {
+		name     string
+		call     func(context.Context, *gitlab.Client) error
+		wantType bool
+	}{
+		{name: "group email participants", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := GroupEmailParticipants(ctx, c, GroupEmailParticipantListInput{GroupID: "g", WorkItemIID: 1})
+			return err
+		}, wantType: true},
+		{name: "project email participants", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := ProjectEmailParticipants(ctx, c, ProjectEmailParticipantListInput{ProjectWorkItem: project})
+			return err
+		}, wantType: true},
+		{name: "project linked resources", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := ProjectLinkedResources(ctx, c, ProjectListInput{ProjectWorkItem: project})
+			return err
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, http.StatusNotFound, `{"message":"404 Email participants are not available for this work item type"}`)
+			}))
+			err := tt.call(t.Context(), client)
+			if err == nil || !strings.Contains(err.Error(), "work_item_rest_api") {
+				t.Fatalf("error = %v, want the 404 with the flag hint", err)
+			}
+			if got := strings.Contains(err.Error(), typeCause); got != tt.wantType {
+				t.Errorf("error = %v, naming the types with email participants = %t, want %t", err, got, tt.wantType)
 			}
 		})
 	}

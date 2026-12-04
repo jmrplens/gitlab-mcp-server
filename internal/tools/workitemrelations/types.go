@@ -52,7 +52,7 @@ type EmailParticipantFields struct {
 type LinkedItemFilter struct {
 	State    string   `json:"state,omitempty"     jsonschema:"Return only linked items in this state: opened or closed"`
 	LinkType string   `json:"link_type,omitempty" jsonschema:"Return only links of this type, from the side of this work item: relates_to, blocks or is_blocked_by (the last two need Premium). Every type is returned when it is left out"`
-	Fields   []string `json:"fields,omitempty"    jsonschema:"Base fields of each linked item to return, such as state, confidential, created_at, updated_at, closed_at, author, work_item_type, reference and web_url. GitLab returns id, iid, global_id and title when it is left out"`
+	Fields   []string `json:"fields,omitempty"    jsonschema:"Base fields of each linked item to return, such as state, confidential, created_at, updated_at, closed_at, author, work_item_type, reference and web_url. GitLab returns id, iid, global_id and title when it is left out. create_note_email is never returned"`
 	Features []string `json:"features,omitempty"  jsonschema:"Feature payloads of each linked item to return, such as description, assignees, labels, milestone and start_and_due_date. None is returned unless named"`
 }
 
@@ -381,6 +381,11 @@ type WorkItemTypeOutput struct {
 // API::Entities::WorkItems::LinkedWorkItem. Only id, global_id, iid, title
 // and the link's own fields come back unless the fields parameter names
 // more, and features only when the features parameter names some.
+//
+// create_note_email is left out even when fields names it: it is the address
+// GitLab mints for the token's own user to comment by email, carrying that
+// user's incoming email token, so it is a credential and not a property of
+// the linked item.
 type LinkedItemOutput struct {
 	ID                      int64               `json:"id"`
 	GlobalID                string              `json:"global_id,omitempty"`
@@ -400,7 +405,6 @@ type LinkedItemOutput struct {
 	ClosedBy                *UserOutput         `json:"closed_by,omitempty"`
 	WorkItemType            *WorkItemTypeOutput `json:"work_item_type,omitempty"`
 	Namespace               *NamespaceOutput    `json:"namespace,omitempty"`
-	CreateNoteEmail         string              `json:"create_note_email,omitempty"`
 	DuplicatedToWorkItemURL string              `json:"duplicated_to_work_item_url,omitempty"`
 	MovedToWorkItemURL      string              `json:"moved_to_work_item_url,omitempty"`
 	MovedToID               *int64              `json:"moved_to_id,omitempty"`

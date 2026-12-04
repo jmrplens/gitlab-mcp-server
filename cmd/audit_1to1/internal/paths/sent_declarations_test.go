@@ -448,6 +448,7 @@ func TestDeclaredUnsurfaced_NamesWhatTheTreeHolds(t *testing.T) {
 		categoryAssociationNullOnScope:   true,
 		categoryConfirmationOnly:         true,
 		categoryReadForItsOwnUse:         true,
+		categoryMintedForViewer:          true,
 	}
 	for _, declaration := range declaredUnsurfaced {
 		t.Run(declaration.key(), func(t *testing.T) {

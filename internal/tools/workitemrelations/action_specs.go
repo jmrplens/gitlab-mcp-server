@@ -119,7 +119,7 @@ var (
 	}
 	emailParticipantsList = list{
 		stem:    stemEmailParticipants,
-		usage:   "List the email participants of %s, the addresses Service Desk copies on its notes, choosing which fields to return.",
+		usage:   "List the email participants of %s, the addresses Service Desk copies on its notes, choosing which fields to return. Only issues, incidents, tasks and tickets have email participants: GitLab refuses any other work item type, an epic included, with 404.",
 		returns: "each participant's id and email, and its timestamps when fields names them, with pagination",
 		aliases: []string{"work item email participants", "service desk participants of work item", "emails copied on work item"},
 		overrides: []toolutil.InputSchemaOverride{

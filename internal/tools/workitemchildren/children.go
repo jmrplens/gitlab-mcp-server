@@ -53,7 +53,7 @@ const (
 
 // errNoSibling is the refusal of a reorder that names no sibling to move the
 // child next to, which GitLab requires one of.
-var errNoSibling = errors.New("pass move_before_id or move_after_id: the ID of the sibling to place the child before or after")
+var errNoSibling = errors.New("pass move_before_id, the ID of the sibling the child goes after, or move_after_id, the ID of the sibling the child goes before")
 
 // ProjectWorkItem names a work item of a project.
 type ProjectWorkItem struct {
@@ -72,7 +72,7 @@ type NamespaceWorkItem struct {
 // list. GitLab pages it by an opaque cursor only, so there is no page number.
 type ListFilter struct {
 	State     string   `json:"state,omitempty"      jsonschema:"Return only children in this state: opened or closed"`
-	Fields    []string `json:"fields,omitempty"     jsonschema:"Base fields of each child to return, such as state, confidential, created_at, updated_at, closed_at, author, work_item_type, reference and web_url. GitLab returns id, iid, global_id and title when it is left out"`
+	Fields    []string `json:"fields,omitempty"     jsonschema:"Base fields of each child to return, such as state, confidential, created_at, updated_at, closed_at, author, work_item_type, reference and web_url. GitLab returns id, iid, global_id and title when it is left out. create_note_email is never returned"`
 	Features  []string `json:"features,omitempty"   jsonschema:"Feature payloads of each child to return, such as description, assignees, labels, milestone and start_and_due_date. None is returned unless named"`
 	PerPage   int      `json:"per_page,omitempty"   jsonschema:"Items per page. Defaults to 20, minimum 1, maximum 100"`
 	PageToken string   `json:"page_token,omitempty" jsonschema:"Next page of the listing: the next_page_token of the previous response of this action, passed back unchanged. Leave it empty for the first page. GitLab pages this list by cursor only, so it has no page number"`
@@ -81,8 +81,8 @@ type ListFilter struct {
 // Move names the child to move and the sibling to place it next to.
 type Move struct {
 	ChildID      int64 `json:"child_id"                 jsonschema:"ID (not IID) of the child work item to move, as the child list publishes it,required"`
-	MoveBeforeID int64 `json:"move_before_id,omitempty" jsonschema:"ID (not IID) of the sibling to place the child before. When it is given, move_after_id is ignored. One of the two is required"`
-	MoveAfterID  int64 `json:"move_after_id,omitempty"  jsonschema:"ID (not IID) of the sibling to place the child after. One of move_before_id and move_after_id is required"`
+	MoveBeforeID int64 `json:"move_before_id,omitempty" jsonschema:"ID (not IID) of the sibling the child goes after (GitLab: the sibling positioned before the child). When it is given, move_after_id is ignored. One of the two is required"`
+	MoveAfterID  int64 `json:"move_after_id,omitempty"  jsonschema:"ID (not IID) of the sibling the child goes before (GitLab: the sibling positioned after the child). One of move_before_id and move_after_id is required"`
 }
 
 // ProjectListInput lists the children of a project's work item.
@@ -133,6 +133,11 @@ type WorkItemTypeOutput struct {
 // Output is one child work item, API::Entities::WorkItemBasic. Only id,
 // global_id, iid and title come back unless the fields parameter names more,
 // and features only when the features parameter names some.
+//
+// create_note_email is left out even when fields names it: it is the address
+// GitLab mints for the token's own user to comment by email, carrying that
+// user's incoming email token, so it is a credential and not a property of
+// the child.
 type Output struct {
 	toolutil.HintableOutput
 	ID                      int64               `json:"id"`
@@ -153,7 +158,6 @@ type Output struct {
 	ClosedBy                *UserOutput         `json:"closed_by,omitempty"`
 	WorkItemType            *WorkItemTypeOutput `json:"work_item_type,omitempty"`
 	Namespace               *NamespaceOutput    `json:"namespace,omitempty"`
-	CreateNoteEmail         string              `json:"create_note_email,omitempty"`
 	DuplicatedToWorkItemURL string              `json:"duplicated_to_work_item_url,omitempty"`
 	MovedToWorkItemURL      string              `json:"moved_to_work_item_url,omitempty"`
 	MovedToID               *int64              `json:"moved_to_id,omitempty"`

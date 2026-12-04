@@ -73,7 +73,8 @@ func (f workItemRelationsFixture) scopes() relationScopes {
 // TestWorkItemRelations_ProjectAndNamespace_ListWhatSurroundsTheIssue pins
 // the work item REST API on and, on every surface, reads every Free relation
 // list and the children of one issue at the project and the namespace scope,
-// and moves one child before the other at each.
+// and moves one child after the other at each, holding the order that
+// results.
 func TestWorkItemRelations_ProjectAndNamespace_ListWhatSurroundsTheIssue(t *testing.T) {
 	e := harness.New(t, harness.Needs(harness.NeedAdmin), harness.Locks(harness.LockInstanceGlobal))
 	if !fixture.FeatureDefined(e, relationsRESTFlag) {
@@ -221,19 +222,32 @@ func assertRelationLists(e *harness.Env, s *harness.Session, a relationActions, 
 }
 
 // assertChildren lists the issue's children at one scope, finds both tasks,
-// and moves one of them before the other.
-func assertChildren(e *harness.Env, s *harness.Session, list, reorder harness.ActionID, params map[string]any, f workItemRelationsFixture, move, before int64) {
+// moves one of them after the other and lists them again to hold the order.
+// GitLab reads move_before_id as the sibling positioned before the child
+// (lib/api/helpers/work_items/hierarchy_actions.rb sends it as AFTER), so
+// naming sibling there puts move right after it, and the list answers in the
+// order set on the parent.
+func assertChildren(e *harness.Env, s *harness.Session, list, reorder harness.ActionID, params map[string]any, f workItemRelationsFixture, move, sibling int64) {
 	e.T.Helper()
 
-	listed := harness.Do[workitemchildren.ListOutput](s, list, withParams(params, map[string]any{"fields": []string{"state", "work_item_type"}}))
+	listParams := withParams(params, map[string]any{"fields": []string{"state", "work_item_type"}})
+	listed := harness.Do[workitemchildren.ListOutput](s, list, listParams)
 	for _, id := range f.children {
 		if !slices.ContainsFunc(listed.Children, func(child workitemchildren.Output) bool { return child.ID == id }) {
 			e.T.Errorf("%s answered %+v, want the task %d among the children", list, listed.Children, id)
 		}
 	}
 
-	moved := harness.Do[workitemchildren.Output](s, reorder, withParams(params, map[string]any{"child_id": move, "move_before_id": before}))
+	moved := harness.Do[workitemchildren.Output](s, reorder, withParams(params, map[string]any{"child_id": move, "move_before_id": sibling}))
 	if moved.ID != move {
 		e.T.Errorf("%s answered %+v, want the task %d it moved", reorder, moved, move)
+	}
+
+	reordered := harness.Do[workitemchildren.ListOutput](s, list, listParams)
+	at := func(id int64) int {
+		return slices.IndexFunc(reordered.Children, func(child workitemchildren.Output) bool { return child.ID == id })
+	}
+	if movedAt, siblingAt := at(move), at(sibling); movedAt < 0 || siblingAt < 0 || movedAt != siblingAt+1 {
+		e.T.Errorf("%s answered %+v after %s, want the task %d right after the task %d it was moved after", list, reordered.Children, reorder, move, sibling)
 	}
 }

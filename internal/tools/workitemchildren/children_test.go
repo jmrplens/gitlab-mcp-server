@@ -9,6 +9,7 @@ package workitemchildren
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"maps"
@@ -171,6 +172,49 @@ func TestReorder_SendsTheChildAndTheSibling(t *testing.T) {
 	}
 }
 
+// TestHandlers_CreateNoteEmail_IsNotPublished holds a child whose answer
+// carries create_note_email, which GitLab sends when fields names it, to an
+// output that does not repeat it, on the list and on the reorder: the
+// address is minted for the token's own user and lets whoever holds it
+// comment as that user.
+func TestHandlers_CreateNoteEmail_IsNotPublished(t *testing.T) {
+	const address = "incoming+g-p-5-reply-token-issue-5@gitlab.example.com"
+	child := `{"id":101,"iid":5,"title":"First task","create_note_email":"` + address + `"}`
+	tests := []struct {
+		name string
+		body string
+		call func(context.Context, *gitlab.Client) (any, error)
+	}{
+		{name: "list", body: "[" + child + "]", call: func(ctx context.Context, c *gitlab.Client) (any, error) {
+			return ListProject(ctx, c, ProjectListInput{ProjectWorkItem: project, Fields: []string{"create_note_email"}})
+		}},
+		{name: "reorder", body: child, call: func(ctx context.Context, c *gitlab.Client) (any, error) {
+			return ReorderNamespace(ctx, c, NamespaceReorderInput{NamespaceWorkItem: namespace, ChildID: 101, MoveBeforeID: 102})
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, http.StatusOK, tt.body)
+			}))
+			out, err := tt.call(t.Context(), client)
+			if err != nil {
+				t.Fatalf("error: %v", err)
+			}
+			published, err := json.Marshal(out)
+			if err != nil {
+				t.Fatalf("marshal: %v", err)
+			}
+			if !strings.Contains(string(published), "First task") {
+				t.Fatalf("output = %s, want the child", published)
+			}
+			if strings.Contains(string(published), "create_note_email") || strings.Contains(string(published), address) {
+				t.Errorf("output = %s, want no create_note_email", published)
+			}
+		})
+	}
+}
+
 // TestHandlers_MissingArguments_AreRefusedBeforeAnyRequest holds every
 // handler to the parameter its refusal names, with nothing sent.
 func TestHandlers_MissingArguments_AreRefusedBeforeAnyRequest(t *testing.T) {
@@ -198,7 +242,7 @@ func TestHandlers_MissingArguments_AreRefusedBeforeAnyRequest(t *testing.T) {
 		{name: "reorder without sibling", call: func(ctx context.Context, c *gitlab.Client) error {
 			_, err := ReorderNamespace(ctx, c, NamespaceReorderInput{NamespaceWorkItem: namespace, ChildID: 101})
 			return err
-		}, want: "move_before_id or move_after_id"},
+		}, want: "move_before_id, the ID of the sibling the child goes after, or move_after_id, the ID of the sibling the child goes before"},
 		{name: "reorder without project work item", call: func(ctx context.Context, c *gitlab.Client) error {
 			_, err := ReorderProject(ctx, c, ProjectReorderInput{ProjectID: "5", ChildID: 1, MoveAfterID: 2})
 			return err

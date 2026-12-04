@@ -9,11 +9,14 @@
 // item, once per surface.
 //
 // What the lists read around an epic is mostly what attaches to issues
-// rather than epics (merge requests, branches, Zoom links, email
-// participants), and GitLab links a feature flag to an issue only through
-// its web controller, so most pages are empty here. An empty page still
-// sends the route with the work item named, and a refusal would fail the
-// call; the award the fixture puts on the epic is held to being listed.
+// rather than epics (merge requests, branches, Zoom links), and GitLab links
+// a feature flag to an issue only through its web controller, so most pages
+// are empty here. An empty page still sends the route with the work item
+// named, and a refusal would fail the call; the award the fixture puts on
+// the epic is held to being listed. The email participant list is the one
+// GitLab refuses: the epic type has no email participants widget, so the
+// route answers 404 with its own message, which only the mounted route
+// says, and the scenario holds that refusal.
 
 package ee
 
@@ -67,13 +70,11 @@ func TestWorkItemRelations_GroupEpicAndFeatureFlags_ListOnEveryScope(t *testing.
 		todos := harness.Do[workitemrelations.TodoListOutput](s, actionGroupWorkItemTodoList, epic)
 		e.T.Logf("%s answered %d to-do items", actionGroupWorkItemTodoList, len(todos.Todos))
 
-		// The rest attach to issues rather than epics: an empty first page is
-		// what an epic answers, and what the call is held to is reaching the
-		// route without a refusal.
+		// Five of the rest attach to issues rather than epics: an empty first
+		// page is what an epic answers, and what the call is held to is
+		// reaching the route without a refusal.
 		assertEmptyOnEpic[workitemrelations.ClosingMergeRequestListOutput](e, s, actionGroupWorkItemClosingMRList, epic,
 			func(o workitemrelations.ClosingMergeRequestListOutput) int { return len(o.ClosingMergeRequests) })
-		assertEmptyOnEpic[workitemrelations.EmailParticipantListOutput](e, s, actionGroupWorkItemEmailParticipantList, epic,
-			func(o workitemrelations.EmailParticipantListOutput) int { return len(o.EmailParticipants) })
 		assertEmptyOnEpic[workitemrelations.FeatureFlagListOutput](e, s, actionGroupWorkItemFeatureFlagList, epic,
 			func(o workitemrelations.FeatureFlagListOutput) int { return len(o.FeatureFlags) })
 		assertEmptyOnEpic[workitemrelations.LinkedResourceListOutput](e, s, actionGroupWorkItemLinkedResourceList, epic,
@@ -82,6 +83,13 @@ func TestWorkItemRelations_GroupEpicAndFeatureFlags_ListOnEveryScope(t *testing.
 			func(o workitemrelations.RelatedBranchListOutput) int { return len(o.Branches) })
 		assertEmptyOnEpic[workitemrelations.RelatedMergeRequestListOutput](e, s, actionGroupWorkItemRelatedMRList, epic,
 			func(o workitemrelations.RelatedMergeRequestListOutput) int { return len(o.MergeRequests) })
+
+		// The email participant list is refused rather than empty: GitLab
+		// reads the work item's email participants widget, which only issues,
+		// incidents, tasks and tickets have, and answers an epic with 404 and
+		// a message of the route's own (lib/api/work_items/email_participants.rb).
+		refused := harness.Refused(s, actionGroupWorkItemEmailParticipantList, epic, harness.FailureNotFound)
+		assertMentions(e, string(actionGroupWorkItemEmailParticipantList)+" on an epic", refused, epicEmailParticipantsRefusal)
 
 		// No REST or GraphQL call links a feature flag to an issue, so both
 		// scopes answer the empty page of a work item that has none.
@@ -130,6 +138,10 @@ func newEpicRelationsFixture(e *harness.Env) epicRelationsFixture {
 
 // epicAwardName is the emoji the fixture awards on the epic.
 const epicAwardName = "thumbsup"
+
+// epicEmailParticipantsRefusal is what GitLab says when it refuses the email
+// participants of a work item whose type has no such widget, an epic's.
+const epicEmailParticipantsRefusal = "Email participants are not available for this work item type"
 
 // assertEmptyOnEpic reads one list of the epic and holds it to the empty
 // first page an epic answers for what attaches to issues.

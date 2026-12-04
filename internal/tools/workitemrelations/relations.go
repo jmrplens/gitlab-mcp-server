@@ -77,10 +77,15 @@ const (
 // work_item_rest_api flag is off for the caller, which it is by default, as
 // it does for a work item that does not exist or that the caller cannot
 // read; and 400 for a cursor it cannot read or a value outside a parameter's
-// set.
+// set. The email participant lists answer 404 for one more cause: a work item
+// whose type has no email participants widget, which only issues, incidents,
+// tasks and tickets have (lib/api/work_items/email_participants.rb), so an
+// epic is refused with "Email participants are not available for this work
+// item type".
 const (
-	hintNotFound   = "GitLab serves the work item REST API only while the work_item_rest_api feature flag is on for the caller, which it is not by default, and answers 404 while it is off; otherwise check the namespace and the work_item_iid with issue.work_item_get"
-	hintBadRequest = "pass page_token back exactly as next_page_token published it, keep per_page between 1 and 100, and use only the values each filter documents"
+	hintNotFound                  = "GitLab serves the work item REST API only while the work_item_rest_api feature flag is on for the caller, which it is not by default, and answers 404 while it is off; otherwise check the namespace and the work_item_iid with issue.work_item_get"
+	hintEmailParticipantsNotFound = "only issues, incidents, tasks and tickets have email participants, and GitLab answers 404 for any other work item type, an epic included; " + hintNotFound
+	hintBadRequest                = "pass page_token back exactly as next_page_token published it, keep per_page between 1 and 100, and use only the values each filter documents"
 )
 
 // pageQuery is the query every list sends: the cursor of the page it asks
@@ -183,13 +188,18 @@ func paged[O any](out *O, pagination *toolutil.PaginationOutput, resp *gl.Respon
 }
 
 // refusal wraps what GitLab refused a list with, adding the way out the
-// status names: the cursor and filter rules on a 400 and the feature flag on
-// a 404.
+// status names: the cursor and filter rules on a 400, and on a 404 the
+// feature flag, preceded on an email participant list by the work item types
+// that have email participants.
 func refusal(op string, err error) error {
 	if toolutil.IsHTTPStatus(err, http.StatusBadRequest) {
 		return toolutil.WrapErrWithHint(op, err, hintBadRequest)
 	}
-	return toolutil.WrapErrWithStatusHint(op, err, http.StatusNotFound, hintNotFound)
+	notFound := hintNotFound
+	if op == opEmailParticipants {
+		notFound = hintEmailParticipantsNotFound
+	}
+	return toolutil.WrapErrWithStatusHint(op, err, http.StatusNotFound, notFound)
 }
 
 // ProjectAwardEmoji lists the emoji reactions on a project's work item,
