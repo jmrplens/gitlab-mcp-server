@@ -1,0 +1,1131 @@
+---
+title: "Registros virtuales"
+description: "Los registros virtuales de contenedores, Maven y npm de un grupo de nivel superior: una sola dirección que consulta a sus upstreams en orden y guarda en caché lo que responden, con los upstreams, sus cachés y la política de limpieza del grupo."
+sidebar:
+  order: 38
+tableOfContents:
+  maxHeadingLevel: 2
+---
+
+{/*Generado por cmd/gen_tool_reference a partir del catálogo de acciones y de cmd/gen_tool_reference/domains.json. Edita esos y ejecuta make gen-tool-reference.*/}
+
+Un registro virtual da a un grupo de nivel superior una sola dirección para imágenes de contenedor, paquetes Maven o paquetes npm. Consulta a sus upstreams en el orden que ocupan, del 1 al 20, y guarda en caché lo que responde el primero que tiene el archivo. Estas acciones listan, crean, leen, renombran y borran los registros de cada tipo; crean, leen, cambian, prueban y borran sus upstreams, incluido un upstream local de Maven que sirve los paquetes de un grupo o de un proyecto de la instancia; colocan un upstream en un registro, lo mueven y lo retiran; listan y borran entradas de caché o vacían una caché entera; descargan un archivo Maven a través de un registro; y gestionan la política de limpieza de las cachés del grupo.
+
+Cada acción necesita una licencia Premium, el proxy de dependencias de la instancia y un grupo de nivel superior. Los registros virtuales de contenedores y de Maven están en beta y sus feature flags están activados por defecto; los de npm siguen en desarrollo tras el flag `npm_virtual_registry`, desactivado por defecto. GitLab responde 401 mientras el flag de un tipo esté desactivado para el grupo.
+
+## Preguntas de ejemplo
+
+- "Lista los registros virtuales de Maven del grupo platform"
+- "Añade Maven Central como upstream del registro 3"
+- "¿Se puede alcanzar el upstream de Docker Hub de nuestro registro de contenedores?"
+- "Vacía la caché del registro virtual de Maven 3"
+
+## Cómo llamarlo
+
+- **Dinámica**, la superficie predeterminada: llama a `gitlab_execute_action` con `action` igual al ID de la acción, como `virtual_registry.cleanup_policy_create`, y sus parámetros en `params`. `gitlab_find_action` encuentra un ID a partir de una descripción de la tarea.
+- **Meta** (`GITLAB_MCP_TOOL_SURFACE=meta`): llama a `gitlab_virtual_registry` con `action` igual al nombre de la acción, como `cleanup_policy_create`, y sus parámetros en `params`.
+- **Individual** (`GITLAB_MCP_TOOL_SURFACE=individual`): llama a la herramienta propia de la acción, como `gitlab_virtual_registry_cleanup_policy_create`, pasándole directamente sus parámetros.
+
+## Disponibilidad
+
+Cuántas de estas acciones sirve una instancia en cada nivel, de un total de 61:
+
+- **Free**: 0
+- **Premium**: 61
+- **Ultimate**: 61
+
+Acciones de solo lectura: 19 de 61, las que conserva un despliegue en modo de solo lectura. A un token con `read_api` y sin `api` se le sirven 19 de las 61.
+
+## Acciones
+
+La descripción de cada acción, y la de cada uno de sus parámetros, es el texto que sirve el servidor para ella en la superficie predeterminada, citado tal cual; por eso está en inglés. Las líneas de token dicen lo que exige GitLab 19.6.1 a un token para las peticiones que envía cada acción; en una instancia con Admin Mode activado, una acción que solo puede ejecutar un administrador necesita además `admin_mode`. Una acción destructiva solo se ejecuta una vez confirmada, salvo que `GITLAB_MCP_YOLO_MODE` (o `AUTOPILOT`) se salte ese paso: la superficie dinámica necesita `confirm: true` en `gitlab_execute_action`, y las otras dos aceptan un parámetro `confirm` o la pregunta del cliente ([Acciones destructivas](/gitlab-mcp-server/es/operations/security/#acciones-destructivas)).
+
+| Acción                                                                                                       | Individual                                                   |
+| ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------ |
+| [`virtual_registry.cleanup_policy_create`](#virtual_registrycleanup_policy_create)                           | `gitlab_virtual_registry_cleanup_policy_create`              |
+| [`virtual_registry.cleanup_policy_delete`](#virtual_registrycleanup_policy_delete)                           | `gitlab_virtual_registry_cleanup_policy_delete`              |
+| [`virtual_registry.cleanup_policy_get`](#virtual_registrycleanup_policy_get)                                 | `gitlab_virtual_registry_cleanup_policy_get`                 |
+| [`virtual_registry.cleanup_policy_update`](#virtual_registrycleanup_policy_update)                           | `gitlab_virtual_registry_cleanup_policy_update`              |
+| [`virtual_registry.container_cache_entry_delete`](#virtual_registrycontainer_cache_entry_delete)             | `gitlab_virtual_registry_container_cache_entry_delete`       |
+| [`virtual_registry.container_cache_entry_list`](#virtual_registrycontainer_cache_entry_list)                 | `gitlab_virtual_registry_container_cache_entry_list`         |
+| [`virtual_registry.container_registry_create`](#virtual_registrycontainer_registry_create)                   | `gitlab_virtual_registry_container_registry_create`          |
+| [`virtual_registry.container_registry_delete`](#virtual_registrycontainer_registry_delete)                   | `gitlab_virtual_registry_container_registry_delete`          |
+| [`virtual_registry.container_registry_get`](#virtual_registrycontainer_registry_get)                         | `gitlab_virtual_registry_container_registry_get`             |
+| [`virtual_registry.container_registry_list`](#virtual_registrycontainer_registry_list)                       | `gitlab_virtual_registry_container_registry_list`            |
+| [`virtual_registry.container_registry_purge_cache`](#virtual_registrycontainer_registry_purge_cache)         | `gitlab_virtual_registry_container_registry_purge_cache`     |
+| [`virtual_registry.container_registry_update`](#virtual_registrycontainer_registry_update)                   | `gitlab_virtual_registry_container_registry_update`          |
+| [`virtual_registry.container_registry_upstream_add`](#virtual_registrycontainer_registry_upstream_add)       | `gitlab_virtual_registry_container_registry_upstream_add`    |
+| [`virtual_registry.container_registry_upstream_list`](#virtual_registrycontainer_registry_upstream_list)     | `gitlab_virtual_registry_container_registry_upstream_list`   |
+| [`virtual_registry.container_registry_upstream_move`](#virtual_registrycontainer_registry_upstream_move)     | `gitlab_virtual_registry_container_registry_upstream_move`   |
+| [`virtual_registry.container_registry_upstream_remove`](#virtual_registrycontainer_registry_upstream_remove) | `gitlab_virtual_registry_container_registry_upstream_remove` |
+| [`virtual_registry.container_upstream_create`](#virtual_registrycontainer_upstream_create)                   | `gitlab_virtual_registry_container_upstream_create`          |
+| [`virtual_registry.container_upstream_delete`](#virtual_registrycontainer_upstream_delete)                   | `gitlab_virtual_registry_container_upstream_delete`          |
+| [`virtual_registry.container_upstream_get`](#virtual_registrycontainer_upstream_get)                         | `gitlab_virtual_registry_container_upstream_get`             |
+| [`virtual_registry.container_upstream_list`](#virtual_registrycontainer_upstream_list)                       | `gitlab_virtual_registry_container_upstream_list`            |
+| [`virtual_registry.container_upstream_purge_cache`](#virtual_registrycontainer_upstream_purge_cache)         | `gitlab_virtual_registry_container_upstream_purge_cache`     |
+| [`virtual_registry.container_upstream_test`](#virtual_registrycontainer_upstream_test)                       | `gitlab_virtual_registry_container_upstream_test`            |
+| [`virtual_registry.container_upstream_test_url`](#virtual_registrycontainer_upstream_test_url)               | `gitlab_virtual_registry_container_upstream_test_url`        |
+| [`virtual_registry.container_upstream_update`](#virtual_registrycontainer_upstream_update)                   | `gitlab_virtual_registry_container_upstream_update`          |
+| [`virtual_registry.maven_cache_entry_delete`](#virtual_registrymaven_cache_entry_delete)                     | `gitlab_virtual_registry_maven_cache_entry_delete`           |
+| [`virtual_registry.maven_cache_entry_list`](#virtual_registrymaven_cache_entry_list)                         | `gitlab_virtual_registry_maven_cache_entry_list`             |
+| [`virtual_registry.maven_download`](#virtual_registrymaven_download)                                         | `gitlab_virtual_registry_maven_download`                     |
+| [`virtual_registry.maven_local_upstream_create`](#virtual_registrymaven_local_upstream_create)               | `gitlab_virtual_registry_maven_local_upstream_create`        |
+| [`virtual_registry.maven_local_upstream_delete`](#virtual_registrymaven_local_upstream_delete)               | `gitlab_virtual_registry_maven_local_upstream_delete`        |
+| [`virtual_registry.maven_local_upstream_get`](#virtual_registrymaven_local_upstream_get)                     | `gitlab_virtual_registry_maven_local_upstream_get`           |
+| [`virtual_registry.maven_local_upstream_update`](#virtual_registrymaven_local_upstream_update)               | `gitlab_virtual_registry_maven_local_upstream_update`        |
+| [`virtual_registry.maven_registry_create`](#virtual_registrymaven_registry_create)                           | `gitlab_virtual_registry_maven_registry_create`              |
+| [`virtual_registry.maven_registry_delete`](#virtual_registrymaven_registry_delete)                           | `gitlab_virtual_registry_maven_registry_delete`              |
+| [`virtual_registry.maven_registry_get`](#virtual_registrymaven_registry_get)                                 | `gitlab_virtual_registry_maven_registry_get`                 |
+| [`virtual_registry.maven_registry_list`](#virtual_registrymaven_registry_list)                               | `gitlab_virtual_registry_maven_registry_list`                |
+| [`virtual_registry.maven_registry_purge_cache`](#virtual_registrymaven_registry_purge_cache)                 | `gitlab_virtual_registry_maven_registry_purge_cache`         |
+| [`virtual_registry.maven_registry_update`](#virtual_registrymaven_registry_update)                           | `gitlab_virtual_registry_maven_registry_update`              |
+| [`virtual_registry.maven_registry_upstream_add`](#virtual_registrymaven_registry_upstream_add)               | `gitlab_virtual_registry_maven_registry_upstream_add`        |
+| [`virtual_registry.maven_registry_upstream_list`](#virtual_registrymaven_registry_upstream_list)             | `gitlab_virtual_registry_maven_registry_upstream_list`       |
+| [`virtual_registry.maven_registry_upstream_move`](#virtual_registrymaven_registry_upstream_move)             | `gitlab_virtual_registry_maven_registry_upstream_move`       |
+| [`virtual_registry.maven_registry_upstream_remove`](#virtual_registrymaven_registry_upstream_remove)         | `gitlab_virtual_registry_maven_registry_upstream_remove`     |
+| [`virtual_registry.maven_upstream_create`](#virtual_registrymaven_upstream_create)                           | `gitlab_virtual_registry_maven_upstream_create`              |
+| [`virtual_registry.maven_upstream_delete`](#virtual_registrymaven_upstream_delete)                           | `gitlab_virtual_registry_maven_upstream_delete`              |
+| [`virtual_registry.maven_upstream_get`](#virtual_registrymaven_upstream_get)                                 | `gitlab_virtual_registry_maven_upstream_get`                 |
+| [`virtual_registry.maven_upstream_list`](#virtual_registrymaven_upstream_list)                               | `gitlab_virtual_registry_maven_upstream_list`                |
+| [`virtual_registry.maven_upstream_purge_cache`](#virtual_registrymaven_upstream_purge_cache)                 | `gitlab_virtual_registry_maven_upstream_purge_cache`         |
+| [`virtual_registry.maven_upstream_test`](#virtual_registrymaven_upstream_test)                               | `gitlab_virtual_registry_maven_upstream_test`                |
+| [`virtual_registry.maven_upstream_test_stored`](#virtual_registrymaven_upstream_test_stored)                 | `gitlab_virtual_registry_maven_upstream_test_stored`         |
+| [`virtual_registry.maven_upstream_test_url`](#virtual_registrymaven_upstream_test_url)                       | `gitlab_virtual_registry_maven_upstream_test_url`            |
+| [`virtual_registry.maven_upstream_update`](#virtual_registrymaven_upstream_update)                           | `gitlab_virtual_registry_maven_upstream_update`              |
+| [`virtual_registry.npm_cache_entry_delete`](#virtual_registrynpm_cache_entry_delete)                         | `gitlab_virtual_registry_npm_cache_entry_delete`             |
+| [`virtual_registry.npm_cache_entry_list`](#virtual_registrynpm_cache_entry_list)                             | `gitlab_virtual_registry_npm_cache_entry_list`               |
+| [`virtual_registry.npm_registry_create`](#virtual_registrynpm_registry_create)                               | `gitlab_virtual_registry_npm_registry_create`                |
+| [`virtual_registry.npm_registry_delete`](#virtual_registrynpm_registry_delete)                               | `gitlab_virtual_registry_npm_registry_delete`                |
+| [`virtual_registry.npm_registry_get`](#virtual_registrynpm_registry_get)                                     | `gitlab_virtual_registry_npm_registry_get`                   |
+| [`virtual_registry.npm_registry_list`](#virtual_registrynpm_registry_list)                                   | `gitlab_virtual_registry_npm_registry_list`                  |
+| [`virtual_registry.npm_registry_purge_cache`](#virtual_registrynpm_registry_purge_cache)                     | `gitlab_virtual_registry_npm_registry_purge_cache`           |
+| [`virtual_registry.npm_registry_update`](#virtual_registrynpm_registry_update)                               | `gitlab_virtual_registry_npm_registry_update`                |
+| [`virtual_registry.npm_registry_upstream_add`](#virtual_registrynpm_registry_upstream_add)                   | `gitlab_virtual_registry_npm_registry_upstream_add`          |
+| [`virtual_registry.npm_registry_upstream_move`](#virtual_registrynpm_registry_upstream_move)                 | `gitlab_virtual_registry_npm_registry_upstream_move`         |
+| [`virtual_registry.npm_registry_upstream_remove`](#virtual_registrynpm_registry_upstream_remove)             | `gitlab_virtual_registry_npm_registry_upstream_remove`       |
+
+### `virtual_registry.cleanup_policy_create`
+
+> Create a group's virtual registry cleanup policy. Returns: the created policy with its next run. See also: [`virtual_registry.cleanup_policy_get`](#virtual_registrycleanup_policy_get), [`virtual_registry.cleanup_policy_update`](#virtual_registrycleanup_policy_update).
+
+- **Meta-herramienta**: `gitlab_virtual_registry`, acción `cleanup_policy_create`
+- **Herramienta individual**: `gitlab_virtual_registry_cleanup_policy_create`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Virtual Registry Cleanup Policy: Create en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#virtual_registry))
+- **Comportamiento**: escribe, no idempotente
+
+| Parámetro                    | Tipo             | Requerido | Descripción                                                  |
+| ---------------------------- | ---------------- | --------- | ------------------------------------------------------------ |
+| `group_id`                   | `string/integer` | sí        | Top-level group ID or URL-encoded full path                  |
+| `cadence`                    | `integer`        | no        | Days between two runs: 1, 7, 14, 30 or 90                    |
+| `enabled`                    | `boolean`        | no        | Whether the policy runs                                      |
+| `keep_n_days_after_download` | `integer`        | no        | Days a cache entry is kept after its last download, 1 to 365 |
+| `notify_on_failure`          | `boolean`        | no        | Whether the group's owners are notified of a failed run      |
+| `notify_on_success`          | `boolean`        | no        | Whether the group's owners are notified of a successful run  |
+
+### `virtual_registry.cleanup_policy_delete`
+
+> Delete a group's virtual registry cleanup policy. Requires confirmation. Returns: a success confirmation. See also: [`virtual_registry.cleanup_policy_update`](#virtual_registrycleanup_policy_update).
+
+- **Meta-herramienta**: `gitlab_virtual_registry`, acción `cleanup_policy_delete`
+- **Herramienta individual**: `gitlab_virtual_registry_cleanup_policy_delete`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Virtual Registry Cleanup Policy: Delete en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#virtual_registry))
+- **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
+
+| Parámetro  | Tipo             | Requerido | Descripción                                 |
+| ---------- | ---------------- | --------- | ------------------------------------------- |
+| `group_id` | `string/integer` | sí        | Top-level group ID or URL-encoded full path |
+
+### `virtual_registry.cleanup_policy_get`
+
+> Get a group's virtual registry cleanup policy. Returns: its settings, next and last run, and the last run's results. See also: [`virtual_registry.cleanup_policy_update`](#virtual_registrycleanup_policy_update), [`virtual_registry.cleanup_policy_create`](#virtual_registrycleanup_policy_create).
+
+- **Meta-herramienta**: `gitlab_virtual_registry`, acción `cleanup_policy_get`
+- **Herramienta individual**: `gitlab_virtual_registry_cleanup_policy_get`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token de grano fino**: Virtual Registry Cleanup Policy: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#virtual_registry))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro  | Tipo             | Requerido | Descripción                                 |
+| ---------- | ---------------- | --------- | ------------------------------------------- |
+| `group_id` | `string/integer` | sí        | Top-level group ID or URL-encoded full path |
+
+### `virtual_registry.cleanup_policy_update`
+
+> Update a group's virtual registry cleanup policy. Returns: the policy as stored after the change. See also: [`virtual_registry.cleanup_policy_get`](#virtual_registrycleanup_policy_get).
+
+- **Meta-herramienta**: `gitlab_virtual_registry`, acción `cleanup_policy_update`
+- **Herramienta individual**: `gitlab_virtual_registry_cleanup_policy_update`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Virtual Registry Cleanup Policy: Update en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#virtual_registry))
+- **Comportamiento**: escribe, idempotente
+
+| Parámetro                    | Tipo             | Requerido | Descripción                                                  |
+| ---------------------------- | ---------------- | --------- | ------------------------------------------------------------ |
+| `group_id`                   | `string/integer` | sí        | Top-level group ID or URL-encoded full path                  |
+| `cadence`                    | `integer`        | no        | Days between two runs: 1, 7, 14, 30 or 90                    |
+| `enabled`                    | `boolean`        | no        | Whether the policy runs                                      |
+| `keep_n_days_after_download` | `integer`        | no        | Days a cache entry is kept after its last download, 1 to 365 |
+| `notify_on_failure`          | `boolean`        | no        | Whether the group's owners are notified of a failed run      |
+| `notify_on_success`          | `boolean`        | no        | Whether the group's owners are notified of a successful run  |
+
+Además necesita al menos uno de estos: `enabled`; `keep_n_days_after_download`; `cadence`; `notify_on_success`; `notify_on_failure`.
+
+### `virtual_registry.container_cache_entry_delete`
+
+> Delete one cache entry of a container upstream. Requires confirmation. Returns: a success confirmation. See also: [`virtual_registry.container_cache_entry_list`](#virtual_registrycontainer_cache_entry_list).
+
+- **Meta-herramienta**: `gitlab_virtual_registry`, acción `container_cache_entry_delete`
+- **Herramienta individual**: `gitlab_virtual_registry_container_cache_entry_delete`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Virtual Registry: Delete en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#virtual_registry))
+- **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
+
+| Parámetro        | Tipo     | Requerido | Descripción                                                                                                          |
+| ---------------- | -------- | --------- | -------------------------------------------------------------------------------------------------------------------- |
+| `cache_entry_id` | `string` | sí        | Cache entry ID as the cache entry listing returns it: a base64 string GitLab derives from the upstream and the entry |
+
+### `virtual_registry.container_cache_entry_list`
+
+> List the cache entries of a container upstream. Returns: each entry's ID, relative path, size and downloads, with pagination. See also: [`virtual_registry.container_cache_entry_delete`](#virtual_registrycontainer_cache_entry_delete).
+
+- **Meta-herramienta**: `gitlab_virtual_registry`, acción `container_cache_entry_list`
+- **Herramienta individual**: `gitlab_virtual_registry_container_cache_entry_list`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token de grano fino**: Virtual Registry: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#virtual_registry))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro     | Tipo      | Requerido | Descripción                                                                                                           |
+| ------------- | --------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `upstream_id` | `integer` | sí        | Upstream ID                                                                                                           |
+| `page`        | `integer` | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page`    | `integer` | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
+| `search`      | `string`  | no        | Return only the entries whose relative path matches this text                                                         |
+
+### `virtual_registry.container_registry_create`
+
+> Create a container virtual registry in a top-level group. Returns: the created registry with its ID. See also: [`virtual_registry.container_upstream_create`](#virtual_registrycontainer_upstream_create), [`virtual_registry.container_registry_list`](#virtual_registrycontainer_registry_list).
+
+- **Meta-herramienta**: `gitlab_virtual_registry`, acción `container_registry_create`
+- **Herramienta individual**: `gitlab_virtual_registry_container_registry_create`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Virtual Registry: Create en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#virtual_registry))
+- **Comportamiento**: escribe, no idempotente
+
+| Parámetro     | Tipo             | Requerido | Descripción                                                           |
+| ------------- | ---------------- | --------- | --------------------------------------------------------------------- |
+| `group_id`    | `string/integer` | sí        | Top-level group ID or URL-encoded full path                           |
+| `name`        | `string`         | sí        | Name of the registry, unique among the group's registries of the kind |
+| `description` | `string`         | no        | Description of the registry                                           |
+
+### `virtual_registry.container_registry_delete`
+
+> Delete a container virtual registry. Requires confirmation. Returns: a success confirmation. See also: [`virtual_registry.container_registry_list`](#virtual_registrycontainer_registry_list).
+
+- **Meta-herramienta**: `gitlab_virtual_registry`, acción `container_registry_delete`
+- **Herramienta individual**: `gitlab_virtual_registry_container_registry_delete`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Virtual Registry: Delete en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#virtual_registry))
+- **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
+
+| Parámetro     | Tipo      | Requerido | Descripción         |
+| ------------- | --------- | --------- | ------------------- |
+| `registry_id` | `integer` | sí        | Virtual registry ID |
+
+### `virtual_registry.container_registry_get`
+
+> Get one container virtual registry. Returns: the registry with its upstreams' places in priority order. See also: [`virtual_registry.container_registry_upstream_list`](#virtual_registrycontainer_registry_upstream_list), [`virtual_registry.container_registry_update`](#virtual_registrycontainer_registry_update).
+
+- **Meta-herramienta**: `gitlab_virtual_registry`, acción `container_registry_get`
+- **Herramienta individual**: `gitlab_virtual_registry_container_registry_get`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token de grano fino**: Virtual Registry: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#virtual_registry))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro     | Tipo      | Requerido | Descripción         |
+| ------------- | --------- | --------- | ------------------- |
+| `registry_id` | `integer` | sí        | Virtual registry ID |
+
+### `virtual_registry.container_registry_list`
+
+> List the container virtual registries of a top-level group. Returns: each registry's ID, name, description and dates. See also: [`virtual_registry.container_registry_get`](#virtual_registrycontainer_registry_get), [`virtual_registry.container_registry_create`](#virtual_registrycontainer_registry_create).
+
+- **Meta-herramienta**: `gitlab_virtual_registry`, acción `container_registry_list`
+- **Herramienta individual**: `gitlab_virtual_registry_container_registry_list`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token de grano fino**: Virtual Registry: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#virtual_registry))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro  | Tipo             | Requerido | Descripción                                 |
+| ---------- | ---------------- | --------- | ------------------------------------------- |
+| `group_id` | `string/integer` | sí        | Top-level group ID or URL-encoded full path |
+
+### `virtual_registry.container_registry_purge_cache`
+
+> Purge the cache of every upstream of a container virtual registry. Requires confirmation. Returns: a success confirmation. See also: [`virtual_registry.container_upstream_purge_cache`](#virtual_registrycontainer_upstream_purge_cache).
+
+- **Meta-herramienta**: `gitlab_virtual_registry`, acción `container_registry_purge_cache`
+- **Herramienta individual**: `gitlab_virtual_registry_container_registry_purge_cache`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Virtual Registry: Delete en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#virtual_registry))
+- **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
+
+| Parámetro     | Tipo      | Requerido | Descripción         |
+| ------------- | --------- | --------- | ------------------- |
+| `registry_id` | `integer` | sí        | Virtual registry ID |
+
+### `virtual_registry.container_registry_update`
+
+> Update a container virtual registry's name or description. Returns: a success confirmation. See also: [`virtual_registry.container_registry_get`](#virtual_registrycontainer_registry_get).
+
+- **Meta-herramienta**: `gitlab_virtual_registry`, acción `container_registry_update`
+- **Herramienta individual**: `gitlab_virtual_registry_container_registry_update`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Virtual Registry: Update en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#virtual_registry))
+- **Comportamiento**: escribe, idempotente
+
+| Parámetro     | Tipo      | Requerido | Descripción                                |
+| ------------- | --------- | --------- | ------------------------------------------ |
+| `registry_id` | `integer` | sí        | Virtual registry ID                        |
+| `description` | `string`  | no        | New description of the registry, not blank |
+| `name`        | `string`  | no        | New name of the registry, not blank        |
+
+Además necesita al menos uno de estos: `name`; `description`.
+
+### `virtual_registry.container_registry_upstream_add`
+
+> Place a container upstream in a container virtual registry. Returns: the link with its ID and position. See also: [`virtual_registry.container_registry_upstream_move`](#virtual_registrycontainer_registry_upstream_move), [`virtual_registry.container_upstream_list`](#virtual_registrycontainer_upstream_list).
+
+- **Meta-herramienta**: `gitlab_virtual_registry`, acción `container_registry_upstream_add`
+- **Herramienta individual**: `gitlab_virtual_registry_container_registry_upstream_add`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Virtual Registry: Create en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#virtual_registry))
+- **Comportamiento**: escribe, no idempotente
+
+| Parámetro     | Tipo      | Requerido | Descripción                                 |
+| ------------- | --------- | --------- | ------------------------------------------- |
+| `registry_id` | `integer` | sí        | Virtual registry ID                         |
+| `upstream_id` | `integer` | sí        | ID of the upstream to place in the registry |
+
+### `virtual_registry.container_registry_upstream_list`
+
+> List the upstreams of a container virtual registry in priority order. Returns: each upstream with its place in the registry. See also: [`virtual_registry.container_registry_upstream_move`](#virtual_registrycontainer_registry_upstream_move), [`virtual_registry.container_upstream_get`](#virtual_registrycontainer_upstream_get).
+
+- **Meta-herramienta**: `gitlab_virtual_registry`, acción `container_registry_upstream_list`
+- **Herramienta individual**: `gitlab_virtual_registry_container_registry_upstream_list`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token de grano fino**: Virtual Registry: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#virtual_registry))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro     | Tipo      | Requerido | Descripción         |
+| ------------- | --------- | --------- | ------------------- |
+| `registry_id` | `integer` | sí        | Virtual registry ID |
+
+### `virtual_registry.container_registry_upstream_move`
+
+> Move a container upstream to another position in its registry. Returns: a success confirmation. See also: [`virtual_registry.container_registry_get`](#virtual_registrycontainer_registry_get).
+
+- **Meta-herramienta**: `gitlab_virtual_registry`, acción `container_registry_upstream_move`
+- **Herramienta individual**: `gitlab_virtual_registry_container_registry_upstream_move`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Virtual Registry: Update en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#virtual_registry))
+- **Comportamiento**: escribe, idempotente
+
+| Parámetro              | Tipo      | Requerido | Descripción                                                                                                             |
+| ---------------------- | --------- | --------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `position`             | `integer` | sí        | New place of the upstream in the registry, 1 (asked first) to 20                                                        |
+| `registry_upstream_id` | `integer` | sí        | Registry upstream ID: the id of the link between a registry and an upstream, as a registry's registry_upstreams list it |
+
+### `virtual_registry.container_registry_upstream_remove`
+
+> Remove a container upstream from a registry, keeping the upstream. Requires confirmation. Returns: a success confirmation. See also: [`virtual_registry.container_registry_upstream_add`](#virtual_registrycontainer_registry_upstream_add).
+
+- **Meta-herramienta**: `gitlab_virtual_registry`, acción `container_registry_upstream_remove`
+- **Herramienta individual**: `gitlab_virtual_registry_container_registry_upstream_remove`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Virtual Registry: Delete en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#virtual_registry))
+- **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
+
+| Parámetro              | Tipo      | Requerido | Descripción                                                                                                             |
+| ---------------------- | --------- | --------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `registry_upstream_id` | `integer` | sí        | Registry upstream ID: the id of the link between a registry and an upstream, as a registry's registry_upstreams list it |
+
+### `virtual_registry.container_upstream_create`
+
+> Create a container upstream in a container virtual registry. Returns: the upstream with its place in the registry. See also: [`virtual_registry.container_upstream_test_url`](#virtual_registrycontainer_upstream_test_url), [`virtual_registry.container_registry_upstream_list`](#virtual_registrycontainer_registry_upstream_list).
+
+- **Meta-herramienta**: `gitlab_virtual_registry`, acción `container_upstream_create`
+- **Herramienta individual**: `gitlab_virtual_registry_container_upstream_create`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Virtual Registry: Create en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#virtual_registry))
+- **Comportamiento**: escribe, no idempotente
+
+| Parámetro              | Tipo      | Requerido | Descripción                                                       |
+| ---------------------- | --------- | --------- | ----------------------------------------------------------------- |
+| `name`                 | `string`  | sí        | Name of the upstream                                              |
+| `registry_id`          | `integer` | sí        | Container virtual registry ID                                     |
+| `url`                  | `string`  | sí        | URL of the upstream container registry                            |
+| `cache_validity_hours` | `integer` | no        | Hours a cached file stays valid, 0 or more. GitLab defaults to 24 |
+| `description`          | `string`  | no        | Description of the upstream                                       |
+| `password`             | `string`  | no        | Password or token for the upstream, sent with username            |
+| `username`             | `string`  | no        | Username for the upstream, sent with password                     |
+
+### `virtual_registry.container_upstream_delete`
+
+> Delete a container upstream. Requires confirmation. Returns: a success confirmation. See also: [`virtual_registry.container_upstream_list`](#virtual_registrycontainer_upstream_list).
+
+- **Meta-herramienta**: `gitlab_virtual_registry`, acción `container_upstream_delete`
+- **Herramienta individual**: `gitlab_virtual_registry_container_upstream_delete`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Virtual Registry: Delete en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#virtual_registry))
+- **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
+
+| Parámetro     | Tipo      | Requerido | Descripción |
+| ------------- | --------- | --------- | ----------- |
+| `upstream_id` | `integer` | sí        | Upstream ID |
+
+### `virtual_registry.container_upstream_get`
+
+> Get one container upstream. Returns: the upstream with its URL, username, cache validity and places. See also: [`virtual_registry.container_upstream_update`](#virtual_registrycontainer_upstream_update), [`virtual_registry.container_upstream_test`](#virtual_registrycontainer_upstream_test).
+
+- **Meta-herramienta**: `gitlab_virtual_registry`, acción `container_upstream_get`
+- **Herramienta individual**: `gitlab_virtual_registry_container_upstream_get`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token de grano fino**: Virtual Registry: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#virtual_registry))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro     | Tipo      | Requerido | Descripción |
+| ------------- | --------- | --------- | ----------- |
+| `upstream_id` | `integer` | sí        | Upstream ID |
+
+### `virtual_registry.container_upstream_list`
+
+> List the container upstreams of a top-level group. Returns: each upstream's ID, name, URL and cache validity, with pagination. See also: [`virtual_registry.container_upstream_get`](#virtual_registrycontainer_upstream_get), [`virtual_registry.container_registry_upstream_add`](#virtual_registrycontainer_registry_upstream_add).
+
+- **Meta-herramienta**: `gitlab_virtual_registry`, acción `container_upstream_list`
+- **Herramienta individual**: `gitlab_virtual_registry_container_upstream_list`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token de grano fino**: Virtual Registry: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#virtual_registry))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro       | Tipo             | Requerido | Descripción                                                                                                           |
+| --------------- | ---------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `group_id`      | `string/integer` | sí        | Top-level group ID or URL-encoded full path                                                                           |
+| `page`          | `integer`        | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page`      | `integer`        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
+| `upstream_name` | `string`         | no        | Return only the upstreams with this name                                                                              |
+
+### `virtual_registry.container_upstream_purge_cache`
+
+> Purge a container upstream's cache. Requires confirmation. Returns: a success confirmation. See also: [`virtual_registry.container_cache_entry_list`](#virtual_registrycontainer_cache_entry_list).
+
+- **Meta-herramienta**: `gitlab_virtual_registry`, acción `container_upstream_purge_cache`
+- **Herramienta individual**: `gitlab_virtual_registry_container_upstream_purge_cache`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Virtual Registry: Delete en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#virtual_registry))
+- **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
+
+| Parámetro     | Tipo      | Requerido | Descripción |
+| ------------- | --------- | --------- | ----------- |
+| `upstream_id` | `integer` | sí        | Upstream ID |
+
+### `virtual_registry.container_upstream_test`
+
+> Test a container upstream's connection. Returns: success, or the error GitLab met. See also: [`virtual_registry.container_upstream_update`](#virtual_registrycontainer_upstream_update), [`virtual_registry.container_upstream_test_url`](#virtual_registrycontainer_upstream_test_url).
+
+- **Meta-herramienta**: `gitlab_virtual_registry`, acción `container_upstream_test`
+- **Herramienta individual**: `gitlab_virtual_registry_container_upstream_test`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Virtual Registry: Update en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#virtual_registry))
+- **Comportamiento**: escribe, idempotente
+
+| Parámetro     | Tipo      | Requerido | Descripción                                 |
+| ------------- | --------- | --------- | ------------------------------------------- |
+| `upstream_id` | `integer` | sí        | Upstream ID                                 |
+| `password`    | `string`  | no        | Password to test in place of the stored one |
+| `url`         | `string`  | no        | URL to test in place of the stored one      |
+| `username`    | `string`  | no        | Username to test in place of the stored one |
+
+### `virtual_registry.container_upstream_test_url`
+
+> Test a container registry URL before creating an upstream. Returns: success, or the error GitLab met. See also: [`virtual_registry.container_upstream_create`](#virtual_registrycontainer_upstream_create).
+
+- **Meta-herramienta**: `gitlab_virtual_registry`, acción `container_upstream_test_url`
+- **Herramienta individual**: `gitlab_virtual_registry_container_upstream_test_url`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Virtual Registry: Update en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#virtual_registry))
+- **Comportamiento**: escribe, idempotente
+
+| Parámetro  | Tipo             | Requerido | Descripción                                            |
+| ---------- | ---------------- | --------- | ------------------------------------------------------ |
+| `group_id` | `string/integer` | sí        | Top-level group ID or URL-encoded full path            |
+| `url`      | `string`         | sí        | URL of the upstream registry to test                   |
+| `password` | `string`         | no        | Password or token for the upstream, sent with username |
+| `username` | `string`         | no        | Username for the upstream, sent with password          |
+
+### `virtual_registry.container_upstream_update`
+
+> Update a container upstream. Returns: a success confirmation. See also: [`virtual_registry.container_upstream_get`](#virtual_registrycontainer_upstream_get), [`virtual_registry.container_upstream_test`](#virtual_registrycontainer_upstream_test).
+
+- **Meta-herramienta**: `gitlab_virtual_registry`, acción `container_upstream_update`
+- **Herramienta individual**: `gitlab_virtual_registry_container_upstream_update`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Virtual Registry: Update en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#virtual_registry))
+- **Comportamiento**: escribe, idempotente
+
+| Parámetro              | Tipo      | Requerido | Descripción                 |
+| ---------------------- | --------- | --------- | --------------------------- |
+| `upstream_id`          | `integer` | sí        | Upstream ID                 |
+| `cache_validity_hours` | `integer` | no        | New cache validity in hours |
+| `description`          | `string`  | no        | New description             |
+| `name`                 | `string`  | no        | New name, not blank         |
+| `password`             | `string`  | no        | New password or token       |
+| `url`                  | `string`  | no        | New URL, not blank          |
+| `username`             | `string`  | no        | New username                |
+
+Además necesita al menos uno de estos: `name`; `description`; `url`; `username`; `password`; `cache_validity_hours`.
+
+### `virtual_registry.maven_cache_entry_delete`
+
+> Delete one cache entry of a remote Maven upstream. Requires confirmation. Returns: a success confirmation. See also: [`virtual_registry.maven_cache_entry_list`](#virtual_registrymaven_cache_entry_list).
+
+- **Meta-herramienta**: `gitlab_virtual_registry`, acción `maven_cache_entry_delete`
+- **Herramienta individual**: `gitlab_virtual_registry_maven_cache_entry_delete`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Virtual Registry: Delete en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#virtual_registry))
+- **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
+
+| Parámetro        | Tipo     | Requerido | Descripción                                                                                                          |
+| ---------------- | -------- | --------- | -------------------------------------------------------------------------------------------------------------------- |
+| `cache_entry_id` | `string` | sí        | Cache entry ID as the cache entry listing returns it: a base64 string GitLab derives from the upstream and the entry |
+
+### `virtual_registry.maven_cache_entry_list`
+
+> List the cache entries of a remote Maven upstream. Returns: each entry's ID, relative path, size, checksums and downloads, with pagination. See also: [`virtual_registry.maven_cache_entry_delete`](#virtual_registrymaven_cache_entry_delete).
+
+- **Meta-herramienta**: `gitlab_virtual_registry`, acción `maven_cache_entry_list`
+- **Herramienta individual**: `gitlab_virtual_registry_maven_cache_entry_list`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token de grano fino**: Virtual Registry: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#virtual_registry))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro     | Tipo      | Requerido | Descripción                                                                                                           |
+| ------------- | --------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `upstream_id` | `integer` | sí        | Upstream ID                                                                                                           |
+| `page`        | `integer` | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page`    | `integer` | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
+| `search`      | `string`  | no        | Return only the entries whose relative path matches this text                                                         |
+
+### `virtual_registry.maven_download`
+
+> Download a Maven package file through a Maven virtual registry. Returns: the file as base64 with its content type and size. See also: [`virtual_registry.maven_registry_get`](#virtual_registrymaven_registry_get), [`virtual_registry.maven_cache_entry_list`](#virtual_registrymaven_cache_entry_list).
+
+- **Meta-herramienta**: `gitlab_virtual_registry`, acción `maven_download`
+- **Herramienta individual**: `gitlab_virtual_registry_maven_download`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token de grano fino**: Package: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#virtual_registry))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro     | Tipo      | Requerido | Descripción                                                                                                                    |
+| ------------- | --------- | --------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `path`        | `string`  | sí        | Path of the file in the Maven repository layout, such as com/example/app/1.0/app-1.0.jar or com/example/app/maven-metadata.xml |
+| `registry_id` | `integer` | sí        | Maven virtual registry ID                                                                                                      |
+
+### `virtual_registry.maven_local_upstream_create`
+
+> Create a local Maven upstream for a group or project in a Maven virtual registry. Returns: the upstream with its target and place. See also: [`virtual_registry.maven_local_upstream_get`](#virtual_registrymaven_local_upstream_get), [`virtual_registry.maven_upstream_create`](#virtual_registrymaven_upstream_create).
+
+- **Meta-herramienta**: `gitlab_virtual_registry`, acción `maven_local_upstream_create`
+- **Herramienta individual**: `gitlab_virtual_registry_maven_local_upstream_create`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Virtual Registry: Create en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#virtual_registry))
+- **Comportamiento**: escribe, no idempotente
+
+| Parámetro                       | Tipo      | Requerido | Descripción                                                                                                    |
+| ------------------------------- | --------- | --------- | -------------------------------------------------------------------------------------------------------------- |
+| `name`                          | `string`  | sí        | Name of the local upstream                                                                                     |
+| `registry_id`                   | `integer` | sí        | Maven virtual registry ID                                                                                      |
+| `cache_validity_hours`          | `integer` | no        | Hours a cached file stays valid, 0 or more. GitLab defaults to 24                                              |
+| `description`                   | `string`  | no        | Description of the local upstream                                                                              |
+| `local_group_id`                | `integer` | no        | ID of the group whose Maven packages the upstream serves. Exactly one of local_group_id and local_project_id   |
+| `local_project_id`              | `integer` | no        | ID of the project whose Maven packages the upstream serves. Exactly one of local_group_id and local_project_id |
+| `metadata_cache_validity_hours` | `integer` | no        | Hours cached metadata stays valid, 1 or more. GitLab defaults to 1                                             |
+
+Además necesita exactamente uno de estos: `local_group_id`; `local_project_id`.
+
+### `virtual_registry.maven_local_upstream_delete`
+
+> Delete a local Maven upstream. Requires confirmation. Returns: a success confirmation. See also: [`virtual_registry.maven_upstream_list`](#virtual_registrymaven_upstream_list).
+
+- **Meta-herramienta**: `gitlab_virtual_registry`, acción `maven_local_upstream_delete`
+- **Herramienta individual**: `gitlab_virtual_registry_maven_local_upstream_delete`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Virtual Registry: Delete en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#virtual_registry))
+- **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
+
+| Parámetro     | Tipo      | Requerido | Descripción |
+| ------------- | --------- | --------- | ----------- |
+| `upstream_id` | `integer` | sí        | Upstream ID |
+
+### `virtual_registry.maven_local_upstream_get`
+
+> Get one local Maven upstream. Returns: the upstream with its target group or project and places. See also: [`virtual_registry.maven_local_upstream_update`](#virtual_registrymaven_local_upstream_update).
+
+- **Meta-herramienta**: `gitlab_virtual_registry`, acción `maven_local_upstream_get`
+- **Herramienta individual**: `gitlab_virtual_registry_maven_local_upstream_get`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token de grano fino**: Virtual Registry: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#virtual_registry))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro     | Tipo      | Requerido | Descripción |
+| ------------- | --------- | --------- | ----------- |
+| `upstream_id` | `integer` | sí        | Upstream ID |
+
+### `virtual_registry.maven_local_upstream_update`
+
+> Update a local Maven upstream. Returns: a success confirmation. See also: [`virtual_registry.maven_local_upstream_get`](#virtual_registrymaven_local_upstream_get).
+
+- **Meta-herramienta**: `gitlab_virtual_registry`, acción `maven_local_upstream_update`
+- **Herramienta individual**: `gitlab_virtual_registry_maven_local_upstream_update`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Virtual Registry: Update en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#virtual_registry))
+- **Comportamiento**: escribe, idempotente
+
+| Parámetro                       | Tipo      | Requerido | Descripción                          |
+| ------------------------------- | --------- | --------- | ------------------------------------ |
+| `upstream_id`                   | `integer` | sí        | Local upstream ID                    |
+| `cache_validity_hours`          | `integer` | no        | New cache validity in hours          |
+| `description`                   | `string`  | no        | New description                      |
+| `metadata_cache_validity_hours` | `integer` | no        | New metadata cache validity in hours |
+| `name`                          | `string`  | no        | New name, not blank                  |
+
+Además necesita al menos uno de estos: `name`; `description`; `cache_validity_hours`; `metadata_cache_validity_hours`.
+
+### `virtual_registry.maven_registry_create`
+
+> Create a Maven virtual registry in a top-level group. Returns: the created registry with its ID. See also: [`virtual_registry.maven_upstream_create`](#virtual_registrymaven_upstream_create), [`virtual_registry.maven_local_upstream_create`](#virtual_registrymaven_local_upstream_create).
+
+- **Meta-herramienta**: `gitlab_virtual_registry`, acción `maven_registry_create`
+- **Herramienta individual**: `gitlab_virtual_registry_maven_registry_create`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Virtual Registry: Create en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#virtual_registry))
+- **Comportamiento**: escribe, no idempotente
+
+| Parámetro     | Tipo             | Requerido | Descripción                                                           |
+| ------------- | ---------------- | --------- | --------------------------------------------------------------------- |
+| `group_id`    | `string/integer` | sí        | Top-level group ID or URL-encoded full path                           |
+| `name`        | `string`         | sí        | Name of the registry, unique among the group's registries of the kind |
+| `description` | `string`         | no        | Description of the registry                                           |
+
+### `virtual_registry.maven_registry_delete`
+
+> Delete a Maven virtual registry. Requires confirmation. Returns: a success confirmation. See also: [`virtual_registry.maven_registry_list`](#virtual_registrymaven_registry_list).
+
+- **Meta-herramienta**: `gitlab_virtual_registry`, acción `maven_registry_delete`
+- **Herramienta individual**: `gitlab_virtual_registry_maven_registry_delete`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Virtual Registry: Delete en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#virtual_registry))
+- **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
+
+| Parámetro     | Tipo      | Requerido | Descripción         |
+| ------------- | --------- | --------- | ------------------- |
+| `registry_id` | `integer` | sí        | Virtual registry ID |
+
+### `virtual_registry.maven_registry_get`
+
+> Get one Maven virtual registry. Returns: the registry with its upstreams' places in priority order. See also: [`virtual_registry.maven_registry_upstream_list`](#virtual_registrymaven_registry_upstream_list), [`virtual_registry.maven_download`](#virtual_registrymaven_download).
+
+- **Meta-herramienta**: `gitlab_virtual_registry`, acción `maven_registry_get`
+- **Herramienta individual**: `gitlab_virtual_registry_maven_registry_get`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token de grano fino**: Virtual Registry: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#virtual_registry))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro     | Tipo      | Requerido | Descripción         |
+| ------------- | --------- | --------- | ------------------- |
+| `registry_id` | `integer` | sí        | Virtual registry ID |
+
+### `virtual_registry.maven_registry_list`
+
+> List the Maven virtual registries of a top-level group. Returns: each registry's ID, name, description and dates. See also: [`virtual_registry.maven_registry_get`](#virtual_registrymaven_registry_get), [`virtual_registry.maven_registry_create`](#virtual_registrymaven_registry_create).
+
+- **Meta-herramienta**: `gitlab_virtual_registry`, acción `maven_registry_list`
+- **Herramienta individual**: `gitlab_virtual_registry_maven_registry_list`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token de grano fino**: Virtual Registry: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#virtual_registry))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro  | Tipo             | Requerido | Descripción                                 |
+| ---------- | ---------------- | --------- | ------------------------------------------- |
+| `group_id` | `string/integer` | sí        | Top-level group ID or URL-encoded full path |
+
+### `virtual_registry.maven_registry_purge_cache`
+
+> Purge the cache of every upstream of a Maven virtual registry. Requires confirmation. Returns: a success confirmation. See also: [`virtual_registry.maven_upstream_purge_cache`](#virtual_registrymaven_upstream_purge_cache).
+
+- **Meta-herramienta**: `gitlab_virtual_registry`, acción `maven_registry_purge_cache`
+- **Herramienta individual**: `gitlab_virtual_registry_maven_registry_purge_cache`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Virtual Registry: Delete en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#virtual_registry))
+- **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
+
+| Parámetro     | Tipo      | Requerido | Descripción         |
+| ------------- | --------- | --------- | ------------------- |
+| `registry_id` | `integer` | sí        | Virtual registry ID |
+
+### `virtual_registry.maven_registry_update`
+
+> Update a Maven virtual registry's name or description. Returns: a success confirmation. See also: [`virtual_registry.maven_registry_get`](#virtual_registrymaven_registry_get).
+
+- **Meta-herramienta**: `gitlab_virtual_registry`, acción `maven_registry_update`
+- **Herramienta individual**: `gitlab_virtual_registry_maven_registry_update`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Virtual Registry: Update en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#virtual_registry))
+- **Comportamiento**: escribe, idempotente
+
+| Parámetro     | Tipo      | Requerido | Descripción                                |
+| ------------- | --------- | --------- | ------------------------------------------ |
+| `registry_id` | `integer` | sí        | Virtual registry ID                        |
+| `description` | `string`  | no        | New description of the registry, not blank |
+| `name`        | `string`  | no        | New name of the registry, not blank        |
+
+Además necesita al menos uno de estos: `name`; `description`.
+
+### `virtual_registry.maven_registry_upstream_add`
+
+> Place a remote or local Maven upstream in a Maven virtual registry. Returns: the link with its ID and position. See also: [`virtual_registry.maven_registry_upstream_move`](#virtual_registrymaven_registry_upstream_move), [`virtual_registry.maven_upstream_list`](#virtual_registrymaven_upstream_list).
+
+- **Meta-herramienta**: `gitlab_virtual_registry`, acción `maven_registry_upstream_add`
+- **Herramienta individual**: `gitlab_virtual_registry_maven_registry_upstream_add`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Virtual Registry: Create en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#virtual_registry))
+- **Comportamiento**: escribe, no idempotente
+
+| Parámetro           | Tipo      | Requerido | Descripción                                                                                          |
+| ------------------- | --------- | --------- | ---------------------------------------------------------------------------------------------------- |
+| `registry_id`       | `integer` | sí        | Maven virtual registry ID                                                                            |
+| `local_upstream_id` | `integer` | no        | ID of the local upstream to place in the registry. Exactly one of upstream_id and local_upstream_id  |
+| `upstream_id`       | `integer` | no        | ID of the remote upstream to place in the registry. Exactly one of upstream_id and local_upstream_id |
+
+Además necesita exactamente uno de estos: `upstream_id`; `local_upstream_id`.
+
+### `virtual_registry.maven_registry_upstream_list`
+
+> List the upstreams of a Maven virtual registry in priority order. Returns: each upstream with its place in the registry. See also: [`virtual_registry.maven_registry_upstream_move`](#virtual_registrymaven_registry_upstream_move), [`virtual_registry.maven_upstream_get`](#virtual_registrymaven_upstream_get).
+
+- **Meta-herramienta**: `gitlab_virtual_registry`, acción `maven_registry_upstream_list`
+- **Herramienta individual**: `gitlab_virtual_registry_maven_registry_upstream_list`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token de grano fino**: Virtual Registry: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#virtual_registry))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro     | Tipo      | Requerido | Descripción         |
+| ------------- | --------- | --------- | ------------------- |
+| `registry_id` | `integer` | sí        | Virtual registry ID |
+
+### `virtual_registry.maven_registry_upstream_move`
+
+> Move a Maven upstream to another position in its registry. Returns: a success confirmation. See also: [`virtual_registry.maven_registry_get`](#virtual_registrymaven_registry_get).
+
+- **Meta-herramienta**: `gitlab_virtual_registry`, acción `maven_registry_upstream_move`
+- **Herramienta individual**: `gitlab_virtual_registry_maven_registry_upstream_move`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Virtual Registry: Update en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#virtual_registry))
+- **Comportamiento**: escribe, idempotente
+
+| Parámetro              | Tipo      | Requerido | Descripción                                                                                                             |
+| ---------------------- | --------- | --------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `position`             | `integer` | sí        | New place of the upstream in the registry, 1 (asked first) to 20                                                        |
+| `registry_upstream_id` | `integer` | sí        | Registry upstream ID: the id of the link between a registry and an upstream, as a registry's registry_upstreams list it |
+
+### `virtual_registry.maven_registry_upstream_remove`
+
+> Remove a Maven upstream from a registry, keeping the upstream. Requires confirmation. Returns: a success confirmation. See also: [`virtual_registry.maven_registry_upstream_add`](#virtual_registrymaven_registry_upstream_add).
+
+- **Meta-herramienta**: `gitlab_virtual_registry`, acción `maven_registry_upstream_remove`
+- **Herramienta individual**: `gitlab_virtual_registry_maven_registry_upstream_remove`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Virtual Registry: Delete en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#virtual_registry))
+- **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
+
+| Parámetro              | Tipo      | Requerido | Descripción                                                                                                             |
+| ---------------------- | --------- | --------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `registry_upstream_id` | `integer` | sí        | Registry upstream ID: the id of the link between a registry and an upstream, as a registry's registry_upstreams list it |
+
+### `virtual_registry.maven_upstream_create`
+
+> Create a remote Maven upstream in a Maven virtual registry. Returns: the upstream with its place in the registry. See also: [`virtual_registry.maven_upstream_test_url`](#virtual_registrymaven_upstream_test_url), [`virtual_registry.maven_local_upstream_create`](#virtual_registrymaven_local_upstream_create).
+
+- **Meta-herramienta**: `gitlab_virtual_registry`, acción `maven_upstream_create`
+- **Herramienta individual**: `gitlab_virtual_registry_maven_upstream_create`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Virtual Registry: Create en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#virtual_registry))
+- **Comportamiento**: escribe, no idempotente
+
+| Parámetro                       | Tipo      | Requerido | Descripción                                                                                       |
+| ------------------------------- | --------- | --------- | ------------------------------------------------------------------------------------------------- |
+| `name`                          | `string`  | sí        | Name of the upstream                                                                              |
+| `registry_id`                   | `integer` | sí        | Maven virtual registry ID                                                                         |
+| `url`                           | `string`  | sí        | URL of the upstream Maven repository                                                              |
+| `cache_validity_hours`          | `integer` | no        | Hours a cached file stays valid, 0 or more. GitLab defaults to 24, and forces 0 for Maven Central |
+| `description`                   | `string`  | no        | Description of the upstream                                                                       |
+| `metadata_cache_validity_hours` | `integer` | no        | Hours cached metadata stays valid, 1 or more. GitLab defaults to 24                               |
+| `password`                      | `string`  | no        | Password or token for the upstream, sent with username                                            |
+| `username`                      | `string`  | no        | Username for the upstream, sent with password                                                     |
+
+### `virtual_registry.maven_upstream_delete`
+
+> Delete a remote Maven upstream. Requires confirmation. Returns: a success confirmation. See also: [`virtual_registry.maven_upstream_list`](#virtual_registrymaven_upstream_list).
+
+- **Meta-herramienta**: `gitlab_virtual_registry`, acción `maven_upstream_delete`
+- **Herramienta individual**: `gitlab_virtual_registry_maven_upstream_delete`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Virtual Registry: Delete en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#virtual_registry))
+- **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
+
+| Parámetro     | Tipo      | Requerido | Descripción |
+| ------------- | --------- | --------- | ----------- |
+| `upstream_id` | `integer` | sí        | Upstream ID |
+
+### `virtual_registry.maven_upstream_get`
+
+> Get one remote Maven upstream. Returns: the upstream with its URL, username, cache validities and places. See also: [`virtual_registry.maven_upstream_update`](#virtual_registrymaven_upstream_update), [`virtual_registry.maven_upstream_test`](#virtual_registrymaven_upstream_test).
+
+- **Meta-herramienta**: `gitlab_virtual_registry`, acción `maven_upstream_get`
+- **Herramienta individual**: `gitlab_virtual_registry_maven_upstream_get`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token de grano fino**: Virtual Registry: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#virtual_registry))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro     | Tipo      | Requerido | Descripción |
+| ------------- | --------- | --------- | ----------- |
+| `upstream_id` | `integer` | sí        | Upstream ID |
+
+### `virtual_registry.maven_upstream_list`
+
+> List the Maven upstreams of a top-level group, remote and local. Returns: each upstream's ID, name, type, URL or target and cache validities, with pagination. See also: [`virtual_registry.maven_upstream_get`](#virtual_registrymaven_upstream_get), [`virtual_registry.maven_registry_upstream_add`](#virtual_registrymaven_registry_upstream_add).
+
+- **Meta-herramienta**: `gitlab_virtual_registry`, acción `maven_upstream_list`
+- **Herramienta individual**: `gitlab_virtual_registry_maven_upstream_list`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token de grano fino**: Virtual Registry: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#virtual_registry))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro       | Tipo             | Requerido | Descripción                                                                                                           |
+| --------------- | ---------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `group_id`      | `string/integer` | sí        | Top-level group ID or URL-encoded full path                                                                           |
+| `page`          | `integer`        | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page`      | `integer`        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
+| `upstream_name` | `string`         | no        | Return only the upstreams with this name                                                                              |
+
+### `virtual_registry.maven_upstream_purge_cache`
+
+> Purge a remote Maven upstream's cache. Requires confirmation. Returns: a success confirmation. See also: [`virtual_registry.maven_cache_entry_list`](#virtual_registrymaven_cache_entry_list).
+
+- **Meta-herramienta**: `gitlab_virtual_registry`, acción `maven_upstream_purge_cache`
+- **Herramienta individual**: `gitlab_virtual_registry_maven_upstream_purge_cache`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Virtual Registry: Delete en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#virtual_registry))
+- **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
+
+| Parámetro     | Tipo      | Requerido | Descripción |
+| ------------- | --------- | --------- | ----------- |
+| `upstream_id` | `integer` | sí        | Upstream ID |
+
+### `virtual_registry.maven_upstream_test`
+
+> Test a remote Maven upstream's connection with overrides. Returns: success, or the error GitLab met. See also: [`virtual_registry.maven_upstream_test_stored`](#virtual_registrymaven_upstream_test_stored), [`virtual_registry.maven_upstream_update`](#virtual_registrymaven_upstream_update).
+
+- **Meta-herramienta**: `gitlab_virtual_registry`, acción `maven_upstream_test`
+- **Herramienta individual**: `gitlab_virtual_registry_maven_upstream_test`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Virtual Registry: Update en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#virtual_registry))
+- **Comportamiento**: escribe, idempotente
+
+| Parámetro     | Tipo      | Requerido | Descripción                                 |
+| ------------- | --------- | --------- | ------------------------------------------- |
+| `upstream_id` | `integer` | sí        | Upstream ID                                 |
+| `password`    | `string`  | no        | Password to test in place of the stored one |
+| `url`         | `string`  | no        | URL to test in place of the stored one      |
+| `username`    | `string`  | no        | Username to test in place of the stored one |
+
+### `virtual_registry.maven_upstream_test_stored`
+
+> Test a remote Maven upstream's connection as stored. Returns: success, or the error GitLab met. See also: [`virtual_registry.maven_upstream_test`](#virtual_registrymaven_upstream_test), [`virtual_registry.maven_upstream_get`](#virtual_registrymaven_upstream_get).
+
+- **Meta-herramienta**: `gitlab_virtual_registry`, acción `maven_upstream_test_stored`
+- **Herramienta individual**: `gitlab_virtual_registry_maven_upstream_test_stored`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token de grano fino**: Virtual Registry: Update en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#virtual_registry))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro     | Tipo      | Requerido | Descripción |
+| ------------- | --------- | --------- | ----------- |
+| `upstream_id` | `integer` | sí        | Upstream ID |
+
+### `virtual_registry.maven_upstream_test_url`
+
+> Test a Maven repository URL before creating an upstream. Returns: success, or the error GitLab met. See also: [`virtual_registry.maven_upstream_create`](#virtual_registrymaven_upstream_create).
+
+- **Meta-herramienta**: `gitlab_virtual_registry`, acción `maven_upstream_test_url`
+- **Herramienta individual**: `gitlab_virtual_registry_maven_upstream_test_url`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Virtual Registry: Update en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#virtual_registry))
+- **Comportamiento**: escribe, idempotente
+
+| Parámetro  | Tipo             | Requerido | Descripción                                            |
+| ---------- | ---------------- | --------- | ------------------------------------------------------ |
+| `group_id` | `string/integer` | sí        | Top-level group ID or URL-encoded full path            |
+| `url`      | `string`         | sí        | URL of the upstream registry to test                   |
+| `password` | `string`         | no        | Password or token for the upstream, sent with username |
+| `username` | `string`         | no        | Username for the upstream, sent with password          |
+
+### `virtual_registry.maven_upstream_update`
+
+> Update a remote Maven upstream. Returns: a success confirmation. See also: [`virtual_registry.maven_upstream_get`](#virtual_registrymaven_upstream_get), [`virtual_registry.maven_upstream_test`](#virtual_registrymaven_upstream_test).
+
+- **Meta-herramienta**: `gitlab_virtual_registry`, acción `maven_upstream_update`
+- **Herramienta individual**: `gitlab_virtual_registry_maven_upstream_update`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Virtual Registry: Update en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#virtual_registry))
+- **Comportamiento**: escribe, idempotente
+
+| Parámetro                       | Tipo      | Requerido | Descripción                          |
+| ------------------------------- | --------- | --------- | ------------------------------------ |
+| `upstream_id`                   | `integer` | sí        | Upstream ID                          |
+| `cache_validity_hours`          | `integer` | no        | New cache validity in hours          |
+| `description`                   | `string`  | no        | New description                      |
+| `metadata_cache_validity_hours` | `integer` | no        | New metadata cache validity in hours |
+| `name`                          | `string`  | no        | New name, not blank                  |
+| `password`                      | `string`  | no        | New password or token                |
+| `url`                           | `string`  | no        | New URL, not blank                   |
+| `username`                      | `string`  | no        | New username                         |
+
+Además necesita al menos uno de estos: `name`; `description`; `url`; `username`; `password`; `cache_validity_hours`; `metadata_cache_validity_hours`.
+
+### `virtual_registry.npm_cache_entry_delete`
+
+> Delete one cache entry of a remote npm upstream. Requires confirmation. Returns: a success confirmation. See also: [`virtual_registry.npm_cache_entry_list`](#virtual_registrynpm_cache_entry_list).
+
+- **Meta-herramienta**: `gitlab_virtual_registry`, acción `npm_cache_entry_delete`
+- **Herramienta individual**: `gitlab_virtual_registry_npm_cache_entry_delete`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Virtual Registry: Delete en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#virtual_registry))
+- **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
+
+| Parámetro        | Tipo     | Requerido | Descripción                                                                                                          |
+| ---------------- | -------- | --------- | -------------------------------------------------------------------------------------------------------------------- |
+| `cache_entry_id` | `string` | sí        | Cache entry ID as the cache entry listing returns it: a base64 string GitLab derives from the upstream and the entry |
+
+### `virtual_registry.npm_cache_entry_list`
+
+> List the cache entries of a remote npm upstream. Returns: each entry's ID, relative path, size, checksums and downloads, with pagination. See also: [`virtual_registry.npm_cache_entry_delete`](#virtual_registrynpm_cache_entry_delete).
+
+- **Meta-herramienta**: `gitlab_virtual_registry`, acción `npm_cache_entry_list`
+- **Herramienta individual**: `gitlab_virtual_registry_npm_cache_entry_list`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token de grano fino**: Virtual Registry: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#virtual_registry))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro     | Tipo      | Requerido | Descripción                                                                                                           |
+| ------------- | --------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `upstream_id` | `integer` | sí        | Upstream ID                                                                                                           |
+| `page`        | `integer` | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page`    | `integer` | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
+| `search`      | `string`  | no        | Return only the entries whose relative path matches this text                                                         |
+
+### `virtual_registry.npm_registry_create`
+
+> Create an npm virtual registry in a top-level group. Returns: the created registry with its ID. See also: [`virtual_registry.npm_registry_list`](#virtual_registrynpm_registry_list), [`virtual_registry.npm_registry_upstream_add`](#virtual_registrynpm_registry_upstream_add).
+
+- **Meta-herramienta**: `gitlab_virtual_registry`, acción `npm_registry_create`
+- **Herramienta individual**: `gitlab_virtual_registry_npm_registry_create`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Virtual Registry: Create en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#virtual_registry))
+- **Comportamiento**: escribe, no idempotente
+
+| Parámetro     | Tipo             | Requerido | Descripción                                                           |
+| ------------- | ---------------- | --------- | --------------------------------------------------------------------- |
+| `group_id`    | `string/integer` | sí        | Top-level group ID or URL-encoded full path                           |
+| `name`        | `string`         | sí        | Name of the registry, unique among the group's registries of the kind |
+| `description` | `string`         | no        | Description of the registry                                           |
+
+### `virtual_registry.npm_registry_delete`
+
+> Delete an npm virtual registry. Requires confirmation. Returns: a success confirmation. See also: [`virtual_registry.npm_registry_list`](#virtual_registrynpm_registry_list).
+
+- **Meta-herramienta**: `gitlab_virtual_registry`, acción `npm_registry_delete`
+- **Herramienta individual**: `gitlab_virtual_registry_npm_registry_delete`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Virtual Registry: Delete en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#virtual_registry))
+- **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
+
+| Parámetro     | Tipo      | Requerido | Descripción         |
+| ------------- | --------- | --------- | ------------------- |
+| `registry_id` | `integer` | sí        | Virtual registry ID |
+
+### `virtual_registry.npm_registry_get`
+
+> Get one npm virtual registry. Returns: the registry with its upstreams' places in priority order. See also: [`virtual_registry.npm_registry_update`](#virtual_registrynpm_registry_update), [`virtual_registry.npm_registry_upstream_move`](#virtual_registrynpm_registry_upstream_move).
+
+- **Meta-herramienta**: `gitlab_virtual_registry`, acción `npm_registry_get`
+- **Herramienta individual**: `gitlab_virtual_registry_npm_registry_get`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token de grano fino**: Virtual Registry: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#virtual_registry))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro     | Tipo      | Requerido | Descripción         |
+| ------------- | --------- | --------- | ------------------- |
+| `registry_id` | `integer` | sí        | Virtual registry ID |
+
+### `virtual_registry.npm_registry_list`
+
+> List the npm virtual registries of a top-level group. Returns: each registry's ID, name, description and dates. See also: [`virtual_registry.npm_registry_get`](#virtual_registrynpm_registry_get), [`virtual_registry.npm_registry_create`](#virtual_registrynpm_registry_create).
+
+- **Meta-herramienta**: `gitlab_virtual_registry`, acción `npm_registry_list`
+- **Herramienta individual**: `gitlab_virtual_registry_npm_registry_list`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token de grano fino**: Virtual Registry: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#virtual_registry))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro  | Tipo             | Requerido | Descripción                                 |
+| ---------- | ---------------- | --------- | ------------------------------------------- |
+| `group_id` | `string/integer` | sí        | Top-level group ID or URL-encoded full path |
+
+### `virtual_registry.npm_registry_purge_cache`
+
+> Purge the cache of every upstream of an npm virtual registry. Requires confirmation. Returns: a success confirmation. See also: [`virtual_registry.npm_cache_entry_list`](#virtual_registrynpm_cache_entry_list).
+
+- **Meta-herramienta**: `gitlab_virtual_registry`, acción `npm_registry_purge_cache`
+- **Herramienta individual**: `gitlab_virtual_registry_npm_registry_purge_cache`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Virtual Registry: Delete en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#virtual_registry))
+- **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
+
+| Parámetro     | Tipo      | Requerido | Descripción         |
+| ------------- | --------- | --------- | ------------------- |
+| `registry_id` | `integer` | sí        | Virtual registry ID |
+
+### `virtual_registry.npm_registry_update`
+
+> Update an npm virtual registry's name or description. Returns: a success confirmation. See also: [`virtual_registry.npm_registry_get`](#virtual_registrynpm_registry_get).
+
+- **Meta-herramienta**: `gitlab_virtual_registry`, acción `npm_registry_update`
+- **Herramienta individual**: `gitlab_virtual_registry_npm_registry_update`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Virtual Registry: Update en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#virtual_registry))
+- **Comportamiento**: escribe, idempotente
+
+| Parámetro     | Tipo      | Requerido | Descripción                                |
+| ------------- | --------- | --------- | ------------------------------------------ |
+| `registry_id` | `integer` | sí        | Virtual registry ID                        |
+| `description` | `string`  | no        | New description of the registry, not blank |
+| `name`        | `string`  | no        | New name of the registry, not blank        |
+
+Además necesita al menos uno de estos: `name`; `description`.
+
+### `virtual_registry.npm_registry_upstream_add`
+
+> Place an npm upstream in an npm virtual registry. Returns: the link with its ID and position. See also: [`virtual_registry.npm_registry_upstream_move`](#virtual_registrynpm_registry_upstream_move), [`virtual_registry.npm_registry_get`](#virtual_registrynpm_registry_get).
+
+- **Meta-herramienta**: `gitlab_virtual_registry`, acción `npm_registry_upstream_add`
+- **Herramienta individual**: `gitlab_virtual_registry_npm_registry_upstream_add`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Virtual Registry: Create en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#virtual_registry))
+- **Comportamiento**: escribe, no idempotente
+
+| Parámetro     | Tipo      | Requerido | Descripción                                 |
+| ------------- | --------- | --------- | ------------------------------------------- |
+| `registry_id` | `integer` | sí        | Virtual registry ID                         |
+| `upstream_id` | `integer` | sí        | ID of the upstream to place in the registry |
+
+### `virtual_registry.npm_registry_upstream_move`
+
+> Move an npm upstream to another position in its registry. Returns: a success confirmation. See also: [`virtual_registry.npm_registry_get`](#virtual_registrynpm_registry_get).
+
+- **Meta-herramienta**: `gitlab_virtual_registry`, acción `npm_registry_upstream_move`
+- **Herramienta individual**: `gitlab_virtual_registry_npm_registry_upstream_move`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Virtual Registry: Update en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#virtual_registry))
+- **Comportamiento**: escribe, idempotente
+
+| Parámetro              | Tipo      | Requerido | Descripción                                                                                                             |
+| ---------------------- | --------- | --------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `position`             | `integer` | sí        | New place of the upstream in the registry, 1 (asked first) to 20                                                        |
+| `registry_upstream_id` | `integer` | sí        | Registry upstream ID: the id of the link between a registry and an upstream, as a registry's registry_upstreams list it |
+
+### `virtual_registry.npm_registry_upstream_remove`
+
+> Remove an npm upstream from a registry, keeping the upstream. Requires confirmation. Returns: a success confirmation. See also: [`virtual_registry.npm_registry_upstream_add`](#virtual_registrynpm_registry_upstream_add).
+
+- **Meta-herramienta**: `gitlab_virtual_registry`, acción `npm_registry_upstream_remove`
+- **Herramienta individual**: `gitlab_virtual_registry_npm_registry_upstream_remove`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Virtual Registry: Delete en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#virtual_registry))
+- **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
+
+| Parámetro              | Tipo      | Requerido | Descripción                                                                                                             |
+| ---------------------- | --------- | --------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `registry_upstream_id` | `integer` | sí        | Registry upstream ID: the id of the link between a registry and an upstream, as a registry's registry_upstreams list it |

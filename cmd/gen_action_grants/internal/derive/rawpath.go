@@ -343,10 +343,29 @@ func normalizePath(raw string) (string, bool) {
 	segments := pathSegments(raw)
 	for i, segment := range segments {
 		if strings.Contains(segment, placeholder) {
-			segments[i] = placeholder
+			segments[i] = placeholder + extensionAfterPlaceholder(segment)
 		}
 	}
 	return "/" + strings.Join(segments, "/"), true
+}
+
+// extensionAfterPlaceholder is the literal extension a segment ends with
+// after its last placeholder, its dot included (".mod" for "%s.mod"), and
+// nothing when the tail after it is anything else. The record keeps such an
+// extension on the placeholder it follows, since GitLab mounts routes that
+// differ by it alone (the Go module proxy's .info, .mod and .zip), so a
+// request is placed on the one its extension names.
+func extensionAfterPlaceholder(segment string) string {
+	tail := segment[strings.LastIndex(segment, placeholder)+len(placeholder):]
+	if len(tail) < 2 || tail[0] != '.' {
+		return ""
+	}
+	for _, r := range tail[1:] {
+		if (r < 'a' || r > 'z') && (r < 'A' || r > 'Z') && (r < '0' || r > '9') {
+			return ""
+		}
+	}
+	return tail
 }
 
 // pathSegments splits a folded request path into the segments of the route

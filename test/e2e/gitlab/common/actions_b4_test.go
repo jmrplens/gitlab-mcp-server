@@ -264,6 +264,8 @@ const (
 	actionPackageDownload              harness.ActionID = "package.download"
 	actionPackageFileDelete            harness.ActionID = "package.file_delete"
 	actionPackageDelete                harness.ActionID = "package.delete"
+	actionPackagePipelineList          harness.ActionID = "package.pipeline_list"
+	actionPackageFileDownload          harness.ActionID = "package.file_download"
 	actionPackageProtectionRuleList    harness.ActionID = "package.protection_rule_list"
 	actionPackageProtectionRuleCreate  harness.ActionID = "package.protection_rule_create"
 	actionPackageProtectionRuleUpdate  harness.ActionID = "package.protection_rule_update"
@@ -284,6 +286,22 @@ const (
 	actionPackageRegistryTagRuleCreate harness.ActionID = "package.registry_tag_rule_create"
 	actionPackageRegistryTagRuleUpdate harness.ActionID = "package.registry_tag_rule_update"
 	actionPackageRegistryTagRuleDelete harness.ActionID = "package.registry_tag_rule_delete"
+)
+
+// The Debian distributions of a project and of a group.
+const (
+	actionDebianDistributionList        harness.ActionID = "package.debian_distribution_list"
+	actionDebianDistributionGet         harness.ActionID = "package.debian_distribution_get"
+	actionDebianDistributionKeyGet      harness.ActionID = "package.debian_distribution_key_get"
+	actionDebianDistributionCreate      harness.ActionID = "package.debian_distribution_create"
+	actionDebianDistributionUpdate      harness.ActionID = "package.debian_distribution_update"
+	actionDebianDistributionDelete      harness.ActionID = "package.debian_distribution_delete"
+	actionGroupDebianDistributionList   harness.ActionID = "package.group_debian_distribution_list"
+	actionGroupDebianDistributionGet    harness.ActionID = "package.group_debian_distribution_get"
+	actionGroupDebianDistributionKeyGet harness.ActionID = "package.group_debian_distribution_key_get"
+	actionGroupDebianDistributionCreate harness.ActionID = "package.group_debian_distribution_create"
+	actionGroupDebianDistributionUpdate harness.ActionID = "package.group_debian_distribution_update"
+	actionGroupDebianDistributionDelete harness.ActionID = "package.group_debian_distribution_delete"
 )
 
 // A project's deploy keys, through the access group.

@@ -5,10 +5,8 @@ package routes
 
 import "net/http"
 
-// The issues the tracked rows name, one per domain: thirty of the catalog's,
-// and the virtual registries and GitLab Duo, two domains the catalog does not
-// hold yet, whose issue opens it. Each tracks every route of its domain the
-// table declares tracked.
+// The issues the tracked rows name, one per domain of the catalog. Each
+// tracks every route of its domain the table declares tracked.
 const (
 	// issueGroupRoutes tracks the group routes no action reaches.
 	issueGroupRoutes = 1605
@@ -20,14 +18,10 @@ const (
 	issueAdminRoutes = 1614
 	// issuePackageRoutes tracks the package routes no action reaches.
 	issuePackageRoutes = 1615
-	// issueVirtualRegistryRoutes tracks the virtual registry routes no action reaches.
-	issueVirtualRegistryRoutes = 1616
 	// issueVulnerabilityRoutes tracks the vulnerability routes no action reaches.
 	issueVulnerabilityRoutes = 1617
 	// issueOrbitRoutes tracks the Orbit routes no action reaches.
 	issueOrbitRoutes = 1209
-	// issueDuoRoutes tracks the GitLab Duo routes no action reaches.
-	issueDuoRoutes = 1619
 )
 
 // on lists the verbs a row answers, every verb when it lists none.
@@ -91,6 +85,7 @@ const (
 	debianRepository        = "Debian repository"
 	terraformModuleRegistry = "Terraform module registry"
 	gitLabRunner            = "GitLab Runner"
+	duoAgentPlatform        = "GitLab Duo clients'"
 )
 
 // routeFamilies answers the routes no action reaches that no rule and no
@@ -379,45 +374,33 @@ var routeFamilies = []routeFamily{
 		"downloads one version of a Terraform state, which admin.terraform_version_delete deletes, through TerraformStates.Download: a download is an action to implement, bounded by toolutil.MaxDownloadBytes"),
 	tracked(issueAdminRoutes, 1, on(http.MethodPut), "/projects/*/error_tracking/settings",
 		"creates a project's error tracking settings, through ErrorTracking.CreateErrorTrackingSettings; admin.error_tracking_update_settings sends the PATCH that updates them, another route"),
-	// The package domain (issuePackageRoutes).
+	// The package domain (issuePackageRoutes). R-ROUTE's fifth wave reached
+	// every download a package manager's client sends, through the
+	// package.*_download actions of the packageformats package, the NuGet
+	// feed's service indexes, OData documents and symbol files (the
+	// package.nuget_* and package.group_nuget_* actions) and the two Conan
+	// pings, so no public_endpoint route of the domain is tracked any more.
+	// What stays tracked is the one download a token cannot authenticate.
 	protocol(debianRepository, 9, on(http.MethodGet), "/groups/*/-/packages/debian/dists/**",
 		"the index files of a group's Debian distribution (Release, InRelease and its signature, the Packages and Sources indexes and their by-hash copies)"),
-	download(issuePackageRoutes, 1, "/groups/*/-/packages/debian/pool/**",
-		"downloads a Debian package file from a group's repository"),
-	download(issuePackageRoutes, 1, "/groups/*/-/packages/maven/**",
-		"downloads a Maven package file from a group's repository"),
 	protocol("npm", 3, on(), "/groups/*/-/packages/npm/-/package/*/dist-tags/**",
 		"the dist-tags of a package in a group's registry (npm dist-tag ls, add and rm)"),
 	protocol("NuGet", 2, on(http.MethodGet), "/groups/*/-/packages/nuget/metadata/**",
 		"the metadata of a package in a group's feed, by name and by version"),
 	protocol("NuGet", 1, on(http.MethodGet), "/groups/*/-/packages/nuget/query",
 		"the search of a group's feed"),
-	publicEndpoint(issuePackageRoutes, 1, on(http.MethodGet), "/groups/*/-/packages/nuget/index",
-		"reads the NuGet V3 service index of a group's feed"),
-	publicEndpoint(issuePackageRoutes, 1, on(http.MethodGet), "/groups/*/-/packages/nuget/symbolfiles/**",
-		"downloads a symbol file from a group's NuGet feed"),
-	publicEndpoint(issuePackageRoutes, 2, on(http.MethodGet), "/groups/*/-/packages/nuget/v2/**",
-		"reads the NuGet V2 service index of a group's feed and its $metadata document"),
-	download(issuePackageRoutes, 1, "/groups/*/-/packages/pypi/files/**",
-		"downloads a PyPI package file from a group's index"),
 	protocol("PyPI", 2, on(http.MethodGet), "/groups/*/-/packages/pypi/simple/**",
 		"the simple index of a group's packages and of one package"),
 	protocol("Composer", 4, on(http.MethodGet), "/group/*/-/packages/composer/**",
 		"the repository metadata of a group (packages.json, the p and p2 package metadata)"),
 	protocol("Conan", 11, on(), "/packages/conan/v1/conans/**",
 		"the v1 recipe and package references of the instance's remote: snapshots, manifests, download and upload URLs, search and the deletion of a recipe"),
-	download(issuePackageRoutes, 2, "/packages/conan/v1/files/**",
-		"downloads a recipe file or a package file from the instance's Conan remote"),
 	protocol("Conan", 2, on(http.MethodPut), "/packages/conan/v1/files/**",
 		"the upload of a recipe file or a package file to the instance's remote"),
 	protocol("Conan", 2, on(http.MethodGet), "/packages/conan/v1/users/*",
 		"the authentication of the instance's remote"),
-	publicEndpoint(issuePackageRoutes, 1, on(http.MethodGet), "/packages/conan/v1/ping",
-		"checks that the instance's Conan remote answers"),
 	protocol("npm", 3, on(), "/packages/npm/-/package/*/dist-tags/**",
 		"the dist-tags of a package in the instance's registry (npm dist-tag ls, add and rm)"),
-	download(issuePackageRoutes, 1, "/packages/maven/**",
-		"downloads a Maven package file from the instance's repository"),
 	protocol(terraformModuleRegistry, 1, on(http.MethodGet), "/packages/terraform/modules/v1/*/*/*",
 		"the latest version of a module in the instance's module registry"),
 	protocol(terraformModuleRegistry, 3, on(http.MethodGet), "/packages/terraform/modules/v1/*/*/*/*",
@@ -425,7 +408,11 @@ var routeFamilies = []routeFamily{
 	protocol(terraformModuleRegistry, 1, on(http.MethodGet), "/packages/terraform/modules/v1/*/*/*/*/download",
 		"the download location of a module version, which the registry answers with an X-Terraform-Get header"),
 	download(issuePackageRoutes, 1, "/packages/terraform/modules/v1/*/*/*/*/file",
-		"downloads a module version's archive from the instance's Terraform module registry"),
+		"downloads a module version's archive from the instance's Terraform module registry, which authenticates "+
+			"only the JWT the client-protocol download route above writes into its X-Terraform-Get header "+
+			"(token_param, lib/api/terraform/modules/v1/namespace_packages.rb), so no token an action holds reaches it "+
+			"alone: the action it needs reads that location first, and a project's own module downloads are "+
+			"package.terraform_module_download and package.terraform_module_version_download"),
 	protocol("Cargo", 2, on(http.MethodGet), "/projects/*/packages/cargo/*/*",
 		"the sparse index of a crate whose name has one or two characters"),
 	protocol("Cargo", 2, on(http.MethodGet), "/projects/*/packages/cargo/*/*/:package_name",
@@ -434,122 +421,77 @@ var routeFamilies = []routeFamily{
 		"the registry's config.json"),
 	protocol("Cargo", 1, on(http.MethodPut), "/projects/*/packages/cargo/**",
 		"the publication of a crate"),
-	download(issuePackageRoutes, 1, "/projects/*/packages/cargo/*/*/download",
-		"downloads a crate from a project's Cargo registry"),
-	download(issuePackageRoutes, 1, "/projects/*/packages/composer/archives/**",
-		"downloads a Composer package's archive from a project"),
 	protocol("Composer", 1, on(http.MethodPost), "/projects/*/packages/composer",
 		"the publication of a package from a tag or a branch"),
 	protocol("Conan", 11, on(), "/projects/*/packages/conan/v1/conans/**",
 		"the v1 recipe and package references of a project's remote: snapshots, manifests, download and upload URLs, search and the deletion of a recipe"),
-	download(issuePackageRoutes, 2, "/projects/*/packages/conan/v1/files/**",
-		"downloads a recipe file or a package file from a project's Conan v1 remote"),
 	protocol("Conan", 2, on(http.MethodPut), "/projects/*/packages/conan/v1/files/**",
 		"the upload of a recipe file or a package file to a project's v1 remote"),
 	protocol("Conan", 2, on(http.MethodGet), "/projects/*/packages/conan/v1/users/*",
 		"the authentication of a project's v1 remote"),
-	publicEndpoint(issuePackageRoutes, 1, on(http.MethodGet), "/projects/*/packages/conan/v1/ping",
-		"checks that a project's Conan remote answers"),
 	protocol("Conan", 4, on(http.MethodDelete, http.MethodPut), "/projects/*/packages/conan/v2/**",
 		"the upload of a v2 recipe file or package file and the deletion of a recipe or package revision"),
 	protocol("Conan", 3, on(http.MethodGet), "/projects/*/packages/conan/v2/conans/*/*/*/*/*",
 		"a v2 recipe's latest revision, its revisions and its package references"),
 	protocol("Conan", 2, on(http.MethodGet), "/projects/*/packages/conan/v2/conans/*/*/*/*/revisions/*/*",
 		"a v2 recipe revision's files and package references"),
-	download(issuePackageRoutes, 1, "/projects/*/packages/conan/v2/conans/*/*/*/*/revisions/*/files/*",
-		"downloads a recipe file from a project's Conan v2 remote"),
 	protocol("Conan", 2, on(http.MethodGet), "/projects/*/packages/conan/v2/conans/*/*/*/*/revisions/*/packages/*/*",
 		"a v2 package's latest revision and its revisions"),
 	protocol("Conan", 1, on(http.MethodGet), "/projects/*/packages/conan/v2/conans/*/*/*/*/revisions/*/packages/*/revisions/*/files",
 		"the files of a v2 package revision"),
-	download(issuePackageRoutes, 1, "/projects/*/packages/conan/v2/conans/*/*/*/*/revisions/*/packages/*/revisions/*/files/*",
-		"downloads a package file from a project's Conan v2 remote"),
 	protocol("Conan", 1, on(http.MethodGet), "/projects/*/packages/conan/v2/conans/search",
 		"the v2 search of a project's remote"),
 	protocol("Conan", 2, on(http.MethodGet), "/projects/*/packages/conan/v2/users/*",
 		"the authentication of a project's v2 remote"),
 	protocol(debianRepository, 9, on(http.MethodGet), "/projects/*/packages/debian/dists/**",
 		"the index files of a project's Debian distribution (Release, InRelease and its signature, the Packages and Sources indexes and their by-hash copies)"),
-	download(issuePackageRoutes, 1, "/projects/*/packages/debian/pool/**",
-		"downloads a Debian package file from a project's repository"),
 	protocol(debianRepository, 1, on(http.MethodPut), "/projects/*/packages/debian/*",
 		"the upload of a Debian package file"),
 	protocol("Go module proxy", 1, on(http.MethodGet), "/projects/*/packages/go/*/@v/list",
 		"the versions of a module in a project's proxy"),
 	protocol("Go module proxy", 1, on(http.MethodGet), "/projects/*/packages/go/*/@v/:module_version.info",
 		"a module version's metadata"),
-	download(issuePackageRoutes, 1, "/projects/*/packages/go/*/@v/:module_version.mod",
-		"downloads a Go module version's go.mod from a project's proxy"),
-	download(issuePackageRoutes, 1, "/projects/*/packages/go/*/@v/:module_version.zip",
-		"downloads a Go module version's source archive from a project's proxy"),
-	download(issuePackageRoutes, 1, "/projects/*/packages/helm/*/charts/*",
-		"downloads a Helm chart from a project's repository"),
 	protocol("Helm", 1, on(http.MethodGet), "/projects/*/packages/helm/*/index.yaml",
 		"a channel's chart index, which helm repo add and helm repo update read to find the charts"),
 	protocol("Helm", 1, on(http.MethodPost), "/projects/*/packages/helm/api/*/charts",
 		"the upload of a chart"),
-	download(issuePackageRoutes, 1, "/projects/*/packages/maven/**",
-		"downloads a Maven package file from a project's repository"),
 	protocol("Maven", 1, on(http.MethodPut), "/projects/*/packages/maven/**",
 		"the upload of a package file"),
 	protocol("MLflow", 1, on(http.MethodPut), "/projects/*/packages/ml_models/**",
 		"the upload of a model version's file to the model registry, whose files model_registry.download downloads"),
 	protocol("npm", 2, on(http.MethodGet, http.MethodPut), "/projects/*/packages/npm/*",
 		"a package's registry metadata and its publication or deprecation"),
-	download(issuePackageRoutes, 1, "/projects/*/packages/npm/*/-/*",
-		"downloads an npm package's tarball from a project's registry"),
 	protocol("npm", 3, on(), "/projects/*/packages/npm/-/package/*/dist-tags/**",
 		"the dist-tags of a package in a project's registry (npm dist-tag ls, add and rm)"),
 	protocol("NuGet", 4, on(http.MethodDelete, http.MethodPut), "/projects/*/packages/nuget/**",
 		"the push of a package, a symbol package or a V2 package to a project's feed and the deletion of a package"),
-	download(issuePackageRoutes, 1, "/projects/*/packages/nuget/download/*/*/*",
-		"downloads a NuGet package's content from a project's feed"),
 	protocol("NuGet", 1, on(http.MethodGet), "/projects/*/packages/nuget/download/*/index",
 		"the versions of a package in a project's feed"),
 	protocol("NuGet", 2, on(http.MethodGet), "/projects/*/packages/nuget/metadata/**",
 		"the metadata of a package in a project's feed, by name and by version"),
 	protocol("NuGet", 1, on(http.MethodGet), "/projects/*/packages/nuget/query",
 		"the search of a project's feed"),
-	publicEndpoint(issuePackageRoutes, 1, on(http.MethodGet), "/projects/*/packages/nuget/index",
-		"reads the NuGet V3 service index of a project's feed"),
-	publicEndpoint(issuePackageRoutes, 1, on(http.MethodGet), "/projects/*/packages/nuget/symbolfiles/**",
-		"downloads a symbol file from a project's NuGet feed"),
-	publicEndpoint(issuePackageRoutes, 5, on(http.MethodGet), "/projects/*/packages/nuget/v2/**",
-		"reads the NuGet V2 feed of a project: its service index, its $metadata document, the packages it holds and one package's metadata by ID and version"),
-	tracked(issuePackageRoutes, 1, on(http.MethodGet), "/projects/*/packages/*/package_files/*/download",
-		"downloads a file of a package by its ID; package.file_list lists them, and package.download downloads a generic package's file: a download is an action to implement, bounded by toolutil.MaxDownloadBytes"),
-	tracked(issuePackageRoutes, 1, on(http.MethodGet), "/projects/*/packages/*/pipelines",
-		"lists the pipelines that built a package, which package.get reads"),
-	download(issuePackageRoutes, 1, "/projects/*/packages/pypi/files/**",
-		"downloads a PyPI package file from a project's index"),
+	// The download of a package file by its ID and the pipelines that built
+	// a package are reached: package.file_download and package.pipeline_list.
 	protocol("PyPI", 2, on(http.MethodGet), "/projects/*/packages/pypi/simple/**",
 		"the simple index of a project's packages and of one package"),
 	protocol("PyPI", 1, on(http.MethodPost), "/projects/*/packages/pypi",
 		"the upload of a package"),
-	download(issuePackageRoutes, 1, "/projects/*/packages/rpm/*package_file_id/*",
-		"downloads an RPM package file, named by its package file's ID, from a project's repository"),
 	protocol("RPM repository", 1, on(http.MethodGet), "/projects/*/packages/rpm/repodata/*",
 		"the repository's metadata files (repomd.xml and the primary, filelists and other indexes), which dnf and yum read to resolve packages"),
 	protocol("RPM repository", 1, on(http.MethodPost), "/projects/*/packages/rpm",
 		"the upload of a package"),
 	protocol("RubyGems", 1, on(http.MethodGet), "/projects/*/packages/rubygems/*",
 		"the spec indexes (specs, latest_specs and prerelease_specs), which gem reads to find the gems a repository holds"),
-	download(issuePackageRoutes, 1, "/projects/*/packages/rubygems/gems/*",
-		"downloads a gem from a project's repository"),
 	protocol("RubyGems", 1, on(http.MethodGet), "/projects/*/packages/rubygems/quick/**",
 		"a gem version's marshaled gemspec, which gem reads to resolve a gem before it downloads it"),
 	protocol("RubyGems", 2, on(), "/projects/*/packages/rubygems/api/**",
 		"the dependencies of the gems asked for, which Bundler reads, and the push of a gem"),
-	download(issuePackageRoutes, 2, "/projects/*/packages/terraform/modules/**",
-		"downloads a module's latest version or one version from a project's Terraform module registry"),
 	protocol(terraformModuleRegistry, 1, on(http.MethodPut), "/projects/*/packages/terraform/modules/**",
 		"the upload of a module version"),
-	download(issuePackageRoutes, 2, "/projects/*/dependency_proxy/packages/**",
-		"downloads a Maven package file or an npm tarball through a project's dependency proxy for packages, which fetches it from the upstream registry"),
-	tracked(issuePackageRoutes, 6, on(), "/projects/*/debian_distributions/**",
-		"lists, reads, creates, updates and deletes a project's Debian distributions and reads one's signing key, the API that configures the repository apt reads"),
-	tracked(issuePackageRoutes, 6, on(), "/groups/*/-/debian_distributions/**",
-		"lists, reads, creates, updates and deletes a group's Debian distributions and reads one's signing key, the API that configures the repository apt reads"),
+	// The Debian distributions of a project and of a group are reached: the
+	// package.debian_distribution_* and package.group_debian_distribution_*
+	// actions list, read, create, update and delete them and read one's key.
 	// The model registry domain: what the MLflow client speaks. The one
 	// artifact file download, GET .../mlflow-artifacts/artifacts/:model_version/*file_path,
 	// is reached by model_registry.mlflow_artifact_download.
@@ -557,27 +499,10 @@ var routeFamilies = []routeFamily{
 		"the tracking and model registry API: experiments, runs and their metrics, parameters and tags, registered models, their versions and aliases"),
 	protocol("MLflow", 1, on(http.MethodGet), "/projects/*/ml/mlflow/api/2.0/mlflow-artifacts/artifacts",
 		"the list of a model version's artifacts"),
-	// The virtual registry domain (issueVirtualRegistryRoutes).
-	tracked(issueVirtualRegistryRoutes, 16, on(), "/virtual_registries/container/**",
-		"manages the container virtual registries: a registry, its upstreams and their place in it, their caches and cache entries, and a test of an upstream's connection"),
-	tracked(issueVirtualRegistryRoutes, 9, on(), "/virtual_registries/packages/npm/**",
-		"manages the npm virtual registries: a registry, its upstreams and their place in it, their caches and cache entries"),
-	tracked(issueVirtualRegistryRoutes, 1, on(), "/virtual_registries/packages/maven/cache_entries/**",
-		"deletes a cache entry of a Maven virtual registry upstream"),
-	tracked(issueVirtualRegistryRoutes, 3, on(), "/virtual_registries/packages/maven/local/**",
-		"reads, updates and deletes a Maven virtual registry's local upstream"),
-	tracked(issueVirtualRegistryRoutes, 7, on(), "/virtual_registries/packages/maven/registries/**",
-		"reads, updates and deletes a Maven virtual registry, purges its cache and lists, adds and adds as local its upstreams"),
-	tracked(issueVirtualRegistryRoutes, 3, on(), "/virtual_registries/packages/maven/registry_upstreams/**",
-		"places an upstream in a Maven virtual registry, moves it and removes it"),
-	tracked(issueVirtualRegistryRoutes, 7, on(), "/virtual_registries/packages/maven/upstreams/**",
-		"reads, updates and deletes a Maven virtual registry upstream, purges its cache, lists its cache entries and tests its connection"),
-	download(issueVirtualRegistryRoutes, 1, "/virtual_registries/packages/maven/:id/*path",
-		"downloads a Maven package file through a Maven virtual registry"),
+	// The virtual registry domain: the virtual_registry.* actions send every
+	// route a token reaches (issue 1616), and the cache fill stays Workhorse's.
 	protocol("Maven", 1, on(http.MethodPost), "/virtual_registries/packages/maven/:id/*path/upload",
 		"the cache fill of a download through a Maven virtual registry, the file Workhorse fetched from the upstream, which only Workhorse may post (require_gitlab_workhorse!)"),
-	tracked(issueVirtualRegistryRoutes, 14, on(), "/groups/*/-/virtual_registries/**",
-		"lists and creates a group's container, Maven and npm virtual registries and upstreams, tests an upstream's connection and manages the group's virtual registry cleanup policy"),
 	// The vulnerability domain (issueVulnerabilityRoutes).
 	overGraphQL([]string{"vulnerability.confirm"}, 1, on(http.MethodPost), "/vulnerabilities/*/confirm",
 		"confirms a vulnerability, which vulnerability.confirm does over GraphQL"),
@@ -591,47 +516,40 @@ var routeFamilies = []routeFamily{
 		"reads a vulnerability, which vulnerability.get does over GraphQL"),
 	overGraphQL([]string{"security_finding.list"}, 1, on(http.MethodGet), "/projects/*/vulnerability_findings",
 		"lists the vulnerability findings of a project's pipeline, which security_finding.list does over GraphQL"),
-	tracked(issueVulnerabilityRoutes, 3, on(), "/vulnerabilities/*/issue_links/**",
-		"lists a vulnerability's related issues, links one and removes a link"),
-	tracked(issueVulnerabilityRoutes, 1, on(http.MethodPost), "/vulnerabilities/*/flags/ai_detection",
-		"records the result of AI false positive detection on a vulnerability"),
-	tracked(issueVulnerabilityRoutes, 6, on(), "/projects/*/vulnerabilities/**",
-		"creates a vulnerability from a finding and lists, reads, creates, updates and deletes a vulnerability's notes; ProjectVulnerabilities.CreateVulnerability is decided COVERED_GRAPHQL with its service, and no GraphQL action creates one"),
-	tracked(issueVulnerabilityRoutes, 1, on(http.MethodGet), "/occurrences/vulnerabilities",
-		"lists the vulnerabilities of a dependency occurrence; dependency.list lists the dependencies"),
-	tracked(issueVulnerabilityRoutes, 1, on(http.MethodPost), "/projects/*/security_scans/sast/*",
-		"scans a file's content with a SAST scanner service of GitLab.com (assignable_when saas)"),
-	tracked(issueVulnerabilityRoutes, 3, on(), "/security/vulnerability_exports/**",
-		"creates an export of the instance's vulnerabilities, reads an export and downloads it"),
-	tracked(issueVulnerabilityRoutes, 2, on(), "/security/vulnerability_archive_exports/**",
-		"reads an export of archived vulnerabilities and downloads it"),
-	tracked(issueVulnerabilityRoutes, 2, on(http.MethodPost), "/security/*/*/vulnerability_exports",
-		"creates an export of a group's or a project's vulnerabilities"),
-	tracked(issueVulnerabilityRoutes, 1, on(http.MethodPost), "/security/*/*/vulnerability_archive_exports",
-		"creates an export of a project's archived vulnerabilities"),
+	// R-ROUTE's fifth wave reached the other nineteen routes issue 1617
+	// tracked: a vulnerability's issue links (vulnerability.issue_link_list,
+	// issue_link_create and issue_link_delete), its AI detection flag
+	// (vulnerability.ai_detection_update), its notes (vulnerability.note_list,
+	// note_get, note_create, note_update and note_delete), the exports
+	// (vulnerability.export_project_create, export_group_create,
+	// export_instance_create, export_get and export_download) and archive
+	// exports (vulnerability.archive_export_create, archive_export_get and
+	// archive_export_download), a dependency occurrence's vulnerabilities
+	// (vulnerability.occurrence_list) and the SAST scan of one file
+	// (vulnerability.sast_scan).
+	tracked(issueVulnerabilityRoutes, 1, on(http.MethodPost), "/projects/*/vulnerabilities",
+		"creates a vulnerability from a finding by its numeric finding_id, which no action reads (security_finding.list answers a finding's uuid); ProjectVulnerabilities.CreateVulnerability is decided COVERED_GRAPHQL with its service, deprecated upstream for GraphQL, and no GraphQL action creates one"),
 	// The Orbit domain (issueOrbitRoutes). The status, schema, tool, query
 	// DSL and index routes the orbit.* actions sent until GitLab.com removed
 	// them inherit SUPERSEDED_UPSTREAM; the actions read GraphQL and the POST
 	// of the MCP endpoint instead.
 	tracked(issueOrbitRoutes, 1, on(http.MethodGet), "/orbit/mcp",
 		"the SSE listener of Orbit's MCP endpoint; orbit.tools, orbit.dsl, orbit.schema, orbit.command_list and orbit.response_format send its JSON-RPC POST through orbit.callMCP and read the one answer it gives"),
-	// The GitLab Duo domain (issueDuoRoutes).
-	tracked(issueDuoRoutes, 27, on(), "/ai/duo_workflows/**",
-		"the GitLab Duo Agent Platform's flows: creates, reads, updates, restarts, resumes and executes a workflow, writes and reads its checkpoints and events, uploads its session files and reads them and their raw content, reads its catalog items and its trace, the tools and agent privileges it may use and the connection details of its service and WebSocket, reads the Duo Code Review custom instructions, ingests audit events and revokes the workflow's token. Fifteen skip the fine-grained check for ai_workflows_oauth_auth or ai_workflows_token_auth, which a user's token with the api scope calls"),
-	tracked(issueDuoRoutes, 1, on(http.MethodPost), "/ai/billable_usage/**",
-		"posts GitLab Duo billing events as a Snowplow tracker payload, a route the record leaves without a fine-grained permission"),
-	tracked(issueDuoRoutes, 1, on(http.MethodPost), "/ai/llm/git_command",
-		"generates Git commands from a description in natural language"),
-	tracked(issueDuoRoutes, 1, on(http.MethodPost), "/ai/third_party_agents/direct_access",
-		"returns the connection details a third-party agent reaches the Duo Agent Platform with"),
-	tracked(issueDuoRoutes, 1, on(http.MethodPost), "/chat/completions",
-		"asks GitLab Duo Chat for a response"),
-	tracked(issueDuoRoutes, 4, on(http.MethodPost), "/code_suggestions/*",
-		"GitLab Duo Code Suggestions: generates completions, returns the connection details and the direct access to the AI gateway, and checks that code suggestions are enabled"),
-	tracked(issueDuoRoutes, 2, on(), "/mcp",
-		"GitLab's own MCP server, a JSON-RPC handler and its SSE listener"),
-	tracked(issueDuoRoutes, 5, on(), "/projects/*/ai_agent/**",
-		"registers an external agent's identity on a project, creates, lists and completes its sessions and ingests its audit events"),
+	// The GitLab Duo domain. R-ROUTE's fifth wave retired its issue (1619):
+	// the duo.* actions reach the flows a caller starts, restarts, resumes
+	// and reads, Duo Chat, the Git command helper, Code Suggestions' two
+	// reads and an external agent's sessions, and what is left is the
+	// protocol of Duo's own clients.
+	protocol(duoAgentPlatform, 18, on(), "/ai/duo_workflows/**",
+		"the service-to-service plumbing of a running flow, which skips the fine-grained check for ai_workflows_oauth_auth or ai_workflows_token_auth and which the flow's ai_workflows token or a user's api token calls (its details, checkpoints, events and catalog items read and written, its status patched, the Duo Code Review custom instructions read, a flow persisted by an agent, its audit events ingested and its token revoked), the WebSocket connection details GET /ws and the server-side execution POST /workflows/:workflow_id/execute, both Workhorse pre-authorizations (require_gitlab_workhorse!) that Workhorse turns into the client's WebSocket or its gRPC stream, and POST /direct_access, which mints the OAuth token and the AI gateway headers the GitLab Language Server and the Duo CLI open a session with (ee/lib/api/ai/duo_workflows/). An action gets no usable answer from the stream routes and would only put a credential minted for an IDE client in a model's context; duo.workflow_create, workflow_restart, workflow_resume, workflow_trace and the session file actions drive a flow"),
+	protocol(duoAgentPlatform, 2, on(http.MethodPost), "/code_suggestions/*",
+		"POST /code_suggestions/connection_details and /direct_access return the AI gateway's address, headers and a short-lived token an IDE extension completes code with directly (ee/lib/api/code_suggestions.rb); duo.code_completion asks GitLab for completions and duo.code_suggestions_enabled checks the project"),
+	protocol(duoAgentPlatform, 1, on(http.MethodPost), "/ai/third_party_agents/direct_access",
+		"returns the tokens a third-party agent's client reaches the Duo Agent Platform with (ee/lib/api/ai/third_party_agents.rb), a credential an action would only hand a model"),
+	protocol("MCP client", 2, on(), "/mcp",
+		"GitLab's own MCP server, its JSON-RPC POST handler and its SSE listener (lib/api/mcp/base.rb), which an MCP client speaks with a token carrying the mcp scope; this server is an MCP server of its own, not a client of GitLab's"),
+	protocol("Snowplow collector", 1, on(http.MethodPost), "/ai/billable_usage/**",
+		"a self-hosted AI gateway on an air-gapped instance posts its Duo billing events as a Snowplow tracker payload with a service account's token carrying the ai_features scope, and GitLab refuses any other user (forbidden! unless current_user.service_account?, ee/lib/api/ai/billable_usage/events.rb); the route is hidden and behind the local_billing_persistence feature flag"),
 	// The runner domain: what the GitLab Runner process sends with its own
 	// authentication token. Both skip the fine-grained check for
 	// runner_token_auth, which excludes neither because runner actions

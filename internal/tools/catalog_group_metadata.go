@@ -150,6 +150,7 @@ var catalogGroupIconsByToolName = map[string][]mcp.Icon{
 	"gitlab_custom_emoji":          toolutil.IconEvent,
 	"gitlab_dependency":            toolutil.IconPackage,
 	"gitlab_dora_metrics":          toolutil.IconAnalytics,
+	"gitlab_duo":                   toolutil.IconBot,
 	"gitlab_enterprise_user":       toolutil.IconUser,
 	"gitlab_environment":           toolutil.IconEnvironment,
 	"gitlab_external_status_check": toolutil.IconShield,
@@ -182,6 +183,7 @@ var catalogGroupIconsByToolName = map[string][]mcp.Icon{
 	"gitlab_tag":                   toolutil.IconTag,
 	"gitlab_template":              toolutil.IconTemplate,
 	"gitlab_user":                  toolutil.IconUser,
+	"gitlab_virtual_registry":      toolutil.IconPackage,
 	"gitlab_vulnerability":         toolutil.IconVulnerability,
 	"gitlab_wiki":                  toolutil.IconWiki,
 }

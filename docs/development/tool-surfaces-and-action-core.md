@@ -256,8 +256,10 @@ is answered with its cause rather than as unknown. The record is
 `actioncatalog.Withheld`, which holds the token-scope, operator and tier
 causes, and the credential kind of a session the OAuth verifier knows to be
 authenticated by an OAuth access token, which GitLab refuses the calling
-token's own revocation and rotations and the model registry's package files
-whatever its scopes (issue 1238, `WithheldActions.ByCredentialKind`, register
+token's own revocation and rotations, the model registry's package files and
+the package registry routes that read a personal access token only where a
+package manager sends one whatever its scopes (issue 1238,
+`WithheldActions.ByCredentialKind`, register
 row AUT-009; the routes are marked in the generated table from
 `cmd/gen_action_grants`' declarations), and writes the one sentence every
 surface answers with

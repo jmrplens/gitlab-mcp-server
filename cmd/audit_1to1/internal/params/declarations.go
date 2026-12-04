@@ -173,6 +173,9 @@ func paramDeclarations() []paramDeclaration {
 		reasonUnmodeledGroups = "UpdateGroupOptions and CreateGroupOptions lack the group params GitLab 19.5 added"
 		reasonUnmodeledDuo    = "the project create, create-for-user and edit options lack duo_code_review_decisions_enabled"
 		reasonUnmodeledSearch = "SearchOptions lacks the merge request filters the group and project search routes take"
+		reasonUpstreamTest    = "ee/lib/api/virtual_registries/container/upstreams.rb and packages/maven/upstreams.rb declare " +
+			"use :pagination on the group resource both a group's upstream listing and its test of a URL sit under, " +
+			"and post :test builds one unsaved upstream and answers its verdict without paginate, so the test applies neither"
 	)
 	declared := []paramDeclaration{
 		{Route: "PUT /application/settings", Param: anyParam, Category: categoryMapInput, Reason: reasonSettingsMap},
@@ -223,11 +226,37 @@ func paramDeclarations() []paramDeclaration {
 			Category: categoryDeclaredNotApplied, Reason: reasonImportNotAssignable,
 		})
 	}
+	for _, route := range []string{
+		"POST /groups/:id/-/virtual_registries/container/upstreams/test",
+		"POST /groups/:id/-/virtual_registries/packages/maven/upstreams/test",
+	} {
+		for _, param := range []string{"page", "per_page"} {
+			declared = append(declared, paramDeclaration{Route: route, Param: param, Category: categoryDeclaredNotApplied, Reason: reasonUpstreamTest})
+		}
+	}
 	for _, param := range []string{
 		"action", "pull_request.base.ref", "pull_request.base.repo.full_name", "pull_request.base.sha",
 		"pull_request.head.ref", "pull_request.head.repo.full_name", "pull_request.head.sha", "pull_request.number",
 	} {
 		declared = append(declared, paramDeclaration{Route: "POST /projects/:id/mirror/pull", Param: param, Category: categoryWebhookPayload, Reason: reasonMirrorWebhook})
+	}
+	declared = append(declared, paramDeclaration{
+		Route: "GET /projects/:id/packages/:package_id/pipelines", Param: "page", Category: categoryDeclaredNotApplied,
+		Reason: "lib/api/project_packages.rb declares the shared pagination params on the route and then sets params[:pagination] " +
+			"to keyset, the only pagination it serves, before paginate_with_strategies, which pages by cursor and per_page alone, " +
+			"so page is never read; package.pipeline_list offers page_token and per_page",
+	})
+	for _, route := range []string{"DELETE /projects/:id/debian_distributions/:codename", "DELETE /groups/:id/-/debian_distributions/:codename"} {
+		for _, param := range []string{
+			"architectures", "components", "description", "label", "origin", "suite", "valid_time_duration_seconds", "version",
+		} {
+			declared = append(declared, paramDeclaration{
+				Route: route, Param: param, Category: categoryDeclaredNotApplied,
+				Reason: "lib/api/concerns/packages/debian_distribution_endpoints.rb declares optional_distribution_params on the " +
+					"DELETE of a distribution as on its update, and the handler reads only the codename, finding the distribution " +
+					"by it and destroying it, so none of the attributes is applied",
+			})
+		}
 	}
 	unmodeled := func(route, reason string, params ...string) {
 		for _, param := range params {

@@ -87,6 +87,16 @@ var declaredUnpaginatedCollections = []paginationDeclaration{
 		Reason:   "the attributes of a user, a group or a project come from GET /users/:id/custom_attributes and its two siblings, which the record holds with no page and no per_page, and whose handler presents resource.custom_attributes without paginate (lib/api/custom_attributes_endpoints.rb at v19.5.0-ee). What put this on the list is GET /users, the read of the same action that finds the one user a username names, which GitLab does paginate.",
 	},
 	{
+		Package:  toolsDir + "/duo",
+		Action:   "duo.workflow_agent_privilege_list",
+		Category: categoryEndpointNotPaginated,
+		Reason: "GET /ai/duo_workflows/workflows/agent_privileges declares no param at all, and its handler presents " +
+			"the constant ::Ai::DuoWorkflows::Workflow::AgentPrivileges with its entity, whose all_privileges maps " +
+			"ALL_PRIVILEGES, without paginate (ee/lib/api/ai/duo_workflows/workflows.rb). What put this on the list " +
+			"is the external agent session listing of the same package, GET /projects/:id/ai_agent/sessions, which " +
+			"GitLab does paginate.",
+	},
+	{
 		Package:  toolsDir + "/epics",
 		Action:   "group.epic_get_links",
 		Category: categoryEndpointNotPaginated,
@@ -233,7 +243,52 @@ var declaredUnpaginatedCollections = []paginationDeclaration{
 			"without paginate (lib/api/ci/runners.rb). The paginated endpoints of the package are the runner lists, " +
 			"GET /runners, GET /projects/:id/runners and GET /groups/:id/runners.",
 	},
+	{
+		Package:  virtualRegistryPackage,
+		Action:   "virtual_registry.container_registry_list",
+		Category: categoryEndpointNotPaginated,
+		Reason: "GET /groups/:id/-/virtual_registries/container/registries declares only the group, and its handler " +
+			"presents ::VirtualRegistries::Container::Registry.for_group(group) without paginate " +
+			"(ee/lib/api/virtual_registries/container/registries.rb). What put this on the list is the group's upstream " +
+			"listings and the upstreams' cache entry listings of the same package, which GitLab does paginate.",
+	},
+	{
+		Package:  virtualRegistryPackage,
+		Action:   "virtual_registry.maven_registry_list",
+		Category: categoryEndpointNotPaginated,
+		Reason: "GET /groups/:id/-/virtual_registries/packages/maven/registries declares only the group, and its handler " +
+			"presents the group's Maven registries without paginate (ee/lib/api/virtual_registries/packages/maven/" +
+			"registries.rb), as the container listing does.",
+	},
+	{
+		Package:  virtualRegistryPackage,
+		Action:   "virtual_registry.npm_registry_list",
+		Category: categoryEndpointNotPaginated,
+		Reason: "GET /groups/:id/-/virtual_registries/packages/npm/registries declares only the group, and its handler " +
+			"presents the group's npm registries without paginate (ee/lib/api/virtual_registries/packages/npm/" +
+			"registries.rb), as the container listing does.",
+	},
+	{
+		Package:  virtualRegistryPackage,
+		Action:   "virtual_registry.container_registry_upstream_list",
+		Category: categoryEndpointNotPaginated,
+		Reason: "GET /virtual_registries/container/registries/:id/upstreams declares only the registry, and its handler " +
+			"presents Upstream.eager_load_registry_upstream(registry:), every upstream of the registry in priority order, " +
+			"without paginate (ee/lib/api/virtual_registries/container/upstreams.rb); a registry holds at most twenty.",
+	},
+	{
+		Package:  virtualRegistryPackage,
+		Action:   "virtual_registry.maven_registry_upstream_list",
+		Category: categoryEndpointNotPaginated,
+		Reason: "GET /virtual_registries/packages/maven/registries/:id/upstreams declares only the registry, and its " +
+			"handler presents the registry's remote and local upstreams in priority order without paginate " +
+			"(ee/lib/api/virtual_registries/packages/maven/upstreams.rb), as the container one does.",
+	},
 }
+
+// virtualRegistryPackage is the package of the virtual registry listings
+// declared above.
+const virtualRegistryPackage = toolsDir + "/virtualregistry"
 
 // declaredUnpaginated finds the declaration covering one finding.
 func declaredUnpaginated(finding UnpaginatedCollection) (paginationDeclaration, bool) {

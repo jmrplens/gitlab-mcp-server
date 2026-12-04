@@ -33,6 +33,7 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/compliancepolicy"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/containerregistry"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/customemoji"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/debiandistributions"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/dependencies"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/dependencyfirewall"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/deploykeys"
@@ -41,6 +42,7 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/deploytokens"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/dockerfiletemplates"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/dorametrics"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/duo"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/enterpriseusers"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/environments"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/epicdiscussions"
@@ -109,6 +111,7 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/namespaces"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/notifications"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/orbit"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/packageformats"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/packages"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/pages"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/pipelines"
@@ -148,6 +151,7 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/useremails"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/usergpgkeys"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/users"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/virtualregistry"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/vulnerabilities"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/wikis"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/workitems"
@@ -305,6 +309,13 @@ func buildDependencyActionSpecs(client *gitlabclient.Client) []ActionSpecGroup {
 // Enterprise catalog group.
 func buildDORAMetricsActionSpecs(client *gitlabclient.Client) []ActionSpecGroup {
 	return actionSpecGroup("gitlab_dora_metrics", editionTaggedSpecs(dorametrics.ActionSpecs(client), editionUltimate))
+}
+
+// buildDuoActionSpecs contributes the gitlab_duo Enterprise catalog group:
+// the flows of the GitLab Duo Agent Platform, Duo Chat, Code Suggestions,
+// the Git command helper and external agent sessions, all Premium.
+func buildDuoActionSpecs(client *gitlabclient.Client) []ActionSpecGroup {
+	return actionSpecGroup("gitlab_duo", editionTaggedSpecs(duo.ActionSpecs(client), editionPremium))
 }
 
 // buildEnvironmentActionSpecs contributes the gitlab_environment catalog
@@ -467,12 +478,15 @@ func buildMRReviewActionSpecs(client *gitlabclient.Client) []ActionSpecGroup {
 }
 
 // buildPackageActionSpecs contributes the gitlab_package catalog group by
-// merging package, container registry, and protected package specs.
+// merging package, container registry, protected package and Debian
+// distribution specs.
 func buildPackageActionSpecs(client *gitlabclient.Client) []ActionSpecGroup {
-	specs := make([]toolutil.ActionSpec, 0, 24)
+	specs := make([]toolutil.ActionSpec, 0, 48)
 	specs = append(specs, packages.ActionSpecs(client)...)
 	specs = append(specs, containerregistry.ActionSpecs(client)...)
 	specs = append(specs, protectedpackages.ActionSpecs(client)...)
+	specs = append(specs, debiandistributions.ActionSpecs(client)...)
+	specs = append(specs, packageformats.ActionSpecs(client)...)
 	return actionSpecGroup("gitlab_package", specs)
 }
 
@@ -651,6 +665,13 @@ func buildUserActionSpecs(client *gitlabclient.Client) []ActionSpecGroup {
 	specs = append(specs, useremails.ActionSpecs(client)...)
 	specs = append(specs, impersonationtokens.ActionSpecs(client)...)
 	return actionSpecGroup("gitlab_user", specs)
+}
+
+// buildVirtualRegistryActionSpecs contributes the gitlab_virtual_registry
+// Enterprise catalog group: the container, Maven and npm virtual registries
+// of a top-level group, which GitLab sells from Premium.
+func buildVirtualRegistryActionSpecs(client *gitlabclient.Client) []ActionSpecGroup {
+	return actionSpecGroup("gitlab_virtual_registry", editionTaggedSpecs(virtualregistry.ActionSpecs(client), editionPremium))
 }
 
 // buildVulnerabilityActionSpecs contributes the gitlab_vulnerability

@@ -861,8 +861,13 @@ func assertCatalogMissingAction(t *testing.T, catalog *actioncatalog.Catalog, ac
 
 const (
 	// expectedBaseDynamicCatalogActions identifies the expected base (Free tier)
-	// dynamic catalog actions. 959 = 946 + the thirteen Free actions of
-	// R-ROUTE wave 4: pipeline.list_mine and pipeline.schedule_get_variable
+	// dynamic catalog actions. 1010 = 959 + the fifty-one Free actions of
+	// the package domain in R-ROUTE wave 5 (issue 1615): package.pipeline_list,
+	// package.file_download, the twelve package.debian_distribution_* and
+	// package.group_debian_distribution_* actions, and the thirty-seven Free
+	// actions of the packageformats package (the format downloads, the NuGet
+	// feed reads and the two Conan pings). The 959 was 946 + the thirteen
+	// Free actions of R-ROUTE wave 4: pipeline.list_mine and pipeline.schedule_get_variable
 	// (issue 1604); merge_request.legacy_changes and merge_request.merge_ref
 	// (issue 1608); mr_review.discussion_note_list,
 	// mr_review.discussion_note_get, mr_review.suggestion_apply and
@@ -918,9 +923,32 @@ const (
 	// 858 was 872 −11 group webhooks −3 MR dependencies gated to Premium
 	// (group_webhooks.md and merge request dependencies are
 	// Premium/Ultimate). See cmd/audit_edition_tier.
-	expectedBaseDynamicCatalogActions = 959
+	expectedBaseDynamicCatalogActions = 1010
 	// expectedEnterpriseDynamicCatalogActions identifies the expected enterprise dynamic catalog actions constant used by this package.
-	// 1216 = 1178 + the thirty-eight actions of R-ROUTE wave 4: its thirteen
+	// 1367 = 1216 + the hundred and fifty-one actions of R-ROUTE wave 5:
+	// the sixty-one Premium virtual_registry.* actions, the
+	// gitlab_virtual_registry group the catalog did not hold (issue 1616):
+	// the container, Maven and npm virtual registries, their upstreams, the
+	// links that order them, their caches and cache entries, the connection
+	// tests, the Maven download and the cleanup policy; the fifty-three
+	// actions of the package domain (issue 1615), its fifty-one Free ones
+	// (see the base count) and package.dependency_proxy_maven_download and
+	// package.dependency_proxy_npm_download (Premium, routes only the EE
+	// codebase mounts); the nineteen Ultimate actions of the vulnerability
+	// domain (issue 1617): vulnerability.issue_link_list, issue_link_create,
+	// issue_link_delete, ai_detection_update, note_list, note_get,
+	// note_create, note_update, note_delete, export_project_create,
+	// export_group_create, export_instance_create, export_get,
+	// export_download, archive_export_create, archive_export_get,
+	// archive_export_download, occurrence_list and sast_scan; and the
+	// eighteen duo.* actions (Premium, issue 1619), the gitlab_duo group's:
+	// the Duo Agent Platform's flows (workflow_create, workflow_restart,
+	// workflow_resume, workflow_trace, workflow_tool_list,
+	// workflow_agent_privilege_list and the three workflow_session_file_*
+	// actions), chat_completion, git_command, code_completion,
+	// code_suggestions_enabled and the five agent_* actions of an external
+	// agent's sessions. The 1216 was 1178 + the thirty-eight actions of
+	// R-ROUTE wave 4: its thirteen
 	// Free ones (see the base count); merge_request.create_ci_config
 	// (Premium, a route only the EE codebase mounts, issue 1604); six
 	// Premium ones of the merge request domain (issue 1608),
@@ -961,9 +989,11 @@ const (
 	// 1069 + 7 work item saved view actions (get/list/create/update/
 	// delete/subscribe/unsubscribe, Free, client-go v2.62.0)
 	// + 1 Dependency Firewall package evaluation (Premium).
-	expectedEnterpriseDynamicCatalogActions = 1216
+	expectedEnterpriseDynamicCatalogActions = 1367
 	// expectedGitLabComEnterpriseCatalogActions identifies the expected GitLab com enterprise catalog actions constant used by this package.
-	// 1237 = 1199 + the thirty-eight actions of R-ROUTE wave 4 (see the
+	// 1388 = 1237 + the hundred and fifty-one actions of R-ROUTE wave 5
+	// (see the self-managed enterprise count). The 1237 was 1199 + the
+	// thirty-eight actions of R-ROUTE wave 4 (see the
 	// self-managed enterprise count). The 1199 was 1198 +
 	// project.clear_runner_cache (Free, client-go v3.60.0). The 1198 was 1149 +
 	// the forty-nine actions of R-ROUTE wave 3 (see the
@@ -996,7 +1026,7 @@ const (
 	// + 12 achievement actions (Free, client-go v2.64.0), and the 1083 was
 	// 1075 + 7 work item saved view actions (Free, client-go v2.62.0)
 	// + 1 Dependency Firewall package evaluation (Premium).
-	expectedGitLabComEnterpriseCatalogActions = 1237
+	expectedGitLabComEnterpriseCatalogActions = 1388
 )
 
 // TestActionCatalog_BaselineCountsDoNotRegress covers ActionCatalog with table-driven subtests for baseline counts do not regress.

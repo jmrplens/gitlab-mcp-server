@@ -7383,6 +7383,456 @@
       ]
     },
     {
+      "id": "duo.agent_audit_event_create",
+      "handlers": [
+        "duo.IngestAgentAuditEvents"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /projects/:id/ai_agent/audit_events",
+          "placeholders": {
+            "id": "project_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "duo.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "duo.agent_identity_register",
+      "handlers": [
+        "duo.RegisterAgentIdentity"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /projects/:id/ai_agent/identities",
+          "placeholders": {
+            "id": "project_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "duo.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "duo.agent_session_complete",
+      "handlers": [
+        "duo.CompleteAgentSession"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PATCH /projects/:id/ai_agent/sessions/:session_id",
+          "placeholders": {
+            "id": "project_id",
+            "session_id": "session_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "duo.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "duo.agent_session_create",
+      "handlers": [
+        "duo.CreateAgentSession"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /projects/:id/ai_agent/sessions",
+          "placeholders": {
+            "id": "project_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "duo.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "duo.agent_session_list",
+      "handlers": [
+        "duo.ListAgentSessions"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/ai_agent/sessions",
+          "placeholders": {
+            "id": "project_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "duo.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "duo.chat_completion",
+      "handlers": [
+        "duo.AskChat"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /chat/completions",
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "duo.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "duo.code_completion",
+      "handlers": [
+        "duo.GenerateCodeCompletion"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /code_suggestions/completions",
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "duo.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "duo.code_suggestions_enabled",
+      "handlers": [
+        "duo.CheckCodeSuggestions"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /code_suggestions/enabled",
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "duo.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "duo.git_command",
+      "handlers": [
+        "duo.GenerateGitCommand"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /ai/llm/git_command",
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "duo.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "duo.workflow_agent_privilege_list",
+      "handlers": [
+        "duo.ListAgentPrivileges"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /ai/duo_workflows/workflows/agent_privileges",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "duo.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "duo.workflow_create",
+      "handlers": [
+        "duo.CreateWorkflow"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /ai/duo_workflows/workflows",
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "duo.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "duo.workflow_restart",
+      "handlers": [
+        "duo.RestartWorkflow"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /ai/duo_workflows/workflows/:workflow_id/restart",
+          "placeholders": {
+            "workflow_id": "workflow_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "duo.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "duo.workflow_resume",
+      "handlers": [
+        "duo.ResumeWorkflow"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /ai/duo_workflows/workflows/:workflow_id/resume",
+          "placeholders": {
+            "workflow_id": "workflow_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "duo.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "duo.workflow_session_file_download",
+      "handlers": [
+        "duo.DownloadSessionFile"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /ai/duo_workflows/workflows/:workflow_id/session_files/:file_id/raw",
+          "placeholders": {
+            "file_id": "file_id",
+            "workflow_id": "workflow_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "duo.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "duo.workflow_session_file_get",
+      "handlers": [
+        "duo.GetSessionFile"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /ai/duo_workflows/workflows/:workflow_id/session_files/:file_id",
+          "placeholders": {
+            "file_id": "file_id",
+            "workflow_id": "workflow_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "duo.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "duo.workflow_session_file_upload",
+      "handlers": [
+        "duo.UploadSessionFile"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /ai/duo_workflows/workflows/:workflow_id/session_files",
+          "placeholders": {
+            "workflow_id": "workflow_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "duo.uploadSessionFile"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "duo.workflow_tool_list",
+      "handlers": [
+        "duo.ListWorkflowTools"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /ai/duo_workflows/list_tools",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "duo.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "duo.workflow_trace",
+      "handlers": [
+        "duo.GetWorkflowTrace"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /ai/duo_workflows/workflows/:workflow_id/trace.jsonl",
+          "placeholders": {
+            "workflow_id": "workflow_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "duo.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "enterprise_user.delete",
       "handlers": [
         "enterpriseusers.DeleteOutput"
@@ -22590,6 +23040,366 @@
       ]
     },
     {
+      "id": "package.cargo_crate_download",
+      "handlers": [
+        "packageformats.CargoCrateDownload"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/packages/cargo/:package_name/:package_version/download",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "packageformats.fetch"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "package.composer_archive_download",
+      "handlers": [
+        "packageformats.ComposerArchiveDownload"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/packages/composer/archives/*package_name",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "packageformats.fetch"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "package.conan_package_file_download",
+      "handlers": [
+        "packageformats.ConanPackageFileDownload"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/packages/conan/v1/files/:package_name/:package_version/:package_username/:package_channel/:recipe_revision/package/:conan_package_reference/:package_revision/:file_name",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "packageformats.fetch"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "package.conan_ping",
+      "handlers": [
+        "packageformats.ConanPingProject"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/packages/conan/v1/ping",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "packageformats.ping"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "package.conan_recipe_file_download",
+      "handlers": [
+        "packageformats.ConanRecipeFileDownload"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/packages/conan/v1/files/:package_name/:package_version/:package_username/:package_channel/:recipe_revision/export/:file_name",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "packageformats.fetch"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "package.conan_v2_package_file_download",
+      "handlers": [
+        "packageformats.ConanV2PackageFileDownload"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/packages/conan/v2/conans/:package_name/:package_version/:package_username/:package_channel/revisions/:recipe_revision/packages/:conan_package_reference/revisions/:package_revision/files/:file_name",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "packageformats.fetch"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "package.conan_v2_recipe_file_download",
+      "handlers": [
+        "packageformats.ConanV2RecipeFileDownload"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/packages/conan/v2/conans/:package_name/:package_version/:package_username/:package_channel/revisions/:recipe_revision/files/:file_name",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "packageformats.fetch"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "package.debian_distribution_create",
+      "handlers": [
+        "debiandistributions.CreateProject"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /projects/:id/debian_distributions",
+          "placeholders": {
+            "id": "project_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "debiandistributions.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "package.debian_distribution_delete",
+      "handlers": [
+        "debiandistributions.DeleteProject"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /projects/:id/debian_distributions/:codename",
+          "placeholders": {
+            "codename": "codename",
+            "id": "project_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "debiandistributions.remove"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "package.debian_distribution_get",
+      "handlers": [
+        "debiandistributions.GetProject"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/debian_distributions/:codename",
+          "placeholders": {
+            "codename": "codename",
+            "id": "project_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "debiandistributions.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "package.debian_distribution_key_get",
+      "handlers": [
+        "debiandistributions.KeyProject"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/debian_distributions/:codename/key.asc",
+          "placeholders": {
+            "codename": "codename",
+            "id": "project_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "debiandistributions.readKey"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "package.debian_distribution_list",
+      "handlers": [
+        "debiandistributions.ListProject"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/debian_distributions",
+          "placeholders": {
+            "id": "project_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "debiandistributions.list"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "package.debian_distribution_update",
+      "handlers": [
+        "debiandistributions.UpdateProject"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PUT /projects/:id/debian_distributions/:codename",
+          "placeholders": {
+            "codename": "codename",
+            "id": "project_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "debiandistributions.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "package.debian_file_download",
+      "handlers": [
+        "packageformats.DebianFileDownload"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /user",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "gitlab.Client.CurrentUser"
+          ],
+          "sdk_methods": [
+            "Users.CurrentUser"
+          ],
+          "directives": [
+            "mandatory: these routes hold the Basic username to the token's owner, so the owner is read before the file on every call"
+          ]
+        },
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/packages/debian/pool/:distribution/:letter/:package_name/:package_version/:file_name",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "packageformats.fetch"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0,
+          1
+        ]
+      ]
+    },
+    {
       "id": "package.delete",
       "handlers": [
         "packages.deleteOutput"
@@ -22610,6 +23420,52 @@
           ],
           "sdk_methods": [
             "Packages.DeleteProjectPackage"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "package.dependency_proxy_maven_download",
+      "handlers": [
+        "packageformats.ProxyMavenDownload"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/dependency_proxy/packages/maven/*path/:file_name",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "packageformats.fetch"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "package.dependency_proxy_npm_download",
+      "handlers": [
+        "packageformats.ProxyNpmDownload"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/dependency_proxy/packages/npm/*package_name/-/*file_name",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "packageformats.fetch"
           ]
         }
       ],
@@ -22665,6 +23521,34 @@
           ],
           "sdk_methods": [
             "Packages.DeletePackageFile"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "package.file_download",
+      "handlers": [
+        "packages.FileDownload"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/packages/:package_id/package_files/:package_file_id/download",
+          "placeholders": {
+            "id": "project_id",
+            "package_file_id": "package_file_id",
+            "package_id": "package_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "packages.FileDownload"
           ]
         }
       ],
@@ -22736,6 +23620,254 @@
       ]
     },
     {
+      "id": "package.go_module_file_download",
+      "handlers": [
+        "packageformats.GoModuleFileDownload"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/packages/go/*module_name/@v/:module_version.mod",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "packageformats.fetch"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "package.go_module_source_download",
+      "handlers": [
+        "packageformats.GoModuleSourceDownload"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/packages/go/*module_name/@v/:module_version.zip",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "packageformats.fetch"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "package.group_debian_distribution_create",
+      "handlers": [
+        "debiandistributions.CreateGroup"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /groups/:id/-/debian_distributions",
+          "placeholders": {
+            "id": "group_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "debiandistributions.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "package.group_debian_distribution_delete",
+      "handlers": [
+        "debiandistributions.DeleteGroup"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /groups/:id/-/debian_distributions/:codename",
+          "placeholders": {
+            "codename": "codename",
+            "id": "group_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "debiandistributions.remove"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "package.group_debian_distribution_get",
+      "handlers": [
+        "debiandistributions.GetGroup"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /groups/:id/-/debian_distributions/:codename",
+          "placeholders": {
+            "codename": "codename",
+            "id": "group_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "debiandistributions.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "package.group_debian_distribution_key_get",
+      "handlers": [
+        "debiandistributions.KeyGroup"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /groups/:id/-/debian_distributions/:codename/key.asc",
+          "placeholders": {
+            "codename": "codename",
+            "id": "group_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "debiandistributions.readKey"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "package.group_debian_distribution_list",
+      "handlers": [
+        "debiandistributions.ListGroup"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /groups/:id/-/debian_distributions",
+          "placeholders": {
+            "id": "group_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "debiandistributions.list"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "package.group_debian_distribution_update",
+      "handlers": [
+        "debiandistributions.UpdateGroup"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PUT /groups/:id/-/debian_distributions/:codename",
+          "placeholders": {
+            "codename": "codename",
+            "id": "group_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "debiandistributions.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "package.group_debian_file_download",
+      "handlers": [
+        "packageformats.GroupDebianFileDownload"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /user",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "gitlab.Client.CurrentUser"
+          ],
+          "sdk_methods": [
+            "Users.CurrentUser"
+          ],
+          "directives": [
+            "mandatory: these routes hold the Basic username to the token's owner, so the owner is read before the file on every call"
+          ]
+        },
+        {
+          "kind": "rest",
+          "route": "GET /groups/:id/-/packages/debian/pool/:distribution/:project_id/:letter/:package_name/:package_version/:file_name",
+          "placeholders": {
+            "project_id": "project_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "packageformats.fetch"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0,
+          1
+        ]
+      ]
+    },
+    {
       "id": "package.group_list",
       "handlers": [
         "packages.GroupList"
@@ -22765,6 +23897,259 @@
       ]
     },
     {
+      "id": "package.group_maven_file_download",
+      "handlers": [
+        "packageformats.GroupMavenFileDownload"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /groups/:id/-/packages/maven/*path/:file_name",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "packageformats.fetch"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "package.group_nuget_index",
+      "handlers": [
+        "packageformats.GroupNugetIndex"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /groups/:id/-/packages/nuget/index",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "packageformats.fetch"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "package.group_nuget_symbol_file_download",
+      "handlers": [
+        "packageformats.GroupNugetSymbolFileDownload"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /groups/:id/-/packages/nuget/symbolfiles/*file_name/*signature/*same_file_name",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "packageformats.fetch"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "package.group_nuget_v2_index",
+      "handlers": [
+        "packageformats.GroupNugetV2Index"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /groups/:id/-/packages/nuget/v2",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "packageformats.fetch"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "package.group_nuget_v2_metadata",
+      "handlers": [
+        "packageformats.GroupNugetV2Metadata"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /groups/:id/-/packages/nuget/v2/$metadata",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "packageformats.fetch"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "package.group_pypi_file_download",
+      "handlers": [
+        "packageformats.GroupPypiFileDownload"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /groups/:id/-/packages/pypi/files/:sha256/*file_identifier",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "packageformats.fetch"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "package.helm_chart_download",
+      "handlers": [
+        "packageformats.HelmChartDownload"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/packages/helm/:channel/charts/:file_name.tgz",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "packageformats.fetch"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "package.instance_conan_package_file_download",
+      "handlers": [
+        "packageformats.InstanceConanPackageFileDownload"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /packages/conan/v1/files/:package_name/:package_version/:package_username/:package_channel/:recipe_revision/package/:conan_package_reference/:package_revision/:file_name",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "packageformats.fetch"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "package.instance_conan_ping",
+      "handlers": [
+        "packageformats.ConanPingInstance"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /packages/conan/v1/ping",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "packageformats.ping"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "package.instance_conan_recipe_file_download",
+      "handlers": [
+        "packageformats.InstanceConanRecipeFileDownload"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /packages/conan/v1/files/:package_name/:package_version/:package_username/:package_channel/:recipe_revision/export/:file_name",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "packageformats.fetch"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "package.instance_maven_file_download",
+      "handlers": [
+        "packageformats.InstanceMavenFileDownload"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /packages/maven/*path/:file_name",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "packageformats.fetch"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "package.list",
       "handlers": [
         "packages.List"
@@ -22784,6 +24169,282 @@
           ],
           "sdk_methods": [
             "Packages.ListProjectPackages"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "package.maven_file_download",
+      "handlers": [
+        "packageformats.MavenFileDownload"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/packages/maven/*path/:file_name",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "packageformats.fetch"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "package.npm_tarball_download",
+      "handlers": [
+        "packageformats.NpmTarballDownload"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/packages/npm/*package_name/-/*file_name",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "packageformats.fetch"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "package.nuget_index",
+      "handlers": [
+        "packageformats.NugetIndex"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/packages/nuget/index",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "packageformats.fetch"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "package.nuget_package_download",
+      "handlers": [
+        "packageformats.NugetPackageDownload"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /user",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "gitlab.Client.CurrentUser"
+          ],
+          "sdk_methods": [
+            "Users.CurrentUser"
+          ],
+          "directives": [
+            "mandatory: these routes hold the Basic username to the token's owner, so the owner is read before the file on every call"
+          ]
+        },
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/packages/nuget/download/*package_name/*package_version/*package_filename",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "packageformats.fetch"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0,
+          1
+        ]
+      ]
+    },
+    {
+      "id": "package.nuget_symbol_file_download",
+      "handlers": [
+        "packageformats.NugetSymbolFileDownload"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/packages/nuget/symbolfiles/*file_name/*signature/*same_file_name",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "packageformats.fetch"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "package.nuget_v2_find_by_id",
+      "handlers": [
+        "packageformats.NugetV2FindByID"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:project_id/packages/nuget/v2/FindPackagesById\\(\\)",
+          "derived": "GET /projects/:/packages/nuget/v2/FindPackagesById()",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "packageformats.fetch"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "package.nuget_v2_index",
+      "handlers": [
+        "packageformats.NugetV2Index"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/packages/nuget/v2",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "packageformats.fetch"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "package.nuget_v2_metadata",
+      "handlers": [
+        "packageformats.NugetV2Metadata"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/packages/nuget/v2/$metadata",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "packageformats.fetch"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "package.nuget_v2_package_get",
+      "handlers": [
+        "packageformats.NugetV2PackageGet"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:project_id/packages/nuget/v2/Packages\\(Id='*package_name',Version='*package_version'\\)",
+          "derived": "GET /projects/:/packages/nuget/v2/:",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "packageformats.fetch"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "package.nuget_v2_package_list",
+      "handlers": [
+        "packageformats.NugetV2PackageList"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:project_id/packages/nuget/v2/Packages\\(\\)",
+          "derived": "GET /projects/:/packages/nuget/v2/Packages()",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "packageformats.fetch"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "package.pipeline_list",
+      "handlers": [
+        "packages.PipelineList"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/packages/:package_id/pipelines",
+          "placeholders": {
+            "id": "project_id",
+            "package_id": "package_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "packages.PipelineList"
           ]
         }
       ],
@@ -23005,6 +24666,29 @@
           ],
           "directives": [
             "mandatory: collectMatchingFiles refuses a directory with no matching file, so the loop publishes at least one"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "package.pypi_file_download",
+      "handlers": [
+        "packageformats.PypiFileDownload"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/packages/pypi/files/:sha256/*file_identifier",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "packageformats.fetch"
           ]
         }
       ],
@@ -23486,6 +25170,149 @@
       "paths": [
         [
           0
+        ]
+      ]
+    },
+    {
+      "id": "package.rpm_file_download",
+      "handlers": [
+        "packageformats.RpmFileDownload"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /user",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "gitlab.Client.CurrentUser"
+          ],
+          "sdk_methods": [
+            "Users.CurrentUser"
+          ],
+          "directives": [
+            "mandatory: these routes hold the Basic username to the token's owner, so the owner is read before the file on every call"
+          ]
+        },
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/packages/rpm/*package_file_id/*file_name",
+          "placeholders": {
+            "package_file_id": "package_file_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "packageformats.fetch"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0,
+          1
+        ]
+      ]
+    },
+    {
+      "id": "package.rubygem_download",
+      "handlers": [
+        "packageformats.RubygemDownload"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/packages/rubygems/gems/:file_name",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "packageformats.fetch"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "package.terraform_module_download",
+      "handlers": [
+        "packageformats.TerraformModuleDownload"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /user",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "gitlab.Client.CurrentUser"
+          ],
+          "sdk_methods": [
+            "Users.CurrentUser"
+          ],
+          "directives": [
+            "mandatory: these routes hold the Basic username to the token's owner, so the owner is read before the file on every call"
+          ]
+        },
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/packages/terraform/modules/:module_name/:module_system",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "packageformats.fetch"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0,
+          1
+        ]
+      ]
+    },
+    {
+      "id": "package.terraform_module_version_download",
+      "handlers": [
+        "packageformats.TerraformModuleVersionDownload"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /user",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "gitlab.Client.CurrentUser"
+          ],
+          "sdk_methods": [
+            "Users.CurrentUser"
+          ],
+          "directives": [
+            "mandatory: these routes hold the Basic username to the token's owner, so the owner is read before the file on every call"
+          ]
+        },
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/packages/terraform/modules/:module_name/:module_system/*module_version",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "packageformats.fetch"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0,
+          1
         ]
       ]
     },
@@ -39526,6 +41353,1685 @@
       ]
     },
     {
+      "id": "virtual_registry.cleanup_policy_create",
+      "handlers": [
+        "virtualregistry.CreateCleanupPolicy"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /groups/:id/-/virtual_registries/cleanup/policy",
+          "placeholders": {
+            "id": "group_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "virtualregistry.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "virtual_registry.cleanup_policy_delete",
+      "handlers": [
+        "virtualregistry.DeleteCleanupPolicy"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /groups/:id/-/virtual_registries/cleanup/policy",
+          "placeholders": {
+            "id": "group_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "virtualregistry.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "virtual_registry.cleanup_policy_get",
+      "handlers": [
+        "virtualregistry.GetCleanupPolicy"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /groups/:id/-/virtual_registries/cleanup/policy",
+          "placeholders": {
+            "id": "group_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "virtualregistry.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "virtual_registry.cleanup_policy_update",
+      "handlers": [
+        "virtualregistry.UpdateCleanupPolicy"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PATCH /groups/:id/-/virtual_registries/cleanup/policy",
+          "placeholders": {
+            "id": "group_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "virtualregistry.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "virtual_registry.container_cache_entry_delete",
+      "handlers": [
+        "virtualregistry.DeleteContainerCacheEntry"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /virtual_registries/container/cache_entries/*id",
+          "placeholders": {
+            "id": "cache_entry_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "virtualregistry.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "virtual_registry.container_cache_entry_list",
+      "handlers": [
+        "virtualregistry.ListContainerCacheEntries"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /virtual_registries/container/upstreams/:id/cache_entries",
+          "placeholders": {
+            "id": "upstream_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "virtualregistry.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "virtual_registry.container_registry_create",
+      "handlers": [
+        "virtualregistry.CreateContainerRegistry"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /groups/:id/-/virtual_registries/container/registries",
+          "placeholders": {
+            "id": "group_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "virtualregistry.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "virtual_registry.container_registry_delete",
+      "handlers": [
+        "virtualregistry.DeleteContainerRegistry"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /virtual_registries/container/registries/:id",
+          "placeholders": {
+            "id": "registry_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "virtualregistry.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "virtual_registry.container_registry_get",
+      "handlers": [
+        "virtualregistry.GetContainerRegistry"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /virtual_registries/container/registries/:id",
+          "placeholders": {
+            "id": "registry_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "virtualregistry.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "virtual_registry.container_registry_list",
+      "handlers": [
+        "virtualregistry.ListContainerRegistries"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /groups/:id/-/virtual_registries/container/registries",
+          "placeholders": {
+            "id": "group_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "virtualregistry.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "virtual_registry.container_registry_purge_cache",
+      "handlers": [
+        "virtualregistry.PurgeContainerRegistryCache"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /virtual_registries/container/registries/:id/cache",
+          "placeholders": {
+            "id": "registry_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "virtualregistry.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "virtual_registry.container_registry_update",
+      "handlers": [
+        "virtualregistry.UpdateContainerRegistry"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PATCH /virtual_registries/container/registries/:id",
+          "placeholders": {
+            "id": "registry_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "virtualregistry.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "virtual_registry.container_registry_upstream_add",
+      "handlers": [
+        "virtualregistry.AssociateContainerUpstream"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /virtual_registries/container/registry_upstreams",
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "virtualregistry.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "virtual_registry.container_registry_upstream_list",
+      "handlers": [
+        "virtualregistry.ListContainerRegistryUpstreams"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /virtual_registries/container/registries/:id/upstreams",
+          "placeholders": {
+            "id": "registry_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "virtualregistry.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "virtual_registry.container_registry_upstream_move",
+      "handlers": [
+        "virtualregistry.MoveContainerUpstream"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PATCH /virtual_registries/container/registry_upstreams/:id",
+          "placeholders": {
+            "id": "registry_upstream_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "virtualregistry.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "virtual_registry.container_registry_upstream_remove",
+      "handlers": [
+        "virtualregistry.DisassociateContainerUpstream"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /virtual_registries/container/registry_upstreams/:id",
+          "placeholders": {
+            "id": "registry_upstream_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "virtualregistry.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "virtual_registry.container_upstream_create",
+      "handlers": [
+        "virtualregistry.CreateContainerUpstream"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /virtual_registries/container/registries/:id/upstreams",
+          "placeholders": {
+            "id": "registry_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "virtualregistry.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "virtual_registry.container_upstream_delete",
+      "handlers": [
+        "virtualregistry.DeleteContainerUpstream"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /virtual_registries/container/upstreams/:id",
+          "placeholders": {
+            "id": "upstream_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "virtualregistry.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "virtual_registry.container_upstream_get",
+      "handlers": [
+        "virtualregistry.GetContainerUpstream"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /virtual_registries/container/upstreams/:id",
+          "placeholders": {
+            "id": "upstream_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "virtualregistry.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "virtual_registry.container_upstream_list",
+      "handlers": [
+        "virtualregistry.ListContainerUpstreams"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /groups/:id/-/virtual_registries/container/upstreams",
+          "placeholders": {
+            "id": "group_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "virtualregistry.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "virtual_registry.container_upstream_purge_cache",
+      "handlers": [
+        "virtualregistry.PurgeContainerUpstreamCache"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /virtual_registries/container/upstreams/:id/cache",
+          "placeholders": {
+            "id": "upstream_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "virtualregistry.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "virtual_registry.container_upstream_test",
+      "handlers": [
+        "virtualregistry.TestContainerUpstream"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /virtual_registries/container/upstreams/:id/test",
+          "placeholders": {
+            "id": "upstream_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "virtualregistry.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "virtual_registry.container_upstream_test_url",
+      "handlers": [
+        "virtualregistry.TestContainerUpstreamURL"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /groups/:id/-/virtual_registries/container/upstreams/test",
+          "placeholders": {
+            "id": "group_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "virtualregistry.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "virtual_registry.container_upstream_update",
+      "handlers": [
+        "virtualregistry.UpdateContainerUpstream"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PATCH /virtual_registries/container/upstreams/:id",
+          "placeholders": {
+            "id": "upstream_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "virtualregistry.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "virtual_registry.maven_cache_entry_delete",
+      "handlers": [
+        "virtualregistry.DeleteMavenCacheEntry"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /virtual_registries/packages/maven/cache_entries/*id",
+          "placeholders": {
+            "id": "cache_entry_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "virtualregistry.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "virtual_registry.maven_cache_entry_list",
+      "handlers": [
+        "virtualregistry.ListMavenCacheEntries"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /virtual_registries/packages/maven/upstreams/:id/cache_entries",
+          "placeholders": {
+            "id": "upstream_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "virtualregistry.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "virtual_registry.maven_download",
+      "handlers": [
+        "virtualregistry.DownloadMavenFile"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /virtual_registries/packages/maven/:id/*path",
+          "placeholders": {
+            "id": "registry_id",
+            "path": "path"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "virtualregistry.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "virtual_registry.maven_local_upstream_create",
+      "handlers": [
+        "virtualregistry.CreateMavenLocalUpstream"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /virtual_registries/packages/maven/registries/:id/local/upstreams",
+          "placeholders": {
+            "id": "registry_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "virtualregistry.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "virtual_registry.maven_local_upstream_delete",
+      "handlers": [
+        "virtualregistry.DeleteMavenLocalUpstream"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /virtual_registries/packages/maven/local/upstreams/:id",
+          "placeholders": {
+            "id": "upstream_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "virtualregistry.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "virtual_registry.maven_local_upstream_get",
+      "handlers": [
+        "virtualregistry.GetMavenLocalUpstream"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /virtual_registries/packages/maven/local/upstreams/:id",
+          "placeholders": {
+            "id": "upstream_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "virtualregistry.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "virtual_registry.maven_local_upstream_update",
+      "handlers": [
+        "virtualregistry.UpdateMavenLocalUpstream"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PATCH /virtual_registries/packages/maven/local/upstreams/:id",
+          "placeholders": {
+            "id": "upstream_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "virtualregistry.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "virtual_registry.maven_registry_create",
+      "handlers": [
+        "virtualregistry.CreateMavenRegistry"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /groups/:id/-/virtual_registries/packages/maven/registries",
+          "placeholders": {
+            "id": "group_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "virtualregistry.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "virtual_registry.maven_registry_delete",
+      "handlers": [
+        "virtualregistry.DeleteMavenRegistry"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /virtual_registries/packages/maven/registries/:id",
+          "placeholders": {
+            "id": "registry_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "virtualregistry.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "virtual_registry.maven_registry_get",
+      "handlers": [
+        "virtualregistry.GetMavenRegistry"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /virtual_registries/packages/maven/registries/:id",
+          "placeholders": {
+            "id": "registry_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "virtualregistry.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "virtual_registry.maven_registry_list",
+      "handlers": [
+        "virtualregistry.ListMavenRegistries"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /groups/:id/-/virtual_registries/packages/maven/registries",
+          "placeholders": {
+            "id": "group_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "virtualregistry.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "virtual_registry.maven_registry_purge_cache",
+      "handlers": [
+        "virtualregistry.PurgeMavenRegistryCache"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /virtual_registries/packages/maven/registries/:id/cache",
+          "placeholders": {
+            "id": "registry_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "virtualregistry.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "virtual_registry.maven_registry_update",
+      "handlers": [
+        "virtualregistry.UpdateMavenRegistry"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PATCH /virtual_registries/packages/maven/registries/:id",
+          "placeholders": {
+            "id": "registry_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "virtualregistry.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "virtual_registry.maven_registry_upstream_add",
+      "handlers": [
+        "virtualregistry.AssociateMavenUpstream"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /virtual_registries/packages/maven/registry_upstreams",
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "virtualregistry.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "virtual_registry.maven_registry_upstream_list",
+      "handlers": [
+        "virtualregistry.ListMavenRegistryUpstreams"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /virtual_registries/packages/maven/registries/:id/upstreams",
+          "placeholders": {
+            "id": "registry_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "virtualregistry.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "virtual_registry.maven_registry_upstream_move",
+      "handlers": [
+        "virtualregistry.MoveMavenUpstream"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PATCH /virtual_registries/packages/maven/registry_upstreams/:id",
+          "placeholders": {
+            "id": "registry_upstream_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "virtualregistry.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "virtual_registry.maven_registry_upstream_remove",
+      "handlers": [
+        "virtualregistry.DisassociateMavenUpstream"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /virtual_registries/packages/maven/registry_upstreams/:id",
+          "placeholders": {
+            "id": "registry_upstream_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "virtualregistry.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "virtual_registry.maven_upstream_create",
+      "handlers": [
+        "virtualregistry.CreateMavenUpstream"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /virtual_registries/packages/maven/registries/:id/upstreams",
+          "placeholders": {
+            "id": "registry_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "virtualregistry.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "virtual_registry.maven_upstream_delete",
+      "handlers": [
+        "virtualregistry.DeleteMavenUpstream"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /virtual_registries/packages/maven/upstreams/:id",
+          "placeholders": {
+            "id": "upstream_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "virtualregistry.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "virtual_registry.maven_upstream_get",
+      "handlers": [
+        "virtualregistry.GetMavenUpstream"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /virtual_registries/packages/maven/upstreams/:id",
+          "placeholders": {
+            "id": "upstream_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "virtualregistry.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "virtual_registry.maven_upstream_list",
+      "handlers": [
+        "virtualregistry.ListMavenUpstreams"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /groups/:id/-/virtual_registries/packages/maven/upstreams",
+          "placeholders": {
+            "id": "group_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "virtualregistry.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "virtual_registry.maven_upstream_purge_cache",
+      "handlers": [
+        "virtualregistry.PurgeMavenUpstreamCache"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /virtual_registries/packages/maven/upstreams/:id/cache",
+          "placeholders": {
+            "id": "upstream_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "virtualregistry.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "virtual_registry.maven_upstream_test",
+      "handlers": [
+        "virtualregistry.TestMavenUpstream"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /virtual_registries/packages/maven/upstreams/:id/test",
+          "placeholders": {
+            "id": "upstream_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "virtualregistry.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "virtual_registry.maven_upstream_test_stored",
+      "handlers": [
+        "virtualregistry.TestMavenUpstreamStored"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /virtual_registries/packages/maven/upstreams/:id/test",
+          "placeholders": {
+            "id": "upstream_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "virtualregistry.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "virtual_registry.maven_upstream_test_url",
+      "handlers": [
+        "virtualregistry.TestMavenUpstreamURL"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /groups/:id/-/virtual_registries/packages/maven/upstreams/test",
+          "placeholders": {
+            "id": "group_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "virtualregistry.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "virtual_registry.maven_upstream_update",
+      "handlers": [
+        "virtualregistry.UpdateMavenUpstream"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PATCH /virtual_registries/packages/maven/upstreams/:id",
+          "placeholders": {
+            "id": "upstream_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "virtualregistry.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "virtual_registry.npm_cache_entry_delete",
+      "handlers": [
+        "virtualregistry.DeleteNpmCacheEntry"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /virtual_registries/packages/npm/remote/cache_entries/*id",
+          "placeholders": {
+            "id": "cache_entry_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "virtualregistry.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "virtual_registry.npm_cache_entry_list",
+      "handlers": [
+        "virtualregistry.ListNpmCacheEntries"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /virtual_registries/packages/npm/remote/upstreams/:id/cache_entries",
+          "placeholders": {
+            "id": "upstream_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "virtualregistry.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "virtual_registry.npm_registry_create",
+      "handlers": [
+        "virtualregistry.CreateNpmRegistry"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /groups/:id/-/virtual_registries/packages/npm/registries",
+          "placeholders": {
+            "id": "group_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "virtualregistry.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "virtual_registry.npm_registry_delete",
+      "handlers": [
+        "virtualregistry.DeleteNpmRegistry"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /virtual_registries/packages/npm/registries/:id",
+          "placeholders": {
+            "id": "registry_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "virtualregistry.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "virtual_registry.npm_registry_get",
+      "handlers": [
+        "virtualregistry.GetNpmRegistry"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /virtual_registries/packages/npm/registries/:id",
+          "placeholders": {
+            "id": "registry_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "virtualregistry.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "virtual_registry.npm_registry_list",
+      "handlers": [
+        "virtualregistry.ListNpmRegistries"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /groups/:id/-/virtual_registries/packages/npm/registries",
+          "placeholders": {
+            "id": "group_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "virtualregistry.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "virtual_registry.npm_registry_purge_cache",
+      "handlers": [
+        "virtualregistry.PurgeNpmRegistryCache"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /virtual_registries/packages/npm/registries/:id/cache",
+          "placeholders": {
+            "id": "registry_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "virtualregistry.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "virtual_registry.npm_registry_update",
+      "handlers": [
+        "virtualregistry.UpdateNpmRegistry"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PATCH /virtual_registries/packages/npm/registries/:id",
+          "placeholders": {
+            "id": "registry_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "virtualregistry.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "virtual_registry.npm_registry_upstream_add",
+      "handlers": [
+        "virtualregistry.AssociateNpmUpstream"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /virtual_registries/packages/npm/registry_upstreams",
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "virtualregistry.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "virtual_registry.npm_registry_upstream_move",
+      "handlers": [
+        "virtualregistry.MoveNpmUpstream"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PATCH /virtual_registries/packages/npm/registry_upstreams/:id",
+          "placeholders": {
+            "id": "registry_upstream_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "virtualregistry.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "virtual_registry.npm_registry_upstream_remove",
+      "handlers": [
+        "virtualregistry.DisassociateNpmUpstream"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /virtual_registries/packages/npm/registry_upstreams/:id",
+          "placeholders": {
+            "id": "registry_upstream_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "virtualregistry.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "vulnerability.ai_detection_update",
+      "handlers": [
+        "vulnerabilities.UpdateAIDetection"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /vulnerabilities/:vulnerability_id/flags/ai_detection",
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "vulnerabilities.UpdateAIDetection"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "vulnerability.archive_export_create",
+      "handlers": [
+        "vulnerabilities.CreateArchiveExport"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /security/projects/:id/vulnerability_archive_exports",
+          "placeholders": {
+            "id": "project_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "vulnerabilities.doArchiveExport"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "vulnerability.archive_export_download",
+      "handlers": [
+        "vulnerabilities.DownloadArchiveExport"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /security/vulnerability_archive_exports/:id/download",
+          "placeholders": {
+            "id": "export_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "vulnerabilities.downloadExportFile"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "vulnerability.archive_export_get",
+      "handlers": [
+        "vulnerabilities.GetArchiveExport"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /security/vulnerability_archive_exports/:id",
+          "placeholders": {
+            "id": "export_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "vulnerabilities.doArchiveExport"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "vulnerability.confirm",
       "handlers": [
         "vulnerabilities.Confirm"
@@ -39626,6 +43132,133 @@
       ]
     },
     {
+      "id": "vulnerability.export_download",
+      "handlers": [
+        "vulnerabilities.DownloadExport"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /security/vulnerability_exports/:id/download",
+          "placeholders": {
+            "id": "export_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "vulnerabilities.downloadExportFile"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "vulnerability.export_get",
+      "handlers": [
+        "vulnerabilities.GetExport"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /security/vulnerability_exports/:id",
+          "placeholders": {
+            "id": "export_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "vulnerabilities.doExport"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "vulnerability.export_group_create",
+      "handlers": [
+        "vulnerabilities.CreateGroupExport"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /security/groups/:id/vulnerability_exports",
+          "placeholders": {
+            "id": "group_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "vulnerabilities.doExport"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "vulnerability.export_instance_create",
+      "handlers": [
+        "vulnerabilities.CreateInstanceExport"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /security/vulnerability_exports",
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "vulnerabilities.doExport"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "vulnerability.export_project_create",
+      "handlers": [
+        "vulnerabilities.CreateProjectExport"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /security/projects/:id/vulnerability_exports",
+          "placeholders": {
+            "id": "project_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "vulnerabilities.doExport"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "vulnerability.get",
       "handlers": [
         "vulnerabilities.Get"
@@ -39665,6 +43298,78 @@
           "classic": "read_api",
           "sites": [
             "vulnerabilities.Get"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "vulnerability.issue_link_create",
+      "handlers": [
+        "vulnerabilities.CreateIssueLink"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /vulnerabilities/:id/issue_links",
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "vulnerabilities.CreateIssueLink"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "vulnerability.issue_link_delete",
+      "handlers": [
+        "vulnerabilities.DeleteIssueLink"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /vulnerabilities/:id/issue_links/:issue_link_id",
+          "placeholders": {
+            "issue_link_id": "issue_link_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "vulnerabilities.DeleteIssueLink"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "vulnerability.issue_link_list",
+      "handlers": [
+        "vulnerabilities.ListIssueLinks"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /vulnerabilities/:id/issue_links",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "vulnerabilities.ListIssueLinks"
           ]
         }
       ],
@@ -39732,6 +43437,153 @@
           ],
           "sdk_methods": [
             "Projects.GetProject"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "vulnerability.note_create",
+      "handlers": [
+        "vulnerabilities.CreateNote"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /projects/:id/vulnerabilities/:noteable_id/notes",
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "vulnerabilities.doNote"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "vulnerability.note_delete",
+      "handlers": [
+        "vulnerabilities.DeleteNote"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /projects/:id/vulnerabilities/:noteable_id/notes/:note_id",
+          "placeholders": {
+            "note_id": "note_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "vulnerabilities.DeleteNote"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "vulnerability.note_get",
+      "handlers": [
+        "vulnerabilities.GetNote"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/vulnerabilities/:noteable_id/notes/:note_id",
+          "placeholders": {
+            "note_id": "note_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "vulnerabilities.doNote"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "vulnerability.note_list",
+      "handlers": [
+        "vulnerabilities.ListNotes"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/vulnerabilities/:noteable_id/notes",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "vulnerabilities.ListNotes"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "vulnerability.note_update",
+      "handlers": [
+        "vulnerabilities.UpdateNote"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PUT /projects/:id/vulnerabilities/:noteable_id/notes/:note_id",
+          "placeholders": {
+            "note_id": "note_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "vulnerabilities.doNote"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "vulnerability.occurrence_list",
+      "handlers": [
+        "vulnerabilities.ListOccurrenceVulnerabilities"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /occurrences/vulnerabilities",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "vulnerabilities.ListOccurrenceVulnerabilities"
           ]
         }
       ],
@@ -39903,6 +43755,34 @@
           "classic": "api",
           "sites": [
             "vulnerabilities.Revert"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "vulnerability.sast_scan",
+      "handlers": [
+        "vulnerabilities.ScanSAST"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /projects/:id/security_scans/sast/:sast_endpoint",
+          "placeholders": {
+            "id": "project_id",
+            "sast_endpoint": "sast_endpoint"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "classic_declaration": "read-api-every-method",
+          "sites": [
+            "vulnerabilities.ScanSAST"
           ]
         }
       ],

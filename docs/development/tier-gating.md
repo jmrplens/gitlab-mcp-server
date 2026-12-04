@@ -14,11 +14,11 @@ The tier affects tool registration (input/output schemas and tool lists) through
 
 **Individual mode** (`GITLAB_MCP_TOOL_SURFACE=individual`) gates the same actions through the same catalog metadata, one tool each: every action of the dedicated groups and the paid actions of the seven base groups listed under meta-tool mode below. An action's minimum tier is its `ActionSpec.Edition` (`premium` or `ultimate`), set by the domain package or, for a whole package, by `editionTaggedSpecs` in `internal/tools/action_specs.go`; an empty one is Free. The generated tool reference states the tier of every action on its group's page, measured by building the catalog at each tier. Group releases and group service accounts are Free.
 
-**Meta-tool mode** (`GITLAB_MCP_TOOL_SURFACE=meta`) gates 17 dedicated Enterprise/Premium catalog groups:
+**Meta-tool mode** (`GITLAB_MCP_TOOL_SURFACE=meta`) gates 19 dedicated Enterprise/Premium catalog groups:
 
-- gitlab_merge_train, gitlab_audit_event, gitlab_dora_metrics, gitlab_dependency, gitlab_external_status_check, gitlab_group_scim, gitlab_member_role, gitlab_enterprise_user, gitlab_attestation, gitlab_compliance_policy, gitlab_project_alias, gitlab_geo, gitlab_vulnerability, gitlab_security_attribute, gitlab_security_category, gitlab_security_finding, gitlab_security_scan_profile
+- gitlab_merge_train, gitlab_audit_event, gitlab_dora_metrics, gitlab_dependency, gitlab_duo, gitlab_external_status_check, gitlab_group_scim, gitlab_member_role, gitlab_enterprise_user, gitlab_attestation, gitlab_compliance_policy, gitlab_project_alias, gitlab_geo, gitlab_virtual_registry, gitlab_vulnerability, gitlab_security_attribute, gitlab_security_category, gitlab_security_finding, gitlab_security_scan_profile
 
-and an eighteenth on GitLab.com alone, `gitlab_orbit` (Premium, contributed by `buildOrbitActionSpecs` only for a GitLab.com client).
+and a twentieth on GitLab.com alone, `gitlab_orbit` (Premium, contributed by `buildOrbitActionSpecs` only for a GitLab.com client).
 
 Plus paid actions that join 7 base meta-tools; each action listed is served from the tier named, and the rest of its group is Free:
 

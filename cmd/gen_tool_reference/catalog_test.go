@@ -417,10 +417,12 @@ var realReference = sync.OnceValues(func() (reference, error) {
 // TestAssemble_RealCatalog_NamesTheActionsRefusedToAnOAuthToken verifies the
 // routes the table marks refused to an OAuth token reach the actions they
 // were declared for in the catalog this binary builds: the five that act on
-// the calling token alone (the associations of the calling token among them)
-// and the model registry's package file download, which no OAuth token can
-// run, and the personal token read, which reads the calling token only when it
-// is given no id.
+// the calling token alone (the associations of the calling token among them),
+// the model registry's package file download and the package registry routes
+// that read a personal access token only where a package manager sends one
+// (the Conan, Debian, Helm, NuGet, RPM, RubyGems and Terraform downloads and
+// the Debian distributions), which no OAuth token can run, and the personal
+// token read, which reads the calling token only when it is given no id.
 func TestAssemble_RealCatalog_NamesTheActionsRefusedToAnOAuthToken(t *testing.T) {
 	ref := mustRealReference(t)
 	everyWay, some := []string{}, []string{}
@@ -439,6 +441,18 @@ func TestAssemble_RealCatalog_NamesTheActionsRefusedToAnOAuthToken(t *testing.T)
 	wantEveryWay := []string{
 		"access.token_group_rotate_self", "access.token_personal_revoke_self", "access.token_personal_rotate_self",
 		"access.token_personal_self_associations", "access.token_project_rotate_self", "model_registry.download",
+		"package.conan_package_file_download", "package.conan_recipe_file_download",
+		"package.conan_v2_package_file_download", "package.conan_v2_recipe_file_download",
+		"package.debian_distribution_create", "package.debian_distribution_delete", "package.debian_distribution_get",
+		"package.debian_distribution_key_get", "package.debian_distribution_list", "package.debian_distribution_update",
+		"package.debian_file_download",
+		"package.group_debian_distribution_create", "package.group_debian_distribution_delete",
+		"package.group_debian_distribution_get", "package.group_debian_distribution_key_get",
+		"package.group_debian_distribution_list", "package.group_debian_distribution_update",
+		"package.group_debian_file_download", "package.helm_chart_download",
+		"package.instance_conan_package_file_download", "package.instance_conan_recipe_file_download",
+		"package.nuget_package_download", "package.rpm_file_download", "package.rubygem_download",
+		"package.terraform_module_download", "package.terraform_module_version_download",
 	}
 	if !slices.Equal(everyWay, wantEveryWay) {
 		t.Errorf("actions refused to an OAuth token on every way = %v, want %v", everyWay, wantEveryWay)

@@ -402,13 +402,14 @@ func commonPrefix(a, b []string) int {
 }
 
 // segmentsMeet reports whether a record spelling's segments meet a
-// request's: the same number, each the same or a record placeholder.
+// request's: the same number, each the same or a record placeholder, as
+// [apilive.SegmentMeets] reads one.
 func segmentsMeet(record, requested []string) bool {
 	if len(record) != len(requested) {
 		return false
 	}
 	for i := range record {
-		if record[i] != requested[i] && record[i] != ":" {
+		if _, meets := apilive.SegmentMeets(record[i], requested[i]); !meets {
 			return false
 		}
 	}

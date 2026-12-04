@@ -79,6 +79,9 @@ func declaredRequiredness() map[declarationKey]declaration {
 			"only the ID: lib/api/terraform/state.rb answers Operation, Info, Version and Path back as sent, and Who " +
 			"and Created from the lock it records; the handler sends the key empty when the caller gives none, " +
 			"which Grape's requires takes as present"
+		reasonConanV1Revision = "the Conan v1 file routes take the recipe and package revisions in their path " +
+			"(lib/api/conan/v1/project_packages.rb and instance_packages.rb); a v1 remote stores every file under " +
+			"revision 0, so packageformats.revisionOrDefault sends 0 when the caller gives none, as the schema says"
 		// actionTerraformStateLock keys the six lock info declarations below.
 		actionTerraformStateLock = "admin.terraform_state_lock"
 	)
@@ -88,6 +91,7 @@ func declaredRequiredness() map[declarationKey]declaration {
 		{action: "mr_review.note_update", field: "body"}:                    {DirectionGitLabOptional, categorySoleAttribute, reasonNoteBody},
 		{action: "snippet.note_update", field: "body"}:                      {DirectionGitLabOptional, categorySoleAttribute, reasonNoteBody},
 		{action: "wiki.note_update", field: "body"}:                         {DirectionGitLabOptional, categorySoleAttribute, reasonNoteBody},
+		{action: "vulnerability.note_update", field: "body"}:                {DirectionGitLabOptional, categorySoleAttribute, reasonNoteBody},
 		{action: "issue.discussion_update_note", field: "body"}:             {DirectionGitLabOptional, categoryOneAlternative, reasonDiscussionNoteBody},
 		{action: "repository.commit_discussion_update_note", field: "body"}: {DirectionGitLabOptional, categoryOneAlternative, reasonDiscussionNoteBody},
 		{action: "snippet.discussion_update_note", field: "body"}:           {DirectionGitLabOptional, categoryOneAlternative, reasonDiscussionNoteBody},
@@ -136,6 +140,21 @@ func declaredRequiredness() map[declarationKey]declaration {
 		{action: "repository.read_submodule_file", field: "ref"}: {DirectionGitLabRequires, categoryHandlerDefault, reasonSubmoduleRef},
 		{action: "project.label_update", field: "name"}:          {DirectionGitLabRequires, categoryHandlerDefault, reasonLabelSelector},
 		{action: "project.label_delete", field: "name"}:          {DirectionGitLabRequires, categoryHandlerDefault, reasonLabelSelector},
+		{action: "vulnerability.sast_scan", field: "sast_endpoint"}: {
+			DirectionGitLabRequires, categoryHandlerDefault,
+			"ee/lib/api/security_scans.rb takes the scanner endpoint in the path of POST /projects/:id/security_scans/sast/:sast_endpoint; " +
+				"the handler sends scan, the endpoint GitLab's documentation names, when the caller gives none, as the schema says",
+		},
+		{action: "package.conan_recipe_file_download", field: "recipe_revision"}:          {DirectionGitLabRequires, categoryHandlerDefault, reasonConanV1Revision},
+		{action: "package.instance_conan_recipe_file_download", field: "recipe_revision"}: {DirectionGitLabRequires, categoryHandlerDefault, reasonConanV1Revision},
+		{action: "package.conan_package_file_download", field: "recipe_revision"}:         {DirectionGitLabRequires, categoryHandlerDefault, reasonConanV1Revision},
+		{action: "package.conan_package_file_download", field: "package_revision"}:        {DirectionGitLabRequires, categoryHandlerDefault, reasonConanV1Revision},
+		{action: "package.instance_conan_package_file_download", field: "recipe_revision"}: {
+			DirectionGitLabRequires, categoryHandlerDefault, reasonConanV1Revision,
+		},
+		{action: "package.instance_conan_package_file_download", field: "package_revision"}: {
+			DirectionGitLabRequires, categoryHandlerDefault, reasonConanV1Revision,
+		},
 		{action: "ci_catalog.publish", field: "metadata"}: {
 			DirectionGitLabRequires, categoryHandlerDefault,
 			"lib/api/ci/catalog.rb requires metadata on POST /projects/:id/catalog/publish even when it holds nothing; " +

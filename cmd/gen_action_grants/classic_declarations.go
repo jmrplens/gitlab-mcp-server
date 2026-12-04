@@ -59,6 +59,10 @@ var classicRoutes = []join.ClassicDeclaration{
 		Reason: "lib/api/markdown.rb:7-8 at v19.4.1-ee grants read_api to the route, its comment calling the POST a read-only operation. Measured on 19.4.1 CE and EE: a read_api token is answered 201",
 	},
 	{
+		Route: "POST /projects/:id/security_scans/sast/:sast_endpoint", Category: categoryReadAPIEveryMethod, Scope: finegrained.ClassicReadAPI,
+		Reason: "ee/lib/api/security_scans.rb:7-8 at v19.5.0-ee (and v19.6.1-ee) grants read_api to the route, its comment calling the POST a read-only operation: it stores nothing and relays the SAST scanner's answer, so vulnerability.sast_scan is a read. Not measured with a read_api token, since the route answers 401 on every instance without the Cloud Connector scanner service; listing the action leaves GitLab's own answer to say if it refuses",
+	},
+	{
 		Route: "POST /glql", Category: categoryReadAPIEveryMethod, Scope: finegrained.ClassicReadAPI,
 		Reason: "lib/api/glql.rb:18 at 19.5.0-pre (f23a2b35383) grants read_api to every route of API::Glql, its comment calling the POST a read-only operation: the query only reads the work items, merge requests and the other sources it names. Not measured with a read_api token; listing the action leaves GitLab's own 403 to answer if it refuses",
 	},
@@ -144,6 +148,18 @@ var annotationDisagreements = []classicDeclaration{
 	{
 		Action: "repository.blob_batch", Category: categoryRequiresAPIForARead,
 		Reason: "it posts the list of files to read to /projects/:id/repository/blobs/batch, and lib/api/api.rb grants read_api on a GET or a HEAD alone (allow_access_with_scope :read_api, if: request.get? || request.head?), while lib/api/repositories.rb grants the route no scope of its own. GitLab lists it under read_repository_blob for a fine-grained token and the handler only reads the blobs, so it stays a read that a classic token needs api for",
+	},
+	{
+		Action: "duo.git_command", Category: categoryRequiresAPIForARead,
+		Reason: "it posts the prompt to /ai/llm/git_command, whose class grants no scope (ee/lib/api/ai/llm/git_command.rb at v19.6.1-ee), and lib/api/api.rb:57-58 grants read_api on a GET or a HEAD alone. The answer is generated and nothing is stored on the instance, so it stays a read that a classic token needs api for. Not measured with a read_api token",
+	},
+	{
+		Action: "duo.code_completion", Category: categoryRequiresAPIForARead,
+		Reason: "it posts the code to complete to /code_suggestions/completions, whose class grants ai_features beside api (ee/lib/api/code_suggestions.rb:17 at v19.6.1-ee), and lib/api/api.rb:57-58 grants read_api on a GET or a HEAD alone. The answer is generated and nothing is stored on the instance, so it stays a read that a classic token needs api for. Not measured with a read_api token",
+	},
+	{
+		Action: "duo.code_suggestions_enabled", Category: categoryRequiresAPIForARead,
+		Reason: "it posts the project to check to /code_suggestions/enabled, whose class grants ai_features beside api (ee/lib/api/code_suggestions.rb:17 at v19.6.1-ee), and lib/api/api.rb:57-58 grants read_api on a GET or a HEAD alone. GitLab lists the route as a read under read_code_suggestion_enabled for a fine-grained token, so it stays a read that a classic token needs api for. Not measured with a read_api token",
 	},
 	{
 		Action: "package.download", Category: categoryWritesOnlyLocally,

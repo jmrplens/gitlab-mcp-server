@@ -32,6 +32,13 @@ const (
 	paramOrderBy           = "order_by"
 	paramPackageID         = "package_id"
 	paramProjectID         = "project_id"
+
+	// The actions R-ROUTE's fifth wave added, and their individual tools,
+	// named domain first as every new action is.
+	actionNamePipelineList  = "pipeline_list"
+	actionNameFileDownload  = "file_download"
+	toolPackagePipelineList = "gitlab_package_pipeline_list"
+	toolPackageFileDownload = "gitlab_package_file_download"
 )
 
 // ActionSpecs returns canonical specs for Generic Package Registry
@@ -66,6 +73,10 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		packageCreateSpec(actionNamePublishLink, toolutil.RouteActionWithRequest(client, PublishAndLink), "gitlab_package_publish_and_link"),
 		// gitlab_package_publish_directory — publish every file from a local directory.
 		packageCreateSpec(actionNamePublishDir, toolutil.RouteActionWithRequest(client, PublishDirectory), "gitlab_package_publish_directory"),
+		// gitlab_package_pipeline_list: list the pipelines that built a package.
+		packageReadSpec(actionNamePipelineList, toolutil.RouteAction(client, PipelineList), toolPackagePipelineList),
+		// gitlab_package_file_download: download one file of a package of any type by its ID.
+		packageReadSpec(actionNameFileDownload, toolutil.RouteAction(client, FileDownload), toolPackageFileDownload),
 	}
 }
 
@@ -199,6 +210,18 @@ var packageActionMetadata = map[string]packageActionMeta{
 		related:     []string{actionPackagePublish, "package.publish_directory", "release.create", "release.link_create"},
 		description: "Publish a file to the Generic Package Registry and link it to a release in one call. Returns: the published file metadata and the created release asset link. See also: gitlab_package_publish, gitlab_package_publish_directory, gitlab_release_get.",
 	},
+	actionNamePipelineList: {
+		usage:       "List the pipelines that built a package, newest first, given project_id and the package_id package.list returns. GitLab pages this list by cursor only: pass per_page (1 to 20) and follow next_page_token with page_token. GitLab answers 404 for a package type it records no build information for.",
+		aliases:     []string{"list package pipelines", "which pipelines built this package", "package build pipelines", "pipelines that published a package"},
+		related:     []string{actionPackageGet, actionPackageList, "pipeline.get"},
+		description: "List the pipelines that built a package. Returns: each pipeline's id, iid, status, ref, sha, source, the user who ran it, its web URL and timestamps, and a cursor to the next page. See also: gitlab_package_get, gitlab_package_list.",
+	},
+	actionNameFileDownload: {
+		usage:       "Download one file of a package of any type (Maven, npm, PyPI, NuGet, generic and the rest) by the package_id package.list returns and the package_file_id package.file_list returns, returning the bytes base64-encoded, up to the 32 MiB one response carries. Optional download_mode asks GitLab to stream a file kept in object storage through itself (proxy) or to redirect to object storage (direct). For a large generic package file, package.download streams it to a local path instead.",
+		aliases:     []string{"download package file by id", "fetch package file content", "get package asset bytes", "download file of any package type"},
+		related:     []string{actionPackageFileList, actionPackageDownload, actionPackageList},
+		description: "Download one package file by its package and file IDs. Returns: the file bytes base64-encoded in content_base64, its content type and decoded size_bytes. See also: gitlab_package_file_list, gitlab_package_download.",
+	},
 	actionNamePublishDir: {
 		// usage, aliases, and related are set in packageOptions with extra
 		// glob guidance and tags.
@@ -284,6 +307,14 @@ func packageOptions(actionName, individualTool string) toolutil.ActionSpecOption
 			}),
 		}
 	}
+	if actionName == actionNamePipelineList {
+		// GitLab restricts this list's per_page to 1..20, so the schema says
+		// so rather than taking the shared ceiling of 100, which the handler
+		// would refuse above 20.
+		options.InputSchemaOverrides = []toolutil.InputSchemaOverride{
+			toolutil.SchemaPropertyOverride("per_page", map[string]any{"minimum": 1, "maximum": maxPipelinesPerPage}),
+		}
+	}
 	if actionName == actionNameGet {
 		options.ParameterGuidance = map[string]toolutil.ParameterGuidance{
 			paramPackageID: {
@@ -308,8 +339,9 @@ func packageOptions(actionName, individualTool string) toolutil.ActionSpecOption
 			}),
 		}
 	}
-	if actionName == actionNameDownload {
-		// download_mode: lib/api/generic_packages.rb declares values proxy and direct.
+	if actionName == actionNameDownload || actionName == actionNameFileDownload {
+		// download_mode: lib/api/generic_packages.rb and lib/api/package_files.rb
+		// declare values proxy and direct.
 		options.InputSchemaOverrides = []toolutil.InputSchemaOverride{
 			toolutil.SchemaEnumOverride(paramDownloadMode, "proxy", "direct"),
 		}

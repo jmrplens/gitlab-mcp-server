@@ -367,6 +367,81 @@ var declaredUndocumentedEndpoints = []endpointDeclaration{
 			"judges is the answers GitLab.com gave on 2026-10-29, trimmed to the package's testdata.",
 	},
 	{
+		Shape:    "/vulnerabilities/*/issue_links/...",
+		Category: categoryUndocumentedAPI,
+		Reason: "vulnerabilities.md documents the read and the state changes of a vulnerability and not its issue links. " +
+			"ee/lib/api/vulnerability_issue_links.rb mounts GET and POST /vulnerabilities/:id/issue_links and DELETE " +
+			"/vulnerabilities/:id/issue_links/:issue_link_id, the live record holds the three, and " +
+			"vulnerability.issue_link_list, issue_link_create and issue_link_delete send them.",
+	},
+	{
+		Shape:    "/vulnerabilities/*/flags/ai_detection",
+		Methods:  []string{"POST"},
+		Category: categoryUndocumentedAPI,
+		Reason: "an experiment (route_setting :lifecycle, :experiment) no doc/api page spells out: " +
+			"ee/lib/api/vulnerability_flags.rb mounts it, the live record holds it, and vulnerability.ai_detection_update sends it.",
+	},
+	{
+		Shape:    "/projects/*/vulnerabilities/*/notes/...",
+		Category: categoryUndocumentedAPI,
+		Reason: "notes.md documents the notes of issues, merge requests, snippets and epics and not those of a vulnerability, " +
+			"which lib/api/notes.rb mounts for every noteable type and the live record holds for Vulnerability; " +
+			"vulnerability.note_list, note_get, note_create, note_update and note_delete send them.",
+	},
+	{
+		Shape:    "/occurrences/vulnerabilities",
+		Methods:  []string{"GET"},
+		Category: categoryUndocumentedAPI,
+		Reason: "ee/lib/api/sbom/occurrences.rb mounts it and says the frontend no longer reads it while it goes through the " +
+			"deprecation process, no doc/api page spells it out, the live record holds it, and vulnerability.occurrence_list sends it.",
+	},
+	{
+		Shape:    "/projects/*/security_scans/sast/*",
+		Methods:  []string{"POST"},
+		Category: categoryUndocumentedAPI,
+		Reason: "projects.md documents the experiment as POST /projects/:id/security_scans/sast/scan alone, while " +
+			"ee/lib/api/security_scans.rb mounts POST /projects/:id/security_scans/sast/:sast_endpoint for any endpoint " +
+			"name that contains scan, the live record holds that route, and vulnerability.sast_scan sends the endpoint " +
+			"the caller names (scan_v2 in its tests).",
+	},
+	{
+		Shape:    "/ai/duo_workflows/list_tools",
+		Methods:  []string{"GET"},
+		Category: categoryUndocumentedAPI,
+		Reason: "duo_agent_platform_flows.md documents creating a flow and not the tools it may call: " +
+			"ee/lib/api/ai/duo_workflows/workflows.rb mounts GET /ai/duo_workflows/list_tools, the live record holds it, " +
+			"and duo.workflow_tool_list sends it.",
+	},
+	{
+		Shape:    "/ai/duo_workflows/workflows/*/resume",
+		Methods:  []string{"POST"},
+		Category: categoryUndocumentedAPI,
+		Reason: "duo_agent_platform_flows.md documents creating a flow and not resuming one: ee/lib/api/ai/duo_workflows/workflows.rb " +
+			"mounts POST /ai/duo_workflows/workflows/:id/resume, the live record holds it, and duo.workflow_resume sends it.",
+	},
+	{
+		Shape:    "/ai/duo_workflows/workflows/*/session_files/...",
+		Category: categoryUndocumentedAPI,
+		Reason: "no doc/api page spells out a flow's session files: ee/lib/api/ai/duo_workflows/workflows.rb mounts the upload, " +
+			"the read and the raw download, the live record holds them, and duo.workflow_session_file_upload, " +
+			"workflow_session_file_get and workflow_session_file_download send them.",
+	},
+	{
+		Shape:    "/ai/llm/git_command",
+		Methods:  []string{"POST"},
+		Category: categoryUndocumentedAPI,
+		Reason: "no doc/api page spells out the Git command helper: ee/lib/api/ai/llm/git_command.rb mounts " +
+			"POST /ai/llm/git_command, the live record holds it, and duo.git_command sends it.",
+	},
+	{
+		Shape:    "/projects/*/ai_agent/...",
+		Category: categoryUndocumentedAPI,
+		Reason: "no doc/api page spells out what an external coding agent reports on a project: ee/lib/api/ai/external_agents/ " +
+			"mounts the identity (identities.rb), the sessions (sessions.rb) and their audit events (audit_events.rb), the " +
+			"live record holds them, and duo.agent_identity_register, agent_session_create, agent_session_list, " +
+			"agent_session_complete and agent_audit_event_create send them.",
+	},
+	{
 		Shape:    "/projects/*/repository/archive.tar.gz",
 		Methods:  []string{"GET"},
 		Category: categoryDocumentedInProse,
@@ -394,6 +469,20 @@ var declaredUndocumentedEndpoints = []endpointDeclaration{
 		Category: categoryUndocumentedAPI,
 		Reason: "the administrator's half of the same pair: GitLab mounts the revoke of a user's GPG key, the live " +
 			"record holds it, and user.revoke_gpg_key_for_user sends it.",
+	},
+	{
+		Shape:    "/virtual_registries/packages/npm/...",
+		Category: categoryUndocumentedAPI,
+		Reason: "no page under doc/api documents the npm virtual registry, a feature still in development behind the " +
+			"npm_virtual_registry flag, off by default: container_virtual_registries.md and maven_virtual_registries.md " +
+			"document the other two kinds. ee/lib/api/virtual_registries/packages/npm mounts the registry, link and cache " +
+			"entry routes, the live record holds them, and the virtual_registry.npm_* actions send them through NewRequest.",
+	},
+	{
+		Shape:    "/groups/*/-/virtual_registries/packages/npm/...",
+		Category: categoryUndocumentedAPI,
+		Reason: "the group's listing and creation of npm virtual registries, which no page documents for the reason the " +
+			"declaration above gives; virtual_registry.npm_registry_list and npm_registry_create send them.",
 	},
 	{
 		Shape:    "/projects/*/merge_requests/*/approval_settings",
@@ -430,6 +519,123 @@ var declaredUndocumentedEndpoints = []endpointDeclaration{
 			"Getting-Started CI/CD configuration to a project (ee/lib/ee/api/merge_requests.rb, 'Create a CI configuration " +
 			"merge request'). The live record holds it under create_merge_request, and merge_request.create_ci_config " +
 			"sends it through NewRequest.",
+	},
+	{
+		Shape:    "/projects/*/packages/*/package_files/*/download",
+		Methods:  []string{"GET"},
+		Category: categoryUndocumentedAPI,
+		Reason: "packages.md documents the list and the deletion of a package's files and not the download of one by its " +
+			"ID, which lib/api/package_files.rb has mounted since GitLab 18.4 ('Download a package file', with download_mode). " +
+			"The live record holds it, and package.file_download sends it through NewRequest.",
+	},
+	{
+		Shape:    "/projects/*/packages/composer/archives/*/*",
+		Methods:  []string{"GET"},
+		Category: categoryPlaceholderTakesASlash,
+		Reason: "packages/composer.md documents GET /projects/:id/packages/composer/archives/:package_name, and " +
+			"lib/api/composer_packages.rb mounts it as archives/*package_name, since a Composer package is named " +
+			"vendor/name: package.composer_archive_download sends the two segments and GitLab reads one name.",
+	},
+	{
+		Shape:    "/projects/*/packages/go/...",
+		Methods:  []string{"GET"},
+		Category: categoryPlaceholderTakesASlash,
+		Reason: "packages/go_proxy.md documents GET /projects/:id/packages/go/:module_name/@v/:module_version.mod and " +
+			".zip, and lib/api/go_proxy.rb mounts them under *module_name, since a module path such as " +
+			"gitlab.example.com/group/project holds slashes: package.go_module_file_download and " +
+			"go_module_source_download send its segments and GitLab reads one module.",
+	},
+	{
+		Shape:    "/projects/*/packages/cargo/*/*/download",
+		Methods:  []string{"GET"},
+		Category: categoryUndocumentedAPI,
+		Reason: "no page under doc/api spells the Cargo registry GitLab mounts in lib/api/cargo_project_packages.rb " +
+			"('Download a Cargo crate'). The live record holds it, and package.cargo_crate_download sends it.",
+	},
+	{
+		Shape:    "/projects/*/packages/rpm/*/*",
+		Methods:  []string{"GET"},
+		Category: categoryUndocumentedAPI,
+		Reason: "no page under doc/api spells the RPM repository GitLab mounts in lib/api/rpm_project_packages.rb " +
+			"('Download RPM package files'). The live record holds it, and package.rpm_file_download sends it.",
+	},
+	{
+		Shape:    "/groups/*/-/packages/debian/pool/*/*/*/*/*/*",
+		Methods:  []string{"GET"},
+		Category: categoryUndocumentedAPI,
+		Reason: "packages/debian.md documents a project's pool download and not a group's, which " +
+			"lib/api/debian_group_packages.rb mounts ('Download Debian package', with the project ID in the path). The " +
+			"live record holds it, and package.group_debian_file_download sends it.",
+	},
+	{
+		Shape:    "/projects/*/packages/terraform/modules/*/*",
+		Methods:  []string{"GET"},
+		Category: categoryUndocumentedAPI,
+		Reason: "packages/terraform-modules.md documents the download of one version of a project's module and not " +
+			"of its latest version, which lib/api/terraform/modules/v1/project_packages.rb mounts ('Download the " +
+			"latest version of a module'). The live record holds it, and package.terraform_module_download sends it.",
+	},
+	{
+		Shape:    "/projects/*/dependency_proxy/packages/...",
+		Methods:  []string{"GET"},
+		Category: categoryUndocumentedAPI,
+		Reason: "no page under doc/api spells the dependency proxy for packages GitLab's EE codebase mounts in " +
+			"ee/lib/api/dependency_proxy/packages (the Maven file and npm tarball downloads). The live record holds " +
+			"both, and package.dependency_proxy_maven_download and dependency_proxy_npm_download send them.",
+	},
+	{
+		Shape:    "/projects/*/packages/nuget/index",
+		Methods:  []string{"GET"},
+		Category: categoryUndocumentedAPI,
+		Reason: "packages/nuget.md documents the push, the download and the metadata of a project's feed and not " +
+			"its V3 service index, which lib/api/concerns/packages/nuget/public_endpoints.rb mounts. The live record " +
+			"holds it, and package.nuget_index sends it.",
+	},
+	{
+		Shape:    "/groups/*/-/packages/nuget/index",
+		Methods:  []string{"GET"},
+		Category: categoryUndocumentedAPI,
+		Reason:   "the group's V3 service index, mounted by the same concern and left out for the same reason; package.group_nuget_index sends it.",
+	},
+	{
+		Shape:    "/projects/*/packages/nuget/v2",
+		Methods:  []string{"GET"},
+		Category: categoryUndocumentedAPI,
+		Reason: "the V2 service index of a project's feed, mounted by lib/api/concerns/packages/nuget/" +
+			"public_endpoints.rb and spelled on no page under doc/api; package.nuget_v2_index sends it.",
+	},
+	{
+		Shape:    "/projects/*/packages/nuget/v2/*",
+		Methods:  []string{"GET"},
+		Category: categoryUndocumentedAPI,
+		Reason: "the OData documents of a project's V2 feed ($metadata, FindPackagesById(), Packages() and " +
+			"Packages(Id,Version)), mounted by the public endpoints concern and lib/api/nuget_project_packages.rb and " +
+			"spelled on no page under doc/api; the package.nuget_v2_* actions send them.",
+	},
+	{
+		Shape:    "/groups/*/-/packages/nuget/v2",
+		Methods:  []string{"GET"},
+		Category: categoryUndocumentedAPI,
+		Reason:   "the V2 service index of a group's feed, left out for the reason above; package.group_nuget_v2_index sends it.",
+	},
+	{
+		Shape:    "/groups/*/-/packages/nuget/v2/*",
+		Methods:  []string{"GET"},
+		Category: categoryUndocumentedAPI,
+		Reason:   "the $metadata document of a group's V2 feed, left out for the reason above; package.group_nuget_v2_metadata sends it.",
+	},
+	{
+		Shape:    "/projects/*/packages/nuget/symbolfiles/*/*/*",
+		Methods:  []string{"GET"},
+		Category: categoryUndocumentedAPI,
+		Reason: "the symbol file download of a project's NuGet symbol server, mounted by the public endpoints " +
+			"concern and spelled on no page under doc/api; package.nuget_symbol_file_download sends it.",
+	},
+	{
+		Shape:    "/groups/*/-/packages/nuget/symbolfiles/*/*/*",
+		Methods:  []string{"GET"},
+		Category: categoryUndocumentedAPI,
+		Reason:   "the group's symbol file download, left out for the same reason; package.group_nuget_symbol_file_download sends it.",
 	},
 	{
 		Shape:    "/vscode/settings_sync/...",

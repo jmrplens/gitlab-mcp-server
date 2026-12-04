@@ -402,8 +402,10 @@ func authorizeDecisions() []Decision {
 		{
 			// Issue 1238: GitLab refuses an OAuth access token, whatever
 			// scopes it carries, on the routes that act on the calling token
-			// itself and on the model registry's package files, which the
-			// generated table marks from the generator's declarations. A
+			// itself, on the model registry's package files and on the
+			// package registry routes that read a personal access token only
+			// where a package manager sends one (issues 1615 and 1616), which
+			// the generated table marks from the generator's declarations. A
 			// session the OAuth verifier knows to be authenticated by one is
 			// not served an action every way of which sends such a route,
 			// and a call for one is answered with the credential's kind and
@@ -426,7 +428,7 @@ func authorizeDecisions() []Decision {
 			// the operator; the pin is the deployment's, one bit of the shape
 			// key that splits no deployment.
 			ID: "AUT-009", Question: Authorize, Kind: Rule, Class: ClassC, Disposition: Ruled,
-			Resource: "the actions GitLab refuses to an OAuth access token on every way: the calling token's own revocation and rotations, and the model registry's package file download",
+			Resource: "the actions GitLab refuses to an OAuth access token on every way: the calling token's own revocation and rotations, the model registry's package file download, and the package registry routes that read a personal access token only through HTTP Basic or PRIVATE-TOKEN (the Conan, Debian, Helm, NuGet, RPM, RubyGems and Terraform module downloads, and the Debian distributions)",
 			Key:      KeyEntry, StdioKey: KeyNone,
 			Decided:  []string{"issue 1238"},
 			Refusals: append(narrowed(Reauthorize), Refusal{Methods: []string{"tools/call"}, Channel: Withheld, Answer: AskOperator, At: withheld}),

@@ -23,6 +23,13 @@ const (
 	stateResolved  = "RESOLVED"
 )
 
+// The labels more than one card and table write.
+const (
+	labelReportType = "Report Type"
+	labelLinkType   = "Link Type"
+	labelProjectID  = "Project ID"
+)
+
 // FormatListMarkdown renders a page of vulnerabilities as a Markdown table: a
 // collection of objects that share columns. The ID is a column because it is
 // what every other vulnerability action takes, and the list used to be a page
@@ -36,7 +43,7 @@ func FormatListMarkdown(out ListOutput) string {
 	// is shown and says whether more follows, which is all the response knows.
 	toolutil.WriteListHeading(&b, "Vulnerabilities", len(out.Vulnerabilities),
 		toolutil.PaginationOutput{HasMore: out.Pagination.HasNextPage})
-	b.WriteString(toolutil.MarkdownTableHeader("ID", "Severity", "Title", "State", "Scanner", "Report Type", "Detected"))
+	b.WriteString(toolutil.MarkdownTableHeader("ID", "Severity", "Title", "State", "Scanner", labelReportType, "Detected"))
 	// Whether the footer asks for links to be kept is read off the rows that
 	// were written, not decided in advance. The schema types webUrl non-null,
 	// so in practice every row carries one; a response that sent none would
@@ -114,7 +121,7 @@ func writeVulnerabilityRows(c *toolutil.Card, v Item) {
 	c.Field("Title", v.Title)
 	c.Field("Severity", toolutil.SeverityBadge(v.Severity))
 	c.Field("State", v.State)
-	c.Field("Report Type", v.ReportType)
+	c.Field(labelReportType, v.ReportType)
 	c.Field("Scanner", scannerLabel(v.Scanner))
 	if v.PrimaryID != nil {
 		// Both halves come out of the report's identifier object, so the name
@@ -275,7 +282,7 @@ func writeVulnerabilityCollections(c *toolutil.Card, v Item) {
 		}
 	}
 	if len(v.IssueLinks) > 0 {
-		table := c.Table("Linked Issues", "Issue", "State", "Link Type")
+		table := c.Table("Linked Issues", "Issue", "State", labelLinkType)
 		for _, link := range v.IssueLinks {
 			issue, state, url := "", "", ""
 			if link.Issue != nil {
@@ -527,10 +534,237 @@ func writeSummaryTable(b *strings.Builder, title string, columns, rows []string)
 	}
 }
 
+// FormatIssueLinkListMarkdown renders the issues related to a vulnerability as
+// a table, the link ID beside each, which is what the link's removal takes.
+func FormatIssueLinkListMarkdown(out IssueLinkListOutput) string {
+	if len(out.Issues) == 0 {
+		var b strings.Builder
+		b.WriteString(toolutil.EmptyMessage("issues related to vulnerability " + strconv.FormatInt(out.VulnerabilityID, 10)))
+		toolutil.WriteHints(&b, toolutil.HintAction(actionVulnIssueLinkCreate, "relate an issue to the vulnerability"))
+		return b.String()
+	}
+	var b strings.Builder
+	toolutil.WriteListHeading(&b, "Issues related to vulnerability "+strconv.FormatInt(out.VulnerabilityID, 10), len(out.Issues), toolutil.PaginationOutput{})
+	b.WriteString(toolutil.MarkdownTableHeader("Issue", "Title", "State", "Project", "Link ID", labelLinkType))
+	linked := false
+	for _, issue := range out.Issues {
+		linked = linked || toolutil.LinkableDestination(issue.WebURL)
+		b.WriteString(toolutil.MarkdownTableRow(
+			toolutil.MdTitleLink("#"+strconv.FormatInt(issue.IID, 10), issue.WebURL),
+			toolutil.EscapeMdTableCell(issue.Title),
+			toolutil.EscapeMdTableCell(issue.State),
+			strconv.FormatInt(issue.ProjectID, 10),
+			strconv.FormatInt(issue.VulnerabilityLinkID, 10),
+			toolutil.EscapeMdTableCell(issue.VulnerabilityLinkType),
+		))
+	}
+	toolutil.WriteListFooter(&b, toolutil.PaginationOutput{}, linked,
+		toolutil.HintPreserveLinks,
+		toolutil.HintAction(actionVulnIssueLinkDelete, "remove a link, naming its link ID"),
+		toolutil.HintAction(actionVulnIssueLinkCreate, "relate another issue to the vulnerability"),
+	)
+	return b.String()
+}
+
+// FormatIssueLinkMarkdown renders one vulnerability-issue link with both of
+// its ends.
+func FormatIssueLinkMarkdown(out IssueLinkOutput) string {
+	var b strings.Builder
+	card := toolutil.NewCard(&b, "Vulnerability Issue Link "+strconv.FormatInt(out.ID, 10))
+	card.Field(labelLinkType, out.LinkType)
+	if v := out.Vulnerability; v != nil {
+		sub := card.Section("Vulnerability")
+		sub.Int("ID", v.ID)
+		sub.Field("Title", v.Title)
+		sub.Field("Severity", v.Severity)
+		sub.Field("State", v.State)
+		sub.Field(labelReportType, v.ReportType)
+	}
+	if i := out.Issue; i != nil {
+		sub := card.Section("Issue")
+		sub.Link("Issue", "#"+strconv.FormatInt(i.IID, 10)+" "+i.Title, i.WebURL)
+		sub.Int(labelProjectID, i.ProjectID)
+		sub.Field("State", i.State)
+	}
+	card.End(
+		toolutil.HintAction(actionVulnIssueLinkList, "list every issue related to the vulnerability"),
+	)
+	return b.String()
+}
+
+// FormatAIDetectionMarkdown renders the confirmation of a recorded AI false
+// positive detection result.
+func FormatAIDetectionMarkdown(out AIDetectionOutput) string {
+	var b strings.Builder
+	card := toolutil.NewCard(&b, "AI Detection Result on Vulnerability "+strconv.FormatInt(out.VulnerabilityID, 10))
+	card.Field("Message", out.Message)
+	card.Bool("Created a new flag", out.Created)
+	card.End(toolutil.HintAction(actionVulnGet, "read the vulnerability the result was recorded on"))
+	return b.String()
+}
+
+// FormatNoteMarkdown renders one vulnerability note.
+func FormatNoteMarkdown(n NoteOutput) string {
+	return toolutil.FormatNoteMarkdown(toVulnerabilityNoteMarkdown(n), toolutil.NoteMarkdownOptions{
+		Title:           "Vulnerability Note",
+		IncludeInternal: true,
+		Hints: []string{
+			toolutil.HintAction(actionVulnNoteUpdate, "edit this note with the same project_id, vulnerability_id and this note_id"),
+			toolutil.HintAction(actionVulnNoteDelete, "remove this note, with confirm=true"),
+		},
+	})
+}
+
+// FormatNoteListMarkdown renders a page of a vulnerability's notes.
+func FormatNoteListMarkdown(out NoteListOutput) string {
+	return toolutil.FormatNoteListMarkdown(toolutil.NoteMarkdowns(out.Notes, toVulnerabilityNoteMarkdown), out.Pagination, toolutil.NoteListMarkdownOptions{
+		Title:           "Vulnerability Notes",
+		EmptyMessage:    "No vulnerability notes found.\n",
+		IncludeInternal: true,
+		Hints: toolutil.ListHints(
+			toolutil.HintAction(actionVulnNoteGet, "read one note, naming its ID"),
+			toolutil.HintAction(actionVulnNoteCreate, "comment on the vulnerability"),
+		),
+	})
+}
+
+// toVulnerabilityNoteMarkdown is the shared note renderer's view of a note.
+func toVulnerabilityNoteMarkdown(n NoteOutput) toolutil.NoteMarkdown {
+	flags := toolutil.NoteMarkdownFlags{System: n.System, Internal: n.Internal, Resolvable: n.Resolvable, Resolved: n.Resolved}
+	return toolutil.NewNoteMarkdown(n.ID, n.Body, toolutil.NoteOutput(n).AuthorUsername(), n.CreatedAt, flags, "")
+}
+
+// FormatExportMarkdown renders a vulnerability export with what its status
+// says to do next: poll while it runs, download once it finished.
+func FormatExportMarkdown(out ExportOutput) string {
+	var b strings.Builder
+	card := toolutil.NewCard(&b, "Vulnerability Export "+strconv.FormatInt(out.ID, 10))
+	card.Field("Status", out.Status)
+	card.Field("Format", out.Format)
+	if out.ProjectID != nil {
+		card.Int(labelProjectID, *out.ProjectID)
+	}
+	if out.GroupID != nil {
+		card.Int("Group ID", *out.GroupID)
+	}
+	card.Bool("Send email", out.SendEmail)
+	card.Time("Created", out.CreatedAt)
+	card.Time("Started", out.StartedAt)
+	card.Time("Finished", out.FinishedAt)
+	card.Time("Expires", out.ExpiresAt)
+	card.Code("Download link", out.Download)
+	card.End(exportNextStep(out.Status,
+		toolutil.HintAction(actionVulnExportGet, pollExportHint),
+		toolutil.HintAction(actionVulnExportDownload, downloadExportHint)))
+	return b.String()
+}
+
+// The purposes of an export's two next steps, shared by the export and the
+// archive export cards.
+const (
+	pollExportHint     = "poll the export with this export_id until its status is finished"
+	downloadExportHint = "download the export's file with this export_id"
+)
+
+// FormatArchiveExportMarkdown renders an archive export like an export.
+func FormatArchiveExportMarkdown(out ArchiveExportOutput) string {
+	var b strings.Builder
+	card := toolutil.NewCard(&b, "Vulnerability Archive Export "+strconv.FormatInt(out.ID, 10))
+	card.Field("Status", out.Status)
+	card.Field("Format", out.Format)
+	card.Int(labelProjectID, out.ProjectID)
+	card.Time("Created", out.CreatedAt)
+	card.Time("Started", out.StartedAt)
+	card.Time("Finished", out.FinishedAt)
+	card.Code("Download link", out.Download)
+	card.End(exportNextStep(out.Status,
+		toolutil.HintAction(actionVulnArchiveExportGet, pollExportHint),
+		toolutil.HintAction(actionVulnArchiveExportDownload, downloadExportHint)))
+	return b.String()
+}
+
+// exportNextStep is the one next step an export's status leaves: download a
+// finished one, create another after a failure, and poll any other.
+func exportNextStep(status, poll, download string) string {
+	switch status {
+	case "finished":
+		return download
+	case "failed":
+		return "The export failed, so create another one"
+	default:
+		return poll
+	}
+}
+
+// FormatExportDownloadMarkdown renders a downloaded export: its text in a
+// fence sized to what it holds, or the size of a binary file returned
+// base64-encoded in the structured output.
+func FormatExportDownloadMarkdown(out ExportDownloadOutput) string {
+	var b strings.Builder
+	card := toolutil.NewCard(&b, "Vulnerability Export "+strconv.FormatInt(out.ExportID, 10)+" File")
+	card.Field("Content type", out.ContentType)
+	card.Count("Size (bytes)", int64(out.SizeBytes))
+	if out.ContentBase64 != "" {
+		card.Note("The file is binary; its bytes are in content_base64 of the structured output.")
+	}
+	card.Fence("Content", "", out.Content)
+	card.End()
+	return b.String()
+}
+
+// FormatOccurrenceVulnerabilityListMarkdown renders the vulnerabilities of a
+// dependency occurrence.
+func FormatOccurrenceVulnerabilityListMarkdown(out OccurrenceVulnerabilityListOutput) string {
+	if len(out.Vulnerabilities) == 0 {
+		return toolutil.EmptyMessage("vulnerabilities for dependency occurrence " + strconv.FormatInt(out.OccurrenceID, 10))
+	}
+	var b strings.Builder
+	toolutil.WriteListHeading(&b, "Vulnerabilities of dependency occurrence "+strconv.FormatInt(out.OccurrenceID, 10), len(out.Vulnerabilities), toolutil.PaginationOutput{})
+	b.WriteString(toolutil.MarkdownTableHeader("ID", "Name", "Severity"))
+	linked := false
+	for _, v := range out.Vulnerabilities {
+		linked = linked || toolutil.LinkableDestination(v.URL)
+		b.WriteString(toolutil.MarkdownTableRow(
+			strconv.FormatInt(v.ID, 10),
+			toolutil.MdTitleLink(v.Name, v.URL),
+			toolutil.SeverityBadge(v.Severity),
+		))
+	}
+	toolutil.WriteListFooter(&b, toolutil.PaginationOutput{}, linked,
+		toolutil.HintPreserveLinks,
+		toolutil.HintAction(actionVulnGet, "read one vulnerability in full, naming gid://gitlab/Vulnerability/ and its ID"),
+	)
+	return b.String()
+}
+
+// FormatSASTScanMarkdown renders what the SAST scanner service answered.
+func FormatSASTScanMarkdown(out SASTScanOutput) string {
+	var b strings.Builder
+	card := toolutil.NewCard(&b, "SAST Scan of "+out.FilePath)
+	card.Field("Content type", out.ContentType)
+	lang := ""
+	if strings.Contains(out.ContentType, "json") {
+		lang = "json"
+	}
+	card.Fence("Result", lang, out.Result)
+	card.End()
+	return b.String()
+}
+
 func init() {
 	toolutil.RegisterMarkdown(FormatListMarkdown)
 	toolutil.RegisterMarkdown(FormatGetMarkdown)
 	toolutil.RegisterMarkdown(func(v MutationOutput) string { return FormatMutationMarkdown(v, "updated") })
 	toolutil.RegisterMarkdown(FormatSeverityCountMarkdown)
 	toolutil.RegisterMarkdown(FormatPipelineSecuritySummaryMarkdown)
+	toolutil.RegisterMarkdown(FormatIssueLinkListMarkdown)
+	toolutil.RegisterMarkdown(FormatIssueLinkMarkdown)
+	toolutil.RegisterMarkdown(FormatAIDetectionMarkdown)
+	toolutil.RegisterMarkdown(FormatNoteMarkdown)
+	toolutil.RegisterMarkdown(FormatNoteListMarkdown)
+	toolutil.RegisterMarkdown(FormatExportMarkdown)
+	toolutil.RegisterMarkdown(FormatArchiveExportMarkdown)
+	toolutil.RegisterMarkdown(FormatExportDownloadMarkdown)
+	toolutil.RegisterMarkdown(FormatOccurrenceVulnerabilityListMarkdown)
+	toolutil.RegisterMarkdown(FormatSASTScanMarkdown)
 }

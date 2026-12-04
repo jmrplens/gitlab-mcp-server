@@ -15,9 +15,12 @@ import (
 // TestAction_OAuthRefused_ReadsTheGeneratedTable verifies the actions GitLab
 // refuses to an OAuth access token on every way, from the routes the
 // generated table marks (issue 1238): the calling token's own revocation and
-// rotations and the model registry's package file download are, the personal
-// token read is not, since a call naming the token by id reaches a route
-// GitLab serves an OAuth token, and an action with no row is refused nothing.
+// rotations, the model registry's package file download and the package
+// registry routes that read a personal access token only through HTTP Basic
+// or PRIVATE-TOKEN are, the personal token read is not, since a call naming
+// the token by id reaches a route GitLab serves an OAuth token, a registry
+// route that reads the Bearer token is not, and an action with no row is
+// refused nothing.
 func TestAction_OAuthRefused_ReadsTheGeneratedTable(t *testing.T) {
 	cases := []struct {
 		id   string
@@ -28,6 +31,12 @@ func TestAction_OAuthRefused_ReadsTheGeneratedTable(t *testing.T) {
 		{id: "access.token_group_rotate_self", want: true},
 		{id: "access.token_project_rotate_self", want: true},
 		{id: "model_registry.download", want: true},
+		{id: "package.helm_chart_download", want: true},
+		{id: "package.nuget_package_download", want: true},
+		{id: "package.conan_recipe_file_download", want: true},
+		{id: "package.group_debian_distribution_update", want: true},
+		{id: "package.maven_file_download", want: false},
+		{id: "package.conan_ping", want: false},
 		{id: "access.token_personal_get", want: false},
 		{id: "issue.list", want: false},
 		{id: "no.such_action", want: false},

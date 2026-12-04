@@ -509,6 +509,26 @@ const (
 	actionVulnerabilityResolve                 harness.ActionID = "vulnerability.resolve"
 	actionVulnerabilityRevert                  harness.ActionID = "vulnerability.revert"
 	actionVulnerabilityDismiss                 harness.ActionID = "vulnerability.dismiss"
+
+	// The REST routes R-ROUTE's fifth wave reached (issue 1617).
+	actionVulnerabilityIssueLinkList         harness.ActionID = "vulnerability.issue_link_list"
+	actionVulnerabilityIssueLinkCreate       harness.ActionID = "vulnerability.issue_link_create"
+	actionVulnerabilityIssueLinkDelete       harness.ActionID = "vulnerability.issue_link_delete"
+	actionVulnerabilityAIDetectionUpdate     harness.ActionID = "vulnerability.ai_detection_update"
+	actionVulnerabilityNoteList              harness.ActionID = "vulnerability.note_list"
+	actionVulnerabilityNoteGet               harness.ActionID = "vulnerability.note_get"
+	actionVulnerabilityNoteCreate            harness.ActionID = "vulnerability.note_create"
+	actionVulnerabilityNoteUpdate            harness.ActionID = "vulnerability.note_update"
+	actionVulnerabilityNoteDelete            harness.ActionID = "vulnerability.note_delete"
+	actionVulnerabilityExportProjectCreate   harness.ActionID = "vulnerability.export_project_create"
+	actionVulnerabilityExportGroupCreate     harness.ActionID = "vulnerability.export_group_create"
+	actionVulnerabilityExportInstanceCreate  harness.ActionID = "vulnerability.export_instance_create"
+	actionVulnerabilityExportGet             harness.ActionID = "vulnerability.export_get"
+	actionVulnerabilityExportDownload        harness.ActionID = "vulnerability.export_download"
+	actionVulnerabilityArchiveExportCreate   harness.ActionID = "vulnerability.archive_export_create"
+	actionVulnerabilityArchiveExportGet      harness.ActionID = "vulnerability.archive_export_get"
+	actionVulnerabilityArchiveExportDownload harness.ActionID = "vulnerability.archive_export_download"
+	actionVulnerabilityOccurrenceList        harness.ActionID = "vulnerability.occurrence_list"
 )
 
 // The Dependency Firewall, whose one action is projected under the project
@@ -534,4 +554,113 @@ const (
 // Ultimate only.
 const (
 	actionSearchSemanticCode harness.ActionID = "search.semantic_code"
+)
+
+// The container virtual registries of a top-level group, their upstreams,
+// the links that order them, their caches and the connection tests.
+const (
+	actionVRContainerRegistryList           harness.ActionID = "virtual_registry.container_registry_list"
+	actionVRContainerRegistryCreate         harness.ActionID = "virtual_registry.container_registry_create"
+	actionVRContainerRegistryGet            harness.ActionID = "virtual_registry.container_registry_get"
+	actionVRContainerRegistryUpdate         harness.ActionID = "virtual_registry.container_registry_update"
+	actionVRContainerRegistryDelete         harness.ActionID = "virtual_registry.container_registry_delete"
+	actionVRContainerRegistryPurgeCache     harness.ActionID = "virtual_registry.container_registry_purge_cache"
+	actionVRContainerRegistryUpstreamList   harness.ActionID = "virtual_registry.container_registry_upstream_list"
+	actionVRContainerRegistryUpstreamAdd    harness.ActionID = "virtual_registry.container_registry_upstream_add"
+	actionVRContainerRegistryUpstreamMove   harness.ActionID = "virtual_registry.container_registry_upstream_move"
+	actionVRContainerRegistryUpstreamRemove harness.ActionID = "virtual_registry.container_registry_upstream_remove"
+	actionVRContainerUpstreamList           harness.ActionID = "virtual_registry.container_upstream_list"
+	actionVRContainerUpstreamCreate         harness.ActionID = "virtual_registry.container_upstream_create"
+	actionVRContainerUpstreamGet            harness.ActionID = "virtual_registry.container_upstream_get"
+	actionVRContainerUpstreamUpdate         harness.ActionID = "virtual_registry.container_upstream_update"
+	actionVRContainerUpstreamDelete         harness.ActionID = "virtual_registry.container_upstream_delete"
+	actionVRContainerUpstreamPurgeCache     harness.ActionID = "virtual_registry.container_upstream_purge_cache"
+	actionVRContainerUpstreamTest           harness.ActionID = "virtual_registry.container_upstream_test"
+	actionVRContainerUpstreamTestURL        harness.ActionID = "virtual_registry.container_upstream_test_url"
+	actionVRContainerCacheEntryList         harness.ActionID = "virtual_registry.container_cache_entry_list"
+	actionVRContainerCacheEntryDelete       harness.ActionID = "virtual_registry.container_cache_entry_delete"
+)
+
+// The Maven virtual registries, their remote and local upstreams, their
+// caches and the download through a registry.
+const (
+	actionVRMavenRegistryList           harness.ActionID = "virtual_registry.maven_registry_list"
+	actionVRMavenRegistryCreate         harness.ActionID = "virtual_registry.maven_registry_create"
+	actionVRMavenRegistryGet            harness.ActionID = "virtual_registry.maven_registry_get"
+	actionVRMavenRegistryUpdate         harness.ActionID = "virtual_registry.maven_registry_update"
+	actionVRMavenRegistryDelete         harness.ActionID = "virtual_registry.maven_registry_delete"
+	actionVRMavenRegistryPurgeCache     harness.ActionID = "virtual_registry.maven_registry_purge_cache"
+	actionVRMavenRegistryUpstreamList   harness.ActionID = "virtual_registry.maven_registry_upstream_list"
+	actionVRMavenRegistryUpstreamAdd    harness.ActionID = "virtual_registry.maven_registry_upstream_add"
+	actionVRMavenRegistryUpstreamMove   harness.ActionID = "virtual_registry.maven_registry_upstream_move"
+	actionVRMavenRegistryUpstreamRemove harness.ActionID = "virtual_registry.maven_registry_upstream_remove"
+	actionVRMavenUpstreamList           harness.ActionID = "virtual_registry.maven_upstream_list"
+	actionVRMavenUpstreamCreate         harness.ActionID = "virtual_registry.maven_upstream_create"
+	actionVRMavenUpstreamGet            harness.ActionID = "virtual_registry.maven_upstream_get"
+	actionVRMavenUpstreamUpdate         harness.ActionID = "virtual_registry.maven_upstream_update"
+	actionVRMavenUpstreamDelete         harness.ActionID = "virtual_registry.maven_upstream_delete"
+	actionVRMavenUpstreamPurgeCache     harness.ActionID = "virtual_registry.maven_upstream_purge_cache"
+	actionVRMavenUpstreamTest           harness.ActionID = "virtual_registry.maven_upstream_test"
+	actionVRMavenUpstreamTestStored     harness.ActionID = "virtual_registry.maven_upstream_test_stored"
+	actionVRMavenUpstreamTestURL        harness.ActionID = "virtual_registry.maven_upstream_test_url"
+	actionVRMavenLocalUpstreamCreate    harness.ActionID = "virtual_registry.maven_local_upstream_create"
+	actionVRMavenLocalUpstreamGet       harness.ActionID = "virtual_registry.maven_local_upstream_get"
+	actionVRMavenLocalUpstreamUpdate    harness.ActionID = "virtual_registry.maven_local_upstream_update"
+	actionVRMavenLocalUpstreamDelete    harness.ActionID = "virtual_registry.maven_local_upstream_delete"
+	actionVRMavenCacheEntryList         harness.ActionID = "virtual_registry.maven_cache_entry_list"
+	actionVRMavenCacheEntryDelete       harness.ActionID = "virtual_registry.maven_cache_entry_delete"
+	actionVRMavenDownload               harness.ActionID = "virtual_registry.maven_download"
+)
+
+// The npm virtual registries, behind a flag off by default.
+const (
+	actionVRNpmRegistryList           harness.ActionID = "virtual_registry.npm_registry_list"
+	actionVRNpmRegistryCreate         harness.ActionID = "virtual_registry.npm_registry_create"
+	actionVRNpmRegistryGet            harness.ActionID = "virtual_registry.npm_registry_get"
+	actionVRNpmRegistryUpdate         harness.ActionID = "virtual_registry.npm_registry_update"
+	actionVRNpmRegistryDelete         harness.ActionID = "virtual_registry.npm_registry_delete"
+	actionVRNpmRegistryPurgeCache     harness.ActionID = "virtual_registry.npm_registry_purge_cache"
+	actionVRNpmRegistryUpstreamAdd    harness.ActionID = "virtual_registry.npm_registry_upstream_add"
+	actionVRNpmRegistryUpstreamMove   harness.ActionID = "virtual_registry.npm_registry_upstream_move"
+	actionVRNpmRegistryUpstreamRemove harness.ActionID = "virtual_registry.npm_registry_upstream_remove"
+	actionVRNpmCacheEntryList         harness.ActionID = "virtual_registry.npm_cache_entry_list"
+	actionVRNpmCacheEntryDelete       harness.ActionID = "virtual_registry.npm_cache_entry_delete"
+)
+
+// The group's virtual registry cleanup policy.
+const (
+	actionVRCleanupPolicyGet    harness.ActionID = "virtual_registry.cleanup_policy_get"
+	actionVRCleanupPolicyCreate harness.ActionID = "virtual_registry.cleanup_policy_create"
+	actionVRCleanupPolicyUpdate harness.ActionID = "virtual_registry.cleanup_policy_update"
+	actionVRCleanupPolicyDelete harness.ActionID = "virtual_registry.cleanup_policy_delete"
+)
+
+// The two downloads of the dependency proxy for packages, which GitLab's
+// EE codebase mounts behind a Premium licensed feature.
+const (
+	actionDependencyProxyMavenDownload harness.ActionID = "package.dependency_proxy_maven_download"
+	actionDependencyProxyNpmDownload   harness.ActionID = "package.dependency_proxy_npm_download"
+)
+
+// GitLab Duo (issue 1619): the Duo Agent Platform's flows, Duo Chat, the Git
+// command helper, Code Suggestions and an external agent's sessions.
+const (
+	actionDuoWorkflowCreate          harness.ActionID = "duo.workflow_create"
+	actionDuoWorkflowRestart         harness.ActionID = "duo.workflow_restart"
+	actionDuoWorkflowResume          harness.ActionID = "duo.workflow_resume"
+	actionDuoWorkflowTrace           harness.ActionID = "duo.workflow_trace"
+	actionDuoWorkflowToolList        harness.ActionID = "duo.workflow_tool_list"
+	actionDuoWorkflowAgentPrivileges harness.ActionID = "duo.workflow_agent_privilege_list"
+	actionDuoSessionFileUpload       harness.ActionID = "duo.workflow_session_file_upload"
+	actionDuoSessionFileGet          harness.ActionID = "duo.workflow_session_file_get"
+	actionDuoSessionFileDownload     harness.ActionID = "duo.workflow_session_file_download"
+	actionDuoChatCompletion          harness.ActionID = "duo.chat_completion"
+	actionDuoGitCommand              harness.ActionID = "duo.git_command"
+	actionDuoCodeCompletion          harness.ActionID = "duo.code_completion"
+	actionDuoCodeSuggestionsEnabled  harness.ActionID = "duo.code_suggestions_enabled"
+	actionDuoAgentIdentityRegister   harness.ActionID = "duo.agent_identity_register"
+	actionDuoAgentSessionCreate      harness.ActionID = "duo.agent_session_create"
+	actionDuoAgentSessionList        harness.ActionID = "duo.agent_session_list"
+	actionDuoAgentSessionComplete    harness.ActionID = "duo.agent_session_complete"
+	actionDuoAgentAuditEventCreate   harness.ActionID = "duo.agent_audit_event_create"
 )

@@ -228,6 +228,16 @@ const (
 		"block returns nil whatever the commit."
 )
 
+// reasonVulnerabilityRelatedIssueRow answers what a vulnerability's related
+// issue row leaves to issue.get.
+const reasonVulnerabilityRelatedIssueRow = "GET /vulnerabilities/:id/issue_links presents Entities::VulnerabilityRelatedIssue " +
+	"(ee/lib/api/vulnerability_issue_links.rb), an IssueBasic with the link's id and type. The row keeps the identifiers " +
+	"and the project, title, description, state, type, confidentiality, labels, author, assignees, milestone, weight, due " +
+	"date, web URL and the created, updated and closed instants, with the link, which is what says which issue tracks the " +
+	"vulnerability and how, and leaves the rest to issue.get, which returns the whole issue: the deprecated single " +
+	"assignee, who closed it, the discussion lock, the vote, merge request and blocking issue counts, the start date, time " +
+	"tracking and task completion."
+
 // The milestone rows' answers: what the row keeps, and why the rest is the
 // detail action's.
 const (
@@ -1211,6 +1221,11 @@ var declaredUnsurfaced = slices.Concat([]sentDeclaration{ //nolint:gochecknoglob
 	// other to prove the credential.
 	{Package: toolsDir + "/awardemoji", Entity: userPublicEntity, Field: declaredSegment, Category: categoryReadForItsOwnUse, Reason: reasonAwardEmojiCurrentUser},
 	{Package: healthPkg, Entity: userPublicEntity, Field: declaredSegment, Category: categoryReadForItsOwnUse, Reason: reasonHealthCurrentUser},
+	{Package: toolsDir + "/packageformats", Entity: userPublicEntity, Field: declaredSegment, Category: categoryReadForItsOwnUse, Reason: reasonPackageFormatsCurrentUser},
+
+	// The NuGet service index, which the package returns as the document
+	// GitLab wrote rather than as fields of its own.
+	{Package: toolsDir + "/packageformats", Entity: "API::Entities::Nuget::ServiceIndex", Field: declaredSegment, Category: categoryEntityPublishedElsewhere, Reason: reasonNugetServiceIndexDocument},
 
 	// The instance metadata the health check reports under names of its own,
 	// one key at a time so a key GitLab adds to the entity is a finding. The
@@ -1411,6 +1426,18 @@ const reasonAwardEmojiCurrentUser = "internal/tools/awardemoji reads GET /user o
 	"request was refused as already awarded or answered 404, to learn the caller's id and return the award that caller " +
 	"may already hold, and returns nothing else of the answer. user.me is the action that answers with the current user."
 
+// reasonPackageFormatsCurrentUser answers the user the Basic downloads read
+// for the username their routes hold the token to.
+const reasonPackageFormatsCurrentUser = "internal/tools/packageformats reads GET /user before the Debian, NuGet, RPM and " +
+	"Terraform module downloads, whose routes hold the HTTP Basic username to the token's owner, and uses the answer's " +
+	"username for that header and nothing else of it. user.me is the action that answers with the current user."
+
+// reasonNugetServiceIndexDocument answers the keys of the NuGet V3 service
+// index, which the index actions publish whole as the document's text.
+const reasonNugetServiceIndexDocument = "package.nuget_index and package.group_nuget_index answer with the V3 service " +
+	"index GitLab presents through Entities::Nuget::ServiceIndex, published whole as DocumentOutput's content, the JSON " +
+	"GitLab wrote, so version and resources reach the caller inside that document rather than as fields of the output."
+
 // reasonHealthCurrentUser answers the user the health check reads to prove the
 // credential.
 const reasonHealthCurrentUser = "the health check reads GET /user to prove the credential authenticates, and reports the " +
@@ -1548,6 +1575,9 @@ func declaredCompactRows() []sentDeclaration {
 		"work_in_progress",
 	}
 	return slices.Concat(
+		compactRow(toolsDir+"/vulnerabilities", "RelatedIssueOutput", "API::Entities::VulnerabilityRelatedIssue", reasonVulnerabilityRelatedIssueRow,
+			"assignee", "blocking_issues_count", "closed_by", "discussion_locked", "downvotes", "merge_requests_count",
+			"start_date", "task_completion_status", "time_stats", "upvotes"),
 		compactRow(milestonesPkg, "IssueItem", issueBasicEntity, reasonMilestoneIssueRow, milestoneIssueKeys...),
 		compactRow(groupMilestonesPkg, "IssueItem", issueBasicEntity, reasonMilestoneIssueRow, milestoneIssueKeys...),
 		compactRow(milestonesPkg, "MergeRequestItem", mrBasicEntity, reasonMilestoneMergeRequestRow, milestoneMergeRequestKeys...),

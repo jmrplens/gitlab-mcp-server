@@ -42,6 +42,10 @@ func TestNormalizePath_SpellsARouteTheWayClientGoDoes(t *testing.T) {
 		{raw: "groups/x:y/members?page=1", want: "/groups/:/members", ok: true},
 		{raw: "users#fragment", want: "/users", ok: true},
 		{raw: "?page=1", want: "/", ok: true},
+		{raw: "projects/:/packages/go/:/@v/:.mod", want: "/projects/:/packages/go/:/@v/:.mod", ok: true},
+		{raw: "projects/:/archives/:.tar-gz", want: "/projects/:/archives/:", ok: true},
+		{raw: "projects/:/archive.:", want: "/projects/:/:", ok: true},
+		{raw: "projects/:/file:.", want: "/projects/:/:", ok: true},
 		{raw: "projects/" + unknownPiece, ok: false},
 	}
 	for _, testCase := range cases {

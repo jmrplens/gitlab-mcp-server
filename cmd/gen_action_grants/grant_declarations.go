@@ -17,6 +17,10 @@ const (
 	// names, where GitLab mounts one route per value, every one declaring the
 	// same authorization.
 	categorySlugFromInput = "slug-from-input"
+	// categoryEscapedLiteral is a route GitLab spells with a literal escaped
+	// for Grape's path syntax (a parenthesis behind a backslash) or with
+	// placeholders inside a literal segment, which no request path spells.
+	categoryEscapedLiteral = "escaped-literal"
 )
 
 // grantDeclarations answer what the join cannot place on its own. A route
@@ -43,6 +47,21 @@ var grantDeclarations = join.Declarations{
 			Route: "PUT /groups/:/integrations/:", Category: categorySlugFromInput,
 			Reason: "project.integration_set_group names the integration by the caller's slug, and GitLab mounts one PUT per integration, all 49 declaring update_integration at a project or group boundary",
 			Use:    "PUT /groups/:id/integrations/apple-app-store",
+		},
+		{
+			Route: "GET /projects/:/packages/nuget/v2/FindPackagesById()", Category: categoryEscapedLiteral,
+			Reason: `package.nuget_v2_find_by_id sends the OData function as the NuGet V2 client spells it, and lib/api/nuget_project_packages.rb:480 at v19.6.1-ee mounts it as 'FindPackagesById\(\)', its parentheses escaped for Grape`,
+			Use:    `GET /projects/:project_id/packages/nuget/v2/FindPackagesById\(\)`,
+		},
+		{
+			Route: "GET /projects/:/packages/nuget/v2/Packages()", Category: categoryEscapedLiteral,
+			Reason: `package.nuget_v2_package_list sends the OData function as the NuGet V2 client spells it, and lib/api/nuget_project_packages.rb:506 at v19.6.1-ee mounts it as 'Packages\(\)', its parentheses escaped for Grape`,
+			Use:    `GET /projects/:project_id/packages/nuget/v2/Packages\(\)`,
+		},
+		{
+			Route: "GET /projects/:/packages/nuget/v2/:", Category: categoryEscapedLiteral,
+			Reason: `package.nuget_v2_package_get sends Packages(Id='<name>',Version='<version>'), one segment holding two values, and lib/api/nuget_project_packages.rb:528 at v19.6.1-ee mounts it with both placeholders inside that segment and its parentheses escaped for Grape`,
+			Use:    `GET /projects/:project_id/packages/nuget/v2/Packages\(Id='*package_name',Version='*package_version'\)`,
 		},
 	},
 }

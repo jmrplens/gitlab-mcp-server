@@ -8,9 +8,20 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/actioncatalog"
 )
+
+// recentInstantParams are the date-time parameters that say when something
+// already happened, which GitLab holds to a window around the present (an
+// external agent's audit event: within the last 90 days and at most an hour
+// ahead), so the future timestamp every other date-time is given would be
+// refused. Their example is the current hour instead.
+var recentInstantParams = map[string]bool{"occurred_at": true}
+
+// exampleNow is the clock a recent instant's example reads; a test fixes it.
+var exampleNow = time.Now
 
 // The values an example fills a constrained string with. Each satisfies the
 // format or pattern it stands for, which is the whole point: the example used
@@ -37,6 +48,7 @@ const (
 	exampleDuration    = "1h"
 	exampleFingerprint = "SHA256:ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8"
 	exampleVersion     = "1.0.0"
+	exampleUUID        = "01234567-89ab-cdef-0123-456789abcdef"
 	exampleProjectPath = "group/project"
 	// examplePathPattern starts with exampleProjectPath, as GitLab requires
 	// of a container repository path pattern. It is spelled out rather than
@@ -59,8 +71,8 @@ const (
 // color of a security attribute, the absolute URL of a release link, the
 // digest of an attestation's subject, the cron expression of a schedule or a
 // deploy freeze, the fingerprint of an SSH key, the semantic version of a
-// changelog).
-var patternExamples = []string{exampleHexColor, exampleURL, exampleDigest, exampleCron, exampleFingerprint, exampleVersion}
+// changelog, the UUID of an external agent's audit event).
+var patternExamples = []string{exampleHexColor, exampleURL, exampleDigest, exampleCron, exampleFingerprint, exampleVersion, exampleUUID}
 
 // exampleFor builds the gitlab_execute_action call find and describe offer for
 // an action: every parameter the schema's root requires and the first
@@ -256,6 +268,9 @@ func exampleFormatted(name string, schema map[string]any) string {
 	case "date":
 		return exampleDate
 	case "date-time":
+		if recentInstantParams[name] {
+			return exampleNow().UTC().Truncate(time.Hour).Format(time.RFC3339)
+		}
 		return exampleDateTime
 	case "uri":
 		return exampleURL
