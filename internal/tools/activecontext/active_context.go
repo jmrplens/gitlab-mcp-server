@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
@@ -51,20 +52,25 @@ const (
 // The hints of a refused ActiveContext request. GitLab answers 404 naming the
 // connection when none matches (or, for a call that names none, when no
 // connection is active), and names the collection or the enabled namespace
-// when the connection holds no such record; 400 lists the queues a replay can
-// target; 422 says why a collection's shard count cannot change.
+// when the connection holds no such record; a replay's 400 lists the queues
+// it can target; 422 says why a collection's shard count cannot change.
 const (
-	hintNotFound   = "GitLab found no such ActiveContext connection, collection or enabled namespace: list the connections with admin.active_context_connection_list, and leave connection_id out to use the active one, which exists only once an administrator has configured a vector store for semantic code search"
-	hintBadRequest = "GitLab's answer lists the queues a replay may target, such as retry_queue, second_retry_queue, code or code_backfill"
-	hintAdmin      = "the ActiveContext API requires administrator access"
+	hintNotFound     = "GitLab found no such ActiveContext connection, collection or enabled namespace: list the connections with admin.active_context_connection_list, and leave connection_id out to use the active one, which exists only once an administrator has configured a vector store for semantic code search"
+	hintReplayQueues = "GitLab's answer lists the queues a replay may target, such as retry_queue, second_retry_queue, code or code_backfill"
+	hintAdmin        = "the ActiveContext API requires administrator access"
 )
+
+// namespaceStates is the indexing states GitLab moves an enabled namespace
+// to: the values: list of PUT /admin/active_context/code/enabled_namespaces
+// (ee/lib/api/admin/ai/active_context.rb).
+var namespaceStates = []string{"pending", "ready"}
 
 // ConnectionListInput takes nothing: GitLab answers every connection.
 type ConnectionListInput struct{}
 
 // ConnectionActivateInput names the connection to make the active one.
 type ConnectionActivateInput struct {
-	ConnectionID int64 `json:"connection_id" jsonschema:"ID of the connection to activate. The connection active before it is deactivated,required"`
+	ConnectionID int64 `json:"connection_id" jsonschema:"ID of the connection to activate. GitLab deactivates the connection active before it, which drops that connection's indexed data and deletes it,required"`
 }
 
 // ConnectionDeactivateInput names the connection to deactivate, the active
@@ -204,7 +210,7 @@ func DeactivateConnection(ctx context.Context, client *gitlabclient.Client, inpu
 		return Connection{}, err
 	}
 	if input.ConnectionID < 0 {
-		return Connection{}, toolutil.ErrRequiredInt64(opConnectionDeactivate, paramConnectionID)
+		return Connection{}, errOptionalID(opConnectionDeactivate, paramConnectionID)
 	}
 	var out Connection
 	err := send(ctx, client, opConnectionDeactivate, http.MethodPut, deactivatePath, input, &out)
@@ -228,7 +234,7 @@ func UpdateCollection(ctx context.Context, client *gitlabclient.Client, input Co
 		return Collection{}, errors.New("set queue_shard_count, queue_shard_limit or both: GitLab refuses a collection update that changes neither")
 	}
 	if input.ConnectionID < 0 {
-		return Collection{}, toolutil.ErrRequiredInt64(opCollectionUpdate, paramConnectionID)
+		return Collection{}, errOptionalID(opCollectionUpdate, paramConnectionID)
 	}
 	path := fmt.Sprintf(collectionPath, gl.PathEscape(collection))
 	body := collectionBody{QueueShardCount: input.QueueShardCount, QueueShardLimit: input.QueueShardLimit, ConnectionID: input.ConnectionID}
@@ -250,8 +256,11 @@ func UpdateNamespace(ctx context.Context, client *gitlabclient.Client, input Nam
 	if strings.TrimSpace(input.State) == "" {
 		return EnabledNamespace{}, toolutil.ErrRequiredString(opNamespaceUpdate, paramState)
 	}
+	if !slices.Contains(namespaceStates, input.State) {
+		return EnabledNamespace{}, toolutil.ErrInvalidEnum(paramState, input.State, namespaceStates)
+	}
 	if input.ConnectionID < 0 {
-		return EnabledNamespace{}, toolutil.ErrRequiredInt64(opNamespaceUpdate, paramConnectionID)
+		return EnabledNamespace{}, errOptionalID(opNamespaceUpdate, paramConnectionID)
 	}
 	var out EnabledNamespace
 	err := send(ctx, client, opNamespaceUpdate, http.MethodPut, enabledNamespacesPath, input, &out)
@@ -296,14 +305,21 @@ func send(ctx context.Context, client *gitlabclient.Client, op, method, path str
 	return nil
 }
 
+// errOptionalID refuses a negative value of an optional ID, which a caller
+// either gives as a positive ID or leaves out.
+func errOptionalID(op, field string) error {
+	return fmt.Errorf("%s: %s must be a positive ID or left out", op, field)
+}
+
 // refusal wraps what GitLab refused a request with, adding the way out its
-// status names.
+// status names. Only a replay's 400 is about its queue; any other 400 is
+// GitLab naming the parameter it refused, which its message carries.
 func refusal(op string, err error) error {
 	switch {
 	case toolutil.IsHTTPStatus(err, http.StatusNotFound):
 		return toolutil.WrapErrWithHint(op, err, hintNotFound)
-	case toolutil.IsHTTPStatus(err, http.StatusBadRequest):
-		return toolutil.WrapErrWithHint(op, err, hintBadRequest)
+	case op == opDeadQueueReplay && toolutil.IsHTTPStatus(err, http.StatusBadRequest):
+		return toolutil.WrapErrWithHint(op, err, hintReplayQueues)
 	case toolutil.IsPermissionRefusal(err):
 		return toolutil.WrapErrWithHint(op, err, hintAdmin)
 	default:

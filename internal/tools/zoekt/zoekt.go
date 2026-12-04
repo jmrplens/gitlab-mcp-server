@@ -64,7 +64,7 @@ type NodeNamespaceListInput struct {
 // NodeNamespaceAssignInput names a node and the namespace it indexes from then
 // on.
 type NodeNamespaceAssignInput struct {
-	NodeID      int64 `json:"node_id"          jsonschema:"ID of the Zoekt node, from admin.zoekt_node_list,required"`
+	NodeID      int64 `json:"node_id"          jsonschema:"ID of the Zoekt node, from admin.zoekt_node_list, or 0 to enable the namespace without assigning it a node,required"`
 	NamespaceID int64 `json:"namespace_id"     jsonschema:"Numeric ID of the namespace to index on the node. GitLab indexes its root namespace,required"`
 	Search      *bool `json:"search,omitempty" jsonschema:"Whether searches use the namespace's index: true enables it for searching, false leaves it indexed only"`
 }
@@ -77,8 +77,8 @@ type nodeNamespaceAddBody struct {
 
 // NodeNamespaceRemoveInput names a node and the namespace it stops indexing.
 type NodeNamespaceRemoveInput struct {
-	NodeID      int64 `json:"node_id"      jsonschema:"ID of the Zoekt node, from admin.zoekt_node_list,required"`
-	NamespaceID int64 `json:"namespace_id" jsonschema:"Numeric ID of the namespace whose index is removed from the node,required"`
+	NodeID      int64 `json:"node_id"      jsonschema:"ID of the Zoekt node, from admin.zoekt_node_list, or 0 to remove the namespace's index from every node,required"`
+	NamespaceID int64 `json:"namespace_id" jsonschema:"Numeric ID of the top-level namespace whose index is removed. GitLab finds nothing to remove for a subgroup,required"`
 }
 
 // NamespaceUpdateInput names an enabled namespace and the replica count to
@@ -178,7 +178,9 @@ func ListNodeNamespaces(ctx context.Context, client *gitlabclient.Client, input 
 
 // AssignNodeNamespace enables a namespace's root namespace for exact code search
 // and assigns its index to a node, through PUT
-// /admin/zoekt/shards/:node_id/indexed_namespaces/:namespace_id.
+// /admin/zoekt/shards/:node_id/indexed_namespaces/:namespace_id. GitLab reads
+// node_id 0 as no node: it creates only the enabled namespace and answers
+// zoekt_node_id null (ee/lib/api/admin/search/zoekt.rb).
 func AssignNodeNamespace(ctx context.Context, client *gitlabclient.Client, input NodeNamespaceAssignInput) (IndexedNamespace, error) {
 	if err := requireNodeNamespace(ctx, opNodeNamespaceAssign, input.NodeID, input.NamespaceID); err != nil {
 		return IndexedNamespace{}, err
@@ -191,7 +193,11 @@ func AssignNodeNamespace(ctx context.Context, client *gitlabclient.Client, input
 
 // RemoveNodeNamespace deletes a namespace's index from a node and disables
 // the namespace for exact code search, through DELETE
-// /admin/zoekt/shards/:node_id/indexed_namespaces/:namespace_id.
+// /admin/zoekt/shards/:node_id/indexed_namespaces/:namespace_id. GitLab reads
+// node_id 0 as every node: it skips the node lookup and deletes the
+// namespace's indices wherever they are. It looks the enabled namespace up by
+// the namespace as its root, so a subgroup's ID removes nothing and is still
+// answered 204.
 func RemoveNodeNamespace(ctx context.Context, client *gitlabclient.Client, input NodeNamespaceRemoveInput) error {
 	if err := requireNodeNamespace(ctx, opNodeNamespaceRemove, input.NodeID, input.NamespaceID); err != nil {
 		return err
@@ -237,14 +243,16 @@ func IndexProject(ctx context.Context, client *gitlabclient.Client, input Projec
 	return out, err
 }
 
-// requireNodeNamespace refuses, before any request, a call that has ended or
-// does not name both a node and a namespace.
+// requireNodeNamespace refuses, before any request, a call that has ended,
+// names a negative node or names no namespace. A node of 0 is GitLab's own
+// value for no node on the assignment and every node on the removal, so it
+// is sent as it is.
 func requireNodeNamespace(ctx context.Context, op string, nodeID, namespaceID int64) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if nodeID <= 0 {
-		return toolutil.ErrRequiredInt64(op, paramNodeID)
+	if nodeID < 0 {
+		return fmt.Errorf("%s: %s must be 0 or a node ID from admin.zoekt_node_list, got %d", op, paramNodeID, nodeID)
 	}
 	if namespaceID <= 0 {
 		return toolutil.ErrRequiredInt64(op, paramNamespaceID)

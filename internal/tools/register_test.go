@@ -1591,12 +1591,15 @@ var knownNonKeywordDestructive = map[string]struct{}{
 	"detach":                             {},
 	// The search and indexing writes that discard an index. See
 	// searchConfirmedUpdateSpec in internal/tools/adminspecs/search.go:
+	// active_context_connection_activate deactivates the connection that was
+	// active before, which has GitLab drop its indexed data and delete it,
 	// active_context_connection_deactivate has GitLab drop the connection's
 	// indexed data and delete the connection, active_context_dead_queue_clear
 	// discards the items that failed to index, elasticsearch_namespace_rollback
 	// takes namespaces out of the Elasticsearch index (its name holds "search",
 	// a safe keyword), and knowledge_graph_namespace_disable stops the
 	// Knowledge Graph indexing a group.
+	"active_context_connection_activate":   {},
 	"active_context_connection_deactivate": {},
 	"active_context_dead_queue_clear":      {},
 	"elasticsearch_namespace_rollback":     {},

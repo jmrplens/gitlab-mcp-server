@@ -230,7 +230,7 @@ func requireRollout(ctx context.Context, op string, input RolloutInput) error {
 		return err
 	}
 	if input.Percentage == nil {
-		return toolutil.ErrRequiredInt64(op, paramPercentage)
+		return fmt.Errorf("%s: %s is required (0 to 100). Ensure you use the exact parameter name '%s' as documented in the tool description", op, paramPercentage, paramPercentage)
 	}
 	if *input.Percentage < 0 || *input.Percentage > 100 {
 		return fmt.Errorf("%s must be from 0 to 100, got %d", paramPercentage, *input.Percentage)

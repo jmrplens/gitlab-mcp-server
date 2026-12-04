@@ -99,23 +99,6 @@ var exemptedActions = map[string]actionExemption{
 	"group.credential_revoke_resource_token":  {Category: categoryNoFixture, Reason: credentialsInventoryReason},
 	"group.credential_rotate_resource_token":  {Category: categoryNoFixture, Reason: credentialsInventoryReason},
 	"group.credential_rotate_pat":             {Category: categoryNoFixture, Reason: credentialsInventoryReason},
-	"admin.zoekt_node_namespace_list":         zoektNodeExemption,
-	"admin.zoekt_node_namespace_remove":       zoektNodeExemption,
-}
-
-// zoektNodeExemption is why no scenario reads or removes a Zoekt node's
-// namespaces: both look the node up before anything else
-// (ee/lib/api/admin/search/zoekt.rb), a Docker instance runs no Zoekt and
-// registers no node (admin.zoekt_node_list answers an empty list), no API
-// creates one, and a node ID that does not exist is answered the generic
-// {"message":"404 Not found"} of any unknown record, which says nothing about
-// the action. The other Zoekt actions have a scenario. A Search::Zoekt::Node
-// seeded through gitlab-rails runner in the Docker setup would let both run.
-var zoektNodeExemption = actionExemption{
-	Category: categoryNoFixture,
-	Reason: "a Docker instance registers no Zoekt node and no API creates one, so the read and the removal of a node's " +
-		"namespaces can only be sent a node ID GitLab answers with the generic 404 of any unknown record; the other " +
-		"admin.zoekt_* actions have a scenario, and a node seeded in the Docker setup would let these run.",
 }
 
 // googleCloudScriptReason is why the two Google Cloud setup scripts have no

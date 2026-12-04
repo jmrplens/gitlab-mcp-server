@@ -73,7 +73,7 @@ const (
 func searchSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 	return []toolutil.ActionSpec{
 		searchPremium(adminReadSpec("active_context_connection_list", ownerActiveContext, toolutil.RouteAction(client, activecontext.ListConnections), toolACConnectionList)),
-		searchPremium(adminUpdateSpec("active_context_connection_activate", ownerActiveContext, toolutil.RouteAction(client, activecontext.ActivateConnection), toolACConnectionActivate)),
+		searchPremium(searchConfirmedUpdateSpec("active_context_connection_activate", ownerActiveContext, toolutil.RouteAction(client, activecontext.ActivateConnection), toolACConnectionActivate)),
 		searchPremium(searchConfirmedUpdateSpec("active_context_connection_deactivate", ownerActiveContext, toolutil.RouteAction(client, activecontext.DeactivateConnection), toolACConnectionDeactivate)),
 		searchPremium(adminUpdateSpec("active_context_collection_update", ownerActiveContext, toolutil.RouteAction(client, activecontext.UpdateCollection), toolACCollectionUpdate)),
 		searchPremium(searchEnums(adminUpdateSpec("active_context_namespace_update", ownerActiveContext, toolutil.RouteAction(client, activecontext.UpdateNamespace), toolACNamespaceUpdate),
@@ -118,9 +118,14 @@ func searchEnums(spec toolutil.ActionSpec, overrides ...toolutil.InputSchemaOver
 	return spec
 }
 
-// searchConfirmedUpdateSpec is an update that asks for confirmation. Two
+// searchConfirmedUpdateSpec is an update that asks for confirmation. Three
 // actions take it:
 //
+//   - active_context_connection_activate: GitLab deactivates the connection
+//     that was active before (Connection#activate!,
+//     ee/app/models/ai/active_context/connection.rb), which has the same
+//     effect as deactivating it by hand: its indexed data is dropped and the
+//     connection deleted in the background.
 //   - active_context_connection_deactivate: GitLab drops the connection's
 //     indexed data and deletes the connection in the background, so semantic
 //     code search has nothing to read until another connection is activated
@@ -146,11 +151,32 @@ var (
 		ValueSource:    "Node numeric ID from admin.zoekt_node_list output. GitLab's routes call a node a shard.",
 		ExampleBinding: "params.node_id:1",
 	}
+	guidanceZoektAssignNodeID = toolutil.ParameterGuidance{
+		SemanticRole:     "zoekt_node_id",
+		ValueSource:      "Node numeric ID from admin.zoekt_node_list output, or 0 to enable the namespace for exact code search without assigning it a node. GitLab's routes call a node a shard.",
+		ExampleBinding:   "params.node_id:0",
+		CommonConfusions: []string{"0 is not a missing value here: GitLab reads it as no node and answers zoekt_node_id null."},
+	}
+	guidanceZoektRemoveNodeID = toolutil.ParameterGuidance{
+		SemanticRole:     "zoekt_node_id",
+		ValueSource:      "Node numeric ID from admin.zoekt_node_list output, or 0 to remove the namespace's index from every node. GitLab's routes call a node a shard.",
+		ExampleBinding:   "params.node_id:0",
+		CommonConfusions: []string{"0 is not a missing value here: GitLab skips the node lookup and deletes the namespace's index on every node."},
+	}
 	guidanceZoektNamespaceID = toolutil.ParameterGuidance{
 		SemanticRole:     "namespace_id",
 		ValueSource:      "Numeric ID of a group or user namespace. GitLab indexes the namespace's root namespace.",
 		ExampleBinding:   "params.namespace_id:42",
 		CommonConfusions: []string{"A path is refused here. Pass the namespace's numeric ID."},
+	}
+	guidanceZoektRemoveNamespaceID = toolutil.ParameterGuidance{
+		SemanticRole:   "root_namespace_id",
+		ValueSource:    "Numeric ID of the top-level group or user namespace that was enabled for exact code search.",
+		ExampleBinding: "params.namespace_id:42",
+		CommonConfusions: []string{
+			"GitLab looks the enabled namespace up by the root namespace only, so a subgroup's ID removes nothing and is still answered as a success. Pass its top-level group.",
+			"A path is refused here. Pass the namespace's numeric ID.",
+		},
 	}
 	guidanceRootNamespace = toolutil.ParameterGuidance{
 		SemanticRole:     "root_namespace",
@@ -175,10 +201,10 @@ var searchMeta = map[string]adminActionMetaEntry{
 		description: "List ActiveContext connections. Returns: every connection with its name, adapter, prefix and whether it is active. See also: gitlab_admin_active_context_connection_activate, gitlab_admin_active_context_connection_deactivate.",
 	},
 	toolACConnectionActivate: {
-		usage:       "Make an ActiveContext connection the active one by connection_id. The connection active before it is deactivated.",
+		usage:       "Make an ActiveContext connection the active one by connection_id. GitLab deactivates the connection active before it, then drops that connection's indexed data and deletes it in the background. Requires confirmation.",
 		aliases:     []string{"activate active context connection", "switch semantic search connection", "enable vector store connection"},
 		related:     []string{actionACConnectionList, actionACConnectionDeactivate},
-		description: "Activate an ActiveContext connection. Returns: the connection, now active. See also: gitlab_admin_active_context_connection_list, gitlab_admin_active_context_connection_deactivate.",
+		description: "Activate an ActiveContext connection. GitLab drops the previously active connection's indexed data and deletes it. Requires confirmation. Returns: the connection, now active. See also: gitlab_admin_active_context_connection_list, gitlab_admin_active_context_connection_deactivate.",
 		guidance:    map[string]toolutil.ParameterGuidance{"connection_id": guidanceACConnectionID},
 	},
 	toolACConnectionDeactivate: {
@@ -249,18 +275,18 @@ var searchMeta = map[string]adminActionMetaEntry{
 		guidance:    map[string]toolutil.ParameterGuidance{"node_id": guidanceZoektNodeID},
 	},
 	toolZoektNodeNamespaceAssign: {
-		usage:       "Enable a namespace's root namespace for exact code search and assign its index to a Zoekt node, optionally enabling it for searching. GitLab serves it only while the zoekt_indexing_enabled setting is on.",
+		usage:       "Enable a namespace's root namespace for exact code search and assign its index to a Zoekt node, or to no node when node_id is 0, optionally enabling it for searching. GitLab serves it only while the zoekt_indexing_enabled setting is on.",
 		aliases:     []string{"add namespace to zoekt node", "enable zoekt indexing for namespace", "assign namespace to zoekt shard"},
 		related:     []string{actionZoektNodeNamespaceList, actionZoektNodeNamespaceDrop, actionZoektNamespaceUpdate},
-		description: "Add a namespace to a Zoekt node. Returns: the enabled namespace with its node. See also: gitlab_admin_zoekt_node_namespace_list, gitlab_admin_zoekt_node_namespace_remove.",
-		guidance:    map[string]toolutil.ParameterGuidance{"node_id": guidanceZoektNodeID, "namespace_id": guidanceZoektNamespaceID},
+		description: "Add a namespace to a Zoekt node, or enable it with no node. Returns: the enabled namespace with its node. See also: gitlab_admin_zoekt_node_namespace_list, gitlab_admin_zoekt_node_namespace_remove.",
+		guidance:    map[string]toolutil.ParameterGuidance{"node_id": guidanceZoektAssignNodeID, "namespace_id": guidanceZoektNamespaceID},
 	},
 	toolZoektNodeNamespaceDrop: {
-		usage:       "Remove a namespace from a Zoekt node, deleting its index there and disabling it for exact code search. Requires confirmation.",
+		usage:       "Remove a top-level namespace from exact code search: GitLab deletes its index on the node named, or on every node when node_id is 0, and disables the namespace. Requires confirmation.",
 		aliases:     []string{"remove namespace from zoekt node", "disable zoekt indexing for namespace", "drop zoekt index"},
 		related:     []string{actionZoektNodeNamespaceList, actionZoektNodeNamespaceAssign},
-		description: "Remove a namespace from a Zoekt node. Requires confirmation. Returns: a confirmation that the namespace was removed. See also: gitlab_admin_zoekt_node_namespace_assign, gitlab_admin_zoekt_node_namespace_list.",
-		guidance:    map[string]toolutil.ParameterGuidance{"node_id": guidanceZoektNodeID, "namespace_id": guidanceZoektNamespaceID},
+		description: "Remove a namespace from a Zoekt node, or from every node. Requires confirmation. Returns: a confirmation that the namespace was removed. See also: gitlab_admin_zoekt_node_namespace_assign, gitlab_admin_zoekt_node_namespace_list.",
+		guidance:    map[string]toolutil.ParameterGuidance{"node_id": guidanceZoektRemoveNodeID, "namespace_id": guidanceZoektRemoveNamespaceID},
 	},
 	toolZoektNamespaceUpdate: {
 		usage:       "Override the number of replicas Zoekt keeps of an enabled namespace's index, or leave the number out to remove the override. GitLab serves it only while the zoekt_indexing_enabled setting is on.",

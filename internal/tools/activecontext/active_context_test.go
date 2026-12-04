@@ -174,6 +174,27 @@ func TestRefusals_CarryTheirHints(t *testing.T) {
 	}
 }
 
+// TestRefusals_BadRequestOutsideAReplay_CarriesNoQueueHint holds a 400 of
+// any operation but the replay to GitLab's own words: the queue hint is about
+// the replay's queue, and on another operation it would send a model after a
+// parameter the call does not have.
+func TestRefusals_BadRequestOutsideAReplay_CarriesNoQueueHint(t *testing.T) {
+	var got atomic.Value
+	client := recordingClient(t, http.StatusBadRequest, `{"error":"connection_id is invalid"}`, &got)
+	_, err := UpdateCollection(t.Context(), client, CollectionUpdateInput{CollectionID: "1", QueueShardLimit: int64Ptr(1)})
+	if err == nil || !strings.Contains(err.Error(), "connection_id is invalid") {
+		t.Fatalf("error = %v, want GitLab's refusal", err)
+	}
+	if strings.Contains(err.Error(), "retry_queue") {
+		t.Errorf("error = %v, want no hint about the replay's queues", err)
+	}
+}
+
+// optionalConnectionRefusal is what a negative connection_id is refused with:
+// the parameter is optional, so the refusal says how to leave it out rather
+// than that it is required.
+const optionalConnectionRefusal = "connection_id must be a positive ID or left out"
+
 // TestRefusals_SendNothing holds every missing or invalid parameter, and an
 // ended context, to a refusal before any request.
 func TestRefusals_SendNothing(t *testing.T) {
@@ -189,7 +210,7 @@ func TestRefusals_SendNothing(t *testing.T) {
 			_, err := ActivateConnection(ctx, client, ConnectionActivateInput{})
 			return err
 		}},
-		{name: "deactivate a negative connection", want: paramConnectionID, call: func(ctx context.Context) error {
+		{name: "deactivate a negative connection", want: optionalConnectionRefusal, call: func(ctx context.Context) error {
 			_, err := DeactivateConnection(ctx, client, ConnectionDeactivateInput{ConnectionID: -1})
 			return err
 		}},
@@ -205,7 +226,7 @@ func TestRefusals_SendNothing(t *testing.T) {
 			_, err := UpdateCollection(ctx, client, CollectionUpdateInput{CollectionID: "1"})
 			return err
 		}},
-		{name: "collection on a negative connection", want: paramConnectionID, call: func(ctx context.Context) error {
+		{name: "collection on a negative connection", want: optionalConnectionRefusal, call: func(ctx context.Context) error {
 			_, err := UpdateCollection(ctx, client, CollectionUpdateInput{CollectionID: "1", QueueShardLimit: int64Ptr(1), ConnectionID: -2})
 			return err
 		}},
@@ -217,7 +238,11 @@ func TestRefusals_SendNothing(t *testing.T) {
 			_, err := UpdateNamespace(ctx, client, NamespaceUpdateInput{NamespaceID: "1"})
 			return err
 		}},
-		{name: "namespace on a negative connection", want: paramConnectionID, call: func(ctx context.Context) error {
+		{name: "namespace in a state GitLab does not take", want: "must be one of: pending, ready", call: func(ctx context.Context) error {
+			_, err := UpdateNamespace(ctx, client, NamespaceUpdateInput{NamespaceID: "1", State: "indexing"})
+			return err
+		}},
+		{name: "namespace on a negative connection", want: optionalConnectionRefusal, call: func(ctx context.Context) error {
 			_, err := UpdateNamespace(ctx, client, NamespaceUpdateInput{NamespaceID: "1", State: "ready", ConnectionID: -1})
 			return err
 		}},

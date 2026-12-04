@@ -189,7 +189,7 @@ func TestRefusals_SendNothing(t *testing.T) {
 			_, err := GetMigration(ctx, client, MigrationGetInput{MigrationID: ".."})
 			return err
 		}},
-		{name: "rollout without a percentage", want: paramPercentage, call: func(ctx context.Context) error {
+		{name: "rollout without a percentage", want: "percentage is required (0 to 100)", call: func(ctx context.Context) error {
 			_, err := RolloutNamespaces(ctx, client, RolloutInput{Plan: "ultimate"})
 			return err
 		}},

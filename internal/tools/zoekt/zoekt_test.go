@@ -102,9 +102,22 @@ func TestWrites_SendTheirRequest(t *testing.T) {
 			_, err := AssignNodeNamespace(ctx, c, NodeNamespaceAssignInput{NodeID: 2, NamespaceID: 42})
 			return err
 		}, want: request{method: http.MethodPut, path: "/api/v4/admin/zoekt/shards/2/indexed_namespaces/42", body: `{}`}},
+		{
+			name: "add with no node", status: http.StatusOK, answer: `{"id":7,"zoekt_shard_id":null,"zoekt_node_id":null,"namespace_id":42,"number_of_replicas_override":null}`,
+			call: func(ctx context.Context, c *gitlabclient.Client) error {
+				out, err := AssignNodeNamespace(ctx, c, NodeNamespaceAssignInput{NodeID: 0, NamespaceID: 42})
+				if err == nil && (out.ID != 7 || out.ZoektNodeID != nil || out.NamespaceID != 42) {
+					return errors.New("enabled namespace with no node not published")
+				}
+				return err
+			}, want: request{method: http.MethodPut, path: "/api/v4/admin/zoekt/shards/0/indexed_namespaces/42", body: `{}`},
+		},
 		{name: "remove", status: http.StatusOK, answer: `""`, call: func(ctx context.Context, c *gitlabclient.Client) error {
 			return RemoveNodeNamespace(ctx, c, NodeNamespaceRemoveInput{NodeID: 2, NamespaceID: 42})
 		}, want: request{method: http.MethodDelete, path: "/api/v4/admin/zoekt/shards/2/indexed_namespaces/42"}},
+		{name: "remove from every node", status: http.StatusNoContent, answer: "", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			return RemoveNodeNamespace(ctx, c, NodeNamespaceRemoveInput{NodeID: 0, NamespaceID: 42})
+		}, want: request{method: http.MethodDelete, path: "/api/v4/admin/zoekt/shards/0/indexed_namespaces/42"}},
 		{
 			name: "override set", status: http.StatusOK, answer: `{"id":7,"zoekt_shard_id":null,"zoekt_node_id":null,"namespace_id":42,"number_of_replicas_override":3}`,
 			call: func(ctx context.Context, c *gitlabclient.Client) error {
@@ -179,9 +192,12 @@ func TestRefusals_SendNothing(t *testing.T) {
 			_, err := ListNodeNamespaces(ctx, client, NodeNamespaceListInput{})
 			return err
 		}},
-		{name: "add without a node", want: paramNodeID, call: func(ctx context.Context) error {
-			_, err := AssignNodeNamespace(ctx, client, NodeNamespaceAssignInput{NamespaceID: 42})
+		{name: "add with a negative node", want: paramNodeID, call: func(ctx context.Context) error {
+			_, err := AssignNodeNamespace(ctx, client, NodeNamespaceAssignInput{NodeID: -1, NamespaceID: 42})
 			return err
+		}},
+		{name: "remove with a negative node", want: paramNodeID, call: func(ctx context.Context) error {
+			return RemoveNodeNamespace(ctx, client, NodeNamespaceRemoveInput{NodeID: -2, NamespaceID: 42})
 		}},
 		{name: "add without a namespace", want: paramNamespaceID, call: func(ctx context.Context) error {
 			_, err := AssignNodeNamespace(ctx, client, NodeNamespaceAssignInput{NodeID: 2})
