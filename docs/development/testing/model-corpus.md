@@ -25,7 +25,7 @@ which is the ground the boundary test sanctions it on.
 | ---------------------- | ----------: |
 | Cases                  |         258 |
 | Steps declared         |         464 |
-| Catalog actions named  | 313 of 1173 |
+| Catalog actions named  | 313 of 1211 |
 | Catalog domains named  |    42 of 46 |
 | Standalone tools named |           5 |
 | Worlds asked for       |    74 of 74 |
@@ -41,7 +41,7 @@ which is the ground the boundary test sanctions it on.
 | branch                |             7 |                     14 |
 | ci_catalog            |             1 |                      3 |
 | ci_variable           |            10 |                     15 |
-| compliance_policy     |             2 |                      2 |
+| compliance_policy     |             2 |                     15 |
 | custom_emoji          |             2 |                      3 |
 | dependency            |             3 |                      6 |
 | dora_metrics          |             2 |                      3 |
@@ -52,15 +52,15 @@ which is the ground the boundary test sanctions it on.
 | geo                   |             4 |                      9 |
 | group                 |            61 |                    160 |
 | group_scim            |             3 |                      4 |
-| issue                 |            19 |                     71 |
+| issue                 |            19 |                     81 |
 | job                   |             8 |                     26 |
 | member_role           |             4 |                      9 |
-| merge_request         |            11 |                     58 |
+| merge_request         |            11 |                     67 |
 | merge_train           |             3 |                      4 |
 | model_registry        |             1 |                      2 |
-| mr_review             |             9 |                     23 |
+| mr_review             |             9 |                     27 |
 | package               |             4 |                     30 |
-| pipeline              |            16 |                     34 |
+| pipeline              |            16 |                     36 |
 | project               |            37 |                    147 |
 | project_alias         |             4 |                      4 |
 | release               |            10 |                     14 |
