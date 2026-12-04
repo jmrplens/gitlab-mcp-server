@@ -861,7 +861,10 @@ func assertCatalogMissingAction(t *testing.T, catalog *actioncatalog.Catalog, ac
 
 const (
 	// expectedBaseDynamicCatalogActions identifies the expected base (Free tier)
-	// dynamic catalog actions. 1084 = 1056 + the twenty-eight Free actions of
+	// dynamic catalog actions. 1104 = 1084 + the twenty Free actions of
+	// R-ROUTE layer S5, the work item REST relations and children (issue
+	// 1942): the project and namespace relation lists and child list and
+	// reorder. The 1084 was 1056 + the twenty-eight Free actions of
 	// R-ROUTE layer S4, the work item REST notes and discussions (issue
 	// 1941): the ten issue.work_item_note_* and
 	// issue.namespace_work_item_note_* actions and the eighteen
@@ -946,9 +949,12 @@ const (
 	// 858 was 872 −11 group webhooks −3 MR dependencies gated to Premium
 	// (group_webhooks.md and merge request dependencies are
 	// Premium/Ultimate). See cmd/audit_edition_tier.
-	expectedBaseDynamicCatalogActions = 1084
+	expectedBaseDynamicCatalogActions = 1104
 	// expectedEnterpriseDynamicCatalogActions identifies the expected enterprise dynamic catalog actions constant used by this package.
-	// 1499 = 1470 + the twenty-nine work item REST note and discussion
+	// 1530 = 1499 + the thirty-one work item REST relation and child
+	// actions of R-ROUTE layer S5 (issue 1942): the twenty Free ones of the
+	// base count and the eleven paid group and feature flag lists. The 1499
+	// was 1470 + the twenty-nine work item REST note and discussion
 	// actions of R-ROUTE layer S4 (issue 1941): the twenty-eight Free ones of
 	// the base count and issue.group_work_item_discussion_resolve (Premium).
 	// The 1470 was 1429 + the forty-one actions of R-ROUTE layer S3 (issue 1605):
@@ -1034,9 +1040,11 @@ const (
 	// 1069 + 7 work item saved view actions (get/list/create/update/
 	// delete/subscribe/unsubscribe, Free, client-go v2.62.0)
 	// + 1 Dependency Firewall package evaluation (Premium).
-	expectedEnterpriseDynamicCatalogActions = 1499
+	expectedEnterpriseDynamicCatalogActions = 1530
 	// expectedGitLabComEnterpriseCatalogActions identifies the expected GitLab com enterprise catalog actions constant used by this package.
-	// 1520 = 1491 + the twenty-nine actions of R-ROUTE layer S4 (see the
+	// 1551 = 1520 + the thirty-one actions of R-ROUTE layer S5 (see the
+	// self-managed enterprise count). The 1520 was 1491 + the twenty-nine
+	// actions of R-ROUTE layer S4 (see the
 	// self-managed enterprise count). The 1491 was 1450 + the forty-one
 	// actions of R-ROUTE layer S3 (see the
 	// self-managed enterprise count). The 1450 was 1419 + the thirty-one
@@ -1078,7 +1086,7 @@ const (
 	// + 12 achievement actions (Free, client-go v2.64.0), and the 1083 was
 	// 1075 + 7 work item saved view actions (Free, client-go v2.62.0)
 	// + 1 Dependency Firewall package evaluation (Premium).
-	expectedGitLabComEnterpriseCatalogActions = 1520
+	expectedGitLabComEnterpriseCatalogActions = 1551
 )
 
 // TestActionCatalog_BaselineCountsDoNotRegress covers ActionCatalog with table-driven subtests for baseline counts do not regress.
