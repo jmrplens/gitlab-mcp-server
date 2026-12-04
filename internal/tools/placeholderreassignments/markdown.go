@@ -29,7 +29,7 @@ func FormatUploadMarkdown(out UploadOutput) string {
 	c := toolutil.NewCard(&b, "Placeholder Reassignments Uploaded")
 	c.Field("Group", out.GroupID)
 	c.Field("Message", out.Message)
-	c.Note("GitLab processes the file asynchronously and asks each target user to accept.")
+	c.Note("GitLab processes the file asynchronously. It asks each target user to accept unless that confirmation is bypassed, and a reassignment cannot be undone.")
 	c.End(toolutil.HintAction(actionDownload, "see which placeholders are still pending"))
 	return b.String()
 }

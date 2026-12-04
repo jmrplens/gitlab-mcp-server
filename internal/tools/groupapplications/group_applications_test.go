@@ -133,6 +133,13 @@ func TestApplications_InvalidInput_IsRefusedBeforeAnyRequest(t *testing.T) {
 			_, err := Create(ctx, c, CreateInput{GroupID: "7", Name: "CI", Scopes: "api"})
 			return err
 		}, want: "redirect_uri"},
+		// Three blank fields name the first one every time, because the
+		// handler checks them in a fixed order. The quotes keep "name" from
+		// matching the words "parameter name" every refusal carries.
+		{name: "create without any required field", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := Create(ctx, c, CreateInput{GroupID: "7"})
+			return err
+		}, want: "'name'"},
 		{name: "update without an application", call: func(ctx context.Context, c *gitlab.Client) error {
 			_, err := Update(ctx, c, UpdateInput{GroupID: "7", Name: "CI"})
 			return err

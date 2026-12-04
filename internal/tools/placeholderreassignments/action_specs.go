@@ -25,7 +25,7 @@ const (
 
 // ActionSpecs returns the canonical specs of a group's placeholder
 // reassignment actions, which join the gitlab_group catalog group. Both are
-// Free.
+// Free, and the upload is classified destructive (see uploadSpec).
 func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 	return []toolutil.ActionSpec{
 		toolutil.NewReadActionSpec(nameDownload, toolutil.RouteAction(client, Download), toolutil.ActionSpecOptions{
@@ -41,18 +41,32 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 				Description: "Download a top-level GitLab group's pending placeholder reassignments as CSV. Returns: the group, the size and the CSV text. See also: gitlab_group_placeholder_reassignment_upload.",
 			},
 		}),
-		toolutil.NewCreateActionSpec(nameUpload, toolutil.RouteAction(client, Upload), toolutil.ActionSpecOptions{
-			Aliases: []string{toolUpload, "upload placeholder reassignments csv", "reassign placeholder users", "map imported contributions to users", "submit placeholder reassignment file"},
-			Tags:    []string{"group", "import", "placeholder"},
-			Usage: "Upload the filled-in CSV file of group.placeholder_reassignment_download to reassign a top-level group's placeholder users to real users, from a local file or base64 content. " +
-				"GitLab processes it asynchronously and asks each target user to accept the reassignment. Requires the Owner role.",
-			RelatedActions: []string{actionDownload, "group.get"},
-			OpenWorld:      true,
-			OwnerPackage:   ownerPackage,
-			IndividualTool: toolutil.IndividualToolSpec{
-				Name: toolUpload, Title: toolutil.TitleFromName(toolUpload),
-				Description: "Upload a filled-in CSV file to reassign a top-level GitLab group's placeholder users. Returns: GitLab's acknowledgement message. See also: gitlab_group_placeholder_reassignment_download.",
-			},
-		}),
+		uploadSpec(client),
 	}
+}
+
+// uploadSpec is the upload of the filled-in CSV file, classified destructive
+// so every call is confirmed first. It creates rather than deletes, but GitLab
+// asks a target user to accept only by default: an instance whose
+// administrators may bypass that confirmation, and an enterprise user on
+// GitLab.com, are reassigned at once. A reassignment cannot be undone, and the
+// memberships it moves give the target users access to the group, the kind of
+// effect mirror_add and saml_identity_update are confirmed for.
+func uploadSpec(client *gitlabclient.Client) toolutil.ActionSpec {
+	options := toolutil.ActionSpecOptions{
+		Aliases: []string{toolUpload, "upload placeholder reassignments csv", "reassign placeholder users", "map imported contributions to users", "submit placeholder reassignment file"},
+		Tags:    []string{"group", "import", "placeholder"},
+		Usage: "Upload the filled-in CSV file of group.placeholder_reassignment_download to reassign a top-level group's placeholder users to real users, from a local file or base64 content. " +
+			"GitLab processes it asynchronously. It usually asks each target user to accept first, but an administrator can turn that confirmation off and GitLab.com skips it for enterprise users, so the reassignment may happen at once. " +
+			"A reassignment cannot be undone, and the memberships it moves give the target users access to the group. Requires the Owner role.",
+		RelatedActions: []string{actionDownload, "group.get"},
+		OpenWorld:      true,
+		OwnerPackage:   ownerPackage,
+		IndividualTool: toolutil.IndividualToolSpec{
+			Name: toolUpload, Title: toolutil.TitleFromName(toolUpload),
+			Description: "Upload a filled-in CSV file to reassign a top-level GitLab group's placeholder users, permanently. Returns: GitLab's acknowledgement message. See also: gitlab_group_placeholder_reassignment_download.",
+		},
+	}
+	options.Destructive = true
+	return toolutil.NewCreateActionSpec(nameUpload, toolutil.RouteAction(client, Upload), options)
 }

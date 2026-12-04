@@ -115,9 +115,15 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 	if err := requireGroup(ctx, opCreate, input.GroupID); err != nil {
 		return Output{}, err
 	}
-	for field, value := range map[string]string{"name": input.Name, "redirect_uri": input.RedirectURI, "scopes": input.Scopes} {
-		if strings.TrimSpace(value) == "" {
-			return Output{}, toolutil.ErrRequiredString(opCreate, field)
+	// A slice, not a map, so a call missing several fields always names the
+	// same one: the first in this order.
+	for _, required := range []struct{ field, value string }{
+		{"name", input.Name},
+		{"redirect_uri", input.RedirectURI},
+		{"scopes", input.Scopes},
+	} {
+		if strings.TrimSpace(required.value) == "" {
+			return Output{}, toolutil.ErrRequiredString(opCreate, required.field)
 		}
 	}
 	opts := &gl.CreateGroupApplicationOptions{

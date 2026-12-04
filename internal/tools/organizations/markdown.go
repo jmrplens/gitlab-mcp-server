@@ -17,7 +17,7 @@ func FormatOutputMarkdown(out Output) string {
 	var b strings.Builder
 	heading := "Organization"
 	if strings.TrimSpace(out.Name) != "" {
-		heading = "Organization: " + toolutil.EscapeMdHeading(out.Name)
+		heading = "Organization: " + out.Name
 	}
 	c := toolutil.NewCard(&b, heading)
 	c.Int("ID", out.ID)
@@ -38,7 +38,7 @@ func FormatOutputMarkdown(out Output) string {
 // FormatUserMarkdown renders one organization user as a card.
 func FormatUserMarkdown(out UserOutput) string {
 	var b strings.Builder
-	c := toolutil.NewCard(&b, "Organization User: "+toolutil.EscapeMdHeading(out.Username))
+	c := toolutil.NewCard(&b, "Organization User: "+out.Username)
 	c.Int("User ID", out.ID)
 	c.Field("Username", out.Username)
 	c.Field("Access Level", out.AccessLevel)

@@ -31,7 +31,7 @@ func approverNames(rule Output) string {
 // name and its approvers' names are typed by people, so they are escaped.
 func FormatOutputMarkdown(out Output) string {
 	var b strings.Builder
-	c := toolutil.NewCard(&b, "Group Approval Rule: "+toolutil.EscapeMdHeading(out.Name))
+	c := toolutil.NewCard(&b, "Group Approval Rule: "+out.Name)
 	c.Int("ID", out.ID)
 	c.Field("Type", out.RuleType)
 	c.Field("Report Type", out.ReportType)

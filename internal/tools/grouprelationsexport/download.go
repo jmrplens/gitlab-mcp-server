@@ -85,7 +85,7 @@ func Download(ctx context.Context, client *gitlabclient.Client, input DownloadIn
 // of one object; the bytes travel in the structured output.
 func FormatDownloadMarkdown(out DownloadOutput) string {
 	var b strings.Builder
-	c := toolutil.NewCard(&b, "Group Relation Export: "+toolutil.EscapeMdHeading(out.Relation))
+	c := toolutil.NewCard(&b, "Group Relation Export: "+out.Relation)
 	c.Field("Group", out.GroupID)
 	c.Count("Batch", out.BatchNumber)
 	c.Field("Size", fmt.Sprintf("%d bytes", out.SizeBytes))

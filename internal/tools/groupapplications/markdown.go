@@ -15,7 +15,7 @@ import (
 // advice to store it; a read never does.
 func FormatOutputMarkdown(out Output) string {
 	var b strings.Builder
-	c := toolutil.NewCard(&b, "Group Application: "+toolutil.EscapeMdHeading(out.ApplicationName))
+	c := toolutil.NewCard(&b, "Group Application: "+out.ApplicationName)
 	c.Int("ID", out.ID)
 	c.Code("App ID", out.ApplicationID)
 	c.Field("Callback URL", out.CallbackURL)

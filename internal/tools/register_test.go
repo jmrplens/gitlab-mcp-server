@@ -1572,6 +1572,13 @@ var knownNonKeywordDestructive = map[string]struct{}{
 	// take from untrusted text. See mirrorAddSpec in
 	// internal/tools/projectmirrors/action_specs.go.
 	"mirror_add": {},
+	// placeholder_reassignment_upload creates a reassignment and deletes
+	// nothing. What makes it destructive is that GitLab may skip the target
+	// users' acceptance (an administrator's bypass, or enterprise users on
+	// GitLab.com), so contributions and memberships move at once, for good,
+	// and the memberships give the target users access to the group. See
+	// uploadSpec in internal/tools/placeholderreassignments/action_specs.go.
+	"placeholder_reassignment_upload": {},
 	// milestone_promote creates a group milestone, and what makes it
 	// destructive is what it removes on the way: GitLab deletes the promoted
 	// milestone and every milestone of its title in the group's projects, and

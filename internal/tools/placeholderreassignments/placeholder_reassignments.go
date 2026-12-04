@@ -86,7 +86,9 @@ func Download(ctx context.Context, client *gitlabclient.Client, input GroupInput
 
 // Upload uploads the filled-in CSV file to reassign a group's placeholder
 // users, through POST /groups/:id/placeholder_reassignments. GitLab
-// processes it asynchronously and asks each target user to accept.
+// processes it asynchronously. It asks each target user to accept unless an
+// administrator bypassed that confirmation or the user is an enterprise user
+// on GitLab.com, and a reassignment cannot be undone.
 func Upload(ctx context.Context, client *gitlabclient.Client, input UploadInput) (UploadOutput, error) {
 	if err := ctx.Err(); err != nil {
 		return UploadOutput{}, err
