@@ -17,6 +17,10 @@ import (
 // paramNamespaceID is the parameter every namespace route is named by.
 const paramNamespaceID = "namespace_id"
 
+// paramSubscriptionAttributes is the parameter a namespace update nests its
+// subscription's settings under.
+const paramSubscriptionAttributes = "gitlab_subscription_attributes"
+
 // The hints of a refused namespace billing request. GitLab answers 404 for a
 // namespace or a purchase it does not find, and on a Community Edition
 // instance for every one of these routes, which only the Enterprise Edition
@@ -97,12 +101,14 @@ func checkDates(fields ...dateField) error {
 	return nil
 }
 
-// subscriptionDates are the date inputs of a subscription's settings.
-func (a SubscriptionAttributes) dates() []dateField {
+// dates are the date inputs of a subscription's settings, each named with
+// prefix before it: empty where they are top-level parameters, and
+// "gitlab_subscription_attributes." where a namespace update nests them.
+func (a SubscriptionAttributes) dates(prefix string) []dateField {
 	return []dateField{
-		{name: "end_date", value: a.EndDate},
-		{name: "trial_starts_on", value: a.TrialStartsOn},
-		{name: "trial_ends_on", value: a.TrialEndsOn},
+		{name: prefix + "end_date", value: a.EndDate},
+		{name: prefix + "trial_starts_on", value: a.TrialStartsOn},
+		{name: prefix + "trial_ends_on", value: a.TrialEndsOn},
 	}
 }
 

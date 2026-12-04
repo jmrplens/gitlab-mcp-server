@@ -375,43 +375,55 @@ var declaredUndocumentedEndpoints = []endpointDeclaration{
 	{
 		Shape:    "/namespaces/*",
 		Methods:  []string{"PUT"},
-		Category: categoryUndocumentedMethod,
+		Category: categoryDeprecatedRoute,
 		Reason: "namespaces.md documents GET /namespaces/:id and not the PUT ee/lib/ee/api/namespaces.rb mounts beside it for " +
 			"administrators, which sets a namespace's compute minutes, purchased storage and subscription for GitLab's " +
-			"subscription portal; the live record holds it, and admin.namespace_update sends it.",
+			"subscription portal. GitLab deprecated it in 17.8 ('Deprecated in 17.8' in its desc), and " +
+			"doc/development/internal_api/gitlab_subscriptions.md documents only its successor, PUT " +
+			"/internal/gitlab_subscriptions/namespaces/:id, which R-ROUTE skips as internal. The live record holds it, " +
+			"and admin.namespace_update sends it.",
 	},
 	{
 		Shape:    "/namespaces/*/gitlab_subscription",
 		Methods:  []string{"GET", "POST", "PUT"},
 		Category: categoryDocumentedElsewhere,
-		Reason: "a namespace's GitLab subscription is documented with the subscription portal's other routes in " +
-			"doc/development/internal_api/gitlab_subscriptions.md, not under doc/api. ee/lib/ee/api/namespaces.rb mounts " +
-			"its read, creation and update, the live record holds the three, and admin.namespace_subscription_get, " +
+		Reason: "a namespace's GitLab subscription is documented in the 'Deprecated Endpoints' section of " +
+			"doc/development/internal_api/gitlab_subscriptions.md, not under doc/api, beside its successors under " +
+			"/internal/gitlab_subscriptions/namespaces/:id/gitlab_subscription. ee/lib/api/gitlab_subscriptions/subscriptions.rb " +
+			"mounts the creation and update with `deprecated true` ('Deprecated in GitLab 17.7'); " +
+			"ee/lib/ee/api/namespaces.rb mounts the read without marking it deprecated, though the page lists it as " +
+			"'Fetch a subscription (deprecated)'. The live record holds the three, and admin.namespace_subscription_get, " +
 			"_create and _update send them.",
 	},
 	{
 		Shape:    "/namespaces/*/minutes",
 		Methods:  []string{"POST"},
 		Category: categoryDocumentedElsewhere,
-		Reason: "the record of a namespace's purchased compute minute packs is documented in " +
-			"doc/development/internal_api/gitlab_subscriptions.md, not under doc/api; the live record holds it, and " +
-			"admin.namespace_compute_minutes_create sends it.",
+		Reason: "the record of a namespace's purchased compute minute packs is documented in the 'Deprecated Endpoints' " +
+			"section of doc/development/internal_api/gitlab_subscriptions.md, not under doc/api, beside its successor POST " +
+			"/internal/gitlab_subscriptions/namespaces/:id/minutes. ee/lib/api/ci/minutes.rb mounts it with `deprecated " +
+			"true` ('Deprecated in GitLab 17.7'), the live record holds it, and admin.namespace_compute_minutes_create " +
+			"sends it.",
 	},
 	{
 		Shape:    "/namespaces/*/minutes/move/*",
 		Methods:  []string{"PATCH"},
 		Category: categoryDocumentedElsewhere,
-		Reason: "the move of a namespace's compute minute packs to another is documented, as deprecated, in " +
-			"doc/development/internal_api/gitlab_subscriptions.md, not under doc/api; the live record holds it, and " +
+		Reason: "the move of a namespace's compute minute packs to another is documented in the 'Deprecated Endpoints' " +
+			"section of doc/development/internal_api/gitlab_subscriptions.md, not under doc/api, beside its successor PATCH " +
+			"/internal/gitlab_subscriptions/namespaces/:id/minutes/move/:target_id. ee/lib/api/ci/minutes.rb mounts it " +
+			"with `deprecated true` ('Deprecated in GitLab 17.7'), the live record holds it, and " +
 			"admin.namespace_compute_minutes_move sends it.",
 	},
 	{
 		Shape:    "/namespaces/*/subscription_add_on_purchase/*",
 		Methods:  []string{"GET", "POST", "PUT"},
 		Category: categoryDocumentedElsewhere,
-		Reason: "a namespace's add-on purchase is documented in doc/development/internal_api/gitlab_subscriptions.md, not " +
-			"under doc/api; the live record holds its read, creation and update, and admin.namespace_add_on_purchase_get, " +
-			"_create and _update send them.",
+		Reason: "a namespace's add-on purchase is documented in the 'Deprecated Endpoints' section of " +
+			"doc/development/internal_api/gitlab_subscriptions.md, not under doc/api, beside its successors under " +
+			"/internal/gitlab_subscriptions/namespaces/:id. ee/lib/api/gitlab_subscriptions/add_on_purchases.rb mounts the " +
+			"read, creation and update with `deprecated true` ('Deprecated in GitLab 17.7'), the live record holds the " +
+			"three, and admin.namespace_add_on_purchase_get, _create and _update send them.",
 	},
 	{
 		Shape:    "/namespaces/storage/limit_exclusions",
@@ -432,11 +444,12 @@ var declaredUndocumentedEndpoints = []endpointDeclaration{
 	{
 		Shape:    "/user/*/credit_card_validation",
 		Methods:  []string{"PUT"},
-		Category: categoryUndocumentedAPI,
-		Reason: "lib/api/users.rb mounts the record of a user's credit card validation for GitLab's subscription portal, " +
-			"and no page spells it out: doc/development/internal_api/gitlab_subscriptions.md documents only its successor " +
-			"under /internal/gitlab_subscriptions/users/:user_id. The live record holds it, and " +
-			"admin.credit_card_validation_update sends it.",
+		Category: categoryDeprecatedRoute,
+		Reason: "lib/api/users.rb mounts the record of a user's credit card validation for GitLab's subscription portal " +
+			"with `deprecated true` ('Deprecated in 17.7'), and no page spells it out: " +
+			"doc/development/internal_api/gitlab_subscriptions.md documents only its successor, PUT " +
+			"/internal/gitlab_subscriptions/users/:user_id/credit_card_validation, which R-ROUTE skips as internal. The " +
+			"live record holds it, and admin.credit_card_validation_update sends it.",
 	},
 	{
 		Shape:    "/offline_exports/...",

@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"strconv"
 	"strings"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
@@ -28,14 +29,17 @@ const paramMaskNumber = "credit_card_mask_number"
 // Edition's own, so a 404 means the user does not exist rather than an
 // unmounted route; 401 or 403 answer a caller who is not an administrator.
 const (
-	hintCardUserNotFound = "GitLab finds no such user. Pass the user's numeric ID or username, as user.get shows them"
+	hintCardUserNotFound = "GitLab finds no such user. Pass the user's numeric ID, as user.get shows it"
 	hintCardRefused      = "recording a credit card validation needs an administrator token"
 )
 
 // CreditCardInput records that a user validated a credit card. The card's
-// data is sent to GitLab and never published.
+// data is sent to GitLab and never published. The user is named by numeric
+// ID only: GitLab's route finds a user by username too, but then stores the
+// validation under the raw user_id on an integer column, so a username is
+// answered with a plain 400 that names no parameter.
 type CreditCardInput struct {
-	UserID                 toolutil.StringOrInt `json:"user_id"                             jsonschema:"ID or username of the user,required"`
+	UserID                 toolutil.StringOrInt `json:"user_id"                             jsonschema:"Numeric ID of the user. A username is refused before anything is sent,required"`
 	CreditCardValidatedAt  string               `json:"credit_card_validated_at"            jsonschema:"Moment the card was validated, an ISO 8601 date and time,required"`
 	ExpirationMonth        int64                `json:"credit_card_expiration_month"        jsonschema:"Month the card expires, 1 to 12,required"`
 	ExpirationYear         int64                `json:"credit_card_expiration_year"         jsonschema:"Year the card expires,required"`
@@ -79,6 +83,10 @@ func CreditCardUpdate(ctx context.Context, client *gitlabclient.Client, input Cr
 	if strings.TrimSpace(input.UserID.String()) == "" {
 		return CreditCardOutput{}, toolutil.ErrRequiredString(opCreditCard, "user_id")
 	}
+	userID, idErr := input.UserID.Int64()
+	if idErr != nil || userID <= 0 {
+		return CreditCardOutput{}, fmt.Errorf("%s: user_id must be the user's numeric ID, as user.get shows it, not %q: GitLab stores the validation under the raw value and refuses a username with a 400 that names no parameter, so nothing was sent", opCreditCard, input.UserID.String())
+	}
 	if input.ExpirationMonth < 1 || input.ExpirationMonth > 12 {
 		return CreditCardOutput{}, fmt.Errorf("%s: credit_card_expiration_month must be from 1 to 12", opCreditCard)
 	}
@@ -111,7 +119,7 @@ func CreditCardUpdate(ctx context.Context, client *gitlabclient.Client, input Cr
 		StripeSetupIntentXID:   input.StripeSetupIntentXID,
 		ZuoraPaymentMethodXID:  input.ZuoraPaymentMethodXID,
 	}
-	req, err := client.GL().NewRequest(http.MethodPut, fmt.Sprintf(creditCardPath, toolutil.EscapePathSegment(input.UserID.String())), body, []gl.RequestOptionFunc{gl.WithContext(ctx)})
+	req, err := client.GL().NewRequest(http.MethodPut, fmt.Sprintf(creditCardPath, strconv.FormatInt(userID, 10)), body, []gl.RequestOptionFunc{gl.WithContext(ctx)})
 	if err != nil {
 		return CreditCardOutput{}, toolutil.WrapErr(opCreditCard, err)
 	}

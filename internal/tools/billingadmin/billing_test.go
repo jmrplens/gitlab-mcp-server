@@ -334,6 +334,18 @@ func TestRefusals_SendNothing(t *testing.T) {
 			_, err := CreditCardUpdate(ctx, client, c)
 			return err
 		}},
+		{name: "card with a username", want: `user_id must be the user's numeric ID, as user.get shows it, not "alice"`, call: func(ctx context.Context) error {
+			c := card
+			c.UserID = "alice"
+			_, err := CreditCardUpdate(ctx, client, c)
+			return err
+		}},
+		{name: "card with user zero", want: `user_id must be the user's numeric ID`, call: func(ctx context.Context) error {
+			c := card
+			c.UserID = "0"
+			_, err := CreditCardUpdate(ctx, client, c)
+			return err
+		}},
 		{name: "card with month 13", want: "1 to 12", call: func(ctx context.Context) error {
 			c := card
 			c.ExpirationMonth = 13
@@ -346,14 +358,28 @@ func TestRefusals_SendNothing(t *testing.T) {
 			_, err := CreditCardUpdate(ctx, client, c)
 			return err
 		}},
-		{name: "subscription update with a bad date", want: `"tomorrow"`, call: func(ctx context.Context) error {
+		{name: "subscription update with a bad date", want: `end_date must be a date in YYYY-MM-DD form such as 2025-01-31, got "tomorrow"`, call: func(ctx context.Context) error {
 			_, err := SubscriptionUpdate(ctx, client, SubscriptionUpdateInput{NamespaceID: "8", EndDate: new("tomorrow")})
 			return err
 		}},
-		{name: "namespace update with a bad subscription date", want: "trial_ends_on", call: func(ctx context.Context) error {
+		{name: "namespace update with a bad subscription date", want: "gitlab_subscription_attributes.trial_ends_on", call: func(ctx context.Context) error {
 			_, err := NamespaceUpdate(ctx, client, NamespaceUpdateInput{
 				NamespaceID:                  "8",
 				GitLabSubscriptionAttributes: &NamespaceSubscriptionAttributes{TrialEndsOn: new("soon")},
+			})
+			return err
+		}},
+		{name: "namespace update with a bad subscription end", want: "gitlab_subscription_attributes.end_date", call: func(ctx context.Context) error {
+			_, err := NamespaceUpdate(ctx, client, NamespaceUpdateInput{
+				NamespaceID:                  "8",
+				GitLabSubscriptionAttributes: &NamespaceSubscriptionAttributes{EndDate: new("tomorrow")},
+			})
+			return err
+		}},
+		{name: "namespace update with a bad subscription trial start", want: "gitlab_subscription_attributes.trial_starts_on", call: func(ctx context.Context) error {
+			_, err := NamespaceUpdate(ctx, client, NamespaceUpdateInput{
+				NamespaceID:                  "8",
+				GitLabSubscriptionAttributes: &NamespaceSubscriptionAttributes{TrialStartsOn: new("later")},
 			})
 			return err
 		}},

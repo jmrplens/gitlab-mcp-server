@@ -171,7 +171,7 @@ func SubscriptionCreate(ctx context.Context, client *gitlabclient.Client, input 
 	if err := requireStrings(opSubscriptionCreate, [2]string{"start_date", input.StartDate}); err != nil {
 		return SubscriptionOutput{}, err
 	}
-	if err := checkDates(append(input.dates(), dateField{name: "start_date", value: &input.StartDate})...); err != nil {
+	if err := checkDates(append(input.dates(""), dateField{name: "start_date", value: &input.StartDate})...); err != nil {
 		return SubscriptionOutput{}, err
 	}
 	var out SubscriptionOutput
@@ -186,7 +186,7 @@ func SubscriptionUpdate(ctx context.Context, client *gitlabclient.Client, input 
 	if err := requireNamespace(ctx, opSubscriptionUpdate, input.NamespaceID); err != nil {
 		return SubscriptionOutput{}, err
 	}
-	if err := checkDates(append(input.dates(), dateField{name: "start_date", value: input.StartDate})...); err != nil {
+	if err := checkDates(append(input.dates(""), dateField{name: "start_date", value: input.StartDate})...); err != nil {
 		return SubscriptionOutput{}, err
 	}
 	var out SubscriptionOutput
@@ -203,8 +203,8 @@ func NamespaceUpdate(ctx context.Context, client *gitlabclient.Client, input Nam
 	}
 	dates := []dateField{{name: "additional_purchased_storage_ends_on", value: input.AdditionalPurchasedStorageEndsOn}}
 	if subscription := input.GitLabSubscriptionAttributes; subscription != nil {
-		dates = append(dates, subscription.dates()...)
-		dates = append(dates, dateField{name: "gitlab_subscription_attributes.start_date", value: subscription.StartDate})
+		dates = append(dates, subscription.dates(paramSubscriptionAttributes+".")...)
+		dates = append(dates, dateField{name: paramSubscriptionAttributes + ".start_date", value: subscription.StartDate})
 	}
 	if err := checkDates(dates...); err != nil {
 		return NamespaceOutput{}, err
