@@ -115,27 +115,35 @@ type ResourceTokenOutput struct {
 	ExpiresAt    string   `json:"expires_at,omitempty"`
 	LastUsedAt   string   `json:"last_used_at,omitempty"`
 	LastUsedIPs  []string `json:"last_used_ips,omitempty"`
-	Token        string   `json:"token,omitempty"`
+	// Granular says whether the token is a fine-grained one, and
+	// GranularScopes are its grants, which GitLab sends for a fine-grained
+	// token on a route that asks for them, as the rotation of a personal
+	// access token does.
+	Granular       bool                                `json:"granular"`
+	GranularScopes []toolutil.TokenGranularScopeOutput `json:"granular_scopes,omitempty"`
+	Token          string                              `json:"token,omitempty"`
 }
 
 // tokenResponse decodes a resource access token and a personal access token
 // alike, the second carrying no access level or resource.
 type tokenResponse struct {
-	ID           int64       `json:"id"`
-	Name         string      `json:"name"`
-	Description  string      `json:"description"`
-	Scopes       []string    `json:"scopes"`
-	Active       bool        `json:"active"`
-	Revoked      bool        `json:"revoked"`
-	UserID       int64       `json:"user_id"`
-	AccessLevel  int64       `json:"access_level"`
-	ResourceType string      `json:"resource_type"`
-	ResourceID   int64       `json:"resource_id"`
-	CreatedAt    *time.Time  `json:"created_at"`
-	ExpiresAt    *gl.ISOTime `json:"expires_at"`
-	LastUsedAt   *time.Time  `json:"last_used_at"`
-	LastUsedIPs  []string    `json:"last_used_ips"`
-	Token        string      `json:"token"`
+	ID             int64                               `json:"id"`
+	Name           string                              `json:"name"`
+	Description    string                              `json:"description"`
+	Scopes         []string                            `json:"scopes"`
+	Active         bool                                `json:"active"`
+	Revoked        bool                                `json:"revoked"`
+	UserID         int64                               `json:"user_id"`
+	AccessLevel    int64                               `json:"access_level"`
+	ResourceType   string                              `json:"resource_type"`
+	ResourceID     int64                               `json:"resource_id"`
+	CreatedAt      *time.Time                          `json:"created_at"`
+	ExpiresAt      *gl.ISOTime                         `json:"expires_at"`
+	LastUsedAt     *time.Time                          `json:"last_used_at"`
+	LastUsedIPs    []string                            `json:"last_used_ips"`
+	Granular       bool                                `json:"granular"`
+	GranularScopes []toolutil.TokenGranularScopeOutput `json:"granular_scopes"`
+	Token          string                              `json:"token"`
 }
 
 // ResourceTokenListOutput is one page of the inventory's resource access
@@ -294,7 +302,7 @@ func toResourceTokenOutput(t tokenResponse) ResourceTokenOutput {
 		ID: t.ID, Name: t.Name, Description: t.Description, Scopes: t.Scopes, Active: t.Active, Revoked: t.Revoked,
 		UserID: t.UserID, AccessLevel: t.AccessLevel, ResourceType: t.ResourceType, ResourceID: t.ResourceID,
 		CreatedAt: toolutil.RFC3339Ptr(t.CreatedAt), LastUsedAt: toolutil.RFC3339Ptr(t.LastUsedAt),
-		LastUsedIPs: t.LastUsedIPs,
+		LastUsedIPs: t.LastUsedIPs, Granular: t.Granular, GranularScopes: t.GranularScopes,
 	}
 	if t.ExpiresAt != nil {
 		out.ExpiresAt = t.ExpiresAt.String()

@@ -62,7 +62,7 @@ func noteOutputFromREST(n *gl.Note) NoteOutput {
 // discussionOutputFromREST maps a REST discussion: the thread is resolved
 // when every resolvable note in it is, which is how GitLab decides it.
 func discussionOutputFromREST(d *gl.Discussion) Output {
-	out := Output{ID: d.ID, Notes: make([]NoteOutput, 0, len(d.Notes))}
+	out := Output{ID: d.ID, IndividualNote: d.IndividualNote, Notes: make([]NoteOutput, 0, len(d.Notes))}
 	resolved := true
 	for _, n := range d.Notes {
 		if n == nil {

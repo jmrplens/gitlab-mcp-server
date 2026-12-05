@@ -91,6 +91,7 @@ func declaredRequiredness() map[declarationKey]declaration {
 		{action: "mr_review.note_update", field: "body"}:                    {DirectionGitLabOptional, categorySoleAttribute, reasonNoteBody},
 		{action: "snippet.note_update", field: "body"}:                      {DirectionGitLabOptional, categorySoleAttribute, reasonNoteBody},
 		{action: "wiki.note_update", field: "body"}:                         {DirectionGitLabOptional, categorySoleAttribute, reasonNoteBody},
+		{action: "group.wiki_note_update", field: "body"}:                   {DirectionGitLabOptional, categorySoleAttribute, reasonNoteBody},
 		{action: "vulnerability.note_update", field: "body"}:                {DirectionGitLabOptional, categorySoleAttribute, reasonNoteBody},
 		{action: "issue.discussion_update_note", field: "body"}:             {DirectionGitLabOptional, categoryOneAlternative, reasonDiscussionNoteBody},
 		{action: "repository.commit_discussion_update_note", field: "body"}: {DirectionGitLabOptional, categoryOneAlternative, reasonDiscussionNoteBody},

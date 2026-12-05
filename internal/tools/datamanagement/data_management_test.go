@@ -19,6 +19,7 @@ import (
 
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
 // recordBody is one API::Entities::Admin::Model of a model Geo verifies.
@@ -78,6 +79,29 @@ func TestList_Keyset_SendsThePaginationMode(t *testing.T) {
 	}
 	if req := got.Load().(request); req.query != "pagination=keyset" {
 		t.Errorf("query = %q", req.query)
+	}
+}
+
+// TestList_Keyset_FollowsTheNextLink holds a keyset list to asking for the
+// next page with the query of the next link the previous page published,
+// cursor included, and to publishing the next link of the page it gets.
+func TestList_Keyset_FollowsTheNextLink(t *testing.T) {
+	const (
+		next  = "http://gitlab.example.com/api/v4/admin/data_management/lfs_objects?cursor=eyJpZCI6Mn0&pagination=keyset&per_page=1"
+		after = "http://gitlab.example.com/api/v4/admin/data_management/lfs_objects?cursor=eyJpZCI6M30&pagination=keyset&per_page=1"
+	)
+	var got atomic.Value
+	client := recordingClient(t, http.StatusOK, "["+recordBody+"]", map[string]string{"Link": "<" + after + `>; rel="next"`}, &got)
+	out, err := List(t.Context(), client, ListInput{ModelName: "lfs_objects", KeysetPaginationInput: toolutil.KeysetPaginationInput{PageToken: next}})
+	if err != nil {
+		t.Fatalf("error: %v", err)
+	}
+	if req := got.Load().(request); req.path != "/api/v4/admin/data_management/lfs_objects" ||
+		req.query != "cursor=eyJpZCI6Mn0&pagination=keyset&per_page=1" {
+		t.Errorf("request = %+v, want the next link's route and query", req)
+	}
+	if len(out.Records) != 1 || out.Pagination.NextPageToken != after {
+		t.Errorf("page = %+v, want one record and the next link %q", out, after)
 	}
 }
 

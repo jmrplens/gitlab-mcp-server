@@ -39,18 +39,19 @@ var toolToken = regexp.MustCompile(`\bgitlab_[a-z0-9_]+\b`)
 // that name tools this audit cannot register. Each entry carries the reason so
 // a future reader can tell an exemption from an oversight.
 var allowed = map[string]string{
-	"gitlab_com":         "stats.tools.gitlab_com. A generated data property, not a tool",
-	"gitlab_com_premium": "stats.meta.gitlab_com_premium. A generated data property, not a tool",
-	"gitlab_orbit":       "prose prefix for the gitlab_orbit_* family",
-	"gitlab_url":         "a server pool log field (gitlab_url) in the HTTP server page's log samples, and the mcpb user_config key of the same name; not a tool",
-	"gitlab_refused":     "a model evaluation record value: the answer a step carries when GitLab refused a correctly dispatched call",
-	"gitlab_mcp":         "fragment of GITLAB_MCP_* env names and of the project slug",
-	"gitlab_xxx":         "placeholder in prose",
-	"gitlab_ci_ymls":     "a GitLab template type and API path segment (templates/gitlab_ci_ymls)",
-	"gitlab_duo":         "a docs.gitlab.com URL path segment (user/gitlab_duo/...)",
-	"gitlab_version":     "a key of the fine_grained block gitlab://tools/{id} serves (json:\"gitlab_version\"), quoted in the resources and prompts page",
-	"gitlab_mcp_server":  "the Python import package of the PyPI distribution (python -m gitlab_mcp_server), not a tool",
-	"gitlab_interactive": "the guided flows' catalog group name, which --exclude-tools accepts on every surface; no surface registers a tool of that name, since meta and individual register the four gitlab_interactive_* flows one by one",
+	"gitlab_com":                     "stats.tools.gitlab_com. A generated data property, not a tool",
+	"gitlab_com_premium":             "stats.meta.gitlab_com_premium. A generated data property, not a tool",
+	"gitlab_orbit":                   "prose prefix for the gitlab_orbit_* family",
+	"gitlab_url":                     "a server pool log field (gitlab_url) in the HTTP server page's log samples, and the mcpb user_config key of the same name; not a tool",
+	"gitlab_refused":                 "a model evaluation record value: the answer a step carries when GitLab refused a correctly dispatched call",
+	"gitlab_mcp":                     "fragment of GITLAB_MCP_* env names and of the project slug",
+	"gitlab_xxx":                     "placeholder in prose",
+	"gitlab_ci_ymls":                 "a GitLab template type and API path segment (templates/gitlab_ci_ymls)",
+	"gitlab_duo":                     "a docs.gitlab.com URL path segment (user/gitlab_duo/...)",
+	"gitlab_version":                 "a key of the fine_grained block gitlab://tools/{id} serves (json:\"gitlab_version\"), quoted in the resources and prompts page",
+	"gitlab_mcp_server":              "the Python import package of the PyPI distribution (python -m gitlab_mcp_server), not a tool",
+	"gitlab_interactive":             "the guided flows' catalog group name, which --exclude-tools accepts on every surface; no surface registers a tool of that name, since meta and individual register the four gitlab_interactive_* flows one by one",
+	"gitlab_subscription_attributes": "the parameter of admin.namespace_update that nests a namespace's subscription, spelled as GitLab's route takes it and printed in the generated tool reference; not a tool",
 }
 
 // allowedPrefixes exempts whole families that exist only on a live GitLab.com

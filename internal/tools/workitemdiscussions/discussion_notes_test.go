@@ -18,6 +18,7 @@ import (
 
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/workitemrest"
 )
 
 // TestThreadNotes_Requests_SendTheRouteAndPublishTheNote holds the reads,
@@ -90,6 +91,20 @@ func TestThreadNotes_ListsAndDeletes_SendTheRoute(t *testing.T) {
 		}
 		if len(out.Notes) != 1 || out.Pagination.NextPageToken != next {
 			t.Errorf("page = %+v, want one note and the next link", out)
+		}
+	})
+	t.Run("project next page", func(t *testing.T) {
+		var got atomic.Value
+		out, err := NoteListProject(t.Context(), recordingClient(t, http.StatusOK, "["+noteBody+"]", "", &got),
+			NoteListInput{ProjectID: "42", WorkItemIID: 3, DiscussionID: threadID, CursorPage: workitemrest.CursorPage{PageToken: next}})
+		if err != nil {
+			t.Fatalf("error: %v", err)
+		}
+		if sent := got.Load().(recorded); sent.path != "/api/v4/projects/42/-/work_items/3/discussions/"+threadID+"/notes" || sent.query != "cursor=eyJpZCI6MjF9&per_page=1" {
+			t.Errorf("request = %+v, want the next link's query", sent)
+		}
+		if len(out.Notes) != 1 || out.Pagination.NextPageToken != "" {
+			t.Errorf("page = %+v, want one note and no next page", out)
 		}
 	})
 	t.Run("namespace list", func(t *testing.T) {

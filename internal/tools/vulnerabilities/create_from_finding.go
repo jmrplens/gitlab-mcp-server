@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
@@ -44,7 +45,9 @@ type CreatedFindingOutput struct {
 // CreateFromFindingOutput is the vulnerability created, as GitLab's
 // API::Entities::Vulnerability exposes it. The fields GitLab answers null on
 // every vulnerability since it retired them (start_date, due_date,
-// last_edited_at and the editor and updater IDs) are left out.
+// last_edited_at and the editor and updater IDs) are left out. The
+// confirmation's author and instant are read from the captured response
+// (ADR-0021), since client-go's ProjectVulnerability models neither.
 type CreateFromFindingOutput struct {
 	toolutil.HintableOutput
 	ID                      int64                 `json:"id"`
@@ -61,10 +64,12 @@ type CreateFromFindingOutput struct {
 	AuthorID                int64                 `json:"author_id,omitempty"`
 	ResolvedByID            int64                 `json:"resolved_by_id,omitempty"`
 	DismissedByID           int64                 `json:"dismissed_by_id,omitempty"`
+	ConfirmedByID           int64                 `json:"confirmed_by_id,omitempty"`
 	CreatedAt               string                `json:"created_at,omitempty"`
 	UpdatedAt               string                `json:"updated_at,omitempty"`
 	ResolvedAt              string                `json:"resolved_at,omitempty"`
 	DismissedAt             string                `json:"dismissed_at,omitempty"`
+	ConfirmedAt             string                `json:"confirmed_at,omitempty"`
 	WebURL                  string                `json:"web_url,omitempty"`
 	Finding                 *CreatedFindingOutput `json:"finding,omitempty"`
 }
@@ -86,6 +91,7 @@ func CreateFromFinding(ctx context.Context, client *gitlabclient.Client, input C
 	if input.FindingID <= 0 {
 		return CreateFromFindingOutput{}, toolutil.ErrRequiredInt64(op, "finding_id")
 	}
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	//nolint:staticcheck // SA1019: the REST route this action reaches has no GraphQL twin; client-go deprecates the method with the API
 	vuln, _, err := client.GL().ProjectVulnerabilities.CreateVulnerability(string(input.ProjectID),
 		&gl.CreateVulnerabilityOptions{FindingID: new(input.FindingID)}, gl.WithContext(ctx))
@@ -98,7 +104,21 @@ func CreateFromFinding(ctx context.Context, client *gitlabclient.Client, input C
 		}
 		return CreateFromFindingOutput{}, toolutil.WrapErrWithMessage(op, err)
 	}
-	return createdVulnerabilityOutput(vuln), nil
+	var confirmation createdConfirmation
+	if err = captured.Decode(&confirmation); err != nil {
+		return CreateFromFindingOutput{}, toolutil.WrapErr(op, err)
+	}
+	out := createdVulnerabilityOutput(vuln)
+	out.ConfirmedByID = confirmation.ConfirmedByID
+	out.ConfirmedAt = formatRESTTime(confirmation.ConfirmedAt)
+	return out, nil
+}
+
+// createdConfirmation is what the creation's answer carries beside
+// client-go's decode: who confirmed the vulnerability and when.
+type createdConfirmation struct {
+	ConfirmedByID int64      `json:"confirmed_by_id"`
+	ConfirmedAt   *time.Time `json:"confirmed_at"`
 }
 
 // createdVulnerabilityOutput maps client-go's vulnerability onto the output,
