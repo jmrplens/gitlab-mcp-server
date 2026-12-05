@@ -16,6 +16,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/debiandistributions"
 	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/fixture"
@@ -106,7 +107,12 @@ func assertDebianDistributionLifecycle(e *harness.Env, s *harness.Session, a deb
 	if got.ID != created.ID {
 		e.T.Errorf("%s answered %+v, want distribution %d", a.get, got, created.ID)
 	}
-	key := harness.Do[debiandistributions.KeyOutput](s, a.keyGet, named)
+	// GitLab generates a distribution's signing key in a Sidekiq job the
+	// create enqueues (Packages::Debian::GenerateDistributionWorker), and
+	// answers the key route 404 until that job has run.
+	key := harness.Eventually(s, a.keyGet, named, 2*time.Second, 2*time.Minute, func(k debiandistributions.KeyOutput) bool {
+		return k.PublicKey != ""
+	})
 	if !strings.Contains(key.PublicKey, "BEGIN PGP PUBLIC KEY BLOCK") {
 		e.T.Errorf("%s answered %q, want an armored public key", a.keyGet, firstLine(key.PublicKey))
 	}

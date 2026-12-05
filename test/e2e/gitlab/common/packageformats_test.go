@@ -192,11 +192,15 @@ func TestPackageFormats_FeedsAndRemotes_AnswerForAnyProject(t *testing.T) {
 			doc, err := harness.Try[packageformats.DocumentOutput](s, id, withParams(numeric, map[string]any{"package_name": absentPackage}))
 			e.T.Logf("%s for an absent package answered %d bytes (%v)", id, doc.SizeBytes, err)
 		}
-		_, err := harness.Try[packageformats.DocumentOutput](s, actionNugetV2PackageGet, withParams(numeric, map[string]any{"package_name": absentPackage, "package_version": "1.0.0"}))
-		if err == nil {
-			e.T.Errorf("%s answered an entry for a package the feed does not hold", actionNugetV2PackageGet)
-		} else if !harness.RefusedByGitLab(err) {
-			e.T.Errorf("%s did not reach the feed: %s", actionNugetV2PackageGet, firstLine(err.Error()))
+		// GitLab builds the V2 entry from the name and version the route names
+		// (Packages::Nuget::OdataPackageEntryService) without looking the
+		// package up, so a package the feed does not hold is answered an entry
+		// all the same, naming that version and the download it would have.
+		entry := harness.Do[packageformats.DocumentOutput](s, actionNugetV2PackageGet, withParams(numeric, map[string]any{"package_name": absentPackage, "package_version": "1.0.0"}))
+		for _, want := range []string{"<entry", absentPackage, "<d:Version>1.0.0</d:Version>"} {
+			if !strings.Contains(entry.Content, want) {
+				e.T.Errorf("%s answered %q, want an OData entry holding %q", actionNugetV2PackageGet, firstLine(entry.Content), want)
+			}
 		}
 
 		for _, call := range []struct {
