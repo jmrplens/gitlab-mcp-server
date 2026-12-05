@@ -358,7 +358,9 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 		if err != nil {
 			t.Fatalf(fmtListToolsErr, err)
 		}
-		// 1558 = 1526 + the thirty-two admin actions of R-ROUTE layer S6
+		// 1595 = 1558 + the thirty-seven actions of R-ROUTE layer S7 (issues
+		// 1952 and 1950), nineteen Free and eighteen Premium. The 1558 was
+		// 1526 + the thirty-two admin actions of R-ROUTE layer S6
 		// (issues 1954 and 1948), twenty-four Free, four Premium and four
 		// Ultimate. The 1526 was 1495 + the thirty-one work item REST relation and child
 		// actions of R-ROUTE layer S5 (issue 1942), twenty Free and eleven
@@ -409,7 +411,7 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 		// 1073 was 1065 + 7 work item saved view actions (get/list/create/
 		// update/delete/subscribe/unsubscribe, Free, client-go v2.62.0)
 		// + 1 Dependency Firewall package evaluation (Premium).
-		const expectedTools = 1558
+		const expectedTools = 1595
 		if len(result.Tools) != expectedTools {
 			t.Errorf("tool count = %d, want %d", len(result.Tools), expectedTools)
 			for _, tool := range result.Tools {
@@ -425,7 +427,8 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 			t.Fatalf(fmtListToolsErr, err)
 		}
 		t.Logf("CE tool count: %d", len(result.Tools))
-		// 1124 = 1100 + the twenty-four Free admin actions of R-ROUTE layer
+		// 1143 = 1124 + the nineteen Free actions of R-ROUTE layer S7
+		// (issues 1952 and 1950). The 1124 was 1100 + the twenty-four Free admin actions of R-ROUTE layer
 		// S6 (issues 1954 and 1948). The 1100 was 1080 + the twenty Free actions of R-ROUTE layer S5 (issue
 		// 1942). The 1080 was 1052 + the twenty-eight Free actions of R-ROUTE layer S4
 		// (issue 1941). The 1052 was 1032 + the twenty Free actions of R-ROUTE layer S3 (issue
@@ -461,7 +464,7 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 		// (group_webhooks.md and merge request dependencies are
 		// Premium/Ultimate). See cmd/audit_edition_tier. The base moved from
 		// 861 with the 7 work item saved view actions, which are Free.
-		const expectedTools = 1124
+		const expectedTools = 1143
 		if len(result.Tools) != expectedTools {
 			t.Errorf("tool count = %d, want %d", len(result.Tools), expectedTools)
 			for _, tool := range result.Tools {
