@@ -27,8 +27,9 @@ type AvatarDownloadInput struct {
 	GroupID toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
 }
 
-// AvatarDownloadOutput is a group's avatar, base64-encoded, with the media
-// type GitLab served it as.
+// AvatarDownloadOutput is a group's avatar, base64-encoded, with its media
+// type: the one GitLab served it as, or the one its bytes are sniffed as when
+// GitLab named only application/octet-stream ([avatarContentType]).
 type AvatarDownloadOutput struct {
 	toolutil.HintableOutput
 	GroupID       string `json:"group_id"`
@@ -63,11 +64,34 @@ func AvatarDownload(ctx context.Context, client *gitlabclient.Client, input Avat
 		return AvatarDownloadOutput{}, err
 	}
 	out := AvatarDownloadOutput{GroupID: string(input.GroupID), SizeBytes: len(data), ContentBase64: base64.StdEncoding.EncodeToString(data)}
+	served := ""
 	if resp != nil && resp.Response != nil {
-		out.ContentType = resp.Header.Get("Content-Type")
+		served = resp.Header.Get("Content-Type")
 	}
+	out.ContentType = avatarContentType(served, data)
 	return out, nil
 }
+
+// avatarContentType is the media type an avatar is published under: the one
+// GitLab served, unless GitLab named none or application/octet-stream, which
+// is what it names for every avatar it serves from local storage
+// (present_disk_file! in lib/api/helpers.rb). Then it is the type the bytes
+// are sniffed as, so a PNG is published as image/png and shown as the image
+// it is, and bytes nothing recognizes keep what GitLab said.
+func avatarContentType(served string, data []byte) string {
+	mediaType, _, _ := strings.Cut(served, ";")
+	mediaType = strings.TrimSpace(strings.ToLower(mediaType))
+	if mediaType != "" && mediaType != octetStream {
+		return served
+	}
+	if sniffed := http.DetectContentType(data); sniffed != octetStream {
+		return sniffed
+	}
+	return served
+}
+
+// octetStream is the media type that says nothing about what the bytes are.
+const octetStream = "application/octet-stream"
 
 // avatarImageType is the media type an avatar is shown as an image under, or
 // "" for one that is not an image a client renders.

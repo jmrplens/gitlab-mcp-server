@@ -33,11 +33,13 @@ type hierarchyFixture struct {
 	member                 fixture.User
 }
 
-// buildHierarchyFixture creates the three groups and the member.
+// buildHierarchyFixture creates the three groups and the member. The two
+// subgroups take short names: three generated names would make the
+// grandchild's full path longer than the 255 characters GitLab allows.
 func buildHierarchyFixture(e *harness.Env) hierarchyFixture {
 	top := fixture.NewGroup(e, fixture.WithGroupNamePrefix("hierarchy"))
-	child := fixture.NewSubgroup(e, top)
-	grandchild := fixture.NewSubgroup(e, child)
+	child := fixture.NewSubgroup(e, top, fixture.WithShortGroupName("child"))
+	grandchild := fixture.NewSubgroup(e, child, fixture.WithShortGroupName("grandchild"))
 	member := fixture.NewUser(e, "hierarchy")
 	fixture.AddGroupMember(e, top, member, gl.DeveloperPermissions)
 	return hierarchyFixture{top: top, child: child, grandchild: grandchild, member: member}

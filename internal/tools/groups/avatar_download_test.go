@@ -50,6 +50,41 @@ func TestAvatarDownload_Success_AnswersTheImage(t *testing.T) {
 	}
 }
 
+// TestAvatarDownload_ServedAsOctetStream_PublishesTheSniffedType holds the
+// download to the media type the bytes are, when GitLab names only
+// application/octet-stream as it does for an avatar in local storage or names
+// none, and to what GitLab said when nothing recognizes the bytes.
+func TestAvatarDownload_ServedAsOctetStream_PublishesTheSniffedType(t *testing.T) {
+	unknown := []byte{0x00, 0x01, 0x02, 0x03}
+	tests := []struct {
+		name   string
+		served string
+		body   []byte
+		want   string
+	}{
+		{name: "png as octet-stream", served: "application/octet-stream", body: pngHeader, want: "image/png"},
+		{name: "png with no type", served: "", body: pngHeader, want: "image/png"},
+		{name: "png as octet-stream with a parameter", served: "Application/Octet-Stream; charset=binary", body: pngHeader, want: "image/png"},
+		{name: "unrecognized bytes", served: "application/octet-stream", body: unknown, want: "application/octet-stream"},
+		{name: "a named type is kept", served: "image/jpeg", body: pngHeader, want: "image/jpeg"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header()["Content-Type"] = []string{tt.served}
+				_, _ = w.Write(tt.body)
+			}))
+			out, err := AvatarDownload(t.Context(), client, AvatarDownloadInput{GroupID: "7"})
+			if err != nil {
+				t.Fatalf("AvatarDownload() error: %v", err)
+			}
+			if out.ContentType != tt.want {
+				t.Errorf("ContentType = %q, want %q", out.ContentType, tt.want)
+			}
+		})
+	}
+}
+
 // TestFormatAvatarDownloadMarkdown_NotARasterImage_IsTextAlone holds an SVG,
 // a body that is not an image and one that does not decode to a result of
 // the card alone.
