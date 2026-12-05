@@ -55,7 +55,9 @@ func TestGroupHookEvents_AfterATestDelivery_ListIt(t *testing.T) {
 		params := map[string]any{"group_id": f.group.IDParam()}
 
 		added := harness.Do[groups.HookOutput](s, actionGroupHookAdd, withParams(params, map[string]any{
-			"url": fixture.ServiceURL(e, "/group-hook-events"), "push_events": true,
+			// A path the fixture service answers 200: GitLab answers the test
+			// delivery 422 when the endpoint answers an error.
+			"url": fixture.ServiceURL(e, "/group-hook"), "push_events": true,
 		}))
 		if added.ID == 0 {
 			e.T.Fatalf("hook_add answered %+v, want a hook with an ID", added)
@@ -151,7 +153,8 @@ func TestGroupMemberOverride_WithoutLDAP_IsRefused(t *testing.T) {
 // TestGroupMemberApproval_AwaitingMember_IsListedAndApproved holds a member
 // of each surface's own group for approval, finds it among the pending
 // members, approves it by its membership ID, holds it again and approves
-// every pending member at once, and leaves it active.
+// every pending member at once, and holds it a third time and makes it active
+// through the state update.
 func TestGroupMemberApproval_AwaitingMember_IsListedAndApproved(t *testing.T) {
 	e := harness.New(t, harness.Needs(harness.NeedAdmin))
 
@@ -190,9 +193,18 @@ func TestGroupMemberApproval_AwaitingMember_IsListedAndApproved(t *testing.T) {
 			e.T.Errorf("the pending members still hold %s after approve_all", f.member.Username)
 		}
 
+		// GitLab activates only an awaiting membership (Members::ActivateService
+		// answers "No memberships found" otherwise), so the member is held once
+		// more before the state update makes it active.
+		if third := harness.Do[toolutil.VoidOutput](s, actionGroupMemberStateUpdate, withParams(state, map[string]any{"state": "awaiting"})); third.Status != "success" {
+			e.T.Fatalf("the third state_update to awaiting answered %+v, want success", third)
+		}
 		active := harness.Do[toolutil.VoidOutput](s, actionGroupMemberStateUpdate, withParams(state, map[string]any{"state": "active"}))
 		if active.Status != "success" {
 			e.T.Errorf("state_update to active answered %+v, want success", active)
+		}
+		if after := harness.Do[groupmembers.PendingMembersOutput](s, actionGroupPendingMemberList, group); slices.Contains(pendingUsernames(after.Members), f.member.Username) {
+			e.T.Errorf("the pending members still hold %s after the state update to active", f.member.Username)
 		}
 	})
 }

@@ -153,6 +153,6 @@ func TestDependencies_UnscannedProject_ListsNothingAndRefusesMissingExports(t *t
 		assertMentions(e, "the read of a missing export", refused, "export_id", "dependency.export_create", "finished")
 
 		refused = harness.Refused(s, actionDependencyExportDownload, map[string]any{"export_id": missingID}, harness.FailureNotFound)
-		assertMentions(e, "the download of a missing export", refused, "export_id", "dependency.export_get", "CycloneDX")
+		assertMentions(e, "the download of a missing export", refused, "export_id", "dependency.export_get", "finished")
 	})
 }

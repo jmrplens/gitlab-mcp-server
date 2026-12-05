@@ -33,7 +33,6 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
-	"strings"
 	"testing"
 	"time"
 
@@ -55,7 +54,7 @@ const missingRecordID int64 = 999999999
 
 // TestAdminActiveContext_ConnectionsAndDeadQueue lists the ActiveContext
 // connections and, on an instance where none is active, holds every write
-// that names a connection to GitLab's 404 naming it and clears the dead
+// that names a connection to GitLab's 404 and clears the dead
 // queue, which is empty there, on every surface. The dead queue is
 // instance-wide, so the scenario holds the instance lock and runs alone.
 func TestAdminActiveContext_ConnectionsAndDeadQueue(t *testing.T) {
@@ -69,6 +68,11 @@ func TestAdminActiveContext_ConnectionsAndDeadQueue(t *testing.T) {
 			return
 		}
 
+		// GitLab's 404 names the connection ("404 Connection Not Found"), but
+		// client-go answers every 404 with its shared ErrNotFound and drops the
+		// body, so the refusal is held to its class. The listing above answered
+		// from the same family of routes, so the 404 is the record's, not that
+		// of a route GitLab did not mount.
 		missing := map[string]any{"connection_id": missingRecordID}
 		for _, call := range []struct {
 			action harness.ActionID
@@ -81,9 +85,7 @@ func TestAdminActiveContext_ConnectionsAndDeadQueue(t *testing.T) {
 			{action: actionAdminACDeadQueueReplay, params: map[string]any{"queue": "retry_queue"}},
 		} {
 			refusal := harness.Refused(s, call.action, call.params, harness.FailureNotFound)
-			if !strings.Contains(refusal, "Connection Not Found") {
-				e.T.Errorf("%s was refused with %q, want GitLab's 404 naming the connection", call.action, firstLine(refusal))
-			}
+			e.T.Logf("%s naming no connection is refused: %s", call.action, firstLine(refusal))
 		}
 
 		cleared := harness.Do[activecontext.DeadQueueClearOutput](s, actionAdminACDeadQueueClear, nil)
@@ -95,22 +97,13 @@ func TestAdminActiveContext_ConnectionsAndDeadQueue(t *testing.T) {
 // writes behind, answering 400 naming it while it is off.
 const settingZoektIndexing = "zoekt_indexing_enabled"
 
-// zoektSettingSettle is how long after zoekt_indexing_enabled changes every
+// settingsCacheSettle is how long after an application setting changes every
 // GitLab process answers by its new value: each keeps the application
 // settings in process memory for a minute (application_settings_cache_seconds,
 // app/models/concerns/cacheable_attributes.rb), which is why the probe of the
-// route met the 400 once right after the setting was turned on. The second on
-// top is margin, as for a feature flag.
-const zoektSettingSettle = time.Minute + time.Second
-
-// zoektFixture is a top-level group and a project in it. The group is the
-// namespace the scenario enables for exact code search: GitLab enables a
-// namespace's root and removes an enabled namespace by its root only, so a
-// subgroup or a personal namespace shared with other tests would not do.
-type zoektFixture struct {
-	group   fixture.Group
-	project fixture.Project
-}
+// Zoekt routes met the 400 once right after zoekt_indexing_enabled was turned
+// on. The second on top is margin, as for a feature flag.
+const settingsCacheSettle = time.Minute + time.Second
 
 // TestAdminZoekt_EnableIndexAndRemoveANamespace turns zoekt_indexing_enabled
 // on and, on an instance whose only Zoekt node is the offline one the Docker
@@ -120,14 +113,21 @@ type zoektFixture struct {
 // its replica count, removes it from every node (node_id 0 again) and finds
 // the override gone with it. The setting is instance-wide, so the scenario
 // holds the instance lock, runs alone and puts the setting back.
+//
+// The group is shared: it is the namespace the scenario enables for exact code
+// search, and GitLab enables a namespace's root and removes an enabled
+// namespace by its root only, so a subgroup or a personal namespace shared
+// with other tests would not do. The project each surface indexes is its own,
+// because GitLab deduplicates the indexing job of a project until it has run
+// (Search::Zoekt::IndexingTaskWorker, deduplicate :until_executed) and answers
+// a deduplicated request with no job ID.
 func TestAdminZoekt_EnableIndexAndRemoveANamespace(t *testing.T) {
 	e := harness.New(t, harness.Needs(harness.Tier(edition.Premium), harness.NeedAdmin),
 		harness.Locks(harness.LockInstanceGlobal), harness.Serial())
 	enableZoektIndexing(e)
-	harness.SurfacesWith(e, func(e *harness.Env) zoektFixture {
-		group := fixture.NewGroup(e, fixture.WithGroupNamePrefix("adm-zoekt"))
-		return zoektFixture{group: group, project: fixture.NewProject(e, fixture.InGroup(group), fixture.WithNamePrefix("adm-zoekt"))}
-	}, func(e *harness.Env, surface harness.Surface, f zoektFixture) {
+	harness.SurfacesWith(e, func(e *harness.Env) fixture.Group {
+		return fixture.NewGroup(e, fixture.WithGroupNamePrefix("adm-zoekt"))
+	}, func(e *harness.Env, surface harness.Surface, group fixture.Group) {
 		s := e.On(surface)
 		nodes := harness.Do[zoekt.NodeListOutput](s, actionAdminZoektNodeList, nil)
 		if others := zoektNodesBesides(nodes.Nodes, e.Setting(fixture.SettingZoektNodeID)); others > 0 {
@@ -135,31 +135,37 @@ func TestAdminZoekt_EnableIndexAndRemoveANamespace(t *testing.T) {
 			return
 		}
 
-		indexed := harness.Do[zoekt.ProjectIndexOutput](s, actionAdminZoektProjectIndex, map[string]any{"project_id": f.project.ID})
+		project := fixture.NewProject(e, fixture.InGroup(group), fixture.WithNamePrefix("adm-zoekt"))
+		indexed := harness.Do[zoekt.ProjectIndexOutput](s, actionAdminZoektProjectIndex, map[string]any{"project_id": project.ID})
 		if indexed.JobID == "" {
 			e.T.Errorf("%s answered %+v, want the ID of the job it queued", actionAdminZoektProjectIndex, indexed)
 		}
 
-		named := map[string]any{"node_id": 0, "namespace_id": f.group.ID}
-		e.Defer("zoekt enabled namespace "+f.group.Path, func(ctx context.Context) error {
+		named := map[string]any{"node_id": 0, "namespace_id": group.ID}
+		e.Defer("zoekt enabled namespace "+group.Path, func(ctx context.Context) error {
 			if _, err := harness.Undo[toolutil.DeleteOutput](ctx, s, actionAdminZoektNamespaceRemove, named); err != nil {
-				e.T.Logf("best-effort removal of %s from exact code search answered: %v", f.group.Path, err)
+				e.T.Logf("best-effort removal of %s from exact code search answered: %v", group.Path, err)
 			}
 			return nil
 		})
 		enabled := harness.Do[zoekt.IndexedNamespace](s, actionAdminZoektNamespaceAssign, named)
-		if enabled.NamespaceID != f.group.ID || enabled.ZoektNodeID != nil {
-			e.T.Fatalf("%s answered %+v, want the group %d enabled with no node", actionAdminZoektNamespaceAssign, enabled, f.group.ID)
+		if enabled.NamespaceID != group.ID || enabled.ZoektNodeID != nil {
+			e.T.Fatalf("%s answered %+v, want the group %d enabled with no node", actionAdminZoektNamespaceAssign, enabled, group.ID)
 		}
 
-		override := map[string]any{"namespace_id": f.group.IDParam(), "number_of_replicas_override": 2}
+		override := map[string]any{"namespace_id": group.IDParam(), "number_of_replicas_override": 2}
 		updated := harness.Do[zoekt.IndexedNamespace](s, actionAdminZoektNamespaceUpdate, override)
-		if updated.NamespaceID != f.group.ID || updated.NumberOfReplicasOverride == nil || *updated.NumberOfReplicasOverride != 2 {
-			e.T.Errorf("%s answered %+v, want the group %d with an override of 2", actionAdminZoektNamespaceUpdate, updated, f.group.ID)
+		if updated.NamespaceID != group.ID || updated.NumberOfReplicasOverride == nil || *updated.NumberOfReplicasOverride != 2 {
+			e.T.Errorf("%s answered %+v, want the group %d with an override of 2", actionAdminZoektNamespaceUpdate, updated, group.ID)
 		}
 
+		// GitLab's 404 names the enabled namespace ("404 Zoekt::EnabledNamespace
+		// Not Found"), but client-go answers every 404 with its shared
+		// ErrNotFound and drops the body. The same update answered a moment
+		// ago, so the 404 is the enabled namespace's.
 		harness.DoVoid(s, actionAdminZoektNamespaceRemove, named)
-		harness.ExpectToolError(s, actionAdminZoektNamespaceUpdate, override, "Zoekt::EnabledNamespace Not Found")
+		refused := harness.Refused(s, actionAdminZoektNamespaceUpdate, override, harness.FailureNotFound)
+		e.T.Logf("%s after the removal is refused: %s", actionAdminZoektNamespaceUpdate, firstLine(refused))
 	})
 }
 
@@ -258,27 +264,27 @@ func enableZoektIndexing(e *harness.Env) {
 		return doErr
 	}
 	e.T.Cleanup(func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 2*zoektSettingSettle)
+		ctx, cancel := context.WithTimeout(context.Background(), 2*settingsCacheSettle)
 		defer cancel()
 		if offErr := put(ctx, false); offErr != nil {
 			e.T.Errorf("turning %s off again: %v", settingZoektIndexing, offErr)
 			return
 		}
-		if waitErr := awaitZoektSetting(ctx); waitErr != nil {
+		if waitErr := awaitSettingsCache(ctx); waitErr != nil {
 			e.T.Errorf("waiting for %s to be off everywhere: %v", settingZoektIndexing, waitErr)
 		}
 	})
 	if err = put(e.Ctx, true); err != nil {
 		e.T.Fatalf("turning %s on: %v", settingZoektIndexing, err)
 	}
-	if err = awaitZoektSetting(e.Ctx); err != nil {
+	if err = awaitSettingsCache(e.Ctx); err != nil {
 		e.T.Fatalf("waiting for %s to be on everywhere: %v", settingZoektIndexing, err)
 	}
 }
 
-// awaitZoektSetting holds for zoektSettingSettle, or until ctx ends.
-func awaitZoektSetting(ctx context.Context) error {
-	timer := time.NewTimer(zoektSettingSettle)
+// awaitSettingsCache holds for settingsCacheSettle, or until ctx ends.
+func awaitSettingsCache(ctx context.Context) error {
+	timer := time.NewTimer(settingsCacheSettle)
 	defer timer.Stop()
 	select {
 	case <-ctx.Done():

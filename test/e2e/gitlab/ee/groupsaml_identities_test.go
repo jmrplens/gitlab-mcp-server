@@ -9,8 +9,10 @@
 // route answers (ee/lib/api/provider_identity.rb): the listing with 400,
 // since the group has no SAML provider, and the read, the extern_uid update
 // and the delete with "404 Identity Not Found", since no identity carries
-// the uid. A route GitLab did not mount answers the catch-all 404 instead,
-// which neither assertion accepts.
+// the uid. client-go answers every 404 with its shared ErrNotFound and drops
+// the body, so those three are held to their class and the SAML hint; the
+// listing's 400, which no other route answers, is what shows the routes are
+// mounted.
 
 package ee
 
@@ -39,10 +41,10 @@ func TestGroupSAMLIdentities_NoSSO_EveryActionIsRefusedByItsRoute(t *testing.T) 
 		assertMentions(e, string(actionGroupSAMLIdentityList), refused, "400", "Bad request", "SAML SSO configured")
 
 		refused = harness.Refused(s, actionGroupSAMLIdentityGet, identity, harness.FailureNotFound)
-		assertMentions(e, string(actionGroupSAMLIdentityGet), refused, "Identity Not Found", "group.saml_identity_list")
+		assertMentions(e, string(actionGroupSAMLIdentityGet), refused, "group.saml_identity_list")
 		refused = harness.Refused(s, actionGroupSAMLIdentityUpdate, withParams(identity, map[string]any{"extern_uid": e.Name("new")}), harness.FailureNotFound)
-		assertMentions(e, string(actionGroupSAMLIdentityUpdate), refused, "Identity Not Found", "group.saml_identity_list")
+		assertMentions(e, string(actionGroupSAMLIdentityUpdate), refused, "group.saml_identity_list")
 		refused = harness.Refused(s, actionGroupSAMLIdentityDelete, identity, harness.FailureNotFound)
-		assertMentions(e, string(actionGroupSAMLIdentityDelete), refused, "Identity Not Found", "group.saml_identity_list")
+		assertMentions(e, string(actionGroupSAMLIdentityDelete), refused, "group.saml_identity_list")
 	})
 }
