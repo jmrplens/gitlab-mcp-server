@@ -112,9 +112,12 @@ func TestProjectRelations_Import_TracksTheRelation(t *testing.T) {
 		}
 		archive := harness.Do[projectimportexport.ExportDownloadOutput](s, actionProjectExportDownload, params)
 
-		started := harness.Do[projectimportexport.RelationImportOutput](s, actionRelationImport, map[string]any{
+		started, err := importPastSourceLag[projectimportexport.RelationImportOutput](e, s, actionRelationImport, map[string]any{
 			"path": target.Path, "relation": "issues", "content_base64": archive.ContentBase64,
 		})
+		if err != nil {
+			e.T.Fatalf("%s: %v", actionRelationImport, err)
+		}
 		if started.ID == 0 || started.Relation != "issues" {
 			e.T.Errorf("relation_import answered %+v, want a tracker of the issues relation", started)
 		}
@@ -168,13 +171,13 @@ func TestProjectImport_FetchedByGitLab_ReachGitLab(t *testing.T) {
 		s := e.On(surface)
 		name := e.Name("remoteimport")
 
-		urlImport, err := importPastSourceLag(e, s, actionImportFromURL, map[string]any{
+		urlImport, err := importPastSourceLag[projectimportexport.ImportStatusOutput](e, s, actionImportFromURL, map[string]any{
 			"url": absentImportURL, "path": name,
 		})
 		forgetImported(e, urlImport)
 		refusedByTheImport(e, actionImportFromURL, err, remoteImportURLBlocked)
 
-		s3Import, err := importPastSourceLag(e, s, actionImportFromS3, map[string]any{
+		s3Import, err := importPastSourceLag[projectimportexport.ImportStatusOutput](e, s, actionImportFromS3, map[string]any{
 			"region": "us-east-1", "bucket_name": absentImportBucket, "file_key": absentImportKey,
 			"access_key_id": "AKIAE2EABSENT", "secret_access_key": "e2e-absent-secret", "path": name + "-s3",
 		})
@@ -192,7 +195,7 @@ func TestProjectImport_FetchedByGitLab_ReachGitLab(t *testing.T) {
 		// and the check refuses the remote. A project access token is accepted
 		// whatever the user name, and neither half needs escaping.
 		clone := fixture.NewProjectAccessToken(e, source)
-		imported, err := importPastSourceLag(e, s, actionImportGit, map[string]any{
+		imported, err := importPastSourceLag[projectimportexport.ImportStatusOutput](e, s, actionImportGit, map[string]any{
 			"project_id": target.IDParam(), "import_url": fixture.InternalGitLabURL(e) + "/" + source.Path + ".git",
 			"import_url_user": gitImportUser, "import_url_password": clone.Value,
 		})
@@ -206,16 +209,18 @@ func TestProjectImport_FetchedByGitLab_ReachGitLab(t *testing.T) {
 }
 
 // importPastSourceLag sends an import and returns its first answer other
-// than a 403. The import routes refuse with 403 while their import source is
-// off, and a Puma process can serve the sources it cached for up to a minute
-// after the test enabled them; a route refuses so before it creates or
-// touches anything, so the next try starts from what the first found.
-func importPastSourceLag(e *harness.Env, s *harness.Session, id harness.ActionID, params map[string]any) (projectimportexport.ImportStatusOutput, error) {
+// than a 403. Every route of lib/api/project_import.rb, the relation import
+// included, refuses with 403 while its import source is off, and a Puma
+// process can serve the sources it cached for up to a minute after the test
+// enabled them, or after the test before it restored them; a route refuses
+// so before it creates or touches anything, so the next try starts from what
+// the first found.
+func importPastSourceLag[T any](e *harness.Env, s *harness.Session, id harness.ActionID, params map[string]any) (T, error) {
 	e.T.Helper()
-	var out projectimportexport.ImportStatusOutput
+	var out T
 	var err error
 	pollErr := harness.Poll(e.Ctx, settingsLagInterval, settingsLagWait, func() (bool, string, error) {
-		out, err = harness.Try[projectimportexport.ImportStatusOutput](s, id, params)
+		out, err = harness.Try[T](s, id, params)
 		if err != nil && strings.Contains(err.Error(), "403") {
 			return false, "the import source is not visible yet: " + firstLine(err.Error()), nil
 		}
