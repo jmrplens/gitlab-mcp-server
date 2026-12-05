@@ -20,10 +20,6 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/harness"
 )
 
-// defaultOrganizationID is the organization a self-managed instance creates
-// on install and puts every user in.
-const defaultOrganizationID = int64(1)
-
 // TestOrganizations_DefaultOrganization_ListsUpdatesAndHoldsEachRefusal
 // lists the default organization's users, makes a fresh user its owner and
 // puts the user back, and holds the create, delete, restore, user transfer,
