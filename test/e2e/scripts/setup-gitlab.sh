@@ -349,6 +349,34 @@ if [ "$ENTERPRISE_MODE" = "true" ]; then
     fi
 fi
 
+# 1a. On a licensed instance, stop the package metadata sync. The advisories
+# sync ingests GitLab's public advisory feed and publishes an
+# IngestedAdvisoryEvent for each advisory, and each one enqueues a
+# PackageMetadata::GlobalAdvisoryScanWorker in the default queue: a licensed
+# complete run found 1134 of them among the 1342 jobs enqueued, 277 seconds of
+# latency that every scenario waiting on a background job paid, until exports,
+# report ingestion and pipelines ran out of their waits. No scenario reads
+# synced package metadata, and an empty list of purl types is how the setting
+# turns every sync off (PackageMetadata::SyncConfiguration builds one sync per
+# permitted purl type). The setting is read back, because the PUT answers 200
+# for a parameter the instance ignores.
+if [ "$ENTERPRISE_MODE" = "true" ]; then
+    curl -sf "${GITLAB_URL}/api/v4/application/settings" \
+        -X PUT \
+        -H "Authorization: Bearer ${ROOT_TOKEN}" \
+        -H "Content-Type: application/json" \
+        -d '{"package_metadata_purl_types":[]}' > /dev/null 2>&1 || true
+    purl_types="$(curl -sf "${GITLAB_URL}/api/v4/application/settings" \
+        -H "Authorization: Bearer ${ROOT_TOKEN}" 2>/dev/null \
+        | python3 -I -c 'import json,sys; print(json.dumps(json.load(sys.stdin).get("package_metadata_purl_types")))' 2>/dev/null || true)"
+    if [ "$purl_types" = "[]" ]; then
+        echo "    Package metadata sync off (package_metadata_purl_types=[])"
+    else
+        echo "ERROR: package_metadata_purl_types reads ${purl_types:-nothing} after setting it to [], so the advisory sync would flood Sidekiq" >&2
+        exit 1
+    fi
+fi
+
 # 1b. Disable default branch protection so E2E tests can push to main,
 # reduce deletion_adjourned_period to 1 day (minimum) so permanent deletes work immediately,
 # and disable all rate limiting to avoid 429 errors during parallel E2E tests.

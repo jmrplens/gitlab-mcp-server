@@ -23,6 +23,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -144,14 +145,18 @@ const (
 // render_api_error!.
 const remoteImportURLBlocked = "File url is blocked"
 
+// gitImportUser is the user name the Git import sends with the source's
+// project access token, which GitLab authenticates by the token alone.
+const gitImportUser = "e2e-import"
+
 // TestProjectImport_FetchedByGitLab_ReachGitLab sends the imports GitLab
 // fetches itself, on every surface: from a URL and from an S3 bucket the
 // Docker instance cannot read an archive from, each held to the 400 the
 // create service answers naming the URL it blocked or the bucket it could
 // not open, which only that route writes, and from the Git repository of a
-// fixture project into an empty project, held to the import GitLab
-// accepted. The two remote imports refuse every call with 403 while the
-// gitlab_project import source is off, and the Git import while the git
+// fixture project into a project without a repository, held to the import
+// GitLab accepted. The two remote imports refuse every call with 403 while
+// the gitlab_project import source is off, and the Git import while the git
 // source is, as the instance leaves both, so the test holds the
 // instance-global lock and enables them for its length.
 func TestProjectImport_FetchedByGitLab_ReachGitLab(t *testing.T) {
@@ -163,13 +168,13 @@ func TestProjectImport_FetchedByGitLab_ReachGitLab(t *testing.T) {
 		s := e.On(surface)
 		name := e.Name("remoteimport")
 
-		urlImport, err := harness.Try[projectimportexport.ImportStatusOutput](s, actionImportFromURL, map[string]any{
+		urlImport, err := importPastSourceLag(e, s, actionImportFromURL, map[string]any{
 			"url": absentImportURL, "path": name,
 		})
 		forgetImported(e, urlImport)
 		refusedByTheImport(e, actionImportFromURL, err, remoteImportURLBlocked)
 
-		s3Import, err := harness.Try[projectimportexport.ImportStatusOutput](s, actionImportFromS3, map[string]any{
+		s3Import, err := importPastSourceLag(e, s, actionImportFromS3, map[string]any{
 			"region": "us-east-1", "bucket_name": absentImportBucket, "file_key": absentImportKey,
 			"access_key_id": "AKIAE2EABSENT", "secret_access_key": "e2e-absent-secret", "path": name + "-s3",
 		})
@@ -177,38 +182,100 @@ func TestProjectImport_FetchedByGitLab_ReachGitLab(t *testing.T) {
 		refusedByTheImport(e, actionImportFromS3, err, absentImportBucket)
 
 		source := fixture.NewProject(e, fixture.WithNamePrefix("gitsource"))
-		empty := fixture.NewProject(e, fixture.WithNamePrefix("gitempty"), fixture.WithoutReadme())
+		target := projectWithoutRepository(e)
 		// GitLab stores the import credentials on the target project's import
-		// data and clones with them, so the clone is given a read_repository
-		// deploy token of the source rather than the run's own admin token.
-		clone := fixture.NewProjectDeployToken(e, source)
-		gitParams := map[string]any{
-			"project_id": empty.IDParam(), "import_url": fixture.InternalGitLabURL(e) + "/" + source.Path + ".git",
-			"import_url_user": clone.Username, "import_url_password": clone.Value,
-		}
-		// Polled while it answers 403, because a Puma process can serve the
-		// sources it cached for up to a minute before the git source was
-		// enabled; the route refuses before it touches the project, so the
-		// next try finds it as empty as the first did.
-		var imported projectimportexport.ImportStatusOutput
-		err = harness.Poll(e.Ctx, settingsLagInterval, settingsLagWait, func() (bool, string, error) {
-			out, tryErr := harness.Try[projectimportexport.ImportStatusOutput](s, actionImportGit, gitParams)
-			if tryErr == nil {
-				imported = out
-				return true, "", nil
-			}
-			if strings.Contains(tryErr.Error(), "403") {
-				return false, "the git import source is not visible yet: " + firstLine(tryErr.Error()), nil
-			}
-			return false, "", tryErr
+		// data and clones with them, so the clone is given a token of the
+		// source project rather than the run's own admin token. Not a deploy
+		// token: the route percent-encodes the credentials into the URL and
+		// Import::ValidateRemoteGitEndpointService encodes them again, so the
+		// plus sign every deploy token username carries reaches Gitaly as %2B
+		// and the check refuses the remote. A project access token is accepted
+		// whatever the user name, and neither half needs escaping.
+		clone := fixture.NewProjectAccessToken(e, source)
+		imported, err := importPastSourceLag(e, s, actionImportGit, map[string]any{
+			"project_id": target.IDParam(), "import_url": fixture.InternalGitLabURL(e) + "/" + source.Path + ".git",
+			"import_url_user": gitImportUser, "import_url_password": clone.Value,
 		})
 		if err != nil {
 			e.T.Fatalf("%s: %v", actionImportGit, err)
 		}
-		if imported.ID != empty.ID || imported.ImportStatus == "" || imported.ImportStatus == "none" {
-			e.T.Errorf("import_git answered %+v, want project %d with the import scheduled", imported, empty.ID)
+		if imported.ID != target.ID || imported.ImportStatus == "" || imported.ImportStatus == "none" {
+			e.T.Errorf("import_git answered %+v, want project %d with the import scheduled", imported, target.ID)
 		}
 	})
+}
+
+// importPastSourceLag sends an import and returns its first answer other
+// than a 403. The import routes refuse with 403 while their import source is
+// off, and a Puma process can serve the sources it cached for up to a minute
+// after the test enabled them; a route refuses so before it creates or
+// touches anything, so the next try starts from what the first found.
+func importPastSourceLag(e *harness.Env, s *harness.Session, id harness.ActionID, params map[string]any) (projectimportexport.ImportStatusOutput, error) {
+	e.T.Helper()
+	var out projectimportexport.ImportStatusOutput
+	var err error
+	pollErr := harness.Poll(e.Ctx, settingsLagInterval, settingsLagWait, func() (bool, string, error) {
+		out, err = harness.Try[projectimportexport.ImportStatusOutput](s, id, params)
+		if err != nil && strings.Contains(err.Error(), "403") {
+			return false, "the import source is not visible yet: " + firstLine(err.Error()), nil
+		}
+		return true, "", nil
+	})
+	if pollErr != nil {
+		e.T.Fatalf("waiting for %s to be answered by more than the disabled import source: %v", id, pollErr)
+	}
+	return out, err
+}
+
+// projectWithoutRepository creates a project the Git import route accepts:
+// one with no repository and no import in progress, which it otherwise
+// refuses with 409 (lib/api/project_import.rb). Projects::CreateService
+// creates a repository for every project except one created as an import,
+// and POST /projects refuses an import_url that does not answer as a Git
+// remote before it creates anything, so the project comes from a file
+// import of bytes that are no archive: the create service accepts the
+// upload, the importer leaves the repository to the archive it never
+// extracts (Gitlab::ImportExport::Importer), and the import fails with no
+// repository behind it. The project is handed over once it has failed: the
+// retry of a failed import is what the route is for.
+func projectWithoutRepository(e *harness.Env) fixture.Project {
+	e.T.Helper()
+	name := e.Name("gitempty")
+	var started *gl.ImportStatus
+	err := harness.Poll(e.Ctx, settingsLagInterval, settingsLagWait, func() (bool, string, error) {
+		var importErr error
+		started, _, importErr = e.Client().GL().ProjectImportExport.ImportFromFile(strings.NewReader("not an archive"),
+			&gl.ImportFileOptions{Name: new(name), Path: new(name)}, gl.WithContext(e.Ctx))
+		if importErr != nil && strings.Contains(importErr.Error(), "403") {
+			return false, "the gitlab_project import source is not visible yet: " + firstLine(importErr.Error()), nil
+		}
+		return true, "", importErr
+	})
+	if err != nil {
+		e.T.Fatalf("importing %s from bytes that are no archive: %v", name, err)
+	}
+	project := fixture.Project{ID: started.ID, Path: started.PathWithNamespace, Name: started.Name}
+	e.Defer("project "+project.Path, func(ctx context.Context) error {
+		return fixture.DeleteProject(ctx, e.Client(), project.ID, project.Path)
+	})
+
+	err = harness.Poll(e.Ctx, importStatusInterval, importStatusWait, func() (bool, string, error) {
+		read, _, readErr := e.Client().GL().ProjectImportExport.ImportStatus(project.ID, gl.WithContext(e.Ctx))
+		if readErr != nil {
+			return false, "", readErr
+		}
+		switch read.ImportStatus {
+		case "failed":
+			return true, "", nil
+		case "finished":
+			return false, "", fmt.Errorf("the import of bytes that are no archive finished into %s", project.Path)
+		}
+		return false, "the import is " + read.ImportStatus, nil
+	})
+	if err != nil {
+		e.T.Fatalf("waiting for the import into %s to fail: %v", project.Path, err)
+	}
+	return project
 }
 
 // liftProjectImportLimit turns off the per-user rate limit of project
