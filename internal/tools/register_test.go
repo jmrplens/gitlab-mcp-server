@@ -358,7 +358,9 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 		if err != nil {
 			t.Fatalf(fmtListToolsErr, err)
 		}
-		// 1595 = 1558 + the thirty-seven actions of R-ROUTE layer S7 (issues
+		// 1615 = 1595 + the twenty Premium admin actions of search and
+		// indexing in R-ROUTE layer S8 (issue 1947). The 1595 was 1558 + the
+		// thirty-seven actions of R-ROUTE layer S7 (issues
 		// 1952 and 1950), nineteen Free and eighteen Premium. The 1558 was
 		// 1526 + the thirty-two admin actions of R-ROUTE layer S6
 		// (issues 1954 and 1948), twenty-four Free, four Premium and four
@@ -411,7 +413,7 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 		// 1073 was 1065 + 7 work item saved view actions (get/list/create/
 		// update/delete/subscribe/unsubscribe, Free, client-go v2.62.0)
 		// + 1 Dependency Firewall package evaluation (Premium).
-		const expectedTools = 1595
+		const expectedTools = 1615
 		if len(result.Tools) != expectedTools {
 			t.Errorf("tool count = %d, want %d", len(result.Tools), expectedTools)
 			for _, tool := range result.Tools {

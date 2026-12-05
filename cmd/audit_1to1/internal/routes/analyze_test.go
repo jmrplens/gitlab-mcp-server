@@ -1227,10 +1227,11 @@ var protocolDownloads = map[string]string{
 // No route is left a finding: a REST route whose operation an
 // action does over GraphQL is covered-by-graphql, a package manager's,
 // MLflow's, the GitLab Runner's, GitLab Duo's clients', an MCP client's or the
-// Snowplow collector's protocol is client-protocol, and the rest
-// is tracked by the issue of its domain, an administrator's, a GitLab.com
-// and a tier's route among them, under 1 issue, one for each of 1
-// domains of the catalog. A download is tracked even where its protocol is
+// Snowplow collector's protocol is client-protocol, and none is tracked:
+// R-ROUTE's waves and the stack after them reached every route a tracked row
+// named, so no route is left under the issue of its domain and the tracked
+// category holds nothing until a re-pin brings a route no action reaches. A
+// download is tracked even where its protocol is
 // client-protocol: a client-protocol route serves an index, a metadata
 // document, the URL or the location of the content, or takes an upload, and
 // what a package or a model version holds is served by a tracked route, so
@@ -1260,9 +1261,9 @@ func TestRun_Repository_AdjudicatesEveryRouteNoActionReaches(t *testing.T) {
 			mislabeled = append(mislabeled, route.Route)
 		}
 	}
-	want := map[string]int{categoryTracked: 20, categoryClientProtocol: 176, categoryCoveredByGraphQL: 51}
-	if !reflect.DeepEqual(categories, want) || len(issues) != 1 {
-		t.Errorf("declared %v under %d issues; want %v under one issue for each of 1 catalog domain", categories, len(issues), want)
+	want := map[string]int{categoryClientProtocol: 176, categoryCoveredByGraphQL: 51}
+	if !reflect.DeepEqual(categories, want) || len(issues) != 0 {
+		t.Errorf("declared %v under %d issues; want %v and no tracked route, so under no issue", categories, len(issues), want)
 	}
 	if len(public) != 0 || len(mislabeled) != 0 {
 		t.Errorf("%d public_endpoint routes tracked, want none; routes whose reason says they are public and they are not, or the reverse: %q", len(public), mislabeled)

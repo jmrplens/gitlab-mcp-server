@@ -971,7 +971,17 @@ const (
 	// Premium/Ultimate). See cmd/audit_edition_tier.
 	expectedBaseDynamicCatalogActions = 1147
 	// expectedEnterpriseDynamicCatalogActions identifies the expected enterprise dynamic catalog actions constant used by this package.
-	// 1599 = 1562 + the thirty-seven actions of R-ROUTE layer S7: its
+	// 1619 = 1599 + the twenty Premium admin actions of search and indexing
+	// in R-ROUTE layer S8 (issue 1947), routes only GitLab's Enterprise
+	// Edition codebase mounts: the seven admin.active_context_* actions of
+	// ActiveContext's connections, collections, enabled namespaces and dead
+	// queue, the six admin.zoekt_* actions of Zoekt's nodes, indexed
+	// namespaces, replica override and project index,
+	// admin.search_migration_list and search_migration_get,
+	// admin.elasticsearch_namespace_rollout and
+	// elasticsearch_namespace_rollback, and the three
+	// admin.knowledge_graph_namespace_* actions. The 1599 was 1562 + the
+	// thirty-seven actions of R-ROUTE layer S7: its
 	// nineteen Free ones (see the base count) and the eighteen only GitLab's
 	// Enterprise Edition codebase mounts, served from Premium:
 	// admin.ai_catalog_seed_external_agents and the five admin.experiment_*
@@ -1072,9 +1082,11 @@ const (
 	// 1069 + 7 work item saved view actions (get/list/create/update/
 	// delete/subscribe/unsubscribe, Free, client-go v2.62.0)
 	// + 1 Dependency Firewall package evaluation (Premium).
-	expectedEnterpriseDynamicCatalogActions = 1599
+	expectedEnterpriseDynamicCatalogActions = 1619
 	// expectedGitLabComEnterpriseCatalogActions identifies the expected GitLab com enterprise catalog actions constant used by this package.
-	// 1620 = 1583 + the thirty-seven actions of R-ROUTE layer S7 (see the
+	// 1640 = 1620 + the twenty admin actions of search and indexing in
+	// R-ROUTE layer S8 (see the self-managed enterprise count). The 1620 was
+	// 1583 + the thirty-seven actions of R-ROUTE layer S7 (see the
 	// self-managed enterprise count). The 1583 was 1551 + the thirty-two
 	// admin actions of R-ROUTE layer S6 (see the
 	// self-managed enterprise count). The 1551 was 1520 + the thirty-one
@@ -1122,7 +1134,7 @@ const (
 	// + 12 achievement actions (Free, client-go v2.64.0), and the 1083 was
 	// 1075 + 7 work item saved view actions (Free, client-go v2.62.0)
 	// + 1 Dependency Firewall package evaluation (Premium).
-	expectedGitLabComEnterpriseCatalogActions = 1620
+	expectedGitLabComEnterpriseCatalogActions = 1640
 )
 
 // TestActionCatalog_BaselineCountsDoNotRegress covers ActionCatalog with table-driven subtests for baseline counts do not regress.
