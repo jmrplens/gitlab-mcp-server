@@ -13,6 +13,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -102,7 +103,8 @@ func TestRelationsAndImports_SendTheirRoute(t *testing.T) {
 			check: func(t *testing.T, out any) {
 				t.Helper()
 				got := out.(RelationsExportStatusOutput)
-				if len(got.Relations) != 1 || got.Relations[0].Relation != "issues" || len(got.Relations[0].Batches) != 1 {
+				if len(got.Relations) != 1 || got.Relations[0].Relation != "issues" || got.Relations[0].Status != "finished" ||
+					len(got.Relations[0].Batches) != 1 || got.Relations[0].Batches[0].Status != "finished" || got.Relations[0].Batches[0].ObjectsCount != 4 {
 					t.Errorf("relations = %+v, want the one status as a list", got.Relations)
 				}
 			},
@@ -308,6 +310,67 @@ func TestRelationsAndImports_Refusals_CarryTheirHint(t *testing.T) {
 			client, _ := newRecorder(t, tt.status, `{"message":"refused"}`)
 			if err := tt.call(t.Context(), client); err == nil || !strings.Contains(err.Error(), tt.want) {
 				t.Fatalf("error = %v, want it to say %q", err, tt.want)
+			}
+		})
+	}
+}
+
+// TestRelationsExportStatus_IntegerStatuses_AreNamedByTheirState verifies
+// that the integers GitLab sends for a relation's export status and each
+// batch's are published as the names of the states they store: GitLab's
+// entities expose the status columns as stored, and the two models number
+// their states differently. An integer no state stores is kept as its text,
+// and a null status is empty.
+func TestRelationsExportStatus_IntegerStatuses_AreNamedByTheirState(t *testing.T) {
+	client, _ := newRecorder(t, http.StatusOK,
+		`[{"relation":"issues","status":1,"batched":true,"batches_count":3,"batches":[{"status":2,"batch_number":1},{"status":0,"batch_number":2},{"status":-1,"batch_number":3,"error":"boom"}]},`+
+			`{"relation":"labels","status":-2},{"relation":"milestones","status":0},{"relation":"releases","status":-1},{"relation":"boards","status":7},{"relation":"wikis","status":null}]`)
+	got, err := RelationsExportStatus(t.Context(), client, RelationsExportStatusInput{ProjectID: "5"})
+	if err != nil {
+		t.Fatalf("RelationsExportStatus() error = %v", err)
+	}
+	statuses := make([]string, 0, len(got.Relations))
+	for _, r := range got.Relations {
+		statuses = append(statuses, r.Relation+"="+r.Status)
+	}
+	if want := []string{"issues=finished", "labels=pending", "milestones=started", "releases=failed", "boards=7", "wikis="}; !slices.Equal(statuses, want) {
+		t.Errorf("statuses = %v, want %v", statuses, want)
+	}
+	batches := make([]string, 0, len(got.Relations[0].Batches))
+	for _, b := range got.Relations[0].Batches {
+		batches = append(batches, b.Status)
+	}
+	if want := []string{"started", "created", "failed"}; !slices.Equal(batches, want) || got.Relations[0].Batches[2].Error != "boom" {
+		t.Errorf("batches = %+v, want %v with the failed batch's error", got.Relations[0].Batches, want)
+	}
+}
+
+// TestRelationsExportStatus_StatusNeitherNameNorInteger_IsAnError verifies
+// that a status that is neither a state's name nor a stored integer, on a
+// relation or on one of its batches, fails the read with the relation it
+// belongs to named, rather than being published as an empty state.
+func TestRelationsExportStatus_StatusNeitherNameNorInteger_IsAnError(t *testing.T) {
+	tests := []struct {
+		name   string
+		answer string
+		want   []string
+	}{
+		{name: "relation status", answer: `[{"relation":"issues","status":true}]`, want: []string{`"issues"`, "neither a name nor a stored value"}},
+		{name: "fractional status", answer: `{"relation":"labels","status":1.5}`, want: []string{`"labels"`, "neither a name nor a stored value"}},
+		{name: "batch status", answer: `{"relation":"issues","status":1,"batches":[{"status":{},"batch_number":4}]}`, want: []string{`"issues"`, "batch 4"}},
+		{name: "one status of the wrong shape", answer: `{"relation":1,"status":1}`, want: []string{"decode the export status"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client, _ := newRecorder(t, http.StatusOK, tt.answer)
+			_, err := RelationsExportStatus(t.Context(), client, RelationsExportStatusInput{ProjectID: "5"})
+			if err == nil {
+				t.Fatal("RelationsExportStatus() succeeded, want the status refused")
+			}
+			for _, want := range tt.want {
+				if !strings.Contains(err.Error(), want) {
+					t.Errorf("error = %v, want it to say %s", err, want)
+				}
 			}
 		})
 	}

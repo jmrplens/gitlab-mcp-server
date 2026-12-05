@@ -23,6 +23,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"strings"
 	"testing"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
@@ -90,7 +91,7 @@ func TestProjectRelations_Export_FinishesAndDownloads(t *testing.T) {
 // gitlab_project import source enabled for the length of the test.
 func TestProjectRelations_Import_TracksTheRelation(t *testing.T) {
 	e := harness.New(t, harness.Needs(harness.NeedAdmin), harness.Locks(harness.LockInstanceGlobal))
-	enableImportSource(e)
+	enableImportSources(e, projectImportSource)
 
 	harness.EachSurface(e, func(e *harness.Env, surface harness.Surface) {
 		s := e.On(surface)
@@ -150,11 +151,12 @@ const remoteImportURLBlocked = "File url is blocked"
 // not open, which only that route writes, and from the Git repository of a
 // fixture project into an empty project, held to the import GitLab
 // accepted. The two remote imports refuse every call with 403 while the
-// gitlab_project import source is off, as the instance leaves it, so the
-// test holds the instance-global lock and enables it for its length.
+// gitlab_project import source is off, and the Git import while the git
+// source is, as the instance leaves both, so the test holds the
+// instance-global lock and enables them for its length.
 func TestProjectImport_FetchedByGitLab_ReachGitLab(t *testing.T) {
 	e := harness.New(t, harness.Needs(harness.NeedAdmin), harness.Locks(harness.LockInstanceGlobal))
-	enableImportSource(e)
+	enableImportSources(e, projectImportSource, gitImportSource)
 	liftProjectImportLimit(e)
 
 	harness.EachSurface(e, func(e *harness.Env, surface harness.Surface) {
@@ -180,10 +182,29 @@ func TestProjectImport_FetchedByGitLab_ReachGitLab(t *testing.T) {
 		// data and clones with them, so the clone is given a read_repository
 		// deploy token of the source rather than the run's own admin token.
 		clone := fixture.NewProjectDeployToken(e, source)
-		imported := harness.Do[projectimportexport.ImportStatusOutput](s, actionImportGit, map[string]any{
+		gitParams := map[string]any{
 			"project_id": empty.IDParam(), "import_url": fixture.InternalGitLabURL(e) + "/" + source.Path + ".git",
 			"import_url_user": clone.Username, "import_url_password": clone.Value,
+		}
+		// Polled while it answers 403, because a Puma process can serve the
+		// sources it cached for up to a minute before the git source was
+		// enabled; the route refuses before it touches the project, so the
+		// next try finds it as empty as the first did.
+		var imported projectimportexport.ImportStatusOutput
+		err = harness.Poll(e.Ctx, settingsLagInterval, settingsLagWait, func() (bool, string, error) {
+			out, tryErr := harness.Try[projectimportexport.ImportStatusOutput](s, actionImportGit, gitParams)
+			if tryErr == nil {
+				imported = out
+				return true, "", nil
+			}
+			if strings.Contains(tryErr.Error(), "403") {
+				return false, "the git import source is not visible yet: " + firstLine(tryErr.Error()), nil
+			}
+			return false, "", tryErr
 		})
+		if err != nil {
+			e.T.Fatalf("%s: %v", actionImportGit, err)
+		}
 		if imported.ID != empty.ID || imported.ImportStatus == "" || imported.ImportStatus == "none" {
 			e.T.Errorf("import_git answered %+v, want project %d with the import scheduled", imported, empty.ID)
 		}

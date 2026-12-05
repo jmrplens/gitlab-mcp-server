@@ -28,6 +28,7 @@ import (
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/workitemchildren"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/workitemrelations"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/fixture"
 	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/harness"
 )
@@ -153,14 +154,39 @@ func newWorkItemRelationsFixture(e *harness.Env) workItemRelationsFixture {
 	}
 	f.mrIID = mr.IID
 
+	// The tasks are created through a mutation of the fixture's own rather
+	// than client-go's CreateWorkItem, whose document selects Premium
+	// features (color, healthStatus, iteration, status, weight) that a CE
+	// schema does not define, so CE refuses it whole.
 	for i := range f.children {
-		child, _, createErr := gitlab.WorkItems.CreateWorkItem(project.Path, gl.WorkItemTypeTask, &gl.CreateWorkItemOptions{
-			Title: e.Name(fmt.Sprintf("task%d", i)), ParentID: new(issue.ID),
-		}, gl.WithContext(e.Ctx))
-		if createErr != nil {
-			e.T.Fatalf("creating task %d under issue #%d: %v", i, issue.IID, createErr)
+		var envelope struct {
+			Data struct {
+				WorkItemCreate struct {
+					WorkItem *struct {
+						ID string `json:"id"`
+					} `json:"workItem"`
+					Errors []string `json:"errors"`
+				} `json:"workItemCreate"`
+			} `json:"data"`
 		}
-		f.children[i] = child.ID
+		_, createErr := gitlab.GraphQL.Do(gl.GraphQLQuery{
+			Query: `mutation($path: ID!, $title: String!, $type: WorkItemsTypeID!, $parent: WorkItemID!) {
+  workItemCreate(input: {namespacePath: $path, title: $title, workItemTypeId: $type, hierarchyWidget: {parentId: $parent}}) { workItem { id } errors }
+}`,
+			Variables: map[string]any{
+				"path": project.Path, "title": e.Name(fmt.Sprintf("task%d", i)), "type": string(gl.WorkItemTypeTask),
+				"parent": toolutil.FormatGID("WorkItem", issue.ID),
+			},
+		}, &envelope, gl.WithContext(e.Ctx))
+		created := envelope.Data.WorkItemCreate
+		if createErr != nil || len(created.Errors) != 0 || created.WorkItem == nil {
+			e.T.Fatalf("creating task %d under issue #%d: %v %v", i, issue.IID, createErr, created.Errors)
+		}
+		_, id, parseErr := toolutil.ParseGID(created.WorkItem.ID)
+		if parseErr != nil {
+			e.T.Fatalf("reading the ID of task %d: %v", i, parseErr)
+		}
+		f.children[i] = id
 	}
 	return f
 }

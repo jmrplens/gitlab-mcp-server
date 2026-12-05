@@ -151,12 +151,15 @@ const transferReasonMaxRunes = 500
 //
 // The worker creates the item and stores the reason a moment later, in two
 // writes (Projects::TransferWorker and Namespaces::Groups::TransferWorker),
-// so a read between them finds the item without the reason. An item answered
-// with no reason is therefore read once more after [transferReasonRetry], and
-// no more: a reason still missing then is one GitLab did not store, or one it
-// cleared because the transfer was scheduled again, which a retry of the
-// worker does. A caller that goes away during the pause gets no reason and no
-// second read.
+// so a read between them finds the item without the reason. The second write
+// is the namespace's state transition, which a loaded instance has been seen
+// to take more than a second over. An item answered with no reason is
+// therefore read again after each [transferReasonRetry], up to
+// [transferReasonRereads] times, and the first answer that carries a reason,
+// or no item, or an error, is the last: a reason still missing after them is
+// one GitLab did not store, or one it cleared because the transfer was
+// scheduled again, which a retry of the worker does. A caller that goes away
+// during a pause gets no reason and no further read.
 func TransferFailureReason(ctx context.Context, client *gitlabclient.Client, todoID int64) string {
 	if !client.AtLeast(ctx, transferReasonMajor, transferReasonMinor) && client.Version() != "" {
 		return ""
@@ -168,20 +171,31 @@ func TransferFailureReason(ctx context.Context, client *gitlabclient.Client, tod
 	}
 	pause := time.NewTimer(transferReasonRetry)
 	defer pause.Stop()
-	select {
-	case <-ctx.Done():
-		return ""
-	case <-pause.C:
+	for range transferReasonRereads {
+		select {
+		case <-ctx.Done():
+			return ""
+		case <-pause.C:
+		}
+		//gitlab:request optional: the item is read again only while GitLab answers it without the reason it stores a moment after creating it
+		reason, item, err = queryTransferFailureReason(ctx, client, todoID)
+		if err != nil || !item || reason != "" {
+			return reason
+		}
+		pause.Reset(transferReasonRetry)
 	}
-	//gitlab:request optional: the item is read once more only when GitLab answered it without the reason it stores a moment after creating it
-	reason, _, _ = queryTransferFailureReason(ctx, client, todoID)
-	return reason
+	return ""
 }
 
-// transferReasonRetry is how long [TransferFailureReason] waits before it
-// reads an item that held no reason once more, a second. A variable so a test
-// waits a millisecond.
+// transferReasonRetry is how long [TransferFailureReason] waits before each
+// read of an item that held no reason, a second. A variable so a test waits a
+// millisecond.
 var transferReasonRetry time.Duration = 1e9
+
+// transferReasonRereads is how many times [TransferFailureReason] reads an
+// item that held no reason again, which bounds the wait a failed transfer's
+// report can add at five seconds.
+const transferReasonRereads = 5
 
 // queryTransferFailureReason sends [transferFailureReasonQuery] for the item
 // todoID with the caller's context and returns the reason cleaned, whether

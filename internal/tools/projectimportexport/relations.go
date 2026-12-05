@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
@@ -179,20 +180,92 @@ func RelationsExportStatus(ctx context.Context, client *gitlabclient.Client, inp
 	if err = sendJSON(ctx, client, http.MethodGet, fmt.Sprintf(relationsExportStatusPath, project), query, &raw); err != nil {
 		return RelationsExportStatusOutput{}, toolutil.WrapErrWithStatusHint(op, err, http.StatusNotFound, hintRelationsStatus)
 	}
-	var statuses []RelationExportOutput
+	var wires []relationExportWire
 	if trimmed := bytes.TrimSpace(raw); len(trimmed) > 0 && trimmed[0] == '{' {
-		var one RelationExportOutput
+		var one relationExportWire
 		if err = json.Unmarshal(trimmed, &one); err != nil {
 			return RelationsExportStatusOutput{}, toolutil.WrapErr(op, fmt.Errorf("decode the export status: %w", err))
 		}
-		statuses = []RelationExportOutput{one}
-	} else if err = json.Unmarshal(trimmed, &statuses); err != nil {
+		wires = []relationExportWire{one}
+	} else if err = json.Unmarshal(trimmed, &wires); err != nil {
 		return RelationsExportStatusOutput{}, toolutil.WrapErr(op, fmt.Errorf("decode the export statuses: %w", err))
 	}
-	if statuses == nil {
-		statuses = []RelationExportOutput{}
+	statuses := make([]RelationExportOutput, 0, len(wires))
+	for _, wire := range wires {
+		status, convErr := wire.output()
+		if convErr != nil {
+			return RelationsExportStatusOutput{}, toolutil.WrapErr(op, fmt.Errorf("decode the export status of %q: %w", wire.Relation, convErr))
+		}
+		statuses = append(statuses, status)
 	}
 	return RelationsExportStatusOutput{Relations: statuses}, nil
+}
+
+// GitLab's API::Entities::BulkImports::ExportStatus and ExportBatchStatus
+// expose the status column as stored, an integer, although their
+// documentation calls it a string of the state's name. These are the names of
+// the stored values, BulkImports::Export's PENDING, STARTED, FINISHED and
+// FAILED and BulkImports::ExportBatch's STATE_VALUES, which the output
+// publishes.
+var (
+	relationExportStatusNames = map[int64]string{-2: "pending", 0: "started", 1: "finished", -1: "failed"}
+	relationBatchStatusNames  = map[int64]string{0: "created", 1: "finished", 2: "started", -1: "failed"}
+)
+
+// relationExportWire is a relation's export status as GitLab sends it: the
+// status, and each batch's, as the integer GitLab stores, or as a name should
+// a release send one. Its own Status and Batches shadow the embedded output's,
+// so the decoder fills these and leaves those empty.
+type relationExportWire struct {
+	RelationExportOutput
+	Status  json.RawMessage     `json:"status"`
+	Batches []relationBatchWire `json:"batches,omitempty"`
+}
+
+// relationBatchWire is one batch of [relationExportWire].
+type relationBatchWire struct {
+	RelationBatchOutput
+	Status json.RawMessage `json:"status"`
+}
+
+// output names the export's status and its batches' by the states they hold.
+func (w relationExportWire) output() (RelationExportOutput, error) {
+	out := w.RelationExportOutput
+	var err error
+	if out.Status, err = statusName(w.Status, relationExportStatusNames); err != nil {
+		return RelationExportOutput{}, err
+	}
+	for _, batch := range w.Batches {
+		named := batch.RelationBatchOutput
+		if named.Status, err = statusName(batch.Status, relationBatchStatusNames); err != nil {
+			return RelationExportOutput{}, fmt.Errorf("batch %d: %w", named.BatchNumber, err)
+		}
+		out.Batches = append(out.Batches, named)
+	}
+	return out, nil
+}
+
+// statusName returns the name of the state a status value holds: a name as
+// sent, the name of a stored integer names knows, the integer itself as text
+// for one it does not, and "" for a status that is absent or null.
+func statusName(raw json.RawMessage, names map[int64]string) (string, error) {
+	raw = bytes.TrimSpace(raw)
+	if len(raw) == 0 || bytes.Equal(raw, []byte("null")) {
+		return "", nil
+	}
+	if raw[0] == '"' {
+		var name string
+		err := json.Unmarshal(raw, &name)
+		return name, err
+	}
+	var value int64
+	if err := json.Unmarshal(raw, &value); err != nil {
+		return "", fmt.Errorf("status %s is neither a name nor a stored value: %w", raw, err)
+	}
+	if name, ok := names[value]; ok {
+		return name, nil
+	}
+	return strconv.FormatInt(value, 10), nil
 }
 
 // RelationsExportDownloadInput names the relation export, or the batch of
