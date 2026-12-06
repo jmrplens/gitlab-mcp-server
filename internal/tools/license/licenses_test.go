@@ -9,6 +9,7 @@ package license
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
@@ -64,6 +65,15 @@ func TestList_PublishesEveryLicense(t *testing.T) {
 	}
 	if empty := FormatListMarkdown(ListOutput{}); empty != toolutil.EmptyMessage("licenses") {
 		t.Errorf("empty = %q", empty)
+	}
+	// GET /licenses answers API::Entities::GitlabLicense, which carries no
+	// active user count, so the listing publishes none rather than a 0.
+	published, err := json.Marshal(out)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	if strings.Contains(string(published), "active_users") {
+		t.Errorf("listing publishes active_users, which GET /licenses never sends: %s", published)
 	}
 }
 

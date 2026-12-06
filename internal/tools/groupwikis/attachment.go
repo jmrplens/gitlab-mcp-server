@@ -24,6 +24,13 @@ const groupWikiAttachmentsPath = "groups/%s/wikis/attachments"
 // opUploadAttachment names the upload in every error it wraps.
 const opUploadAttachment = "group_wiki_upload_attachment"
 
+// The hints a refused upload carries: the file on a 400, and the role and
+// license only where GitLab's answer leaves a missing permission open.
+const (
+	hintAttachmentInvalid   = "filename must be non-empty and the content valid"
+	hintAttachmentForbidden = "uploading a group wiki attachment requires the Developer role or higher and Premium or Ultimate"
+)
+
 // UploadAttachmentInput is a file to upload to a group wiki.
 type UploadAttachmentInput struct {
 	GroupID       toolutil.StringOrInt `json:"group_id"                 jsonschema:"Group ID or URL-encoded path,required"`
@@ -73,8 +80,7 @@ func UploadAttachment(ctx context.Context, client *gitlabclient.Client, input Up
 	}
 	var attachment gl.WikiAttachment
 	if _, err = client.GL().Do(req, &attachment); err != nil {
-		return AttachmentOutput{}, toolutil.WrapErrWithStatusHint(opUploadAttachment, err, http.StatusBadRequest,
-			"filename must be non-empty and the content valid; uploading a group wiki attachment requires the Developer role or higher and Premium/Ultimate")
+		return AttachmentOutput{}, wrapAttachmentErr(err)
 	}
 	return AttachmentOutput{
 		FileName: attachment.FileName,
@@ -83,4 +89,17 @@ func UploadAttachment(ctx context.Context, client *gitlabclient.Client, input Up
 		URL:      attachment.Link.URL,
 		Markdown: attachment.Link.Markdown,
 	}, nil
+}
+
+// wrapAttachmentErr names the file for an upload GitLab refused as invalid
+// and the role and license for one it refused as a missing permission.
+func wrapAttachmentErr(err error) error {
+	switch {
+	case toolutil.IsHTTPStatus(err, http.StatusBadRequest):
+		return toolutil.WrapErrWithHint(opUploadAttachment, err, hintAttachmentInvalid)
+	case toolutil.IsPermissionRefusal(err):
+		return toolutil.WrapErrWithHint(opUploadAttachment, err, hintAttachmentForbidden)
+	default:
+		return toolutil.WrapErrWithMessage(opUploadAttachment, err)
+	}
 }

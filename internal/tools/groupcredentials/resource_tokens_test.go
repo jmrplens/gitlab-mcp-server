@@ -226,6 +226,65 @@ func TestResourceTokens_SelfManaged_RefusalNamesGitLabCom(t *testing.T) {
 	}
 }
 
+// TestResourceTokens_Refusals_NameTheLicenseAndRoleOnlyForAPermissionRefusal
+// holds the license and role clause to an answer that leaves a missing
+// permission open: a 403 carries it, while a 404, a 401 GitLab said was
+// about the token and a conflict do not.
+func TestResourceTokens_Refusals_NameTheLicenseAndRoleOnlyForAPermissionRefusal(t *testing.T) {
+	tests := []struct {
+		name      string
+		status    int
+		body      string
+		wantOwner bool
+	}{
+		{name: "forbidden", status: http.StatusForbidden, body: `{"message":"403 Forbidden"}`, wantOwner: true},
+		{name: "not found", status: http.StatusNotFound, body: `{"error":"404 Not Found"}`},
+		{name: "rejected token", status: http.StatusUnauthorized, body: `{"error":"invalid_token","error_description":"Token is expired."}`},
+		{name: "conflict", status: http.StatusConflict, body: `{"message":"409 Conflict"}`},
+	}
+	calls := map[string]func(context.Context, *gitlab.Client) error{
+		"list": func(ctx context.Context, c *gitlab.Client) error {
+			_, err := ListResourceTokens(ctx, c, ListResourceTokensInput{GroupID: "acme"})
+			return err
+		},
+		"revoke": func(ctx context.Context, c *gitlab.Client) error {
+			return RevokeResourceToken(ctx, c, ResourceTokenInput{GroupID: "acme", TokenID: 1})
+		},
+		"rotate": func(ctx context.Context, c *gitlab.Client) error {
+			_, err := RotateResourceToken(ctx, c, RotateTokenInput{GroupID: "acme", TokenID: 1})
+			return err
+		},
+	}
+	for _, tt := range tests {
+		for action, call := range calls {
+			t.Run(tt.name+"/"+action, func(t *testing.T) {
+				var got atomic.Value
+				err := call(t.Context(), credentialClient(t, tt.status, tt.body, &got))
+				if err == nil {
+					t.Fatal("error = nil, want GitLab's refusal")
+				}
+				if named := strings.Contains(err.Error(), inventoryPermissionHint); named != tt.wantOwner {
+					t.Errorf("error = %v, names the license and role: %v, want %v", err, named, tt.wantOwner)
+				}
+			})
+		}
+	}
+}
+
+// TestRotatePersonalToken_MarksTheAnswerPersonal holds a personal token's
+// rotation to the mark its card reads, and a resource token's to none.
+func TestRotatePersonalToken_MarksTheAnswerPersonal(t *testing.T) {
+	var got atomic.Value
+	personal, err := RotatePersonalToken(t.Context(), credentialClient(t, http.StatusOK, rotatedTokenBody, &got), RotateTokenInput{GroupID: "acme", TokenID: 3})
+	if err != nil || !personal.Personal {
+		t.Errorf("personal rotation = %+v, %v; want it marked personal", personal, err)
+	}
+	resource, err := RotateResourceToken(t.Context(), credentialClient(t, http.StatusOK, rotatedTokenBody, &got), RotateTokenInput{GroupID: "acme", TokenID: 3})
+	if err != nil || resource.Personal {
+		t.Errorf("resource rotation = %+v, %v; want it not marked personal", resource, err)
+	}
+}
+
 // TestResourceTokens_CarryTheCallersContext holds each kind of request to
 // the handler's context.
 func TestResourceTokens_CarryTheCallersContext(t *testing.T) {
@@ -263,15 +322,17 @@ func TestFormatResourceTokenMarkdown(t *testing.T) {
 	listed := ResourceTokenOutput{ID: 11, Name: "ci|bot", ResourceType: "project", ResourceID: 5, AccessLevel: 40, Active: true}
 	rotated := listed
 	rotated.Token = "glpat-new-secret"
+	personal := ResourceTokenOutput{ID: 3, Name: "laptop", Active: true, Token: "glpat-new-secret", Personal: true}
 	cases := map[string]struct {
 		text    string
 		want    []string
 		notWant string
 	}{
-		"listed card":  {text: FormatResourceTokenMarkdown(listed), want: []string{"Access Token", "project 5", actionListResourceTokens}, notWant: "glpat"},
-		"rotated card": {text: FormatResourceTokenMarkdown(rotated), want: []string{"glpat-new-secret"}},
-		"table":        {text: FormatResourceTokenListMarkdown(ResourceTokenListOutput{Tokens: []ResourceTokenOutput{listed}}), want: []string{"ci&#124;bot", "project 5", actionRotateResourceToken}},
-		"empty":        {text: FormatResourceTokenListMarkdown(ResourceTokenListOutput{}), want: []string{"No group or project access tokens"}},
+		"listed card":      {text: FormatResourceTokenMarkdown(listed), want: []string{"Access Token", "project 5", actionListResourceTokens}, notWant: "glpat"},
+		"rotated card":     {text: FormatResourceTokenMarkdown(rotated), want: []string{"glpat-new-secret", actionListResourceTokens}, notWant: actionListPATs},
+		"rotated personal": {text: FormatResourceTokenMarkdown(personal), want: []string{"glpat-new-secret", actionListPATs}, notWant: actionListResourceTokens},
+		"table":            {text: FormatResourceTokenListMarkdown(ResourceTokenListOutput{Tokens: []ResourceTokenOutput{listed}}), want: []string{"ci&#124;bot", "project 5", actionRotateResourceToken}},
+		"empty":            {text: FormatResourceTokenListMarkdown(ResourceTokenListOutput{}), want: []string{"No group or project access tokens"}},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {

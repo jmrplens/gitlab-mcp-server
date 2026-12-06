@@ -78,15 +78,20 @@ func FormatListMarkdown(out ListOutput) string {
 	return b.String()
 }
 
-// FormatNoteMarkdown renders one comment on a group wiki page as a card.
+// FormatNoteMarkdown renders one comment on a group wiki page as a card. A
+// system note offers no edit or delete, since GitLab changes neither.
 func FormatNoteMarkdown(n NoteOutput) string {
+	var hints []string
+	if !n.System {
+		hints = []string{
+			toolutil.HintAction(actionGroupWikiNoteUpdate, "edit this note, given its note_id"),
+			toolutil.HintAction(actionGroupWikiNoteDelete, "remove this note, given its note_id"),
+		}
+	}
 	return toolutil.FormatNoteMarkdown(toNoteMarkdown(n), toolutil.NoteMarkdownOptions{
 		Title:           "Group Wiki Page Note",
 		IncludeInternal: true,
-		Hints: []string{
-			toolutil.HintAction(actionGroupWikiNoteUpdate, "edit this note, given its note_id"),
-			toolutil.HintAction(actionGroupWikiNoteDelete, "remove this note, given its note_id"),
-		},
+		Hints:           hints,
 	})
 }
 

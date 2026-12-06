@@ -75,7 +75,7 @@ func groupCredentialOptions(individualTool, description string) toolutil.ActionS
 	options := toolutil.ActionSpecOptions{
 		Aliases: []string{individualTool}, Usage: "Use to execute groupcredentials domain action.", Tags: []string{"group", "credential"},
 		RelatedActions: []string{actionGroupGet},
-		Edition:        "premium",
+		Edition:        "ultimate",
 		OpenWorld:      true,
 		OwnerPackage:   "groupcredentials",
 		IndividualTool: toolutil.IndividualToolSpec{Name: individualTool, Title: toolutil.TitleFromName(individualTool), Description: description},

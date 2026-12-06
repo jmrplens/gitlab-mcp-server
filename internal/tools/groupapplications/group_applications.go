@@ -24,9 +24,34 @@ const (
 	opDelete        = "group_application_delete"
 	paramGroupID    = "group_id"
 	paramAppID      = "application_id"
-	hintApplication = "verify group_id with group.get and application_id (the numeric id, not the OAuth client application_id string) with group.application_list; managing a group's applications requires the Owner role and GitLab 19.6 or later"
-	hintCreate      = "name, redirect_uri (an absolute URL, several written one per line) and scopes (space-separated, such as api read_user) are required; managing a group's applications requires the Owner role and GitLab 19.6 or later"
+	hintApplication = "verify group_id with group.get and application_id (the numeric id, not the OAuth client application_id string) with group.application_list; GitLab serves a group's applications from 19.6 on"
+	hintCreate      = "name, redirect_uri (an absolute URL, several written one per line) and scopes (space-separated, such as api read_user) are required"
+	hintOwnerRole   = "managing a group's applications requires the Owner role in the group"
 )
+
+// applicationHint is the hint a refused application request carries: the
+// identifiers always, and the Owner role only when GitLab's answer leaves a
+// missing permission open, so a token GitLab rejected is not sent to look
+// for a role.
+func applicationHint(err error) string {
+	if toolutil.IsPermissionRefusal(err) {
+		return hintApplication + "; " + hintOwnerRole
+	}
+	return hintApplication
+}
+
+// wrapCreateErr names the fields for a create GitLab refused as invalid and
+// the Owner role for one it refused as a missing permission.
+func wrapCreateErr(err error) error {
+	switch {
+	case toolutil.IsHTTPStatus(err, http.StatusBadRequest):
+		return toolutil.WrapErrWithHint(opCreate, err, hintCreate)
+	case toolutil.IsPermissionRefusal(err):
+		return toolutil.WrapErrWithHint(opCreate, err, hintOwnerRole)
+	default:
+		return toolutil.WrapErrWithMessage(opCreate, err)
+	}
+}
 
 // Output is one OAuth application a group owns. Secret is set only on the
 // answer of a create, the one time GitLab shows it.
@@ -87,7 +112,7 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
 	apps, resp, err := client.GL().GroupApplications.ListGroupApplications(input.GroupID.String(), opts, gl.WithContext(ctx))
 	if err != nil {
-		return ListOutput{}, toolutil.WrapErrWithHint(opList, err, hintApplication)
+		return ListOutput{}, toolutil.WrapErrWithHint(opList, err, applicationHint(err))
 	}
 	out := ListOutput{Applications: make([]Output, 0, len(apps)), Pagination: toolutil.PaginationFromResponse(resp)}
 	for _, app := range apps {
@@ -104,7 +129,7 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (Outp
 	}
 	app, _, err := client.GL().GroupApplications.GetGroupApplication(input.GroupID.String(), input.ApplicationID, gl.WithContext(ctx))
 	if err != nil {
-		return Output{}, toolutil.WrapErrWithHint(opGet, err, hintApplication)
+		return Output{}, toolutil.WrapErrWithHint(opGet, err, applicationHint(err))
 	}
 	return toOutput(app), nil
 }
@@ -135,7 +160,7 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 	}
 	app, _, err := client.GL().GroupApplications.CreateGroupApplication(input.GroupID.String(), opts, gl.WithContext(ctx))
 	if err != nil {
-		return Output{}, toolutil.WrapErrWithStatusHint(opCreate, err, http.StatusBadRequest, hintCreate)
+		return Output{}, wrapCreateErr(err)
 	}
 	out := toOutput(app)
 	out.Secret = app.Secret
@@ -160,7 +185,7 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 	}
 	app, _, err := client.GL().GroupApplications.UpdateGroupApplication(input.GroupID.String(), input.ApplicationID, opts, gl.WithContext(ctx))
 	if err != nil {
-		return Output{}, toolutil.WrapErrWithHint(opUpdate, err, hintApplication)
+		return Output{}, toolutil.WrapErrWithHint(opUpdate, err, applicationHint(err))
 	}
 	return toOutput(app), nil
 }
@@ -173,7 +198,7 @@ func Delete(ctx context.Context, client *gitlabclient.Client, input GetInput) er
 		return err
 	}
 	if _, err := client.GL().GroupApplications.DeleteGroupApplication(input.GroupID.String(), input.ApplicationID, gl.WithContext(ctx)); err != nil {
-		return toolutil.WrapErrWithHint(opDelete, err, hintApplication)
+		return toolutil.WrapErrWithHint(opDelete, err, applicationHint(err))
 	}
 	return nil
 }

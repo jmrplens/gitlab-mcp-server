@@ -17,6 +17,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
@@ -76,10 +77,13 @@ func TestGroupApplications_CreateReadUpdateDelete(t *testing.T) {
 		}
 
 		harness.DoVoid(s, actionGroupApplicationDelete, byID)
-		// The not-found card's hint names the listing inside a sentence, which
-		// the server resolves for each surface, so the expectation comes from
-		// the session.
-		harness.ExpectToolError(s, actionGroupApplicationGet, byID, s.NextStepMention(actionGroupApplicationList))
+		// The read after the delete is GitLab's 404, and its not-found card's
+		// hint names the listing inside a sentence, which the server resolves
+		// for each surface, so the expectation comes from the session.
+		mention := s.NextStepMention(actionGroupApplicationList)
+		if gone := harness.Refused(s, actionGroupApplicationGet, byID, harness.FailureNotFound); !strings.Contains(gone, mention) {
+			e.T.Errorf("%s answered %s, want the not-found hint to name %s", actionGroupApplicationGet, gone, mention)
+		}
 	})
 }
 

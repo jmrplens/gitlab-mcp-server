@@ -129,7 +129,9 @@ func FormatSSHKeyListMarkdown(out SSHKeyListOutput) string {
 
 // FormatResourceTokenMarkdown renders one token of the inventory as a card.
 // A rotation's answer carries the new token, which the card shows once as a
-// secret with the advice to store it; a listing's row never does.
+// secret with the advice to store it; a listing's row never does. A
+// personal access token's rotation points at the inventory of personal
+// tokens, the one that lists it, rather than at the group and project ones.
 func FormatResourceTokenMarkdown(out ResourceTokenOutput) string {
 	var b strings.Builder
 	c := toolutil.NewCard(&b, fmt.Sprintf("Access Token: %s (ID: %d)", out.Name, out.ID))
@@ -145,6 +147,10 @@ func FormatResourceTokenMarkdown(out ResourceTokenOutput) string {
 	c.Time("Created", out.CreatedAt)
 	c.Time(labelLastUsed, out.LastUsedAt)
 	c.Secret("Token", out.Token)
+	if out.Personal {
+		c.End(toolutil.HintAction(actionListPATs, "see the group's other personal access tokens"))
+		return b.String()
+	}
 	c.End(
 		toolutil.HintAction(actionListResourceTokens, "see the group's other access tokens"),
 	)

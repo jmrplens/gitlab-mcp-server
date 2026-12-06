@@ -87,6 +87,9 @@ func TestAdminDatabase_MigrationsAndDictionary(t *testing.T) {
 // and, on every surface, the first by the trailing number of its ID, and
 // holds the stop and restart of a finished one to GitLab's 422. An operation
 // in any other state is only read, so the scenario never stops real work.
+// The two reads are held to the same ID only: an operation still running can
+// finish or pause between them, so the state that decides is the one the
+// detail read answered last.
 func TestAdminDatabase_BatchedOperations(t *testing.T) {
 	e := harness.New(t, harness.Needs(harness.NeedAdmin))
 	harness.EachSurface(e, func(e *harness.Env, surface harness.Surface) {
@@ -103,11 +106,11 @@ func TestAdminDatabase_BatchedOperations(t *testing.T) {
 		}
 		named := map[string]any{"id": id, "database": mainDatabase}
 		got := harness.Do[dbmigrations.BatchedOperation](s, actionAdminBBOGet, named)
-		if got.ID != first.ID || got.Status != first.Status {
-			e.T.Errorf("%s answered %+v, want operation %s", actionAdminBBOGet, got, first.ID)
+		if got.ID != first.ID || got.Status == "" {
+			e.T.Errorf("%s answered %+v, want operation %s with its state", actionAdminBBOGet, got, first.ID)
 		}
-		if first.Status != batchedOperationEnd {
-			e.T.Logf("operation %s is %s, so its stop and restart are not sent", first.ID, first.Status)
+		if got.Status != batchedOperationEnd {
+			e.T.Logf("operation %s is %s, so its stop and restart are not sent", first.ID, got.Status)
 			return
 		}
 		holdRefusal(e, s, actionAdminBBOStop, named, refusalStopOnlyRunning)

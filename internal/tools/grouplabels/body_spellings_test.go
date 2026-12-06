@@ -111,8 +111,16 @@ func TestBodySpellings_InvalidInput_IsRefusedBeforeAnyRequest(t *testing.T) {
 			_, err := UpdateByBody(ctx, c, UpdateByBodyInput{GroupID: "acme", LabelID: &id, Name: "bug"})
 			return err
 		}, want: "not both"},
+		{name: "update naming an id and a blank name", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := UpdateByBody(ctx, c, UpdateByBodyInput{GroupID: "acme", LabelID: &id, Name: "  "})
+			return err
+		}, want: "not both"},
 		{name: "update naming neither", call: func(ctx context.Context, c *gitlab.Client) error {
 			_, err := UpdateByBody(ctx, c, UpdateByBodyInput{GroupID: "acme"})
+			return err
+		}, want: "exactly one of label_id or name"},
+		{name: "update naming a blank name alone", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := UpdateByBody(ctx, c, UpdateByBodyInput{GroupID: "acme", Name: "  "})
 			return err
 		}, want: "exactly one of label_id or name"},
 		{name: "delete without a group", call: func(ctx context.Context, c *gitlab.Client) error {

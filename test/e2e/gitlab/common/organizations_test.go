@@ -66,7 +66,7 @@ func TestOrganizations_DefaultOrganization_ListsUpdatesAndHoldsEachRefusal(t *te
 		assertMentions(e, "the delete of the default organization", said, "cannot be deleted")
 
 		said = harness.ExpectToolError(s, actionOrganizationRestore, organization, "not soft-deleted")
-		assertMentions(e, "the restore of a live organization", said, "soft-deleted with organization_delete")
+		assertMentions(e, "the restore of a live organization", said, "soft-deleted with group.organization_delete")
 		said = harness.ExpectToolError(s, actionOrganizationTransferUsers, withParams(organization, map[string]any{"user_ids": []int64{user.ID}}), "already in the target organization")
 		assertMentions(e, "the transfer into the user's own organization", said, "at most 50")
 	})

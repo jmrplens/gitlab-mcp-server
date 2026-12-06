@@ -39,12 +39,29 @@ const (
 // The hints a refusal carries. GitLab mounts the inventory routes on
 // GitLab.com alone (assignable_when saas), so a self-managed instance
 // answers them with 404, and on GitLab.com they need the enterprise group's
-// owner.
+// owner. The license and the role are named only where GitLab's answer
+// leaves a missing permission open (credentialHint), so a 404 or a token
+// GitLab rejected is not sent to look for either.
 const (
-	resourceTokenInventoryHint = "the group credentials inventory is served on GitLab.com only (a self-managed instance answers 404), for a top-level enterprise group; verify group_id with group.get; requires Ultimate and Owner access"
-	resourceTokenHint          = "verify token_id with group.credential_list_resource_tokens; the group credentials inventory is served on GitLab.com only (a self-managed instance answers 404); requires Ultimate and Owner access"
-	personalTokenRotateHint    = "verify token_id with group.credential_list_pats; GitLab rotates only an enterprise user's token, and serves the inventory on GitLab.com only (a self-managed instance answers 404); requires Ultimate and Owner access"
+	resourceTokenInventoryHint = "the group credentials inventory is served on GitLab.com only (a self-managed instance answers 404), for a top-level enterprise group; verify group_id with group.get"
+	resourceTokenHint          = "verify token_id with group.credential_list_resource_tokens; the group credentials inventory is served on GitLab.com only (a self-managed instance answers 404)"
+	personalTokenRotateHint    = "verify token_id with group.credential_list_pats; GitLab rotates only an enterprise user's token, and serves the inventory on GitLab.com only (a self-managed instance answers 404)"
+	inventoryPermissionHint    = "the inventory requires Ultimate and the Owner role in the top-level group"
 )
+
+// wrapInventoryErr wraps a refused inventory request: the availability hint
+// on a 404, that hint with the license and role on an answer that leaves a
+// missing permission open, and GitLab's message alone otherwise.
+func wrapInventoryErr(op string, err error, hint string) error {
+	switch {
+	case toolutil.IsHTTPStatus(err, http.StatusNotFound):
+		return toolutil.WrapErrWithHint(op, err, hint)
+	case toolutil.IsPermissionRefusal(err):
+		return toolutil.WrapErrWithHint(op, err, hint+"; "+inventoryPermissionHint)
+	default:
+		return toolutil.WrapErrWithMessage(op, err)
+	}
+}
 
 // ListResourceTokensInput filters the group and project access tokens under
 // a group.
@@ -122,6 +139,10 @@ type ResourceTokenOutput struct {
 	Granular       bool                                `json:"granular"`
 	GranularScopes []toolutil.TokenGranularScopeOutput `json:"granular_scopes,omitempty"`
 	Token          string                              `json:"token,omitempty"`
+	// Personal is set on the answer of a personal access token's rotation,
+	// so the card's next step names the inventory that lists the token; it
+	// is not published.
+	Personal bool `json:"-"`
 }
 
 // tokenResponse decodes a resource access token and a personal access token
@@ -174,7 +195,7 @@ func ListResourceTokens(ctx context.Context, client *gitlabclient.Client, in Lis
 	var tokens []tokenResponse
 	resp, err := client.GL().Do(req, &tokens)
 	if err != nil {
-		return ResourceTokenListOutput{}, toolutil.WrapErrWithStatusHint(opListResourceTokens, err, http.StatusNotFound, resourceTokenInventoryHint)
+		return ResourceTokenListOutput{}, wrapInventoryErr(opListResourceTokens, err, resourceTokenInventoryHint)
 	}
 	out := ResourceTokenListOutput{Tokens: make([]ResourceTokenOutput, len(tokens)), Pagination: toolutil.PaginationFromResponse(resp)}
 	for i, t := range tokens {
@@ -223,7 +244,7 @@ func RevokeResourceToken(ctx context.Context, client *gitlabclient.Client, in Re
 		return toolutil.WrapErrWithMessage(opRevokeResourceToken, err)
 	}
 	if _, err = client.GL().Do(req, nil); err != nil {
-		return toolutil.WrapErrWithHint(opRevokeResourceToken, err, resourceTokenHint)
+		return wrapInventoryErr(opRevokeResourceToken, err, resourceTokenHint)
 	}
 	return nil
 }
@@ -247,7 +268,9 @@ func RotatePersonalToken(ctx context.Context, client *gitlabclient.Client, in Ro
 		return ResourceTokenOutput{}, err
 	}
 	path := fmt.Sprintf(personalTokenRotatePath, gl.PathEscape(in.GroupID.String()), in.TokenID)
-	return rotate(ctx, client, opRotatePAT, path, in.ExpiresAt, personalTokenRotateHint)
+	out, err := rotate(ctx, client, opRotatePAT, path, in.ExpiresAt, personalTokenRotateHint)
+	out.Personal = err == nil
+	return out, err
 }
 
 // rotate sends a rotation with the expiry given and decodes the new token.
@@ -264,7 +287,7 @@ func rotate(ctx context.Context, client *gitlabclient.Client, op, path, expiresA
 	}
 	var rotated tokenResponse
 	if _, err = client.GL().Do(req, &rotated); err != nil {
-		return ResourceTokenOutput{}, toolutil.WrapErrWithHint(op, err, hint)
+		return ResourceTokenOutput{}, wrapInventoryErr(op, err, hint)
 	}
 	out := toResourceTokenOutput(rotated)
 	out.Token = rotated.Token

@@ -169,15 +169,61 @@ func TestApplications_InvalidInput_IsRefusedBeforeAnyRequest(t *testing.T) {
 	}
 }
 
-// TestApplications_Refusals_CarryTheHint holds a missing application and a
-// refused create to the hints naming the identifiers and the fields.
+// TestApplications_Refusals_CarryTheHint holds each refusal to its hint: the
+// identifiers on every application request, the fields on an invalid create,
+// and the Owner role only where GitLab's answer leaves a missing permission
+// open, never after a 404, a 400 or a 401 GitLab said was about the token.
 func TestApplications_Refusals_CarryTheHint(t *testing.T) {
-	var got atomic.Value
-	if _, err := Get(t.Context(), appClient(t, http.StatusNotFound, `{"message":"404 Not found"}`, &got), GetInput{GroupID: "7", ApplicationID: 3}); err == nil || !strings.Contains(err.Error(), "group.application_list") {
-		t.Errorf("get error = %v, want the listing named", err)
+	const (
+		notFound     = `{"message":"404 Not found"}`
+		forbidden    = `{"message":"403 Forbidden"}`
+		invalidToken = `{"error":"invalid_token","error_description":"Token is expired."}`
+	)
+	get := func(ctx context.Context, c *gitlab.Client) error {
+		_, err := Get(ctx, c, GetInput{GroupID: "7", ApplicationID: 3})
+		return err
 	}
-	if _, err := Create(t.Context(), appClient(t, http.StatusBadRequest, `{"message":"redirect_uri is invalid"}`, &got), CreateInput{GroupID: "7", Name: "CI", RedirectURI: "x", Scopes: "api"}); err == nil || !strings.Contains(err.Error(), "absolute URL") {
-		t.Errorf("create error = %v, want the fields named", err)
+	create := func(ctx context.Context, c *gitlab.Client) error {
+		_, err := Create(ctx, c, CreateInput{GroupID: "7", Name: "CI", RedirectURI: "x", Scopes: "api"})
+		return err
+	}
+	tests := []struct {
+		name      string
+		status    int
+		body      string
+		call      func(context.Context, *gitlab.Client) error
+		want      string
+		wantOwner bool
+	}{
+		{name: "get missing", status: http.StatusNotFound, body: notFound, call: get, want: "group.application_list"},
+		{name: "get forbidden", status: http.StatusForbidden, body: forbidden, call: get, want: "group.application_list", wantOwner: true},
+		{name: "get rejected token", status: http.StatusUnauthorized, body: invalidToken, call: get, want: "group.application_list"},
+		{name: "list forbidden", status: http.StatusForbidden, body: forbidden, call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := List(ctx, c, ListInput{GroupID: "7"})
+			return err
+		}, want: "group.application_list", wantOwner: true},
+		{name: "update forbidden", status: http.StatusForbidden, body: forbidden, call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := Update(ctx, c, UpdateInput{GroupID: "7", ApplicationID: 3, Name: "CI"})
+			return err
+		}, want: "group.application_list", wantOwner: true},
+		{name: "delete missing", status: http.StatusNotFound, body: notFound, call: func(ctx context.Context, c *gitlab.Client) error {
+			return Delete(ctx, c, GetInput{GroupID: "7", ApplicationID: 3})
+		}, want: "group.application_list"},
+		{name: "create invalid", status: http.StatusBadRequest, body: `{"message":"redirect_uri is invalid"}`, call: create, want: "absolute URL"},
+		{name: "create forbidden", status: http.StatusForbidden, body: forbidden, call: create, want: "Owner role", wantOwner: true},
+		{name: "create rejected token", status: http.StatusUnauthorized, body: invalidToken, call: create, want: "create"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var got atomic.Value
+			err := tt.call(t.Context(), appClient(t, tt.status, tt.body, &got))
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Fatalf("error = %v, want one naming %q", err, tt.want)
+			}
+			if got := strings.Contains(err.Error(), "Owner role"); got != tt.wantOwner {
+				t.Errorf("error = %v, names the Owner role: %v, want %v", err, got, tt.wantOwner)
+			}
+		})
 	}
 }
 
