@@ -19,7 +19,6 @@ import (
 
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
-	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/workitemrest"
 )
 
 // threadID is a discussion's hexadecimal ID.
@@ -136,7 +135,7 @@ func TestThreads_Lists_SendTheFiltersAndPublishTheCursor(t *testing.T) {
 		}, want: recorded{path: "/api/v4/projects/42/-/work_items/3/discussions", query: "activity_filter=only_comments&per_page=1&sort=desc"}},
 		{name: "project next page", call: func(ctx context.Context, c *gitlabclient.Client) (int, string, error) {
 			previous := "http://gitlab.example.com/api/v4/projects/42/-/work_items/3/discussions?cursor=eyJpZCI6MjB9&per_page=1"
-			out, err := ListProject(ctx, c, ListInput{ProjectID: "42", WorkItemIID: 3, CursorPage: workitemrest.CursorPage{PageToken: previous}})
+			out, err := ListProject(ctx, c, ListInput{ProjectID: "42", WorkItemIID: 3, PageToken: previous})
 			return len(out.Discussions), out.Pagination.NextPageToken, err
 		}, want: recorded{path: "/api/v4/projects/42/-/work_items/3/discussions", query: "cursor=eyJpZCI6MjB9&per_page=1"}},
 		{name: "namespace", call: func(ctx context.Context, c *gitlabclient.Client) (int, string, error) {

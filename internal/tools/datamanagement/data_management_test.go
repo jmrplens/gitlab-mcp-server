@@ -19,7 +19,6 @@ import (
 
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
-	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
 // recordBody is one API::Entities::Admin::Model of a model Geo verifies.
@@ -92,7 +91,7 @@ func TestList_Keyset_FollowsTheNextLink(t *testing.T) {
 	)
 	var got atomic.Value
 	client := recordingClient(t, http.StatusOK, "["+recordBody+"]", map[string]string{"Link": "<" + after + `>; rel="next"`}, &got)
-	out, err := List(t.Context(), client, ListInput{ModelName: "lfs_objects", KeysetPaginationInput: toolutil.KeysetPaginationInput{PageToken: next}})
+	out, err := List(t.Context(), client, ListInput{ModelName: "lfs_objects", PageToken: next})
 	if err != nil {
 		t.Fatalf("error: %v", err)
 	}

@@ -18,7 +18,6 @@ import (
 
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
-	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/workitemrest"
 )
 
 // TestThreadNotes_Requests_SendTheRouteAndPublishTheNote holds the reads,
@@ -79,48 +78,41 @@ func TestThreadNotes_Requests_SendTheRouteAndPublishTheNote(t *testing.T) {
 // their route, query and next link, and both deletes to their route.
 func TestThreadNotes_ListsAndDeletes_SendTheRoute(t *testing.T) {
 	next := "http://gitlab.example.com/api/v4/projects/42/-/work_items/3/discussions/" + threadID + "/notes?cursor=eyJpZCI6MjF9&per_page=1"
-	t.Run("project list", func(t *testing.T) {
-		var got atomic.Value
-		out, err := NoteListProject(t.Context(), recordingClient(t, http.StatusOK, "["+noteBody+"]", next, &got),
-			NoteListInput{ProjectID: "42", WorkItemIID: 3, DiscussionID: threadID, PerPage: 1})
-		if err != nil {
-			t.Fatalf("error: %v", err)
-		}
-		if sent := got.Load().(recorded); sent.path != "/api/v4/projects/42/-/work_items/3/discussions/"+threadID+"/notes" || sent.query != "per_page=1" {
-			t.Errorf("request = %+v, want the thread's notes with per_page=1", sent)
-		}
-		if len(out.Notes) != 1 || out.Pagination.NextPageToken != next {
-			t.Errorf("page = %+v, want one note and the next link", out)
-		}
-	})
-	t.Run("project next page", func(t *testing.T) {
-		var got atomic.Value
-		out, err := NoteListProject(t.Context(), recordingClient(t, http.StatusOK, "["+noteBody+"]", "", &got),
-			NoteListInput{ProjectID: "42", WorkItemIID: 3, DiscussionID: threadID, CursorPage: workitemrest.CursorPage{PageToken: next}})
-		if err != nil {
-			t.Fatalf("error: %v", err)
-		}
-		if sent := got.Load().(recorded); sent.path != "/api/v4/projects/42/-/work_items/3/discussions/"+threadID+"/notes" || sent.query != "cursor=eyJpZCI6MjF9&per_page=1" {
-			t.Errorf("request = %+v, want the next link's query", sent)
-		}
-		if len(out.Notes) != 1 || out.Pagination.NextPageToken != "" {
-			t.Errorf("page = %+v, want one note and no next page", out)
-		}
-	})
-	t.Run("namespace list", func(t *testing.T) {
-		var got atomic.Value
-		out, err := NoteListNamespace(t.Context(), recordingClient(t, http.StatusOK, "["+noteBody+"]", "", &got),
-			NamespaceNoteListInput{NamespaceID: "9", WorkItemIID: 3, DiscussionID: threadID, PageToken: next})
-		if err != nil {
-			t.Fatalf("error: %v", err)
-		}
-		if sent := got.Load().(recorded); sent.path != "/api/v4/namespaces/9/-/work_items/3/discussions/"+threadID+"/notes" || sent.query != "cursor=eyJpZCI6MjF9&per_page=1" {
-			t.Errorf("request = %+v, want the next link's query", sent)
-		}
-		if len(out.Notes) != 1 || out.Pagination.NextPageToken != "" {
-			t.Errorf("page = %+v, want one note and no next page", out)
-		}
-	})
+	lists := []struct {
+		name      string
+		link      string
+		call      func(context.Context, *gitlabclient.Client) (int, string, error)
+		wantPath  string
+		wantQuery string
+	}{
+		{name: "project list", link: next, call: func(ctx context.Context, c *gitlabclient.Client) (int, string, error) {
+			out, err := NoteListProject(ctx, c, NoteListInput{ProjectID: "42", WorkItemIID: 3, DiscussionID: threadID, PerPage: 1})
+			return len(out.Notes), out.Pagination.NextPageToken, err
+		}, wantPath: "/api/v4/projects/42/-/work_items/3/discussions/" + threadID + "/notes", wantQuery: "per_page=1"},
+		{name: "project next page", call: func(ctx context.Context, c *gitlabclient.Client) (int, string, error) {
+			out, err := NoteListProject(ctx, c, NoteListInput{ProjectID: "42", WorkItemIID: 3, DiscussionID: threadID, PageToken: next})
+			return len(out.Notes), out.Pagination.NextPageToken, err
+		}, wantPath: "/api/v4/projects/42/-/work_items/3/discussions/" + threadID + "/notes", wantQuery: "cursor=eyJpZCI6MjF9&per_page=1"},
+		{name: "namespace list", call: func(ctx context.Context, c *gitlabclient.Client) (int, string, error) {
+			out, err := NoteListNamespace(ctx, c, NamespaceNoteListInput{NamespaceID: "9", WorkItemIID: 3, DiscussionID: threadID, PageToken: next})
+			return len(out.Notes), out.Pagination.NextPageToken, err
+		}, wantPath: "/api/v4/namespaces/9/-/work_items/3/discussions/" + threadID + "/notes", wantQuery: "cursor=eyJpZCI6MjF9&per_page=1"},
+	}
+	for _, tt := range lists {
+		t.Run(tt.name, func(t *testing.T) {
+			var got atomic.Value
+			count, token, err := tt.call(t.Context(), recordingClient(t, http.StatusOK, "["+noteBody+"]", tt.link, &got))
+			if err != nil {
+				t.Fatalf("error: %v", err)
+			}
+			if sent := got.Load().(recorded); sent.path != tt.wantPath || sent.query != tt.wantQuery {
+				t.Errorf("request = %+v, want %s?%s", sent, tt.wantPath, tt.wantQuery)
+			}
+			if count != 1 || token != tt.link {
+				t.Errorf("page = %d notes, next %q, want one note and next %q", count, token, tt.link)
+			}
+		})
+	}
 	deletes := []struct {
 		name string
 		call func(context.Context, *gitlabclient.Client) error
