@@ -196,7 +196,7 @@ func TestProjectImport_FetchedByGitLab_ReachGitLab(t *testing.T) {
 		// whatever the user name, and neither half needs escaping.
 		clone := fixture.NewProjectAccessToken(e, source)
 		imported, err := importPastSourceLag[projectimportexport.ImportStatusOutput](e, s, actionImportGit, map[string]any{
-			"project_id": target.IDParam(), "import_url": fixture.InternalGitLabURL(e) + "/" + source.Path + ".git",
+			"project_id": target.IDParam(), "import_url": fixture.RepositoryURL(e, source),
 			"import_url_user": gitImportUser, "import_url_password": clone.Value,
 		})
 		if err != nil {

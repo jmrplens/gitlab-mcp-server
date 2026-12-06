@@ -68,8 +68,8 @@ func TestAdminClusterAgentURLConfigs_Lifecycle(t *testing.T) {
 	}, func(e *harness.Env, surface harness.Surface, project fixture.Project) {
 		s := e.On(surface)
 		agent := harness.Do[clusteragents.AgentItem](s, actionAdminClusterAgentRegister, map[string]any{"project_id": project.IDParam(), "name": "e2e-receptive"})
-		e.Defer("cluster agent deleted", func(context.Context) error {
-			_, err := harness.Try[any](s, actionAdminClusterAgentDelete, map[string]any{"project_id": project.IDParam(), "agent_id": agent.ID})
+		e.Defer("cluster agent deleted", func(ctx context.Context) error {
+			_, err := harness.Undo[any](ctx, s, actionAdminClusterAgentDelete, map[string]any{"project_id": project.IDParam(), "agent_id": agent.ID})
 			return err
 		})
 		scope := map[string]any{"project_id": project.IDParam(), "agent_id": agent.ID}

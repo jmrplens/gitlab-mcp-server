@@ -55,8 +55,13 @@ func TestGroupLDAPLinks_DeleteByCN_RemovesTheLink(t *testing.T) {
 // on every surface of an instance that configures no LDAP server, and holds
 // each to the 500 GitLab answers there: the hint naming it is given for a
 // 500 alone, so a 404 of an unmounted route or a 403 cannot pass for it.
+// Only the Docker stack is known to configure no LDAP server, so a
+// self-hosted run skips it.
 func TestLDAPGroups_DirectoryListings_WithoutAnLDAPServer_FailWith500(t *testing.T) {
 	e := harness.New(t, harness.Needs(harness.NeedAdmin))
+	if !e.DockerMode() {
+		e.Skipf("the refusal holds only on an instance with no LDAP server, which only the Docker stack guarantees")
+	}
 
 	harness.EachSurface(e, func(e *harness.Env, surface harness.Surface) {
 		s := e.On(surface)

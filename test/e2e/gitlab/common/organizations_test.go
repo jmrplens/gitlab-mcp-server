@@ -27,7 +27,9 @@ import (
 // once per surface. The access level is instance-wide state, so the
 // scenario holds the instance lock.
 func TestOrganizations_DefaultOrganization_ListsUpdatesAndHoldsEachRefusal(t *testing.T) {
-	e := harness.New(t, harness.Needs(harness.NeedAdmin), harness.Locks(harness.LockInstanceGlobal))
+	// The user, restore and transfer routes of lib/api/organizations.rb are
+	// mounted from GitLab 19.6.
+	e := harness.New(t, harness.Needs(harness.NeedAdmin, harness.GitLabAtLeast(19, 6)), harness.Locks(harness.LockInstanceGlobal))
 
 	harness.SurfacesWith(e, func(e *harness.Env) fixture.User {
 		return fixture.NewUser(e, "orguser")

@@ -30,7 +30,8 @@ import (
 // whole life on every surface, each in a group of its own, and holds the
 // secret to the create's answer alone.
 func TestGroupApplications_CreateReadUpdateDelete(t *testing.T) {
-	e := harness.New(t)
+	// lib/api/group_applications.rb is mounted from GitLab 19.6.
+	e := harness.New(t, harness.Needs(harness.GitLabAtLeast(19, 6)))
 
 	harness.SurfacesWith(e, func(e *harness.Env) fixture.Group {
 		return fixture.NewGroup(e, fixture.WithGroupNamePrefix("grpapps"))

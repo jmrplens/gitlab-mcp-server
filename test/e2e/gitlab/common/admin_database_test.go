@@ -162,8 +162,15 @@ func TestAdminSidekiq_QueueDeleteAndConcurrencyOverride(t *testing.T) {
 		if before.WorkerClass != concurrencyWorker {
 			e.T.Fatalf("%s answered %+v, want %s", actionAdminConcurrencyGet, before, concurrencyWorker)
 		}
-		e.Defer("concurrency override cleared", func(context.Context) error {
-			_, err := harness.Try[sidekiq.ConcurrencyLimitOutput](s, actionAdminConcurrencyDelete, worker)
+		// An override someone else set is left alone: the set below would
+		// replace it and the clear delete it, and neither its limit nor its
+		// remaining lifetime could be put back.
+		if before.OverrideLimit != nil {
+			e.T.Logf("%s already carries an override of %d, so the override is not set or cleared here", concurrencyWorker, *before.OverrideLimit)
+			return
+		}
+		e.Defer("concurrency override cleared", func(ctx context.Context) error {
+			_, err := harness.Undo[sidekiq.ConcurrencyLimitOutput](ctx, s, actionAdminConcurrencyDelete, worker)
 			return err
 		})
 		set := harness.Do[sidekiq.ConcurrencyLimitOutput](s, actionAdminConcurrencySet, withParams(worker, map[string]any{"limit": 7, "ttl": 120}))
