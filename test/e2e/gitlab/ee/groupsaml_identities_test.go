@@ -41,7 +41,10 @@ func TestGroupSAMLIdentities_NoSSO_EveryActionIsRefusedByItsRoute(t *testing.T) 
 		assertMentions(e, string(actionGroupSAMLIdentityList), refused, "400", "Bad request", "SAML SSO configured")
 
 		refused = harness.Refused(s, actionGroupSAMLIdentityGet, identity, harness.FailureNotFound)
-		assertMentions(e, string(actionGroupSAMLIdentityGet), refused, "group.saml_identity_list")
+		// The read answers a not-found card, whose hint the server resolves
+		// for each surface; the update and the delete answer an error, whose
+		// hint keeps the canonical ID.
+		assertMentions(e, string(actionGroupSAMLIdentityGet), refused, s.NextStepMention(actionGroupSAMLIdentityList))
 		refused = harness.Refused(s, actionGroupSAMLIdentityUpdate, withParams(identity, map[string]any{"extern_uid": e.Name("new")}), harness.FailureNotFound)
 		assertMentions(e, string(actionGroupSAMLIdentityUpdate), refused, "group.saml_identity_list")
 		refused = harness.Refused(s, actionGroupSAMLIdentityDelete, identity, harness.FailureNotFound)
