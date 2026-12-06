@@ -18,6 +18,9 @@ const (
 	actionAddOnUpdate        = "admin.namespace_add_on_purchase_update"
 )
 
+// labelNamespaceID heads the namespace ID in the tables and cards below.
+const labelNamespaceID = "Namespace ID"
+
 // FormatSubscriptionMarkdown renders a namespace's subscription as the card
 // of one object, with what GitLab sent of its plan, seats and billing period.
 func FormatSubscriptionMarkdown(out SubscriptionOutput) string {
@@ -75,7 +78,7 @@ func FormatMinutesCreateMarkdown(out MinutesCreateOutput) string {
 	}
 	var b strings.Builder
 	toolutil.WriteListHeading(&b, "Compute Minute Packs", len(out.Packs), toolutil.PaginationOutput{})
-	b.WriteString(toolutil.MarkdownTableHeader("Namespace ID", "Minutes", "Expires", "Purchase"))
+	b.WriteString(toolutil.MarkdownTableHeader(labelNamespaceID, "Minutes", "Expires", "Purchase"))
 	for _, p := range out.Packs {
 		b.WriteString(toolutil.MarkdownTableRow(
 			strconv.FormatInt(p.NamespaceID, 10),
@@ -108,7 +111,7 @@ func FormatExclusionListMarkdown(out ExclusionListOutput) string {
 	}
 	var b strings.Builder
 	toolutil.WriteListHeading(&b, "Storage Limit Exclusions", len(out.Exclusions), out.Pagination)
-	b.WriteString(toolutil.MarkdownTableHeader("ID", "Namespace ID", "Namespace", "Reason"))
+	b.WriteString(toolutil.MarkdownTableHeader("ID", labelNamespaceID, "Namespace", "Reason"))
 	for _, e := range out.Exclusions {
 		b.WriteString(toolutil.MarkdownTableRow(
 			strconv.FormatInt(e.ID, 10),
@@ -127,7 +130,7 @@ func FormatExclusionMarkdown(out Exclusion) string {
 	var b strings.Builder
 	c := toolutil.NewCard(&b, "Storage Limit Exclusion #"+strconv.FormatInt(out.ID, 10))
 	c.Int("ID", out.ID)
-	c.Int("Namespace ID", out.NamespaceID)
+	c.Int(labelNamespaceID, out.NamespaceID)
 	c.Field("Namespace", out.NamespaceName)
 	c.Text("Reason", out.Reason)
 	c.End(toolutil.HintAction(actionExclusionDelete, "remove the exclusion"))
@@ -140,7 +143,7 @@ func FormatAddOnPurchaseMarkdown(out AddOnPurchase) string {
 	var b strings.Builder
 	c := toolutil.NewCard(&b, "Add-on Purchase")
 	c.Field("Add-on", out.AddOnName)
-	c.Int("Namespace ID", out.NamespaceID)
+	c.Int(labelNamespaceID, out.NamespaceID)
 	c.Field("Namespace", out.NamespaceName)
 	c.Int("Quantity", out.Quantity)
 	c.Time("Started On", out.StartedOn)
