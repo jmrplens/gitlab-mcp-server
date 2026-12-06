@@ -694,10 +694,10 @@ func TestRelationImport_FileArchiveOverTheCeiling_IsRefusedBeforeAnyRequest(t *t
 	}
 }
 
-// TestReadArchive_ReadsUnderTheCeiling holds the archive read to the whole
-// content when no ceiling is set, to a refusal past one, and to the read
-// error of a source that fails.
-func TestReadArchive_ReadsUnderTheCeiling(t *testing.T) {
+// TestCappedArchive_ReadsUnderTheCeiling holds the capped archive to the
+// whole content when no ceiling is set or the content fits, to a refusal past
+// one however small the reads, and to the read error of a source that fails.
+func TestCappedArchive_ReadsUnderTheCeiling(t *testing.T) {
 	tests := []struct {
 		name    string
 		r       io.Reader
@@ -707,21 +707,23 @@ func TestReadArchive_ReadsUnderTheCeiling(t *testing.T) {
 	}{
 		{name: "no ceiling", r: strings.NewReader("123456"), max: 0, want: "123456"},
 		{name: "at the ceiling", r: strings.NewReader("1234"), max: 4, want: "1234"},
-		{name: "over the ceiling", r: strings.NewReader("12345"), max: 4, wantErr: "maximum allowed size"},
+		{name: "at the ceiling, one byte per read", r: iotest.OneByteReader(strings.NewReader("1234")), max: 4, want: "1234"},
+		{name: "over the ceiling", r: strings.NewReader("12345"), max: 4, wantErr: "maximum allowed size of 4 bytes"},
+		{name: "over the ceiling, one byte per read", r: iotest.OneByteReader(strings.NewReader("12345")), max: 4, wantErr: "maximum allowed size of 4 bytes"},
 		{name: "a failing source under a ceiling", r: iotest.ErrReader(errors.New("disk gone")), max: 4, wantErr: "disk gone"},
 		{name: "a failing source with no ceiling", r: iotest.ErrReader(errors.New("disk gone")), max: 0, wantErr: "disk gone"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := readArchive("op", tt.r, tt.max)
+			got, err := io.ReadAll(cappedArchive(tt.r, tt.max))
 			if tt.wantErr != "" {
 				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
-					t.Fatalf("readArchive() error = %v, want one naming %q", err, tt.wantErr)
+					t.Fatalf("cappedArchive() error = %v, want one naming %q", err, tt.wantErr)
 				}
 				return
 			}
 			if err != nil || string(got) != tt.want {
-				t.Fatalf("readArchive() = %q, %v; want %q", got, err, tt.want)
+				t.Fatalf("cappedArchive() = %q, %v; want %q", got, err, tt.want)
 			}
 		})
 	}
