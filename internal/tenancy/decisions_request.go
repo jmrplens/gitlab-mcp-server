@@ -210,5 +210,15 @@ func requestDecisions() []Decision {
 			enforce("internal/mcpotel", "maxTraceStateBytes"),
 			enforce("internal/mcpotel", "maxOriginalMethod"),
 			enforce("internal/telemetry", "maxExportedAttrValue")),
+		// A transfer found failed is reported with GitLab's reason, which
+		// the worker stores a moment after it creates the to-do item, so an
+		// item read without it is read again after a pause. Only GitLab's
+		// answer says when the reason is there, and one GitLab never stores
+		// would hold the call for as long as it kept reading, so the rereads
+		// one report sends, and with them the wait it adds, are bounded where
+		// they are sent, as RQB-012 to RQB-014 bound the pages their walks
+		// read.
+		bound("RQB-016", "the rereads one failed transfer's reason lookup sends",
+			enforce("internal/tools/waitpoll", "transferReasonRereads")),
 	}
 }

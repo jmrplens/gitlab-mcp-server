@@ -55,7 +55,7 @@ func requirementIDs() []string {
 		{"AUT", 10},
 		{"DST", 3},
 		{"END", 5},
-		{"RQB", 15},
+		{"RQB", 16},
 	}
 	var ids []string
 	for _, f := range families {

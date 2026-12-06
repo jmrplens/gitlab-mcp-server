@@ -38,7 +38,7 @@ var specRequirementIDs = []string{
 	"END-001", "END-002", "END-003", "END-004", "END-005",
 	"RQB-001", "RQB-002", "RQB-003", "RQB-004", "RQB-005", "RQB-006", "RQB-007",
 	"RQB-008", "RQB-009", "RQB-010", "RQB-011", "RQB-012", "RQB-013", "RQB-014",
-	"RQB-015",
+	"RQB-015", "RQB-016",
 }
 
 // TestDecisions_EveryRequirementHasOneRow holds the register to the
@@ -116,7 +116,9 @@ func TestDecisions_AreGroupedByQuestion(t *testing.T) {
 // it follows a cursor (maxSchemaPages, maxToolPages), is the fourteenth
 // request bound, and RQB-015, what one request writes into the operator's
 // telemetry (the caller's tracestate, an HTTP method the conventions do not
-// name and an exported log attribute), the fifteenth (issue 1717).
+// name and an exported log attribute), the fifteenth (issue 1717). RQB-016,
+// the rereads one failed transfer's reason lookup sends
+// (transferReasonRereads), is the sixteenth.
 func TestDecisions_DispositionCounts(t *testing.T) {
 	counts := map[Disposition]int{}
 	for _, d := range Decisions() {
@@ -131,7 +133,7 @@ func TestDecisions_DispositionCounts(t *testing.T) {
 		{"ruled", Ruled, 39},
 		{"promoted", Promoted, 2},
 		{"mechanism", Mechanism, 6},
-		{"request-bound", RequestBound, 15},
+		{"request-bound", RequestBound, 16},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if counts[tc.disposition] != tc.want {
@@ -192,6 +194,7 @@ func TestDecisions_RequestBounds_DeclareTheBoundsCheckTenancyCouldNotSee(t *test
 		{"RQB-015", "internal/mcpotel", "maxTraceStateBytes"},
 		{"RQB-015", "internal/mcpotel", "maxOriginalMethod"},
 		{"RQB-015", "internal/telemetry", "maxExportedAttrValue"},
+		{"RQB-016", "internal/tools/waitpoll", "transferReasonRereads"},
 	} {
 		t.Run(tc.pkg+"."+tc.name, func(t *testing.T) {
 			d, ok := Lookup(tc.row)
@@ -1973,7 +1976,7 @@ func rowPins() map[string]rowPin {
 	for _, id := range []string{
 		"RQB-001", "RQB-002", "RQB-003", "RQB-004", "RQB-005", "RQB-006", "RQB-007",
 		"RQB-008", "RQB-009", "RQB-010", "RQB-011", "RQB-012", "RQB-013", "RQB-014",
-		"RQB-015",
+		"RQB-015", "RQB-016",
 	} {
 		pins[id] = rowPin{Allow, Bound, ClassP, RequestBound, KeyRequest, KeyRequest, KeyNone, KeyNone, nil}
 	}
