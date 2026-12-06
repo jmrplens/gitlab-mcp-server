@@ -116,7 +116,7 @@ func TestConcurrencyLimit_PermissionRefusals(t *testing.T) {
 			if err == nil {
 				t.Fatal("error = nil, want the refusal")
 			}
-			if got := strings.Contains(err.Error(), "administrator access"); got != tt.wantAdminTip {
+			if strings.Contains(err.Error(), "administrator access") != tt.wantAdminTip {
 				t.Errorf("error = %v, want the administrator hint %t", err, tt.wantAdminTip)
 			}
 		})

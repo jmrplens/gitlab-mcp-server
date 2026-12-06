@@ -30,6 +30,7 @@ const (
 	actionURLConfigGet            = "admin.cluster_agent_url_config_get"
 	actionURLConfigCreate         = "admin.cluster_agent_url_config_create"
 	actionURLConfigDelete         = "admin.cluster_agent_url_config_delete"
+	actionClusterAgentGetByID     = "admin.cluster_agent_get"
 )
 
 // The individual tools of a project's infrastructure, which key the metadata
@@ -198,14 +199,14 @@ var projectInfraMeta = map[string]adminActionMetaEntry{
 	toolURLConfigList: {
 		usage:       "List the URL configuration of a GitLab Agent for Kubernetes, which makes it a receptive agent GitLab connects to. Provide project_id and agent_id. Ultimate, with receptive agents enabled in the application settings.",
 		aliases:     []string{"list agent url configurations", "receptive agent url", "kubernetes agent url configuration"},
-		related:     []string{actionURLConfigGet, actionURLConfigCreate, "admin.cluster_agent_get"},
+		related:     []string{actionURLConfigGet, actionURLConfigCreate, actionClusterAgentGetByID},
 		description: "List an agent's URL configurations. Returns: the configuration the agent holds, if any, with its URL and authentication. See also: gitlab_admin_cluster_agent_url_config_get, gitlab_get_cluster_agent.",
 		guidance:    map[string]toolutil.ParameterGuidance{"agent_id": guidanceClusterAgentID},
 	},
 	toolURLConfigGet: {
 		usage:       "Get one URL configuration of a GitLab Agent for Kubernetes by project_id, agent_id and url_configuration_id.",
 		aliases:     []string{"get agent url configuration", "show receptive agent url", "kubernetes agent url config details"},
-		related:     []string{actionURLConfigList, actionURLConfigDelete, "admin.cluster_agent_get"},
+		related:     []string{actionURLConfigList, actionURLConfigDelete, actionClusterAgentGetByID},
 		description: "Get an agent URL configuration. Returns: the configuration with its URL, TLS host, CA and client certificates and generated public key. See also: gitlab_admin_cluster_agent_url_config_list, gitlab_admin_cluster_agent_url_config_delete.",
 		guidance:    map[string]toolutil.ParameterGuidance{"agent_id": guidanceClusterAgentID, "url_configuration_id": guidanceURLConfigID},
 	},
@@ -219,7 +220,7 @@ var projectInfraMeta = map[string]adminActionMetaEntry{
 	toolURLConfigDelete: {
 		usage:       "Delete the URL configuration of a GitLab Agent for Kubernetes by project_id, agent_id and url_configuration_id, so GitLab stops connecting to it.",
 		aliases:     []string{"delete agent url configuration", "remove receptive agent url", "stop connecting to kubernetes agent"},
-		related:     []string{actionURLConfigList, actionURLConfigCreate, "admin.cluster_agent_get"},
+		related:     []string{actionURLConfigList, actionURLConfigCreate, actionClusterAgentGetByID},
 		description: "Delete an agent URL configuration. Returns: a success status. See also: gitlab_admin_cluster_agent_url_config_list, gitlab_get_cluster_agent.",
 		guidance:    map[string]toolutil.ParameterGuidance{"agent_id": guidanceClusterAgentID, "url_configuration_id": guidanceURLConfigID},
 	},

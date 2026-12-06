@@ -38,6 +38,10 @@ const (
 	actionDictionaryTable = "admin.db_dictionary_table_list"
 )
 
+// labelJobClass heads the job class in the migration and operation tables
+// and cards.
+const labelJobClass = "Job Class"
+
 // FormatPendingMarkdown renders a database's pending migrations as a table,
 // and as a card saying every migration has run when none is pending.
 func FormatPendingMarkdown(out PendingOutput) string {
@@ -107,7 +111,7 @@ func FormatBatchedMigrationListMarkdown(out BatchedMigrationListOutput) string {
 	}
 	var sb strings.Builder
 	toolutil.WriteListHeading(&sb, "Batched Background Migrations", len(out.Migrations), toolutil.PaginationOutput{})
-	sb.WriteString(toolutil.MarkdownTableHeader("ID", "Job Class", "Table", "Status", "Progress"))
+	sb.WriteString(toolutil.MarkdownTableHeader("ID", labelJobClass, "Table", "Status", "Progress"))
 	for _, m := range out.Migrations {
 		sb.WriteString(toolutil.MarkdownTableRow(
 			strconv.FormatInt(m.ID, 10),
@@ -128,7 +132,7 @@ func FormatBatchedMigrationMarkdown(m BatchedMigration) string {
 	var b strings.Builder
 	c := toolutil.NewCard(&b, fmt.Sprintf("Batched Background Migration #%d", m.ID))
 	c.Int("ID", m.ID)
-	c.Code("Job Class", m.JobClassName)
+	c.Code(labelJobClass, m.JobClassName)
 	c.Code("Table", m.TableName)
 	c.Code("Column", m.ColumnName)
 	c.Field("Status", m.Status)
@@ -156,7 +160,7 @@ func FormatBatchedOperationListMarkdown(out BatchedOperationListOutput) string {
 	}
 	var sb strings.Builder
 	toolutil.WriteListHeading(&sb, "Batched Background Operations", len(out.Operations), toolutil.PaginationOutput{})
-	sb.WriteString(toolutil.MarkdownTableHeader("ID", "Job Class", "Table", "Status", "Finished At"))
+	sb.WriteString(toolutil.MarkdownTableHeader("ID", labelJobClass, "Table", "Status", "Finished At"))
 	for _, op := range out.Operations {
 		sb.WriteString(toolutil.MarkdownTableRow(
 			toolutil.EscapeMdTableCell(op.ID),
@@ -178,7 +182,7 @@ func FormatBatchedOperationMarkdown(op BatchedOperation) string {
 	c := toolutil.NewCard(&b, "Batched Background Operation "+op.ID)
 	c.Code("ID", op.ID)
 	c.Int("Partition", op.Partition)
-	c.Code("Job Class", op.JobClassName)
+	c.Code(labelJobClass, op.JobClassName)
 	c.Code("Table", op.TableName)
 	c.Code("Column", op.ColumnName)
 	c.Field("Status", op.Status)
