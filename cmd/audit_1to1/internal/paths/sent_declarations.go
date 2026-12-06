@@ -727,6 +727,9 @@ const (
 	vulnerabilitiesPkg  = toolsDir + "/vulnerabilities"
 )
 
+// epicsPkg is the package the epic rows below are filed under.
+const epicsPkg = toolsDir + "/epics"
+
 // The presenter options behind the 31 package-grain findings the live record
 // used to report as sent on every response, because version 2 of it recorded
 // every hash and symbol condition as its kind alone (issue 973). Each was read
@@ -986,15 +989,15 @@ var declaredUnsurfaced = slices.Concat([]sentDeclaration{ //nolint:gochecknoglob
 
 	// The to-do an epic answers a create_todo with: a group's, so its project
 	// is never sent, and its target is the epic the caller named.
-	{Package: toolsDir + "/epics", Entity: todoEntity, Field: "project", Category: categoryAssociationNullOnScope, Reason: reasonEpicTodoProject},
-	{Package: toolsDir + "/epics", Entity: todoEntity, Field: "target", Category: categoryConfirmationOnly, Reason: reasonEpicTodoConfirmation},
+	{Package: epicsPkg, Entity: todoEntity, Field: "project", Category: categoryAssociationNullOnScope, Reason: reasonEpicTodoProject},
+	{Package: epicsPkg, Entity: todoEntity, Field: "target", Category: categoryConfirmationOnly, Reason: reasonEpicTodoConfirmation},
 
 	// The keys of a vulnerability GitLab retired and renders null on every
 	// one, which the creation from a finding answers with.
-	{Package: toolsDir + "/vulnerabilities", Entity: vulnerabilityEntity, Field: "last_edited_at", Category: categoryConstantEmpty, Reason: reasonVulnerabilityRetiredKeys},
-	{Package: toolsDir + "/vulnerabilities", Entity: vulnerabilityEntity, Field: "last_edited_by_id", Category: categoryConstantEmpty, Reason: reasonVulnerabilityRetiredKeys},
-	{Package: toolsDir + "/vulnerabilities", Entity: vulnerabilityEntity, Field: "start_date", Category: categoryConstantEmpty, Reason: reasonVulnerabilityStartDate},
-	{Package: toolsDir + "/vulnerabilities", Entity: vulnerabilityEntity, Field: "updated_by_id", Category: categoryConstantEmpty, Reason: reasonVulnerabilityRetiredKeys},
+	{Package: vulnerabilitiesPkg, Entity: vulnerabilityEntity, Field: "last_edited_at", Category: categoryConstantEmpty, Reason: reasonVulnerabilityRetiredKeys},
+	{Package: vulnerabilitiesPkg, Entity: vulnerabilityEntity, Field: "last_edited_by_id", Category: categoryConstantEmpty, Reason: reasonVulnerabilityRetiredKeys},
+	{Package: vulnerabilitiesPkg, Entity: vulnerabilityEntity, Field: "start_date", Category: categoryConstantEmpty, Reason: reasonVulnerabilityStartDate},
+	{Package: vulnerabilitiesPkg, Entity: vulnerabilityEntity, Field: "updated_by_id", Category: categoryConstantEmpty, Reason: reasonVulnerabilityRetiredKeys},
 
 	// The two keys of a group's OAuth application that only the instance
 	// route's presenter is handed the options for.
@@ -1113,7 +1116,7 @@ var declaredUnsurfaced = slices.Concat([]sentDeclaration{ //nolint:gochecknoglob
 	// The commit a submodule update answers with, and an epic's deprecated
 	// short reference.
 	{Package: repositorySubmodulesPkg, Entity: commitDetailEntity, Field: "stats", Category: categoryOptionNeverPassed, Reason: reasonSubmoduleCommitStatsNeverPassed},
-	{Package: toolsDir + "/epics", Entity: "API::Entities::Epic", Field: "reference", Category: categoryOptionNeverPassed, Reason: reasonEpicReferenceNeverPassed},
+	{Package: epicsPkg, Entity: "API::Entities::Epic", Field: "reference", Category: categoryOptionNeverPassed, Reason: reasonEpicReferenceNeverPassed},
 
 	// The two access-request types, each answered for the entity of the
 	// other's routes alone. Both pair with client-go's AccessRequest, so
@@ -1184,7 +1187,7 @@ var declaredUnsurfaced = slices.Concat([]sentDeclaration{ //nolint:gochecknoglob
 	// An epic's subscription on the list, which only the read of one epic
 	// passes the option for.
 	{
-		Package: toolsDir + "/epics", Entity: "API::Entities::Epic", Field: "subscribed", Category: categoryOptionNeverPassed,
+		Package: epicsPkg, Entity: "API::Entities::Epic", Field: "subscribed", Category: categoryOptionNeverPassed,
 		Reason: "lib/api/entities/epic.rb exposes subscribed under `options.fetch(:include_subscribed, false)`. ee/lib/api/epics.rb " +
 			"passes `include_subscribed: true` on the read of one epic (GET /groups/:id/epics/:epic_iid, line 167) and nowhere else, " +
 			"and GET /groups/:id/epics presents through epic_options (ee/lib/api/helpers/epics_helpers.rb), which never sets it, so " +
@@ -1670,7 +1673,7 @@ func declaredCompactRows() []sentDeclaration {
 		"work_in_progress",
 	}
 	return slices.Concat(
-		compactRow(toolsDir+"/vulnerabilities", "RelatedIssueOutput", "API::Entities::VulnerabilityRelatedIssue", reasonVulnerabilityRelatedIssueRow,
+		compactRow(vulnerabilitiesPkg, "RelatedIssueOutput", "API::Entities::VulnerabilityRelatedIssue", reasonVulnerabilityRelatedIssueRow,
 			"assignee", "blocking_issues_count", "closed_by", "discussion_locked", "downvotes", "merge_requests_count",
 			"task_completion_status", "time_stats", "upvotes"),
 		compactRow(milestonesPkg, "IssueItem", issueBasicEntity, reasonMilestoneIssueRow, milestoneIssueKeys...),

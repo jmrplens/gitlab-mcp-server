@@ -19,6 +19,12 @@ const (
 	actionDeadQueueReplay    = "admin.active_context_dead_queue_replay"
 )
 
+// The timestamp labels the connection, collection and namespace cards share.
+const (
+	labelCreatedAt = "Created At"
+	labelUpdatedAt = "Updated At"
+)
+
 // FormatConnectionListMarkdown renders the ActiveContext connections as a
 // table.
 func FormatConnectionListMarkdown(out ConnectionListOutput) string {
@@ -52,8 +58,8 @@ func FormatConnectionMarkdown(c Connection) string {
 	card.Code("Adapter", c.AdapterClass)
 	card.Code("Prefix", c.Prefix)
 	card.Bool("Active", c.Active)
-	card.Time("Created At", c.CreatedAt)
-	card.Time("Updated At", c.UpdatedAt)
+	card.Time(labelCreatedAt, c.CreatedAt)
+	card.Time(labelUpdatedAt, c.UpdatedAt)
 	card.End(toolutil.HintAction(actionConnectionList, "see every connection and which one is active"))
 	return b.String()
 }
@@ -77,8 +83,8 @@ func FormatCollectionMarkdown(c Collection) string {
 			options.Field(name, fmt.Sprint(c.Options[name]))
 		}
 	}
-	card.Time("Created At", c.CreatedAt)
-	card.Time("Updated At", c.UpdatedAt)
+	card.Time(labelCreatedAt, c.CreatedAt)
+	card.Time(labelUpdatedAt, c.UpdatedAt)
 	card.End(toolutil.HintAction(actionConnectionList, "see the connection the collection belongs to"))
 	return b.String()
 }
@@ -92,8 +98,8 @@ func FormatEnabledNamespaceMarkdown(n EnabledNamespace) string {
 	card.Int("Namespace ID", n.NamespaceID)
 	card.Int("Connection ID", n.ConnectionID)
 	card.Field("State", n.State)
-	card.Time("Created At", n.CreatedAt)
-	card.Time("Updated At", n.UpdatedAt)
+	card.Time(labelCreatedAt, n.CreatedAt)
+	card.Time(labelUpdatedAt, n.UpdatedAt)
 	card.End(toolutil.HintAction(actionConnectionList, "see the connection the namespace is indexed on"))
 	return b.String()
 }
