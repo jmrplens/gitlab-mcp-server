@@ -215,8 +215,12 @@ type MergeRequestOutput struct {
 	UserNotesCount              int64                       `json:"user_notes_count"`
 	Upvotes                     int64                       `json:"upvotes"`
 	Downvotes                   int64                       `json:"downvotes"`
+	Imported                    bool                        `json:"imported"`
 	ImportedFrom                string                      `json:"imported_from,omitempty"`
+	Reference                   string                      `json:"reference,omitempty"`
 	References                  *ReferencesOutput           `json:"references,omitempty"`
+	ClosedBy                    *UserOutput                 `json:"closed_by,omitempty"`
+	ClosedAt                    string                      `json:"closed_at,omitempty"`
 	TimeStats                   *TimeStatsOutput            `json:"time_stats,omitempty"`
 	TaskCompletionStatus        *TaskCompletionStatusOutput `json:"task_completion_status,omitempty"`
 	WebURL                      string                      `json:"web_url,omitempty"`

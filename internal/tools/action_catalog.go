@@ -89,6 +89,9 @@ func BuildActionCatalog(client *gitlabclient.Client, opts ActionCatalogOptions) 
 func buildActionCatalog(client *gitlabclient.Client, opts ActionCatalogOptions) (*actioncatalog.Catalog, error) {
 	tier := opts.effectiveTier()
 	specGroups := mergeActionSpecGroupOverrides(CollectActionSpecs(client), opts.SpecGroups)
+	if !client.IsGitLabDotCom() {
+		specGroups = withoutGitLabDotComOnlyActions(specGroups)
+	}
 	specGroups = filterActionSpecGroupsByTier(specGroups, tier)
 	catalog := actioncatalog.NewCatalog()
 	for _, specGroup := range specGroups {
@@ -138,6 +141,35 @@ func filterActionSpecGroupsByTier(groups []ActionSpecGroup, tier edition.Tier) [
 				pruned = toolutil.FillScopeParameterGuidanceSingle(pruned)
 				kept = append(kept, pruned)
 			}
+		}
+		if len(kept) == 0 {
+			continue
+		}
+		group = actioncatalog.CloneCatalogGroupSpec(group)
+		group.Actions = kept
+		out = append(out, group)
+	}
+	return out
+}
+
+// withoutGitLabDotComOnlyActions drops, for a catalog built for a
+// self-managed instance, every action GitLab.com alone serves
+// ([toolutil.ActionSpec.GitLabDotComOnly]), whose every call such an
+// instance answers 404, and drops a group left with no actions. A group
+// built only for a GitLab.com client, as gitlab_orbit is, never reaches here.
+// Input groups are cloned, as the tier filter clones them.
+func withoutGitLabDotComOnlyActions(groups []ActionSpecGroup) []ActionSpecGroup {
+	out := make([]ActionSpecGroup, 0, len(groups))
+	for _, group := range groups {
+		kept := make([]toolutil.ActionSpec, 0, len(group.Actions))
+		for _, spec := range group.Actions {
+			if !spec.GitLabDotComOnly {
+				kept = append(kept, spec)
+			}
+		}
+		if len(kept) == len(group.Actions) {
+			out = append(out, group)
+			continue
 		}
 		if len(kept) == 0 {
 			continue

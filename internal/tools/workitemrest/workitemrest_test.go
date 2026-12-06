@@ -14,7 +14,10 @@ import (
 	"testing"
 
 	"github.com/hashicorp/go-retryablehttp"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
+	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
@@ -181,6 +184,52 @@ func TestCursorPage_CredentialInLink_IsRefused(t *testing.T) {
 	err = CursorPage{PageToken: "https://gitlab.example.com/api/v4/x?cursor=a&private_token=secret"}.Continuation()(req)
 	if err == nil || !strings.Contains(err.Error(), "private_token") {
 		t.Fatalf("Continuation() error = %v, want a refusal naming private_token", err)
+	}
+}
+
+// notFoundTestInput is the input of the read [TestWrapNotFound_404_IsAnInformationalResult]
+// wraps, named as a note read names its target.
+type notFoundTestInput struct {
+	ProjectID   string `json:"project_id"`
+	WorkItemIID int64  `json:"work_item_iid"`
+	NoteID      int64  `json:"note_id"`
+}
+
+// TestWrapNotFound_404_IsAnInformationalResult holds a read GitLab answers
+// 404 to a not-found result rather than an error: it names the object by the
+// parameters as the caller wrote them, a large ID in full, and carries the
+// flag that answers the same 404. Any other answer passes through.
+func TestWrapNotFound_404_IsAnInformationalResult(t *testing.T) {
+	var answer error
+	get := func(_ context.Context, _ *gitlabclient.Client, _ notFoundTestInput) (string, error) {
+		return "found", answer
+	}
+	route := WrapNotFound(toolutil.RouteAction(&gitlabclient.Client{}, get), "Work Item Note", ParamProjectID, ParamWorkItemIID, "note_id")
+	input := map[string]any{"project_id": "group/project", "work_item_iid": float64(7), "note_id": float64(31234567)}
+
+	answer = fmt.Errorf("noteGet: %w", gl.ErrNotFound)
+	got, err := route.Handler(t.Context(), input)
+	if err != nil {
+		t.Fatalf("Handler() error = %v, want the not-found output", err)
+	}
+	want := NotFoundOutput{Resource: "Work Item Note", Identifier: "project_id group/project, work_item_iid 7, note_id 31234567"}
+	if got != want {
+		t.Fatalf("Handler() = %#v, want %#v", got, want)
+	}
+	result := formatNotFound(want)
+	if !result.IsError {
+		t.Error("the not-found result is not marked as an error result")
+	}
+	text := result.Content[0].(*mcp.TextContent).Text
+	for _, part := range []string{"Work Item Note Not Found", "note_id 31234567", "work_item_rest_api", "issue.work_item_get"} {
+		if !strings.Contains(text, part) {
+			t.Errorf("not-found text lacks %q:\n%s", part, text)
+		}
+	}
+
+	answer = nil
+	if got, err = route.Handler(t.Context(), input); err != nil || got != "found" {
+		t.Errorf("Handler() = %v, %v; want the read's own answer", got, err)
 	}
 }
 

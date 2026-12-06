@@ -8875,7 +8875,11 @@ func assertCardTexts(t *testing.T, card []cardTitled, live map[string]cardTitled
 // itself lists under the same name. A prompt argument is held to whether it is
 // required as well, which is what a directory builds the prompt's form from.
 func TestBuildServerCard_EachPrimitiveKeepsItsTitleAndDescription(t *testing.T) {
+	// A self-managed URL, as the live session's mock is: with none the card
+	// is built for GitLab.com, whose catalog serves actions a self-managed
+	// one does not, and the two listings would differ by design.
 	cfg := &config.Config{
+		GitLabURL:         "https://gitlab.example.com",
 		ToolSurface:       config.ToolSurfaceMeta,
 		CapabilitySurface: config.CapabilitySurfaceFull,
 		SkipTLSVerify:     true,

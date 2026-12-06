@@ -18,6 +18,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
 // pngHeader is the start of a PNG file, enough for an avatar a test serves.
@@ -122,6 +123,44 @@ func TestAvatarDownload_Refusals(t *testing.T) {
 	}))
 	if _, err := AvatarDownload(t.Context(), missing, AvatarDownloadInput{GroupID: "7"}); err == nil || !strings.Contains(err.Error(), "no avatar") {
 		t.Fatalf("error = %v, want the hint naming a group without an avatar", err)
+	}
+}
+
+// TestAvatarDownload_OverTheCeiling_IsRefusedWithTheWayOut holds an avatar
+// exactly at the download ceiling to coming back whole, and one byte over it,
+// or over a stricter client-wide response ceiling, to a refusal that names
+// the route to download it from directly rather than a truncated image.
+func TestAvatarDownload_OverTheCeiling_IsRefusedWithTheWayOut(t *testing.T) {
+	tests := []struct {
+		name        string
+		size        int
+		clientLimit int64
+		wantErr     bool
+	}{
+		{name: "exactly at the ceiling", size: toolutil.MaxDownloadBytes},
+		{name: "one byte over the ceiling", size: toolutil.MaxDownloadBytes + 1, wantErr: true},
+		{name: "over a stricter client ceiling", size: 4096, clientLimit: 1024, wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", "image/png")
+				_, _ = w.Write(make([]byte, tt.size))
+			}))
+			if tt.clientLimit > 0 {
+				client.SetMaxResponseBytes(tt.clientLimit)
+			}
+			out, err := AvatarDownload(t.Context(), client, AvatarDownloadInput{GroupID: "7"})
+			if !tt.wantErr {
+				if err != nil || out.SizeBytes != tt.size {
+					t.Fatalf("AvatarDownload() = %d bytes, %v; want the whole avatar", out.SizeBytes, err)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), "GET /groups/:id/avatar") {
+				t.Fatalf("AvatarDownload() = %d bytes, %v; want a refusal naming the direct route", out.SizeBytes, err)
+			}
+		})
 	}
 }
 

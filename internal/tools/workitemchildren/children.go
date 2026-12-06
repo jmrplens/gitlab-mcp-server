@@ -55,7 +55,7 @@ const (
 // among them), or, on Premium and Ultimate, the move of the synced epic
 // record failed.
 const (
-	verifyNotFound        = "check the namespace and the work_item_iid with issue.work_item_get, and that child_id is the ID (not the IID) of one of its children"
+	verifyNotFound        = "check the namespace and the work_item_iid with issue.work_item_get"
 	verifyReorderNotFound = "check the namespace and the work_item_iid with issue.work_item_get, and that child_id and move_before_id or move_after_id are each the ID (not the IID) of a child of this parent that the caller can read; issue.work_item_child_list or issue.namespace_work_item_child_list lists them"
 	hintBadRequest        = "pass page_token back exactly as next_page_token published it, keep per_page between 1 and 100, and use state opened or closed"
 	hintReorder           = "GitLab could not save the child at its new position and left the order as it was: the message names the rule the child's link to this parent broke, such as a parent and child in different organizations; on Premium and Ultimate, \"Couldn't re-order due to an internal error.\" means the synced epic could not be moved, and the same call can be retried"

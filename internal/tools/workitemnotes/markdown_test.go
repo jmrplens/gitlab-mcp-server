@@ -59,14 +59,19 @@ func TestFormatMarkdown_EachScope_NamesItsOwnActions(t *testing.T) {
 	}
 }
 
-// TestFormatListMarkdown_BodyWithPipes_StaysInItsCell holds a body that
-// carries a table pipe and a line break to one row of the table.
-func TestFormatListMarkdown_BodyWithPipes_StaysInItsCell(t *testing.T) {
-	note := NoteOutput{ID: 1, Body: "a | b\n| c | d |", Author: &toolutil.NoteUserOutput{Username: "x"}}
+// TestFormatListMarkdown_AuthorWithPipes_StaysInItsCell holds an author
+// name that carries a table pipe and a line break to one row of the table.
+// The table renders the author and not the body, so the value goes where the
+// escaping is applied: a body would pass because the table never shows it.
+func TestFormatListMarkdown_AuthorWithPipes_StaysInItsCell(t *testing.T) {
+	note := NoteOutput{ID: 1, Body: "plain", Author: &toolutil.NoteUserOutput{Username: "a | b\n| c | d |"}}
 	got := FormatListMarkdown(ListOutput{Notes: []NoteOutput{note}})
+	if !strings.Contains(got, "a &#124; b") {
+		t.Fatalf("the author's pipe is not escaped in its cell:\n%s", got)
+	}
 	for line := range strings.SplitSeq(got, "\n") {
 		if strings.HasPrefix(line, "| c |") {
-			t.Fatalf("the body wrote a table row of its own:\n%s", got)
+			t.Fatalf("the author wrote a table row of its own:\n%s", got)
 		}
 	}
 }

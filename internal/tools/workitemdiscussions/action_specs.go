@@ -5,7 +5,17 @@ package workitemdiscussions
 
 import (
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/workitemrest"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
+)
+
+// The objects a thread read names when GitLab answers 404, and the
+// parameters that name the thread and its note.
+const (
+	resourceThread     = "Work Item Discussion"
+	resourceThreadNote = "Work Item Discussion Note"
+	paramThreadID      = "discussion_id"
+	paramThreadNoteID  = "note_id"
 )
 
 // The spec names these actions register under in the issue catalog group.
@@ -98,20 +108,24 @@ const (
 func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 	return []toolutil.ActionSpec{
 		toolutil.NewReadActionSpec(specDiscussionList, toolutil.RouteAction(client, ListProject), threadOptions(toolDiscussionList)),
-		toolutil.NewReadActionSpec(specDiscussionGet, toolutil.RouteAction(client, GetProject), threadOptions(toolDiscussionGet)),
+		toolutil.NewReadActionSpec(specDiscussionGet, workitemrest.WrapNotFound(toolutil.RouteAction(client, GetProject), resourceThread,
+			workitemrest.ParamProjectID, workitemrest.ParamWorkItemIID, paramThreadID), threadOptions(toolDiscussionGet)),
 		toolutil.NewCreateActionSpec(specDiscussionCreate, toolutil.RouteAction(client, CreateProject), threadOptions(toolDiscussionCreate)),
 		toolutil.NewUpdateActionSpec(specDiscussionResolve, toolutil.RouteAction(client, ResolveProject), threadOptions(toolDiscussionResolve)),
 		toolutil.NewReadActionSpec(specDiscussionNoteList, toolutil.RouteAction(client, NoteListProject), threadOptions(toolDiscussionNoteList)),
-		toolutil.NewReadActionSpec(specDiscussionNoteGet, toolutil.RouteAction(client, NoteGetProject), threadOptions(toolDiscussionNoteGet)),
+		toolutil.NewReadActionSpec(specDiscussionNoteGet, workitemrest.WrapNotFound(toolutil.RouteAction(client, NoteGetProject), resourceThreadNote,
+			workitemrest.ParamProjectID, workitemrest.ParamWorkItemIID, paramThreadID, paramThreadNoteID), threadOptions(toolDiscussionNoteGet)),
 		toolutil.NewCreateActionSpec(specDiscussionNoteCreate, toolutil.RouteAction(client, NoteCreateProject), threadOptions(toolDiscussionNoteCreate)),
 		toolutil.NewUpdateActionSpec(specDiscussionNoteUpdate, toolutil.RouteAction(client, NoteUpdateProject), threadOptions(toolDiscussionNoteUpdate)),
 		toolutil.NewDeleteActionSpec(specDiscussionNoteDelete, toolutil.DestructiveVoidAction(client, NoteDeleteProject), threadOptions(toolDiscussionNoteDelete)),
 		toolutil.NewReadActionSpec(specNamespaceDiscussionList, toolutil.RouteAction(client, ListNamespace), threadOptions(toolNamespaceDiscussionList)),
-		toolutil.NewReadActionSpec(specNamespaceDiscussionGet, toolutil.RouteAction(client, GetNamespace), threadOptions(toolNamespaceDiscussionGet)),
+		toolutil.NewReadActionSpec(specNamespaceDiscussionGet, workitemrest.WrapNotFound(toolutil.RouteAction(client, GetNamespace), resourceThread,
+			workitemrest.ParamNamespaceID, workitemrest.ParamWorkItemIID, paramThreadID), threadOptions(toolNamespaceDiscussionGet)),
 		toolutil.NewCreateActionSpec(specNamespaceDiscussionCreate, toolutil.RouteAction(client, CreateNamespace), threadOptions(toolNamespaceDiscussionCreate)),
 		toolutil.NewUpdateActionSpec(specNamespaceDiscussionResolve, toolutil.RouteAction(client, ResolveNamespace), threadOptions(toolNamespaceDiscussionResolve)),
 		toolutil.NewReadActionSpec(specNamespaceDiscussionNoteList, toolutil.RouteAction(client, NoteListNamespace), threadOptions(toolNamespaceDiscussionNoteList)),
-		toolutil.NewReadActionSpec(specNamespaceDiscussionNoteGet, toolutil.RouteAction(client, NoteGetNamespace), threadOptions(toolNamespaceDiscussionNoteGet)),
+		toolutil.NewReadActionSpec(specNamespaceDiscussionNoteGet, workitemrest.WrapNotFound(toolutil.RouteAction(client, NoteGetNamespace), resourceThreadNote,
+			workitemrest.ParamNamespaceID, workitemrest.ParamWorkItemIID, paramThreadID, paramThreadNoteID), threadOptions(toolNamespaceDiscussionNoteGet)),
 		toolutil.NewCreateActionSpec(specNamespaceDiscussionNoteCreate, toolutil.RouteAction(client, NoteCreateNamespace), threadOptions(toolNamespaceDiscussionNoteCreate)),
 		toolutil.NewUpdateActionSpec(specNamespaceDiscussionNoteUpdate, toolutil.RouteAction(client, NoteUpdateNamespace), threadOptions(toolNamespaceDiscussionNoteUpdate)),
 		toolutil.NewDeleteActionSpec(specNamespaceDiscussionNoteDelete, toolutil.DestructiveVoidAction(client, NoteDeleteNamespace), threadOptions(toolNamespaceDiscussionNoteDelete)),

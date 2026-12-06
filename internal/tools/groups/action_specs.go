@@ -157,7 +157,7 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		groupReadSpec("member_direct_list", toolutil.RouteAction(client, MemberDirectList), toolGroupMemberDirectList),
 		groupReadSpec("subgroup_direct_list", toolutil.RouteAction(client, SubgroupDirectList), toolGroupSubgroupDirectList),
 		groupConfirmedUpdateSpec("transfer_to_organization", toolutil.RouteAction(client, TransferToOrganization), toolGroupTransferToOrg),
-		groupReadSpec("cert_cluster_discover", toolutil.RouteAction(client, CertClusterDiscover), toolGroupCertClusterDiscover),
+		groupListSpec("cert_cluster_discover", toolutil.RouteAction(client, CertClusterDiscover), toolGroupCertClusterDiscover),
 		groupPremiumSpec(groupReadSpec("hook_event_list", toolutil.RouteAction(client, HookEventList), toolGroupHookEventList)),
 		groupReadSpec("avatar_download", toolutil.RouteAction(client, AvatarDownload), toolGroupAvatarDownload),
 	}
@@ -233,6 +233,16 @@ func UnarchiveOutput(ctx context.Context, client *gitlabclient.Client, input Arc
 
 func groupReadSpec(name string, route toolutil.ActionRoute, individualTool string) toolutil.ActionSpec {
 	return toolutil.NewReadActionSpec(name, route, groupOptionsForAction(individualTool))
+}
+
+// groupListSpec is groupReadSpec for a list the output's shape cannot show:
+// the certificate cluster discovery publishes two lists, the groups and the
+// projects, beside the group it read, which the catalog would derive as a
+// read of one object.
+func groupListSpec(name string, route toolutil.ActionRoute, individualTool string) toolutil.ActionSpec {
+	spec := groupReadSpec(name, route, individualTool)
+	spec.ContentKind = toolutil.ActionSpecContentList
+	return spec
 }
 
 func groupCreateSpec(name string, route toolutil.ActionRoute, individualTool string) toolutil.ActionSpec {

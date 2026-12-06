@@ -5,6 +5,7 @@ package epicdiscussions
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -111,9 +112,43 @@ func Resolve(ctx context.Context, client *gitlabclient.Client, input ResolveInpu
 	if err != nil {
 		return Output{}, toolutil.WrapErr(op, err)
 	}
-	thread := new(gl.Discussion)
+	thread := new(restThread)
 	if _, err = client.GL().Do(req, thread); err != nil {
 		return Output{}, toolutil.WrapErrWithStatusHint(op, err, http.StatusNotFound, resolveNotFoundHint)
 	}
-	return discussionOutputFromREST(thread), nil
+	out := discussionOutputFromREST(&thread.Discussion)
+	for i := range out.Notes {
+		out.Notes[i].Imported = thread.imported[out.Notes[i].ID]
+	}
+	return out, nil
+}
+
+// restThread is the thread the resolution answers: client-go's Discussion,
+// and the imported flag of each note, which GitLab's Note entity exposes and
+// client-go's Note does not model, by note ID.
+type restThread struct {
+	gl.Discussion
+	imported map[int64]bool
+}
+
+// UnmarshalJSON decodes the thread into client-go's Discussion and reads the
+// imported flag of each note from the same bytes.
+func (t *restThread) UnmarshalJSON(data []byte) error {
+	var flags struct {
+		Notes []struct {
+			ID       int64 `json:"id"`
+			Imported bool  `json:"imported"`
+		} `json:"notes"`
+	}
+	if err := json.Unmarshal(data, &flags); err != nil {
+		return err
+	}
+	if err := json.Unmarshal(data, &t.Discussion); err != nil {
+		return err
+	}
+	t.imported = make(map[int64]bool, len(flags.Notes))
+	for _, note := range flags.Notes {
+		t.imported[note.ID] = note.Imported
+	}
+	return nil
 }

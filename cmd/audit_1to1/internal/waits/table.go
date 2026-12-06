@@ -1157,10 +1157,13 @@ var upstreamWaits = []Entry{
 		Reason: "client-go's ResourceStateEventsService models the state events of an issue and of a merge request and not those lib/api/resource_state_events.rb mounts for a group epic, so group.event_epic_state_list and get send their request through NewRequest and decode client-go's StateEvent",
 	},
 	{
-		Category:   CategoryUpstream,
-		Sites:      []string{"epicdiscussions.Resolve"},
-		Predicates: []Predicate{NoMethodFor{Route: "PUT /groups/:/epics/:/discussions/:"}},
-		Reason:     "client-go's DiscussionsService resolves a merge request thread and models no epic discussion route, so group.epic_discussion_resolve sends the PUT lib/api/discussions.rb mounts for the Epic noteable through NewRequest and decodes client-go's Discussion; the other epic discussion actions take the work item GraphQL API, which resolves no epic thread",
+		Category: CategoryUpstream,
+		Sites:    []string{"epicdiscussions.Resolve"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "PUT /groups/:/epics/:/discussions/:"},
+			LacksKey{Type: "Note", Key: "imported"},
+		},
+		Reason: "client-go's DiscussionsService resolves a merge request thread and models no epic discussion route, so group.epic_discussion_resolve sends the PUT lib/api/discussions.rb mounts for the Epic noteable through NewRequest and decodes client-go's Discussion, reading from the same answer the imported flag of each note, which GitLab's Note entity exposes and client-go's Note lacks; the other epic discussion actions take the work item GraphQL API, which resolves no epic thread",
 	},
 	{
 		Category: CategoryUpstream,

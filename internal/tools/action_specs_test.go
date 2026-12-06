@@ -55,7 +55,11 @@ func TestCollectedActionSpecs_ProjectIntoActionCatalog(t *testing.T) {
 			// The catalog applies the central tier filter; align the raw collected
 			// specs to the same effective tier so route parity is comparable.
 			tier := edition.TierForEnterprise(tc.enterprise)
-			for _, specGroup := range filterActionSpecGroupsByTier(CollectActionSpecs(tc.client), tier) {
+			collected := CollectActionSpecs(tc.client)
+			if !tc.client.IsGitLabDotCom() {
+				collected = withoutGitLabDotComOnlyActions(collected)
+			}
+			for _, specGroup := range filterActionSpecGroupsByTier(collected, tier) {
 				t.Run(specGroup.ToolName, func(t *testing.T) {
 					catalogGroup, ok := catalog.Group(specGroup.ToolName)
 					if !ok {
@@ -609,7 +613,8 @@ func TestIndividualToolProjection_RepresentativeDomainParity(t *testing.T) {
 		toolsByName[tool.Name] = tool
 	}
 
-	specsByTool, err := actionSpecGroupsByTool(CollectActionSpecs(nil))
+	// The session is a self-managed one, which is served no GitLab.com-only action.
+	specsByTool, err := actionSpecGroupsByTool(withoutGitLabDotComOnlyActions(CollectActionSpecs(nil)))
 	if err != nil {
 		t.Fatalf("actionSpecGroupsByTool() error = %v", err)
 	}
@@ -722,7 +727,7 @@ func collectCatalogBackedIndividualToolNames(t *testing.T, toolsByName map[strin
 	t.Helper()
 	specNames := make(map[string]string)
 	duplicateSpecNames := make([]string, 0)
-	for _, group := range CollectActionSpecs(nil) {
+	for _, group := range withoutGitLabDotComOnlyActions(CollectActionSpecs(nil)) {
 		duplicates := recordCatalogBackedGroupSpecs(t, specNames, toolsByName, group)
 		duplicateSpecNames = append(duplicateSpecNames, duplicates...)
 	}
