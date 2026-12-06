@@ -170,9 +170,7 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (Reco
 		return Record{}, toolutil.ErrRequiredString(opGet, paramRecordIdentifier)
 	}
 	path := fmt.Sprintf(recordPath, url.PathEscape(input.ModelName), gl.PathEscape(input.RecordIdentifier.String()))
-	var record Record
-	err := send(ctx, client, opGet, http.MethodGet, path, nil, &record, hintNotFound)
-	return record, err
+	return send[Record](ctx, client, opGet, http.MethodGet, path, nil, hintNotFound)
 }
 
 // RecordChecksum recalculates the checksum of one record, through PUT
@@ -186,9 +184,7 @@ func RecordChecksum(ctx context.Context, client *gitlabclient.Client, input Reco
 		return Record{}, toolutil.ErrRequiredInt64(opRecordChecksum, paramRecordIdentifier)
 	}
 	path := fmt.Sprintf(recordChecksumPath, url.PathEscape(input.ModelName), input.RecordIdentifier)
-	var record Record
-	err := send(ctx, client, opRecordChecksum, http.MethodPut, path, nil, &record, hintNotFound)
-	return record, err
+	return send[Record](ctx, client, opRecordChecksum, http.MethodPut, path, nil, hintNotFound)
 }
 
 // ModelChecksum queues the recalculation of the checksums of a model's
@@ -201,9 +197,7 @@ func ModelChecksum(ctx context.Context, client *gitlabclient.Client, input Model
 	}
 	path := fmt.Sprintf(modelChecksumPath, url.PathEscape(input.ModelName))
 	body := modelChecksumBody{Identifiers: input.Identifiers, ChecksumState: input.ChecksumState}
-	var out ChecksumOutput
-	err := send(ctx, client, opModelChecksum, http.MethodPut, path, body, &out, hintNotMounted)
-	return out, err
+	return send[ChecksumOutput](ctx, client, opModelChecksum, http.MethodPut, path, body, hintNotMounted)
 }
 
 // requireModel refuses, before any request, a call that has ended or names
@@ -218,17 +212,18 @@ func requireModel(ctx context.Context, op, modelName string) error {
 	return nil
 }
 
-// send sends one data management request and decodes its answer into out.
-// notFoundHint is what a 404 of this route means.
-func send(ctx context.Context, client *gitlabclient.Client, op, method, path string, body, out any, notFoundHint string) error {
+// send sends one data management request and returns its answer decoded as
+// T. notFoundHint is what a 404 of this route means.
+func send[T any](ctx context.Context, client *gitlabclient.Client, op, method, path string, body any, notFoundHint string) (T, error) {
+	var out T
 	req, err := client.GL().NewRequest(method, path, body, []gl.RequestOptionFunc{gl.WithContext(ctx)})
 	if err != nil {
-		return toolutil.WrapErr(op, err)
+		return out, toolutil.WrapErr(op, err)
 	}
-	if _, err = client.GL().Do(req, out); err != nil {
-		return refusal(op, err, notFoundHint)
+	if _, err = client.GL().Do(req, &out); err != nil {
+		return out, refusal(op, err, notFoundHint)
 	}
-	return nil
+	return out, nil
 }
 
 // refusal wraps what GitLab refused a request with, adding the way out its

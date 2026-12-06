@@ -123,8 +123,8 @@ func ListBatchedMigrations(ctx context.Context, client *gitlabclient.Client, inp
 	if err := ctx.Err(); err != nil {
 		return BatchedMigrationListOutput{}, err
 	}
-	var migrations []BatchedMigration
-	if err := send(ctx, client, opMigrationList, http.MethodGet, batchedMigrationsPath, input, adminRefusals, &migrations); err != nil {
+	migrations, err := send[[]BatchedMigration](ctx, client, opMigrationList, http.MethodGet, batchedMigrationsPath, input, adminRefusals)
+	if err != nil {
 		return BatchedMigrationListOutput{}, err
 	}
 	if migrations == nil {
@@ -162,8 +162,8 @@ func migrationCall(ctx context.Context, client *gitlabclient.Client, op, method,
 	}
 	why := adminRefusals
 	why.notFound, why.unprocessable = hintMigrationNotFound, hintMigrationState
-	var migration BatchedMigration
-	if err := send(ctx, client, op, method, path, input, why, &migration); err != nil {
+	migration, err := send[BatchedMigration](ctx, client, op, method, path, input, why)
+	if err != nil {
 		return BatchedMigration{}, err
 	}
 	return migration, nil
@@ -175,8 +175,8 @@ func ListBatchedOperations(ctx context.Context, client *gitlabclient.Client, inp
 	if err := ctx.Err(); err != nil {
 		return BatchedOperationListOutput{}, err
 	}
-	var operations []BatchedOperation
-	if err := send(ctx, client, opOperationList, http.MethodGet, batchedOperationsPath, input, adminRefusals, &operations); err != nil {
+	operations, err := send[[]BatchedOperation](ctx, client, opOperationList, http.MethodGet, batchedOperationsPath, input, adminRefusals)
+	if err != nil {
 		return BatchedOperationListOutput{}, err
 	}
 	if operations == nil {
@@ -214,8 +214,8 @@ func operationCall(ctx context.Context, client *gitlabclient.Client, op, method,
 	}
 	why := adminRefusals
 	why.notFound, why.unprocessable = hintOperationNotFound, hintOperationStopState
-	var operation BatchedOperation
-	if err := send(ctx, client, op, method, path, input, why, &operation); err != nil {
+	operation, err := send[BatchedOperation](ctx, client, op, method, path, input, why)
+	if err != nil {
 		return BatchedOperation{}, err
 	}
 	return operation, nil

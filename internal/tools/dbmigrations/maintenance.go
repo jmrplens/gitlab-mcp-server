@@ -82,8 +82,8 @@ func ListPending(ctx context.Context, client *gitlabclient.Client, input Pending
 	if err := ctx.Err(); err != nil {
 		return PendingOutput{}, err
 	}
-	var out PendingOutput
-	if err := send(ctx, client, opPendingMigrations, http.MethodGet, pendingMigrationsPath, input, adminRefusals, &out); err != nil {
+	out, err := send[PendingOutput](ctx, client, opPendingMigrations, http.MethodGet, pendingMigrationsPath, input, adminRefusals)
+	if err != nil {
 		return PendingOutput{}, err
 	}
 	if out.PendingMigrations == nil {
@@ -128,8 +128,8 @@ func ListDictionaryTables(ctx context.Context, client *gitlabclient.Client, inpu
 		return DictionaryListOutput{}, err
 	}
 	path := fmt.Sprintf(dictionaryTablesPath, url.PathEscape(input.DatabaseName))
-	var tables []DictionaryTable
-	if err := send(ctx, client, opDictionaryTableList, http.MethodGet, path, input, refusals{badRequest: hintDictionaryRefused}, &tables); err != nil {
+	tables, err := send[[]DictionaryTable](ctx, client, opDictionaryTableList, http.MethodGet, path, input, refusals{badRequest: hintDictionaryRefused})
+	if err != nil {
 		return DictionaryListOutput{}, err
 	}
 	if tables == nil {
@@ -148,10 +148,10 @@ func GetDictionaryTable(ctx context.Context, client *gitlabclient.Client, input 
 		return DictionaryTable{}, toolutil.ErrRequiredString(opDictionaryTableGet, paramTableName)
 	}
 	path := fmt.Sprintf(dictionaryTablePath, url.PathEscape(input.DatabaseName), url.PathEscape(input.TableName))
-	var table DictionaryTable
 	why := adminRefusals
 	why.notFound = hintDictionaryNotFound
-	if err := send(ctx, client, opDictionaryTableGet, http.MethodGet, path, nil, why, &table); err != nil {
+	table, err := send[DictionaryTable](ctx, client, opDictionaryTableGet, http.MethodGet, path, nil, why)
+	if err != nil {
 		return DictionaryTable{}, err
 	}
 	if table.FeatureCategories == nil {
@@ -181,19 +181,19 @@ type refusals struct {
 }
 
 // send sends one database maintenance request, the query of a GET or the body
-// of a PUT in opt, and decodes the answer into out when out is not nil. A
-// refusal carries the hint why names for it. The method and the path are
-// arguments of their own, so what each action sends can be read from the
-// literals its handler passes.
-func send(ctx context.Context, client *gitlabclient.Client, op, method, path string, opt any, why refusals, out any) error {
+// of a PUT in opt, and returns the answer decoded as T. A refusal carries the
+// hint why names for it. The method and the path are arguments of their own,
+// so what each action sends can be read from the literals its handler passes.
+func send[T any](ctx context.Context, client *gitlabclient.Client, op, method, path string, opt any, why refusals) (T, error) {
+	var out T
 	req, err := client.GL().NewRequest(method, path, opt, []gl.RequestOptionFunc{gl.WithContext(ctx)})
 	if err != nil {
-		return toolutil.WrapErr(op, err)
+		return out, toolutil.WrapErr(op, err)
 	}
-	if _, err = client.GL().Do(req, out); err != nil {
-		return refusal(op, err, why)
+	if _, err = client.GL().Do(req, &out); err != nil {
+		return out, refusal(op, err, why)
 	}
-	return nil
+	return out, nil
 }
 
 // refusal wraps err with the hint why names for its status, or with GitLab's
