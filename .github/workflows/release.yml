@@ -123,7 +123,7 @@ env:
   # Pinned exactly, not by range: goreleaser-action and sbom-action download
   # these binaries at run time into a job that holds the signing identity, so
   # SHA-pinning the action alone leaves the code that actually runs unpinned.
-  GORELEASER_VERSION: "v2.20.3"
+  GORELEASER_VERSION: "v2.20.4"
   SYFT_VERSION: "v1.57.2"
   # Fetched by hand in the docker job, never through an action (see Install
   # Trivy there). A test of cmd/audit_image_vulns holds it to the weekly scan
