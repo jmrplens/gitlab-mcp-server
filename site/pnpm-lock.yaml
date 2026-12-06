@@ -191,7 +191,7 @@ overrides:
   js-yaml@>=4.0.0 <4.3.2: 4.3.2
   katex@<0.18.2: 0.18.10
   glob@>=9.0.0 <14.0.6: 14.0.6
-  cross-spawn@>=7.0.0 <7.1.0: 7.1.0
+  cross-spawn@>=7.0.0 <7.1.1: 7.1.1
 
 importers:
 
@@ -1598,8 +1598,8 @@ packages:
   cose-base@2.2.0:
     resolution: {integrity: sha512-AzlgcsCbUMymkADOJtQm3wO9S3ltPfYOFD5033keQn9NJzIbtnZj+UdBJe7DYml/8TdbtHJW3j58SOnKhWY/5g==}
 
-  cross-spawn@7.1.0:
-    resolution: {integrity: sha512-/PHUIV1x/hZLpJN8KmyV2aYkT8pll4RjQ59TmhwkL/9B4HdOtlBQ2pos6iB2cfVRzpGHk3HXlRa8sdVYrPjIYw==}
+  cross-spawn@7.1.1:
+    resolution: {integrity: sha512-5C1f5EJPk6MZcJQRmWrfv8T5Vo+9H/OIZTOJdrTAZlmQDeMdmZxMQD6IHJMkvmF253SajbDvJ8UHJy3xjj9tyA==}
     engines: {node: '>= 8'}
 
   crossws@0.3.5:
@@ -5191,7 +5191,7 @@ snapshots:
     dependencies:
       layout-base: 2.0.1
 
-  cross-spawn@7.1.0:
+  cross-spawn@7.1.1:
     dependencies:
       path-key: 3.1.1
       shebang-command: 2.0.0
@@ -5593,7 +5593,7 @@ snapshots:
       '@humanwhocodes/retry': 0.4.3
       '@types/estree': 1.0.11
       ajv: 6.15.0
-      cross-spawn: 7.1.0
+      cross-spawn: 7.1.1
       debug: 4.4.3(supports-color@10.2.2)
       escape-string-regexp: 4.0.0
       eslint-scope: 9.1.2
