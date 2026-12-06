@@ -26,11 +26,15 @@ const (
 	toolUpdate = "gitlab_group_application_update"
 	toolDelete = "gitlab_group_application_delete"
 
-	actionList   = "group." + nameList
-	actionGet    = "group." + nameGet
-	actionCreate = "group." + nameCreate
-	actionUpdate = "group." + nameUpdate
-	actionDelete = "group." + nameDelete
+	// groupDomain prefixes the action IDs, which the catalog aggregates into
+	// the group group.
+	groupDomain = "group."
+
+	actionList   = groupDomain + nameList
+	actionGet    = groupDomain + nameGet
+	actionCreate = groupDomain + nameCreate
+	actionUpdate = groupDomain + nameUpdate
+	actionDelete = groupDomain + nameDelete
 )
 
 // ActionSpecs returns the canonical specs of a group's OAuth application

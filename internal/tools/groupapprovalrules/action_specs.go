@@ -22,9 +22,13 @@ const (
 	toolCreate = "gitlab_group_approval_rule_create"
 	toolUpdate = "gitlab_group_approval_rule_update"
 
-	actionList   = "group." + nameList
-	actionCreate = "group." + nameCreate
-	actionUpdate = "group." + nameUpdate
+	// groupDomain prefixes the action IDs, which the catalog aggregates into
+	// the group group.
+	groupDomain = "group."
+
+	actionList   = groupDomain + nameList
+	actionCreate = groupDomain + nameCreate
+	actionUpdate = groupDomain + nameUpdate
 )
 
 // ActionSpecs returns the canonical specs of a group's approval rule

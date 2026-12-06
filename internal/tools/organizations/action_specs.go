@@ -37,12 +37,13 @@ const (
 // actions name: six in the gitlab_group catalog group and the two an
 // administrator calls in gitlab_admin.
 const (
-	actionCreate        = "group." + nameCreate
-	actionDelete        = "group." + nameDelete
-	actionUserList      = "group." + nameUserList
-	actionUserAdd       = "group." + nameUserAdd
-	actionUserUpdate    = "group." + nameUserUpdate
-	actionUserRemove    = "group." + nameUserRemove
+	groupDomain         = "group."
+	actionCreate        = groupDomain + nameCreate
+	actionDelete        = groupDomain + nameDelete
+	actionUserList      = groupDomain + nameUserList
+	actionUserAdd       = groupDomain + nameUserAdd
+	actionUserUpdate    = groupDomain + nameUserUpdate
+	actionUserRemove    = groupDomain + nameUserRemove
 	actionRestore       = "admin." + nameRestore
 	actionTransferUsers = "admin." + nameTransferUsers
 )

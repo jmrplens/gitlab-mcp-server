@@ -23,9 +23,11 @@ const (
 	actionRevokeResourceToken = "group.credential_revoke_resource_token" //nolint:gosec // G101: an action ID, not a credential.
 	actionRotateResourceToken = "group.credential_rotate_resource_token" //nolint:gosec // G101: an action ID, not a credential.
 
-	// The two labels a card row and a table column both carry.
+	// The labels a card row and a table column both carry, and the one the
+	// three token cards share.
 	labelUserID    = "User ID"
 	labelExpiresAt = "Expires At"
+	labelLastUsed  = "Last Used"
 )
 
 // FormatPATMarkdown renders one enterprise personal access token as a card.
@@ -44,7 +46,7 @@ func FormatPATMarkdown(out PATOutput) string {
 	c.Field("Scopes", strings.Join(out.Scopes, ", "))
 	c.Time(labelExpiresAt, out.ExpiresAt)
 	c.Time("Created", out.CreatedAt)
-	c.Time("Last Used", out.LastUsedAt)
+	c.Time(labelLastUsed, out.LastUsedAt)
 	c.End(
 		toolutil.HintAction(actionListPATs, "see the group's other tokens"),
 		toolutil.HintAction(actionRevokePAT, "revoke this token"),
@@ -93,7 +95,7 @@ func FormatSSHKeyMarkdown(out SSHKeyOutput) string {
 	c.Field("Usage Type", out.UsageType)
 	c.Time("Created", out.CreatedAt)
 	c.Time(labelExpiresAt, out.ExpiresAt)
-	c.Time("Last Used", out.LastUsedAt)
+	c.Time(labelLastUsed, out.LastUsedAt)
 	c.End(
 		toolutil.HintAction(actionListSSHKeys, "see the group's other keys"),
 		toolutil.HintAction(actionDeleteSSHKey, "delete this key"),
@@ -141,7 +143,7 @@ func FormatResourceTokenMarkdown(out ResourceTokenOutput) string {
 	c.Field("Scopes", strings.Join(out.Scopes, ", "))
 	c.Time(labelExpiresAt, out.ExpiresAt)
 	c.Time("Created", out.CreatedAt)
-	c.Time("Last Used", out.LastUsedAt)
+	c.Time(labelLastUsed, out.LastUsedAt)
 	c.Secret("Token", out.Token)
 	c.End(
 		toolutil.HintAction(actionListResourceTokens, "see the group's other access tokens"),
