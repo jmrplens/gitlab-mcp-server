@@ -293,8 +293,10 @@ func TestNotes_Refusals_CarryTheirHints(t *testing.T) {
 	tests := []struct {
 		name   string
 		status int
-		call   func(context.Context, *gitlabclient.Client) error
-		want   string
+		// message is GitLab's message; the status text when empty.
+		message string
+		call    func(context.Context, *gitlabclient.Client) error
+		want    string
 	}{
 		{name: "list 404", status: http.StatusNotFound, want: "work_item_rest_api", call: func(ctx context.Context, c *gitlabclient.Client) error {
 			_, err := ListProject(ctx, c, ListInput{ProjectID: "1", WorkItemIID: 1})
@@ -328,7 +330,7 @@ func TestNotes_Refusals_CarryTheirHints(t *testing.T) {
 			_, err := UpdateNamespace(ctx, c, NamespaceUpdateInput{NamespaceID: "1", WorkItemIID: 1, NoteID: 1, Body: "x"})
 			return err
 		}},
-		{name: "delete 412", status: http.StatusPreconditionFailed, want: "Precondition", call: func(ctx context.Context, c *gitlabclient.Client) error {
+		{name: "delete 412", status: http.StatusPreconditionFailed, message: "the note changed since it was read", want: "the note changed since it was read", call: func(ctx context.Context, c *gitlabclient.Client) error {
 			return DeleteProject(ctx, c, DeleteInput{ProjectID: "1", WorkItemIID: 1, NoteID: 1})
 		}},
 		{name: "namespace delete 403", status: http.StatusForbidden, want: "author", call: func(ctx context.Context, c *gitlabclient.Client) error {
@@ -338,7 +340,11 @@ func TestNotes_Refusals_CarryTheirHints(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var got atomic.Value
-			err := tt.call(t.Context(), recordingClient(t, tt.status, `{"message":"`+http.StatusText(tt.status)+`"}`, "", &got))
+			message := tt.message
+			if message == "" {
+				message = http.StatusText(tt.status)
+			}
+			err := tt.call(t.Context(), recordingClient(t, tt.status, `{"message":"`+message+`"}`, "", &got))
 			if err == nil || !strings.Contains(err.Error(), tt.want) {
 				t.Fatalf("error = %v, want one containing %q", err, tt.want)
 			}

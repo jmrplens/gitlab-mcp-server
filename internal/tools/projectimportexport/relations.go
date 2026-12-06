@@ -372,7 +372,39 @@ func archiveContent(op, filePath, content string) (io.Reader, func(), error) {
 	if err != nil {
 		return nil, nil, toolutil.WrapErrWithMessage(op, fmt.Errorf("open archive: %w", err))
 	}
-	return file, func() { _ = file.Close() }, nil
+	defer func() { _ = file.Close() }()
+	// The upload ceiling holds for a file as it does for an inline archive.
+	// client-go buffers the whole multipart body before sending it, so the
+	// file is read under the ceiling here, one byte past it proving it over,
+	// which a size the file system reports could not prove for a file that
+	// grows after the check.
+	data, err := readArchive(op, file, toolutil.GetUploadConfig().MaxFileSize)
+	if err != nil {
+		return nil, nil, err
+	}
+	return bytes.NewReader(data), func() {
+		// The archive was read into memory and its file closed.
+	}, nil
+}
+
+// readArchive reads an import archive whole, refusing one larger than
+// maxSize; a maxSize of zero or less sets no ceiling.
+func readArchive(op string, r io.Reader, maxSize int64) ([]byte, error) {
+	if maxSize <= 0 {
+		data, err := io.ReadAll(r)
+		if err != nil {
+			return nil, toolutil.WrapErrWithMessage(op, fmt.Errorf("read archive: %w", err))
+		}
+		return data, nil
+	}
+	data, err := io.ReadAll(io.LimitReader(r, maxSize+1))
+	if err != nil {
+		return nil, toolutil.WrapErrWithMessage(op, fmt.Errorf("read archive: %w", err))
+	}
+	if int64(len(data)) > maxSize {
+		return nil, fmt.Errorf("%s: file exceeds maximum allowed size of %d bytes", op, maxSize)
+	}
+	return data, nil
 }
 
 // RelationImport imports one relation of a project export archive into an

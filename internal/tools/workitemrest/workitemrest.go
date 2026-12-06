@@ -6,8 +6,10 @@ package workitemrest
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 
+	"github.com/hashicorp/go-retryablehttp"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
@@ -159,7 +161,21 @@ func (p CursorPage) Cursor() string {
 
 // Continuation is the request option a list passes last: a next link a
 // previous page published becomes the whole query of the request, so the
-// cursor and every filter go back as GitLab wrote them.
+// cursor and every filter go back as GitLab wrote them. A per_page the call
+// names is set over the link's, since the page size is the caller's to
+// choose page by page and is no filter of the listing.
 func (p CursorPage) Continuation() gl.RequestOptionFunc {
-	return toolutil.KeysetContinuation(toolutil.KeysetPaginationInput{PageToken: p.PageToken})
+	link := toolutil.KeysetContinuation(toolutil.KeysetPaginationInput{PageToken: p.PageToken})
+	if p.PerPage <= 0 {
+		return link
+	}
+	return func(req *retryablehttp.Request) error {
+		if err := link(req); err != nil {
+			return err
+		}
+		query := req.URL.Query()
+		query.Set("per_page", strconv.Itoa(p.PerPage))
+		req.URL.RawQuery = query.Encode()
+		return nil
+	}
 }

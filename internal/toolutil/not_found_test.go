@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -217,5 +218,34 @@ func TestActionRouteWrapNotFound_KeepsTheDecorationAcrossRebinding(t *testing.T)
 		WrapNotFound(func(params map[string]any) any { return ParamText(params["project_path"]) })
 	if result, err := untyped.Handler(context.Background(), map[string]any{"project_path": "group/project"}); err != nil || result != "group/project" {
 		t.Fatalf("untyped Handler() = %v, %v; want the argument as it arrived", result, err)
+	}
+}
+
+// TestActionRouteWrapNamedNotFound_NamesTheObjectAndCarriesTheHints holds a
+// get's 404 to a NamedNotFound naming the object by the parameters given, a
+// large ID in full, and its result to the hints, marked as an error result.
+func TestActionRouteWrapNamedNotFound_NamesTheObjectAndCarriesTheHints(t *testing.T) {
+	route := Route(func(context.Context, map[string]any) (any, error) { return nil, gl.ErrNotFound }).
+		WrapNamedNotFound("Group Application", []string{"verify group_id"}, "group_id", "application_id")
+	got, err := route.Handler(context.Background(), map[string]any{"group_id": "acme", "application_id": float64(31234567)})
+	if err != nil {
+		t.Fatalf("Handler() error = %v, want the not-found output", err)
+	}
+	want := NamedNotFound{Resource: "Group Application", Identifier: "group_id acme, application_id 31234567", Hints: []string{"verify group_id"}}
+	named, ok := got.(NamedNotFound)
+	if !ok || named.Resource != want.Resource || named.Identifier != want.Identifier || len(named.Hints) != 1 || named.Hints[0] != want.Hints[0] {
+		t.Fatalf("Handler() = %#v, want %#v", got, want)
+	}
+	result := formatNamedNotFound(named)
+	if !result.IsError {
+		t.Error("the not-found result is not marked as an error result")
+	}
+	text := result.Content[0].(*mcp.TextContent).Text
+	for _, part := range []string{"Group Application Not Found", "application_id 31234567", "verify group_id"} {
+		t.Run(part, func(t *testing.T) {
+			if !strings.Contains(text, part) {
+				t.Errorf("not-found text lacks %q:\n%s", part, text)
+			}
+		})
 	}
 }

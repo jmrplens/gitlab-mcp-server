@@ -48,7 +48,7 @@ const (
 type GoogleCloudIntegrationScriptInput struct {
 	ProjectID                            toolutil.StringOrInt `json:"project_id"                                         jsonschema:"Project ID or URL-encoded path,required"`
 	EnableGoogleCloudArtifactRegistry    *bool                `json:"enable_google_cloud_artifact_registry,omitempty"    jsonschema:"Have the script enable the Google Artifact Management integration as well. GitLab requires the parameter, so false is sent when it is left out"`
-	GoogleCloudArtifactRegistryProjectID string               `json:"google_cloud_artifact_registry_project_id,omitempty" jsonschema:"Google Cloud project ID of the Artifact Registry, the project the script grants the reader and writer roles in. Needed for a usable script: GitLab writes it into every grant whatever enable_google_cloud_artifact_registry says, so the call is refused without it"`
+	GoogleCloudArtifactRegistryProjectID string               `json:"google_cloud_artifact_registry_project_id,omitempty" jsonschema:"Google Cloud project ID of the Artifact Registry, the project the script grants the reader and writer roles in. Needed for a usable script: GitLab writes it into every grant whatever enable_google_cloud_artifact_registry says, so the call is refused without it,required"`
 }
 
 // GoogleCloudRunnerScriptInput names the project and the Google Cloud

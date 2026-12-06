@@ -915,6 +915,11 @@ func TestNormalizeParamAliasesForSchema_ObservedDynamicAliases(t *testing.T) {
 			params: map[string]any{"project_id": "my-org%2Ftools%2Fgitlab-mcp-server"},
 			want:   map[string]any{"project_id": "my-org/tools/gitlab-mcp-server"},
 		},
+		"url encoded namespace path is decoded": {
+			schema: map[string]any{"properties": map[string]any{"namespace_id": map[string]any{"type": "string"}}},
+			params: map[string]any{"namespace_id": "team%2Fapp"},
+			want:   map[string]any{"namespace_id": "team/app"},
+		},
 		"alias is preserved when schema accepts alias": {
 			schema: map[string]any{"properties": map[string]any{"name": map[string]any{"type": "string"}, "emoji_name": map[string]any{"type": "string"}}},
 			params: map[string]any{"emoji_name": "eyes"},

@@ -13,10 +13,13 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
+	"testing/iotest"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -653,5 +656,75 @@ func TestRelationImport_InlineArchiveOverTheCeiling_IsRefusedBeforeAnyRequest(t 
 	at := base64.StdEncoding.EncodeToString([]byte("1234"))
 	if _, err := RelationImport(t.Context(), client, RelationImportInput{Path: "a/b", Relation: "issues", ContentBase64: at}); err != nil {
 		t.Fatalf("an archive at the ceiling was refused: %v", err)
+	}
+}
+
+// TestRelationImport_FileArchiveOverTheCeiling_IsRefusedBeforeAnyRequest
+// holds an archive named by file_path to the configured upload ceiling, as
+// an inline one is: a file one byte over it is refused before anything is
+// sent, and one at the ceiling is sent whole.
+func TestRelationImport_FileArchiveOverTheCeiling_IsRefusedBeforeAnyRequest(t *testing.T) {
+	original := toolutil.GetUploadConfig()
+	toolutil.SetUploadConfig(4)
+	t.Cleanup(func() { toolutil.SetUploadConfig(original.MaxFileSize) })
+
+	var sent sync.Map
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		sent.Store(r.URL.Path, string(body))
+		testutil.RespondJSON(w, http.StatusCreated, `{"id":1,"relation":"issues","status":"created"}`)
+	}))
+	dir := t.TempDir()
+	over := filepath.Join(dir, "over.tar.gz")
+	at := filepath.Join(dir, "at.tar.gz")
+	for path, content := range map[string]string{over: "12345", at: "1234"} {
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatalf("write archive: %v", err)
+		}
+	}
+	if _, err := RelationImport(t.Context(), client, RelationImportInput{Path: "a/b", Relation: "issues", FilePath: over}); err == nil || !strings.Contains(err.Error(), "maximum allowed size") {
+		t.Fatalf("error = %v, want the upload ceiling's refusal", err)
+	}
+	if _, ok := sent.Load("/api/v4/projects/import-relation"); ok {
+		t.Fatal("the oversized archive was sent")
+	}
+	if _, err := RelationImport(t.Context(), client, RelationImportInput{Path: "a/b", Relation: "issues", FilePath: at}); err != nil {
+		t.Fatalf("an archive at the ceiling was refused: %v", err)
+	}
+	if body, _ := sent.Load("/api/v4/projects/import-relation"); !strings.Contains(body.(string), "1234") {
+		t.Errorf("the request body does not carry the whole archive: %v", body)
+	}
+}
+
+// TestReadArchive_ReadsUnderTheCeiling holds the archive read to the whole
+// content when no ceiling is set, to a refusal past one, and to the read
+// error of a source that fails.
+func TestReadArchive_ReadsUnderTheCeiling(t *testing.T) {
+	tests := []struct {
+		name    string
+		r       io.Reader
+		max     int64
+		want    string
+		wantErr string
+	}{
+		{name: "no ceiling", r: strings.NewReader("123456"), max: 0, want: "123456"},
+		{name: "at the ceiling", r: strings.NewReader("1234"), max: 4, want: "1234"},
+		{name: "over the ceiling", r: strings.NewReader("12345"), max: 4, wantErr: "maximum allowed size"},
+		{name: "a failing source under a ceiling", r: iotest.ErrReader(errors.New("disk gone")), max: 4, wantErr: "disk gone"},
+		{name: "a failing source with no ceiling", r: iotest.ErrReader(errors.New("disk gone")), max: 0, wantErr: "disk gone"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := readArchive("op", tt.r, tt.max)
+			if tt.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+					t.Fatalf("readArchive() error = %v, want one naming %q", err, tt.wantErr)
+				}
+				return
+			}
+			if err != nil || string(got) != tt.want {
+				t.Fatalf("readArchive() = %q, %v; want %q", got, err, tt.want)
+			}
+		})
 	}
 }

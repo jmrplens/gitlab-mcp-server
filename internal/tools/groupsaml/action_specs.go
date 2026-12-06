@@ -26,7 +26,7 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		groupSAMLCreateSpec("saml_link_add", toolutil.RouteAction(client, Add), "gitlab_group_saml_link_add"),
 		groupSAMLDeleteSpec("saml_link_delete", toolutil.DestructiveVoidAction(client, Delete), "gitlab_group_saml_link_delete"),
 		groupSAMLReadSpec("saml_identity_list", toolutil.RouteAction(client, ListIdentities), "gitlab_group_saml_identity_list"),
-		groupSAMLReadSpec("saml_identity_get", toolutil.RouteAction(client, GetIdentity), "gitlab_group_saml_identity_get"),
+		groupSAMLReadSpec("saml_identity_get", toolutil.RouteAction(client, GetIdentity).WrapNamedNotFound("SAML Identity", []string{samlIdentityHint}, "group_id", paramUID), "gitlab_group_saml_identity_get"),
 		groupSAMLIdentityUpdateSpec(toolutil.DestructiveAction(client, UpdateIdentity)),
 		groupSAMLDeleteSpec("saml_identity_delete", toolutil.DestructiveVoidAction(client, DeleteIdentity), "gitlab_group_saml_identity_delete"),
 	}

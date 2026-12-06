@@ -157,6 +157,12 @@ func TestAdminSidekiq_QueueDeleteAndConcurrencyOverride(t *testing.T) {
 			e.T.Errorf("%s answered %+v, want no job deleted and the queue gone through", actionAdminSidekiqQueueDelete, deleted)
 		}
 
+		// GitLab mounts the worker concurrency limit routes from 19.6 on; the
+		// queue delete above runs on every release the harness admits.
+		if !e.GitLabAtLeast(19, 6) {
+			e.T.Logf("this GitLab predates 19.6, which mounts the Sidekiq concurrency limit routes, so the override is not exercised")
+			return
+		}
 		worker := map[string]any{"worker_class": concurrencyWorker}
 		before := harness.Do[sidekiq.ConcurrencyLimitOutput](s, actionAdminConcurrencyGet, worker)
 		if before.WorkerClass != concurrencyWorker {
