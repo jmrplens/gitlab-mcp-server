@@ -11,6 +11,10 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
+// labelLinkType heads the link type in the related epic table and card and in
+// the link table.
+const labelLinkType = "Link type"
+
 // userName returns the username of a nested user object, or "" when nil.
 func userName(u *BasicUserOutput) string {
 	if u == nil {
@@ -224,7 +228,7 @@ func FormatRelatedListMarkdown(out RelatedListOutput) string {
 	}
 	var b strings.Builder
 	toolutil.WriteListHeading(&b, "Epics related to &"+strconv.FormatInt(out.EpicIID, 10), len(out.Epics), toolutil.PaginationOutput{})
-	b.WriteString(toolutil.MarkdownTableHeader("IID", "Title", "State", "Link ID", "Link type"))
+	b.WriteString(toolutil.MarkdownTableHeader("IID", "Title", "State", "Link ID", labelLinkType))
 	for _, e := range out.Epics {
 		b.WriteString(toolutil.MarkdownTableRow(
 			epicReferenceCell(e.IID, e.WebURL, e.Confidential),
@@ -256,7 +260,7 @@ func relatedEndCell(e *LinksItem) string {
 func FormatRelatedLinkMarkdown(out RelatedEpicLinkOutput) string {
 	var b strings.Builder
 	card := toolutil.NewCard(&b, "Related Epic Link "+strconv.FormatInt(out.ID, 10))
-	card.Field("Link type", out.LinkType)
+	card.Field(labelLinkType, out.LinkType)
 	if e := out.SourceEpic; e != nil {
 		card.Link("Source epic", fmt.Sprintf("&%d %s", e.IID, e.Title), e.WebURL)
 	}
@@ -277,7 +281,7 @@ func FormatRelatedLinkListMarkdown(out RelatedLinkListOutput) string {
 	}
 	var b strings.Builder
 	toolutil.WriteListHeading(&b, "Related Epic Links", len(out.Links), out.Pagination)
-	b.WriteString(toolutil.MarkdownTableHeader("ID", "Source", "Target", "Link type", "Created"))
+	b.WriteString(toolutil.MarkdownTableHeader("ID", "Source", "Target", labelLinkType, "Created"))
 	for _, link := range out.Links {
 		b.WriteString(toolutil.MarkdownTableRow(
 			strconv.FormatInt(link.ID, 10),
