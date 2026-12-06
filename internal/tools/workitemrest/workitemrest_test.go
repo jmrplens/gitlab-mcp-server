@@ -222,9 +222,11 @@ func TestWrapNotFound_404_IsAnInformationalResult(t *testing.T) {
 	}
 	text := result.Content[0].(*mcp.TextContent).Text
 	for _, part := range []string{"Work Item Note Not Found", "note_id 31234567", "work_item_rest_api", "issue.work_item_get"} {
-		if !strings.Contains(text, part) {
-			t.Errorf("not-found text lacks %q:\n%s", part, text)
-		}
+		t.Run(part, func(t *testing.T) {
+			if !strings.Contains(text, part) {
+				t.Errorf("not-found text lacks %q:\n%s", part, text)
+			}
+		})
 	}
 
 	answer = nil

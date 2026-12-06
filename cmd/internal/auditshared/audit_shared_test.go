@@ -287,7 +287,9 @@ func TestCachedIndividualDescriptions_CatalogSpecs_EveryIndividualToolIsProjecte
 	for _, group := range CachedActionSpecs(client) {
 		for _, spec := range group.Actions {
 			name := strings.TrimSpace(spec.IndividualTool.Name)
-			if name == "" {
+			// A GitLab.com-only action is not served to the self-managed
+			// surface the projection lists, so it has no description there.
+			if name == "" || spec.GitLabDotComOnly {
 				continue
 			}
 			tier := edition.TierFromEdition(spec.Edition)

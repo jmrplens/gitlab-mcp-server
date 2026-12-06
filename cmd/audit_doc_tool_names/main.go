@@ -224,6 +224,10 @@ func registeredToolNames() map[string]struct{} {
 	collect(mcpsurface.IndividualTools(client, edition.Ultimate), names)
 	collect(mcpsurface.MetaTools(client, edition.Ultimate), names)
 	collect(mcpsurface.DynamicTools(client), names)
+	// GitLab.com serves actions a self-managed instance does not (the
+	// GitLab.com-only ones, withheld from the stub's catalog), and the tool
+	// reference documents them, so the GitLab.com surface is collected too.
+	collect(mcpsurface.IndividualTools(mcpsurface.NewGitLabComClient(), edition.Ultimate), names)
 
 	return names
 }
