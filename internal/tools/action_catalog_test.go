@@ -971,7 +971,11 @@ const (
 	// Premium/Ultimate). See cmd/audit_edition_tier.
 	expectedBaseDynamicCatalogActions = 1147
 	// expectedEnterpriseDynamicCatalogActions identifies the expected enterprise dynamic catalog actions constant used by this package.
-	// 1619 = 1599 + the twenty Premium admin actions of search and indexing
+	// 1617 = 1619 - project.google_cloud_integration_script and
+	// project.google_cloud_runner_script, which GitLab.com alone serves and
+	// the catalog withholds from a self-managed instance since the review of
+	// R-ROUTE layer S1 (GitLabDotComOnly, Free on GitLab.com; the GitLab.com
+	// count keeps them). The 1619 = 1599 + the twenty Premium admin actions of search and indexing
 	// in R-ROUTE layer S8 (issue 1947), routes only GitLab's Enterprise
 	// Edition codebase mounts: the seven admin.active_context_* actions of
 	// ActiveContext's connections, collections, enabled namespaces and dead
@@ -1014,7 +1018,7 @@ const (
 	// 1367 + the thirty-one actions of R-ROUTE layer S1: its
 	// twenty-one Free ones (see the base count); the four Premium
 	// project.approval_setting_* actions, project.google_cloud_integration_script
-	// and google_cloud_runner_script (Premium), project.dependency_firewall_enablement
+	// and google_cloud_runner_script (Premium then), project.dependency_firewall_enablement
 	// and project.secrets_manager_token_create (Premium) and
 	// attestation.signing_certificate_list (Ultimate) of issue 1606; and
 	// vulnerability.create_from_finding (Ultimate, issue 1617). The 1367 was
@@ -1082,7 +1086,7 @@ const (
 	// 1069 + 7 work item saved view actions (get/list/create/update/
 	// delete/subscribe/unsubscribe, Free, client-go v2.62.0)
 	// + 1 Dependency Firewall package evaluation (Premium).
-	expectedEnterpriseDynamicCatalogActions = 1619
+	expectedEnterpriseDynamicCatalogActions = 1617
 	// expectedGitLabComEnterpriseCatalogActions identifies the expected GitLab com enterprise catalog actions constant used by this package.
 	// 1640 = 1620 + the twenty admin actions of search and indexing in
 	// R-ROUTE layer S8 (see the self-managed enterprise count). The 1620 was

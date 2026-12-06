@@ -353,9 +353,12 @@ func archiveContent(op, filePath, content string) (io.Reader, func(), error) {
 		return nil, nil, toolutil.WrapErrWithMessage(op, errors.New("provide exactly one of file_path or content_base64"))
 	}
 	if hasBase64 {
-		decoded, err := base64.StdEncoding.DecodeString(content)
+		// The upload ceiling holds for an inline archive as it does for a
+		// file: the size is checked before the payload is decoded and again
+		// after.
+		decoded, err := toolutil.DecodeBase64Upload(op, content)
 		if err != nil {
-			return nil, nil, toolutil.WrapErrWithMessage(op, fmt.Errorf("invalid base64: %w", err))
+			return nil, nil, err
 		}
 		return bytes.NewReader(decoded), func() {
 			// The decoded archive is held in memory, so there is nothing to release.

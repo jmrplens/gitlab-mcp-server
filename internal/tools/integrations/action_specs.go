@@ -58,10 +58,10 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		// The GitLab for Jira Cloud subscription and the Google Cloud setup scripts.
 		toolutil.NewCreateActionSpec("jira_connect_subscribe", toolutil.RouteAction(client, SubscribeJiraConnect), integrationOptions(toolJiraConnectSubscribe,
 			"Subscribe a group or user namespace to a GitLab for Jira Cloud installation, with the JWT the Jira app issued for it.\n\nReturns: the namespace and whether GitLab subscribed it.\n\nSee also: gitlab_list_integrations, gitlab_set_jira_integration.")),
-		integrationPremiumSpec(integrationReadSpec("google_cloud_integration_script", toolutil.RouteAction(client, GetGoogleCloudIntegrationScript), toolGoogleCloudIntegrationScript,
-			"Download the shell script that sets up the Google Cloud IAM integration for a project, optionally with the Artifact Registry. GitLab.com only, Premium/Ultimate.\n\nReturns: the script and its size.\n\nSee also: gitlab_list_integrations.")),
-		integrationPremiumSpec(integrationReadSpec("google_cloud_runner_script", toolutil.RouteAction(client, GetGoogleCloudRunnerScript), toolGoogleCloudRunnerScript,
-			"Download the shell script that prepares a Google Cloud project for GitLab runner provisioning. GitLab.com only, Premium/Ultimate.\n\nReturns: the script and its size.\n\nSee also: gitlab_list_integrations.")),
+		gitLabDotComSpec(integrationReadSpec("google_cloud_integration_script", toolutil.RouteAction(client, GetGoogleCloudIntegrationScript), toolGoogleCloudIntegrationScript,
+			"Download the shell script that grants the Artifact Registry roles of the Google Cloud IAM integration in a Google Cloud project, for a project whose workload identity federation is set up. GitLab.com only.\n\nReturns: the script and its size.\n\nSee also: gitlab_list_integrations.")),
+		gitLabDotComSpec(integrationReadSpec("google_cloud_runner_script", toolutil.RouteAction(client, GetGoogleCloudRunnerScript), toolGoogleCloudRunnerScript,
+			"Download the shell script that prepares a Google Cloud project for GitLab runner provisioning. GitLab.com only.\n\nReturns: the script and its size.\n\nSee also: gitlab_list_integrations.")),
 	}
 }
 
@@ -73,11 +73,14 @@ const (
 	toolGoogleCloudRunnerScript      = "gitlab_project_google_cloud_runner_script"
 )
 
-// integrationPremiumSpec marks an action GitLab serves on a Premium or
-// Ultimate license only: the Google Cloud scripts are mounted by
-// ee/lib/api/project_google_cloud_integration.rb.
-func integrationPremiumSpec(spec toolutil.ActionSpec) toolutil.ActionSpec {
-	spec.Edition = "premium"
+// gitLabDotComSpec marks an action GitLab.com alone serves, on every tier:
+// ee/lib/api/project_google_cloud_integration.rb answers not_found! unless
+// the GitLab.com SaaS feature google_cloud_support is available, and GitLab's
+// Google Cloud integration API page lists Free, Premium and Ultimate on
+// GitLab.com. The catalog withholds it from a self-managed instance, which
+// would answer every call with 404.
+func gitLabDotComSpec(spec toolutil.ActionSpec) toolutil.ActionSpec {
+	spec.GitLabDotComOnly = true
 	return spec
 }
 
@@ -237,12 +240,12 @@ var integrationActionMeta = map[string]struct {
 		related: []string{actionIntegrationList, actionIntegrationSetJira},
 	},
 	toolGoogleCloudIntegrationScript: {
-		usage:   "Download the script that sets up a project's Google Cloud IAM integration, and the Artifact Registry with enable_google_cloud_artifact_registry, which GitLab requires and is sent as false when left out. GitLab.com serves it, and a self-managed instance answers 404. Premium/Ultimate, Maintainer role.",
+		usage:   "Download the script that grants the Artifact Registry roles of a project's Google Cloud IAM integration in google_cloud_artifact_registry_project_id, which the script needs whatever enable_google_cloud_artifact_registry says; that flag, which GitLab requires, is sent as false when left out. The project's workload identity federation must be set up first. GitLab.com only, on every tier; Maintainer role.",
 		aliases: []string{"google cloud integration setup script", "gcp iam integration script", "google artifact registry setup"},
 		related: []string{actionIntegrationList, "project.google_cloud_runner_script"},
 	},
 	toolGoogleCloudRunnerScript: {
-		usage:   "Download the script that prepares a Google Cloud project for GitLab runner provisioning, given its google_cloud_project_id. GitLab.com serves it, and a self-managed instance answers 404. Premium/Ultimate, Maintainer role.",
+		usage:   "Download the script that prepares a Google Cloud project for GitLab runner provisioning, given its google_cloud_project_id. GitLab.com only, on every tier; Maintainer role.",
 		aliases: []string{"google cloud runner setup script", "gcp runner provisioning script", "provision runners on google cloud"},
 		related: []string{actionIntegrationList, "project.google_cloud_integration_script"},
 	},

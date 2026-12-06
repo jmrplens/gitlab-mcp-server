@@ -25,7 +25,7 @@ const (
 // The hints a refused or oversized download carries.
 const (
 	hintDownloadNotFound = "verify the upload with project.upload_list; an upload GitLab keeps for a deleted note or a project the caller cannot read answers 404"
-	hintDownloadTooLarge = "the upload is larger than the server downloads; open its URL from project.upload_list in a browser instead"
+	hintDownloadTooLarge = "the upload is larger than the server downloads; open the attachment's link, the /uploads/ URL in the Markdown that references it, in a browser instead"
 )
 
 // DownloadInput names an upload by its numeric ID.

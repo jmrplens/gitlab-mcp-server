@@ -8,6 +8,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"slices"
+	"strconv"
 	"strings"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
@@ -198,6 +200,13 @@ func (a memberImportAPI) output() MemberImportOutput {
 // ImportMembers imports the members of another project into a project,
 // through POST /projects/:id/import_project_members/:project_id. GitLab adds
 // each member with the access level it holds in the source project.
+//
+// Members::ImportProjectTeamService finds the target with
+// Project.find_by_id(params[:id]), so a target named by its path is answered
+// 422 "Target project does not exist" even though the route resolved it; a
+// path is read into the project's ID first. GitLab answers an import that
+// failed, whole or for some members, with 201 and status "error", which is
+// returned as an error carrying the reasons, so the result is marked as one.
 func ImportMembers(ctx context.Context, client *gitlabclient.Client, input MemberImportInput) (MemberImportOutput, error) {
 	if err := ctx.Err(); err != nil {
 		return MemberImportOutput{}, err
@@ -208,15 +217,62 @@ func ImportMembers(ctx context.Context, client *gitlabclient.Client, input Membe
 	if input.SourceProjectID <= 0 {
 		return MemberImportOutput{}, toolutil.ErrRequiredInt64(opMemberImport, "source_project_id")
 	}
+	target, err := memberImportTargetID(ctx, client, input.ProjectID)
+	if err != nil {
+		return MemberImportOutput{}, err
+	}
 	var answer memberImportAPI
-	path := fmt.Sprintf(importMembersPath, gl.PathEscape(string(input.ProjectID)), input.SourceProjectID)
-	if _, err := sendProjectRequest(ctx, client, http.MethodPost, path, nil, &answer); err != nil {
+	path := fmt.Sprintf(importMembersPath, strconv.FormatInt(target, 10), input.SourceProjectID)
+	if _, err = sendProjectRequest(ctx, client, http.MethodPost, path, nil, &answer); err != nil {
 		if toolutil.IsHTTPStatus(err, http.StatusNotFound) || toolutil.IsHTTPStatus(err, http.StatusUnprocessableEntity) || toolutil.IsPermissionRefusal(err) {
 			return MemberImportOutput{}, toolutil.WrapErrWithHint(opMemberImport, err, hintMemberImport)
 		}
 		return MemberImportOutput{}, toolutil.WrapErrWithMessage(opMemberImport, err)
 	}
-	return answer.output(), nil
+	out := answer.output()
+	if out.Status != "" && out.Status != memberImportSuccess {
+		return MemberImportOutput{}, memberImportFailure(out)
+	}
+	return out, nil
+}
+
+// memberImportSuccess is the status of an import GitLab completed.
+const memberImportSuccess = "success"
+
+// memberImportFailure states an import GitLab answered with another status:
+// its message, each member it could not import with the reason, and how many
+// it considered.
+func memberImportFailure(out MemberImportOutput) error {
+	parts := make([]string, 0, len(out.MemberErrors)+1)
+	if out.Message != "" {
+		parts = append(parts, out.Message)
+	}
+	names := make([]string, 0, len(out.MemberErrors))
+	for name := range out.MemberErrors {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	for _, name := range names {
+		parts = append(parts, name+": "+out.MemberErrors[name])
+	}
+	return fmt.Errorf("%s: GitLab answered status %q for %d member(s) considered: %s; %s",
+		opMemberImport, out.Status, out.TotalMembersCount, strings.Join(parts, "; "), hintMemberImport)
+}
+
+// memberImportTargetID answers the numeric ID of the project the members are
+// imported into. A positive number sends nothing; any other value is the
+// project's path and is read into its ID.
+func memberImportTargetID(ctx context.Context, client *gitlabclient.Client, value toolutil.StringOrInt) (int64, error) {
+	if id, err := value.Int64(); err == nil && id > 0 {
+		return id, nil
+	}
+	//gitlab:request optional: a path is read into its ID only when the caller names the target by it, since GitLab's import service finds the target by numeric ID alone
+	project, _, err := client.GL().Projects.GetProject(string(value), nil, gl.WithContext(ctx))
+	if err != nil {
+		return 0, toolutil.WrapErrWithStatusHint(opMemberImport, err, http.StatusNotFound,
+			"no project with this path is visible to the token; check project_id, or pass the project's numeric ID")
+	}
+	return project.ID, nil
 }
 
 // RepositorySizeInput names the project whose repository size is

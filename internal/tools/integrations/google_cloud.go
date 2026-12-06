@@ -30,7 +30,7 @@ const (
 
 // The hints a refused script download carries.
 const (
-	hintGoogleCloudScript = "the Google Cloud setup scripts are served on GitLab.com only, to the Maintainer role on a Premium or Ultimate project; " +
+	hintGoogleCloudScript = "the Google Cloud setup scripts are served on GitLab.com only, to the Maintainer role; " +
 		"a self-managed instance answers 404"
 	hintGoogleCloudScriptTooLarge = "the script is larger than the server downloads; read it from GitLab directly"
 )
@@ -40,11 +40,15 @@ const (
 // declares enable_google_cloud_artifact_registry optional, but also
 // at_least_one_of it alone (ee/lib/api/project_google_cloud_integration.rb),
 // which makes Grape refuse a request without it with 400; the handler
-// therefore always sends it, false when the caller leaves it out.
+// therefore always sends it, false when the caller leaves it out. The route
+// declares the Artifact Registry project optional, but the script it writes
+// (ee/lib/api/templates/google_cloud_integration_setup_integration.sh.erb)
+// grants its roles in that project whatever the flag says, so a script asked
+// without it targets an empty project ID; the handler refuses that call.
 type GoogleCloudIntegrationScriptInput struct {
 	ProjectID                            toolutil.StringOrInt `json:"project_id"                                         jsonschema:"Project ID or URL-encoded path,required"`
 	EnableGoogleCloudArtifactRegistry    *bool                `json:"enable_google_cloud_artifact_registry,omitempty"    jsonschema:"Have the script enable the Google Artifact Management integration as well. GitLab requires the parameter, so false is sent when it is left out"`
-	GoogleCloudArtifactRegistryProjectID string               `json:"google_cloud_artifact_registry_project_id,omitempty" jsonschema:"Google Cloud project ID of the Artifact Registry"`
+	GoogleCloudArtifactRegistryProjectID string               `json:"google_cloud_artifact_registry_project_id,omitempty" jsonschema:"Google Cloud project ID of the Artifact Registry, the project the script grants the reader and writer roles in. Needed for a usable script: GitLab writes it into every grant whatever enable_google_cloud_artifact_registry says, so the call is refused without it"`
 }
 
 // GoogleCloudRunnerScriptInput names the project and the Google Cloud
@@ -71,6 +75,9 @@ func GetGoogleCloudIntegrationScript(ctx context.Context, client *gitlabclient.C
 	}
 	if strings.TrimSpace(string(input.ProjectID)) == "" {
 		return GoogleCloudScriptOutput{}, toolutil.ErrRequiredString(opGoogleCloudIntegrationScript, "project_id")
+	}
+	if strings.TrimSpace(input.GoogleCloudArtifactRegistryProjectID) == "" {
+		return GoogleCloudScriptOutput{}, toolutil.ErrRequiredString(opGoogleCloudIntegrationScript, "google_cloud_artifact_registry_project_id")
 	}
 	enable := input.EnableGoogleCloudArtifactRegistry != nil && *input.EnableGoogleCloudArtifactRegistry
 	query := struct {

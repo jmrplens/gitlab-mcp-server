@@ -22,6 +22,7 @@ import (
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
 // recorded is what one request carried.
@@ -625,5 +626,32 @@ func TestRemoteImportTarget_NamesWhereTheImportGoes(t *testing.T) {
 				t.Errorf("target() = %q, want %q", got, tt.want)
 			}
 		})
+	}
+}
+
+// TestRelationImport_InlineArchiveOverTheCeiling_IsRefusedBeforeAnyRequest
+// holds an inline archive to the configured upload ceiling, which a file
+// path is held to as well: an archive one byte over it is refused before
+// anything is sent, and one at the ceiling is sent.
+func TestRelationImport_InlineArchiveOverTheCeiling_IsRefusedBeforeAnyRequest(t *testing.T) {
+	original := toolutil.GetUploadConfig()
+	toolutil.SetUploadConfig(4)
+	t.Cleanup(func() { toolutil.SetUploadConfig(original.MaxFileSize) })
+
+	var hits sync.Map
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Store(r.URL.Path, true)
+		testutil.RespondJSON(w, http.StatusCreated, `{"id":1,"relation":"issues","status":"created"}`)
+	}))
+	over := base64.StdEncoding.EncodeToString([]byte("12345"))
+	if _, err := RelationImport(t.Context(), client, RelationImportInput{Path: "a/b", Relation: "issues", ContentBase64: over}); err == nil || !strings.Contains(err.Error(), "maximum allowed size") {
+		t.Fatalf("error = %v, want the upload ceiling's refusal", err)
+	}
+	if _, sent := hits.Load("/api/v4/projects/import-relation"); sent {
+		t.Fatal("the oversized archive was sent")
+	}
+	at := base64.StdEncoding.EncodeToString([]byte("1234"))
+	if _, err := RelationImport(t.Context(), client, RelationImportInput{Path: "a/b", Relation: "issues", ContentBase64: at}); err != nil {
+		t.Fatalf("an archive at the ceiling was refused: %v", err)
 	}
 }
