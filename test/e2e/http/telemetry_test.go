@@ -104,29 +104,25 @@ func TestTelemetry_ServerCardAnnouncesItWithoutNamingTheCollector(t *testing.T) 
 // The four shapes below are a table because the guarantee held for exactly one
 // of them, and that one is the shape that reaches no logging branch at all.
 //
-// The SDK prints what this server does not. Its header parser logs the raw pair
-// when one has no "=", logs the raw value when percent-decoding fails, and the
-// log exporter hands the error handler the *entire* variable, so a typo in a
-// non-credential pair prints every credential beside it. The third malformation
-// is the sharp one: the credential itself is perfectly well formed and only a
-// neighboring key is not.
+// The SDK prints what this server does not ask it to. Before OpenTelemetry Go
+// 1.48 its header parser logged the raw pair when one had no "=", the raw value
+// when percent-decoding failed, and the log exporter handed the error handler
+// the *entire* variable, so a typo in a non-credential pair printed every
+// credential beside it; the server's redactor substituted them. From 1.48 the
+// exporters name the variable and the position of the bad entry and quote no
+// value, and the redactor stays for an SDK that goes back to quoting. The third
+// malformation is the sharp one: the credential itself is perfectly well formed
+// and only a neighboring key is not.
 //
 // Each malformed row therefore asserts in both directions. "The secret is not
 // in the log" is satisfied by a log that was never written, so it is paired
-// with the two marks the SDK's complaint leaves behind: the variable's name,
-// which the redaction deliberately keeps so an operator knows what to fix, and
-// the placeholder that stands where its value was.
+// with the mark the SDK's complaint leaves behind: the variable's name, which
+// an operator needs to know what to fix. Whether that line carries the
+// redactor's placeholder depends on the SDK quoting a value, which is the
+// unit tests' to hold (internal/telemetry), not this test's.
 func TestTelemetry_CollectorCredentialsNeverReachTheLogs(t *testing.T) {
 	const secret = "s3cr3t-collector-token"
-	// Restated rather than imported: the server's placeholder is unexported in
-	// internal/telemetry, and this test only ever sees the process's output.
-	// Its literal value is therefore the one thing about the redaction a test
-	// on this side can observe, so a change to it must break here rather than
-	// pass silently.
-	const (
-		headersVariable     = "OTEL_EXPORTER_OTLP_HEADERS"
-		redactedPlaceholder = "[redacted]"
-	)
+	const headersVariable = "OTEL_EXPORTER_OTLP_HEADERS"
 
 	tests := []struct {
 		name  string
@@ -188,14 +184,11 @@ func TestTelemetry_CollectorCredentialsNeverReachTheLogs(t *testing.T) {
 			// an SDK that stopped logging these shapes, a level mapping that
 			// dropped them, a sink that was never installed, or a server that
 			// failed to start telemetry at all would each leave it green,
-			// because a line nobody wrote contains no secret either. The pair
-			// below is the positive signal: the branch ran, and the
-			// substitution ran with it.
+			// because a line nobody wrote contains no secret either. The
+			// variable named below is the positive signal: the branch ran and
+			// wrote its line, and the secret is not in it.
 			if !strings.Contains(logs, headersVariable) {
-				t.Errorf("nothing named the malformed variable, so this row proves no redaction: %s", logs)
-			}
-			if !strings.Contains(logs, redactedPlaceholder) {
-				t.Errorf("nothing was substituted, so the credential was never in the line to begin with: %s", logs)
+				t.Errorf("nothing named the malformed variable, so this row proves nothing about what the line carries: %s", logs)
 			}
 		})
 	}
