@@ -43,19 +43,19 @@ type SubscriptionAttributes struct {
 
 // SubscriptionGetInput names the namespace whose subscription is read.
 type SubscriptionGetInput struct {
-	NamespaceID toolutil.StringOrInt `json:"namespace_id" jsonschema:"Namespace ID or URL-encoded full path,required"`
+	NamespaceID toolutil.StringOrInt `json:"namespace_id" jsonschema:"Namespace ID or full path, not URL-encoded,required"`
 }
 
 // SubscriptionCreateInput creates a namespace's subscription.
 type SubscriptionCreateInput struct {
-	NamespaceID toolutil.StringOrInt `json:"namespace_id" jsonschema:"Namespace ID or URL-encoded full path,required"`
+	NamespaceID toolutil.StringOrInt `json:"namespace_id" jsonschema:"Namespace ID or full path, not URL-encoded,required"`
 	StartDate   string               `json:"start_date"   jsonschema:"Start date of the subscription, YYYY-MM-DD,required"`
 	SubscriptionAttributes
 }
 
 // SubscriptionUpdateInput changes a namespace's subscription.
 type SubscriptionUpdateInput struct {
-	NamespaceID toolutil.StringOrInt `json:"namespace_id"         jsonschema:"Namespace ID or URL-encoded full path,required"`
+	NamespaceID toolutil.StringOrInt `json:"namespace_id"         jsonschema:"Namespace ID or full path, not URL-encoded,required"`
 	StartDate   *string              `json:"start_date,omitempty" jsonschema:"Start date of the subscription, YYYY-MM-DD"`
 	SubscriptionAttributes
 }
@@ -75,7 +75,7 @@ type NamespaceSubscriptionAttributes struct {
 
 // NamespaceUpdateInput changes a namespace's plan settings.
 type NamespaceUpdateInput struct {
-	NamespaceID                      toolutil.StringOrInt             `json:"namespace_id"                                   jsonschema:"Namespace ID or URL-encoded full path,required"`
+	NamespaceID                      toolutil.StringOrInt             `json:"namespace_id"                                   jsonschema:"Namespace ID or full path, not URL-encoded,required"`
 	SharedRunnersMinutesLimit        *int64                           `json:"shared_runners_minutes_limit,omitempty"         jsonschema:"Compute minutes quota of the namespace"`
 	ExtraSharedRunnersMinutesLimit   *int64                           `json:"extra_shared_runners_minutes_limit,omitempty"   jsonschema:"Extra compute minutes of the namespace"`
 	AdditionalPurchasedStorageSize   *int64                           `json:"additional_purchased_storage_size,omitempty"    jsonschema:"Additional storage purchased for the namespace, in MiB"`

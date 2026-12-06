@@ -50,7 +50,7 @@ func TestIncrements_SendTheEventAndPublishTheAcceptance(t *testing.T) {
 			if method.Load() != http.MethodPost || path.Load() != tt.path || body.Load() != `{"event":"i_quickactions_page"}` {
 				t.Errorf("request = %v %v %v", method.Load(), path.Load(), body.Load())
 			}
-			if out.Event != "i_quickactions_page" || out.Status != statusIncremented {
+			if out.Event != "i_quickactions_page" || out.Status != statusAccepted {
 				t.Errorf("output = %+v", out)
 			}
 			if md := FormatIncrementMarkdown(out); !strings.Contains(md, "`i_quickactions_page`") || !strings.Contains(md, actionServicePing) {

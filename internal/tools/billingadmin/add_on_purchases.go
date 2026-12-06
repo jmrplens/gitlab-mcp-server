@@ -27,13 +27,13 @@ const paramAddOnName = "add_on_name"
 
 // AddOnGetInput names a namespace's purchase of one add-on.
 type AddOnGetInput struct {
-	NamespaceID toolutil.StringOrInt `json:"namespace_id" jsonschema:"Namespace ID or URL-encoded full path,required"`
+	NamespaceID toolutil.StringOrInt `json:"namespace_id" jsonschema:"Namespace ID or full path, not URL-encoded,required"`
 	AddOnName   string               `json:"add_on_name"  jsonschema:"Name of the add-on, such as code_suggestions or duo_enterprise,required"`
 }
 
 // AddOnCreateInput records a namespace's purchase of an add-on.
 type AddOnCreateInput struct {
-	NamespaceID toolutil.StringOrInt `json:"namespace_id"    jsonschema:"Namespace ID or URL-encoded full path,required"`
+	NamespaceID toolutil.StringOrInt `json:"namespace_id"    jsonschema:"Namespace ID or full path, not URL-encoded,required"`
 	AddOnName   string               `json:"add_on_name"     jsonschema:"Name of the add-on, such as code_suggestions or duo_enterprise,required"`
 	Quantity    int64                `json:"quantity"        jsonschema:"Number of seats purchased,required"`
 	StartedOn   string               `json:"started_on"      jsonschema:"Date the purchase takes effect, YYYY-MM-DD,required"`
@@ -54,7 +54,7 @@ type addOnCreateBody struct {
 // AddOnUpdateInput changes a namespace's purchase of an add-on. GitLab
 // requires both dates on every update.
 type AddOnUpdateInput struct {
-	NamespaceID toolutil.StringOrInt `json:"namespace_id"           jsonschema:"Namespace ID or URL-encoded full path,required"`
+	NamespaceID toolutil.StringOrInt `json:"namespace_id"           jsonschema:"Namespace ID or full path, not URL-encoded,required"`
 	AddOnName   string               `json:"add_on_name"            jsonschema:"Name of the add-on, such as code_suggestions or duo_enterprise,required"`
 	StartedOn   string               `json:"started_on"             jsonschema:"Date the purchase takes effect, YYYY-MM-DD. GitLab requires it on every update,required"`
 	ExpiresOn   string               `json:"expires_on"             jsonschema:"Date the purchase expires, YYYY-MM-DD. GitLab requires it on every update,required"`
