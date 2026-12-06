@@ -103,12 +103,16 @@ const (
 	toolImportFromS3            = "gitlab_project_import_from_s3"
 	toolImportGit               = "gitlab_project_import_git"
 
-	actionRelationsExportSchedule = "project." + nameRelationsExportSchedule
-	actionRelationsExportStatus   = "project." + nameRelationsExportStatus
-	actionRelationsExportDownload = "project." + nameRelationsExportDownload
-	actionRelationImport          = "project." + nameRelationImport
-	actionRelationImportStatus    = "project." + nameRelationImportStatus
-	actionImportFromURL           = "project." + nameImportFromURL
+	// projectDomain prefixes the action IDs of this package, which the
+	// catalog aggregates into the project group.
+	projectDomain = "project."
+
+	actionRelationsExportSchedule = projectDomain + nameRelationsExportSchedule
+	actionRelationsExportStatus   = projectDomain + nameRelationsExportStatus
+	actionRelationsExportDownload = projectDomain + nameRelationsExportDownload
+	actionRelationImport          = projectDomain + nameRelationImport
+	actionRelationImportStatus    = projectDomain + nameRelationImportStatus
+	actionImportFromURL           = projectDomain + nameImportFromURL
 )
 
 // overrideEnums are the closed value sets of the override_params every

@@ -284,7 +284,9 @@ func archiveContent(op, filePath, content string) (io.Reader, func(), error) {
 		if err != nil {
 			return nil, nil, toolutil.WrapErrWithMessage(op, fmt.Errorf("invalid base64: %w", err))
 		}
-		return bytes.NewReader(decoded), func() {}, nil
+		return bytes.NewReader(decoded), func() {
+			// The decoded archive is held in memory, so there is nothing to release.
+		}, nil
 	}
 	archivePath, err := toolutil.CanonicalImportArchivePath(filePath)
 	if err != nil {
