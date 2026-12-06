@@ -3358,10 +3358,10 @@ Also needs exactly one of: `cn`; `filter`.
 - **Fine-grained token**: Organization User: Delete at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
 - **Behavior**: writes, destructive (needs confirmation), idempotent
 
-| Parameter         | Type      | Mandatory | Description                                                    |
-| ----------------- | --------- | --------- | -------------------------------------------------------------- |
-| `organization_id` | `integer` | yes       | ID of the organization                                         |
-| `user_id`         | `integer` | yes       | ID of the user to remove, as organization_user_list answers it |
+| Parameter         | Type      | Mandatory | Description                                                          |
+| ----------------- | --------- | --------- | -------------------------------------------------------------------- |
+| `organization_id` | `integer` | yes       | ID of the organization                                               |
+| `user_id`         | `integer` | yes       | ID of the user to remove, as group.organization_user_list answers it |
 
 ### `group.organization_user_update`
 
@@ -3374,11 +3374,11 @@ Also needs exactly one of: `cn`; `filter`.
 - **Fine-grained token**: Organization User: Update at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
 - **Behavior**: writes, idempotent
 
-| Parameter         | Type                          | Mandatory | Description                                          |
-| ----------------- | ----------------------------- | --------- | ---------------------------------------------------- |
-| `access_level`    | `string` (`default`, `owner`) | yes       | Access level the user gets: default or owner         |
-| `organization_id` | `integer`                     | yes       | ID of the organization                               |
-| `user_id`         | `integer`                     | yes       | ID of the user, as organization_user_list answers it |
+| Parameter         | Type                          | Mandatory | Description                                                |
+| ----------------- | ----------------------------- | --------- | ---------------------------------------------------------- |
+| `access_level`    | `string` (`default`, `owner`) | yes       | Access level the user gets: default or owner               |
+| `organization_id` | `integer`                     | yes       | ID of the organization                                     |
+| `user_id`         | `integer`                     | yes       | ID of the user, as group.organization_user_list answers it |
 
 ### `group.placeholder_reassignment_download`
 

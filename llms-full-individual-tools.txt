@@ -7965,7 +7965,7 @@ Remove a user from a GitLab organization. Returns: a removal confirmation. See a
 
 - `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
 - `organization_id` (integer) (required): ID of the organization
-- `user_id` (integer) (required): ID of the user to remove, as organization_user_list answers it
+- `user_id` (integer) (required): ID of the user to remove, as group.organization_user_list answers it
 
 Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
 
@@ -7977,7 +7977,7 @@ Update a user's access level in a GitLab organization. Returns: the user's id, u
 
 - `access_level` (string) (required): Access level the user gets: default or owner
 - `organization_id` (integer) (required): ID of the organization
-- `user_id` (integer) (required): ID of the user, as organization_user_list answers it
+- `user_id` (integer) (required): ID of the user, as group.organization_user_list answers it
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 

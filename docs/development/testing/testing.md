@@ -20,8 +20,8 @@
 
 | Metric                                                |  Value |
 | ----------------------------------------------------- | -----: |
-| Total test functions                                  | 25,768 |
-| Unit test functions                                   | 23,735 |
+| Total test functions                                  | 25,772 |
+| Unit test functions                                   | 23,739 |
 | E2E test functions                                    |  2,033 |
 | cmd test functions                                    |  6,265 |
 | Test files (internal/)                                |    959 |
@@ -37,9 +37,9 @@
 
 | Pattern                                |  Count |     % |
 | -------------------------------------- | -----: | ----: |
-| `TestFunc_Scenario` (2-part)           | 14,411 | 55.9% |
+| `TestFunc_Scenario` (2-part)           | 14,412 | 55.9% |
 | `TestFunc` (no underscore)             |    962 |  3.7% |
-| `TestFunc_Scenario_Expected` (3+ part) | 10,395 | 40.3% |
+| `TestFunc_Scenario_Expected` (3+ part) | 10,398 | 40.3% |
 
 ## Test Distribution
 
@@ -49,10 +49,10 @@
 | ----------------------- | -------------: | ---------: | ----------------------------------------------------------------------------------------------- |
 | Core packages           |          4,396 |        273 | shared runtime packages such as config, GitLab client, OAuth, resources, prompts, and utilities |
 | Tools orchestration     |            459 |         17 | registration, meta-tool dispatch, safe mode, validation, markdown, and routing tests            |
-| Tool sub-packages (205) |         12,615 |        669 | domain-specific GitLab tool handlers                                                            |
+| Tool sub-packages (205) |         12,619 |        669 | domain-specific GitLab tool handlers                                                            |
 | E2E integration         |          2,033 |        523 | build-tagged; only test/e2e/gitlab and test/e2e/orbit need a real instance                      |
 | cmd packages            |          6,265 |        529 | server entry point and developer command utilities                                              |
-| **Total**               |     **25,768** |  **2,011** |                                                                                                 |
+| **Total**               |     **25,772** |  **2,011** |                                                                                                 |
 
 ### Core Packages
 
@@ -207,7 +207,7 @@
 | groupapplications        |          6 |          1 |      n/a |         5 |
 | groupapprovalrules       |          5 |          2 |      n/a |         3 |
 | groupboards              |         83 |          2 |   100.0% |        10 |
-| groupcredentials         |         53 |          4 |   100.0% |         8 |
+| groupcredentials         |         55 |          4 |   100.0% |         8 |
 | groupepicboards          |         23 |          4 |   100.0% |         4 |
 | groupimportexport        |         28 |          4 |   100.0% |         3 |
 | groupiterations          |         23 |          1 |   100.0% |         1 |
@@ -273,7 +273,7 @@
 | pipelines                |        161 |          6 |   100.0% |        13 |
 | pipelineschedules        |        117 |          4 |   100.0% |        12 |
 | pipelinetriggers         |         71 |          2 |   100.0% |         6 |
-| placeholderreassignments |          6 |          1 |      n/a |         2 |
+| placeholderreassignments |          7 |          1 |      n/a |         2 |
 | planlimits               |         18 |          1 |   100.0% |         2 |
 | projectaliases           |         34 |          2 |   100.0% |         4 |
 | projectdiscovery         |         23 |          1 |   100.0% |         1 |
@@ -300,7 +300,7 @@
 | runners                  |        150 |          3 |   100.0% |        22 |
 | search                   |        197 |          7 |   100.0% |        13 |
 | searchadmin              |         11 |          2 |      n/a |         7 |
-| secretsmanager           |          7 |          2 |      n/a |         2 |
+| secretsmanager           |          8 |          2 |      n/a |         2 |
 | securefiles              |         38 |          2 |   100.0% |         5 |
 | securityattributes       |         42 |          1 |   100.0% |         5 |
 | securitycategories       |         31 |          1 |   100.0% |         3 |
@@ -338,7 +338,7 @@
 | workitems                |        147 |          6 |   100.0% |         6 |
 | workitemsavedviews       |         63 |          4 |   100.0% |         7 |
 | zoekt                    |         11 |          2 |      n/a |         6 |
-| **Total**                | **12,615** |    **669** |          | **1,640** |
+| **Total**                | **12,619** |    **669** |          | **1,640** |
 
 </details>
 

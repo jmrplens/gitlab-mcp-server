@@ -8666,9 +8666,6 @@
           "items": {
             "additionalProperties": false,
             "properties": {
-              "active_users": {
-                "type": "integer"
-              },
               "add_ons": {
                 "additionalProperties": false,
                 "properties": {
@@ -8756,7 +8753,6 @@
               "expired",
               "overage",
               "user_limit",
-              "active_users",
               "licensee",
               "add_ons"
             ],
@@ -10872,7 +10868,7 @@
           "description": "Import every top-level group of the export. Pass this or entities",
           "properties": {
             "destination_namespace": {
-              "description": "Full path of the namespace the source structure is recreated under. An empty string recreates it at the instance root",
+              "description": "Full path of the existing namespace the source structure is recreated under, such as my-group. Required and not empty",
               "type": "string"
             }
           },
@@ -93703,7 +93699,7 @@
           "type": "integer"
         },
         "user_id": {
-          "description": "ID of the user to remove, as organization_user_list answers it",
+          "description": "ID of the user to remove, as group.organization_user_list answers it",
           "type": "integer"
         }
       },
@@ -93765,7 +93761,7 @@
           "type": "integer"
         },
         "user_id": {
-          "description": "ID of the user, as organization_user_list answers it",
+          "description": "ID of the user, as group.organization_user_list answers it",
           "type": "integer"
         }
       },
