@@ -62,11 +62,12 @@ type NodeNamespaceListInput struct {
 }
 
 // NodeNamespaceAssignInput names a node and the namespace it indexes from then
-// on.
+// on. NodeID is a pointer because 0 is a value GitLab acts on, so a call that
+// leaves the node out must be told apart from one that names 0.
 type NodeNamespaceAssignInput struct {
-	NodeID      int64 `json:"node_id"          jsonschema:"ID of the Zoekt node, from admin.zoekt_node_list, or 0 to enable the namespace without assigning it a node,required"`
-	NamespaceID int64 `json:"namespace_id"     jsonschema:"Numeric ID of the namespace to index on the node. GitLab indexes its root namespace,required"`
-	Search      *bool `json:"search,omitempty" jsonschema:"Whether searches use the namespace's index: true enables it for searching, false leaves it indexed only"`
+	NodeID      *int64 `json:"node_id"          jsonschema:"ID of the Zoekt node, from admin.zoekt_node_list, or 0 to enable the namespace without assigning it a node,required"`
+	NamespaceID int64  `json:"namespace_id"     jsonschema:"Numeric ID of the namespace to index on the node. GitLab indexes its root namespace,required"`
+	Search      *bool  `json:"search,omitempty" jsonschema:"Whether searches use the namespace's index: true enables it for searching, false leaves it indexed only"`
 }
 
 // nodeNamespaceAddBody is the body of the assignment: the path carries the
@@ -76,9 +77,11 @@ type nodeNamespaceAddBody struct {
 }
 
 // NodeNamespaceRemoveInput names a node and the namespace it stops indexing.
+// NodeID is a pointer because 0 removes the index from every node, so a call
+// that leaves the node out must never be read as 0.
 type NodeNamespaceRemoveInput struct {
-	NodeID      int64 `json:"node_id"      jsonschema:"ID of the Zoekt node, from admin.zoekt_node_list, or 0 to remove the namespace's index from every node,required"`
-	NamespaceID int64 `json:"namespace_id" jsonschema:"Numeric ID of the top-level namespace whose index is removed. GitLab finds nothing to remove for a subgroup,required"`
+	NodeID      *int64 `json:"node_id"      jsonschema:"ID of the Zoekt node, from admin.zoekt_node_list, or 0 to remove the namespace's index from every node,required"`
+	NamespaceID int64  `json:"namespace_id" jsonschema:"Numeric ID of the top-level namespace whose index is removed. GitLab finds nothing to remove for a subgroup,required"`
 }
 
 // NamespaceUpdateInput names an enabled namespace and the replica count to
@@ -182,12 +185,13 @@ func ListNodeNamespaces(ctx context.Context, client *gitlabclient.Client, input 
 // node_id 0 as no node: it creates only the enabled namespace and answers
 // zoekt_node_id null (ee/lib/api/admin/search/zoekt.rb).
 func AssignNodeNamespace(ctx context.Context, client *gitlabclient.Client, input NodeNamespaceAssignInput) (IndexedNamespace, error) {
-	if err := requireNodeNamespace(ctx, opNodeNamespaceAssign, input.NodeID, input.NamespaceID); err != nil {
+	nodeID, err := requireNodeNamespace(ctx, opNodeNamespaceAssign, input.NodeID, input.NamespaceID)
+	if err != nil {
 		return IndexedNamespace{}, err
 	}
 	var out IndexedNamespace
-	path := fmt.Sprintf(nodeNamespacePath, input.NodeID, input.NamespaceID)
-	err := send(ctx, client, opNodeNamespaceAssign, http.MethodPut, path, nodeNamespaceAddBody{Search: input.Search}, &out)
+	path := fmt.Sprintf(nodeNamespacePath, nodeID, input.NamespaceID)
+	err = send(ctx, client, opNodeNamespaceAssign, http.MethodPut, path, nodeNamespaceAddBody{Search: input.Search}, &out)
 	return out, err
 }
 
@@ -199,10 +203,11 @@ func AssignNodeNamespace(ctx context.Context, client *gitlabclient.Client, input
 // the namespace as its root, so a subgroup's ID removes nothing and is still
 // answered 204.
 func RemoveNodeNamespace(ctx context.Context, client *gitlabclient.Client, input NodeNamespaceRemoveInput) error {
-	if err := requireNodeNamespace(ctx, opNodeNamespaceRemove, input.NodeID, input.NamespaceID); err != nil {
+	nodeID, err := requireNodeNamespace(ctx, opNodeNamespaceRemove, input.NodeID, input.NamespaceID)
+	if err != nil {
 		return err
 	}
-	path := fmt.Sprintf(nodeNamespacePath, input.NodeID, input.NamespaceID)
+	path := fmt.Sprintf(nodeNamespacePath, nodeID, input.NamespaceID)
 	return send(ctx, client, opNodeNamespaceRemove, http.MethodDelete, path, nil, nil)
 }
 
@@ -244,20 +249,25 @@ func IndexProject(ctx context.Context, client *gitlabclient.Client, input Projec
 }
 
 // requireNodeNamespace refuses, before any request, a call that has ended,
-// names a negative node or names no namespace. A node of 0 is GitLab's own
-// value for no node on the assignment and every node on the removal, so it
-// is sent as it is.
-func requireNodeNamespace(ctx context.Context, op string, nodeID, namespaceID int64) error {
+// names no node or a negative one, or names no namespace, and answers the
+// node to send. A node of 0 is GitLab's own value for no node on the
+// assignment and every node on the removal, so it is sent as it is, but only
+// when the caller named it: a node left out is refused rather than read as 0,
+// which on the removal would delete the namespace's index from every node.
+func requireNodeNamespace(ctx context.Context, op string, nodeID *int64, namespaceID int64) (int64, error) {
 	if err := ctx.Err(); err != nil {
-		return err
+		return 0, err
 	}
-	if nodeID < 0 {
-		return fmt.Errorf("%s: %s must be 0 or a node ID from admin.zoekt_node_list, got %d", op, paramNodeID, nodeID)
+	if nodeID == nil {
+		return 0, fmt.Errorf("%s: %s is required: a node ID from admin.zoekt_node_list, or 0 as the action's description says", op, paramNodeID)
+	}
+	if *nodeID < 0 {
+		return 0, fmt.Errorf("%s: %s must be 0 or a node ID from admin.zoekt_node_list, got %d", op, paramNodeID, *nodeID)
 	}
 	if namespaceID <= 0 {
-		return toolutil.ErrRequiredInt64(op, paramNamespaceID)
+		return 0, toolutil.ErrRequiredInt64(op, paramNamespaceID)
 	}
-	return nil
+	return *nodeID, nil
 }
 
 // send sends one Zoekt request and decodes its answer into out, when out is

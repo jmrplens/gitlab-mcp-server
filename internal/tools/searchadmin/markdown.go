@@ -71,10 +71,11 @@ func FormatMigrationMarkdown(m Migration) string {
 }
 
 // FormatRolloutMarkdown renders the job GitLab queued for a rollout or a
-// rollback as the card of one object.
+// rollback as the card of one object. Both directions answer the same
+// output, so the heading names neither.
 func FormatRolloutMarkdown(out RolloutOutput) string {
 	var b strings.Builder
-	c := toolutil.NewCard(&b, "Elasticsearch Namespace Rollout Queued")
+	c := toolutil.NewCard(&b, "Elasticsearch Namespace Indexing Job Queued")
 	c.Code("Job ID", out.JobID)
 	c.End()
 	return b.String()

@@ -124,6 +124,14 @@ const settingsCacheSettle = time.Minute + time.Second
 func TestAdminZoekt_EnableIndexAndRemoveANamespace(t *testing.T) {
 	e := harness.New(t, harness.Needs(harness.Tier(edition.Premium), harness.NeedAdmin),
 		harness.Locks(harness.LockInstanceGlobal), harness.Serial())
+	// The nodes are read before the setting is touched: on an instance that
+	// runs Zoekt with indexing paused, turning the setting on would restart
+	// indexing on its real nodes before any surface could stand down.
+	before := harness.Do[zoekt.NodeListOutput](e.On(harness.SurfaceDynamic), actionAdminZoektNodeList, nil)
+	if others := zoektNodesBesides(before.Nodes, e.Setting(fixture.SettingZoektNodeID)); others > 0 {
+		e.T.Logf("%s answered %d node(s) besides the seeded one, so this instance runs Zoekt and its writes are not sent", actionAdminZoektNodeList, others)
+		return
+	}
 	enableZoektIndexing(e)
 	harness.SurfacesWith(e, func(e *harness.Env) fixture.Group {
 		return fixture.NewGroup(e, fixture.WithGroupNamePrefix("adm-zoekt"))
@@ -296,9 +304,13 @@ func awaitSettingsCache(ctx context.Context) error {
 
 // TestAdminSearchMigrations_RefusedWithoutIndexing holds the list and the
 // read of the advanced search migrations to the 400 GitLab answers while
-// Elasticsearch indexing is off, on every surface.
+// Elasticsearch indexing is off, on every surface. Only the Docker stack is
+// known to run without Elasticsearch, so a self-hosted run skips it.
 func TestAdminSearchMigrations_RefusedWithoutIndexing(t *testing.T) {
 	e := harness.New(t, harness.Needs(harness.Tier(edition.Premium), harness.NeedAdmin))
+	if !e.DockerMode() {
+		e.Skipf("the refusal holds only while Elasticsearch indexing is off, which only the Docker stack guarantees")
+	}
 	harness.EachSurface(e, func(e *harness.Env, surface harness.Surface) {
 		s := e.On(surface)
 		harness.ExpectToolError(s, actionAdminSearchMigrationList, nil, "indexing is not enabled")
