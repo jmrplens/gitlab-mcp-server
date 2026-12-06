@@ -665,6 +665,26 @@ func (s *Session) NextStepCall(id ActionID) string {
 	return ""
 }
 
+// NextStepMention returns how a next step this session is served reads where
+// it names the action id by its bare canonical ID inside a sentence, as a
+// not-found card's hint does, failing the test when the action has no such
+// spelling here. The server writes the call in the ID's place on meta and
+// individual and leaves it as written on dynamic, so, as with NextStepCall, a
+// literal would hold one surface only.
+func (s *Session) NextStepMention(id ActionID) string {
+	s.env.T.Helper()
+
+	action, err := s.projected(id)
+	if err == nil {
+		var mention string
+		if mention, err = action.nextStepMentionOn(s.Surface()); err == nil {
+			return mention
+		}
+	}
+	s.env.T.Fatalf("next step mentioning %s on the %s surface: %v", id, s.Surface(), err)
+	return ""
+}
+
 // send makes the call, retrying what failed in transit.
 //
 // The context carries who is making it, which is what the recorder reads on

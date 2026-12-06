@@ -352,6 +352,19 @@ func (a projectedAction) nextStepCallOn(surface Surface) (string, error) {
 	}
 }
 
+// nextStepMentionOn spells how a next step reads where it names this action
+// by its bare canonical ID inside a sentence, as a not-found card's hint does
+// ("verify the id with group.application_list"), once the server has resolved
+// it: the ID as written on dynamic, where the server leaves the steps alone,
+// and on meta and individual the call nextStepCallOn spells, which the server
+// writes in the ID's place.
+func (a projectedAction) nextStepMentionOn(surface Surface) (string, error) {
+	if surface == SurfaceDynamic {
+		return string(a.id), nil
+	}
+	return a.nextStepCallOn(surface)
+}
+
 // unservableOnIndividual says why this action cannot be called on the
 // individual surface, naming the sibling that took its tool name when one did.
 func (a projectedAction) unservableOnIndividual() error {

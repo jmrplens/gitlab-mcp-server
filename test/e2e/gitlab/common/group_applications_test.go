@@ -75,9 +75,10 @@ func TestGroupApplications_CreateReadUpdateDelete(t *testing.T) {
 		}
 
 		harness.DoVoid(s, actionGroupApplicationDelete, byID)
-		// The not-found card's next steps name the listing the way this
-		// surface calls it, so the expectation comes from the session.
-		harness.ExpectToolError(s, actionGroupApplicationGet, byID, s.NextStepCall(actionGroupApplicationList))
+		// The not-found card's hint names the listing inside a sentence, which
+		// the server resolves for each surface, so the expectation comes from
+		// the session.
+		harness.ExpectToolError(s, actionGroupApplicationGet, byID, s.NextStepMention(actionGroupApplicationList))
 	})
 }
 
