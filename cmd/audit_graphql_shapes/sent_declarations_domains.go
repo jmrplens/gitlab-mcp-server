@@ -3,29 +3,25 @@
 
 package main
 
-// The answers for four GraphQL domains: branch rules, the CI/CD catalog,
-// custom emoji, and security categories, whose delete is the one security
-// attribute or category mutation still sent as a document of this server's
-// own (issue 1784; the others are answered with client-go's, in
-// sdk_declarations_sent.go); and for the one document the Terraform state
-// list sends of its own.
+// The answers for three GraphQL domains: branch rules, the CI/CD catalog and
+// custom emoji; and for the one document the Terraform state list sends of its
+// own. The security attribute and category mutations all go through
+// client-go's documents (issue 1784), answered in sdk_declarations_sent.go.
 //
 // Each field the pinned schema offered at an object these packages decode, and
 // no document of theirs selected, was triaged. The ones a caller needs are
 // selected and published: who may push, merge and unprotect a branch, the
 // security-policy flags of a protection, an approval rule's eligible approvers,
-// a catalog version's README, author and commit, an input's options, pattern
-// and conditional rules, and the attributes a category takes with it when it
-// is deleted. What is left is answered below, each with the reason a reviewer
+// a catalog version's README, author and commit, and an input's options,
+// pattern and conditional rules. What is left is answered below, each with the reason a reviewer
 // can check against GitLab's own GraphQL reference or resolvers.
 
 // Where the findings answered here are filed.
 const (
-	branchRulesPackage        = "github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/branchrules"
-	ciCatalogPackage          = "github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/cicatalog"
-	customEmojiPackage        = "github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/customemoji"
-	securityCategoriesPackage = "github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/securitycategories"
-	terraformStatesPackage    = "github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/terraformstates"
+	branchRulesPackage     = "github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/branchrules"
+	ciCatalogPackage       = "github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/cicatalog"
+	customEmojiPackage     = "github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/customemoji"
+	terraformStatesPackage = "github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/terraformstates"
 )
 
 // terraformListMirror is why the Terraform state list's own document selects
@@ -107,29 +103,18 @@ func branchRuleExperimentReason(field, introduced, meaning string) string {
 		"rule listing on the experiment. It is selected once GitLab declares it generally available."
 }
 
-// domainSentDeclarations answers the sent findings of the five domains and of
+// domainSentDeclarations answers the sent findings of the three domains and of
 // the Terraform state list.
 func domainSentDeclarations() []sentDeclaration {
 	declarations := append(branchRuleDeclarations(), ciCatalogDeclarations()...)
 	declarations = append(declarations, terraformStateDeclarations()...)
-	return append(declarations, securityAndEmojiDeclarations()...)
+	return append(declarations, emojiDeclarations()...)
 }
 
-// securityAndEmojiDeclarations answers what the security category delete and
-// the custom emoji listing leave out: the id the delete hands back that the
-// caller sent, and the viewer's permissions on an emoji.
-func securityAndEmojiDeclarations() []sentDeclaration {
+// emojiDeclarations answers what the custom emoji listing leaves out: the
+// viewer's permissions on an emoji.
+func emojiDeclarations() []sentDeclaration {
 	return []sentDeclaration{
-		{
-			Package:    securityCategoriesPackage,
-			SchemaType: "SecurityCategoryDestroyPayload",
-			Field:      "deletedCategoryGid",
-			Category:   categoryRestated,
-			Reason: "The global id of the deleted category, which is the id the caller sent: " +
-				"Mutations::Security::Categories::Destroy finds the category by that argument and hands its id back " +
-				"on success. The confirmation already names the category by that id, and the attributes deleted with " +
-				"it, which the caller could not know, are selected and published as deleted_attribute_ids.",
-		},
 		{
 			Package:    customEmojiPackage,
 			SchemaType: "CustomEmoji",

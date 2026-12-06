@@ -131,9 +131,9 @@ func achievementsSDKSent() []sentDeclaration {
 }
 
 // securitySDKSent answers the security attribute and category services, whose
-// documents the seven mutations other than the category delete send since
-// issue 1784. They carried these four answers when the handlers sent documents
-// of their own selecting the same fields.
+// documents the eight mutations send since issue 1784, the category delete
+// since client-go v3.61.0. They carried these four answers when the handlers
+// sent documents of their own selecting the same fields.
 func securitySDKSent() []sentDeclaration {
 	return []sentDeclaration{
 		{

@@ -50,7 +50,7 @@
 | ------------- | --------------------------------------------------- |
 | Language      | Go 1.27.4                                           |
 | MCP SDK       | `github.com/modelcontextprotocol/go-sdk/mcp` v1.9.0 |
-| GitLab Client | `gitlab.com/gitlab-org/api/client-go/v3` v3.60.0       |
+| GitLab Client | `gitlab.com/gitlab-org/api/client-go/v3` v3.61.1       |
 | Transport     | stdio (primary), HTTP (optional)                    |
 | Platforms     | Windows, Linux & macOS, amd64 & arm64               |
 | Version       | 3.8.0                                               |
