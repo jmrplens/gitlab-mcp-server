@@ -1,6 +1,6 @@
 # gitlab-mcp-server. Medium Reference
 
-> Version 3.8.0 | up to 1384 tools | 34 base meta-tools; 53 self-managed enterprise meta-tools; 54 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
+> Version 3.8.0 | up to 1636 tools | 34 base meta-tools; 53 self-managed enterprise meta-tools; 54 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
 
 Every tool and action with its description, without the per-action JSON schemas.
 Fetch the exact schema for one action from `gitlab://tools/{id}`, or read llms-full.txt for the complete schemas.
@@ -63,7 +63,7 @@ Actions (12): award, create, delete, list, recipients, revoke, unique_users, upd
 
 GitLab self-managed instance administration: settings, license, broadcast messages, system hooks, Sidekiq monitoring, plan limits, OAuth applications, secure files, Terraform states, cluster agents, dependency proxy cache, plus bulk imports (GitLab-to-GitLab migrations) and external imports (GitHub/Bitbucket).
 
-Actions (92): alert_metric_image_delete, alert_metric_image_list, alert_metric_image_update, alert_metric_image_upload, app_statistics_get, appearance_get, appearance_update, application_create, application_delete, application_list, application_renew_secret, broadcast_message_create, broadcast_message_delete, broadcast_message_get, broadcast_message_list, broadcast_message_update, bulk_import_cancel, bulk_import_entity_failures, bulk_import_entity_get, bulk_import_entity_list, bulk_import_get, bulk_import_list, bulk_import_start, cluster_agent_delete, cluster_agent_get, cluster_agent_list, cluster_agent_register, cluster_agent_token_create, cluster_agent_token_get, cluster_agent_token_list, cluster_agent_token_revoke, custom_attr_delete, custom_attr_get, custom_attr_list, custom_attr_set, db_migration_mark, dependency_proxy_delete, error_tracking_create, error_tracking_delete, error_tracking_get_settings, error_tracking_list, error_tracking_update_settings, feature_delete, feature_list, feature_list_definitions, feature_set, import_bitbucket, import_bitbucket_server, import_cancel_github, import_gists, import_github, license_add, license_delete, license_get, metadata_get, plan_limits_change, plan_limits_get, secure_file_create, secure_file_delete, secure_file_get, secure_file_list, settings_get, settings_update, sidekiq_compound_metrics, sidekiq_job_stats, sidekiq_process_metrics, sidekiq_queue_metrics, system_hook_add, system_hook_delete, system_hook_delete_url_variable, system_hook_edit, system_hook_get, system_hook_list, system_hook_set_url_variable, system_hook_test, terraform_state_delete, terraform_state_get, terraform_state_list, terraform_state_lock, terraform_state_unlock, terraform_version_delete, topic_create, topic_delete, topic_get, topic_list, topic_update, usage_data_metric_definitions, usage_data_non_sql_metrics, usage_data_queries, usage_data_service_ping, usage_data_track_event, usage_data_track_events
+Actions (183): active_context_collection_update, active_context_connection_activate, active_context_connection_deactivate, active_context_connection_list, active_context_dead_queue_clear, active_context_dead_queue_replay, active_context_namespace_update, ai_catalog_seed_external_agents, alert_metric_image_delete, alert_metric_image_list, alert_metric_image_update, alert_metric_image_upload, app_statistics_get, appearance_get, appearance_update, application_create, application_delete, application_list, application_renew_secret, batched_background_migration_get, batched_background_migration_list, batched_background_migration_pause, batched_background_migration_resume, batched_background_operation_get, batched_background_operation_list, batched_background_operation_restart, batched_background_operation_stop, broadcast_message_create, broadcast_message_delete, broadcast_message_get, broadcast_message_list, broadcast_message_update, bulk_import_cancel, bulk_import_entity_failures, bulk_import_entity_get, bulk_import_entity_list, bulk_import_get, bulk_import_list, bulk_import_start, cluster_agent_delete, cluster_agent_get, cluster_agent_list, cluster_agent_register, cluster_agent_token_create, cluster_agent_token_get, cluster_agent_token_list, cluster_agent_token_revoke, cluster_agent_url_config_create, cluster_agent_url_config_delete, cluster_agent_url_config_get, cluster_agent_url_config_list, credit_card_validation_update, custom_attr_delete, custom_attr_get, custom_attr_list, custom_attr_set, data_management_checksum, data_management_checksum_all, data_management_get, data_management_list, db_dictionary_table_get, db_dictionary_table_list, db_migration_mark, db_migration_pending_list, dependency_proxy_delete, elasticsearch_namespace_rollback, elasticsearch_namespace_rollout, error_tracking_create, error_tracking_create_settings, error_tracking_delete, error_tracking_get_settings, error_tracking_list, error_tracking_update_settings, experiment_assignment_create, experiment_assignment_delete, experiment_assignment_get, experiment_cache_delete, experiment_list, feature_delete, feature_list, feature_list_definitions, feature_set, import_bitbucket, import_bitbucket_server, import_cancel_github, import_gists, import_github, knowledge_graph_namespace_disable, knowledge_graph_namespace_enable, knowledge_graph_namespace_list, license_add, license_delete, license_get, license_get_by_id, license_list, license_refresh_billable_users, license_usage_export, metadata_get, namespace_add_on_purchase_create, namespace_add_on_purchase_get, namespace_add_on_purchase_update, namespace_compute_minutes_create, namespace_compute_minutes_move, namespace_subscription_create, namespace_subscription_get, namespace_subscription_update, namespace_update, offline_export_create, offline_export_get, offline_export_list, offline_import_create, organization_restore, organization_transfer_users, plan_limits_change, plan_limits_get, search_migration_get, search_migration_list, secure_file_create, secure_file_delete, secure_file_download, secure_file_get, secure_file_list, settings_get, settings_update, sidekiq_compound_metrics, sidekiq_concurrency_limit_delete, sidekiq_concurrency_limit_get, sidekiq_concurrency_limit_set, sidekiq_job_stats, sidekiq_process_metrics, sidekiq_queue_delete, sidekiq_queue_metrics, ssh_cert_create, ssh_cert_delete, ssh_cert_list, storage_limit_exclusion_create, storage_limit_exclusion_delete, storage_limit_exclusion_list, system_hook_add, system_hook_delete, system_hook_delete_custom_header, system_hook_delete_url_variable, system_hook_edit, system_hook_get, system_hook_list, system_hook_set_custom_header, system_hook_set_url_variable, system_hook_test, terraform_state_delete, terraform_state_download, terraform_state_get, terraform_state_list, terraform_state_lock, terraform_state_protection_rule_create, terraform_state_protection_rule_delete, terraform_state_protection_rule_list, terraform_state_protection_rule_update, terraform_state_unlock, terraform_state_version_download, terraform_state_write, terraform_version_delete, token_identify, token_revoke, topic_create, topic_delete, topic_get, topic_list, topic_merge, topic_update, usage_data_increment_counter, usage_data_increment_unique_users, usage_data_metric_definitions, usage_data_non_sql_metrics, usage_data_queries, usage_data_service_ping, usage_data_track_event, usage_data_track_events, zoekt_namespace_update, zoekt_node_list, zoekt_node_namespace_assign, zoekt_node_namespace_list, zoekt_node_namespace_remove, zoekt_project_index
 
 ### gitlab_branch
 
@@ -125,7 +125,7 @@ Actions (12): feature_flag_create, feature_flag_delete, feature_flag_get, featur
 
 Manage GitLab groups: CRUD, subgroups, members, labels, milestones, webhooks, badges, boards, uploads, and import/export.
 
-Actions (160): analytics_issues_count, analytics_members_count, analytics_mr_count, archive, badge_add, badge_delete, badge_edit, badge_get, badge_list, badge_preview, create, credential_delete_ssh_key, credential_list_pats, credential_list_ssh_keys, credential_revoke_pat, delete, epic_board_get, epic_board_list, epic_create, epic_delete, epic_discussion_add_note, epic_discussion_create, epic_discussion_delete_note, epic_discussion_get, epic_discussion_list, epic_discussion_update_note, epic_get, epic_get_links, epic_issue_assign, epic_issue_list, epic_issue_remove, epic_issue_update, epic_list, epic_note_create, epic_note_delete, epic_note_get, epic_note_list, epic_note_update, epic_update, event_epic_label_get, event_epic_label_list, get, group_billable_member_memberships_list, group_billable_member_remove, group_billable_members_list, group_board_create, group_board_create_list, group_board_delete, group_board_delete_list, group_board_get, group_board_get_list, group_board_list, group_board_list_lists, group_board_update, group_board_update_list, group_export_download, group_export_schedule, group_import_file, group_label_create, group_label_delete, group_label_get, group_label_list, group_label_subscribe, group_label_unsubscribe, group_label_update, group_member_add, group_member_edit, group_member_get, group_member_get_inherited, group_member_remove, group_member_share, group_member_unshare, group_milestone_burndown, group_milestone_create, group_milestone_delete, group_milestone_get, group_milestone_issues, group_milestone_list, group_milestone_merge_requests, group_milestone_update, group_relations_list_status, group_relations_schedule, group_upload, group_upload_delete_by_id, group_upload_delete_by_secret, group_upload_list, hook_add, hook_delete, hook_delete_custom_header, hook_delete_url_variable, hook_edit, hook_get, hook_list, hook_resend_event, hook_set_custom_header, hook_set_url_variable, hook_test, invited_groups, issues, ldap_link_add, ldap_link_delete, ldap_link_delete_for_provider, ldap_link_list, ldap_sync, list, list_provisioned_users, members, projects, protected_branch_get, protected_branch_list, protected_branch_protect, protected_branch_unprotect, protected_branch_update, protected_env_get, protected_env_list, protected_env_protect, protected_env_unprotect, protected_env_update, push_rule_add, push_rule_delete, push_rule_edit, push_rule_get, release_list, restore, saml_link_add, saml_link_delete, saml_link_get, saml_link_list, saml_users_list, search, security_settings_update, service_account_create, service_account_delete, service_account_get, service_account_list, service_account_pat_create, service_account_pat_list, service_account_pat_revoke, service_account_pat_rotate, service_account_update, share_with_group, shared_project_delete, shared_projects, shared_with, ssh_cert_create, ssh_cert_delete, ssh_cert_list, subgroups, transfer, transfer_locations, transfer_project, unarchive, unshare_from_group, update, upload_avatar, wiki_create, wiki_delete, wiki_edit, wiki_get, wiki_list
+Actions (230): analytics_issues_count, analytics_members_count, analytics_mr_count, application_create, application_delete, application_get, application_list, application_update, approval_rule_create, approval_rule_list, approval_rule_update, archive, avatar_download, badge_add, badge_delete, badge_edit, badge_get, badge_list, badge_preview, cert_cluster_discover, create, credential_delete_ssh_key, credential_list_pats, credential_list_resource_tokens, credential_list_ssh_keys, credential_revoke_pat, credential_revoke_resource_token, credential_rotate_pat, credential_rotate_resource_token, delete, emoji_epic_create, emoji_epic_delete, emoji_epic_get, emoji_epic_list, emoji_epic_note_create, emoji_epic_note_delete, emoji_epic_note_get, emoji_epic_note_list, epic_board_get, epic_board_list, epic_board_list_get, epic_board_list_list, epic_create, epic_delete, epic_discussion_add_note, epic_discussion_create, epic_discussion_delete_note, epic_discussion_get, epic_discussion_list, epic_discussion_resolve, epic_discussion_update_note, epic_get, epic_get_links, epic_issue_assign, epic_issue_list, epic_issue_remove, epic_issue_update, epic_list, epic_note_create, epic_note_delete, epic_note_get, epic_note_list, epic_note_update, epic_related_create, epic_related_delete, epic_related_link_list, epic_related_list, epic_todo_create, epic_update, event_epic_label_get, event_epic_label_list, event_epic_state_get, event_epic_state_list, get, group_billable_member_indirect_list, group_billable_member_memberships_list, group_billable_member_remove, group_billable_members_list, group_board_create, group_board_create_list, group_board_delete, group_board_delete_list, group_board_get, group_board_get_list, group_board_list, group_board_list_lists, group_board_update, group_board_update_list, group_export_download, group_export_schedule, group_import_file, group_label_create, group_label_delete, group_label_delete_by_name, group_label_get, group_label_list, group_label_subscribe, group_label_unsubscribe, group_label_update, group_label_update_by_body, group_member_add, group_member_approve, group_member_approve_all, group_member_edit, group_member_get, group_member_get_inherited, group_member_override_remove, group_member_override_set, group_member_remove, group_member_share, group_member_state_update, group_member_unshare, group_milestone_burndown, group_milestone_create, group_milestone_delete, group_milestone_get, group_milestone_issues, group_milestone_list, group_milestone_merge_requests, group_milestone_update, group_pending_member_list, group_relations_download, group_relations_list_status, group_relations_schedule, group_upload, group_upload_delete_by_id, group_upload_delete_by_secret, group_upload_download_by_id, group_upload_download_by_secret, group_upload_list, hook_add, hook_delete, hook_delete_custom_header, hook_delete_url_variable, hook_edit, hook_event_list, hook_get, hook_list, hook_resend_event, hook_set_custom_header, hook_set_url_variable, hook_test, invited_groups, issues, ldap_group_list, ldap_group_list_for_provider, ldap_link_add, ldap_link_delete, ldap_link_delete_by_cn, ldap_link_delete_for_provider, ldap_link_list, ldap_sync, list, list_provisioned_users, member_direct_list, members, organization_create, organization_delete, organization_user_add, organization_user_list, organization_user_remove, organization_user_update, placeholder_reassignment_download, placeholder_reassignment_upload, projects, protected_branch_get, protected_branch_list, protected_branch_protect, protected_branch_unprotect, protected_branch_update, protected_env_get, protected_env_list, protected_env_protect, protected_env_unprotect, protected_env_update, push_rule_add, push_rule_delete, push_rule_edit, push_rule_get, release_list, restore, saml_identity_delete, saml_identity_get, saml_identity_list, saml_identity_update, saml_link_add, saml_link_delete, saml_link_get, saml_link_list, saml_users_list, search, secrets_manager_token_create, security_settings_update, service_account_create, service_account_delete, service_account_get, service_account_list, service_account_pat_create, service_account_pat_list, service_account_pat_revoke, service_account_pat_rotate, service_account_update, share_with_group, shared_project_delete, shared_projects, shared_with, ssh_cert_create, ssh_cert_delete, ssh_cert_list, subgroup_direct_list, subgroups, transfer, transfer_locations, transfer_project, transfer_to_organization, unarchive, unshare_from_group, update, upload_avatar, wiki_create, wiki_delete, wiki_edit, wiki_get, wiki_list, wiki_note_create, wiki_note_delete, wiki_note_get, wiki_note_list, wiki_note_update, wiki_upload_attachment
 
 ### gitlab_interactive_issue_create
 
@@ -157,7 +157,7 @@ Create a GitLab release through step-by-step prompts, with explicit confirmation
 
 Manage GitLab issues: CRUD, notes, discussions, links, time tracking, work items, award emoji, statistics, and resource events.
 
-Actions (81): clone, create, create_todo, delete, discussion_add_note, discussion_create, discussion_delete_note, discussion_get, discussion_list, discussion_note_get, discussion_note_list, discussion_resolve, discussion_update_note, emoji_issue_create, emoji_issue_delete, emoji_issue_get, emoji_issue_list, emoji_issue_note_create, emoji_issue_note_delete, emoji_issue_note_get, emoji_issue_note_list, event_issue_iteration_get, event_issue_iteration_list, event_issue_label_get, event_issue_label_list, event_issue_milestone_get, event_issue_milestone_list, event_issue_state_get, event_issue_state_list, event_issue_weight_get, event_issue_weight_list, get, get_by_id, iteration_list_group, iteration_list_project, link_create, link_delete, link_get, link_list, list, list_all, list_group, metric_image_delete, metric_image_list, metric_image_update, metric_image_upload, move, mrs_closing, mrs_related, note_create, note_delete, note_get, note_list, note_update, participants, reorder, spent_time_add, spent_time_reset, statistics_get, statistics_get_group, statistics_get_project, subscribe, time_estimate_reset, time_estimate_set, time_stats_get, unsubscribe, update, user_agent_detail, work_item_create, work_item_delete, work_item_get, work_item_list, work_item_saved_view_create, work_item_saved_view_delete, work_item_saved_view_get, work_item_saved_view_list, work_item_saved_view_subscribe, work_item_saved_view_unsubscribe, work_item_saved_view_update, work_item_type_list, work_item_update
+Actions (141): clone, create, create_todo, delete, discussion_add_note, discussion_create, discussion_delete_note, discussion_get, discussion_list, discussion_note_get, discussion_note_list, discussion_resolve, discussion_update_note, emoji_issue_create, emoji_issue_delete, emoji_issue_get, emoji_issue_list, emoji_issue_note_create, emoji_issue_note_delete, emoji_issue_note_get, emoji_issue_note_list, event_issue_iteration_get, event_issue_iteration_list, event_issue_label_get, event_issue_label_list, event_issue_milestone_get, event_issue_milestone_list, event_issue_state_get, event_issue_state_list, event_issue_weight_get, event_issue_weight_list, get, get_by_id, group_work_item_award_emoji_list, group_work_item_closing_mr_list, group_work_item_discussion_resolve, group_work_item_email_participant_list, group_work_item_feature_flag_list, group_work_item_linked_item_list, group_work_item_linked_resource_list, group_work_item_related_branch_list, group_work_item_related_mr_list, group_work_item_todo_list, iteration_list_group, iteration_list_project, link_create, link_delete, link_get, link_list, list, list_all, list_group, metric_image_delete, metric_image_list, metric_image_update, metric_image_upload, move, mrs_closing, mrs_related, namespace_work_item_award_emoji_list, namespace_work_item_child_list, namespace_work_item_child_reorder, namespace_work_item_closing_mr_list, namespace_work_item_discussion_create, namespace_work_item_discussion_get, namespace_work_item_discussion_list, namespace_work_item_discussion_note_create, namespace_work_item_discussion_note_delete, namespace_work_item_discussion_note_get, namespace_work_item_discussion_note_list, namespace_work_item_discussion_note_update, namespace_work_item_discussion_resolve, namespace_work_item_email_participant_list, namespace_work_item_feature_flag_list, namespace_work_item_linked_item_list, namespace_work_item_linked_resource_list, namespace_work_item_note_create, namespace_work_item_note_delete, namespace_work_item_note_get, namespace_work_item_note_list, namespace_work_item_note_update, namespace_work_item_related_branch_list, namespace_work_item_related_mr_list, namespace_work_item_todo_list, note_create, note_delete, note_get, note_list, note_update, participants, reorder, spent_time_add, spent_time_reset, statistics_get, statistics_get_group, statistics_get_project, subscribe, time_estimate_reset, time_estimate_set, time_stats_get, unsubscribe, update, user_agent_detail, work_item_award_emoji_list, work_item_child_list, work_item_child_reorder, work_item_closing_mr_list, work_item_create, work_item_delete, work_item_discussion_create, work_item_discussion_get, work_item_discussion_list, work_item_discussion_note_create, work_item_discussion_note_delete, work_item_discussion_note_get, work_item_discussion_note_list, work_item_discussion_note_update, work_item_discussion_resolve, work_item_email_participant_list, work_item_feature_flag_list, work_item_get, work_item_linked_item_list, work_item_linked_resource_list, work_item_list, work_item_note_create, work_item_note_delete, work_item_note_get, work_item_note_list, work_item_note_update, work_item_related_branch_list, work_item_related_mr_list, work_item_saved_view_create, work_item_saved_view_delete, work_item_saved_view_get, work_item_saved_view_list, work_item_saved_view_subscribe, work_item_saved_view_unsubscribe, work_item_saved_view_update, work_item_todo_list, work_item_type_list, work_item_update
 
 ### gitlab_job
 
@@ -197,7 +197,7 @@ Actions (27): changes_get, diff_version_get, diff_versions_list, discussion_crea
 
 Manage GitLab package registry, container registry, and protection rules.
 
-Actions (83): cargo_crate_download, composer_archive_download, conan_package_file_download, conan_ping, conan_recipe_file_download, conan_v2_package_file_download, conan_v2_recipe_file_download, debian_distribution_create, debian_distribution_delete, debian_distribution_get, debian_distribution_key_get, debian_distribution_list, debian_distribution_update, debian_file_download, delete, dependency_proxy_maven_download, dependency_proxy_npm_download, download, file_delete, file_download, file_list, get, go_module_file_download, go_module_source_download, group_debian_distribution_create, group_debian_distribution_delete, group_debian_distribution_get, group_debian_distribution_key_get, group_debian_distribution_list, group_debian_distribution_update, group_debian_file_download, group_list, group_maven_file_download, group_nuget_index, group_nuget_symbol_file_download, group_nuget_v2_index, group_nuget_v2_metadata, group_pypi_file_download, helm_chart_download, instance_conan_package_file_download, instance_conan_ping, instance_conan_recipe_file_download, instance_maven_file_download, list, maven_file_download, npm_tarball_download, nuget_index, nuget_package_download, nuget_symbol_file_download, nuget_v2_find_by_id, nuget_v2_index, nuget_v2_metadata, nuget_v2_package_get, nuget_v2_package_list, pipeline_list, protection_rule_create, protection_rule_delete, protection_rule_list, protection_rule_update, publish, publish_and_link, publish_directory, pypi_file_download, registry_delete, registry_get, registry_list_group, registry_list_project, registry_rule_create, registry_rule_delete, registry_rule_list, registry_rule_update, registry_tag_delete, registry_tag_delete_bulk, registry_tag_get, registry_tag_list, registry_tag_rule_create, registry_tag_rule_delete, registry_tag_rule_list, registry_tag_rule_update, rpm_file_download, rubygem_download, terraform_module_download, terraform_module_version_download
+Actions (84): cargo_crate_download, composer_archive_download, conan_package_file_download, conan_ping, conan_recipe_file_download, conan_v2_package_file_download, conan_v2_recipe_file_download, debian_distribution_create, debian_distribution_delete, debian_distribution_get, debian_distribution_key_get, debian_distribution_list, debian_distribution_update, debian_file_download, delete, dependency_proxy_maven_download, dependency_proxy_npm_download, download, file_delete, file_download, file_list, get, go_module_file_download, go_module_source_download, group_debian_distribution_create, group_debian_distribution_delete, group_debian_distribution_get, group_debian_distribution_key_get, group_debian_distribution_list, group_debian_distribution_update, group_debian_file_download, group_list, group_maven_file_download, group_nuget_index, group_nuget_symbol_file_download, group_nuget_v2_index, group_nuget_v2_metadata, group_pypi_file_download, group_terraform_module_download, helm_chart_download, instance_conan_package_file_download, instance_conan_ping, instance_conan_recipe_file_download, instance_maven_file_download, list, maven_file_download, npm_tarball_download, nuget_index, nuget_package_download, nuget_symbol_file_download, nuget_v2_find_by_id, nuget_v2_index, nuget_v2_metadata, nuget_v2_package_get, nuget_v2_package_list, pipeline_list, protection_rule_create, protection_rule_delete, protection_rule_list, protection_rule_update, publish, publish_and_link, publish_directory, pypi_file_download, registry_delete, registry_get, registry_list_group, registry_list_project, registry_rule_create, registry_rule_delete, registry_rule_list, registry_rule_update, registry_tag_delete, registry_tag_delete_bulk, registry_tag_get, registry_tag_list, registry_tag_rule_create, registry_tag_rule_delete, registry_tag_rule_list, registry_tag_rule_update, rpm_file_download, rubygem_download, terraform_module_download, terraform_module_version_download
 
 ### gitlab_pipeline
 
@@ -213,7 +213,7 @@ Actions (36): cancel, create, delete, get, latest, list, list_mine, resource_gro
 
 Manage GitLab projects end-to-end: lifecycle (create/fork/transfer/archive/delete), visibility & access (members, share, approval rules, integrations, webhooks), and advanced features (mirrors, Pages, badges, boards, labels, milestones, uploads, avatars, import/export, housekeeping).
 
-Actions (147): approval_config_change, approval_config_get, approval_rule_create, approval_rule_delete, approval_rule_get, approval_rule_list, approval_rule_update, archive, badge_add, badge_delete, badge_edit, badge_get, badge_list, badge_preview, board_create, board_delete, board_get, board_list, board_list_create, board_list_delete, board_list_get, board_list_list, board_list_update, board_update, clear_runner_cache, create, create_for_user, create_fork_relation, delete, delete_fork_relation, delete_shared_group, dependency_firewall_evaluate, download_avatar, export_download, export_schedule, export_status, fork, get, hook_add, hook_delete, hook_delete_custom_header, hook_delete_url_variable, hook_edit, hook_get, hook_list, hook_set_custom_header, hook_set_url_variable, hook_test, import_from_file, import_status, integration_delete, integration_delete_group, integration_delete_group_datadog, integration_get, integration_get_group, integration_get_group_datadog, integration_list, integration_list_group, integration_set, integration_set_group, integration_set_group_datadog, integration_set_jira, label_create, label_delete, label_get, label_list, label_promote, label_subscribe, label_unsubscribe, label_update, languages, list, list_forks, list_groups, list_invited_groups, list_starrers, list_user_contributed, list_user_projects, list_user_starred, list_users, member_add, member_delete, member_edit, member_get, member_inherited, members, milestone_burndown, milestone_create, milestone_delete, milestone_get, milestone_issues, milestone_list, milestone_merge_requests, milestone_promote, milestone_update, mirror_add, mirror_delete, mirror_edit, mirror_force_push, mirror_get, mirror_get_public_key, mirror_list, pages_domain_create, pages_domain_delete, pages_domain_get, pages_domain_list, pages_domain_list_all, pages_domain_update, pages_get, pages_unpublish, pages_update, pull_mirror_configure, pull_mirror_get, push_rule_add, push_rule_delete, push_rule_edit, push_rule_get, repository_storage_get, restore, security_settings_get, security_settings_update, service_account_create, service_account_delete, service_account_get, service_account_list, service_account_pat_create, service_account_pat_list, service_account_pat_revoke, service_account_pat_rotate, service_account_update, share_with_group, star, start_housekeeping, start_mirroring, statistics_get, target_branch_rule_create, target_branch_rule_delete, target_branch_rule_list, transfer, unarchive, unstar, update, upload, upload_avatar, upload_delete, upload_delete_by_secret, upload_list
+Actions (175): approval_config_change, approval_config_get, approval_rule_create, approval_rule_delete, approval_rule_get, approval_rule_list, approval_rule_update, approval_setting_get, approval_setting_rule_create, approval_setting_rule_delete, approval_setting_rule_update, archive, badge_add, badge_delete, badge_edit, badge_get, badge_list, badge_preview, board_create, board_delete, board_get, board_list, board_list_create, board_list_delete, board_list_get, board_list_list, board_list_update, board_update, clear_runner_cache, create, create_for_user, create_fork_relation, delete, delete_fork_relation, delete_shared_group, dependency_firewall_enablement, dependency_firewall_evaluate, download_avatar, export_download, export_schedule, export_status, fork, get, google_cloud_integration_script, google_cloud_runner_script, hook_add, hook_delete, hook_delete_custom_header, hook_delete_url_variable, hook_edit, hook_event_list, hook_event_resend, hook_get, hook_list, hook_set_custom_header, hook_set_url_variable, hook_test, import_from_file, import_from_s3, import_from_url, import_git, import_status, integration_delete, integration_delete_group, integration_delete_group_datadog, integration_get, integration_get_group, integration_get_group_datadog, integration_list, integration_list_group, integration_set, integration_set_group, integration_set_group_datadog, integration_set_jira, jira_connect_subscribe, label_create, label_delete, label_get, label_list, label_promote, label_subscribe, label_unsubscribe, label_update, languages, list, list_forks, list_groups, list_invited_groups, list_starrers, list_user_contributed, list_user_projects, list_user_starred, list_users, member_add, member_delete, member_direct_list, member_edit, member_get, member_import, member_inherited, members, milestone_burndown, milestone_create, milestone_delete, milestone_get, milestone_issues, milestone_list, milestone_merge_requests, milestone_promote, milestone_update, mirror_add, mirror_delete, mirror_edit, mirror_force_push, mirror_get, mirror_get_public_key, mirror_list, pages_access, pages_domain_create, pages_domain_delete, pages_domain_get, pages_domain_list, pages_domain_list_all, pages_domain_update, pages_domain_verify, pages_get, pages_unpublish, pages_update, pull_mirror_configure, pull_mirror_get, push_rule_add, push_rule_delete, push_rule_edit, push_rule_get, relation_import, relation_import_status, relations_export_download, relations_export_schedule, relations_export_status, repository_size_recalculate, repository_storage_get, restore, secrets_manager_token_create, security_settings_get, security_settings_update, service_account_create, service_account_delete, service_account_get, service_account_list, service_account_pat_create, service_account_pat_list, service_account_pat_revoke, service_account_pat_rotate, service_account_update, share_location_list, share_with_group, star, start_housekeeping, start_mirroring, statistics_get, target_branch_rule_create, target_branch_rule_delete, target_branch_rule_list, transfer, transfer_location_list, unarchive, unstar, update, upload, upload_avatar, upload_delete, upload_delete_by_secret, upload_download, upload_download_by_secret, upload_list
 
 ### gitlab_release
 
@@ -307,7 +307,7 @@ Actions (11): create, delete, get, list, note_create, note_delete, note_get, not
 
 List and download build attestations (SLSA provenance) for project artifacts.
 
-Actions (2): download, list
+Actions (3): download, list, signing_certificate_list
 
 ### gitlab_audit_event
 
@@ -459,11 +459,11 @@ Actions (61): cleanup_policy_create, cleanup_policy_delete, cleanup_policy_get, 
 
 List, triage, and summarize project vulnerabilities (Premium/Ultimate, GraphQL).
 
-Actions (27): ai_detection_update, archive_export_create, archive_export_download, archive_export_get, confirm, dismiss, export_download, export_get, export_group_create, export_instance_create, export_project_create, get, issue_link_create, issue_link_delete, issue_link_list, list, note_create, note_delete, note_get, note_list, note_update, occurrence_list, pipeline_security_summary, resolve, revert, sast_scan, severity_count
+Actions (28): ai_detection_update, archive_export_create, archive_export_download, archive_export_get, confirm, create_from_finding, dismiss, export_download, export_get, export_group_create, export_instance_create, export_project_create, get, issue_link_create, issue_link_delete, issue_link_list, list, note_create, note_delete, note_get, note_list, note_update, occurrence_list, pipeline_security_summary, resolve, revert, sast_scan, severity_count
 
 ## Individual Tools
 
-Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1384 tools, one per operation.
+Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1636 tools, one per operation.
 
 - gitlab_access_request_approve_group: Approve a pending group access request, granting the user membership at access_level, or Developer when it is left out.
 - gitlab_access_request_approve_project: Approve a pending project access request, granting the user membership at access_level, or Developer when it is left out.
@@ -504,8 +504,100 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1384 tools, one per operation
 - gitlab_add_ssh_key: Add an SSH key to the current user.
 - gitlab_add_ssh_key_for_user: Add an SSH key to a specific user.
 - gitlab_add_system_hook: Add an instance system hook.
+- gitlab_admin_active_context_collection_update: Update an ActiveContext collection's queue options.
+- gitlab_admin_active_context_connection_activate: Activate an ActiveContext connection.
+- gitlab_admin_active_context_connection_deactivate: Deactivate an ActiveContext connection.
+- gitlab_admin_active_context_connection_list: List ActiveContext connections.
+- gitlab_admin_active_context_dead_queue_clear: Clear the ActiveContext dead queue.
+- gitlab_admin_active_context_dead_queue_replay: Replay the ActiveContext dead queue.
+- gitlab_admin_active_context_namespace_update: Update an ActiveContext enabled namespace's state.
+- gitlab_admin_ai_catalog_seed_external_agents: Seed the AI catalog's external agents.
+- gitlab_admin_batched_background_migration_get: Get a batched background migration.
+- gitlab_admin_batched_background_migration_list: List batched background migrations.
+- gitlab_admin_batched_background_migration_pause: Pause a batched background migration.
+- gitlab_admin_batched_background_migration_resume: Resume a batched background migration.
+- gitlab_admin_batched_background_operation_get: Get a batched background operation.
+- gitlab_admin_batched_background_operation_list: List batched background operations.
+- gitlab_admin_batched_background_operation_restart: Restart a batched background operation.
+- gitlab_admin_batched_background_operation_stop: Stop a batched background operation.
+- gitlab_admin_cluster_agent_url_config_create: Create an agent URL configuration.
+- gitlab_admin_cluster_agent_url_config_delete: Delete an agent URL configuration.
+- gitlab_admin_cluster_agent_url_config_get: Get an agent URL configuration.
+- gitlab_admin_cluster_agent_url_config_list: List an agent's URL configurations.
+- gitlab_admin_credit_card_validation_update: Record a user's credit card validation, through a route GitLab deprecated in 17.7.
+- gitlab_admin_data_management_checksum: Recalculate a record's checksum.
+- gitlab_admin_data_management_checksum_all: Recalculate a model's checksums.
+- gitlab_admin_data_management_get: Get a data management record.
+- gitlab_admin_data_management_list: List data management records.
+- gitlab_admin_db_dictionary_table_get: Get a database dictionary table.
+- gitlab_admin_db_dictionary_table_list: List database dictionary tables.
+- gitlab_admin_db_migration_pending_list: List pending database migrations.
+- gitlab_admin_elasticsearch_namespace_rollback: Roll back Elasticsearch indexing to a share of namespaces.
+- gitlab_admin_elasticsearch_namespace_rollout: Roll out Elasticsearch indexing to a share of namespaces.
+- gitlab_admin_error_tracking_create_settings: Create error tracking settings.
+- gitlab_admin_experiment_assignment_create: Force an experiment assignment.
+- gitlab_admin_experiment_assignment_delete: Clear an experiment assignment.
+- gitlab_admin_experiment_assignment_get: Get an experiment assignment.
+- gitlab_admin_experiment_cache_delete: Delete an experiment's cached assignments.
+- gitlab_admin_experiment_list: List experiments.
+- gitlab_admin_knowledge_graph_namespace_disable: Disable the Knowledge Graph for a namespace.
+- gitlab_admin_knowledge_graph_namespace_enable: Enable the Knowledge Graph for a namespace.
+- gitlab_admin_knowledge_graph_namespace_list: List Knowledge Graph namespaces.
+- gitlab_admin_license_get_by_id: Get a license by id.
+- gitlab_admin_license_list: List all licenses.
+- gitlab_admin_license_refresh_billable_users: Recalculate a license's billable users.
+- gitlab_admin_license_usage_export: Download the license usage export, its license key redacted.
+- gitlab_admin_namespace_add_on_purchase_create: Record a namespace's add-on purchase, through a route GitLab deprecated in 17.7.
+- gitlab_admin_namespace_add_on_purchase_get: Get a namespace's add-on purchase, through a route GitLab deprecated in 17.7.
+- gitlab_admin_namespace_add_on_purchase_update: Update a namespace's add-on purchase, through a route GitLab deprecated in 17.7.
+- gitlab_admin_namespace_compute_minutes_create: Record a namespace's compute minute packs, through a route GitLab deprecated in 17.7.
+- gitlab_admin_namespace_compute_minutes_move: Move a namespace's compute minute packs, through a route GitLab deprecated in 17.7.
+- gitlab_admin_namespace_subscription_create: Create a namespace's subscription, through a route GitLab deprecated in 17.7.
+- gitlab_admin_namespace_subscription_get: Get a namespace's subscription.
+- gitlab_admin_namespace_subscription_update: Update a namespace's subscription, through a route GitLab deprecated in 17.7.
+- gitlab_admin_namespace_update: Update a namespace's plan settings, through a route GitLab deprecated in 17.8.
+- gitlab_admin_offline_export_create: Start an offline transfer export.
+- gitlab_admin_offline_export_get: Get an offline transfer export.
+- gitlab_admin_offline_export_list: List offline transfer exports.
+- gitlab_admin_offline_import_create: Start an offline transfer import.
+- gitlab_admin_organization_restore: Restore a soft-deleted GitLab organization (administrator).
+- gitlab_admin_organization_transfer_users: Transfer users into a GitLab organization (administrator).
+- gitlab_admin_search_migration_get: Get an advanced search migration.
+- gitlab_admin_search_migration_list: List advanced search migrations.
+- gitlab_admin_secure_file_download: Download a secure file.
+- gitlab_admin_sidekiq_concurrency_limit_delete: Delete a Sidekiq worker concurrency limit override.
+- gitlab_admin_sidekiq_concurrency_limit_get: Get a Sidekiq worker concurrency limit.
+- gitlab_admin_sidekiq_concurrency_limit_set: Set a Sidekiq worker concurrency limit override.
+- gitlab_admin_sidekiq_queue_delete: Delete jobs from a Sidekiq queue.
+- gitlab_admin_ssh_cert_create: Add an instance SSH certificate authority.
+- gitlab_admin_ssh_cert_delete: Delete an instance SSH certificate authority.
+- gitlab_admin_ssh_cert_list: List instance SSH certificate authorities.
+- gitlab_admin_storage_limit_exclusion_create: Exclude a namespace from the storage limit.
+- gitlab_admin_storage_limit_exclusion_delete: Remove a storage limit exclusion.
+- gitlab_admin_storage_limit_exclusion_list: List storage limit exclusions.
+- gitlab_admin_system_hook_delete_custom_header: Delete a custom header from a system hook.
+- gitlab_admin_system_hook_set_custom_header: Set a custom header on a system hook.
+- gitlab_admin_terraform_state_download: Download the latest version of a Terraform state.
+- gitlab_admin_terraform_state_protection_rule_create: Create a Terraform state protection rule.
+- gitlab_admin_terraform_state_protection_rule_delete: Delete a Terraform state protection rule.
+- gitlab_admin_terraform_state_protection_rule_list: List Terraform state protection rules.
+- gitlab_admin_terraform_state_protection_rule_update: Update a Terraform state protection rule.
+- gitlab_admin_terraform_state_version_download: Download a Terraform state version by serial.
+- gitlab_admin_terraform_state_write: Write a Terraform state version.
+- gitlab_admin_token_identify: Identify a token.
+- gitlab_admin_token_revoke: Revoke a token.
+- gitlab_admin_topic_merge: Merge a topic into another.
+- gitlab_admin_usage_data_increment_counter: Increment a Service Ping event counter.
+- gitlab_admin_usage_data_increment_unique_users: Record a unique user of a Service Ping event.
+- gitlab_admin_zoekt_namespace_update: Update a Zoekt enabled namespace's replica override.
+- gitlab_admin_zoekt_node_list: List Zoekt nodes.
+- gitlab_admin_zoekt_node_namespace_assign: Add a namespace to a Zoekt node, or enable it with no node.
+- gitlab_admin_zoekt_node_namespace_list: List a Zoekt node's indexed namespaces.
+- gitlab_admin_zoekt_node_namespace_remove: Remove a namespace from a Zoekt node, or from every node.
+- gitlab_admin_zoekt_project_index: Index a project in Zoekt.
 - gitlab_approve_user: Approve a pending user sign-up.
 - gitlab_attach_security_scan_profile: Attach a GitLab security scan profile to one or more projects and/or groups via GraphQL.
+- gitlab_attestation_signing_certificate_list: List the certificates a project's attestations are signed with (Ultimate).
 - gitlab_ban_user: Ban a user.
 - gitlab_block_user: Block a user from signing in.
 - gitlab_board_create: Create a new issue board in a project.
@@ -724,6 +816,11 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1384 tools, one per operation
 - gitlab_environment_update: Update an existing environment in a project.
 - gitlab_epic_create: Create a new epic in a group, optionally under a parent epic and already linked to others.
 - gitlab_epic_delete: Permanently delete an epic from a group.
+- gitlab_epic_discussion_resolve: Resolve or reopen a discussion thread on a group epic.
+- gitlab_epic_emoji_create: Add an emoji reaction to a group epic.
+- gitlab_epic_emoji_delete: Remove an emoji reaction from a group epic by award id.
+- gitlab_epic_emoji_get: Get a single emoji reaction on a group epic by award id.
+- gitlab_epic_emoji_list: List all emoji reactions on a group epic.
 - gitlab_epic_get: Get a single epic from a group by epic IID.
 - gitlab_epic_get_links: List child epics linked to a parent epic.
 - gitlab_epic_issue_assign: Assign an existing project issue as a child of a group epic.
@@ -733,9 +830,20 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1384 tools, one per operation
 - gitlab_epic_list: List epics in a group with filtering and pagination.
 - gitlab_epic_note_create: Add a comment (note) to an epic.
 - gitlab_epic_note_delete: Delete an epic note permanently.
+- gitlab_epic_note_emoji_create: Add an emoji reaction to a group epic note.
+- gitlab_epic_note_emoji_delete: Remove an emoji reaction from a group epic note by award id.
+- gitlab_epic_note_emoji_get: Get a single emoji reaction on a group epic note by award id.
+- gitlab_epic_note_emoji_list: List all emoji reactions on a group epic note (comment).
 - gitlab_epic_note_get: Get a single epic note by its ID.
 - gitlab_epic_note_list: List all notes (comments) on an epic.
 - gitlab_epic_note_update: Update an epic note's body.
+- gitlab_epic_related_create: Create a two-way relation between two epics.
+- gitlab_epic_related_delete: Delete a two-way relation between two epics.
+- gitlab_epic_related_link_list: List the related epic links of a group and its subgroups.
+- gitlab_epic_related_list: List the epics related to an epic.
+- gitlab_epic_state_event_get: Get a single state event for a group epic (Premium/Ultimate).
+- gitlab_epic_state_event_list: List state events for a group epic (Premium/Ultimate).
+- gitlab_epic_todo_create: Create a to-do item for the current user on an epic.
 - gitlab_epic_update: Update an existing epic.
 - gitlab_feature_flag_create: Create a feature flag with optional activation strategies and scopes.
 - gitlab_feature_flag_delete: Delete a feature flag permanently.
@@ -859,7 +967,17 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1384 tools, one per operation
 - gitlab_group_access_token_rotate: Rotate a group access token: GitLab revokes it and issues a new token value in one step, so the old token stops working at once.
 - gitlab_group_access_token_rotate_self: Rotate the group access token used for the current request: GitLab revokes it and issues a new value in one step, so this token stops working at once.
 - gitlab_group_add_push_rule: Add push rules to a GitLab group.
+- gitlab_group_application_create: Create an OAuth application owned by a GitLab group.
+- gitlab_group_application_delete: Delete an OAuth application a GitLab group owns.
+- gitlab_group_application_get: Get one OAuth application a GitLab group owns.
+- gitlab_group_application_list: List the OAuth applications a GitLab group owns.
+- gitlab_group_application_update: Update the name or scopes of an OAuth application a GitLab group owns.
+- gitlab_group_approval_rule_create: Create a merge request approval rule on a GitLab group (Premium/Ultimate).
+- gitlab_group_approval_rule_list: List a GitLab group's merge request approval rules (Premium/Ultimate).
+- gitlab_group_approval_rule_update: Update a GitLab group's merge request approval rule (Premium/Ultimate).
 - gitlab_group_archive: Archive a GitLab group, making it and its projects read-only in GitLab.
+- gitlab_group_avatar_download: Download the avatar of a GitLab group.
+- gitlab_group_billable_member_indirect_list: List the indirect memberships of a billable group member, those held through an invited group (Premium/Ultimate).
 - gitlab_group_board_create: Create a new group issue board (Premium/Ultimate).
 - gitlab_group_board_delete: Delete a group issue board permanently (Premium/Ultimate).
 - gitlab_group_board_get: Get a single group issue board by ID.
@@ -870,12 +988,19 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1384 tools, one per operation
 - gitlab_group_board_list_lists: List the lists (columns) of a group issue board with pagination.
 - gitlab_group_board_list_update: Reorder a list (column) within a group issue board.
 - gitlab_group_board_update: Update a group issue board's name or list visibility, and on Premium and Ultimate its scope (assignee, milestone, labels, weight).
+- gitlab_group_cert_cluster_discover: Discover the certificate-based clusters in a GitLab group's hierarchy.
 - gitlab_group_create: Create a GitLab group or subgroup.
+- gitlab_group_credential_list_resource_tokens: List the group and project access tokens under a GitLab.com group's credentials inventory (Ultimate).
+- gitlab_group_credential_revoke_resource_token: Revoke a group or project access token under a GitLab.com group's credentials inventory (Ultimate).
+- gitlab_group_credential_rotate_pat: Rotate an enterprise user's personal access token through a GitLab.com group's credentials inventory (Ultimate).
+- gitlab_group_credential_rotate_resource_token: Rotate a group or project access token under a GitLab.com group's credentials inventory (Ultimate).
 - gitlab_group_delete: Delete a GitLab group and its projects.
 - gitlab_group_delete_push_rule: Delete a GitLab group's push rules.
 - gitlab_group_edit_push_rule: Edit a GitLab group's push rules.
 - gitlab_group_epic_board_get: Get a single group epic board by ID (Premium/Ultimate).
 - gitlab_group_epic_board_list: List all epic boards in a group with pagination (Premium/Ultimate).
+- gitlab_group_epic_board_list_get: Get a single label list of a group epic board (Premium/Ultimate).
+- gitlab_group_epic_board_lists: List the label lists of a group epic board (Premium/Ultimate).
 - gitlab_group_get: Get one GitLab group by ID or path.
 - gitlab_group_get_push_rules: Get a GitLab group's push rules.
 - gitlab_group_hook_add: Create a webhook on a GitLab group.
@@ -883,6 +1008,7 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1384 tools, one per operation
 - gitlab_group_hook_delete_custom_header: Delete a custom header from a GitLab group webhook.
 - gitlab_group_hook_delete_url_variable: Delete a URL variable from a GitLab group webhook.
 - gitlab_group_hook_edit: Update a GitLab group webhook.
+- gitlab_group_hook_event_list: List the delivered events of a GitLab group webhook (Premium/Ultimate).
 - gitlab_group_hook_get: Get a single GitLab group webhook by ID.
 - gitlab_group_hook_list: List the webhooks on a GitLab group.
 - gitlab_group_hook_resend_event: Resend a GitLab group hook event.
@@ -896,24 +1022,37 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1384 tools, one per operation
 - gitlab_group_invited_list: List groups invited to a GitLab group.
 - gitlab_group_label_create: Create a new group label.
 - gitlab_group_label_delete: Delete a group label permanently.
+- gitlab_group_label_delete_by_name: Delete a group label permanently, named by its name in the request body.
 - gitlab_group_label_get: Get a single group label by ID or name.
 - gitlab_group_label_list: List labels in a group with filtering and pagination.
 - gitlab_group_label_subscribe: Subscribe to a group label's notifications.
 - gitlab_group_label_unsubscribe: Unsubscribe from a group label's notifications.
 - gitlab_group_label_update: Update a group label.
+- gitlab_group_label_update_by_body: Update a group label named by its ID or name in the request body.
+- gitlab_group_ldap_group_list: List up to 20 groups of the first configured LDAP provider's directory (Premium/Ultimate, administrator).
+- gitlab_group_ldap_group_list_for_provider: List up to 20 groups of one LDAP provider's directory (Premium/Ultimate, administrator).
 - gitlab_group_ldap_link_add: Add an LDAP group link to a GitLab group by CN or filter (Premium/Ultimate).
 - gitlab_group_ldap_link_delete: Delete a GitLab group's LDAP link by CN or filter (Premium/Ultimate).
+- gitlab_group_ldap_link_delete_by_cn: Delete a GitLab group's LDAP link by its common name alone (Premium/Ultimate).
 - gitlab_group_ldap_link_delete_for_provider: Delete a GitLab group's LDAP link for a specific provider by CN (Premium/Ultimate).
 - gitlab_group_ldap_link_list: List a GitLab group's LDAP group links.
 - gitlab_group_ldap_sync: Trigger an asynchronous LDAP sync for a GitLab group's LDAP links.
 - gitlab_group_list: List accessible GitLab groups with filtering and pagination.
 - gitlab_group_list_provisioned_users: List the users provisioned for a GitLab group via SAML/SCIM (Premium/Ultimate).
 - gitlab_group_markdown_upload: Upload a file (via local file_path or base64 content) to a group's Markdown attachments store.
+- gitlab_group_markdown_upload_download_by_id: Download a group Markdown upload by its numeric upload ID.
+- gitlab_group_markdown_upload_download_by_secret: Download a group Markdown upload by its 32-character secret and file name.
 - gitlab_group_member_add: Add a user as a direct member of a group.
+- gitlab_group_member_approve: Approve a group membership awaiting approval (Premium/Ultimate).
+- gitlab_group_member_approve_all: Approve every pending membership of a top-level group (Premium/Ultimate).
+- gitlab_group_member_direct_list: List the direct members of a GitLab group.
 - gitlab_group_member_edit: Edit a direct group member's access level, expiry, or custom member role.
 - gitlab_group_member_get: Get a single direct member of a group by user ID.
 - gitlab_group_member_get_inherited: Get a single member of a group including inherited memberships from ancestor groups.
+- gitlab_group_member_override_remove: Remove the LDAP access level override of a group member (Premium/Ultimate).
+- gitlab_group_member_override_set: Set the LDAP access level override of a group member (Premium/Ultimate).
 - gitlab_group_member_remove: Remove a direct member from a group (destructive, requires confirmation).
+- gitlab_group_member_state_update: Update the membership state of a user in a top-level group (Premium/Ultimate).
 - gitlab_group_members_list: List the members of a GitLab group (direct and inherited).
 - gitlab_group_milestone_burndown_events: List the burndown chart events of a group milestone (Premium or higher).
 - gitlab_group_milestone_create: Create a new group milestone.
@@ -923,6 +1062,15 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1384 tools, one per operation
 - gitlab_group_milestone_list: List milestones in a group with filtering and pagination.
 - gitlab_group_milestone_merge_requests: List merge requests assigned to a group milestone.
 - gitlab_group_milestone_update: Update an existing group milestone.
+- gitlab_group_organization_create: Create a GitLab organization (GitLab.com only).
+- gitlab_group_organization_delete: Soft-delete a GitLab organization.
+- gitlab_group_organization_user_add: Add a user to a GitLab organization.
+- gitlab_group_organization_user_list: List the users of a GitLab organization.
+- gitlab_group_organization_user_remove: Remove a user from a GitLab organization.
+- gitlab_group_organization_user_update: Update a user's access level in a GitLab organization.
+- gitlab_group_pending_member_list: List the pending members of a top-level group (Premium/Ultimate).
+- gitlab_group_placeholder_reassignment_download: Download a top-level GitLab group's pending placeholder reassignments as CSV.
+- gitlab_group_placeholder_reassignment_upload: Upload a filled-in CSV file to reassign a top-level GitLab group's placeholder users, permanently.
 - gitlab_group_projects: List the projects in a GitLab group.
 - gitlab_group_protected_branch_get: Get a single group-level protected branch by name or wildcard.
 - gitlab_group_protected_branch_list: List group-level protected branches with search and offset pagination.
@@ -934,14 +1082,20 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1384 tools, one per operation
 - gitlab_group_protected_environment_protect: Protect a group-level environment tier with deploy access levels, each naming exactly one of access_level, user_id or group_id, and approval rules, each naming ...
 - gitlab_group_protected_environment_unprotect: Unprotect a group-level environment tier, removing its deployment gates from the group and its subgroup projects.
 - gitlab_group_protected_environment_update: Update a group-level protected environment's deploy access levels and approval rules.
+- gitlab_group_relations_export_download: Download the finished export of one relation of a group.
 - gitlab_group_release_list: List releases across all projects in a group with ordering and offset pagination.
 - gitlab_group_restore: Restore a GitLab group marked for deletion.
+- gitlab_group_saml_identity_delete: Delete a GitLab group's SAML identity by external UID (Premium/Ultimate).
+- gitlab_group_saml_identity_get: Get one SAML identity of a GitLab group by external UID (Premium/Ultimate).
+- gitlab_group_saml_identity_list: List a top-level GitLab group's SAML identities (Premium/Ultimate).
+- gitlab_group_saml_identity_update: Update the external UID of a GitLab group's SAML identity (Premium/Ultimate).
 - gitlab_group_saml_link_add: Add a SAML group link to a GitLab group.
 - gitlab_group_saml_link_delete: Delete a SAML group link from a GitLab group by SAML group name.
 - gitlab_group_saml_link_get: Get one SAML group link of a GitLab group by SAML group name.
 - gitlab_group_saml_link_list: List a GitLab group's SAML group links.
 - gitlab_group_saml_users_list: List SAML SSO-provisioned users of a top-level GitLab group, with offset pagination.
 - gitlab_group_search: Search GitLab groups by name or path.
+- gitlab_group_secrets_manager_token_create: Create a short-lived access token for a group's Secrets Manager (Premium, beta).
 - gitlab_group_service_account_create: Create a service account in a GitLab group (top-level only).
 - gitlab_group_service_account_delete: Delete a service account from a GitLab group (top-level only).
 - gitlab_group_service_account_get: Get one service account of a GitLab group by its user ID (GitLab 19.4 or later).
@@ -956,9 +1110,11 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1384 tools, one per operation
 - gitlab_group_shared_project_delete: Remove a project shared with a GitLab group, from the group's side.
 - gitlab_group_shared_projects_list: List projects shared with a GitLab group.
 - gitlab_group_shared_with_list: List groups shared with a GitLab group (group-to-group shares).
+- gitlab_group_subgroup_direct_list: List the direct subgroups of a GitLab group.
 - gitlab_group_transfer: Transfer a GitLab group under a new parent (or to top level), waiting up to 45 seconds for GitLab to apply the move.
 - gitlab_group_transfer_locations: List candidate parent groups for transferring a GitLab group.
 - gitlab_group_transfer_project: Transfer a project into a GitLab group namespace (administrators only).
+- gitlab_group_transfer_to_organization: Transfer a GitLab group to an organization.
 - gitlab_group_unarchive: Unarchive a GitLab group (restore write access).
 - gitlab_group_unshare: Revoke an existing group-to-group share (destructive, requires confirmation).
 - gitlab_group_unshare_from_group: Revoke a group-to-group share (Groups API).
@@ -974,6 +1130,12 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1384 tools, one per operation
 - gitlab_group_wiki_edit: Update an existing group wiki page by slug.
 - gitlab_group_wiki_get: Get a single group wiki page by slug.
 - gitlab_group_wiki_list: List a group's wiki pages (GitLab Premium).
+- gitlab_group_wiki_note_create: Add a comment (note) to a group wiki page.
+- gitlab_group_wiki_note_delete: Delete a group wiki page note permanently.
+- gitlab_group_wiki_note_get: Get a single note on a group wiki page by its ID.
+- gitlab_group_wiki_note_list: List the notes (comments) on a group wiki page.
+- gitlab_group_wiki_note_update: Update a group wiki page note's body.
+- gitlab_group_wiki_upload_attachment: Upload an attachment to a group wiki repository.
 - gitlab_import_from_bitbucket_cloud: Import a repository from Bitbucket Cloud.
 - gitlab_import_from_bitbucket_server: Import a repository from Bitbucket Server.
 - gitlab_import_from_github: Import a repository from GitHub.
@@ -1002,6 +1164,16 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1384 tools, one per operation
 - gitlab_issue_emoji_list: List all emoji reactions on an issue.
 - gitlab_issue_get: Get a single issue from a project by issue IID.
 - gitlab_issue_get_by_id: Get a single issue by its global ID.
+- gitlab_issue_group_work_item_award_emoji_list: List the emoji reactions on a group's work item, such as an epic, named by the group and its IID, with who awarded each and when.
+- gitlab_issue_group_work_item_closing_mr_list: List the merge requests that will close a group's work item, such as an epic, named by the group and its IID when they merge, and whether each says so in its de...
+- gitlab_issue_group_work_item_discussion_resolve: Resolve or reopen a discussion thread of a group's work item (an epic).
+- gitlab_issue_group_work_item_email_participant_list: List the email participants of a group's work item, such as an epic, named by the group and its IID, the addresses Service Desk copies on its notes, choosing wh...
+- gitlab_issue_group_work_item_feature_flag_list: List the feature flags linked to a group's work item, such as an epic, named by the group and its IID.
+- gitlab_issue_group_work_item_linked_item_list: List the items linked to a group's work item, such as an epic, named by the group and its IID, filtered by state and link type, choosing the base fields and fea...
+- gitlab_issue_group_work_item_linked_resource_list: List the resources linked to a group's work item, such as an epic, named by the group and its IID, such as the Zoom meetings a /zoom quick action added.
+- gitlab_issue_group_work_item_related_branch_list: List the branches named after a group's work item, such as an epic, named by the group and its IID (a name starting with its IID and a hyphen), with their lates...
+- gitlab_issue_group_work_item_related_mr_list: List the merge requests that mention a group's work item, such as an epic, named by the group and its IID, whether or not they close it.
+- gitlab_issue_group_work_item_todo_list: List the caller's own to-do items on a group's work item, such as an epic, named by the group and its IID, filtered by state (pending or done).
 - gitlab_issue_iteration_event_get: Get a single iteration event for an issue (Premium/Ultimate).
 - gitlab_issue_iteration_event_list: List iteration events for an issue (Premium/Ultimate).
 - gitlab_issue_label_event_get: Get a single label event for an issue.
@@ -1022,6 +1194,31 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1384 tools, one per operation
 - gitlab_issue_move: Move an issue to another project.
 - gitlab_issue_mrs_closing: List MRs that close this issue on merge.
 - gitlab_issue_mrs_related: List MRs related to this issue.
+- gitlab_issue_namespace_work_item_award_emoji_list: List the emoji reactions on a work item of a namespace named by its ID or full path, a project's full path included, with who awarded each and when.
+- gitlab_issue_namespace_work_item_child_list: List the child work items of a namespace's work item through the work item REST API.
+- gitlab_issue_namespace_work_item_child_reorder: Reorder a child of a namespace's work item before or after a sibling through the work item REST API.
+- gitlab_issue_namespace_work_item_closing_mr_list: List the merge requests that will close a work item of a namespace named by its ID or full path, a project's full path included when they merge, and whether eac...
+- gitlab_issue_namespace_work_item_discussion_create: Start a discussion thread on a namespace's work item.
+- gitlab_issue_namespace_work_item_discussion_get: Get one discussion thread of a namespace's work item.
+- gitlab_issue_namespace_work_item_discussion_list: List the discussion threads of a namespace's work item through the work item REST API.
+- gitlab_issue_namespace_work_item_discussion_note_create: Reply to a discussion thread of a namespace's work item.
+- gitlab_issue_namespace_work_item_discussion_note_delete: Delete a note of a discussion thread of a namespace's work item.
+- gitlab_issue_namespace_work_item_discussion_note_get: Get one note of a discussion thread of a namespace's work item.
+- gitlab_issue_namespace_work_item_discussion_note_list: List the notes of a discussion thread of a namespace's work item.
+- gitlab_issue_namespace_work_item_discussion_note_update: Edit the text of a note of a namespace work item's thread, or resolve or reopen it.
+- gitlab_issue_namespace_work_item_discussion_resolve: Resolve or reopen a discussion thread of a namespace's work item.
+- gitlab_issue_namespace_work_item_email_participant_list: List the email participants of a work item of a namespace named by its ID or full path, a project's full path included, the addresses Service Desk copies on its...
+- gitlab_issue_namespace_work_item_feature_flag_list: List the feature flags linked to a work item of a namespace named by its ID or full path, a project's full path included.
+- gitlab_issue_namespace_work_item_linked_item_list: List the items linked to a work item of a namespace named by its ID or full path, a project's full path included, filtered by state and link type, choosing the ...
+- gitlab_issue_namespace_work_item_linked_resource_list: List the resources linked to a work item of a namespace named by its ID or full path, a project's full path included, such as the Zoom meetings a /zoom quick ac...
+- gitlab_issue_namespace_work_item_note_create: Add a note to a namespace's work item.
+- gitlab_issue_namespace_work_item_note_delete: Delete a note of a namespace's work item.
+- gitlab_issue_namespace_work_item_note_get: Get one note of a namespace's work item.
+- gitlab_issue_namespace_work_item_note_list: List the notes of a namespace's work item through the work item REST API.
+- gitlab_issue_namespace_work_item_note_update: Update the body of a note of a namespace's work item.
+- gitlab_issue_namespace_work_item_related_branch_list: List the branches named after a work item of a namespace named by its ID or full path, a project's full path included (a name starting with its IID and a hyphen...
+- gitlab_issue_namespace_work_item_related_mr_list: List the merge requests that mention a work item of a namespace named by its ID or full path, a project's full path included, whether or not they close it.
+- gitlab_issue_namespace_work_item_todo_list: List the caller's own to-do items on a work item of a namespace named by its ID or full path, a project's full path included, filtered by state (pending or done...
 - gitlab_issue_note_create: Add a comment (note) to an issue.
 - gitlab_issue_note_delete: Delete an issue note permanently.
 - gitlab_issue_note_emoji_create: Add an emoji reaction to an issue note.
@@ -1046,6 +1243,31 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1384 tools, one per operation
 - gitlab_issue_user_agent_detail: Get the user agent detail of an issue (administrators only).
 - gitlab_issue_weight_event_get: Get a single weight event for an issue (Premium/Ultimate).
 - gitlab_issue_weight_event_list: List weight events for an issue (Premium/Ultimate).
+- gitlab_issue_work_item_award_emoji_list: List the emoji reactions on a project's work item, named by the project and the work item's IID, with who awarded each and when.
+- gitlab_issue_work_item_child_list: List the child work items of a project's work item through the work item REST API.
+- gitlab_issue_work_item_child_reorder: Reorder a child of a project's work item before or after a sibling through the work item REST API.
+- gitlab_issue_work_item_closing_mr_list: List the merge requests that will close a project's work item, named by the project and the work item's IID when they merge, and whether each says so in its des...
+- gitlab_issue_work_item_discussion_create: Start a discussion thread on a project's work item.
+- gitlab_issue_work_item_discussion_get: Get one discussion thread of a project's work item.
+- gitlab_issue_work_item_discussion_list: List the discussion threads of a project's work item through the work item REST API.
+- gitlab_issue_work_item_discussion_note_create: Reply to a discussion thread of a project's work item.
+- gitlab_issue_work_item_discussion_note_delete: Delete a note of a discussion thread of a project's work item.
+- gitlab_issue_work_item_discussion_note_get: Get one note of a discussion thread of a project's work item.
+- gitlab_issue_work_item_discussion_note_list: List the notes of a discussion thread of a project's work item.
+- gitlab_issue_work_item_discussion_note_update: Edit the text of a note of a project work item's thread, or resolve or reopen it.
+- gitlab_issue_work_item_discussion_resolve: Resolve or reopen a discussion thread of a project's work item.
+- gitlab_issue_work_item_email_participant_list: List the email participants of a project's work item, named by the project and the work item's IID, the addresses Service Desk copies on its notes, choosing whi...
+- gitlab_issue_work_item_feature_flag_list: List the feature flags linked to a project's work item, named by the project and the work item's IID.
+- gitlab_issue_work_item_linked_item_list: List the items linked to a project's work item, named by the project and the work item's IID, filtered by state and link type, choosing the base fields and feat...
+- gitlab_issue_work_item_linked_resource_list: List the resources linked to a project's work item, named by the project and the work item's IID, such as the Zoom meetings a /zoom quick action added.
+- gitlab_issue_work_item_note_create: Add a note to a project's work item.
+- gitlab_issue_work_item_note_delete: Delete a note of a project's work item.
+- gitlab_issue_work_item_note_get: Get one note of a project's work item.
+- gitlab_issue_work_item_note_list: List the notes of a project's work item through the work item REST API.
+- gitlab_issue_work_item_note_update: Update the body of a note of a project's work item.
+- gitlab_issue_work_item_related_branch_list: List the branches named after a project's work item, named by the project and the work item's IID (a name starting with its IID and a hyphen), with their latest...
+- gitlab_issue_work_item_related_mr_list: List the merge requests that mention a project's work item, named by the project and the work item's IID, whether or not they close it.
+- gitlab_issue_work_item_todo_list: List the caller's own to-do items on a project's work item, named by the project and the work item's IID, filtered by state (pending or done).
 - gitlab_job_artifacts: Download the full artifact archive for a CI job, or one report named by file_type (GitLab 19.4 or later), base64-encoded when it is 1 MB or less.
 - gitlab_job_artifacts_tree: List the files and directories of a CI job's artifacts archive, one directory at a time, with pagination.
 - gitlab_job_cancel: Cancel a CI job.
@@ -1328,6 +1550,7 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1384 tools, one per operation
 - gitlab_package_group_nuget_v2_index: Read the NuGet V2 service index of a group.
 - gitlab_package_group_nuget_v2_metadata: Read the NuGet V2 $metadata document of a group.
 - gitlab_package_group_pypi_file_download: Download a PyPI package file from a group's index.
+- gitlab_package_group_terraform_module_download: Download a module version from a top-level group's namespace of the Terraform module registry.
 - gitlab_package_helm_chart_download: Download a Helm chart from a project's repository.
 - gitlab_package_instance_conan_package_file_download: Download a package file from the instance's Conan v1 remote.
 - gitlab_package_instance_conan_ping: Check the instance's Conan remote.
@@ -1353,12 +1576,14 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1384 tools, one per operation
 - gitlab_package_rubygem_download: Download a gem from a project's repository.
 - gitlab_package_terraform_module_download: Download a project's Terraform module, latest version.
 - gitlab_package_terraform_module_version_download: Download one version of a project's Terraform module.
+- gitlab_pages_access: Check whether the caller may read a project's Pages site.
 - gitlab_pages_domain_create: Add a new custom Pages domain to a project.
 - gitlab_pages_domain_delete: Remove a custom Pages domain from a project (destructive).
 - gitlab_pages_domain_get: Get a single Pages custom domain by name.
 - gitlab_pages_domain_list: List the custom Pages domains for a project with pagination.
 - gitlab_pages_domain_list_all: List the GitLab Pages custom domains across the whole instance (admin only), one page at a time.
 - gitlab_pages_domain_update: Update an existing Pages custom domain's auto-SSL flag or certificate.
+- gitlab_pages_domain_verify: Check a custom Pages domain's DNS verification record now.
 - gitlab_pages_get: Get the Pages settings for a project.
 - gitlab_pages_unpublish: Unpublish a project's Pages site (destructive).
 - gitlab_pages_update: Update the Pages settings for a project.
@@ -1418,6 +1643,10 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1384 tools, one per operation
 - gitlab_project_approval_rule_get: Get a single project approval rule.
 - gitlab_project_approval_rule_list: List a project's approval rules.
 - gitlab_project_approval_rule_update: Update a project approval rule.
+- gitlab_project_approval_setting_get: Read a project's approval settings.
+- gitlab_project_approval_setting_rule_create: Create an approval rule through the approval settings API.
+- gitlab_project_approval_setting_rule_delete: Delete an approval rule through the approval settings API.
+- gitlab_project_approval_setting_rule_update: Update an approval rule through the approval settings API.
 - gitlab_project_archive: Archive a project, making it read-only in GitLab.
 - gitlab_project_clear_runner_cache: Clear a project's CI/CD runner caches by moving it to a new cache index, which deletes no stored cache.
 - gitlab_project_create: Create a new GitLab project.
@@ -1429,6 +1658,7 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1384 tools, one per operation
 - gitlab_project_delete_push_rule: Delete a project's push rules.
 - gitlab_project_delete_shared_group: Remove a group share from a project.
 - gitlab_project_delete_target_branch_rule: Delete a target branch rule.
+- gitlab_project_dependency_firewall_enablement: Read whether the Dependency Firewall is on for a project (Premium, experimental).
 - gitlab_project_dependency_firewall_evaluate: Evaluate one package coordinate against a project's Dependency Firewall policies (Premium, experimental).
 - gitlab_project_download_avatar: Download a project's avatar.
 - gitlab_project_edit_push_rule: Edit a project's push rules.
@@ -1436,20 +1666,28 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1384 tools, one per operation
 - gitlab_project_fork: Fork a project.
 - gitlab_project_get: Get a single project by ID or namespace path.
 - gitlab_project_get_push_rules: Get a project's push rules.
+- gitlab_project_google_cloud_integration_script: Download the shell script that grants the Artifact Registry roles of the Google Cloud IAM integration in a Google Cloud project, for a project whose workload id...
+- gitlab_project_google_cloud_runner_script: Download the shell script that prepares a Google Cloud project for GitLab runner provisioning.
 - gitlab_project_hook_add: Add a webhook to a project.
 - gitlab_project_hook_delete: Delete a project webhook.
 - gitlab_project_hook_delete_custom_header: Delete a custom header from a project webhook.
 - gitlab_project_hook_delete_url_variable: Delete a URL variable from a project webhook.
 - gitlab_project_hook_edit: Edit a project webhook.
+- gitlab_project_hook_event_list: List a project webhook's delivered events.
+- gitlab_project_hook_event_resend: Resend a delivered webhook event.
 - gitlab_project_hook_get: Get a single project webhook.
 - gitlab_project_hook_list: List a project's webhooks.
 - gitlab_project_hook_set_custom_header: Set a custom header on a project webhook.
 - gitlab_project_hook_set_url_variable: Set a URL variable on a project webhook.
 - gitlab_project_hook_test: Trigger a test event for a project webhook.
+- gitlab_project_import_from_s3: Import a project from an export archive in AWS S3.
+- gitlab_project_import_from_url: Import a project from an export archive at a URL.
+- gitlab_project_import_git: Import a Git repository into an empty project.
 - gitlab_project_invite: Invite a user to a project by email or user ID with an access level.
 - gitlab_project_invite_delete: Delete a pending invitation to a project by the email it was sent to.
 - gitlab_project_invite_list_pending: List a project's pending invitations.
 - gitlab_project_invite_update: Update a pending invitation to a project: its access level, expiry date or custom role.
+- gitlab_project_jira_connect_subscribe: Subscribe a group or user namespace to a GitLab for Jira Cloud installation, with the JWT the Jira app issued for it.
 - gitlab_project_languages: Get a project's detected languages.
 - gitlab_project_list: List projects accessible to the user with filtering and pagination.
 - gitlab_project_list_forks: List a project's forks.
@@ -1463,14 +1701,23 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1384 tools, one per operation
 - gitlab_project_list_users: List a project's users.
 - gitlab_project_member_add: Add a user to a project team by user_id or username with an access level.
 - gitlab_project_member_delete: Remove a member from a project (destructive, requires confirmation).
+- gitlab_project_member_direct_list: List a project's direct members, without inherited ones.
 - gitlab_project_member_edit: Edit a project member's access level, expiry, or custom member role.
 - gitlab_project_member_get: Get a single direct project member by user ID.
 - gitlab_project_member_get_inherited: Get a project member including membership inherited from parent groups.
+- gitlab_project_member_import: Import the members of another project.
 - gitlab_project_members_list: List a project's members (direct plus inherited from parent groups).
 - gitlab_project_pull_mirror_configure: Configure a project's pull mirror.
 - gitlab_project_pull_mirror_get: Get a project's pull-mirror configuration.
+- gitlab_project_relation_import: Import one relation of a project export into an existing project.
+- gitlab_project_relation_import_status: List a project's relation imports.
+- gitlab_project_relations_export_download: Download a relation's export archive.
+- gitlab_project_relations_export_schedule: Schedule a project's relations export.
+- gitlab_project_relations_export_status: Read a project's relations export status.
+- gitlab_project_repository_size_recalculate: Recalculate a project's repository size.
 - gitlab_project_repository_storage_get: Get a project's repository storage shard.
 - gitlab_project_restore: Restore a project marked for deletion.
+- gitlab_project_secrets_manager_token_create: Create a short-lived access token for a project's Secrets Manager (Premium, beta).
 - gitlab_project_service_account_create: Create a GitLab project service account.
 - gitlab_project_service_account_delete: Delete a GitLab project service account.
 - gitlab_project_service_account_get: Get one GitLab project service account by its user ID (GitLab 19.4 or later).
@@ -1480,6 +1727,7 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1384 tools, one per operation
 - gitlab_project_service_account_pat_revoke: Revoke a personal access token for a GitLab project service account.
 - gitlab_project_service_account_pat_rotate: Rotate a personal access token for a GitLab project service account.
 - gitlab_project_service_account_update: Update a GitLab project service account.
+- gitlab_project_share_location_list: List the groups a project can be shared with.
 - gitlab_project_share_with_group: Share a project with a group.
 - gitlab_project_snippet_content: Read a project snippet's raw content.
 - gitlab_project_snippet_create: Create a project snippet.
@@ -1493,6 +1741,7 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1384 tools, one per operation
 - gitlab_project_start_housekeeping: Start housekeeping for a project.
 - gitlab_project_start_mirroring: Trigger a pull-mirror sync.
 - gitlab_project_transfer: Transfer a project to another namespace, waiting up to 45 seconds for GitLab to apply the move.
+- gitlab_project_transfer_location_list: List the namespaces a project can be transferred to.
 - gitlab_project_unarchive: Unarchive a project.
 - gitlab_project_unstar: Unstar a project.
 - gitlab_project_update: Update a project's settings.
@@ -1500,6 +1749,8 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1384 tools, one per operation
 - gitlab_project_upload_avatar: Upload a project avatar.
 - gitlab_project_upload_delete: Delete a project Markdown upload by its numeric upload ID.
 - gitlab_project_upload_delete_by_secret: Delete a project Markdown upload by its 32-character secret and filename (the /uploads/<secret>/<filename> reference).
+- gitlab_project_upload_download: Download a project Markdown upload by its numeric upload ID.
+- gitlab_project_upload_download_by_secret: Download a project Markdown upload by its 32-character secret and filename.
 - gitlab_project_upload_list: List all Markdown uploads in a project.
 - gitlab_protected_branch_get: Get a single protected branch or wildcard rule by name.
 - gitlab_protected_branch_update: Update an existing protected branch rule: allow-force-push, CODEOWNERS approval, rename, or fine-grained allowed_to_push/merge/unprotect entries.
@@ -1814,6 +2065,7 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1384 tools, one per operation
 - gitlab_vulnerability_archive_export_create: Create an export of a project's archived vulnerabilities.
 - gitlab_vulnerability_archive_export_download: Download a finished vulnerability archive export.
 - gitlab_vulnerability_archive_export_get: Get a vulnerability archive export.
+- gitlab_vulnerability_create_from_finding: Create a vulnerability from a finding that has none.
 - gitlab_vulnerability_export_download: Download a finished vulnerability export.
 - gitlab_vulnerability_export_get: Get a vulnerability export.
 - gitlab_vulnerability_export_group_create: Create an export of a group's vulnerabilities.

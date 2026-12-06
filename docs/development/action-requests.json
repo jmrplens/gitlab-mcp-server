@@ -2001,6 +2001,217 @@
       ]
     },
     {
+      "id": "admin.active_context_collection_update",
+      "handlers": [
+        "activecontext.UpdateCollection"
+      ],
+      "classic": "api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PUT /admin/active_context/collections/:id",
+          "placeholders": {
+            "id": "collection_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "activecontext.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.active_context_connection_activate",
+      "handlers": [
+        "activecontext.ActivateConnection"
+      ],
+      "classic": "api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PUT /admin/active_context/connections/activate",
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "activecontext.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.active_context_connection_deactivate",
+      "handlers": [
+        "activecontext.DeactivateConnection"
+      ],
+      "classic": "api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PUT /admin/active_context/connections/deactivate",
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "activecontext.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.active_context_connection_list",
+      "handlers": [
+        "activecontext.ListConnections"
+      ],
+      "classic": "read_api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /admin/active_context/connections",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "activecontext.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.active_context_dead_queue_clear",
+      "handlers": [
+        "activecontext.ClearDeadQueue"
+      ],
+      "classic": "api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /admin/active_context/dead_queue",
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "activecontext.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.active_context_dead_queue_replay",
+      "handlers": [
+        "activecontext.ReplayDeadQueue"
+      ],
+      "classic": "api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /admin/active_context/dead_queue/replay",
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "activecontext.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.active_context_namespace_update",
+      "handlers": [
+        "activecontext.UpdateNamespace"
+      ],
+      "classic": "api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PUT /admin/active_context/code/enabled_namespaces",
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "activecontext.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.ai_catalog_seed_external_agents",
+      "handlers": [
+        "aicatalog.SeedExternalAgents"
+      ],
+      "classic": "api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /admin/ai_catalog/seed_external_agents",
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "aicatalog.SeedExternalAgents"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "admin.alert_metric_image_delete",
       "handlers": [
         "alertmanagement.DeleteMetricImage"
@@ -2331,6 +2542,232 @@
           ],
           "sdk_methods": [
             "Applications.RenewApplicationSecret"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.batched_background_migration_get",
+      "handlers": [
+        "dbmigrations.GetBatchedMigration"
+      ],
+      "classic": "read_api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /admin/batched_background_migrations/:id",
+          "placeholders": {
+            "id": "id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "dbmigrations.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.batched_background_migration_list",
+      "handlers": [
+        "dbmigrations.ListBatchedMigrations"
+      ],
+      "classic": "read_api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /admin/batched_background_migrations",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "dbmigrations.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.batched_background_migration_pause",
+      "handlers": [
+        "dbmigrations.PauseBatchedMigration"
+      ],
+      "classic": "api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PUT /admin/batched_background_migrations/:id/pause",
+          "placeholders": {
+            "id": "id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "dbmigrations.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.batched_background_migration_resume",
+      "handlers": [
+        "dbmigrations.ResumeBatchedMigration"
+      ],
+      "classic": "api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PUT /admin/batched_background_migrations/:id/resume",
+          "placeholders": {
+            "id": "id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "dbmigrations.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.batched_background_operation_get",
+      "handlers": [
+        "dbmigrations.GetBatchedOperation"
+      ],
+      "classic": "read_api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /admin/batched_background_operations/:id",
+          "placeholders": {
+            "id": "id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "dbmigrations.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.batched_background_operation_list",
+      "handlers": [
+        "dbmigrations.ListBatchedOperations"
+      ],
+      "classic": "read_api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /admin/batched_background_operations",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "dbmigrations.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.batched_background_operation_restart",
+      "handlers": [
+        "dbmigrations.RestartBatchedOperation"
+      ],
+      "classic": "api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PUT /admin/batched_background_operations/:id/restart",
+          "placeholders": {
+            "id": "id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "dbmigrations.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.batched_background_operation_stop",
+      "handlers": [
+        "dbmigrations.StopBatchedOperation"
+      ],
+      "classic": "api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PUT /admin/batched_background_operations/:id/stop",
+          "placeholders": {
+            "id": "id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "dbmigrations.send"
           ]
         }
       ],
@@ -2994,6 +3431,157 @@
       ]
     },
     {
+      "id": "admin.cluster_agent_url_config_create",
+      "handlers": [
+        "clusteragents.CreateURLConfig"
+      ],
+      "classic": "api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /projects/:id/cluster_agents/:agent_id/url_configurations",
+          "placeholders": {
+            "agent_id": "agent_id",
+            "id": "project_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "clusteragents.sendURLConfig"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.cluster_agent_url_config_delete",
+      "handlers": [
+        "clusteragents.DeleteURLConfig"
+      ],
+      "classic": "api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /projects/:id/cluster_agents/:agent_id/url_configurations/:url_configuration_id",
+          "placeholders": {
+            "agent_id": "agent_id",
+            "id": "project_id",
+            "url_configuration_id": "url_configuration_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "clusteragents.sendURLConfig"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.cluster_agent_url_config_get",
+      "handlers": [
+        "clusteragents.GetURLConfig"
+      ],
+      "classic": "read_api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/cluster_agents/:agent_id/url_configurations/:url_configuration_id",
+          "placeholders": {
+            "agent_id": "agent_id",
+            "id": "project_id",
+            "url_configuration_id": "url_configuration_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "clusteragents.sendURLConfig"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.cluster_agent_url_config_list",
+      "handlers": [
+        "clusteragents.ListURLConfigs"
+      ],
+      "classic": "read_api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/cluster_agents/:agent_id/url_configurations",
+          "placeholders": {
+            "agent_id": "agent_id",
+            "id": "project_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "clusteragents.sendURLConfig"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.credit_card_validation_update",
+      "handlers": [
+        "billingadmin.CreditCardUpdate"
+      ],
+      "classic": "api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PUT /user/:user_id/credit_card_validation",
+          "placeholders": {
+            "user_id": "user_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "billingadmin.CreditCardUpdate"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "admin.custom_attr_delete",
       "handlers": [
         "customattributes.func literal",
@@ -3456,6 +4044,183 @@
       ]
     },
     {
+      "id": "admin.data_management_checksum",
+      "handlers": [
+        "datamanagement.RecordChecksum"
+      ],
+      "classic": "api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PUT /admin/data_management/:model_name/:record_identifier/checksum",
+          "placeholders": {
+            "model_name": "model_name",
+            "record_identifier": "record_identifier"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "datamanagement.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.data_management_checksum_all",
+      "handlers": [
+        "datamanagement.ModelChecksum"
+      ],
+      "classic": "api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PUT /admin/data_management/:model_name/checksum",
+          "placeholders": {
+            "model_name": "model_name"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "datamanagement.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.data_management_get",
+      "handlers": [
+        "datamanagement.Get"
+      ],
+      "classic": "read_api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /admin/data_management/:model_name/:record_identifier",
+          "placeholders": {
+            "model_name": "model_name",
+            "record_identifier": "record_identifier"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "datamanagement.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.data_management_list",
+      "handlers": [
+        "datamanagement.List"
+      ],
+      "classic": "read_api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /admin/data_management/:model_name",
+          "placeholders": {
+            "model_name": "model_name"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "datamanagement.List"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.db_dictionary_table_get",
+      "handlers": [
+        "dbmigrations.GetDictionaryTable"
+      ],
+      "classic": "read_api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /admin/databases/:database_name/dictionary/tables/:table_name",
+          "placeholders": {
+            "database_name": "database_name",
+            "table_name": "table_name"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "dbmigrations.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.db_dictionary_table_list",
+      "handlers": [
+        "dbmigrations.ListDictionaryTables"
+      ],
+      "classic": "read_api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /databases/:database_name/dictionary/tables",
+          "placeholders": {
+            "database_name": "database_name"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "dbmigrations.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "admin.db_migration_mark",
       "handlers": [
         "dbmigrations.Mark"
@@ -3478,6 +4243,32 @@
           ],
           "sdk_methods": [
             "DatabaseMigrations.MarkMigrationAsSuccessful"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.db_migration_pending_list",
+      "handlers": [
+        "dbmigrations.ListPending"
+      ],
+      "classic": "read_api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /admin/migrations/pending",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "dbmigrations.send"
           ]
         }
       ],
@@ -3520,6 +4311,58 @@
       ]
     },
     {
+      "id": "admin.elasticsearch_namespace_rollback",
+      "handlers": [
+        "searchadmin.RollbackNamespaces"
+      ],
+      "classic": "api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PUT /elasticsearch_indexed_namespaces/rollback",
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "searchadmin.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.elasticsearch_namespace_rollout",
+      "handlers": [
+        "searchadmin.RolloutNamespaces"
+      ],
+      "classic": "api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PUT /elasticsearch_indexed_namespaces/rollout",
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "searchadmin.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "admin.error_tracking_create",
       "handlers": [
         "errortracking.CreateClientKey"
@@ -3542,6 +4385,38 @@
           ],
           "sdk_methods": [
             "ErrorTracking.CreateClientKey"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.error_tracking_create_settings",
+      "handlers": [
+        "errortracking.CreateSettings"
+      ],
+      "classic": "api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PUT /projects/:id/error_tracking/settings",
+          "placeholders": {
+            "id": "project_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "errortracking.CreateSettings"
+          ],
+          "sdk_methods": [
+            "ErrorTracking.CreateErrorTrackingSettings"
           ]
         }
       ],
@@ -3671,6 +4546,148 @@
           ],
           "sdk_methods": [
             "ErrorTracking.UpdateErrorTrackingSettings"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.experiment_assignment_create",
+      "handlers": [
+        "experiments.AssignmentCreate"
+      ],
+      "classic": "api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /experiments/:experiment_name/assignments",
+          "placeholders": {
+            "experiment_name": "experiment_name"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "experiments.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.experiment_assignment_delete",
+      "handlers": [
+        "experiments.AssignmentDelete"
+      ],
+      "classic": "api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /experiments/:experiment_name/assignments",
+          "placeholders": {
+            "experiment_name": "experiment_name"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "experiments.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.experiment_assignment_get",
+      "handlers": [
+        "experiments.AssignmentGet"
+      ],
+      "classic": "read_api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /experiments/:experiment_name/assignments",
+          "placeholders": {
+            "experiment_name": "experiment_name"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "experiments.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.experiment_cache_delete",
+      "handlers": [
+        "experiments.CacheDelete"
+      ],
+      "classic": "api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /experiments/:name/cache",
+          "placeholders": {
+            "name": "name"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "experiments.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.experiment_list",
+      "handlers": [
+        "experiments.List"
+      ],
+      "classic": "read_api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /experiments",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "experiments.send"
           ]
         }
       ],
@@ -3948,6 +4965,84 @@
       ]
     },
     {
+      "id": "admin.knowledge_graph_namespace_disable",
+      "handlers": [
+        "searchadmin.DisableKGNamespace"
+      ],
+      "classic": "api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /admin/knowledge_graph/namespaces/:id",
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "searchadmin.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.knowledge_graph_namespace_enable",
+      "handlers": [
+        "searchadmin.EnableKGNamespace"
+      ],
+      "classic": "api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PUT /admin/knowledge_graph/namespaces/:id",
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "searchadmin.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.knowledge_graph_namespace_list",
+      "handlers": [
+        "searchadmin.ListKGNamespaces"
+      ],
+      "classic": "read_api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /admin/knowledge_graph/namespaces",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "searchadmin.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "admin.license_add",
       "handlers": [
         "license.Add"
@@ -4038,6 +5133,116 @@
       ]
     },
     {
+      "id": "admin.license_get_by_id",
+      "handlers": [
+        "license.GetByID"
+      ],
+      "classic": "read_api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /license/:id",
+          "placeholders": {
+            "id": "id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "license.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.license_list",
+      "handlers": [
+        "license.List"
+      ],
+      "classic": "read_api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /licenses",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "license.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.license_refresh_billable_users",
+      "handlers": [
+        "license.RefreshBillableUsers"
+      ],
+      "classic": "api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PUT /license/:id/refresh_billable_users",
+          "placeholders": {
+            "id": "id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "license.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.license_usage_export",
+      "handlers": [
+        "license.UsageExport"
+      ],
+      "classic": "read_api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /license/usage_export",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "license.UsageExport"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "admin.metadata_get",
       "handlers": [
         "metadata.Get"
@@ -4057,6 +5262,436 @@
           ],
           "sdk_methods": [
             "Metadata.GetMetadata"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.namespace_add_on_purchase_create",
+      "handlers": [
+        "billingadmin.AddOnCreate"
+      ],
+      "classic": "api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /namespaces/:id/subscription_add_on_purchase/:add_on_name",
+          "placeholders": {
+            "add_on_name": "add_on_name",
+            "id": "namespace_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "billingadmin.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.namespace_add_on_purchase_get",
+      "handlers": [
+        "billingadmin.AddOnGet"
+      ],
+      "classic": "read_api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /namespaces/:id/subscription_add_on_purchase/:add_on_name",
+          "placeholders": {
+            "add_on_name": "add_on_name",
+            "id": "namespace_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "billingadmin.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.namespace_add_on_purchase_update",
+      "handlers": [
+        "billingadmin.AddOnUpdate"
+      ],
+      "classic": "api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PUT /namespaces/:id/subscription_add_on_purchase/:add_on_name",
+          "placeholders": {
+            "add_on_name": "add_on_name",
+            "id": "namespace_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "billingadmin.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.namespace_compute_minutes_create",
+      "handlers": [
+        "billingadmin.MinutesCreate"
+      ],
+      "classic": "api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /namespaces/:id/minutes",
+          "placeholders": {
+            "id": "namespace_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "billingadmin.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.namespace_compute_minutes_move",
+      "handlers": [
+        "billingadmin.MinutesMove"
+      ],
+      "classic": "api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PATCH /namespaces/:id/minutes/move/:target_id",
+          "placeholders": {
+            "id": "namespace_id",
+            "target_id": "target_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "billingadmin.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.namespace_subscription_create",
+      "handlers": [
+        "billingadmin.SubscriptionCreate"
+      ],
+      "classic": "api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /namespaces/:id/gitlab_subscription",
+          "placeholders": {
+            "id": "namespace_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "billingadmin.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.namespace_subscription_get",
+      "handlers": [
+        "billingadmin.SubscriptionGet"
+      ],
+      "classic": "read_api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /namespaces/:id/gitlab_subscription",
+          "placeholders": {
+            "id": "namespace_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "billingadmin.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.namespace_subscription_update",
+      "handlers": [
+        "billingadmin.SubscriptionUpdate"
+      ],
+      "classic": "api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PUT /namespaces/:id/gitlab_subscription",
+          "placeholders": {
+            "id": "namespace_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "billingadmin.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.namespace_update",
+      "handlers": [
+        "billingadmin.NamespaceUpdate"
+      ],
+      "classic": "api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PUT /namespaces/:id",
+          "placeholders": {
+            "id": "namespace_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "billingadmin.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.offline_export_create",
+      "handlers": [
+        "bulkimports.OfflineExportCreate"
+      ],
+      "classic": "api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /offline_exports",
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "bulkimports.sendOffline"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.offline_export_get",
+      "handlers": [
+        "bulkimports.OfflineExportGet"
+      ],
+      "classic": "read_api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /offline_exports/:id",
+          "placeholders": {
+            "id": "id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "bulkimports.sendOffline"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.offline_export_list",
+      "handlers": [
+        "bulkimports.OfflineExportList"
+      ],
+      "classic": "read_api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /offline_exports",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "bulkimports.OfflineExportList"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.offline_import_create",
+      "handlers": [
+        "bulkimports.OfflineImportCreate"
+      ],
+      "classic": "api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /offline_imports",
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "bulkimports.sendOffline"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.organization_restore",
+      "handlers": [
+        "organizations.Restore"
+      ],
+      "classic": "api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /organizations/:id/restore",
+          "placeholders": {
+            "id": "organization_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "organizations.Restore"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.organization_transfer_users",
+      "handlers": [
+        "organizations.TransferUsers"
+      ],
+      "classic": "api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /organizations/:id/transfer_users",
+          "placeholders": {
+            "id": "organization_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "organizations.sendVoid"
           ]
         }
       ],
@@ -4125,6 +5760,61 @@
       ]
     },
     {
+      "id": "admin.search_migration_get",
+      "handlers": [
+        "searchadmin.GetMigration"
+      ],
+      "classic": "read_api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /admin/search/migrations/:migration_id",
+          "placeholders": {
+            "migration_id": "migration_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "searchadmin.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.search_migration_list",
+      "handlers": [
+        "searchadmin.ListMigrations"
+      ],
+      "classic": "read_api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /admin/search/migrations",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "searchadmin.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "admin.secure_file_create",
       "handlers": [
         "securefiles.Create"
@@ -4180,6 +5870,39 @@
           ],
           "sdk_methods": [
             "SecureFiles.RemoveSecureFile"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.secure_file_download",
+      "handlers": [
+        "securefiles.Download"
+      ],
+      "classic": "read_api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/secure_files/:secure_file_id/download",
+          "placeholders": {
+            "id": "project_id",
+            "secure_file_id": "file_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "securefiles.Download"
+          ],
+          "sdk_methods": [
+            "SecureFiles.DownloadSecureFile"
           ]
         }
       ],
@@ -4342,6 +6065,93 @@
       ]
     },
     {
+      "id": "admin.sidekiq_concurrency_limit_delete",
+      "handlers": [
+        "sidekiq.DeleteConcurrencyLimit"
+      ],
+      "classic": "api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /admin/sidekiq/concurrency_limits/:worker_class",
+          "placeholders": {
+            "worker_class": "worker_class"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "sidekiq.sendConcurrency"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.sidekiq_concurrency_limit_get",
+      "handlers": [
+        "sidekiq.GetConcurrencyLimit"
+      ],
+      "classic": "read_api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /admin/sidekiq/concurrency_limits/:worker_class",
+          "placeholders": {
+            "worker_class": "worker_class"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "sidekiq.sendConcurrency"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.sidekiq_concurrency_limit_set",
+      "handlers": [
+        "sidekiq.SetConcurrencyLimit"
+      ],
+      "classic": "api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PUT /admin/sidekiq/concurrency_limits/:worker_class",
+          "placeholders": {
+            "worker_class": "worker_class"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "sidekiq.sendConcurrency"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "admin.sidekiq_job_stats",
       "handlers": [
         "sidekiq.GetJobStats"
@@ -4400,6 +6210,35 @@
       ]
     },
     {
+      "id": "admin.sidekiq_queue_delete",
+      "handlers": [
+        "sidekiq.DeleteQueueJobs"
+      ],
+      "classic": "api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /admin/sidekiq/queues/:queue_name",
+          "placeholders": {
+            "queue_name": "queue_name"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "sidekiq.DeleteQueueJobs"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "admin.sidekiq_queue_metrics",
       "handlers": [
         "sidekiq.GetQueueMetrics"
@@ -4419,6 +6258,171 @@
           ],
           "sdk_methods": [
             "Sidekiq.GetQueueMetrics"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.ssh_cert_create",
+      "handlers": [
+        "instancesshcerts.Create"
+      ],
+      "classic": "api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /admin/ssh_certificates",
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "instancesshcerts.Create"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.ssh_cert_delete",
+      "handlers": [
+        "instancesshcerts.Delete"
+      ],
+      "classic": "api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /admin/ssh_certificates/:id",
+          "placeholders": {
+            "id": "id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "instancesshcerts.Delete"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.ssh_cert_list",
+      "handlers": [
+        "instancesshcerts.List"
+      ],
+      "classic": "read_api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /admin/ssh_certificates",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "instancesshcerts.List"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.storage_limit_exclusion_create",
+      "handlers": [
+        "billingadmin.ExclusionCreate"
+      ],
+      "classic": "api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /namespaces/:id/storage/limit_exclusion",
+          "placeholders": {
+            "id": "namespace_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "billingadmin.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.storage_limit_exclusion_delete",
+      "handlers": [
+        "billingadmin.ExclusionDelete"
+      ],
+      "classic": "api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /namespaces/:id/storage/limit_exclusion",
+          "placeholders": {
+            "id": "namespace_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "billingadmin.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.storage_limit_exclusion_list",
+      "handlers": [
+        "billingadmin.ExclusionList"
+      ],
+      "classic": "read_api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /namespaces/storage/limit_exclusions",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "billingadmin.ExclusionList"
           ]
         }
       ],
@@ -4480,6 +6484,36 @@
           ],
           "sdk_methods": [
             "SystemHooks.DeleteHook"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.system_hook_delete_custom_header",
+      "handlers": [
+        "systemhooks.DeleteCustomHeader"
+      ],
+      "classic": "api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /hooks/:hook_id/custom_headers/:key",
+          "placeholders": {
+            "hook_id": "id",
+            "key": "key"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "systemhooks.DeleteCustomHeader"
           ]
         }
       ],
@@ -4627,6 +6661,51 @@
       "paths": [
         [
           0
+        ]
+      ]
+    },
+    {
+      "id": "admin.system_hook_set_custom_header",
+      "handlers": [
+        "systemhooks.SetCustomHeader"
+      ],
+      "classic": "api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /hooks/:hook_id",
+          "placeholders": {
+            "hook_id": "id"
+          },
+          "class": "optional",
+          "classic": "read_api",
+          "sites": [
+            "systemhooks.confirmHookChange"
+          ],
+          "sdk_methods": [
+            "SystemHooks.GetHook"
+          ]
+        },
+        {
+          "kind": "rest",
+          "route": "PUT /hooks/:hook_id/custom_headers/:key",
+          "placeholders": {
+            "hook_id": "id",
+            "key": "key"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "systemhooks.SetCustomHeader"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          1
         ]
       ]
     },
@@ -4789,6 +6868,39 @@
       ]
     },
     {
+      "id": "admin.terraform_state_download",
+      "handlers": [
+        "terraformstates.Download"
+      ],
+      "classic": "read_api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/terraform/state/:name",
+          "placeholders": {
+            "id": "project_id",
+            "name": "name"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "terraformstates.Download"
+          ],
+          "sdk_methods": [
+            "TerraformStates.DownloadLatest"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "admin.terraform_state_get",
       "handlers": [
         "terraformstates.Get"
@@ -4895,6 +7007,124 @@
       ]
     },
     {
+      "id": "admin.terraform_state_protection_rule_create",
+      "handlers": [
+        "terraformstates.CreateProtectionRule"
+      ],
+      "classic": "api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /projects/:id/terraform/state_protection_rules",
+          "placeholders": {
+            "id": "project_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "terraformstates.sendRule"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.terraform_state_protection_rule_delete",
+      "handlers": [
+        "terraformstates.DeleteProtectionRule"
+      ],
+      "classic": "api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /projects/:id/terraform/state_protection_rules/:terraform_state_protection_rule_id",
+          "placeholders": {
+            "id": "project_id",
+            "terraform_state_protection_rule_id": "rule_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "terraformstates.sendRule"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.terraform_state_protection_rule_list",
+      "handlers": [
+        "terraformstates.ListProtectionRules"
+      ],
+      "classic": "read_api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/terraform/state_protection_rules",
+          "placeholders": {
+            "id": "project_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "terraformstates.sendRule"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.terraform_state_protection_rule_update",
+      "handlers": [
+        "terraformstates.UpdateProtectionRule"
+      ],
+      "classic": "api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PATCH /projects/:id/terraform/state_protection_rules/:terraform_state_protection_rule_id",
+          "placeholders": {
+            "id": "project_id",
+            "terraform_state_protection_rule_id": "rule_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "terraformstates.sendRule"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "admin.terraform_state_unlock",
       "handlers": [
         "terraformstates.Unlock"
@@ -4918,6 +7148,70 @@
           ],
           "sdk_methods": [
             "TerraformStates.Unlock"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.terraform_state_version_download",
+      "handlers": [
+        "terraformstates.DownloadVersion"
+      ],
+      "classic": "read_api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/terraform/state/:name/versions/:serial",
+          "placeholders": {
+            "id": "project_id",
+            "name": "name",
+            "serial": "serial"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "terraformstates.DownloadVersion"
+          ],
+          "sdk_methods": [
+            "TerraformStates.Download"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.terraform_state_write",
+      "handlers": [
+        "terraformstates.Write"
+      ],
+      "classic": "api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /projects/:id/terraform/state/:name",
+          "placeholders": {
+            "id": "project_id",
+            "name": "name"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "terraformstates.Write"
           ]
         }
       ],
@@ -4952,6 +7246,58 @@
           ],
           "sdk_methods": [
             "TerraformStates.DeleteVersion"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.token_identify",
+      "handlers": [
+        "admintokens.Identify"
+      ],
+      "classic": "api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /admin/token",
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "admintokens.Identify"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.token_revoke",
+      "handlers": [
+        "admintokens.Revoke"
+      ],
+      "classic": "api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /admin/token",
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "admintokens.Revoke"
           ]
         }
       ],
@@ -5084,6 +7430,32 @@
       ]
     },
     {
+      "id": "admin.topic_merge",
+      "handlers": [
+        "topics.Merge"
+      ],
+      "classic": "api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /topics/merge",
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "topics.Merge"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "admin.topic_update",
       "handlers": [
         "topics.Update"
@@ -5106,6 +7478,58 @@
           ],
           "sdk_methods": [
             "Topics.UpdateTopic"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.usage_data_increment_counter",
+      "handlers": [
+        "usagedata.IncrementCounter"
+      ],
+      "classic": "api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /usage_data/increment_counter",
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "usagedata.increment"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.usage_data_increment_unique_users",
+      "handlers": [
+        "usagedata.IncrementUniqueUsers"
+      ],
+      "classic": "api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /usage_data/increment_unique_users",
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "usagedata.increment"
           ]
         }
       ],
@@ -5290,6 +7714,177 @@
       ]
     },
     {
+      "id": "admin.zoekt_namespace_update",
+      "handlers": [
+        "zoekt.UpdateNamespace"
+      ],
+      "classic": "api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PATCH /admin/zoekt/namespaces/:id",
+          "placeholders": {
+            "id": "namespace_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "zoekt.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.zoekt_node_list",
+      "handlers": [
+        "zoekt.ListNodes"
+      ],
+      "classic": "read_api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /admin/zoekt/shards",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "zoekt.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.zoekt_node_namespace_assign",
+      "handlers": [
+        "zoekt.AssignNodeNamespace"
+      ],
+      "classic": "api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PUT /admin/zoekt/shards/:node_id/indexed_namespaces/:namespace_id",
+          "placeholders": {
+            "namespace_id": "namespace_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "zoekt.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.zoekt_node_namespace_list",
+      "handlers": [
+        "zoekt.ListNodeNamespaces"
+      ],
+      "classic": "read_api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /admin/zoekt/shards/:node_id/indexed_namespaces",
+          "placeholders": {
+            "node_id": "node_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "zoekt.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.zoekt_node_namespace_remove",
+      "handlers": [
+        "zoekt.RemoveNodeNamespace"
+      ],
+      "classic": "api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /admin/zoekt/shards/:node_id/indexed_namespaces/:namespace_id",
+          "placeholders": {
+            "namespace_id": "namespace_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "zoekt.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.zoekt_project_index",
+      "handlers": [
+        "zoekt.IndexProject"
+      ],
+      "classic": "api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PUT /admin/zoekt/projects/:project_id/index",
+          "placeholders": {
+            "project_id": "project_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "zoekt.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "attestation.download",
       "handlers": [
         "attestations.Download"
@@ -5355,6 +7950,35 @@
           ],
           "sdk_methods": [
             "Projects.GetProject"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "attestation.signing_certificate_list",
+      "handlers": [
+        "attestations.ListSigningCertificates"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/attestations/signing_certificates",
+          "placeholders": {
+            "id": "project_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "attestations.ListSigningCertificates"
+          ],
+          "sdk_methods": [
+            "Attestations.ListSigningCertificates"
           ]
         }
       ],
@@ -9678,6 +12302,233 @@
       ]
     },
     {
+      "id": "group.application_create",
+      "handlers": [
+        "groupapplications.Create"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /groups/:id/applications",
+          "placeholders": {
+            "id": "group_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "groupapplications.Create"
+          ],
+          "sdk_methods": [
+            "GroupApplications.CreateGroupApplication"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "group.application_delete",
+      "handlers": [
+        "groupapplications.Delete"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /groups/:id/applications/:application_id",
+          "placeholders": {
+            "application_id": "application_id",
+            "id": "group_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "groupapplications.Delete"
+          ],
+          "sdk_methods": [
+            "GroupApplications.DeleteGroupApplication"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "group.application_get",
+      "handlers": [
+        "groupapplications.Get"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /groups/:id/applications/:application_id",
+          "placeholders": {
+            "application_id": "application_id",
+            "id": "group_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "groupapplications.Get"
+          ],
+          "sdk_methods": [
+            "GroupApplications.GetGroupApplication"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "group.application_list",
+      "handlers": [
+        "groupapplications.List"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /groups/:id/applications",
+          "placeholders": {
+            "id": "group_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "groupapplications.List"
+          ],
+          "sdk_methods": [
+            "GroupApplications.ListGroupApplications"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "group.application_update",
+      "handlers": [
+        "groupapplications.Update"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PUT /groups/:id/applications/:application_id",
+          "placeholders": {
+            "application_id": "application_id",
+            "id": "group_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "groupapplications.Update"
+          ],
+          "sdk_methods": [
+            "GroupApplications.UpdateGroupApplication"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "group.approval_rule_create",
+      "handlers": [
+        "groupapprovalrules.Create"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /groups/:id/approval_rules",
+          "placeholders": {
+            "id": "group_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "groupapprovalrules.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "group.approval_rule_list",
+      "handlers": [
+        "groupapprovalrules.List"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /groups/:id/approval_rules",
+          "placeholders": {
+            "id": "group_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "groupapprovalrules.List"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "group.approval_rule_update",
+      "handlers": [
+        "groupapprovalrules.Update"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PUT /groups/:id/approval_rules/:approval_rule_id",
+          "placeholders": {
+            "approval_rule_id": "approval_rule_id",
+            "id": "group_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "groupapprovalrules.send"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "group.archive",
       "handlers": [
         "groups.ArchiveOutput"
@@ -9697,6 +12548,35 @@
           ],
           "sdk_methods": [
             "Groups.ArchiveGroup"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "group.avatar_download",
+      "handlers": [
+        "groups.AvatarDownload"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /groups/:id/avatar",
+          "placeholders": {
+            "id": "group_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "groups.AvatarDownload"
+          ],
+          "sdk_methods": [
+            "Groups.DownloadAvatar"
           ]
         }
       ],
@@ -9885,6 +12765,29 @@
       ]
     },
     {
+      "id": "group.cert_cluster_discover",
+      "handlers": [
+        "groups.CertClusterDiscover"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /discover-cert-based-clusters",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "groups.CertClusterDiscover"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "group.create",
       "handlers": [
         "groups.Create"
@@ -9970,6 +12873,32 @@
       ]
     },
     {
+      "id": "group.credential_list_resource_tokens",
+      "handlers": [
+        "groupcredentials.ListResourceTokens"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /groups/:id/manage/resource_access_tokens",
+          "placeholders": {
+            "id": "group_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "groupcredentials.ListResourceTokens"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "group.credential_list_ssh_keys",
       "handlers": [
         "groupcredentials.ListSSHKeys"
@@ -10029,6 +12958,87 @@
       ]
     },
     {
+      "id": "group.credential_revoke_resource_token",
+      "handlers": [
+        "groupcredentials.RevokeResourceToken"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /groups/:id/manage/resource_access_tokens/:prat_id",
+          "placeholders": {
+            "id": "group_id",
+            "prat_id": "token_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "groupcredentials.RevokeResourceToken"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "group.credential_rotate_pat",
+      "handlers": [
+        "groupcredentials.RotatePersonalToken"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /groups/:id/manage/personal_access_tokens/:pat_id/rotate",
+          "placeholders": {
+            "id": "group_id",
+            "pat_id": "token_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "groupcredentials.rotate"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "group.credential_rotate_resource_token",
+      "handlers": [
+        "groupcredentials.RotateResourceToken"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /groups/:id/manage/resource_access_tokens/:prat_id/rotate",
+          "placeholders": {
+            "id": "group_id",
+            "prat_id": "token_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "groupcredentials.rotate"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "group.delete",
       "handlers": [
         "groups.Delete"
@@ -10048,6 +13058,204 @@
           ],
           "sdk_methods": [
             "Groups.DeleteGroup"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "group.emoji_epic_create",
+      "handlers": [
+        "awardemoji.CreateEpicAwardEmoji"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /groups/:id/epics/:epic_iid/award_emoji",
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "awardemoji.doEpicAward"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "group.emoji_epic_delete",
+      "handlers": [
+        "awardemoji.func literal"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /groups/:id/epics/:epic_iid/award_emoji/:award_id",
+          "placeholders": {
+            "award_id": "award_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "awardemoji.DeleteEpicAwardEmoji"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "group.emoji_epic_get",
+      "handlers": [
+        "awardemoji.func literal",
+        "awardemoji.GetEpicAwardEmoji"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /groups/:id/epics/:epic_iid/award_emoji/:award_id",
+          "placeholders": {
+            "award_id": "award_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "awardemoji.doEpicAward"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "group.emoji_epic_list",
+      "handlers": [
+        "awardemoji.ListEpicAwardEmoji"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /groups/:id/epics/:epic_iid/award_emoji",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "awardemoji.listEpicAwards"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "group.emoji_epic_note_create",
+      "handlers": [
+        "awardemoji.CreateEpicNoteAwardEmoji"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /groups/:id/epics/:epic_iid/notes/:note_id/award_emoji",
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "awardemoji.doEpicAward"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "group.emoji_epic_note_delete",
+      "handlers": [
+        "awardemoji.func literal"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /groups/:id/epics/:epic_iid/notes/:note_id/award_emoji/:award_id",
+          "placeholders": {
+            "award_id": "award_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "awardemoji.DeleteEpicNoteAwardEmoji"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "group.emoji_epic_note_get",
+      "handlers": [
+        "awardemoji.func literal",
+        "awardemoji.GetEpicNoteAwardEmoji"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /groups/:id/epics/:epic_iid/notes/:note_id/award_emoji/:award_id",
+          "placeholders": {
+            "award_id": "award_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "awardemoji.doEpicAward"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "group.emoji_epic_note_list",
+      "handlers": [
+        "awardemoji.ListEpicNoteAwardEmoji"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /groups/:id/epics/:epic_iid/notes/:note_id/award_emoji",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "awardemoji.listEpicAwards"
           ]
         }
       ],
@@ -10101,6 +13309,61 @@
           "classic": "read_api",
           "sites": [
             "groupepicboards.rawListBoards"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "group.epic_board_list_get",
+      "handlers": [
+        "groupepicboards.GetList"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /groups/:id/epic_boards/:board_id/lists/:list_id",
+          "placeholders": {
+            "board_id": "board_id",
+            "id": "group_id",
+            "list_id": "list_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "groupepicboards.GetList"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "group.epic_board_list_list",
+      "handlers": [
+        "groupepicboards.ListLists"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /groups/:id/epic_boards/:board_id/lists",
+          "placeholders": {
+            "board_id": "board_id",
+            "id": "group_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "groupepicboards.ListLists"
           ]
         }
       ],
@@ -10453,6 +13716,34 @@
           "classic": "read_api",
           "sites": [
             "epicdiscussions.List"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "group.epic_discussion_resolve",
+      "handlers": [
+        "epicdiscussions.Resolve"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PUT /groups/:id/epics/:noteable_id/discussions/:discussion_id",
+          "placeholders": {
+            "discussion_id": "discussion_id",
+            "id": "full_path",
+            "noteable_id": "epic_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "epicdiscussions.Resolve"
           ]
         }
       ],
@@ -11173,6 +14464,141 @@
       ]
     },
     {
+      "id": "group.epic_related_create",
+      "handlers": [
+        "epics.CreateRelated"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /groups/:id/epics/:epic_iid/related_epics",
+          "placeholders": {
+            "epic_iid": "epic_iid",
+            "id": "full_path"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "epics.doRelatedEpicLink"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "group.epic_related_delete",
+      "handlers": [
+        "epics.DeleteRelated"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /groups/:id/epics/:epic_iid/related_epics/:related_epic_link_id",
+          "placeholders": {
+            "epic_iid": "epic_iid",
+            "id": "full_path",
+            "related_epic_link_id": "related_epic_link_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "epics.doRelatedEpicLink"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "group.epic_related_link_list",
+      "handlers": [
+        "epics.ListRelatedLinks"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /groups/:id/related_epic_links",
+          "placeholders": {
+            "id": "full_path"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "epics.ListRelatedLinks"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "group.epic_related_list",
+      "handlers": [
+        "epics.ListRelated"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /groups/:id/epics/:epic_iid/related_epics",
+          "placeholders": {
+            "epic_iid": "epic_iid",
+            "id": "full_path"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "epics.ListRelated"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "group.epic_todo_create",
+      "handlers": [
+        "epics.CreateTodo"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /groups/:id/epics/:epic_iid/todo",
+          "placeholders": {
+            "epic_iid": "epic_iid",
+            "id": "full_path"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "epics.CreateTodo"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "group.epic_update",
       "handlers": [
         "epics.Update"
@@ -11319,7 +14745,7 @@
           "route": "GET /groups/:id/epics/:eventable_id/resource_label_events/:event_id",
           "placeholders": {
             "event_id": "label_event_id",
-            "eventable_id": "epic_iid",
+            "eventable_id": "epic_id",
             "id": "group_id"
           },
           "class": "mandatory",
@@ -11349,7 +14775,7 @@
           "kind": "rest",
           "route": "GET /groups/:id/epics/:eventable_id/resource_label_events",
           "placeholders": {
-            "eventable_id": "epic_iid",
+            "eventable_id": "epic_id",
             "id": "group_id"
           },
           "class": "mandatory",
@@ -11359,6 +14785,61 @@
           ],
           "sdk_methods": [
             "ResourceLabelEvents.ListGroupEpicLabelEvents"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "group.event_epic_state_get",
+      "handlers": [
+        "resourceevents.GetGroupEpicStateEvent"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /groups/:id/epics/:eventable_id/resource_state_events/:event_id",
+          "placeholders": {
+            "event_id": "state_event_id",
+            "eventable_id": "epic_id",
+            "id": "group_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "resourceevents.GetGroupEpicStateEvent"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "group.event_epic_state_list",
+      "handlers": [
+        "resourceevents.ListGroupEpicStateEvents"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /groups/:id/epics/:eventable_id/resource_state_events",
+          "placeholders": {
+            "eventable_id": "epic_id",
+            "id": "group_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "resourceevents.ListGroupEpicStateEvents"
           ]
         }
       ],
@@ -11389,6 +14870,33 @@
           ],
           "sdk_methods": [
             "Groups.GetGroup"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "group.group_billable_member_indirect_list",
+      "handlers": [
+        "groupmembers.ListBillableIndirect"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /groups/:id/billable_members/:user_id/indirect",
+          "placeholders": {
+            "id": "group_id",
+            "user_id": "user_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "groupmembers.ListBillableIndirect"
           ]
         }
       ],
@@ -11932,6 +15440,35 @@
       ]
     },
     {
+      "id": "group.group_label_delete_by_name",
+      "handlers": [
+        "grouplabels.DeleteByName"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /groups/:id/labels",
+          "placeholders": {
+            "id": "group_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "grouplabels.DeleteByName"
+          ],
+          "sdk_methods": [
+            "GroupLabels.DeleteGroupLabel"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "group.group_label_get",
       "handlers": [
         "grouplabels.Get"
@@ -12081,6 +15618,32 @@
       ]
     },
     {
+      "id": "group.group_label_update_by_body",
+      "handlers": [
+        "grouplabels.UpdateByBody"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PUT /groups/:id/labels",
+          "placeholders": {
+            "id": "group_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "grouplabels.UpdateByBody"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "group.group_member_add",
       "handlers": [
         "groupmembers.AddMember"
@@ -12100,6 +15663,59 @@
           ],
           "sdk_methods": [
             "GroupMembers.AddGroupMember"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "group.group_member_approve",
+      "handlers": [
+        "groupmembers.Approve"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PUT /groups/:id/members/:member_id/approve",
+          "placeholders": {
+            "id": "group_id",
+            "member_id": "member_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "groupmembers.sendNoContent"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "group.group_member_approve_all",
+      "handlers": [
+        "groupmembers.ApproveAll"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /groups/:id/members/approve_all",
+          "placeholders": {
+            "id": "group_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "groupmembers.sendNoContent"
           ]
         }
       ],
@@ -12200,6 +15816,60 @@
       ]
     },
     {
+      "id": "group.group_member_override_remove",
+      "handlers": [
+        "groupmembers.RemoveOverride"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /groups/:id/members/:user_id/override",
+          "placeholders": {
+            "id": "group_id",
+            "user_id": "user_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "groupmembers.doOverride"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "group.group_member_override_set",
+      "handlers": [
+        "groupmembers.SetOverride"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /groups/:id/members/:user_id/override",
+          "placeholders": {
+            "id": "group_id",
+            "user_id": "user_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "groupmembers.doOverride"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "group.group_member_remove",
       "handlers": [
         "groupmembers.removeMemberOutput"
@@ -12249,6 +15919,33 @@
           ],
           "sdk_methods": [
             "Groups.ShareGroupWithGroup"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "group.group_member_state_update",
+      "handlers": [
+        "groupmembers.UpdateState"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PUT /groups/:id/members/:user_id/state",
+          "placeholders": {
+            "id": "group_id",
+            "user_id": "user_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "groupmembers.sendNoContent"
           ]
         }
       ],
@@ -12641,6 +16338,61 @@
       ]
     },
     {
+      "id": "group.group_pending_member_list",
+      "handlers": [
+        "groupmembers.ListPending"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /groups/:id/pending_members",
+          "placeholders": {
+            "id": "group_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "groupmembers.ListPending"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "group.group_relations_download",
+      "handlers": [
+        "grouprelationsexport.Download"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /groups/:id/export_relations/download",
+          "placeholders": {
+            "id": "group_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "grouprelationsexport.Download"
+          ],
+          "sdk_methods": [
+            "GroupRelationsExport.ExportDownload"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "group.group_relations_list_status",
       "handlers": [
         "grouprelationsexport.ListExportStatus"
@@ -12780,6 +16532,67 @@
           ],
           "sdk_methods": [
             "GroupMarkdownUploads.DeleteGroupMarkdownUploadBySecretAndFilename"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "group.group_upload_download_by_id",
+      "handlers": [
+        "groupmarkdownuploads.DownloadByID"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /groups/:id/uploads/:upload_id",
+          "placeholders": {
+            "id": "group_id",
+            "upload_id": "upload_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "groupmarkdownuploads.DownloadByID"
+          ],
+          "sdk_methods": [
+            "GroupMarkdownUploads.DownloadGroupMarkdownUploadByID"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "group.group_upload_download_by_secret",
+      "handlers": [
+        "groupmarkdownuploads.DownloadBySecret"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /groups/:id/uploads/:secret/:filename",
+          "placeholders": {
+            "filename": "filename",
+            "id": "group_id",
+            "secret": "secret"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "groupmarkdownuploads.DownloadBySecret"
+          ],
+          "sdk_methods": [
+            "GroupMarkdownUploads.DownloadGroupMarkdownUploadBySecretAndFilename"
           ]
         }
       ],
@@ -12982,6 +16795,33 @@
       "paths": [
         [
           1
+        ]
+      ]
+    },
+    {
+      "id": "group.hook_event_list",
+      "handlers": [
+        "groups.HookEventList"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /groups/:id/hooks/:hook_id/events",
+          "placeholders": {
+            "hook_id": "hook_id",
+            "id": "group_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "groups.HookEventList"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
         ]
       ]
     },
@@ -13259,6 +17099,55 @@
       ]
     },
     {
+      "id": "group.ldap_group_list",
+      "handlers": [
+        "groupldap.ListLDAPGroups"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /ldap/groups",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "groupldap.listLDAPGroups"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "group.ldap_group_list_for_provider",
+      "handlers": [
+        "groupldap.ListLDAPGroupsForProvider"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /ldap/:provider/groups",
+          "placeholders": {
+            "provider": "provider"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "groupldap.listLDAPGroups"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "group.ldap_link_add",
       "handlers": [
         "groupldap.Add"
@@ -13307,6 +17196,36 @@
           ],
           "sdk_methods": [
             "Groups.DeleteGroupLDAPLinkWithCNOrFilter"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "group.ldap_link_delete_by_cn",
+      "handlers": [
+        "groupldap.DeleteByCN"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /groups/:id/ldap_group_links/:cn",
+          "placeholders": {
+            "cn": "cn",
+            "id": "group_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "groupldap.DeleteByCN"
+          ],
+          "sdk_methods": [
+            "Groups.DeleteGroupLDAPLink"
           ]
         }
       ],
@@ -13476,6 +17395,35 @@
       ]
     },
     {
+      "id": "group.member_direct_list",
+      "handlers": [
+        "groups.MemberDirectList"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /groups/:id/members",
+          "placeholders": {
+            "id": "group_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "groups.MemberDirectList"
+          ],
+          "sdk_methods": [
+            "Groups.ListGroupMembers"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "group.members",
       "handlers": [
         "groups.MembersList"
@@ -13495,6 +17443,219 @@
           ],
           "sdk_methods": [
             "Groups.ListAllGroupMembers"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "group.organization_create",
+      "handlers": [
+        "organizations.Create"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /organizations",
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "organizations.createRequest"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "group.organization_delete",
+      "handlers": [
+        "organizations.Delete"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /organizations/:id",
+          "placeholders": {
+            "id": "organization_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "organizations.sendVoid"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "group.organization_user_add",
+      "handlers": [
+        "organizations.AddUser"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /organizations/:id/users",
+          "placeholders": {
+            "id": "organization_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "organizations.sendUser"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "group.organization_user_list",
+      "handlers": [
+        "organizations.ListUsers"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /organizations/:id/users",
+          "placeholders": {
+            "id": "organization_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "organizations.ListUsers"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "group.organization_user_remove",
+      "handlers": [
+        "organizations.RemoveUser"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /organizations/:id/users/:user_id",
+          "placeholders": {
+            "id": "organization_id",
+            "user_id": "user_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "organizations.sendVoid"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "group.organization_user_update",
+      "handlers": [
+        "organizations.UpdateUser"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PUT /organizations/:id/users/:user_id",
+          "placeholders": {
+            "id": "organization_id",
+            "user_id": "user_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "organizations.sendUser"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "group.placeholder_reassignment_download",
+      "handlers": [
+        "placeholderreassignments.Download"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /groups/:id/placeholder_reassignments",
+          "placeholders": {
+            "id": "group_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "placeholderreassignments.Download"
+          ],
+          "sdk_methods": [
+            "GroupPlaceholderReassignments.DownloadPendingReassignments"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "group.placeholder_reassignment_upload",
+      "handlers": [
+        "placeholderreassignments.Upload"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /groups/:id/placeholder_reassignments",
+          "placeholders": {
+            "id": "group_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "placeholderreassignments.Upload"
+          ],
+          "sdk_methods": [
+            "GroupPlaceholderReassignments.ReassignPlaceholders"
           ]
         }
       ],
@@ -14019,6 +18180,113 @@
       ]
     },
     {
+      "id": "group.saml_identity_delete",
+      "handlers": [
+        "groupsaml.DeleteIdentity"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /groups/:id/saml/:uid",
+          "placeholders": {
+            "id": "group_id",
+            "uid": "uid"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "groupsaml.DeleteIdentity"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "group.saml_identity_get",
+      "handlers": [
+        "groupsaml.GetIdentity"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /groups/:id/saml/:uid",
+          "placeholders": {
+            "id": "group_id",
+            "uid": "uid"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "groupsaml.sendIdentity"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "group.saml_identity_list",
+      "handlers": [
+        "groupsaml.ListIdentities"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /groups/:id/saml/identities",
+          "placeholders": {
+            "id": "group_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "groupsaml.ListIdentities"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "group.saml_identity_update",
+      "handlers": [
+        "groupsaml.UpdateIdentity"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PATCH /groups/:id/saml/:uid",
+          "placeholders": {
+            "id": "group_id",
+            "uid": "uid"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "groupsaml.sendIdentity"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "group.saml_link_add",
       "handlers": [
         "groupsaml.Add"
@@ -14182,6 +18450,32 @@
           ],
           "sdk_methods": [
             "Groups.SearchGroup"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "group.secrets_manager_token_create",
+      "handlers": [
+        "secretsmanager.CreateGroupToken"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /groups/:id/secrets_manager/access_token",
+          "placeholders": {
+            "id": "group_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "secretsmanager.CreateGroupToken"
           ]
         }
       ],
@@ -14697,6 +18991,35 @@
       ]
     },
     {
+      "id": "group.subgroup_direct_list",
+      "handlers": [
+        "groups.SubgroupDirectList"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /groups/:id/subgroups",
+          "placeholders": {
+            "id": "group_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "groups.SubgroupDirectList"
+          ],
+          "sdk_methods": [
+            "Groups.ListSubGroups"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "group.subgroups",
       "handlers": [
         "groups.SubgroupsList"
@@ -14799,7 +19122,7 @@
             "waitpoll.queryTransferFailureReason"
           ],
           "directives": [
-            "optional: the item is read once more only when GitLab answered it without the reason it stores a moment after creating it",
+            "optional: the item is read again only while GitLab answers it without the reason it stores a moment after creating it",
             "optional: the reason is read only once a transfer is found failed, and the failure is reported without it when the read gives none"
           ]
         }
@@ -14860,6 +19183,32 @@
           ],
           "sdk_methods": [
             "Groups.TransferGroup"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "group.transfer_to_organization",
+      "handlers": [
+        "groups.TransferToOrganization"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /groups/:id/transfer_to_organization",
+          "placeholders": {
+            "id": "group_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "groups.TransferToOrganization"
           ]
         }
       ],
@@ -15125,6 +19474,170 @@
           ],
           "sdk_methods": [
             "GroupWikis.ListGroupWikis"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "group.wiki_note_create",
+      "handlers": [
+        "groupwikis.CreateNote"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /groups/:id/wiki_pages/:noteable_id/notes",
+          "placeholders": {
+            "id": "group_id",
+            "noteable_id": "wiki_page_meta_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "groupwikis.sendNote"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "group.wiki_note_delete",
+      "handlers": [
+        "groupwikis.DeleteNote"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /groups/:id/wiki_pages/:noteable_id/notes/:note_id",
+          "placeholders": {
+            "id": "group_id",
+            "note_id": "note_id",
+            "noteable_id": "wiki_page_meta_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "groupwikis.DeleteNote"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "group.wiki_note_get",
+      "handlers": [
+        "groupwikis.GetNote"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /groups/:id/wiki_pages/:noteable_id/notes/:note_id",
+          "placeholders": {
+            "id": "group_id",
+            "note_id": "note_id",
+            "noteable_id": "wiki_page_meta_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "groupwikis.sendNote"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "group.wiki_note_list",
+      "handlers": [
+        "groupwikis.ListNotes"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /groups/:id/wiki_pages/:noteable_id/notes",
+          "placeholders": {
+            "id": "group_id",
+            "noteable_id": "wiki_page_meta_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "groupwikis.ListNotes"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "group.wiki_note_update",
+      "handlers": [
+        "groupwikis.UpdateNote"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PUT /groups/:id/wiki_pages/:noteable_id/notes/:note_id",
+          "placeholders": {
+            "id": "group_id",
+            "note_id": "note_id",
+            "noteable_id": "wiki_page_meta_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "groupwikis.sendNote"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "group.wiki_upload_attachment",
+      "handlers": [
+        "groupwikis.UploadAttachment"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /groups/:id/wikis/attachments",
+          "placeholders": {
+            "id": "group_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "groupwikis.UploadAttachment"
           ]
         }
       ],
@@ -16346,6 +20859,277 @@
       ]
     },
     {
+      "id": "issue.group_work_item_award_emoji_list",
+      "handlers": [
+        "workitemrelations.GroupAwardEmoji"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /groups/:id/-/work_items/:work_item_iid/award_emoji",
+          "placeholders": {
+            "id": "group_id",
+            "work_item_iid": "work_item_iid"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "workitemrelations.get"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.group_work_item_closing_mr_list",
+      "handlers": [
+        "workitemrelations.GroupClosingMRs"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /groups/:id/-/work_items/:work_item_iid/closing_merge_requests",
+          "placeholders": {
+            "id": "group_id",
+            "work_item_iid": "work_item_iid"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "workitemrelations.get"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.group_work_item_discussion_resolve",
+      "handlers": [
+        "workitemdiscussions.ResolveGroup"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PUT /groups/:id/-/work_items/:work_item_iid/discussions/:discussion_id",
+          "placeholders": {
+            "discussion_id": "discussion_id",
+            "id": "group_id",
+            "work_item_iid": "work_item_iid"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "workitemdiscussions.doThread"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.group_work_item_email_participant_list",
+      "handlers": [
+        "workitemrelations.GroupEmailParticipants"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /groups/:id/-/work_items/:work_item_iid/email_participants",
+          "placeholders": {
+            "id": "group_id",
+            "work_item_iid": "work_item_iid"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "workitemrelations.get"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.group_work_item_feature_flag_list",
+      "handlers": [
+        "workitemrelations.GroupFeatureFlags"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /groups/:id/-/work_items/:work_item_iid/feature_flags",
+          "placeholders": {
+            "id": "group_id",
+            "work_item_iid": "work_item_iid"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "workitemrelations.get"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.group_work_item_linked_item_list",
+      "handlers": [
+        "workitemrelations.GroupLinkedItems"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /groups/:id/-/work_items/:work_item_iid/linked_items",
+          "placeholders": {
+            "id": "group_id",
+            "work_item_iid": "work_item_iid"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "workitemrelations.get"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.group_work_item_linked_resource_list",
+      "handlers": [
+        "workitemrelations.GroupLinkedResources"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /groups/:id/-/work_items/:work_item_iid/linked_resources",
+          "placeholders": {
+            "id": "group_id",
+            "work_item_iid": "work_item_iid"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "workitemrelations.get"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.group_work_item_related_branch_list",
+      "handlers": [
+        "workitemrelations.GroupRelatedBranches"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /groups/:id/-/work_items/:work_item_iid/related_branches",
+          "placeholders": {
+            "id": "group_id",
+            "work_item_iid": "work_item_iid"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "workitemrelations.get"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.group_work_item_related_mr_list",
+      "handlers": [
+        "workitemrelations.GroupRelatedMRs"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /groups/:id/-/work_items/:work_item_iid/related_merge_requests",
+          "placeholders": {
+            "id": "group_id",
+            "work_item_iid": "work_item_iid"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "workitemrelations.get"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.group_work_item_todo_list",
+      "handlers": [
+        "workitemrelations.GroupTodos"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /groups/:id/-/work_items/:work_item_iid/current_user_todos",
+          "placeholders": {
+            "id": "group_id",
+            "work_item_iid": "work_item_iid"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "workitemrelations.get"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "issue.iteration_list_group",
       "handlers": [
         "groupiterations.List"
@@ -16793,6 +21577,698 @@
           ],
           "sdk_methods": [
             "Issues.ListMergeRequestsRelatedToIssue"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.namespace_work_item_award_emoji_list",
+      "handlers": [
+        "workitemrelations.NamespaceAwardEmoji"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /namespaces/:id/-/work_items/:work_item_iid/award_emoji",
+          "placeholders": {
+            "id": "namespace_id",
+            "work_item_iid": "work_item_iid"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "workitemrelations.get"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.namespace_work_item_child_list",
+      "handlers": [
+        "workitemchildren.ListNamespace"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /namespaces/:id/-/work_items/:work_item_iid/children",
+          "placeholders": {
+            "id": "namespace_id",
+            "work_item_iid": "work_item_iid"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "workitemchildren.list"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.namespace_work_item_child_reorder",
+      "handlers": [
+        "workitemchildren.ReorderNamespace"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PUT /namespaces/:id/-/work_items/:work_item_iid/children/:child_id",
+          "placeholders": {
+            "child_id": "child_id",
+            "id": "namespace_id",
+            "work_item_iid": "work_item_iid"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "workitemchildren.reorder"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.namespace_work_item_closing_mr_list",
+      "handlers": [
+        "workitemrelations.NamespaceClosingMRs"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /namespaces/:id/-/work_items/:work_item_iid/closing_merge_requests",
+          "placeholders": {
+            "id": "namespace_id",
+            "work_item_iid": "work_item_iid"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "workitemrelations.get"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.namespace_work_item_discussion_create",
+      "handlers": [
+        "workitemdiscussions.CreateNamespace"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /namespaces/:id/-/work_items/:work_item_iid/discussions",
+          "placeholders": {
+            "id": "namespace_id",
+            "work_item_iid": "work_item_iid"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "workitemdiscussions.doThread"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.namespace_work_item_discussion_get",
+      "handlers": [
+        "workitemrest.func literal",
+        "workitemdiscussions.GetNamespace"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /namespaces/:id/-/work_items/:work_item_iid/discussions/:discussion_id",
+          "placeholders": {
+            "discussion_id": "discussion_id",
+            "id": "namespace_id",
+            "work_item_iid": "work_item_iid"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "workitemdiscussions.doThread"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.namespace_work_item_discussion_list",
+      "handlers": [
+        "workitemdiscussions.ListNamespace"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /namespaces/:id/-/work_items/:work_item_iid/discussions",
+          "placeholders": {
+            "id": "namespace_id",
+            "work_item_iid": "work_item_iid"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "workitemdiscussions.listThreads"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.namespace_work_item_discussion_note_create",
+      "handlers": [
+        "workitemdiscussions.NoteCreateNamespace"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /namespaces/:id/-/work_items/:work_item_iid/discussions/:discussion_id/notes",
+          "placeholders": {
+            "discussion_id": "discussion_id",
+            "id": "namespace_id",
+            "work_item_iid": "work_item_iid"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "workitemdiscussions.doThreadNote"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.namespace_work_item_discussion_note_delete",
+      "handlers": [
+        "workitemdiscussions.NoteDeleteNamespace"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /namespaces/:id/-/work_items/:work_item_iid/discussions/:discussion_id/notes/:note_id",
+          "placeholders": {
+            "discussion_id": "discussion_id",
+            "id": "namespace_id",
+            "note_id": "note_id",
+            "work_item_iid": "work_item_iid"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "workitemdiscussions.removeThreadNote"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.namespace_work_item_discussion_note_get",
+      "handlers": [
+        "workitemrest.func literal",
+        "workitemdiscussions.NoteGetNamespace"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /namespaces/:id/-/work_items/:work_item_iid/discussions/:discussion_id/notes/:note_id",
+          "placeholders": {
+            "discussion_id": "discussion_id",
+            "id": "namespace_id",
+            "note_id": "note_id",
+            "work_item_iid": "work_item_iid"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "workitemdiscussions.doThreadNote"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.namespace_work_item_discussion_note_list",
+      "handlers": [
+        "workitemdiscussions.NoteListNamespace"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /namespaces/:id/-/work_items/:work_item_iid/discussions/:discussion_id/notes",
+          "placeholders": {
+            "discussion_id": "discussion_id",
+            "id": "namespace_id",
+            "work_item_iid": "work_item_iid"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "workitemdiscussions.listThreadNotes"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.namespace_work_item_discussion_note_update",
+      "handlers": [
+        "workitemdiscussions.NoteUpdateNamespace"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PUT /namespaces/:id/-/work_items/:work_item_iid/discussions/:discussion_id/notes/:note_id",
+          "placeholders": {
+            "discussion_id": "discussion_id",
+            "id": "namespace_id",
+            "note_id": "note_id",
+            "work_item_iid": "work_item_iid"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "workitemdiscussions.doThreadNote"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.namespace_work_item_discussion_resolve",
+      "handlers": [
+        "workitemdiscussions.ResolveNamespace"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PUT /namespaces/:id/-/work_items/:work_item_iid/discussions/:discussion_id",
+          "placeholders": {
+            "discussion_id": "discussion_id",
+            "id": "namespace_id",
+            "work_item_iid": "work_item_iid"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "workitemdiscussions.doThread"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.namespace_work_item_email_participant_list",
+      "handlers": [
+        "workitemrelations.NamespaceEmailParticipants"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /namespaces/:id/-/work_items/:work_item_iid/email_participants",
+          "placeholders": {
+            "id": "namespace_id",
+            "work_item_iid": "work_item_iid"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "workitemrelations.get"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.namespace_work_item_feature_flag_list",
+      "handlers": [
+        "workitemrelations.NamespaceFeatureFlags"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /namespaces/:id/-/work_items/:work_item_iid/feature_flags",
+          "placeholders": {
+            "id": "namespace_id",
+            "work_item_iid": "work_item_iid"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "workitemrelations.get"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.namespace_work_item_linked_item_list",
+      "handlers": [
+        "workitemrelations.NamespaceLinkedItems"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /namespaces/:id/-/work_items/:work_item_iid/linked_items",
+          "placeholders": {
+            "id": "namespace_id",
+            "work_item_iid": "work_item_iid"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "workitemrelations.get"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.namespace_work_item_linked_resource_list",
+      "handlers": [
+        "workitemrelations.NamespaceLinkedResources"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /namespaces/:id/-/work_items/:work_item_iid/linked_resources",
+          "placeholders": {
+            "id": "namespace_id",
+            "work_item_iid": "work_item_iid"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "workitemrelations.get"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.namespace_work_item_note_create",
+      "handlers": [
+        "workitemnotes.CreateNamespace"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /namespaces/:id/-/work_items/:work_item_iid/notes",
+          "placeholders": {
+            "id": "namespace_id",
+            "work_item_iid": "work_item_iid"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "workitemnotes.doNote"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.namespace_work_item_note_delete",
+      "handlers": [
+        "workitemnotes.DeleteNamespace"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /namespaces/:id/-/work_items/:work_item_iid/notes/:note_id",
+          "placeholders": {
+            "id": "namespace_id",
+            "note_id": "note_id",
+            "work_item_iid": "work_item_iid"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "workitemnotes.removeNote"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.namespace_work_item_note_get",
+      "handlers": [
+        "workitemrest.func literal",
+        "workitemnotes.GetNamespace"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /namespaces/:id/-/work_items/:work_item_iid/notes/:note_id",
+          "placeholders": {
+            "id": "namespace_id",
+            "note_id": "note_id",
+            "work_item_iid": "work_item_iid"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "workitemnotes.doNote"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.namespace_work_item_note_list",
+      "handlers": [
+        "workitemnotes.ListNamespace"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /namespaces/:id/-/work_items/:work_item_iid/notes",
+          "placeholders": {
+            "id": "namespace_id",
+            "work_item_iid": "work_item_iid"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "workitemnotes.listNotes"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.namespace_work_item_note_update",
+      "handlers": [
+        "workitemnotes.UpdateNamespace"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PUT /namespaces/:id/-/work_items/:work_item_iid/notes/:note_id",
+          "placeholders": {
+            "id": "namespace_id",
+            "note_id": "note_id",
+            "work_item_iid": "work_item_iid"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "workitemnotes.doNote"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.namespace_work_item_related_branch_list",
+      "handlers": [
+        "workitemrelations.NamespaceRelatedBranches"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /namespaces/:id/-/work_items/:work_item_iid/related_branches",
+          "placeholders": {
+            "id": "namespace_id",
+            "work_item_iid": "work_item_iid"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "workitemrelations.get"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.namespace_work_item_related_mr_list",
+      "handlers": [
+        "workitemrelations.NamespaceRelatedMRs"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /namespaces/:id/-/work_items/:work_item_iid/related_merge_requests",
+          "placeholders": {
+            "id": "namespace_id",
+            "work_item_iid": "work_item_iid"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "workitemrelations.get"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.namespace_work_item_todo_list",
+      "handlers": [
+        "workitemrelations.NamespaceTodos"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /namespaces/:id/-/work_items/:work_item_iid/current_user_todos",
+          "placeholders": {
+            "id": "namespace_id",
+            "work_item_iid": "work_item_iid"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "workitemrelations.get"
           ]
         }
       ],
@@ -17410,6 +22886,115 @@
       ]
     },
     {
+      "id": "issue.work_item_award_emoji_list",
+      "handlers": [
+        "workitemrelations.ProjectAwardEmoji"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/-/work_items/:work_item_iid/award_emoji",
+          "placeholders": {
+            "id": "project_id",
+            "work_item_iid": "work_item_iid"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "workitemrelations.get"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.work_item_child_list",
+      "handlers": [
+        "workitemchildren.ListProject"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/-/work_items/:work_item_iid/children",
+          "placeholders": {
+            "id": "project_id",
+            "work_item_iid": "work_item_iid"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "workitemchildren.list"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.work_item_child_reorder",
+      "handlers": [
+        "workitemchildren.ReorderProject"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PUT /projects/:id/-/work_items/:work_item_iid/children/:child_id",
+          "placeholders": {
+            "child_id": "child_id",
+            "id": "project_id",
+            "work_item_iid": "work_item_iid"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "workitemchildren.reorder"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.work_item_closing_mr_list",
+      "handlers": [
+        "workitemrelations.ProjectClosingMRs"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/-/work_items/:work_item_iid/closing_merge_requests",
+          "placeholders": {
+            "id": "project_id",
+            "work_item_iid": "work_item_iid"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "workitemrelations.get"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "issue.work_item_create",
       "handlers": [
         "workitems.Create"
@@ -17525,6 +23110,315 @@
       ]
     },
     {
+      "id": "issue.work_item_discussion_create",
+      "handlers": [
+        "workitemdiscussions.CreateProject"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /projects/:id/-/work_items/:work_item_iid/discussions",
+          "placeholders": {
+            "id": "project_id",
+            "work_item_iid": "work_item_iid"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "workitemdiscussions.doThread"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.work_item_discussion_get",
+      "handlers": [
+        "workitemrest.func literal",
+        "workitemdiscussions.GetProject"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/-/work_items/:work_item_iid/discussions/:discussion_id",
+          "placeholders": {
+            "discussion_id": "discussion_id",
+            "id": "project_id",
+            "work_item_iid": "work_item_iid"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "workitemdiscussions.doThread"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.work_item_discussion_list",
+      "handlers": [
+        "workitemdiscussions.ListProject"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/-/work_items/:work_item_iid/discussions",
+          "placeholders": {
+            "id": "project_id",
+            "work_item_iid": "work_item_iid"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "workitemdiscussions.listThreads"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.work_item_discussion_note_create",
+      "handlers": [
+        "workitemdiscussions.NoteCreateProject"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /projects/:id/-/work_items/:work_item_iid/discussions/:discussion_id/notes",
+          "placeholders": {
+            "discussion_id": "discussion_id",
+            "id": "project_id",
+            "work_item_iid": "work_item_iid"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "workitemdiscussions.doThreadNote"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.work_item_discussion_note_delete",
+      "handlers": [
+        "workitemdiscussions.NoteDeleteProject"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /projects/:id/-/work_items/:work_item_iid/discussions/:discussion_id/notes/:note_id",
+          "placeholders": {
+            "discussion_id": "discussion_id",
+            "id": "project_id",
+            "note_id": "note_id",
+            "work_item_iid": "work_item_iid"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "workitemdiscussions.removeThreadNote"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.work_item_discussion_note_get",
+      "handlers": [
+        "workitemrest.func literal",
+        "workitemdiscussions.NoteGetProject"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/-/work_items/:work_item_iid/discussions/:discussion_id/notes/:note_id",
+          "placeholders": {
+            "discussion_id": "discussion_id",
+            "id": "project_id",
+            "note_id": "note_id",
+            "work_item_iid": "work_item_iid"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "workitemdiscussions.doThreadNote"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.work_item_discussion_note_list",
+      "handlers": [
+        "workitemdiscussions.NoteListProject"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/-/work_items/:work_item_iid/discussions/:discussion_id/notes",
+          "placeholders": {
+            "discussion_id": "discussion_id",
+            "id": "project_id",
+            "work_item_iid": "work_item_iid"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "workitemdiscussions.listThreadNotes"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.work_item_discussion_note_update",
+      "handlers": [
+        "workitemdiscussions.NoteUpdateProject"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PUT /projects/:id/-/work_items/:work_item_iid/discussions/:discussion_id/notes/:note_id",
+          "placeholders": {
+            "discussion_id": "discussion_id",
+            "id": "project_id",
+            "note_id": "note_id",
+            "work_item_iid": "work_item_iid"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "workitemdiscussions.doThreadNote"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.work_item_discussion_resolve",
+      "handlers": [
+        "workitemdiscussions.ResolveProject"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PUT /projects/:id/-/work_items/:work_item_iid/discussions/:discussion_id",
+          "placeholders": {
+            "discussion_id": "discussion_id",
+            "id": "project_id",
+            "work_item_iid": "work_item_iid"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "workitemdiscussions.doThread"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.work_item_email_participant_list",
+      "handlers": [
+        "workitemrelations.ProjectEmailParticipants"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/-/work_items/:work_item_iid/email_participants",
+          "placeholders": {
+            "id": "project_id",
+            "work_item_iid": "work_item_iid"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "workitemrelations.get"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.work_item_feature_flag_list",
+      "handlers": [
+        "workitemrelations.ProjectFeatureFlags"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/-/work_items/:work_item_iid/feature_flags",
+          "placeholders": {
+            "id": "project_id",
+            "work_item_iid": "work_item_iid"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "workitemrelations.get"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "issue.work_item_get",
       "handlers": [
         "workitems.Get"
@@ -17578,6 +23472,60 @@
           ],
           "sdk_methods": [
             "WorkItems.GetWorkItem"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.work_item_linked_item_list",
+      "handlers": [
+        "workitemrelations.ProjectLinkedItems"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/-/work_items/:work_item_iid/linked_items",
+          "placeholders": {
+            "id": "project_id",
+            "work_item_iid": "work_item_iid"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "workitemrelations.get"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.work_item_linked_resource_list",
+      "handlers": [
+        "workitemrelations.ProjectLinkedResources"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/-/work_items/:work_item_iid/linked_resources",
+          "placeholders": {
+            "id": "project_id",
+            "work_item_iid": "work_item_iid"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "workitemrelations.get"
           ]
         }
       ],
@@ -17642,6 +23590,199 @@
             "workitems.List"
           ],
           "declaration": "sdk-graphql-template"
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.work_item_note_create",
+      "handlers": [
+        "workitemnotes.CreateProject"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /projects/:id/-/work_items/:work_item_iid/notes",
+          "placeholders": {
+            "id": "project_id",
+            "work_item_iid": "work_item_iid"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "workitemnotes.doNote"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.work_item_note_delete",
+      "handlers": [
+        "workitemnotes.DeleteProject"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /projects/:id/-/work_items/:work_item_iid/notes/:note_id",
+          "placeholders": {
+            "id": "project_id",
+            "note_id": "note_id",
+            "work_item_iid": "work_item_iid"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "workitemnotes.removeNote"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.work_item_note_get",
+      "handlers": [
+        "workitemrest.func literal",
+        "workitemnotes.GetProject"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/-/work_items/:work_item_iid/notes/:note_id",
+          "placeholders": {
+            "id": "project_id",
+            "note_id": "note_id",
+            "work_item_iid": "work_item_iid"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "workitemnotes.doNote"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.work_item_note_list",
+      "handlers": [
+        "workitemnotes.ListProject"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/-/work_items/:work_item_iid/notes",
+          "placeholders": {
+            "id": "project_id",
+            "work_item_iid": "work_item_iid"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "workitemnotes.listNotes"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.work_item_note_update",
+      "handlers": [
+        "workitemnotes.UpdateProject"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PUT /projects/:id/-/work_items/:work_item_iid/notes/:note_id",
+          "placeholders": {
+            "id": "project_id",
+            "note_id": "note_id",
+            "work_item_iid": "work_item_iid"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "workitemnotes.doNote"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.work_item_related_branch_list",
+      "handlers": [
+        "workitemrelations.ProjectRelatedBranches"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/-/work_items/:work_item_iid/related_branches",
+          "placeholders": {
+            "id": "project_id",
+            "work_item_iid": "work_item_iid"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "workitemrelations.get"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.work_item_related_mr_list",
+      "handlers": [
+        "workitemrelations.ProjectRelatedMRs"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/-/work_items/:work_item_iid/related_merge_requests",
+          "placeholders": {
+            "id": "project_id",
+            "work_item_iid": "work_item_iid"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "workitemrelations.get"
+          ]
         }
       ],
       "paths": [
@@ -17874,6 +24015,33 @@
           ],
           "sdk_methods": [
             "WorkItemSavedViews.UpdateWorkItemSavedView"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "issue.work_item_todo_list",
+      "handlers": [
+        "workitemrelations.ProjectTodos"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/-/work_items/:work_item_iid/current_user_todos",
+          "placeholders": {
+            "id": "project_id",
+            "work_item_iid": "work_item_iid"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "workitemrelations.get"
           ]
         }
       ],
@@ -24035,6 +30203,45 @@
       ]
     },
     {
+      "id": "package.group_terraform_module_download",
+      "handlers": [
+        "packageformats.GroupTerraformModuleDownload"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /packages/terraform/modules/v1/:module_namespace/:module_name/:module_system/*module_version/download",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "packageformats.fetch"
+          ],
+          "directives": [
+            "mandatory: the location route mints the token the archive route reads, the only credential it accepts, so it runs before the archive on every call"
+          ]
+        },
+        {
+          "kind": "rest",
+          "route": "GET /packages/terraform/modules/v1/:module_namespace/:module_name/:module_system/*module_version/file",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "packageformats.fetch"
+          ],
+          "directives": [
+            "mandatory: the archive route serves the module's bytes, the answer of the action, with the token the location route minted"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0,
+          1
+        ]
+      ]
+    },
+    {
       "id": "package.helm_chart_download",
       "handlers": [
         "packageformats.HelmChartDownload"
@@ -26697,6 +32904,112 @@
       ]
     },
     {
+      "id": "project.approval_setting_get",
+      "handlers": [
+        "projects.GetApprovalSettings"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/approval_settings",
+          "placeholders": {
+            "id": "project_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "projects.sendProjectRequest"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "project.approval_setting_rule_create",
+      "handlers": [
+        "projects.CreateApprovalSettingRule"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /projects/:id/approval_settings/rules",
+          "placeholders": {
+            "id": "project_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "projects.sendProjectRequest"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "project.approval_setting_rule_delete",
+      "handlers": [
+        "projects.DeleteApprovalSettingRule"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /projects/:id/approval_settings/rules/:approval_rule_id",
+          "placeholders": {
+            "approval_rule_id": "approval_rule_id",
+            "id": "project_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "projects.sendProjectRequest"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "project.approval_setting_rule_update",
+      "handlers": [
+        "projects.UpdateApprovalSettingRule"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PUT /projects/:id/approval_settings/rules/:approval_rule_id",
+          "placeholders": {
+            "approval_rule_id": "approval_rule_id",
+            "id": "project_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "projects.sendProjectRequest"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "project.archive",
       "handlers": [
         "projects.Archive"
@@ -27442,6 +33755,32 @@
       ]
     },
     {
+      "id": "project.dependency_firewall_enablement",
+      "handlers": [
+        "dependencyfirewall.GetEnablement"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/dependency_firewall/enablement",
+          "placeholders": {
+            "id": "project_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "dependencyfirewall.GetEnablement"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "project.dependency_firewall_evaluate",
       "handlers": [
         "dependencyfirewall.func literal",
@@ -27647,6 +33986,58 @@
       ]
     },
     {
+      "id": "project.google_cloud_integration_script",
+      "handlers": [
+        "integrations.GetGoogleCloudIntegrationScript"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/google_cloud/setup/integrations.sh",
+          "placeholders": {
+            "id": "project_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "integrations.downloadGoogleCloudScript"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "project.google_cloud_runner_script",
+      "handlers": [
+        "integrations.GetGoogleCloudRunnerScript"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/google_cloud/setup/runner_deployment_project.sh",
+          "placeholders": {
+            "id": "project_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "integrations.downloadGoogleCloudScript"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "project.hook_add",
       "handlers": [
         "projects.AddHook"
@@ -27801,6 +34192,61 @@
       "paths": [
         [
           1
+        ]
+      ]
+    },
+    {
+      "id": "project.hook_event_list",
+      "handlers": [
+        "projects.ListHookEvents"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/hooks/:hook_id/events",
+          "placeholders": {
+            "hook_id": "hook_id",
+            "id": "project_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "projects.sendProjectRequest"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "project.hook_event_resend",
+      "handlers": [
+        "projects.ResendHookEvent"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /projects/:id/hooks/:hook_id/events/:hook_log_id/resend",
+          "placeholders": {
+            "hook_id": "hook_id",
+            "hook_log_id": "hook_event_id",
+            "id": "project_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "projects.sendProjectRequest"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
         ]
       ]
     },
@@ -27993,6 +34439,75 @@
           ],
           "sdk_methods": [
             "ProjectImportExport.ImportFromFile"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "project.import_from_s3",
+      "handlers": [
+        "projectimportexport.ImportFromS3"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /projects/remote-import-s3",
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "projectimportexport.sendJSON"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "project.import_from_url",
+      "handlers": [
+        "projectimportexport.ImportFromURL"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /projects/remote-import",
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "projectimportexport.sendJSON"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "project.import_git",
+      "handlers": [
+        "projectimportexport.ImportGit"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /projects/:id/import/git",
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "projectimportexport.sendJSON"
           ]
         }
       ],
@@ -28819,7 +35334,7 @@
       "requests": [
         {
           "kind": "rest",
-          "route": "GET /projects/:id/services",
+          "route": "GET /projects/:id/integrations",
           "placeholders": {
             "id": "project_id"
           },
@@ -28827,9 +35342,6 @@
           "classic": "read_api",
           "sites": [
             "integrations.List"
-          ],
-          "sdk_methods": [
-            "Services.ListServices"
           ]
         }
       ],
@@ -28965,6 +35477,29 @@
           ],
           "sdk_methods": [
             "Services.SetJiraService"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "project.jira_connect_subscribe",
+      "handlers": [
+        "integrations.SubscribeJiraConnect"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /integrations/jira_connect/subscriptions",
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "integrations.SubscribeJiraConnect"
           ]
         }
       ],
@@ -29549,6 +36084,35 @@
       ]
     },
     {
+      "id": "project.member_direct_list",
+      "handlers": [
+        "members.ListDirect"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/members",
+          "placeholders": {
+            "id": "project_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "members.ListDirect"
+          ],
+          "sdk_methods": [
+            "ProjectMembers.ListProjectMembers"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "project.member_edit",
       "handlers": [
         "members.Edit"
@@ -29605,6 +36169,51 @@
       "paths": [
         [
           0
+        ]
+      ]
+    },
+    {
+      "id": "project.member_import",
+      "handlers": [
+        "projects.ImportMembers"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id",
+          "placeholders": {
+            "id": "project_id"
+          },
+          "class": "optional",
+          "classic": "read_api",
+          "sites": [
+            "projects.memberImportTargetID"
+          ],
+          "sdk_methods": [
+            "Projects.GetProject"
+          ],
+          "directives": [
+            "optional: a path is read into its ID only when the caller names the target by it, since GitLab's import service finds the target by numeric ID alone"
+          ]
+        },
+        {
+          "kind": "rest",
+          "route": "POST /projects/:id/import_project_members/:project_id",
+          "placeholders": {
+            "id": "project_id",
+            "project_id": "source_project_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "projects.sendProjectRequest"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          1
         ]
       ]
     },
@@ -30277,6 +36886,32 @@
       ]
     },
     {
+      "id": "project.pages_access",
+      "handlers": [
+        "pages.CheckAccess"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/pages_access",
+          "placeholders": {
+            "id": "project_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "pages.CheckAccess"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "project.pages_domain_create",
       "handlers": [
         "pages.CreateDomain"
@@ -30441,6 +37076,33 @@
           ],
           "sdk_methods": [
             "PagesDomains.UpdatePagesDomain"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "project.pages_domain_verify",
+      "handlers": [
+        "pages.VerifyDomain"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "PUT /projects/:id/pages/domains/:domain/verify",
+          "placeholders": {
+            "domain": "domain",
+            "id": "project_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "pages.VerifyDomain"
           ]
         }
       ],
@@ -30743,6 +37405,147 @@
       ]
     },
     {
+      "id": "project.relation_import",
+      "handlers": [
+        "projectimportexport.RelationImport"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /projects/import-relation",
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "projectimportexport.RelationImport"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "project.relation_import_status",
+      "handlers": [
+        "projectimportexport.RelationImportStatus"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/relation-imports",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "projectimportexport.sendJSON"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "project.relations_export_download",
+      "handlers": [
+        "projectimportexport.RelationsExportDownload"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/export_relations/download",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "projectimportexport.RelationsExportDownload"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "project.relations_export_schedule",
+      "handlers": [
+        "projectimportexport.RelationsExportSchedule"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /projects/:id/export_relations",
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "projectimportexport.sendJSON"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "project.relations_export_status",
+      "handlers": [
+        "projectimportexport.RelationsExportStatus"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/export_relations/status",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "projectimportexport.sendJSON"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "project.repository_size_recalculate",
+      "handlers": [
+        "projects.RecalculateRepositorySize"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /projects/:id/repository_size",
+          "placeholders": {
+            "id": "project_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "projects.sendProjectRequest"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "project.repository_storage_get",
       "handlers": [
         "projects.GetRepositoryStorage"
@@ -30791,6 +37594,32 @@
           ],
           "sdk_methods": [
             "Projects.RestoreProject"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "project.secrets_manager_token_create",
+      "handlers": [
+        "secretsmanager.CreateProjectAccessToken"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /projects/:id/secrets_manager/access_token",
+          "placeholders": {
+            "id": "project_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "secretsmanager.CreateProjectAccessToken"
           ]
         }
       ],
@@ -31120,6 +37949,29 @@
           ],
           "sdk_methods": [
             "Projects.UpdateProjectServiceAccount"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "project.share_location_list",
+      "handlers": [
+        "projects.ListShareLocations"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/share_locations",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "projects.sendProjectRequest"
           ]
         }
       ],
@@ -31462,8 +38314,34 @@
             "waitpoll.queryTransferFailureReason"
           ],
           "directives": [
-            "optional: the item is read once more only when GitLab answered it without the reason it stores a moment after creating it",
+            "optional: the item is read again only while GitLab answers it without the reason it stores a moment after creating it",
             "optional: the reason is read only once a transfer is found failed, and the failure is reported without it when the read gives none"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "project.transfer_location_list",
+      "handlers": [
+        "projects.ListTransferLocations"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/transfer_locations",
+          "placeholders": {
+            "id": "project_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "projects.sendProjectRequest"
           ]
         }
       ],
@@ -31683,6 +38561,67 @@
           ],
           "sdk_methods": [
             "ProjectMarkdownUploads.DeleteProjectMarkdownUploadBySecretAndFilename"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "project.upload_download",
+      "handlers": [
+        "uploads.Download"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/uploads/:upload_id",
+          "placeholders": {
+            "id": "project_id",
+            "upload_id": "upload_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "uploads.Download"
+          ],
+          "sdk_methods": [
+            "ProjectMarkdownUploads.DownloadProjectMarkdownUploadByID"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "project.upload_download_by_secret",
+      "handlers": [
+        "uploads.DownloadBySecret"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/uploads/:secret/:filename",
+          "placeholders": {
+            "filename": "filename",
+            "id": "project_id",
+            "secret": "secret"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "uploads.DownloadBySecret"
+          ],
+          "sdk_methods": [
+            "ProjectMarkdownUploads.DownloadProjectMarkdownUploadBySecretAndFilename"
           ]
         }
       ],
@@ -35716,7 +42655,7 @@
       "requests": [
         {
           "kind": "graphql",
-          "operation": "mutation securityCategoryDestroy (securityCategoryDestroyMutation)",
+          "operation": "mutation securityCategoryDestroy (SecurityCategories.DestroySecurityCategoryWithResult)",
           "root_fields": [
             "securityCategoryDestroy"
           ],
@@ -35727,6 +42666,9 @@
           "classic": "api",
           "sites": [
             "securitycategories.destroySecurityCategory"
+          ],
+          "sdk_methods": [
+            "SecurityCategories.DestroySecurityCategoryWithResult"
           ]
         }
       ],
@@ -43072,6 +50014,35 @@
           "classic": "api",
           "sites": [
             "vulnerabilities.Confirm"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "vulnerability.create_from_finding",
+      "handlers": [
+        "vulnerabilities.CreateFromFinding"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /projects/:id/vulnerabilities",
+          "placeholders": {
+            "id": "project_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "vulnerabilities.CreateFromFinding"
+          ],
+          "sdk_methods": [
+            "ProjectVulnerabilities.CreateVulnerability"
           ]
         }
       ],

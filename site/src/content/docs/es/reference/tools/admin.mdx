@@ -22,116 +22,330 @@ Algunas funciones de nivel de proyecto también son acciones de este grupo: los 
 
 ## Cómo llamarlo
 
-- **Dinámica**, la superficie predeterminada: llama a `gitlab_execute_action` con `action` igual al ID de la acción, como `admin.alert_metric_image_delete`, y sus parámetros en `params`. `gitlab_find_action` encuentra un ID a partir de una descripción de la tarea.
-- **Meta** (`GITLAB_MCP_TOOL_SURFACE=meta`): llama a `gitlab_admin` con `action` igual al nombre de la acción, como `alert_metric_image_delete`, y sus parámetros en `params`.
-- **Individual** (`GITLAB_MCP_TOOL_SURFACE=individual`): llama a la herramienta propia de la acción, como `gitlab_delete_alert_metric_image`, pasándole directamente sus parámetros.
+- **Dinámica**, la superficie predeterminada: llama a `gitlab_execute_action` con `action` igual al ID de la acción, como `admin.active_context_collection_update`, y sus parámetros en `params`. `gitlab_find_action` encuentra un ID a partir de una descripción de la tarea.
+- **Meta** (`GITLAB_MCP_TOOL_SURFACE=meta`): llama a `gitlab_admin` con `action` igual al nombre de la acción, como `active_context_collection_update`, y sus parámetros en `params`.
+- **Individual** (`GITLAB_MCP_TOOL_SURFACE=individual`): llama a la herramienta propia de la acción, como `gitlab_admin_active_context_collection_update`, pasándole directamente sus parámetros.
 
 ## Disponibilidad
 
-Todos los niveles sirven el grupo completo, tanto en instancias autogestionadas como en GitLab.com.
+Cuántas de estas acciones sirve una instancia en cada nivel, de un total de 183:
+
+- **Free**: 137
+- **Premium**: 179
+- **Ultimate**: 183
 
 Solo se lista para un token que tenga `admin_mode`: el servidor quita el grupo de todas las superficies a un token cuyos ámbitos conoce y que no lo tiene.
 
-Acciones de solo lectura: 41 de 92, las que conserva un despliegue en modo de solo lectura. A un token con `read_api` y sin `api` se le sirven 41 de las 92.
+Acciones de solo lectura: 74 de 183, las que conserva un despliegue en modo de solo lectura. A un token con `read_api` y sin `api` se le sirven 74 de las 183.
 
 ## Acciones
 
 La descripción de cada acción, y la de cada uno de sus parámetros, es el texto que sirve el servidor para ella en la superficie predeterminada, citado tal cual; por eso está en inglés. Las líneas de token dicen lo que exige GitLab 19.6.1 a un token para las peticiones que envía cada acción; en una instancia con Admin Mode activado, una acción que solo puede ejecutar un administrador necesita además `admin_mode`. Una acción destructiva solo se ejecuta una vez confirmada, salvo que `GITLAB_MCP_YOLO_MODE` (o `AUTOPILOT`) se salte ese paso: la superficie dinámica necesita `confirm: true` en `gitlab_execute_action`, y las otras dos aceptan un parámetro `confirm` o la pregunta del cliente ([Acciones destructivas](/gitlab-mcp-server/es/operations/security/#acciones-destructivas)).
 
-| Acción                                                                           | Individual                                |
-| -------------------------------------------------------------------------------- | ----------------------------------------- |
-| [`admin.alert_metric_image_delete`](#adminalert_metric_image_delete)             | `gitlab_delete_alert_metric_image`        |
-| [`admin.alert_metric_image_list`](#adminalert_metric_image_list)                 | `gitlab_list_alert_metric_images`         |
-| [`admin.alert_metric_image_update`](#adminalert_metric_image_update)             | `gitlab_update_alert_metric_image`        |
-| [`admin.alert_metric_image_upload`](#adminalert_metric_image_upload)             | `gitlab_upload_alert_metric_image`        |
-| [`admin.app_statistics_get`](#adminapp_statistics_get)                           | `gitlab_get_application_statistics`       |
-| [`admin.appearance_get`](#adminappearance_get)                                   | `gitlab_get_appearance`                   |
-| [`admin.appearance_update`](#adminappearance_update)                             | `gitlab_update_appearance`                |
-| [`admin.application_create`](#adminapplication_create)                           | `gitlab_create_application`               |
-| [`admin.application_delete`](#adminapplication_delete)                           | `gitlab_delete_application`               |
-| [`admin.application_list`](#adminapplication_list)                               | `gitlab_list_applications`                |
-| [`admin.application_renew_secret`](#adminapplication_renew_secret)               | `gitlab_renew_application_secret`         |
-| [`admin.broadcast_message_create`](#adminbroadcast_message_create)               | `gitlab_create_broadcast_message`         |
-| [`admin.broadcast_message_delete`](#adminbroadcast_message_delete)               | `gitlab_delete_broadcast_message`         |
-| [`admin.broadcast_message_get`](#adminbroadcast_message_get)                     | `gitlab_get_broadcast_message`            |
-| [`admin.broadcast_message_list`](#adminbroadcast_message_list)                   | `gitlab_list_broadcast_messages`          |
-| [`admin.broadcast_message_update`](#adminbroadcast_message_update)               | `gitlab_update_broadcast_message`         |
-| [`admin.bulk_import_cancel`](#adminbulk_import_cancel)                           | `gitlab_cancel_bulk_import`               |
-| [`admin.bulk_import_entity_failures`](#adminbulk_import_entity_failures)         | `gitlab_list_bulk_import_entity_failures` |
-| [`admin.bulk_import_entity_get`](#adminbulk_import_entity_get)                   | `gitlab_get_bulk_import_entity`           |
-| [`admin.bulk_import_entity_list`](#adminbulk_import_entity_list)                 | `gitlab_list_bulk_import_entities`        |
-| [`admin.bulk_import_get`](#adminbulk_import_get)                                 | `gitlab_get_bulk_import`                  |
-| [`admin.bulk_import_list`](#adminbulk_import_list)                               | `gitlab_list_bulk_imports`                |
-| [`admin.bulk_import_start`](#adminbulk_import_start)                             | `gitlab_start_bulk_import`                |
-| [`admin.cluster_agent_delete`](#admincluster_agent_delete)                       | `gitlab_delete_cluster_agent`             |
-| [`admin.cluster_agent_get`](#admincluster_agent_get)                             | `gitlab_get_cluster_agent`                |
-| [`admin.cluster_agent_list`](#admincluster_agent_list)                           | `gitlab_list_cluster_agents`              |
-| [`admin.cluster_agent_register`](#admincluster_agent_register)                   | `gitlab_register_cluster_agent`           |
-| [`admin.cluster_agent_token_create`](#admincluster_agent_token_create)           | `gitlab_create_cluster_agent_token`       |
-| [`admin.cluster_agent_token_get`](#admincluster_agent_token_get)                 | `gitlab_get_cluster_agent_token`          |
-| [`admin.cluster_agent_token_list`](#admincluster_agent_token_list)               | `gitlab_list_cluster_agent_tokens`        |
-| [`admin.cluster_agent_token_revoke`](#admincluster_agent_token_revoke)           | `gitlab_revoke_cluster_agent_token`       |
-| [`admin.custom_attr_delete`](#admincustom_attr_delete)                           | `gitlab_delete_custom_attribute`          |
-| [`admin.custom_attr_get`](#admincustom_attr_get)                                 | `gitlab_get_custom_attribute`             |
-| [`admin.custom_attr_list`](#admincustom_attr_list)                               | `gitlab_list_custom_attributes`           |
-| [`admin.custom_attr_set`](#admincustom_attr_set)                                 | `gitlab_set_custom_attribute`             |
-| [`admin.db_migration_mark`](#admindb_migration_mark)                             | `gitlab_mark_migration`                   |
-| [`admin.dependency_proxy_delete`](#admindependency_proxy_delete)                 | `gitlab_purge_dependency_proxy`           |
-| [`admin.error_tracking_create`](#adminerror_tracking_create)                     | `gitlab_create_error_tracking_client_key` |
-| [`admin.error_tracking_delete`](#adminerror_tracking_delete)                     | `gitlab_delete_error_tracking_client_key` |
-| [`admin.error_tracking_get_settings`](#adminerror_tracking_get_settings)         | `gitlab_get_error_tracking_settings`      |
-| [`admin.error_tracking_list`](#adminerror_tracking_list)                         | `gitlab_list_error_tracking_client_keys`  |
-| [`admin.error_tracking_update_settings`](#adminerror_tracking_update_settings)   | `gitlab_enable_disable_error_tracking`    |
-| [`admin.feature_delete`](#adminfeature_delete)                                   | `gitlab_delete_feature_flag`              |
-| [`admin.feature_list`](#adminfeature_list)                                       | `gitlab_list_features`                    |
-| [`admin.feature_list_definitions`](#adminfeature_list_definitions)               | `gitlab_list_feature_definitions`         |
-| [`admin.feature_set`](#adminfeature_set)                                         | `gitlab_set_feature_flag`                 |
-| [`admin.import_bitbucket`](#adminimport_bitbucket)                               | `gitlab_import_from_bitbucket_cloud`      |
-| [`admin.import_bitbucket_server`](#adminimport_bitbucket_server)                 | `gitlab_import_from_bitbucket_server`     |
-| [`admin.import_cancel_github`](#adminimport_cancel_github)                       | `gitlab_cancel_github_import`             |
-| [`admin.import_gists`](#adminimport_gists)                                       | `gitlab_import_github_gists`              |
-| [`admin.import_github`](#adminimport_github)                                     | `gitlab_import_from_github`               |
-| [`admin.license_add`](#adminlicense_add)                                         | `gitlab_add_license`                      |
-| [`admin.license_delete`](#adminlicense_delete)                                   | `gitlab_delete_license`                   |
-| [`admin.license_get`](#adminlicense_get)                                         | `gitlab_get_license`                      |
-| [`admin.metadata_get`](#adminmetadata_get)                                       | `gitlab_get_metadata`                     |
-| [`admin.plan_limits_change`](#adminplan_limits_change)                           | `gitlab_change_plan_limits`               |
-| [`admin.plan_limits_get`](#adminplan_limits_get)                                 | `gitlab_get_plan_limits`                  |
-| [`admin.secure_file_create`](#adminsecure_file_create)                           | `gitlab_create_secure_file`               |
-| [`admin.secure_file_delete`](#adminsecure_file_delete)                           | `gitlab_remove_secure_file`               |
-| [`admin.secure_file_get`](#adminsecure_file_get)                                 | `gitlab_show_secure_file`                 |
-| [`admin.secure_file_list`](#adminsecure_file_list)                               | `gitlab_list_secure_files`                |
-| [`admin.settings_get`](#adminsettings_get)                                       | `gitlab_get_settings`                     |
-| [`admin.settings_update`](#adminsettings_update)                                 | `gitlab_update_settings`                  |
-| [`admin.sidekiq_compound_metrics`](#adminsidekiq_compound_metrics)               | `gitlab_get_sidekiq_compound_metrics`     |
-| [`admin.sidekiq_job_stats`](#adminsidekiq_job_stats)                             | `gitlab_get_sidekiq_job_stats`            |
-| [`admin.sidekiq_process_metrics`](#adminsidekiq_process_metrics)                 | `gitlab_get_sidekiq_process_metrics`      |
-| [`admin.sidekiq_queue_metrics`](#adminsidekiq_queue_metrics)                     | `gitlab_get_sidekiq_queue_metrics`        |
-| [`admin.system_hook_add`](#adminsystem_hook_add)                                 | `gitlab_add_system_hook`                  |
-| [`admin.system_hook_delete`](#adminsystem_hook_delete)                           | `gitlab_delete_system_hook`               |
-| [`admin.system_hook_delete_url_variable`](#adminsystem_hook_delete_url_variable) | `gitlab_delete_system_hook_url_variable`  |
-| [`admin.system_hook_edit`](#adminsystem_hook_edit)                               | `gitlab_edit_system_hook`                 |
-| [`admin.system_hook_get`](#adminsystem_hook_get)                                 | `gitlab_get_system_hook`                  |
-| [`admin.system_hook_list`](#adminsystem_hook_list)                               | `gitlab_list_system_hooks`                |
-| [`admin.system_hook_set_url_variable`](#adminsystem_hook_set_url_variable)       | `gitlab_set_system_hook_url_variable`     |
-| [`admin.system_hook_test`](#adminsystem_hook_test)                               | `gitlab_test_system_hook`                 |
-| [`admin.terraform_state_delete`](#adminterraform_state_delete)                   | `gitlab_delete_terraform_state`           |
-| [`admin.terraform_state_get`](#adminterraform_state_get)                         | `gitlab_get_terraform_state`              |
-| [`admin.terraform_state_list`](#adminterraform_state_list)                       | `gitlab_list_terraform_states`            |
-| [`admin.terraform_state_lock`](#adminterraform_state_lock)                       | `gitlab_lock_terraform_state`             |
-| [`admin.terraform_state_unlock`](#adminterraform_state_unlock)                   | `gitlab_unlock_terraform_state`           |
-| [`admin.terraform_version_delete`](#adminterraform_version_delete)               | `gitlab_delete_terraform_state_version`   |
-| [`admin.topic_create`](#admintopic_create)                                       | `gitlab_create_topic`                     |
-| [`admin.topic_delete`](#admintopic_delete)                                       | `gitlab_delete_topic`                     |
-| [`admin.topic_get`](#admintopic_get)                                             | `gitlab_get_topic`                        |
-| [`admin.topic_list`](#admintopic_list)                                           | `gitlab_list_topics`                      |
-| [`admin.topic_update`](#admintopic_update)                                       | `gitlab_update_topic`                     |
-| [`admin.usage_data_metric_definitions`](#adminusage_data_metric_definitions)     | `gitlab_get_metric_definitions`           |
-| [`admin.usage_data_non_sql_metrics`](#adminusage_data_non_sql_metrics)           | `gitlab_get_non_sql_metrics`              |
-| [`admin.usage_data_queries`](#adminusage_data_queries)                           | `gitlab_get_usage_queries`                |
-| [`admin.usage_data_service_ping`](#adminusage_data_service_ping)                 | `gitlab_get_service_ping`                 |
-| [`admin.usage_data_track_event`](#adminusage_data_track_event)                   | `gitlab_track_event`                      |
-| [`admin.usage_data_track_events`](#adminusage_data_track_events)                 | `gitlab_track_events`                     |
+| Acción                                                                                         | Nivel    | Individual                                            |
+| ---------------------------------------------------------------------------------------------- | -------- | ----------------------------------------------------- |
+| [`admin.active_context_collection_update`](#adminactive_context_collection_update)             | Premium  | `gitlab_admin_active_context_collection_update`       |
+| [`admin.active_context_connection_activate`](#adminactive_context_connection_activate)         | Premium  | `gitlab_admin_active_context_connection_activate`     |
+| [`admin.active_context_connection_deactivate`](#adminactive_context_connection_deactivate)     | Premium  | `gitlab_admin_active_context_connection_deactivate`   |
+| [`admin.active_context_connection_list`](#adminactive_context_connection_list)                 | Premium  | `gitlab_admin_active_context_connection_list`         |
+| [`admin.active_context_dead_queue_clear`](#adminactive_context_dead_queue_clear)               | Premium  | `gitlab_admin_active_context_dead_queue_clear`        |
+| [`admin.active_context_dead_queue_replay`](#adminactive_context_dead_queue_replay)             | Premium  | `gitlab_admin_active_context_dead_queue_replay`       |
+| [`admin.active_context_namespace_update`](#adminactive_context_namespace_update)               | Premium  | `gitlab_admin_active_context_namespace_update`        |
+| [`admin.ai_catalog_seed_external_agents`](#adminai_catalog_seed_external_agents)               | Premium  | `gitlab_admin_ai_catalog_seed_external_agents`        |
+| [`admin.alert_metric_image_delete`](#adminalert_metric_image_delete)                           | Free     | `gitlab_delete_alert_metric_image`                    |
+| [`admin.alert_metric_image_list`](#adminalert_metric_image_list)                               | Free     | `gitlab_list_alert_metric_images`                     |
+| [`admin.alert_metric_image_update`](#adminalert_metric_image_update)                           | Free     | `gitlab_update_alert_metric_image`                    |
+| [`admin.alert_metric_image_upload`](#adminalert_metric_image_upload)                           | Free     | `gitlab_upload_alert_metric_image`                    |
+| [`admin.app_statistics_get`](#adminapp_statistics_get)                                         | Free     | `gitlab_get_application_statistics`                   |
+| [`admin.appearance_get`](#adminappearance_get)                                                 | Free     | `gitlab_get_appearance`                               |
+| [`admin.appearance_update`](#adminappearance_update)                                           | Free     | `gitlab_update_appearance`                            |
+| [`admin.application_create`](#adminapplication_create)                                         | Free     | `gitlab_create_application`                           |
+| [`admin.application_delete`](#adminapplication_delete)                                         | Free     | `gitlab_delete_application`                           |
+| [`admin.application_list`](#adminapplication_list)                                             | Free     | `gitlab_list_applications`                            |
+| [`admin.application_renew_secret`](#adminapplication_renew_secret)                             | Free     | `gitlab_renew_application_secret`                     |
+| [`admin.batched_background_migration_get`](#adminbatched_background_migration_get)             | Free     | `gitlab_admin_batched_background_migration_get`       |
+| [`admin.batched_background_migration_list`](#adminbatched_background_migration_list)           | Free     | `gitlab_admin_batched_background_migration_list`      |
+| [`admin.batched_background_migration_pause`](#adminbatched_background_migration_pause)         | Free     | `gitlab_admin_batched_background_migration_pause`     |
+| [`admin.batched_background_migration_resume`](#adminbatched_background_migration_resume)       | Free     | `gitlab_admin_batched_background_migration_resume`    |
+| [`admin.batched_background_operation_get`](#adminbatched_background_operation_get)             | Free     | `gitlab_admin_batched_background_operation_get`       |
+| [`admin.batched_background_operation_list`](#adminbatched_background_operation_list)           | Free     | `gitlab_admin_batched_background_operation_list`      |
+| [`admin.batched_background_operation_restart`](#adminbatched_background_operation_restart)     | Free     | `gitlab_admin_batched_background_operation_restart`   |
+| [`admin.batched_background_operation_stop`](#adminbatched_background_operation_stop)           | Free     | `gitlab_admin_batched_background_operation_stop`      |
+| [`admin.broadcast_message_create`](#adminbroadcast_message_create)                             | Free     | `gitlab_create_broadcast_message`                     |
+| [`admin.broadcast_message_delete`](#adminbroadcast_message_delete)                             | Free     | `gitlab_delete_broadcast_message`                     |
+| [`admin.broadcast_message_get`](#adminbroadcast_message_get)                                   | Free     | `gitlab_get_broadcast_message`                        |
+| [`admin.broadcast_message_list`](#adminbroadcast_message_list)                                 | Free     | `gitlab_list_broadcast_messages`                      |
+| [`admin.broadcast_message_update`](#adminbroadcast_message_update)                             | Free     | `gitlab_update_broadcast_message`                     |
+| [`admin.bulk_import_cancel`](#adminbulk_import_cancel)                                         | Free     | `gitlab_cancel_bulk_import`                           |
+| [`admin.bulk_import_entity_failures`](#adminbulk_import_entity_failures)                       | Free     | `gitlab_list_bulk_import_entity_failures`             |
+| [`admin.bulk_import_entity_get`](#adminbulk_import_entity_get)                                 | Free     | `gitlab_get_bulk_import_entity`                       |
+| [`admin.bulk_import_entity_list`](#adminbulk_import_entity_list)                               | Free     | `gitlab_list_bulk_import_entities`                    |
+| [`admin.bulk_import_get`](#adminbulk_import_get)                                               | Free     | `gitlab_get_bulk_import`                              |
+| [`admin.bulk_import_list`](#adminbulk_import_list)                                             | Free     | `gitlab_list_bulk_imports`                            |
+| [`admin.bulk_import_start`](#adminbulk_import_start)                                           | Free     | `gitlab_start_bulk_import`                            |
+| [`admin.cluster_agent_delete`](#admincluster_agent_delete)                                     | Free     | `gitlab_delete_cluster_agent`                         |
+| [`admin.cluster_agent_get`](#admincluster_agent_get)                                           | Free     | `gitlab_get_cluster_agent`                            |
+| [`admin.cluster_agent_list`](#admincluster_agent_list)                                         | Free     | `gitlab_list_cluster_agents`                          |
+| [`admin.cluster_agent_register`](#admincluster_agent_register)                                 | Free     | `gitlab_register_cluster_agent`                       |
+| [`admin.cluster_agent_token_create`](#admincluster_agent_token_create)                         | Free     | `gitlab_create_cluster_agent_token`                   |
+| [`admin.cluster_agent_token_get`](#admincluster_agent_token_get)                               | Free     | `gitlab_get_cluster_agent_token`                      |
+| [`admin.cluster_agent_token_list`](#admincluster_agent_token_list)                             | Free     | `gitlab_list_cluster_agent_tokens`                    |
+| [`admin.cluster_agent_token_revoke`](#admincluster_agent_token_revoke)                         | Free     | `gitlab_revoke_cluster_agent_token`                   |
+| [`admin.cluster_agent_url_config_create`](#admincluster_agent_url_config_create)               | Ultimate | `gitlab_admin_cluster_agent_url_config_create`        |
+| [`admin.cluster_agent_url_config_delete`](#admincluster_agent_url_config_delete)               | Ultimate | `gitlab_admin_cluster_agent_url_config_delete`        |
+| [`admin.cluster_agent_url_config_get`](#admincluster_agent_url_config_get)                     | Ultimate | `gitlab_admin_cluster_agent_url_config_get`           |
+| [`admin.cluster_agent_url_config_list`](#admincluster_agent_url_config_list)                   | Ultimate | `gitlab_admin_cluster_agent_url_config_list`          |
+| [`admin.credit_card_validation_update`](#admincredit_card_validation_update)                   | Free     | `gitlab_admin_credit_card_validation_update`          |
+| [`admin.custom_attr_delete`](#admincustom_attr_delete)                                         | Free     | `gitlab_delete_custom_attribute`                      |
+| [`admin.custom_attr_get`](#admincustom_attr_get)                                               | Free     | `gitlab_get_custom_attribute`                         |
+| [`admin.custom_attr_list`](#admincustom_attr_list)                                             | Free     | `gitlab_list_custom_attributes`                       |
+| [`admin.custom_attr_set`](#admincustom_attr_set)                                               | Free     | `gitlab_set_custom_attribute`                         |
+| [`admin.data_management_checksum`](#admindata_management_checksum)                             | Premium  | `gitlab_admin_data_management_checksum`               |
+| [`admin.data_management_checksum_all`](#admindata_management_checksum_all)                     | Premium  | `gitlab_admin_data_management_checksum_all`           |
+| [`admin.data_management_get`](#admindata_management_get)                                       | Premium  | `gitlab_admin_data_management_get`                    |
+| [`admin.data_management_list`](#admindata_management_list)                                     | Premium  | `gitlab_admin_data_management_list`                   |
+| [`admin.db_dictionary_table_get`](#admindb_dictionary_table_get)                               | Free     | `gitlab_admin_db_dictionary_table_get`                |
+| [`admin.db_dictionary_table_list`](#admindb_dictionary_table_list)                             | Free     | `gitlab_admin_db_dictionary_table_list`               |
+| [`admin.db_migration_mark`](#admindb_migration_mark)                                           | Free     | `gitlab_mark_migration`                               |
+| [`admin.db_migration_pending_list`](#admindb_migration_pending_list)                           | Free     | `gitlab_admin_db_migration_pending_list`              |
+| [`admin.dependency_proxy_delete`](#admindependency_proxy_delete)                               | Free     | `gitlab_purge_dependency_proxy`                       |
+| [`admin.elasticsearch_namespace_rollback`](#adminelasticsearch_namespace_rollback)             | Premium  | `gitlab_admin_elasticsearch_namespace_rollback`       |
+| [`admin.elasticsearch_namespace_rollout`](#adminelasticsearch_namespace_rollout)               | Premium  | `gitlab_admin_elasticsearch_namespace_rollout`        |
+| [`admin.error_tracking_create`](#adminerror_tracking_create)                                   | Free     | `gitlab_create_error_tracking_client_key`             |
+| [`admin.error_tracking_create_settings`](#adminerror_tracking_create_settings)                 | Free     | `gitlab_admin_error_tracking_create_settings`         |
+| [`admin.error_tracking_delete`](#adminerror_tracking_delete)                                   | Free     | `gitlab_delete_error_tracking_client_key`             |
+| [`admin.error_tracking_get_settings`](#adminerror_tracking_get_settings)                       | Free     | `gitlab_get_error_tracking_settings`                  |
+| [`admin.error_tracking_list`](#adminerror_tracking_list)                                       | Free     | `gitlab_list_error_tracking_client_keys`              |
+| [`admin.error_tracking_update_settings`](#adminerror_tracking_update_settings)                 | Free     | `gitlab_enable_disable_error_tracking`                |
+| [`admin.experiment_assignment_create`](#adminexperiment_assignment_create)                     | Premium  | `gitlab_admin_experiment_assignment_create`           |
+| [`admin.experiment_assignment_delete`](#adminexperiment_assignment_delete)                     | Premium  | `gitlab_admin_experiment_assignment_delete`           |
+| [`admin.experiment_assignment_get`](#adminexperiment_assignment_get)                           | Premium  | `gitlab_admin_experiment_assignment_get`              |
+| [`admin.experiment_cache_delete`](#adminexperiment_cache_delete)                               | Premium  | `gitlab_admin_experiment_cache_delete`                |
+| [`admin.experiment_list`](#adminexperiment_list)                                               | Premium  | `gitlab_admin_experiment_list`                        |
+| [`admin.feature_delete`](#adminfeature_delete)                                                 | Free     | `gitlab_delete_feature_flag`                          |
+| [`admin.feature_list`](#adminfeature_list)                                                     | Free     | `gitlab_list_features`                                |
+| [`admin.feature_list_definitions`](#adminfeature_list_definitions)                             | Free     | `gitlab_list_feature_definitions`                     |
+| [`admin.feature_set`](#adminfeature_set)                                                       | Free     | `gitlab_set_feature_flag`                             |
+| [`admin.import_bitbucket`](#adminimport_bitbucket)                                             | Free     | `gitlab_import_from_bitbucket_cloud`                  |
+| [`admin.import_bitbucket_server`](#adminimport_bitbucket_server)                               | Free     | `gitlab_import_from_bitbucket_server`                 |
+| [`admin.import_cancel_github`](#adminimport_cancel_github)                                     | Free     | `gitlab_cancel_github_import`                         |
+| [`admin.import_gists`](#adminimport_gists)                                                     | Free     | `gitlab_import_github_gists`                          |
+| [`admin.import_github`](#adminimport_github)                                                   | Free     | `gitlab_import_from_github`                           |
+| [`admin.knowledge_graph_namespace_disable`](#adminknowledge_graph_namespace_disable)           | Premium  | `gitlab_admin_knowledge_graph_namespace_disable`      |
+| [`admin.knowledge_graph_namespace_enable`](#adminknowledge_graph_namespace_enable)             | Premium  | `gitlab_admin_knowledge_graph_namespace_enable`       |
+| [`admin.knowledge_graph_namespace_list`](#adminknowledge_graph_namespace_list)                 | Premium  | `gitlab_admin_knowledge_graph_namespace_list`         |
+| [`admin.license_add`](#adminlicense_add)                                                       | Free     | `gitlab_add_license`                                  |
+| [`admin.license_delete`](#adminlicense_delete)                                                 | Free     | `gitlab_delete_license`                               |
+| [`admin.license_get`](#adminlicense_get)                                                       | Free     | `gitlab_get_license`                                  |
+| [`admin.license_get_by_id`](#adminlicense_get_by_id)                                           | Free     | `gitlab_admin_license_get_by_id`                      |
+| [`admin.license_list`](#adminlicense_list)                                                     | Free     | `gitlab_admin_license_list`                           |
+| [`admin.license_refresh_billable_users`](#adminlicense_refresh_billable_users)                 | Free     | `gitlab_admin_license_refresh_billable_users`         |
+| [`admin.license_usage_export`](#adminlicense_usage_export)                                     | Free     | `gitlab_admin_license_usage_export`                   |
+| [`admin.metadata_get`](#adminmetadata_get)                                                     | Free     | `gitlab_get_metadata`                                 |
+| [`admin.namespace_add_on_purchase_create`](#adminnamespace_add_on_purchase_create)             | Premium  | `gitlab_admin_namespace_add_on_purchase_create`       |
+| [`admin.namespace_add_on_purchase_get`](#adminnamespace_add_on_purchase_get)                   | Premium  | `gitlab_admin_namespace_add_on_purchase_get`          |
+| [`admin.namespace_add_on_purchase_update`](#adminnamespace_add_on_purchase_update)             | Premium  | `gitlab_admin_namespace_add_on_purchase_update`       |
+| [`admin.namespace_compute_minutes_create`](#adminnamespace_compute_minutes_create)             | Premium  | `gitlab_admin_namespace_compute_minutes_create`       |
+| [`admin.namespace_compute_minutes_move`](#adminnamespace_compute_minutes_move)                 | Premium  | `gitlab_admin_namespace_compute_minutes_move`         |
+| [`admin.namespace_subscription_create`](#adminnamespace_subscription_create)                   | Premium  | `gitlab_admin_namespace_subscription_create`          |
+| [`admin.namespace_subscription_get`](#adminnamespace_subscription_get)                         | Premium  | `gitlab_admin_namespace_subscription_get`             |
+| [`admin.namespace_subscription_update`](#adminnamespace_subscription_update)                   | Premium  | `gitlab_admin_namespace_subscription_update`          |
+| [`admin.namespace_update`](#adminnamespace_update)                                             | Premium  | `gitlab_admin_namespace_update`                       |
+| [`admin.offline_export_create`](#adminoffline_export_create)                                   | Free     | `gitlab_admin_offline_export_create`                  |
+| [`admin.offline_export_get`](#adminoffline_export_get)                                         | Free     | `gitlab_admin_offline_export_get`                     |
+| [`admin.offline_export_list`](#adminoffline_export_list)                                       | Free     | `gitlab_admin_offline_export_list`                    |
+| [`admin.offline_import_create`](#adminoffline_import_create)                                   | Free     | `gitlab_admin_offline_import_create`                  |
+| [`admin.organization_restore`](#adminorganization_restore)                                     | Free     | `gitlab_admin_organization_restore`                   |
+| [`admin.organization_transfer_users`](#adminorganization_transfer_users)                       | Free     | `gitlab_admin_organization_transfer_users`            |
+| [`admin.plan_limits_change`](#adminplan_limits_change)                                         | Free     | `gitlab_change_plan_limits`                           |
+| [`admin.plan_limits_get`](#adminplan_limits_get)                                               | Free     | `gitlab_get_plan_limits`                              |
+| [`admin.search_migration_get`](#adminsearch_migration_get)                                     | Premium  | `gitlab_admin_search_migration_get`                   |
+| [`admin.search_migration_list`](#adminsearch_migration_list)                                   | Premium  | `gitlab_admin_search_migration_list`                  |
+| [`admin.secure_file_create`](#adminsecure_file_create)                                         | Free     | `gitlab_create_secure_file`                           |
+| [`admin.secure_file_delete`](#adminsecure_file_delete)                                         | Free     | `gitlab_remove_secure_file`                           |
+| [`admin.secure_file_download`](#adminsecure_file_download)                                     | Free     | `gitlab_admin_secure_file_download`                   |
+| [`admin.secure_file_get`](#adminsecure_file_get)                                               | Free     | `gitlab_show_secure_file`                             |
+| [`admin.secure_file_list`](#adminsecure_file_list)                                             | Free     | `gitlab_list_secure_files`                            |
+| [`admin.settings_get`](#adminsettings_get)                                                     | Free     | `gitlab_get_settings`                                 |
+| [`admin.settings_update`](#adminsettings_update)                                               | Free     | `gitlab_update_settings`                              |
+| [`admin.sidekiq_compound_metrics`](#adminsidekiq_compound_metrics)                             | Free     | `gitlab_get_sidekiq_compound_metrics`                 |
+| [`admin.sidekiq_concurrency_limit_delete`](#adminsidekiq_concurrency_limit_delete)             | Free     | `gitlab_admin_sidekiq_concurrency_limit_delete`       |
+| [`admin.sidekiq_concurrency_limit_get`](#adminsidekiq_concurrency_limit_get)                   | Free     | `gitlab_admin_sidekiq_concurrency_limit_get`          |
+| [`admin.sidekiq_concurrency_limit_set`](#adminsidekiq_concurrency_limit_set)                   | Free     | `gitlab_admin_sidekiq_concurrency_limit_set`          |
+| [`admin.sidekiq_job_stats`](#adminsidekiq_job_stats)                                           | Free     | `gitlab_get_sidekiq_job_stats`                        |
+| [`admin.sidekiq_process_metrics`](#adminsidekiq_process_metrics)                               | Free     | `gitlab_get_sidekiq_process_metrics`                  |
+| [`admin.sidekiq_queue_delete`](#adminsidekiq_queue_delete)                                     | Free     | `gitlab_admin_sidekiq_queue_delete`                   |
+| [`admin.sidekiq_queue_metrics`](#adminsidekiq_queue_metrics)                                   | Free     | `gitlab_get_sidekiq_queue_metrics`                    |
+| [`admin.ssh_cert_create`](#adminssh_cert_create)                                               | Free     | `gitlab_admin_ssh_cert_create`                        |
+| [`admin.ssh_cert_delete`](#adminssh_cert_delete)                                               | Free     | `gitlab_admin_ssh_cert_delete`                        |
+| [`admin.ssh_cert_list`](#adminssh_cert_list)                                                   | Free     | `gitlab_admin_ssh_cert_list`                          |
+| [`admin.storage_limit_exclusion_create`](#adminstorage_limit_exclusion_create)                 | Premium  | `gitlab_admin_storage_limit_exclusion_create`         |
+| [`admin.storage_limit_exclusion_delete`](#adminstorage_limit_exclusion_delete)                 | Premium  | `gitlab_admin_storage_limit_exclusion_delete`         |
+| [`admin.storage_limit_exclusion_list`](#adminstorage_limit_exclusion_list)                     | Premium  | `gitlab_admin_storage_limit_exclusion_list`           |
+| [`admin.system_hook_add`](#adminsystem_hook_add)                                               | Free     | `gitlab_add_system_hook`                              |
+| [`admin.system_hook_delete`](#adminsystem_hook_delete)                                         | Free     | `gitlab_delete_system_hook`                           |
+| [`admin.system_hook_delete_custom_header`](#adminsystem_hook_delete_custom_header)             | Free     | `gitlab_admin_system_hook_delete_custom_header`       |
+| [`admin.system_hook_delete_url_variable`](#adminsystem_hook_delete_url_variable)               | Free     | `gitlab_delete_system_hook_url_variable`              |
+| [`admin.system_hook_edit`](#adminsystem_hook_edit)                                             | Free     | `gitlab_edit_system_hook`                             |
+| [`admin.system_hook_get`](#adminsystem_hook_get)                                               | Free     | `gitlab_get_system_hook`                              |
+| [`admin.system_hook_list`](#adminsystem_hook_list)                                             | Free     | `gitlab_list_system_hooks`                            |
+| [`admin.system_hook_set_custom_header`](#adminsystem_hook_set_custom_header)                   | Free     | `gitlab_admin_system_hook_set_custom_header`          |
+| [`admin.system_hook_set_url_variable`](#adminsystem_hook_set_url_variable)                     | Free     | `gitlab_set_system_hook_url_variable`                 |
+| [`admin.system_hook_test`](#adminsystem_hook_test)                                             | Free     | `gitlab_test_system_hook`                             |
+| [`admin.terraform_state_delete`](#adminterraform_state_delete)                                 | Free     | `gitlab_delete_terraform_state`                       |
+| [`admin.terraform_state_download`](#adminterraform_state_download)                             | Free     | `gitlab_admin_terraform_state_download`               |
+| [`admin.terraform_state_get`](#adminterraform_state_get)                                       | Free     | `gitlab_get_terraform_state`                          |
+| [`admin.terraform_state_list`](#adminterraform_state_list)                                     | Free     | `gitlab_list_terraform_states`                        |
+| [`admin.terraform_state_lock`](#adminterraform_state_lock)                                     | Free     | `gitlab_lock_terraform_state`                         |
+| [`admin.terraform_state_protection_rule_create`](#adminterraform_state_protection_rule_create) | Free     | `gitlab_admin_terraform_state_protection_rule_create` |
+| [`admin.terraform_state_protection_rule_delete`](#adminterraform_state_protection_rule_delete) | Free     | `gitlab_admin_terraform_state_protection_rule_delete` |
+| [`admin.terraform_state_protection_rule_list`](#adminterraform_state_protection_rule_list)     | Free     | `gitlab_admin_terraform_state_protection_rule_list`   |
+| [`admin.terraform_state_protection_rule_update`](#adminterraform_state_protection_rule_update) | Free     | `gitlab_admin_terraform_state_protection_rule_update` |
+| [`admin.terraform_state_unlock`](#adminterraform_state_unlock)                                 | Free     | `gitlab_unlock_terraform_state`                       |
+| [`admin.terraform_state_version_download`](#adminterraform_state_version_download)             | Free     | `gitlab_admin_terraform_state_version_download`       |
+| [`admin.terraform_state_write`](#adminterraform_state_write)                                   | Free     | `gitlab_admin_terraform_state_write`                  |
+| [`admin.terraform_version_delete`](#adminterraform_version_delete)                             | Free     | `gitlab_delete_terraform_state_version`               |
+| [`admin.token_identify`](#admintoken_identify)                                                 | Free     | `gitlab_admin_token_identify`                         |
+| [`admin.token_revoke`](#admintoken_revoke)                                                     | Free     | `gitlab_admin_token_revoke`                           |
+| [`admin.topic_create`](#admintopic_create)                                                     | Free     | `gitlab_create_topic`                                 |
+| [`admin.topic_delete`](#admintopic_delete)                                                     | Free     | `gitlab_delete_topic`                                 |
+| [`admin.topic_get`](#admintopic_get)                                                           | Free     | `gitlab_get_topic`                                    |
+| [`admin.topic_list`](#admintopic_list)                                                         | Free     | `gitlab_list_topics`                                  |
+| [`admin.topic_merge`](#admintopic_merge)                                                       | Free     | `gitlab_admin_topic_merge`                            |
+| [`admin.topic_update`](#admintopic_update)                                                     | Free     | `gitlab_update_topic`                                 |
+| [`admin.usage_data_increment_counter`](#adminusage_data_increment_counter)                     | Free     | `gitlab_admin_usage_data_increment_counter`           |
+| [`admin.usage_data_increment_unique_users`](#adminusage_data_increment_unique_users)           | Free     | `gitlab_admin_usage_data_increment_unique_users`      |
+| [`admin.usage_data_metric_definitions`](#adminusage_data_metric_definitions)                   | Free     | `gitlab_get_metric_definitions`                       |
+| [`admin.usage_data_non_sql_metrics`](#adminusage_data_non_sql_metrics)                         | Free     | `gitlab_get_non_sql_metrics`                          |
+| [`admin.usage_data_queries`](#adminusage_data_queries)                                         | Free     | `gitlab_get_usage_queries`                            |
+| [`admin.usage_data_service_ping`](#adminusage_data_service_ping)                               | Free     | `gitlab_get_service_ping`                             |
+| [`admin.usage_data_track_event`](#adminusage_data_track_event)                                 | Free     | `gitlab_track_event`                                  |
+| [`admin.usage_data_track_events`](#adminusage_data_track_events)                               | Free     | `gitlab_track_events`                                 |
+| [`admin.zoekt_namespace_update`](#adminzoekt_namespace_update)                                 | Premium  | `gitlab_admin_zoekt_namespace_update`                 |
+| [`admin.zoekt_node_list`](#adminzoekt_node_list)                                               | Premium  | `gitlab_admin_zoekt_node_list`                        |
+| [`admin.zoekt_node_namespace_assign`](#adminzoekt_node_namespace_assign)                       | Premium  | `gitlab_admin_zoekt_node_namespace_assign`            |
+| [`admin.zoekt_node_namespace_list`](#adminzoekt_node_namespace_list)                           | Premium  | `gitlab_admin_zoekt_node_namespace_list`              |
+| [`admin.zoekt_node_namespace_remove`](#adminzoekt_node_namespace_remove)                       | Premium  | `gitlab_admin_zoekt_node_namespace_remove`            |
+| [`admin.zoekt_project_index`](#adminzoekt_project_index)                                       | Premium  | `gitlab_admin_zoekt_project_index`                    |
+
+### `admin.active_context_collection_update`
+
+> Update an ActiveContext collection's queue options. Returns: the collection with its options. See also: [`admin.active_context_connection_list`](#adminactive_context_connection_list).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `active_context_collection_update`
+- **Herramienta individual**: `gitlab_admin_active_context_collection_update`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Active Context Collection: Update en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: escribe, idempotente
+
+| Parámetro           | Tipo             | Requerido | Descripción                                                                       |
+| ------------------- | ---------------- | --------- | --------------------------------------------------------------------------------- |
+| `collection_id`     | `string/integer` | sí        | Name or numeric ID of the collection                                              |
+| `connection_id`     | `integer`        | no        | ID of the connection the collection belongs to. Defaults to the active connection |
+| `queue_shard_count` | `integer`        | no        | Number of queue shards the collection's items are spread over                     |
+| `queue_shard_limit` | `integer`        | no        | Most queued items processed from each queue shard at a time                       |
+
+### `admin.active_context_connection_activate`
+
+> Activate an ActiveContext connection. GitLab drops the previously active connection's indexed data and deletes it. Requires confirmation. Returns: the connection, now active. See also: [`admin.active_context_connection_list`](#adminactive_context_connection_list), [`admin.active_context_connection_deactivate`](#adminactive_context_connection_deactivate).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `active_context_connection_activate`
+- **Herramienta individual**: `gitlab_admin_active_context_connection_activate`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Active Context Connection: Update en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
+
+| Parámetro       | Tipo      | Requerido | Descripción                                                                                                                                     |
+| --------------- | --------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `connection_id` | `integer` | sí        | ID of the connection to activate. GitLab deactivates the connection active before it, which drops that connection's indexed data and deletes it |
+
+### `admin.active_context_connection_deactivate`
+
+> Deactivate an ActiveContext connection. Requires confirmation. Returns: the connection as it was deactivated. See also: [`admin.active_context_connection_list`](#adminactive_context_connection_list), [`admin.active_context_connection_activate`](#adminactive_context_connection_activate).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `active_context_connection_deactivate`
+- **Herramienta individual**: `gitlab_admin_active_context_connection_deactivate`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Active Context Connection: Update en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
+
+| Parámetro       | Tipo      | Requerido | Descripción                                                           |
+| --------------- | --------- | --------- | --------------------------------------------------------------------- |
+| `connection_id` | `integer` | no        | ID of the connection to deactivate. Defaults to the active connection |
+
+### `admin.active_context_connection_list`
+
+> List ActiveContext connections. Returns: every connection with its name, adapter, prefix and whether it is active. See also: [`admin.active_context_connection_activate`](#adminactive_context_connection_activate), [`admin.active_context_connection_deactivate`](#adminactive_context_connection_deactivate).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `active_context_connection_list`
+- **Herramienta individual**: `gitlab_admin_active_context_connection_list`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Active Context Connection: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: solo lectura, idempotente
+
+Sin parámetros.
+
+### `admin.active_context_dead_queue_clear`
+
+> Clear the ActiveContext dead queue. Requires confirmation. Returns: how many items were cleared. See also: [`admin.active_context_dead_queue_replay`](#adminactive_context_dead_queue_replay).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `active_context_dead_queue_clear`
+- **Herramienta individual**: `gitlab_admin_active_context_dead_queue_clear`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Active Context Dead Queue: Clear en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
+
+Sin parámetros.
+
+### `admin.active_context_dead_queue_replay`
+
+> Replay the ActiveContext dead queue. Returns: whether a task was enqueued, the target queue and the task ID. See also: [`admin.active_context_dead_queue_clear`](#adminactive_context_dead_queue_clear).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `active_context_dead_queue_replay`
+- **Herramienta individual**: `gitlab_admin_active_context_dead_queue_replay`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Active Context Dead Queue: Replay en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: escribe, no idempotente
+
+| Parámetro | Tipo     | Requerido | Descripción                                                                                                        |
+| --------- | -------- | --------- | ------------------------------------------------------------------------------------------------------------------ |
+| `queue`   | `string` | sí        | Name of the queue the dead items are replayed into, such as retry_queue, second_retry_queue, code or code_backfill |
+
+### `admin.active_context_namespace_update`
+
+> Update an ActiveContext enabled namespace's state. Returns: the enabled namespace with its new state. See also: [`admin.active_context_connection_list`](#adminactive_context_connection_list).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `active_context_namespace_update`
+- **Herramienta individual**: `gitlab_admin_active_context_namespace_update`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Active Context Enabled Namespace: Update en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: escribe, idempotente
+
+| Parámetro       | Tipo                          | Requerido | Descripción                                                                           |
+| --------------- | ----------------------------- | --------- | ------------------------------------------------------------------------------------- |
+| `namespace_id`  | `string/integer`              | sí        | ID or full path of the namespace enabled for semantic code search                     |
+| `state`         | `string` (`pending`, `ready`) | sí        | Indexing state to move the enabled namespace to: pending, to index it again, or ready |
+| `connection_id` | `integer`                     | no        | ID of the connection the namespace is enabled on. Defaults to the active connection   |
+
+### `admin.ai_catalog_seed_external_agents`
+
+> Seed the AI catalog's external agents. Returns: GitLab's confirmation message. See also: [`duo.workflow_create`](/gitlab-mcp-server/es/reference/tools/duo/#duoworkflow_create).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `ai_catalog_seed_external_agents`
+- **Herramienta individual**: `gitlab_admin_ai_catalog_seed_external_agents`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: AI Catalog External Agent: Create en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: escribe, no idempotente
+
+Sin parámetros.
 
 ### `admin.alert_metric_image_delete`
 
@@ -333,6 +547,134 @@ Sin parámetros.
 | Parámetro | Tipo      | Requerido | Descripción                                   |
 | --------- | --------- | --------- | --------------------------------------------- |
 | `id`      | `integer` | sí        | Application ID whose secret should be renewed |
+
+### `admin.batched_background_migration_get`
+
+> Get a batched background migration. Returns: the migration with job class, table, column, status, progress and estimate. See also: [`admin.batched_background_migration_list`](#adminbatched_background_migration_list), [`admin.batched_background_migration_resume`](#adminbatched_background_migration_resume).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `batched_background_migration_get`
+- **Herramienta individual**: `gitlab_admin_batched_background_migration_get`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Batched Background Migration: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro  | Tipo      | Requerido | Descripción                                                                            |
+| ---------- | --------- | --------- | -------------------------------------------------------------------------------------- |
+| `id`       | `integer` | sí        | Batched background migration ID, as admin.batched_background_migration_list returns it |
+| `database` | `string`  | no        | Database the migration runs on, such as main or ci. Defaults to main                   |
+
+### `admin.batched_background_migration_list`
+
+> List batched background migrations. Returns: the migrations with id, job class, table, status and progress. See also: [`admin.batched_background_migration_get`](#adminbatched_background_migration_get), [`admin.batched_background_migration_pause`](#adminbatched_background_migration_pause).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `batched_background_migration_list`
+- **Herramienta individual**: `gitlab_admin_batched_background_migration_list`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Batched Background Migration: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro        | Tipo     | Requerido | Descripción                                                                        |
+| ---------------- | -------- | --------- | ---------------------------------------------------------------------------------- |
+| `database`       | `string` | no        | Database to read, such as main or ci. Defaults to main                             |
+| `job_class_name` | `string` | no        | Return only those of this job class, such as CopyColumnUsingBackgroundMigrationJob |
+
+### `admin.batched_background_migration_pause`
+
+> Pause a batched background migration. Requires confirmation. Returns: the migration with its new status. See also: [`admin.batched_background_migration_resume`](#adminbatched_background_migration_resume), [`admin.batched_background_migration_get`](#adminbatched_background_migration_get).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `batched_background_migration_pause`
+- **Herramienta individual**: `gitlab_admin_batched_background_migration_pause`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Batched Background Migration: Run en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
+
+| Parámetro  | Tipo      | Requerido | Descripción                                                                            |
+| ---------- | --------- | --------- | -------------------------------------------------------------------------------------- |
+| `id`       | `integer` | sí        | Batched background migration ID, as admin.batched_background_migration_list returns it |
+| `database` | `string`  | no        | Database the migration runs on, such as main or ci. Defaults to main                   |
+
+### `admin.batched_background_migration_resume`
+
+> Resume a batched background migration. Returns: the migration with its new status. See also: [`admin.batched_background_migration_pause`](#adminbatched_background_migration_pause), [`admin.batched_background_migration_get`](#adminbatched_background_migration_get).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `batched_background_migration_resume`
+- **Herramienta individual**: `gitlab_admin_batched_background_migration_resume`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Batched Background Migration: Run en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: escribe, idempotente
+
+| Parámetro  | Tipo      | Requerido | Descripción                                                                            |
+| ---------- | --------- | --------- | -------------------------------------------------------------------------------------- |
+| `id`       | `integer` | sí        | Batched background migration ID, as admin.batched_background_migration_list returns it |
+| `database` | `string`  | no        | Database the migration runs on, such as main or ci. Defaults to main                   |
+
+### `admin.batched_background_operation_get`
+
+> Get a batched background operation. Returns: the operation with partition, job class, table, column, status and times. See also: [`admin.batched_background_operation_list`](#adminbatched_background_operation_list), [`admin.batched_background_operation_stop`](#adminbatched_background_operation_stop).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `batched_background_operation_get`
+- **Herramienta individual**: `gitlab_admin_batched_background_operation_get`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Batched Background Operation: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro  | Tipo      | Requerido | Descripción                                                                                                                                |
+| ---------- | --------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `id`       | `integer` | sí        | Batched background operation numeric ID: the trailing number of the id admin.batched_background_operation_list shows, 1 for cell_local:1:1 |
+| `database` | `string`  | no        | Database the operation runs on, such as main or ci. Defaults to main                                                                       |
+
+### `admin.batched_background_operation_list`
+
+> List batched background operations. Returns: the operations with their cell_local id, partition, job class, table and status. See also: [`admin.batched_background_operation_get`](#adminbatched_background_operation_get), [`admin.batched_background_migration_list`](#adminbatched_background_migration_list).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `batched_background_operation_list`
+- **Herramienta individual**: `gitlab_admin_batched_background_operation_list`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Batched Background Operation: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro        | Tipo     | Requerido | Descripción                                                                        |
+| ---------------- | -------- | --------- | ---------------------------------------------------------------------------------- |
+| `database`       | `string` | no        | Database to read, such as main or ci. Defaults to main                             |
+| `job_class_name` | `string` | no        | Return only those of this job class, such as CopyColumnUsingBackgroundMigrationJob |
+
+### `admin.batched_background_operation_restart`
+
+> Restart a batched background operation. Returns: the operation with its new status. See also: [`admin.batched_background_operation_stop`](#adminbatched_background_operation_stop), [`admin.batched_background_operation_get`](#adminbatched_background_operation_get).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `batched_background_operation_restart`
+- **Herramienta individual**: `gitlab_admin_batched_background_operation_restart`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Batched Background Operation: Run en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: escribe, idempotente
+
+| Parámetro  | Tipo      | Requerido | Descripción                                                                                                                                |
+| ---------- | --------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `id`       | `integer` | sí        | Batched background operation numeric ID: the trailing number of the id admin.batched_background_operation_list shows, 1 for cell_local:1:1 |
+| `database` | `string`  | no        | Database the operation runs on, such as main or ci. Defaults to main                                                                       |
+
+### `admin.batched_background_operation_stop`
+
+> Stop a batched background operation. Requires confirmation. Returns: the operation with its new status. See also: [`admin.batched_background_operation_restart`](#adminbatched_background_operation_restart), [`admin.batched_background_operation_get`](#adminbatched_background_operation_get).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `batched_background_operation_stop`
+- **Herramienta individual**: `gitlab_admin_batched_background_operation_stop`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Batched Background Operation: Run en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
+
+| Parámetro  | Tipo      | Requerido | Descripción                                                                                                                                |
+| ---------- | --------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `id`       | `integer` | sí        | Batched background operation numeric ID: the trailing number of the id admin.batched_background_operation_list shows, 1 for cell_local:1:1 |
+| `database` | `string`  | no        | Database the operation runs on, such as main or ci. Defaults to main                                                                       |
 
 ### `admin.broadcast_message_create`
 
@@ -687,6 +1029,102 @@ Sin parámetros.
 | `project_id` | `string/integer` | sí        | Project ID or URL-encoded path |
 | `token_id`   | `integer`        | sí        | Token ID                       |
 
+### `admin.cluster_agent_url_config_create`
+
+> Create an agent URL configuration. Returns: the configuration, with the public key GitLab generated for JWT. The client key is never returned. See also: [`admin.cluster_agent_url_config_list`](#admincluster_agent_url_config_list), [`admin.cluster_agent_token_list`](#admincluster_agent_token_list).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `cluster_agent_url_config_create`
+- **Herramienta individual**: `gitlab_admin_cluster_agent_url_config_create`
+- **Nivel**: Ultimate
+- **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Cluster Agent URL Configuration: Create en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: escribe, no idempotente
+
+| Parámetro     | Tipo             | Requerido | Descripción                                                                                                                                                                        |
+| ------------- | ---------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `agent_id`    | `integer`        | sí        | Agent ID, as admin.cluster_agent_list returns it                                                                                                                                   |
+| `project_id`  | `string/integer` | sí        | Project ID or URL-encoded path                                                                                                                                                     |
+| `url`         | `string`         | sí        | URL GitLab connects to the agent at, such as `grpcs://agent.example.com:443`                                                                                                       |
+| `ca_cert`     | `string`         | no        | CA certificate in PEM format that verifies the agent endpoint                                                                                                                      |
+| `client_cert` | `string`         | no        | Client certificate in PEM format for mTLS, given together with client_key. Leave both out for JWT authentication, for which GitLab generates a key pair and answers its public key |
+| `client_key`  | `string`         | no        | Client private key in PEM format for mTLS, given together with client_cert. GitLab stores it and never answers it back                                                             |
+| `tls_host`    | `string`         | no        | Host name to verify the agent endpoint's TLS certificate against                                                                                                                   |
+
+### `admin.cluster_agent_url_config_delete`
+
+> Delete an agent URL configuration. Returns: a success status. See also: [`admin.cluster_agent_url_config_list`](#admincluster_agent_url_config_list), [`admin.cluster_agent_get`](#admincluster_agent_get).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `cluster_agent_url_config_delete`
+- **Herramienta individual**: `gitlab_admin_cluster_agent_url_config_delete`
+- **Nivel**: Ultimate
+- **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Cluster Agent URL Configuration: Delete en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
+
+| Parámetro              | Tipo             | Requerido | Descripción                                                             |
+| ---------------------- | ---------------- | --------- | ----------------------------------------------------------------------- |
+| `agent_id`             | `integer`        | sí        | Agent ID, as admin.cluster_agent_list returns it                        |
+| `project_id`           | `string/integer` | sí        | Project ID or URL-encoded path                                          |
+| `url_configuration_id` | `integer`        | sí        | URL configuration ID, as admin.cluster_agent_url_config_list returns it |
+
+### `admin.cluster_agent_url_config_get`
+
+> Get an agent URL configuration. Returns: the configuration with its URL, TLS host, CA and client certificates and generated public key. See also: [`admin.cluster_agent_url_config_list`](#admincluster_agent_url_config_list), [`admin.cluster_agent_url_config_delete`](#admincluster_agent_url_config_delete).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `cluster_agent_url_config_get`
+- **Herramienta individual**: `gitlab_admin_cluster_agent_url_config_get`
+- **Nivel**: Ultimate
+- **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Cluster Agent URL Configuration: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro              | Tipo             | Requerido | Descripción                                                             |
+| ---------------------- | ---------------- | --------- | ----------------------------------------------------------------------- |
+| `agent_id`             | `integer`        | sí        | Agent ID, as admin.cluster_agent_list returns it                        |
+| `project_id`           | `string/integer` | sí        | Project ID or URL-encoded path                                          |
+| `url_configuration_id` | `integer`        | sí        | URL configuration ID, as admin.cluster_agent_url_config_list returns it |
+
+### `admin.cluster_agent_url_config_list`
+
+> List an agent's URL configurations. Returns: the configuration the agent holds, if any, with its URL and authentication. See also: [`admin.cluster_agent_url_config_get`](#admincluster_agent_url_config_get), [`admin.cluster_agent_get`](#admincluster_agent_get).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `cluster_agent_url_config_list`
+- **Herramienta individual**: `gitlab_admin_cluster_agent_url_config_list`
+- **Nivel**: Ultimate
+- **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Cluster Agent URL Configuration: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro    | Tipo             | Requerido | Descripción                                      |
+| ------------ | ---------------- | --------- | ------------------------------------------------ |
+| `agent_id`   | `integer`        | sí        | Agent ID, as admin.cluster_agent_list returns it |
+| `project_id` | `string/integer` | sí        | Project ID or URL-encoded path                   |
+
+### `admin.credit_card_validation_update`
+
+> Record a user's credit card validation, through a route GitLab deprecated in 17.7. Returns: the user ID and the validation time, nothing of the card. See also: [`user.get`](/gitlab-mcp-server/es/reference/tools/user/#userget).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `credit_card_validation_update`
+- **Herramienta individual**: `gitlab_admin_credit_card_validation_update`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Credit Card Validation: Update en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: escribe, idempotente
+
+| Parámetro                      | Tipo             | Requerido | Descripción                                                                                                                   |
+| ------------------------------ | ---------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `credit_card_expiration_month` | `integer`        | sí        | Month the card expires, 1 to 12                                                                                               |
+| `credit_card_expiration_year`  | `integer`        | sí        | Year the card expires                                                                                                         |
+| `credit_card_holder_name`      | `string`         | sí        | Name of the card's holder                                                                                                     |
+| `credit_card_mask_number`      | `string`         | sí        | Exactly the last four digits of the card's number, never the whole number. Any other value is refused before anything is sent |
+| `credit_card_type`             | `string`         | sí        | Card network, such as visa or mastercard                                                                                      |
+| `credit_card_validated_at`     | `string`         | sí        | Moment the card was validated, an ISO 8601 date and time                                                                      |
+| `user_id`                      | `string/integer` | sí        | Numeric ID of the user. A username is refused before anything is sent                                                         |
+| `stripe_card_fingerprint`      | `string`         | no        | Stripe fingerprint of the card                                                                                                |
+| `stripe_payment_method_xid`    | `string`         | no        | ID of the Stripe payment method                                                                                               |
+| `stripe_setup_intent_xid`      | `string`         | no        | ID of the Stripe setup intent                                                                                                 |
+| `zuora_payment_method_xid`     | `string`         | no        | ID of the Zuora payment method                                                                                                |
+
 ### `admin.custom_attr_delete`
 
 > Delete a custom attribute. Returns: a success status. See also: [`admin.custom_attr_get`](#admincustom_attr_get), [`admin.custom_attr_set`](#admincustom_attr_set).
@@ -755,6 +1193,109 @@ Sin parámetros.
 | `resource_type` | `string` (`user`, `group`, `project`) | sí        | Resource type: user, group, or project                                                      |
 | `value`         | `string`                              | sí        | Attribute value                                                                             |
 
+### `admin.data_management_checksum`
+
+> Recalculate a record's checksum. Returns: the record with its checksum information. See also: [`admin.data_management_get`](#admindata_management_get), [`admin.data_management_checksum_all`](#admindata_management_checksum_all).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `data_management_checksum`
+- **Herramienta individual**: `gitlab_admin_data_management_checksum`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Admin Data Management: Update en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: escribe, idempotente
+
+| Parámetro           | Tipo      | Requerido | Descripción                                                               |
+| ------------------- | --------- | --------- | ------------------------------------------------------------------------- |
+| `model_name`        | `string`  | sí        | Plural name of the data model, such as projects or uploads                |
+| `record_identifier` | `integer` | sí        | The record's integer identifier, as admin.data_management_list returns it |
+
+### `admin.data_management_checksum_all`
+
+> Recalculate a model's checksums. Returns: GitLab's status and message for the queued recalculation. See also: [`admin.data_management_list`](#admindata_management_list), [`admin.data_management_checksum`](#admindata_management_checksum).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `data_management_checksum_all`
+- **Herramienta individual**: `gitlab_admin_data_management_checksum_all`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Admin Data Management: Update en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: escribe, idempotente
+
+| Parámetro        | Tipo                                                    | Requerido | Descripción                                                                                          |
+| ---------------- | ------------------------------------------------------- | --------- | ---------------------------------------------------------------------------------------------------- |
+| `model_name`     | `string`                                                | sí        | Plural name of the data model, such as projects or uploads                                           |
+| `checksum_state` | `string` (`started`, `succeeded`, `failed`, `disabled`) | no        | Recalculate only the records in this checksum state: started, succeeded, failed or disabled          |
+| `identifiers`    | `string[]`                                              | no        | Recalculate only the records with these identifiers: integers, or base64 strings for a composite key |
+
+### `admin.data_management_get`
+
+> Get a data management record. Returns: the record with model class, size and checksum information. See also: [`admin.data_management_list`](#admindata_management_list), [`admin.data_management_checksum`](#admindata_management_checksum).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `data_management_get`
+- **Herramienta individual**: `gitlab_admin_data_management_get`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Admin Data Management: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro           | Tipo             | Requerido | Descripción                                                                                                          |
+| ------------------- | ---------------- | --------- | -------------------------------------------------------------------------------------------------------------------- |
+| `model_name`        | `string`         | sí        | Plural name of the data model, such as projects or uploads                                                           |
+| `record_identifier` | `string/integer` | sí        | The record's identifier as admin.data_management_list returns it: an integer, or a base64 string for a composite key |
+
+### `admin.data_management_list`
+
+> List data management records. Returns: the records with identifier, model class, size and checksum information, with pagination. See also: [`admin.data_management_get`](#admindata_management_get), [`admin.data_management_checksum_all`](#admindata_management_checksum_all).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `data_management_list`
+- **Herramienta individual**: `gitlab_admin_data_management_list`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Admin Data Management: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro        | Tipo                                                               | Requerido | Descripción                                                                                                                                                                                                                                                                                                             |
+| ---------------- | ------------------------------------------------------------------ | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `model_name`     | `string`                                                           | sí        | Plural name of the data model, such as projects, lfs_objects, uploads or job_artifacts                                                                                                                                                                                                                                  |
+| `checksum_state` | `string` (`pending`, `started`, `succeeded`, `failed`, `disabled`) | no        | Return only the records in this checksum state: pending, started, succeeded, failed or disabled. Needs a model Geo verifies                                                                                                                                                                                             |
+| `identifiers`    | `string[]`                                                         | no        | Return only the records with these identifiers: integers, or the base64 strings GitLab answers for a composite key                                                                                                                                                                                                      |
+| `page`           | `integer`                                                          | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.                                                                                                                                                                                                   |
+| `page_token`     | `string`                                                           | no        | Next page of a keyset listing: the next_page_token of the previous response of this action, passed back unchanged. It carries the position and every filter of the listing as GitLab read them, and those are what the next page is asked with, whatever filters are sent beside it. Leave it empty for the first page. |
+| `pagination`     | `string`                                                           | no        | Pagination method: 'keyset' for keyset-based pagination on large ordered result sets, or 'offset' (the default). Keyset avoids deep-offset cost, and a keyset page names the next one in next_page_token rather than next_page.                                                                                         |
+| `per_page`       | `integer`                                                          | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.                                                                                                                                                                                                   |
+| `sort`           | `string` (`asc`, `desc`)                                           | no        | Order of the records by their identifier with pagination keyset: asc (the default) or desc. GitLab reads it only on a keyset listing, and answers pages by offset in ascending order whatever it says                                                                                                                   |
+
+### `admin.db_dictionary_table_get`
+
+> Get a database dictionary table. Returns: the table with its size and feature categories. See also: [`admin.db_dictionary_table_list`](#admindb_dictionary_table_list).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `db_dictionary_table_get`
+- **Herramienta individual**: `gitlab_admin_db_dictionary_table_get`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Database Dictionary: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro       | Tipo     | Requerido | Descripción                               |
+| --------------- | -------- | --------- | ----------------------------------------- |
+| `database_name` | `string` | sí        | Database the table belongs to: main or ci |
+| `table_name`    | `string` | sí        | Name of the table, such as projects       |
+
+### `admin.db_dictionary_table_list`
+
+> List database dictionary tables. Returns: every table of the database with its size and feature categories. See also: [`admin.db_dictionary_table_get`](#admindb_dictionary_table_get), [`admin.db_migration_pending_list`](#admindb_migration_pending_list).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `db_dictionary_table_list`
+- **Herramienta individual**: `gitlab_admin_db_dictionary_table_list`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Database Dictionary: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro       | Tipo                                                | Requerido | Descripción                                                                        |
+| --------------- | --------------------------------------------------- | --------- | ---------------------------------------------------------------------------------- |
+| `database_name` | `string`                                            | sí        | Database whose tables are listed, such as main or ci                               |
+| `table_size`    | `string` (`small`, `medium`, `large`, `over_limit`) | no        | Return only tables of this size classification: small, medium, large or over_limit |
+
 ### `admin.db_migration_mark`
 
 > Mark a database migration as complete. Returns: a success status. See also: [`admin.settings_get`](#adminsettings_get), [`admin.metadata_get`](#adminmetadata_get).
@@ -771,6 +1312,21 @@ Sin parámetros.
 | `version`  | `integer` | sí        | Migration version number to mark as successful       |
 | `database` | `string`  | no        | Database the migration belongs to. Defaults to main. |
 
+### `admin.db_migration_pending_list`
+
+> List pending database migrations. Returns: the pending migrations with version, name and filename, the database and how many are pending. See also: [`admin.db_migration_mark`](#admindb_migration_mark), [`admin.batched_background_migration_list`](#adminbatched_background_migration_list).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `db_migration_pending_list`
+- **Herramienta individual**: `gitlab_admin_db_migration_pending_list`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Database Migration: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro  | Tipo     | Requerido | Descripción                                                              |
+| ---------- | -------- | --------- | ------------------------------------------------------------------------ |
+| `database` | `string` | no        | Database to read the migrations of, such as main or ci. Defaults to main |
+
 ### `admin.dependency_proxy_delete`
 
 > Purge a group's dependency proxy cache. Returns: a success status. See also: [`group.get`](/gitlab-mcp-server/es/reference/tools/group/#groupget), [`admin.settings_get`](#adminsettings_get).
@@ -786,6 +1342,38 @@ Sin parámetros.
 | ---------- | ---------------- | --------- | ---------------------------- |
 | `group_id` | `string/integer` | sí        | Group ID or URL-encoded path |
 
+### `admin.elasticsearch_namespace_rollback`
+
+> Roll back Elasticsearch indexing to a share of namespaces. Requires confirmation. Returns: the ID of the queued job. See also: [`admin.elasticsearch_namespace_rollout`](#adminelasticsearch_namespace_rollout).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `elasticsearch_namespace_rollback`
+- **Herramienta individual**: `gitlab_admin_elasticsearch_namespace_rollback`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Elasticsearch Indexed Namespace: Update en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
+
+| Parámetro    | Tipo                                                                                                                                          | Requerido | Descripción                                                                            |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------- | --------- | -------------------------------------------------------------------------------------- |
+| `percentage` | `integer`                                                                                                                                     | sí        | Percentage of the plan's namespaces, from 0 to 100                                     |
+| `plan`       | `string` (`bronze`, `silver`, `premium`, `gold`, `ultimate`, `ultimate_trial`, `ultimate_trial_paid_customer`, `premium_trial`, `opensource`) | sí        | Subscription plan whose namespaces are rolled out or back, such as premium or ultimate |
+
+### `admin.elasticsearch_namespace_rollout`
+
+> Roll out Elasticsearch indexing to a share of namespaces. Returns: the ID of the queued job. See also: [`admin.elasticsearch_namespace_rollback`](#adminelasticsearch_namespace_rollback).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `elasticsearch_namespace_rollout`
+- **Herramienta individual**: `gitlab_admin_elasticsearch_namespace_rollout`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Elasticsearch Indexed Namespace: Update en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: escribe, idempotente
+
+| Parámetro    | Tipo                                                                                                                                          | Requerido | Descripción                                                                            |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------- | --------- | -------------------------------------------------------------------------------------- |
+| `percentage` | `integer`                                                                                                                                     | sí        | Percentage of the plan's namespaces, from 0 to 100                                     |
+| `plan`       | `string` (`bronze`, `silver`, `premium`, `gold`, `ultimate`, `ultimate_trial`, `ultimate_trial_paid_customer`, `premium_trial`, `opensource`) | sí        | Subscription plan whose namespaces are rolled out or back, such as premium or ultimate |
+
 ### `admin.error_tracking_create`
 
 > Create an error-tracking client key. Returns: the created client key with public_key and sentry_dsn. See also: [`admin.error_tracking_list`](#adminerror_tracking_list), [`admin.error_tracking_get_settings`](#adminerror_tracking_get_settings).
@@ -800,6 +1388,23 @@ Sin parámetros.
 | Parámetro    | Tipo             | Requerido | Descripción                    |
 | ------------ | ---------------- | --------- | ------------------------------ |
 | `project_id` | `string/integer` | sí        | Project ID or URL-encoded path |
+
+### `admin.error_tracking_create_settings`
+
+> Create error tracking settings. Returns: the settings with the active and integrated flags. See also: [`admin.error_tracking_get_settings`](#adminerror_tracking_get_settings), [`admin.error_tracking_update_settings`](#adminerror_tracking_update_settings).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `error_tracking_create_settings`
+- **Herramienta individual**: `gitlab_admin_error_tracking_create_settings`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Error Tracking Setting: Update en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: escribe, idempotente
+
+| Parámetro    | Tipo             | Requerido | Descripción                                                                            |
+| ------------ | ---------------- | --------- | -------------------------------------------------------------------------------------- |
+| `active`     | `boolean`        | sí        | Whether error tracking is enabled once the settings exist                              |
+| `integrated` | `boolean`        | sí        | Whether the project uses GitLab's integrated error tracking backend rather than Sentry |
+| `project_id` | `string/integer` | sí        | Project ID or URL-encoded path                                                         |
 
 ### `admin.error_tracking_delete`
 
@@ -867,6 +1472,83 @@ Sin parámetros.
 | `active`     | `boolean`        | sí        | Enable or disable error tracking |
 | `project_id` | `string/integer` | sí        | Project ID or URL-encoded path   |
 | `integrated` | `boolean`        | no        | Use integrated error tracking    |
+
+### `admin.experiment_assignment_create`
+
+> Force an experiment assignment. Returns: the experiment, variant, context key and whether it is cached. See also: [`admin.experiment_assignment_delete`](#adminexperiment_assignment_delete).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `experiment_assignment_create`
+- **Herramienta individual**: `gitlab_admin_experiment_assignment_create`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Experiment Assignment: Create en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: escribe, no idempotente
+
+| Parámetro         | Tipo     | Requerido | Descripción                                                      |
+| ----------------- | -------- | --------- | ---------------------------------------------------------------- |
+| `experiment_name` | `string` | sí        | Name of the experiment, as admin.experiment_list shows it in key |
+| `variant`         | `string` | sí        | Variant to assign, such as control or candidate                  |
+| `context`         | `object` | no        | The context of the assignment. Leave it out for the caller's own |
+
+### `admin.experiment_assignment_delete`
+
+> Clear an experiment assignment. Requires confirmation. Returns: a deletion confirmation. See also: [`admin.experiment_assignment_get`](#adminexperiment_assignment_get).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `experiment_assignment_delete`
+- **Herramienta individual**: `gitlab_admin_experiment_assignment_delete`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Experiment Assignment: Delete en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
+
+| Parámetro         | Tipo     | Requerido | Descripción                                                      |
+| ----------------- | -------- | --------- | ---------------------------------------------------------------- |
+| `experiment_name` | `string` | sí        | Name of the experiment, as admin.experiment_list shows it in key |
+| `context`         | `object` | no        | The context of the assignment. Leave it out for the caller's own |
+
+### `admin.experiment_assignment_get`
+
+> Get an experiment assignment. Returns: the experiment, variant, context key and whether it is cached. See also: [`admin.experiment_assignment_create`](#adminexperiment_assignment_create).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `experiment_assignment_get`
+- **Herramienta individual**: `gitlab_admin_experiment_assignment_get`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Experiment: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro         | Tipo     | Requerido | Descripción                                                      |
+| ----------------- | -------- | --------- | ---------------------------------------------------------------- |
+| `experiment_name` | `string` | sí        | Name of the experiment, as admin.experiment_list shows it in key |
+| `context`         | `object` | no        | The context of the assignment. Leave it out for the caller's own |
+
+### `admin.experiment_cache_delete`
+
+> Delete an experiment's cached assignments. Requires confirmation. Returns: a deletion confirmation. See also: [`admin.experiment_list`](#adminexperiment_list).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `experiment_cache_delete`
+- **Herramienta individual**: `gitlab_admin_experiment_cache_delete`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Experiment Cache: Delete en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
+
+| Parámetro | Tipo     | Requerido | Descripción                                                                                                                |
+| --------- | -------- | --------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `name`    | `string` | sí        | Cache key of the experiment, its name. GitLab clears any matching cache entry, even one of an experiment no longer defined |
+
+### `admin.experiment_list`
+
+> List experiments. Returns: the experiments with key, context keys, definition and current rollout status. See also: [`admin.experiment_assignment_get`](#adminexperiment_assignment_get).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `experiment_list`
+- **Herramienta individual**: `gitlab_admin_experiment_list`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Experiment: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: solo lectura, idempotente
+
+Sin parámetros.
 
 ### `admin.feature_delete`
 
@@ -1025,6 +1707,49 @@ Sin parámetros.
 | `optional_stages`       | `object`                               | no        | Optional import stages to enable (each defaults to disabled when omitted)                                |
 | `timeout_strategy`      | `string` (`optimistic`, `pessimistic`) | no        | Timeout strategy (optimistic or pessimistic)                                                             |
 
+### `admin.knowledge_graph_namespace_disable`
+
+> Disable the Knowledge Graph for a namespace. Requires confirmation. Returns: a confirmation that it was disabled. See also: [`admin.knowledge_graph_namespace_enable`](#adminknowledge_graph_namespace_enable), [`admin.knowledge_graph_namespace_list`](#adminknowledge_graph_namespace_list).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `knowledge_graph_namespace_disable`
+- **Herramienta individual**: `gitlab_admin_knowledge_graph_namespace_disable`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Knowledge Graph Enabled Namespace: Delete en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
+
+| Parámetro      | Tipo             | Requerido | Descripción                                             |
+| -------------- | ---------------- | --------- | ------------------------------------------------------- |
+| `namespace_id` | `string/integer` | sí        | ID or full path of a root namespace (a top-level group) |
+
+### `admin.knowledge_graph_namespace_enable`
+
+> Enable the Knowledge Graph for a namespace. Returns: the enabled namespace. See also: [`admin.knowledge_graph_namespace_list`](#adminknowledge_graph_namespace_list), [`admin.knowledge_graph_namespace_disable`](#adminknowledge_graph_namespace_disable).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `knowledge_graph_namespace_enable`
+- **Herramienta individual**: `gitlab_admin_knowledge_graph_namespace_enable`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Knowledge Graph Enabled Namespace: Create en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: escribe, idempotente
+
+| Parámetro      | Tipo             | Requerido | Descripción                                             |
+| -------------- | ---------------- | --------- | ------------------------------------------------------- |
+| `namespace_id` | `string/integer` | sí        | ID or full path of a root namespace (a top-level group) |
+
+### `admin.knowledge_graph_namespace_list`
+
+> List Knowledge Graph namespaces. Returns: the enabled namespaces with their root namespace and time. See also: [`admin.knowledge_graph_namespace_enable`](#adminknowledge_graph_namespace_enable), [`admin.knowledge_graph_namespace_disable`](#adminknowledge_graph_namespace_disable).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `knowledge_graph_namespace_list`
+- **Herramienta individual**: `gitlab_admin_knowledge_graph_namespace_list`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Knowledge Graph Enabled Namespace: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: solo lectura, idempotente
+
+Sin parámetros.
+
 ### `admin.license_add`
 
 > Add a GitLab Enterprise license. Returns: the installed license with plan, expiration, and entitlements. See also: [`admin.license_get`](#adminlicense_get), [`admin.license_delete`](#adminlicense_delete).
@@ -1068,6 +1793,62 @@ Sin parámetros.
 
 Sin parámetros.
 
+### `admin.license_get_by_id`
+
+> Get a license by id. Returns: the license with plan, dates, licensee, add-ons, user limit and active users. See also: [`admin.license_list`](#adminlicense_list), [`admin.license_delete`](#adminlicense_delete).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `license_get_by_id`
+- **Herramienta individual**: `gitlab_admin_license_get_by_id`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: License: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro | Tipo      | Requerido | Descripción                         |
+| --------- | --------- | --------- | ----------------------------------- |
+| `id`      | `integer` | sí        | License ID, from admin.license_list |
+
+### `admin.license_list`
+
+> List all licenses. Returns: the licenses with id, plan, dates, licensee, add-ons and user limit. See also: [`admin.license_get_by_id`](#adminlicense_get_by_id), [`admin.license_get`](#adminlicense_get).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `license_list`
+- **Herramienta individual**: `gitlab_admin_license_list`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: License: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: solo lectura, idempotente
+
+Sin parámetros.
+
+### `admin.license_refresh_billable_users`
+
+> Recalculate a license's billable users. Returns: GitLab's acceptance. See also: [`admin.license_get_by_id`](#adminlicense_get_by_id).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `license_refresh_billable_users`
+- **Herramienta individual**: `gitlab_admin_license_refresh_billable_users`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: License Billable User: Refresh en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: escribe, idempotente
+
+| Parámetro | Tipo      | Requerido | Descripción                         |
+| --------- | --------- | --------- | ----------------------------------- |
+| `id`      | `integer` | sí        | License ID, from admin.license_list |
+
+### `admin.license_usage_export`
+
+> Download the license usage export, its license key redacted. With an offline cloud license GitLab records the export in an instance setting. Returns: the CSV content and its size. See also: [`admin.license_get`](#adminlicense_get).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `license_usage_export`
+- **Herramienta individual**: `gitlab_admin_license_usage_export`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: License: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: escribe, idempotente
+
+Sin parámetros.
+
 ### `admin.metadata_get`
 
 > Get GitLab instance metadata such as version, revision, KAS endpoints, enterprise edition flag, and the plan the instance is licensed for (GitLab 19.6 and later). Returns: the current instance metadata object. See also: [`server.status`](/gitlab-mcp-server/es/reference/tools/server/#serverstatus), [`admin.settings_get`](#adminsettings_get), [`admin.app_statistics_get`](#adminapp_statistics_get).
@@ -1080,6 +1861,289 @@ Sin parámetros.
 - **Comportamiento**: solo lectura, idempotente
 
 Sin parámetros.
+
+### `admin.namespace_add_on_purchase_create`
+
+> Record a namespace's add-on purchase, through a route GitLab deprecated in 17.7. Returns: the purchase with add-on, quantity, dates and purchase ID. See also: [`admin.namespace_add_on_purchase_get`](#adminnamespace_add_on_purchase_get).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `namespace_add_on_purchase_create`
+- **Herramienta individual**: `gitlab_admin_namespace_add_on_purchase_create`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Add On Purchase: Create en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: escribe, no idempotente
+
+| Parámetro      | Tipo             | Requerido | Descripción                                                    |
+| -------------- | ---------------- | --------- | -------------------------------------------------------------- |
+| `add_on_name`  | `string`         | sí        | Name of the add-on, such as code_suggestions or duo_enterprise |
+| `expires_on`   | `string`         | sí        | Date the purchase expires, YYYY-MM-DD                          |
+| `namespace_id` | `string/integer` | sí        | Namespace ID or full path, not URL-encoded                     |
+| `purchase_xid` | `string`         | sí        | Identifier of the purchase, such as the subscription name      |
+| `quantity`     | `integer`        | sí        | Number of seats purchased                                      |
+| `started_on`   | `string`         | sí        | Date the purchase takes effect, YYYY-MM-DD                     |
+| `trial`        | `boolean`        | no        | Whether the purchase is a trial. GitLab defaults to false      |
+
+### `admin.namespace_add_on_purchase_get`
+
+> Get a namespace's add-on purchase, through a route GitLab deprecated in 17.7. Returns: the purchase with add-on, quantity, dates and purchase ID. See also: [`admin.namespace_add_on_purchase_update`](#adminnamespace_add_on_purchase_update).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `namespace_add_on_purchase_get`
+- **Herramienta individual**: `gitlab_admin_namespace_add_on_purchase_get`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Add On Purchase: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro      | Tipo             | Requerido | Descripción                                                    |
+| -------------- | ---------------- | --------- | -------------------------------------------------------------- |
+| `add_on_name`  | `string`         | sí        | Name of the add-on, such as code_suggestions or duo_enterprise |
+| `namespace_id` | `string/integer` | sí        | Namespace ID or full path, not URL-encoded                     |
+
+### `admin.namespace_add_on_purchase_update`
+
+> Update a namespace's add-on purchase, through a route GitLab deprecated in 17.7. Returns: the purchase with add-on, quantity, dates and purchase ID. See also: [`admin.namespace_add_on_purchase_get`](#adminnamespace_add_on_purchase_get).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `namespace_add_on_purchase_update`
+- **Herramienta individual**: `gitlab_admin_namespace_add_on_purchase_update`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Add On Purchase: Update en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: escribe, idempotente
+
+| Parámetro      | Tipo             | Requerido | Descripción                                                                    |
+| -------------- | ---------------- | --------- | ------------------------------------------------------------------------------ |
+| `add_on_name`  | `string`         | sí        | Name of the add-on, such as code_suggestions or duo_enterprise                 |
+| `expires_on`   | `string`         | sí        | Date the purchase expires, YYYY-MM-DD. GitLab requires it on every update      |
+| `namespace_id` | `string/integer` | sí        | Namespace ID or full path, not URL-encoded                                     |
+| `started_on`   | `string`         | sí        | Date the purchase takes effect, YYYY-MM-DD. GitLab requires it on every update |
+| `purchase_xid` | `string`         | no        | Identifier of the purchase, such as the subscription name                      |
+| `quantity`     | `integer`        | no        | Number of seats purchased                                                      |
+| `trial`        | `boolean`        | no        | Whether the purchase is a trial                                                |
+
+### `admin.namespace_compute_minutes_create`
+
+> Record a namespace's compute minute packs, through a route GitLab deprecated in 17.7. Returns: the recorded packs. See also: [`admin.namespace_compute_minutes_move`](#adminnamespace_compute_minutes_move).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `namespace_compute_minutes_create`
+- **Herramienta individual**: `gitlab_admin_namespace_compute_minutes_create`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: CI Minute: Create en grupo o usuario ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: escribe, no idempotente
+
+| Parámetro      | Tipo             | Requerido | Descripción      |
+| -------------- | ---------------- | --------- | ---------------- |
+| `namespace_id` | `string/integer` | sí        | Namespace ID     |
+| `packs`        | `object[]`       | sí        | The packs bought |
+
+### `admin.namespace_compute_minutes_move`
+
+> Move a namespace's compute minute packs, through a route GitLab deprecated in 17.7. Requires confirmation. Returns: GitLab's acceptance. See also: [`admin.namespace_compute_minutes_create`](#adminnamespace_compute_minutes_create).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `namespace_compute_minutes_move`
+- **Herramienta individual**: `gitlab_admin_namespace_compute_minutes_move`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: CI Minute: Transfer en grupo o usuario ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
+
+| Parámetro      | Tipo             | Requerido | Descripción                             |
+| -------------- | ---------------- | --------- | --------------------------------------- |
+| `namespace_id` | `string/integer` | sí        | ID of the namespace the packs move from |
+| `target_id`    | `string/integer` | sí        | ID of the namespace the packs move to   |
+
+### `admin.namespace_subscription_create`
+
+> Create a namespace's subscription, through a route GitLab deprecated in 17.7. Returns: the plan, seat usage and billing dates. See also: [`admin.namespace_subscription_get`](#adminnamespace_subscription_get).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `namespace_subscription_create`
+- **Herramienta individual**: `gitlab_admin_namespace_subscription_create`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: GitLab Subscription: Create en grupo o usuario ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: escribe, no idempotente
+
+| Parámetro              | Tipo             | Requerido | Descripción                                                  |
+| ---------------------- | ---------------- | --------- | ------------------------------------------------------------ |
+| `namespace_id`         | `string/integer` | sí        | Namespace ID or full path, not URL-encoded                   |
+| `start_date`           | `string`         | sí        | Start date of the subscription, YYYY-MM-DD                   |
+| `auto_renew`           | `boolean`        | no        | Whether the subscription renews on its end date              |
+| `end_date`             | `string`         | no        | End date of the subscription, YYYY-MM-DD                     |
+| `max_seats_used`       | `integer`        | no        | Highest number of active users in the last month             |
+| `plan_code`            | `string`         | no        | Code of the subscription's tier, such as premium or ultimate |
+| `seats`                | `integer`        | no        | Number of seats in the subscription                          |
+| `trial`                | `boolean`        | no        | Whether the subscription is a trial                          |
+| `trial_ends_on`        | `string`         | no        | End date of the trial, YYYY-MM-DD                            |
+| `trial_extension_type` | `integer`        | no        | Type of trial extension: 1 extended, 2 reactivated           |
+| `trial_starts_on`      | `string`         | no        | Start date of the trial, YYYY-MM-DD                          |
+
+### `admin.namespace_subscription_get`
+
+> Get a namespace's subscription. Returns: the plan, seat usage and billing dates. See also: [`admin.namespace_subscription_update`](#adminnamespace_subscription_update), [`user.namespace_get`](/gitlab-mcp-server/es/reference/tools/user/#usernamespace_get).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `namespace_subscription_get`
+- **Herramienta individual**: `gitlab_admin_namespace_subscription_get`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: GitLab Subscription: Read en grupo o usuario ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro      | Tipo             | Requerido | Descripción                                |
+| -------------- | ---------------- | --------- | ------------------------------------------ |
+| `namespace_id` | `string/integer` | sí        | Namespace ID or full path, not URL-encoded |
+
+### `admin.namespace_subscription_update`
+
+> Update a namespace's subscription, through a route GitLab deprecated in 17.7. Returns: the plan, seat usage and billing dates. See also: [`admin.namespace_subscription_get`](#adminnamespace_subscription_get), [`admin.namespace_update`](#adminnamespace_update).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `namespace_subscription_update`
+- **Herramienta individual**: `gitlab_admin_namespace_subscription_update`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: GitLab Subscription: Update en grupo o usuario ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: escribe, idempotente
+
+| Parámetro              | Tipo             | Requerido | Descripción                                                  |
+| ---------------------- | ---------------- | --------- | ------------------------------------------------------------ |
+| `namespace_id`         | `string/integer` | sí        | Namespace ID or full path, not URL-encoded                   |
+| `auto_renew`           | `boolean`        | no        | Whether the subscription renews on its end date              |
+| `end_date`             | `string`         | no        | End date of the subscription, YYYY-MM-DD                     |
+| `max_seats_used`       | `integer`        | no        | Highest number of active users in the last month             |
+| `plan_code`            | `string`         | no        | Code of the subscription's tier, such as premium or ultimate |
+| `seats`                | `integer`        | no        | Number of seats in the subscription                          |
+| `start_date`           | `string`         | no        | Start date of the subscription, YYYY-MM-DD                   |
+| `trial`                | `boolean`        | no        | Whether the subscription is a trial                          |
+| `trial_ends_on`        | `string`         | no        | End date of the trial, YYYY-MM-DD                            |
+| `trial_extension_type` | `integer`        | no        | Type of trial extension: 1 extended, 2 reactivated           |
+| `trial_starts_on`      | `string`         | no        | Start date of the trial, YYYY-MM-DD                          |
+
+### `admin.namespace_update`
+
+> Update a namespace's plan settings, through a route GitLab deprecated in 17.8. Returns: the namespace with its plan, minutes, storage and seat settings. See also: [`user.namespace_get`](/gitlab-mcp-server/es/reference/tools/user/#usernamespace_get), [`admin.namespace_subscription_update`](#adminnamespace_subscription_update).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `namespace_update`
+- **Herramienta individual**: `gitlab_admin_namespace_update`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Namespace: Update en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: escribe, idempotente
+
+| Parámetro                              | Tipo             | Requerido | Descripción                                                  |
+| -------------------------------------- | ---------------- | --------- | ------------------------------------------------------------ |
+| `namespace_id`                         | `string/integer` | sí        | Namespace ID or full path, not URL-encoded                   |
+| `additional_purchased_storage_ends_on` | `string`         | no        | End date of the additional purchased storage, YYYY-MM-DD     |
+| `additional_purchased_storage_size`    | `integer`        | no        | Additional storage purchased for the namespace, in MiB       |
+| `extra_shared_runners_minutes_limit`   | `integer`        | no        | Extra compute minutes of the namespace                       |
+| `gitlab_subscription_attributes`       | `object`         | no        | The namespace's subscription, changed with its plan settings |
+| `shared_runners_minutes_limit`         | `integer`        | no        | Compute minutes quota of the namespace                       |
+
+### `admin.offline_export_create`
+
+> Start an offline transfer export. Requires confirmation. Returns: the export with id, status, bucket and export prefix. See also: [`admin.offline_export_get`](#adminoffline_export_get), [`admin.offline_import_create`](#adminoffline_import_create).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `offline_export_create`
+- **Herramienta individual**: `gitlab_admin_offline_export_create`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Offline Export: Create en usuario ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: escribe, destructiva (necesita confirmación), no idempotente
+
+| Parámetro                     | Tipo       | Requerido | Descripción                                                                                                                                |
+| ----------------------------- | ---------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `bucket`                      | `string`   | sí        | Name of the object storage bucket                                                                                                          |
+| `entities`                    | `object[]` | sí        | The groups and projects to export                                                                                                          |
+| `aws_s3_configuration`        | `object`   | no        | AWS S3 credentials. Pass exactly one of the five configurations                                                                            |
+| `gcs_adc_configuration`       | `object`   | no        | Google Cloud Storage with the instance's Application Default Credentials, administrators only. Pass exactly one of the five configurations |
+| `gcs_configuration`           | `object`   | no        | Google Cloud Storage service account credentials. Pass exactly one of the five configurations                                              |
+| `gcs_hmac_configuration`      | `object`   | no        | Google Cloud Storage HMAC credentials. Pass exactly one of the five configurations                                                         |
+| `s3_compatible_configuration` | `object`   | no        | MinIO or other S3-compatible credentials. Pass exactly one of the five configurations                                                      |
+
+### `admin.offline_export_get`
+
+> Get an offline transfer export. Returns: the export with status, bucket, export prefix and failures. See also: [`admin.offline_export_list`](#adminoffline_export_list).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `offline_export_get`
+- **Herramienta individual**: `gitlab_admin_offline_export_get`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Offline Export: Read en usuario ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro | Tipo      | Requerido | Descripción                                                       |
+| --------- | --------- | --------- | ----------------------------------------------------------------- |
+| `id`      | `integer` | sí        | ID of the offline transfer export, from admin.offline_export_list |
+
+### `admin.offline_export_list`
+
+> List offline transfer exports. Returns: the exports with id, status, bucket, export prefix and failures, with pagination. See also: [`admin.offline_export_get`](#adminoffline_export_get), [`admin.offline_export_create`](#adminoffline_export_create).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `offline_export_list`
+- **Herramienta individual**: `gitlab_admin_offline_export_list`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Offline Export: Read en usuario ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro  | Tipo                     | Requerido | Descripción                                                                                                           |
+| ---------- | ------------------------ | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `page`     | `integer`                | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page` | `integer`                | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
+| `sort`     | `string` (`asc`, `desc`) | no        | Order of the exports by creation date: desc (the default) or asc                                                      |
+| `status`   | `string`                 | no        | Return only the exports in this status: created, started, finished or failed                                          |
+
+### `admin.offline_import_create`
+
+> Start an offline transfer import. Returns: the bulk import it runs as, with id, status and source type. See also: [`admin.bulk_import_get`](#adminbulk_import_get), [`admin.offline_export_create`](#adminoffline_export_create).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `offline_import_create`
+- **Herramienta individual**: `gitlab_admin_offline_import_create`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Import: Create en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: escribe, no idempotente
+
+| Parámetro                     | Tipo       | Requerido | Descripción                                                                                                                                |
+| ----------------------------- | ---------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `bucket`                      | `string`   | sí        | Name of the object storage bucket                                                                                                          |
+| `export_prefix`               | `string`   | sí        | Prefix of the export within the bucket, as the source's export reported it                                                                 |
+| `aws_s3_configuration`        | `object`   | no        | AWS S3 credentials. Pass exactly one of the five configurations                                                                            |
+| `entities`                    | `object[]` | no        | The groups and projects to import. Pass this or import_all                                                                                 |
+| `gcs_adc_configuration`       | `object`   | no        | Google Cloud Storage with the instance's Application Default Credentials, administrators only. Pass exactly one of the five configurations |
+| `gcs_configuration`           | `object`   | no        | Google Cloud Storage service account credentials. Pass exactly one of the five configurations                                              |
+| `gcs_hmac_configuration`      | `object`   | no        | Google Cloud Storage HMAC credentials. Pass exactly one of the five configurations                                                         |
+| `import_all`                  | `object`   | no        | Import every top-level group of the export. Pass this or entities                                                                          |
+| `s3_compatible_configuration` | `object`   | no        | MinIO or other S3-compatible credentials. Pass exactly one of the five configurations                                                      |
+
+### `admin.organization_restore`
+
+> Restore a soft-deleted GitLab organization (administrator). Returns: the restored organization's id, name, path and visibility. See also: [`group.organization_delete`](/gitlab-mcp-server/es/reference/tools/group/#grouporganization_delete).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `organization_restore`
+- **Herramienta individual**: `gitlab_admin_organization_restore`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Organization: Restore en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: escribe, idempotente
+
+| Parámetro         | Tipo      | Requerido | Descripción                                                                          |
+| ----------------- | --------- | --------- | ------------------------------------------------------------------------------------ |
+| `organization_id` | `integer` | sí        | ID of the organization. A self-managed instance holds the default organization, ID 1 |
+
+### `admin.organization_transfer_users`
+
+> Transfer users into a GitLab organization (administrator). Returns: a transfer confirmation. See also: [`group.organization_user_list`](/gitlab-mcp-server/es/reference/tools/group/#grouporganization_user_list).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `organization_transfer_users`
+- **Herramienta individual**: `gitlab_admin_organization_transfer_users`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: User: Transfer en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
+
+| Parámetro         | Tipo        | Requerido | Descripción                                         |
+| ----------------- | ----------- | --------- | --------------------------------------------------- |
+| `organization_id` | `integer`   | sí        | ID of the organization the users are transferred to |
+| `user_ids`        | `integer[]` | sí        | IDs of the users to transfer, at most 50            |
 
 ### `admin.plan_limits_change`
 
@@ -1140,6 +2204,34 @@ Sin parámetros.
 | ----------- | -------- | --------- | --------------------------------------------------------------------------------- |
 | `plan_name` | `string` | no        | Plan name to filter (e.g. default, free, bronze, silver, gold, premium, ultimate) |
 
+### `admin.search_migration_get`
+
+> Get an advanced search migration. Returns: the migration with its times, completion and stored state. See also: [`admin.search_migration_list`](#adminsearch_migration_list).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `search_migration_get`
+- **Herramienta individual**: `gitlab_admin_search_migration_get`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Search Migration: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro      | Tipo             | Requerido | Descripción                                                                                                       |
+| -------------- | ---------------- | --------- | ----------------------------------------------------------------------------------------------------------------- |
+| `migration_id` | `string/integer` | sí        | Version (such as 20230427555555) or name (such as BackfillHiddenOnMergeRequests) of the advanced search migration |
+
+### `admin.search_migration_list`
+
+> List advanced search migrations. Returns: every migration with version, name, times and completion. See also: [`admin.search_migration_get`](#adminsearch_migration_get).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `search_migration_list`
+- **Herramienta individual**: `gitlab_admin_search_migration_list`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Search Migration: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: solo lectura, idempotente
+
+Sin parámetros.
+
 ### `admin.secure_file_create`
 
 > Create a secure file. Returns: the created secure file with id, name, and checksum. See also: [`admin.secure_file_list`](#adminsecure_file_list), [`admin.secure_file_get`](#adminsecure_file_get).
@@ -1173,6 +2265,22 @@ Sin parámetros.
 | ------------ | ---------------- | --------- | ------------------------------ |
 | `file_id`    | `integer`        | sí        | Secure file ID                 |
 | `project_id` | `string/integer` | sí        | Project ID or URL-encoded path |
+
+### `admin.secure_file_download`
+
+> Download a secure file. Returns: the file's content base64-encoded with its size. See also: [`admin.secure_file_get`](#adminsecure_file_get), [`admin.secure_file_list`](#adminsecure_file_list).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `secure_file_download`
+- **Herramienta individual**: `gitlab_admin_secure_file_download`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Secure File: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro    | Tipo             | Requerido | Descripción                                          |
+| ------------ | ---------------- | --------- | ---------------------------------------------------- |
+| `file_id`    | `integer`        | sí        | Secure file ID, as admin.secure_file_list returns it |
+| `project_id` | `string/integer` | sí        | Project ID or URL-encoded path                       |
 
 ### `admin.secure_file_get`
 
@@ -1250,6 +2358,53 @@ Sin parámetros.
 
 Sin parámetros.
 
+### `admin.sidekiq_concurrency_limit_delete`
+
+> Delete a Sidekiq worker concurrency limit override. Returns: the worker's limits after the override is cleared. See also: [`admin.sidekiq_concurrency_limit_get`](#adminsidekiq_concurrency_limit_get), [`admin.sidekiq_concurrency_limit_set`](#adminsidekiq_concurrency_limit_set).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `sidekiq_concurrency_limit_delete`
+- **Herramienta individual**: `gitlab_admin_sidekiq_concurrency_limit_delete`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Sidekiq Concurrency Limit Override: Delete en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
+
+| Parámetro      | Tipo     | Requerido | Descripción                                                                                                       |
+| -------------- | -------- | --------- | ----------------------------------------------------------------------------------------------------------------- |
+| `worker_class` | `string` | sí        | Registered Sidekiq worker class name, such as AuthorizedProjectsWorker. A namespaced class keeps its :: separator |
+
+### `admin.sidekiq_concurrency_limit_get`
+
+> Get a Sidekiq worker concurrency limit. Returns: the worker's limits, override, job counts and middleware state. See also: [`admin.sidekiq_concurrency_limit_set`](#adminsidekiq_concurrency_limit_set), [`admin.sidekiq_queue_metrics`](#adminsidekiq_queue_metrics).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `sidekiq_concurrency_limit_get`
+- **Herramienta individual**: `gitlab_admin_sidekiq_concurrency_limit_get`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Sidekiq Concurrency Limit: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro      | Tipo     | Requerido | Descripción                                                                                                       |
+| -------------- | -------- | --------- | ----------------------------------------------------------------------------------------------------------------- |
+| `worker_class` | `string` | sí        | Registered Sidekiq worker class name, such as AuthorizedProjectsWorker. A namespaced class keeps its :: separator |
+
+### `admin.sidekiq_concurrency_limit_set`
+
+> Set a Sidekiq worker concurrency limit override. Returns: the worker's limits with the override in place. See also: [`admin.sidekiq_concurrency_limit_get`](#adminsidekiq_concurrency_limit_get), [`admin.sidekiq_concurrency_limit_delete`](#adminsidekiq_concurrency_limit_delete).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `sidekiq_concurrency_limit_set`
+- **Herramienta individual**: `gitlab_admin_sidekiq_concurrency_limit_set`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Sidekiq Concurrency Limit Override: Update en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: escribe, idempotente
+
+| Parámetro      | Tipo      | Requerido | Descripción                                                                                                       |
+| -------------- | --------- | --------- | ----------------------------------------------------------------------------------------------------------------- |
+| `limit`        | `integer` | sí        | Positive number of the worker's jobs that may run at once while the override lasts                                |
+| `worker_class` | `string`  | sí        | Registered Sidekiq worker class name, such as AuthorizedProjectsWorker. A namespaced class keeps its :: separator |
+| `ttl`          | `integer` | no        | Seconds the override lasts before the adaptive or default limit applies again. Defaults to 1800                   |
+
 ### `admin.sidekiq_job_stats`
 
 > Get Sidekiq job statistics. Returns: aggregate counts of processed, failed, and enqueued jobs. See also: [`admin.sidekiq_queue_metrics`](#adminsidekiq_queue_metrics), [`admin.sidekiq_compound_metrics`](#adminsidekiq_compound_metrics).
@@ -1276,6 +2431,53 @@ Sin parámetros.
 
 Sin parámetros.
 
+### `admin.sidekiq_queue_delete`
+
+> Delete jobs from a Sidekiq queue. Requires confirmation. Returns: how many jobs were deleted, the queue's size after and whether the whole queue was gone through. See also: [`admin.sidekiq_queue_metrics`](#adminsidekiq_queue_metrics), [`admin.sidekiq_job_stats`](#adminsidekiq_job_stats).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `sidekiq_queue_delete`
+- **Herramienta individual**: `gitlab_admin_sidekiq_queue_delete`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Sidekiq Job: Drop en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
+
+| Parámetro                         | Tipo     | Requerido | Descripción                                                                                           |
+| --------------------------------- | -------- | --------- | ----------------------------------------------------------------------------------------------------- |
+| `queue_name`                      | `string` | sí        | Name of the Sidekiq queue to delete jobs from, such as default or mailers                             |
+| `ai_resource`                     | `string` | no        | AI resource in the jobs' context                                                                      |
+| `artifact_size`                   | `string` | no        | Artifact size in the jobs' context                                                                    |
+| `artifact_used_cdn`               | `string` | no        | Whether the artifact was served from a CDN, in the jobs' context                                      |
+| `artifacts_dependencies_count`    | `string` | no        | Number of artifact dependencies in the jobs' context                                                  |
+| `artifacts_dependencies_size`     | `string` | no        | Size of the artifact dependencies in the jobs' context                                                |
+| `bulk_import_entity_id`           | `string` | no        | ID of the bulk import entity in the jobs' context                                                     |
+| `caller_id`                       | `string` | no        | Endpoint or background job that scheduled the jobs, such as ProjectsController\#create or PostReceive |
+| `client_id`                       | `string` | no        | ID of the client whose request scheduled the jobs                                                     |
+| `client_name`                     | `string` | no        | Client whose request scheduled the jobs, such as vscode                                               |
+| `client_type`                     | `string` | no        | Kind of client whose request scheduled the jobs, such as browser, ide or mobile                       |
+| `client_version`                  | `string` | no        | Release of the client whose request scheduled the jobs                                                |
+| `feature_category`                | `string` | no        | Feature category of the jobs, such as team_planning or code_review                                    |
+| `gl_root_namespace_id`            | `string` | no        | ID of the root namespace                                                                              |
+| `gl_user_id`                      | `string` | no        | ID of the GitLab user in the job's context                                                            |
+| `job_id`                          | `string` | no        | ID of the CI job in the jobs' context                                                                 |
+| `kubernetes_agent_id`             | `string` | no        | ID of the agent for Kubernetes in the jobs' context                                                   |
+| `merge_action_status`             | `string` | no        | Merge action status in the jobs' context                                                              |
+| `mvcc_manifest`                   | `string` | no        | MVCC manifest in the jobs' context                                                                    |
+| `organization_id`                 | `string` | no        | ID of the organization                                                                                |
+| `pipeline_id`                     | `string` | no        | ID of the CI pipeline in the jobs' context                                                            |
+| `project`                         | `string` | no        | Full path of the project the jobs were scheduled from                                                 |
+| `related_class`                   | `string` | no        | Class related to the jobs                                                                             |
+| `remote_ip`                       | `string` | no        | Address of the request that scheduled the jobs                                                        |
+| `root_caller_id`                  | `string` | no        | Endpoint or background job at the root of the chain that scheduled the jobs                           |
+| `root_namespace`                  | `string` | no        | Root namespace of the project                                                                         |
+| `scoped_user`                     | `string` | no        | Username of the user the jobs act for                                                                 |
+| `scoped_user_id`                  | `string` | no        | ID of the user the jobs act for                                                                       |
+| `sidekiq_destination_shard_redis` | `string` | no        | Redis shard the jobs were routed to                                                                   |
+| `subscription_plan`               | `string` | no        | Subscription plan of the root namespace, GitLab.com only                                              |
+| `user`                            | `string` | no        | Username of the user who scheduled the jobs                                                           |
+| `user_id`                         | `string` | no        | ID of the user who scheduled the jobs                                                                 |
+| `worker_class`                    | `string` | no        | Class of the jobs' worker, such as PostReceive or MergeWorker                                         |
+
 ### `admin.sidekiq_queue_metrics`
 
 > Get Sidekiq queue metrics. Returns: per-queue backlog and latency figures. See also: [`admin.sidekiq_process_metrics`](#adminsidekiq_process_metrics), [`admin.sidekiq_compound_metrics`](#adminsidekiq_compound_metrics).
@@ -1288,6 +2490,100 @@ Sin parámetros.
 - **Comportamiento**: solo lectura, idempotente
 
 Sin parámetros.
+
+### `admin.ssh_cert_create`
+
+> Add an instance SSH certificate authority. Requires confirmation. Returns: the certificate with id, title, key and fingerprint. See also: [`admin.ssh_cert_list`](#adminssh_cert_list), [`admin.ssh_cert_delete`](#adminssh_cert_delete).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `ssh_cert_create`
+- **Herramienta individual**: `gitlab_admin_ssh_cert_create`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: SSH Certificate: Create en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: escribe, destructiva (necesita confirmación), no idempotente
+
+| Parámetro | Tipo     | Requerido | Descripción                                                                        |
+| --------- | -------- | --------- | ---------------------------------------------------------------------------------- |
+| `key`     | `string` | sí        | Public key of the certificate authority in OpenSSH format, at most 5000 characters |
+| `title`   | `string` | sí        | Title of the certificate authority, at most 255 characters                         |
+
+### `admin.ssh_cert_delete`
+
+> Delete an instance SSH certificate authority. Requires confirmation. Returns: a deletion confirmation. See also: [`admin.ssh_cert_list`](#adminssh_cert_list).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `ssh_cert_delete`
+- **Herramienta individual**: `gitlab_admin_ssh_cert_delete`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: SSH Certificate: Delete en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
+
+| Parámetro | Tipo      | Requerido | Descripción                                                  |
+| --------- | --------- | --------- | ------------------------------------------------------------ |
+| `id`      | `integer` | sí        | ID of the instance SSH certificate, from admin.ssh_cert_list |
+
+### `admin.ssh_cert_list`
+
+> List instance SSH certificate authorities. Returns: the certificates with id, title, key, fingerprint and creation time, with pagination. See also: [`admin.ssh_cert_create`](#adminssh_cert_create), [`admin.ssh_cert_delete`](#adminssh_cert_delete).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `ssh_cert_list`
+- **Herramienta individual**: `gitlab_admin_ssh_cert_list`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: SSH Certificate: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro  | Tipo      | Requerido | Descripción                                                                                                           |
+| ---------- | --------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `page`     | `integer` | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page` | `integer` | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
+
+### `admin.storage_limit_exclusion_create`
+
+> Exclude a namespace from the storage limit. Returns: the exclusion with namespace and reason. See also: [`admin.storage_limit_exclusion_delete`](#adminstorage_limit_exclusion_delete).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `storage_limit_exclusion_create`
+- **Herramienta individual**: `gitlab_admin_storage_limit_exclusion_create`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Namespace Storage Limit Exclusion: Create en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: escribe, no idempotente
+
+| Parámetro      | Tipo             | Requerido | Descripción                                                          |
+| -------------- | ---------------- | --------- | -------------------------------------------------------------------- |
+| `namespace_id` | `string/integer` | sí        | Namespace ID or full path, not URL-encoded, of a top-level namespace |
+| `reason`       | `string`         | sí        | Why the namespace is excluded                                        |
+
+### `admin.storage_limit_exclusion_delete`
+
+> Remove a storage limit exclusion. Requires confirmation. Returns: a deletion confirmation. See also: [`admin.storage_limit_exclusion_list`](#adminstorage_limit_exclusion_list).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `storage_limit_exclusion_delete`
+- **Herramienta individual**: `gitlab_admin_storage_limit_exclusion_delete`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Namespace Storage Limit Exclusion: Delete en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
+
+| Parámetro      | Tipo             | Requerido | Descripción                                |
+| -------------- | ---------------- | --------- | ------------------------------------------ |
+| `namespace_id` | `string/integer` | sí        | Namespace ID or full path, not URL-encoded |
+
+### `admin.storage_limit_exclusion_list`
+
+> List storage limit exclusions. Returns: the exclusions with namespace and reason, with pagination. See also: [`admin.storage_limit_exclusion_create`](#adminstorage_limit_exclusion_create).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `storage_limit_exclusion_list`
+- **Herramienta individual**: `gitlab_admin_storage_limit_exclusion_list`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Namespace Storage Limit Exclusion: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro  | Tipo      | Requerido | Descripción                                                                                                           |
+| ---------- | --------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `page`     | `integer` | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page` | `integer` | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
 
 ### `admin.system_hook_add`
 
@@ -1330,6 +2626,22 @@ Sin parámetros.
 | Parámetro | Tipo      | Requerido | Descripción              |
 | --------- | --------- | --------- | ------------------------ |
 | `id`      | `integer` | sí        | System hook ID to delete |
+
+### `admin.system_hook_delete_custom_header`
+
+> Delete a custom header from a system hook. Requires confirmation. Returns: a deletion confirmation. See also: [`admin.system_hook_set_custom_header`](#adminsystem_hook_set_custom_header), [`admin.system_hook_get`](#adminsystem_hook_get).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `system_hook_delete_custom_header`
+- **Herramienta individual**: `gitlab_admin_system_hook_delete_custom_header`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Webhook: Update en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
+
+| Parámetro | Tipo      | Requerido | Descripción                       |
+| --------- | --------- | --------- | --------------------------------- |
+| `id`      | `integer` | sí        | System hook ID                    |
+| `key`     | `string`  | sí        | Name of the HTTP header to delete |
 
 ### `admin.system_hook_delete_url_variable`
 
@@ -1407,6 +2719,24 @@ Sin parámetros.
 | `page`     | `integer` | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
 | `per_page` | `integer` | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
 
+### `admin.system_hook_set_custom_header`
+
+> Set a custom header on a system hook. Replacing an existing header requires confirmation. Returns: a success status. See also: [`admin.system_hook_delete_custom_header`](#adminsystem_hook_delete_custom_header), [`admin.system_hook_get`](#adminsystem_hook_get).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `system_hook_set_custom_header`
+- **Herramienta individual**: `gitlab_admin_system_hook_set_custom_header`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Webhook: Update en instancia. Algunas llamadas también necesitan: Webhook: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: escribe, idempotente
+
+| Parámetro | Tipo      | Requerido | Descripción                                                                                                                                                                                                                                                                                                                                  |
+| --------- | --------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`      | `integer` | sí        | System hook ID                                                                                                                                                                                                                                                                                                                               |
+| `key`     | `string`  | sí        | Name of the HTTP header, such as Authorization or X-Api-Key                                                                                                                                                                                                                                                                                  |
+| `value`   | `string`  | sí        | Value of the header, which GitLab stores and never returns                                                                                                                                                                                                                                                                                   |
+| `confirm` | `boolean` | no        | Confirms replacing a custom header the system hook already has, whose current value cannot be read back. Pass true only after the user approves that. Only required when the hook has the header, or cannot be read. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked |
+
 ### `admin.system_hook_set_url_variable`
 
 > Create or update one URL variable for an instance system hook. Replacing a variable the hook already has requires confirmation. Returns: a success status and message naming the variable key. See also: [`admin.system_hook_edit`](#adminsystem_hook_edit), [`admin.system_hook_get`](#adminsystem_hook_get).
@@ -1450,6 +2780,22 @@ Sin parámetros.
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
 - **Token de grano fino**: Project: Read en proyecto; Terraform State: Read en proyecto; Terraform State: Delete en proyecto; se sirve vacío: `project { terraformState { latestVersion } }` (sin Terraform State: Read en proyecto) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
+
+| Parámetro    | Tipo             | Requerido | Descripción                    |
+| ------------ | ---------------- | --------- | ------------------------------ |
+| `name`       | `string`         | sí        | Terraform state name           |
+| `project_id` | `string/integer` | sí        | Project ID or URL-encoded path |
+
+### `admin.terraform_state_download`
+
+> Download the latest version of a Terraform state. Returns: the state document as text with its size, empty for a state that holds no version yet. See also: [`admin.terraform_state_get`](#adminterraform_state_get), [`admin.terraform_state_version_download`](#adminterraform_state_version_download).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `terraform_state_download`
+- **Herramienta individual**: `gitlab_admin_terraform_state_download`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Terraform State: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: solo lectura, idempotente
 
 | Parámetro    | Tipo             | Requerido | Descripción                    |
 | ------------ | ---------------- | --------- | ------------------------------ |
@@ -1512,6 +2858,74 @@ Sin parámetros.
 | `version`    | `string`         | no        | Terraform version that takes the lock. GitLab answers it back and does not store it                                                                                                 |
 | `who`        | `string`         | no        | Who takes the lock, as terraform writes it (user@host). GitLab records the token's user as the holder and answers with that username instead                                        |
 
+### `admin.terraform_state_protection_rule_create`
+
+> Create a Terraform state protection rule. Returns: the created rule. See also: [`admin.terraform_state_protection_rule_list`](#adminterraform_state_protection_rule_list), [`admin.terraform_state_protection_rule_update`](#adminterraform_state_protection_rule_update).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `terraform_state_protection_rule_create`
+- **Herramienta individual**: `gitlab_admin_terraform_state_protection_rule_create`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Terraform State Protection Rule: Create en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: escribe, no idempotente
+
+| Parámetro                        | Tipo                                                            | Requerido | Descripción                                                                                  |
+| -------------------------------- | --------------------------------------------------------------- | --------- | -------------------------------------------------------------------------------------------- |
+| `minimum_access_level_for_write` | `string` (`developer`, `maintainer`, `owner`, `admin`)          | sí        | Lowest role that may write the state: developer, maintainer, owner or admin                  |
+| `project_id`                     | `string/integer`                                                | sí        | Project ID or URL-encoded path                                                               |
+| `state_name`                     | `string`                                                        | sí        | Name of the Terraform state to protect, up to 255 characters, one rule per name in a project |
+| `allowed_from`                   | `string` (`anywhere`, `ci_only`, `ci_on_protected_branch_only`) | no        | Where a write may come from: anywhere (the default), ci_only, or ci_on_protected_branch_only |
+
+### `admin.terraform_state_protection_rule_delete`
+
+> Delete a Terraform state protection rule. Returns: a success status. See also: [`admin.terraform_state_protection_rule_list`](#adminterraform_state_protection_rule_list), [`admin.terraform_state_protection_rule_create`](#adminterraform_state_protection_rule_create).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `terraform_state_protection_rule_delete`
+- **Herramienta individual**: `gitlab_admin_terraform_state_protection_rule_delete`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Terraform State Protection Rule: Delete en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
+
+| Parámetro    | Tipo             | Requerido | Descripción                                                                  |
+| ------------ | ---------------- | --------- | ---------------------------------------------------------------------------- |
+| `project_id` | `string/integer` | sí        | Project ID or URL-encoded path                                               |
+| `rule_id`    | `integer`        | sí        | Protection rule ID, as admin.terraform_state_protection_rule_list returns it |
+
+### `admin.terraform_state_protection_rule_list`
+
+> List Terraform state protection rules. Returns: every rule of the project with its state name, minimum access level for write and allowed source. See also: [`admin.terraform_state_protection_rule_create`](#adminterraform_state_protection_rule_create), [`admin.terraform_state_list`](#adminterraform_state_list).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `terraform_state_protection_rule_list`
+- **Herramienta individual**: `gitlab_admin_terraform_state_protection_rule_list`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Terraform State: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro    | Tipo             | Requerido | Descripción                    |
+| ------------ | ---------------- | --------- | ------------------------------ |
+| `project_id` | `string/integer` | sí        | Project ID or URL-encoded path |
+
+### `admin.terraform_state_protection_rule_update`
+
+> Update a Terraform state protection rule. Returns: the updated rule. See also: [`admin.terraform_state_protection_rule_list`](#adminterraform_state_protection_rule_list), [`admin.terraform_state_protection_rule_delete`](#adminterraform_state_protection_rule_delete).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `terraform_state_protection_rule_update`
+- **Herramienta individual**: `gitlab_admin_terraform_state_protection_rule_update`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Terraform State Protection Rule: Update en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: escribe, idempotente
+
+| Parámetro                        | Tipo                                                            | Requerido | Descripción                                                                    |
+| -------------------------------- | --------------------------------------------------------------- | --------- | ------------------------------------------------------------------------------ |
+| `project_id`                     | `string/integer`                                                | sí        | Project ID or URL-encoded path                                                 |
+| `rule_id`                        | `integer`                                                       | sí        | Protection rule ID, as admin.terraform_state_protection_rule_list returns it   |
+| `allowed_from`                   | `string` (`anywhere`, `ci_only`, `ci_on_protected_branch_only`) | no        | Where a write may come from: anywhere, ci_only, or ci_on_protected_branch_only |
+| `minimum_access_level_for_write` | `string` (`developer`, `maintainer`, `owner`, `admin`)          | no        | Lowest role that may write the state: developer, maintainer, owner or admin    |
+| `state_name`                     | `string`                                                        | no        | New name of the Terraform state the rule protects                              |
+
 ### `admin.terraform_state_unlock`
 
 > Unlock a project Terraform state by project_id and state name, by the lock's lock_id or whatever its ID. Returns: whether the lock was released. See also: [`admin.terraform_state_lock`](#adminterraform_state_lock), [`admin.terraform_state_get`](#adminterraform_state_get), [`admin.terraform_state_list`](#adminterraform_state_list).
@@ -1529,6 +2943,41 @@ Sin parámetros.
 | `project_id` | `string/integer` | sí        | Project ID or URL-encoded path                                                                                                                                                                |
 | `lock_id`    | `string`         | no        | ID the lock was taken under. GitLab releases the lock only when it matches and answers 409 when it does not. Leave it out to release the lock whatever its ID, as terraform force-unlock does |
 
+### `admin.terraform_state_version_download`
+
+> Download a Terraform state version by serial. Returns: the state document of that version as text with its size. See also: [`admin.terraform_state_download`](#adminterraform_state_download), [`admin.terraform_state_list`](#adminterraform_state_list).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `terraform_state_version_download`
+- **Herramienta individual**: `gitlab_admin_terraform_state_version_download`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Terraform State: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro    | Tipo             | Requerido | Descripción                                                                           |
+| ------------ | ---------------- | --------- | ------------------------------------------------------------------------------------- |
+| `name`       | `string`         | sí        | Terraform state name                                                                  |
+| `project_id` | `string/integer` | sí        | Project ID or URL-encoded path                                                        |
+| `serial`     | `integer`        | sí        | Serial of the version to download, as admin.terraform_state_list shows the latest one |
+
+### `admin.terraform_state_write`
+
+> Write a Terraform state version. Requires confirmation. Returns: a success status naming the state. See also: [`admin.terraform_state_download`](#adminterraform_state_download), [`admin.terraform_state_lock`](#adminterraform_state_lock).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `terraform_state_write`
+- **Herramienta individual**: `gitlab_admin_terraform_state_write`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Terraform State: Create en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
+
+| Parámetro    | Tipo             | Requerido | Descripción                                                                                                                                                                                                                                                      |
+| ------------ | ---------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`       | `string`         | sí        | Terraform state name. A name the project does not hold yet creates the state                                                                                                                                                                                     |
+| `project_id` | `string/integer` | sí        | Project ID or URL-encoded path                                                                                                                                                                                                                                   |
+| `state`      | `object`         | sí        | The Terraform state document, the JSON object terraform writes, with its version, serial, lineage and resources. GitLab stores it whole as the state's new version, numbered by its serial                                                                       |
+| `lock_id`    | `string`         | no        | ID of the lock the state is held under. GitLab writes a locked state only when the write names its lock, and an unlocked state only when the write names none, and it answers a lock_id that does not match with 500. Leave it out for a state nobody has locked |
+
 ### `admin.terraform_version_delete`
 
 > Delete a Terraform state version. Returns: a success status. See also: [`admin.terraform_state_delete`](#adminterraform_state_delete), [`admin.terraform_state_get`](#adminterraform_state_get).
@@ -1545,6 +2994,36 @@ Sin parámetros.
 | `name`       | `string`         | sí        | Terraform state name           |
 | `project_id` | `string/integer` | sí        | Project ID or URL-encoded path |
 | `serial`     | `integer`        | sí        | State version serial number    |
+
+### `admin.token_identify`
+
+> Identify a token. Returns: GitLab's record of the token with the fields its type has, never its value. See also: [`admin.token_revoke`](#admintoken_revoke).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `token_identify`
+- **Herramienta individual**: `gitlab_admin_token_identify`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Any Token: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro | Tipo     | Requerido | Descripción                                                                                                                                                |
+| --------- | -------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `token`   | `string` | sí        | The whole token as GitLab issued it, prefix included, such as a personal access token starting glpat-. It is sent in the request body and never shown back |
+
+### `admin.token_revoke`
+
+> Revoke a token. Requires confirmation. Returns: a revocation confirmation. See also: [`admin.token_identify`](#admintoken_identify).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `token_revoke`
+- **Herramienta individual**: `gitlab_admin_token_revoke`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Any Token: Revoke en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
+
+| Parámetro | Tipo     | Requerido | Descripción                                                                                                                                                |
+| --------- | -------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `token`   | `string` | sí        | The whole token as GitLab issued it, prefix included, such as a personal access token starting glpat-. It is sent in the request body and never shown back |
 
 ### `admin.topic_create`
 
@@ -1616,6 +3095,22 @@ Sin parámetros.
 | `sort`             | `string` (`asc`, `desc`) | no        | Sort order: 'asc' or 'desc'                                                                                                          |
 | `without_projects` | `boolean`                | no        | Return only the topics no project is assigned to                                                                                     |
 
+### `admin.topic_merge`
+
+> Merge a topic into another. Requires confirmation. Returns: the target topic with its project count. See also: [`admin.topic_list`](#admintopic_list), [`admin.topic_get`](#admintopic_get).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `topic_merge`
+- **Herramienta individual**: `gitlab_admin_topic_merge`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Topic: Merge en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
+
+| Parámetro         | Tipo      | Requerido | Descripción                                                                         |
+| ----------------- | --------- | --------- | ----------------------------------------------------------------------------------- |
+| `source_topic_id` | `integer` | sí        | ID of the topic merged away. GitLab deletes it and moves its projects to the target |
+| `target_topic_id` | `integer` | sí        | ID of the topic that remains and receives the source's projects                     |
+
 ### `admin.topic_update`
 
 > Update a project topic. Returns: the updated topic. See also: [`admin.topic_get`](#admintopic_get), [`admin.topic_delete`](#admintopic_delete).
@@ -1635,6 +3130,36 @@ Sin parámetros.
 | `name`          | `string`  | no        | New topic name                                                                                                       |
 | `remove_avatar` | `boolean` | no        | Remove the topic's avatar. Cannot be combined with avatar                                                            |
 | `title`         | `string`  | no        | New topic title                                                                                                      |
+
+### `admin.usage_data_increment_counter`
+
+> Increment a Service Ping event counter. Returns: the event and the accepted status. See also: [`admin.usage_data_increment_unique_users`](#adminusage_data_increment_unique_users), [`admin.usage_data_track_event`](#adminusage_data_track_event).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `usage_data_increment_counter`
+- **Herramienta individual**: `gitlab_admin_usage_data_increment_counter`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Usage Data Metric: Update en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: escribe, no idempotente
+
+| Parámetro | Tipo     | Requerido | Descripción                                                                              |
+| --------- | -------- | --------- | ---------------------------------------------------------------------------------------- |
+| `event`   | `string` | sí        | Name of the event, as GitLab's event definitions declare it, such as i_quickactions_page |
+
+### `admin.usage_data_increment_unique_users`
+
+> Record a unique user of a Service Ping event. Returns: the event and the accepted status. See also: [`admin.usage_data_increment_counter`](#adminusage_data_increment_counter), [`admin.usage_data_track_event`](#adminusage_data_track_event).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `usage_data_increment_unique_users`
+- **Herramienta individual**: `gitlab_admin_usage_data_increment_unique_users`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Usage Data Metric: Update en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: escribe, no idempotente
+
+| Parámetro | Tipo     | Requerido | Descripción                                                                              |
+| --------- | -------- | --------- | ---------------------------------------------------------------------------------------- |
+| `event`   | `string` | sí        | Name of the event, as GitLab's event definitions declare it, such as i_quickactions_page |
 
 ### `admin.usage_data_metric_definitions`
 
@@ -1721,3 +3246,95 @@ Sin parámetros.
 | Parámetro | Tipo       | Requerido | Descripción              |
 | --------- | ---------- | --------- | ------------------------ |
 | `events`  | `object[]` | sí        | Array of events to track |
+
+### `admin.zoekt_namespace_update`
+
+> Update a Zoekt enabled namespace's replica override. Returns: the enabled namespace with its override. See also: [`admin.zoekt_node_namespace_list`](#adminzoekt_node_namespace_list).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `zoekt_namespace_update`
+- **Herramienta individual**: `gitlab_admin_zoekt_namespace_update`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Zoekt Namespace: Update en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: escribe, idempotente
+
+| Parámetro                     | Tipo             | Requerido | Descripción                                                                                                                                                    |
+| ----------------------------- | ---------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `namespace_id`                | `string/integer` | sí        | ID or full path of the namespace enabled for exact code search. GitLab reads its root namespace                                                                |
+| `number_of_replicas_override` | `integer`        | no        | Number of replicas to keep of the namespace's index, 1 or more. Leave it out to remove the override, so the namespace takes the instance's replica count again |
+
+### `admin.zoekt_node_list`
+
+> List Zoekt nodes. Returns: every node with its ID and base URLs. See also: [`admin.zoekt_node_namespace_list`](#adminzoekt_node_namespace_list), [`admin.zoekt_node_namespace_assign`](#adminzoekt_node_namespace_assign).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `zoekt_node_list`
+- **Herramienta individual**: `gitlab_admin_zoekt_node_list`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Zoekt Node: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: solo lectura, idempotente
+
+Sin parámetros.
+
+### `admin.zoekt_node_namespace_assign`
+
+> Add a namespace to a Zoekt node, or enable it with no node. Returns: the enabled namespace with its node. See also: [`admin.zoekt_node_namespace_list`](#adminzoekt_node_namespace_list), [`admin.zoekt_node_namespace_remove`](#adminzoekt_node_namespace_remove).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `zoekt_node_namespace_assign`
+- **Herramienta individual**: `gitlab_admin_zoekt_node_namespace_assign`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Zoekt Namespace: Create en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: escribe, idempotente
+
+| Parámetro      | Tipo      | Requerido | Descripción                                                                                                |
+| -------------- | --------- | --------- | ---------------------------------------------------------------------------------------------------------- |
+| `namespace_id` | `integer` | sí        | Numeric ID of the namespace to index on the node. GitLab indexes its root namespace                        |
+| `node_id`      | `integer` | sí        | ID of the Zoekt node, from admin.zoekt_node_list, or 0 to enable the namespace without assigning it a node |
+| `search`       | `boolean` | no        | Whether searches use the namespace's index: true enables it for searching, false leaves it indexed only    |
+
+### `admin.zoekt_node_namespace_list`
+
+> List a Zoekt node's indexed namespaces. Returns: the namespaces with their node and replica override. See also: [`admin.zoekt_node_list`](#adminzoekt_node_list), [`admin.zoekt_node_namespace_remove`](#adminzoekt_node_namespace_remove).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `zoekt_node_namespace_list`
+- **Herramienta individual**: `gitlab_admin_zoekt_node_namespace_list`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Zoekt Node: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro | Tipo      | Requerido | Descripción                                      |
+| --------- | --------- | --------- | ------------------------------------------------ |
+| `node_id` | `integer` | sí        | ID of the Zoekt node, from admin.zoekt_node_list |
+
+### `admin.zoekt_node_namespace_remove`
+
+> Remove a namespace from a Zoekt node, or from every node. Requires confirmation. Returns: a confirmation that the namespace was removed. See also: [`admin.zoekt_node_namespace_assign`](#adminzoekt_node_namespace_assign), [`admin.zoekt_node_namespace_list`](#adminzoekt_node_namespace_list).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `zoekt_node_namespace_remove`
+- **Herramienta individual**: `gitlab_admin_zoekt_node_namespace_remove`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Zoekt Namespace: Delete en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
+
+| Parámetro      | Tipo      | Requerido | Descripción                                                                                                 |
+| -------------- | --------- | --------- | ----------------------------------------------------------------------------------------------------------- |
+| `namespace_id` | `integer` | sí        | Numeric ID of the top-level namespace whose index is removed. GitLab finds nothing to remove for a subgroup |
+| `node_id`      | `integer` | sí        | ID of the Zoekt node, from admin.zoekt_node_list, or 0 to remove the namespace's index from every node      |
+
+### `admin.zoekt_project_index`
+
+> Index a project in Zoekt. Returns: the ID of the queued job. See also: [`admin.zoekt_node_list`](#adminzoekt_node_list).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `zoekt_project_index`
+- **Herramienta individual**: `gitlab_admin_zoekt_project_index`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Zoekt Index: Update en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: escribe, idempotente
+
+| Parámetro    | Tipo      | Requerido | Descripción                        |
+| ------------ | --------- | --------- | ---------------------------------- |
+| `project_id` | `integer` | sí        | Numeric ID of the project to index |

@@ -32,13 +32,13 @@ Protection rules restrict who may push or delete packages and container images: 
 
 ## Availability
 
-How many of these actions an instance serves at each tier, out of a total of 83:
+How many of these actions an instance serves at each tier, out of a total of 84:
 
-- **Free**: 81
-- **Premium**: 83
-- **Ultimate**: 83
+- **Free**: 82
+- **Premium**: 84
+- **Ultimate**: 84
 
-Read-only actions: 59 of 83, the ones a deployment in read-only mode keeps. A token with `read_api` and not `api` is served 60 of the 83.
+Read-only actions: 60 of 84, the ones a deployment in read-only mode keeps. A token with `read_api` and not `api` is served 61 of the 84.
 
 ## Actions
 
@@ -84,6 +84,7 @@ The description of each action, and of each of its parameters, is the text the s
 | [`package.group_nuget_v2_index`](#packagegroup_nuget_v2_index)                                 | Free    | `gitlab_package_group_nuget_v2_index`                 |
 | [`package.group_nuget_v2_metadata`](#packagegroup_nuget_v2_metadata)                           | Free    | `gitlab_package_group_nuget_v2_metadata`              |
 | [`package.group_pypi_file_download`](#packagegroup_pypi_file_download)                         | Free    | `gitlab_package_group_pypi_file_download`             |
+| [`package.group_terraform_module_download`](#packagegroup_terraform_module_download)           | Free    | `gitlab_package_group_terraform_module_download`      |
 | [`package.helm_chart_download`](#packagehelm_chart_download)                                   | Free    | `gitlab_package_helm_chart_download`                  |
 | [`package.instance_conan_package_file_download`](#packageinstance_conan_package_file_download) | Free    | `gitlab_package_instance_conan_package_file_download` |
 | [`package.instance_conan_ping`](#packageinstance_conan_ping)                                   | Free    | `gitlab_package_instance_conan_ping`                  |
@@ -848,6 +849,24 @@ The description of each action, and of each of its parameters, is the text the s
 | `file_identifier` | `string`         | yes       | The file name, such as my_package-1.0.0-py3-none-any.whl or my_package-1.0.0.tar.gz |
 | `group_id`        | `string/integer` | yes       | Group ID or URL-encoded path                                                        |
 | `sha256`          | `string`         | yes       | The SHA-256 digest of the file, as the simple index links it                        |
+
+### `package.group_terraform_module_download`
+
+> Download a module version from a top-level group's namespace of the Terraform module registry. Returns: the file bytes base64-encoded in content_base64, its content type and decoded size_bytes. See also: [`package.terraform_module_version_download`](#packageterraform_module_version_download).
+
+- **Meta-tool**: `gitlab_package`, action `group_terraform_module_download`
+- **Individual tool**: `gitlab_package_group_terraform_module_download`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`); not an OAuth token, which GitLab refuses on `GET /packages/terraform/modules/v1/:module_namespace/:module_name/:module_system/*module_version/download` and `GET /packages/terraform/modules/v1/:module_namespace/:module_name/:module_system/*module_version/file`
+- **Fine-grained token**: Package: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#package))
+- **Behavior**: read-only, idempotent
+
+| Parameter          | Type             | Mandatory | Description                                                                                                                                          |
+| ------------------ | ---------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `module_name`      | `string`         | yes       | The module name, such as infra                                                                                                                       |
+| `module_namespace` | `string/integer` | yes       | ID or path of the top-level group whose namespace holds the module (the first part of a module source such as gitlab.example.com/my-group/infra/aws) |
+| `module_system`    | `string`         | yes       | The module's provider system, such as aws                                                                                                            |
+| `module_version`   | `string`         | yes       | The module version, a semantic version such as 1.0.0                                                                                                 |
 
 ### `package.helm_chart_download`
 
