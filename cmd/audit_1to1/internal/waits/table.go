@@ -1570,6 +1570,11 @@ var rawReasons = []Entry{
 		Sites:    []string{"toolutil.KeysetContinuation"},
 		Reason:   "the keyset continuation every keyset list passes last, which follows the next link a keyset page answers with rather than any parameter an options struct could carry",
 	},
+	{
+		Category: CategoryPagination,
+		Sites:    []string{"workitemrest.CursorPage.Continuation"},
+		Reason:   "the work item REST lists' cursor continuation: the keyset continuation, with the per_page the call names set over the one the followed next link carries, which no options struct can do once the link has replaced the query",
+	},
 }
 
 // writesAlwaysJSON holds each named field of typeName to being written into
