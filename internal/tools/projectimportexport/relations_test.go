@@ -677,10 +677,8 @@ func TestRelationImport_FileArchiveOverTheCeiling_IsRefusedBeforeAnyRequest(t *t
 	dir := t.TempDir()
 	over := filepath.Join(dir, "over.tar.gz")
 	at := filepath.Join(dir, "at.tar.gz")
-	for path, content := range map[string]string{over: "12345", at: "1234"} {
-		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
-			t.Fatalf("write archive: %v", err)
-		}
+	if err := errors.Join(os.WriteFile(over, []byte("12345"), 0o600), os.WriteFile(at, []byte("1234"), 0o600)); err != nil {
+		t.Fatalf("write archives: %v", err)
 	}
 	if _, err := RelationImport(t.Context(), client, RelationImportInput{Path: "a/b", Relation: "issues", FilePath: over}); err == nil || !strings.Contains(err.Error(), "maximum allowed size") {
 		t.Fatalf("error = %v, want the upload ceiling's refusal", err)

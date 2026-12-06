@@ -45,6 +45,10 @@ const (
 	// that reads the null otherwise than the key left out, so the handler
 	// always sends a value and the schema asks for one.
 	categorySDKSendsNull = "sdk-sends-null"
+	// categoryUnusableWithout is a parameter GitLab leaves optional whose
+	// absence it answers with a result nobody can use, so the handler refuses
+	// the call without it and the schema asks for it.
+	categoryUnusableWithout = "unusable-without"
 )
 
 // declaredRequiredness holds every field whose requiredness the schema keeps
@@ -96,6 +100,14 @@ func declaredRequiredness() map[declarationKey]declaration {
 		{action: "issue.discussion_update_note", field: "body"}:             {DirectionGitLabOptional, categoryOneAlternative, reasonDiscussionNoteBody},
 		{action: "repository.commit_discussion_update_note", field: "body"}: {DirectionGitLabOptional, categoryOneAlternative, reasonDiscussionNoteBody},
 		{action: "snippet.discussion_update_note", field: "body"}:           {DirectionGitLabOptional, categoryOneAlternative, reasonDiscussionNoteBody},
+
+		// A script GitLab writes without the value it is about.
+		{action: "project.google_cloud_integration_script", field: "google_cloud_artifact_registry_project_id"}: {
+			DirectionGitLabOptional, categoryUnusableWithout,
+			"ee/lib/api/project_google_cloud_integration.rb declares it optional, but the script's template writes it " +
+				"into every role grant whatever enable_google_cloud_artifact_registry says, so a script written without it " +
+				"targets an empty project ID; the handler refuses the call without it",
+		},
 
 		// Settings routes whose one attribute this action sends.
 		{action: "pipeline.resource_group_edit", field: "process_mode"}: {
