@@ -70,23 +70,17 @@ RUN --mount=type=cache,target=/go/pkg/mod \
 	-targets "${TARGETOS}/${TARGETARCH}" /out/gitlab-mcp-server
 
 # --- Runtime stage ---
-FROM alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+FROM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
 
 # hadolint ignore=DL3018
 # The licences' directory is made here, 0755, because a COPY --chmod that has
 # to create its destination's parent gives the directory the file's mode, and
 # a directory without its execute bit cannot be entered by appuser.
 #
-# zlib is upgraded from Alpine's repository because alpine 3.24.4 carries
-# 1.3.2-r1 and CVE-2026-4738 is fixed in 1.4-r0, which no alpine image ships
-# yet. Drop the upgrade with the alpine bump that carries zlib 1.4.
-# libcrypto3 and libssl3 are upgraded for the same reason: 3.24.4 carries
-# OpenSSL 3.5.9-r0, and CVE-2026-107494 and CVE-2026-124709 (HIGH) are fixed
-# in 3.5.10-r0. So are busybox, busybox-binsh and ssl_client: 3.24.4 carries
-# 1.37.0-r31, and CVE-2026-140044 (HIGH) is fixed in 1.37.0-r32. Drop each
-# with the alpine bump that carries its fixed release.
-RUN apk upgrade --no-cache zlib libcrypto3 libssl3 busybox busybox-binsh ssl_client && \
-	apk add --no-cache ca-certificates tzdata && \
+# alpine 3.25.0 carries zlib 1.4-r0, OpenSSL 3.5.10-r0 and busybox 1.38.0-r9,
+# the fixes the apk upgrade of 3.24.4 took from the repository, so no base
+# package is upgraded here.
+RUN apk add --no-cache ca-certificates tzdata && \
 	addgroup -S -g 10001 appgroup && \
 	adduser -S -u 10001 -G appgroup -h /home/appuser appuser && \
 	install -d -m 0755 /usr/share/licenses/gitlab-mcp-server
