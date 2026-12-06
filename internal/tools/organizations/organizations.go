@@ -367,7 +367,11 @@ func AddUser(ctx context.Context, client *gitlabclient.Client, input UserAddInpu
 		return UserOutput{}, toolutil.ErrRequiredString(opUserAdd, "username")
 	}
 	path := fmt.Sprintf(organizationUsersPath, input.OrganizationID)
-	return sendUser(ctx, client, opUserAdd, http.MethodPost, path, &userAddBody{Username: input.Username, AccessLevel: input.AccessLevel}, input.OrganizationID, hintUserAdd)
+	user, err := sendUser(ctx, client, opUserAdd, http.MethodPost, path, &userAddBody{Username: input.Username, AccessLevel: input.AccessLevel}, hintUserAdd)
+	if err != nil {
+		return UserOutput{}, err
+	}
+	return toUserOutput(user, input.OrganizationID), nil
 }
 
 // UpdateUser changes a user's access level in an organization, through PUT
@@ -380,7 +384,11 @@ func UpdateUser(ctx context.Context, client *gitlabclient.Client, input UserUpda
 		return UserOutput{}, toolutil.ErrRequiredString(opUserUpdate, "access_level")
 	}
 	path := fmt.Sprintf(organizationUserPath, input.OrganizationID, input.UserID)
-	return sendUser(ctx, client, opUserUpdate, http.MethodPut, path, &userUpdateBody{AccessLevel: input.AccessLevel}, input.OrganizationID, hintUserUpdate)
+	user, err := sendUser(ctx, client, opUserUpdate, http.MethodPut, path, &userUpdateBody{AccessLevel: input.AccessLevel}, hintUserUpdate)
+	if err != nil {
+		return UserOutput{}, err
+	}
+	return toUserOutput(user, input.OrganizationID), nil
 }
 
 // RemoveUser removes a user from an organization, through DELETE
@@ -417,17 +425,18 @@ func requireUser(ctx context.Context, op string, organizationID, userID int64) e
 	return nil
 }
 
-// sendUser sends one request that answers an organization user.
-func sendUser(ctx context.Context, client *gitlabclient.Client, op, method, path string, body any, organizationID int64, hint string) (UserOutput, error) {
+// sendUser sends one request that answers an organization user, and returns
+// the user as GitLab answered it.
+func sendUser(ctx context.Context, client *gitlabclient.Client, op, method, path string, body any, hint string) (userResponse, error) {
 	req, err := client.GL().NewRequest(method, path, body, []gl.RequestOptionFunc{gl.WithContext(ctx)})
 	if err != nil {
-		return UserOutput{}, toolutil.WrapErrWithMessage(op, err)
+		return userResponse{}, toolutil.WrapErrWithMessage(op, err)
 	}
 	var user userResponse
 	if _, err = client.GL().Do(req, &user); err != nil {
-		return UserOutput{}, refusal(op, err, hint)
+		return userResponse{}, refusal(op, err, hint)
 	}
-	return toUserOutput(user, organizationID), nil
+	return user, nil
 }
 
 // sendVoid sends one request whose answer carries nothing the action
