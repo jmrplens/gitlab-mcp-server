@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"maps"
+	"net/http"
 	"reflect"
 	"slices"
 	"strings"
@@ -23,6 +24,7 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/edition"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/mcpotel"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/actioncatalog"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/systemhooks"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
@@ -447,6 +449,7 @@ func TestSafeMode_SecretParams_RedactedOnEverySurface(t *testing.T) {
 					t.Fatalf("wrapped %d tools, want %s alone", wrapped, tc.tool)
 				}
 				checkSecretPreview(t, "individual", extractText(t, callTool(t, server, tc.tool, json.RawMessage(tc.params))), tc.secrets, tc.kept)
+				checkUnvalidatedArgumentsPreview(t, server, tc.tool, tc.params, tc.secrets, tc.kept)
 			})
 			t.Run("individual handler", func(t *testing.T) {
 				server := mcp.NewServer(&mcp.Implementation{Name: "test", Version: "0"}, &mcp.ServerOptions{SchemaCache: testSchemaCache})
@@ -454,6 +457,30 @@ func TestSafeMode_SecretParams_RedactedOnEverySurface(t *testing.T) {
 				checkSecretPreview(t, "individual", extractText(t, callTool(t, server, tc.tool, json.RawMessage(tc.params))), tc.secrets, tc.kept)
 			})
 		})
+	}
+}
+
+// checkUnvalidatedArgumentsPreview calls the wrapped tool with arguments the
+// SDK hands a raw handler without validating them: the call's object sent as
+// a JSON string, as some clients send it, which must be previewed as that
+// object with its secrets redacted, and the secrets sent as an array, which
+// must not be echoed at all.
+func checkUnvalidatedArgumentsPreview(t *testing.T, server *mcp.Server, tool, params string, secrets, kept []string) {
+	t.Helper()
+	stringified, err := json.Marshal(params)
+	if err != nil {
+		t.Fatalf("marshal params as a string: %v", err)
+	}
+	checkSecretPreview(t, "individual, stringified arguments", extractText(t, callTool(t, server, tool, stringified)), secrets, kept)
+	array, err := json.Marshal(secrets)
+	if err != nil {
+		t.Fatalf("marshal secrets as an array: %v", err)
+	}
+	echoed := extractText(t, callTool(t, server, tool, array))
+	for _, secret := range secrets {
+		if strings.Contains(echoed, secret) {
+			t.Errorf("individual preview of array arguments echoes the secret %q:\n%s", secret, echoed)
+		}
 	}
 }
 
@@ -518,7 +545,14 @@ func TestSafeModeInputTypes_MapsWhatTheWrapperCanWrap(t *testing.T) {
 		t.Run(spec.Name, func(t *testing.T) {
 			for surface, types := range map[string]map[string]reflect.Type{"individual": individual, "meta": meta} {
 				t.Run(surface, func(t *testing.T) {
-					if got := types[spec.Name]; got != spec.Route.InputType {
+					// A missing entry and a nil type both leave the wrapper
+					// echoing the tool's arguments unredacted, and a nil
+					// InputType on the spec would compare equal to either.
+					got, mapped := types[spec.Name]
+					if !mapped || got == nil {
+						t.Fatalf("%s maps %s to no input type (mapped %v), so its preview echoes every argument", surface, spec.Name, mapped)
+					}
+					if got != spec.Route.InputType {
 						t.Errorf("%s maps %s to %v, want %v", surface, spec.Name, got, spec.Route.InputType)
 					}
 				})
@@ -659,11 +693,13 @@ var secretDescriptionPhrases = []string{
 	"treat them as secret", "treat as secret:", "embedded credentials", "user:token",
 }
 
-// secretURLDeclarers are the words of an input type's name that make a URL it
+// secretURLDeclarers are the words of an input type's package-qualified name
+// (systemhooks.AddInput, projects.ConfigurePullMirrorInput) that make a URL it
 // takes one that can authenticate: a mirror's remote, an import's source, an
 // export's upload destination and a webhook's receiver, which GitLab stores
 // encrypted because its user, query or path often carries the receiver's
-// token.
+// token. The package counts, since a package such as bulkimports or
+// systemhooks is about the one thing its types' names leave unsaid.
 var secretURLDeclarers = []string{"mirror", "import", "export", "upload", "hook"}
 
 // credentialFieldReason returns why the field of declaring, spelt jsonName,
@@ -673,13 +709,15 @@ var secretURLDeclarers = []string{"mirror", "import", "export", "upload", "hook"
 // webhook's URL variable or custom header, which GitLab stores write-only
 // because they carry the receiver's credentials, and, in the input of an
 // action that writes, when the struct also declares a name, which makes it a
-// name and value pair whose name can say it is a credential. Any other field
+// name and value pair whose name can say it is a credential; a value that is
+// none of these is read by the rules every other field is. Any field
 // does when its name is a credential's ([toolutil.IsCredentialName]), and, in
 // the input of an action that writes, whose safe-mode preview echoes it, when
 // its description says it carries one, when it is a free-form map passed to
 // GitLab as sent, whose members the struct does not spell and so cannot
 // declare, or when it is a URL of an input that mirrors, imports, uploads or
-// sets a webhook, which can carry the user and token it authenticates with.
+// sets a webhook, by its package-qualified type name ([secretURLDeclarers]),
+// which can carry the user and token it authenticates with.
 func credentialFieldReason(declaring reflect.Type, field reflect.StructField, jsonName string, write bool) string {
 	if !secretFieldCarrier(field.Type) {
 		return ""
@@ -693,7 +731,8 @@ func credentialFieldReason(declaring reflect.Type, field reflect.StructField, js
 		if write && declaresJSONName(declaring, "name") {
 			return "the value of a name and value pair, a credential when its name is one's"
 		}
-		return ""
+		// Any other value is read by the rules below, so a free-form
+		// value map or a described credential is not let through by its name.
 	}
 	if toolutil.IsCredentialName(name) {
 		return "named like a credential"
@@ -869,6 +908,7 @@ var secretFieldExpectations = map[string]string{
 	"systemhooks.EditInput.url":                          toolutil.SecretTagWhole,
 	"securefiles.CreateInput.content_base64":             toolutil.SecretTagWhole,
 	"pipelineschedules.InputObject.value":                toolutil.SecretTagByName,
+	"compliancepolicy.ActionInput.value":                 toolutil.SecretTagNames,
 }
 
 // untaggedActionSecretFields walks the input of every action of either
@@ -971,6 +1011,10 @@ type (
 		Name  string `json:"name"`
 		Value any    `json:"value" secret:"by_name"`
 	}
+	plantedFreeFormValue struct {
+		Type  string         `json:"type"`
+		Value map[string]any `json:"value"`
+	}
 	plantedDescribedKey struct {
 		Key string `json:"key" jsonschema:"The certificate's private key"`
 	}
@@ -1023,6 +1067,8 @@ func TestUntaggedSecretFields_PlantedFields_ReportEachReason(t *testing.T) {
 		{name: "pair value, write", rt: reflect.TypeFor[plantedPairValue](), write: true, want: []string{"tools.plantedPairValue.value"}},
 		{name: "pair value, read", rt: reflect.TypeFor[plantedPairValue]()},
 		{name: "pair value, tagged", rt: reflect.TypeFor[plantedPairValueTagged](), write: true},
+		{name: "free-form value map, write", rt: reflect.TypeFor[plantedFreeFormValue](), write: true, want: []string{"tools.plantedFreeFormValue.value"}},
+		{name: "free-form value map, read", rt: reflect.TypeFor[plantedFreeFormValue]()},
 		{name: "described as a credential, write", rt: reflect.TypeFor[plantedDescribedKey](), write: true, want: []string{"tools.plantedDescribedKey.key"}},
 		{name: "described as a credential, read", rt: reflect.TypeFor[plantedDescribedKey]()},
 		{name: "free-form map, write", rt: reflect.TypeFor[plantedFreeFormMap](), write: true, want: []string{"tools.plantedFreeFormMap.config"}},
@@ -1045,5 +1091,119 @@ func TestUntaggedSecretFields_PlantedFields_ReportEachReason(t *testing.T) {
 				t.Errorf("untaggedSecretFields(%s, write=%v) reported %v, want %v", tt.rt, tt.write, got, tt.want)
 			}
 		})
+	}
+}
+
+// TestCredentialFieldReason_URLDeclarer_ReadsThePackageQualifiedName verifies
+// the URL rule reads an input's package-qualified type name, as the
+// contributor page states: systemhooks.AddInput names no declarer word in its
+// type, only in its package, and its url is still read as a webhook URL.
+// The planted inputs live in package tools, whose name holds no declarer, so
+// they cannot tell the two readings apart.
+func TestCredentialFieldReason_URLDeclarer_ReadsThePackageQualifiedName(t *testing.T) {
+	rt := reflect.TypeFor[systemhooks.AddInput]()
+	if strings.Contains(strings.ToLower(rt.Name()), "hook") {
+		t.Fatalf("%s names a declarer in its type, so it no longer tells the package apart", rt)
+	}
+	field, found := rt.FieldByName("URL")
+	if !found {
+		t.Fatalf("%s has no URL field", rt)
+	}
+	if reason := credentialFieldReason(rt, field, "url", true); !strings.Contains(reason, "hook input") {
+		t.Errorf("credentialFieldReason(%s.url) = %q, want the URL of a hook input", rt, reason)
+	}
+}
+
+// TestServedInputSchemas_SecretFields_AreWriteOnly verifies writeOnly reaches
+// what a client is served rather than only the schema inputSchemaForType
+// builds: the individual tool gitlab_ci_variable_create and the meta tool
+// gitlab_ci_variable's create definition under the full parameter schema mode
+// mark the variable's value writeOnly and leave its key unmarked. The compact
+// mode keeps only a parameter's type, enum and additionalProperties, which the
+// security page states.
+func TestServedInputSchemas_SecretFields_AreWriteOnly(t *testing.T) {
+	t.Run("individual", func(t *testing.T) {
+		checkVariableSchemaWriteOnly(t, servedIndividualVariableSchema(t), []string{"properties"}, true)
+	})
+	for _, tt := range []struct {
+		mode      string
+		writeOnly bool
+	}{
+		{mode: toolutil.MetaParamSchemaFull, writeOnly: true},
+		{mode: toolutil.MetaParamSchemaCompact, writeOnly: false},
+	} {
+		t.Run("meta "+tt.mode, func(t *testing.T) {
+			t.Cleanup(toolutil.SetMetaParamSchemaModeScoped(tt.mode))
+			checkVariableSchemaWriteOnly(t, servedMetaVariableSchema(t), []string{"$defs", "create", "properties"}, tt.writeOnly)
+		})
+	}
+}
+
+// servedIndividualVariableSchema returns the input schema the individual
+// surface lists for gitlab_ci_variable_create.
+func servedIndividualVariableSchema(t *testing.T) any {
+	t.Helper()
+	catalog, err := BuildActionCatalog(UnboundClient(false), ActionCatalogOptions{Tier: edition.Ultimate, IncludeMCP: true})
+	if err != nil {
+		t.Fatalf("BuildActionCatalog() error = %v", err)
+	}
+	server := mcp.NewServer(&mcp.Implementation{Name: "test", Version: "0"}, &mcp.ServerOptions{SchemaCache: testSchemaCache})
+	RegisterIndividualCatalogTools(server, catalog, IndividualCatalogRegisterOptions{AllowedToolNames: []string{"gitlab_ci_variable_create"}})
+	tools, err := toolutil.ListRegisteredTools(t.Context(), server, "served-write-only")
+	if err != nil {
+		t.Fatalf("ListRegisteredTools() error = %v", err)
+	}
+	if len(tools) != 1 {
+		t.Fatalf("listed %d tools, want gitlab_ci_variable_create alone", len(tools))
+	}
+	return tools[0].InputSchema
+}
+
+// servedMetaVariableSchema returns the input schema the meta surface lists
+// for gitlab_ci_variable under the parameter schema mode in force.
+func servedMetaVariableSchema(t *testing.T) any {
+	t.Helper()
+	handler := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		respondJSON(w, http.StatusOK, `{"version":"17.0.0"}`)
+	})
+	result, err := newIsolatedMetaMCPSession(t, handler, true).ListTools(t.Context(), nil)
+	if err != nil {
+		t.Fatalf("ListTools: %v", err)
+	}
+	index := slices.IndexFunc(result.Tools, func(tool *mcp.Tool) bool { return tool.Name == "gitlab_ci_variable" })
+	if index < 0 {
+		t.Fatal("the meta surface lists no gitlab_ci_variable")
+	}
+	return result.Tools[index].InputSchema
+}
+
+// checkVariableSchemaWriteOnly holds the CI/CD variable's properties, found
+// under path in the served schema, to marking value writeOnly as wantValue
+// says and never marking key.
+func checkVariableSchemaWriteOnly(t *testing.T, schema any, path []string, wantValue bool) {
+	t.Helper()
+	data, err := json.Marshal(schema)
+	if err != nil {
+		t.Fatalf("marshal schema: %v", err)
+	}
+	var props map[string]any
+	if err = json.Unmarshal(data, &props); err != nil {
+		t.Fatalf("unmarshal schema: %v", err)
+	}
+	for _, key := range path {
+		next, isObject := props[key].(map[string]any)
+		if !isObject {
+			t.Fatalf("served schema has no object at %v: %s", path, data)
+		}
+		props = next
+	}
+	for name, want := range map[string]bool{"value": wantValue, "key": false} {
+		prop, isObject := props[name].(map[string]any)
+		if !isObject {
+			t.Fatalf("served schema has no %s property under %v: %v", name, path, props)
+		}
+		if got := prop["writeOnly"] == true; got != want {
+			t.Errorf("served %s writeOnly = %v, want %v", name, got, want)
+		}
 	}
 }

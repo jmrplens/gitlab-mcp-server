@@ -36,10 +36,11 @@ import (
 //     names say they carry a credential ([IsCredentialName]), for a map passed
 //     through to GitLab whose members the struct does not spell, such as an
 //     integration's configuration or the application settings.
-//   - [SecretTagURL]: the user information and the query values of a URL, which
-//     is where a URL carries a credential (https://user:token@host/repo.git, or
-//     the signature of a presigned object storage URL), keeping its scheme,
-//     host and path visible.
+//   - [SecretTagURL]: the user information, the query values and the fragment
+//     of a URL, which is where a URL carries a credential
+//     (https://user:token@host/repo.git, the signature of a presigned object
+//     storage URL, or an access_token in the fragment), keeping its scheme,
+//     host and path visible. A URL it cannot read that way is redacted whole.
 //   - [SecretTagByName]: the whole value of a field whose sibling name member
 //     says it carries a credential ([IsCredentialName]), for a list of name and
 //     value pairs, such as a pipeline schedule's inputs, where the credential's
@@ -302,7 +303,7 @@ func IsSecretField(field reflect.StructField) bool {
 var credentialNameWords = map[string]bool{
 	"token": true, "tokens": true, "password": true, "passwords": true, "secret": true, "secrets": true,
 	"passphrase": true, "credential": true, "credentials": true, "apikey": true, "cvc": true, "cvv": true,
-	"jwt": true, "dsn": true,
+	"jwt": true, "dsn": true, "passwd": true, "pwd": true,
 }
 
 // credentialNameSpellings are the multi-word spellings of a credential that
@@ -323,8 +324,13 @@ var credentialURLLastWords = map[string]bool{"url": true, "urls": true, "uri": t
 
 // credentialNameLastWords are the words that say a member carries a
 // credential only when they end its name: a webhook is a URL whose path is
-// the credential, and webhook_events is about one.
-var credentialNameLastWords = map[string]bool{"webhook": true, "webhooks": true}
+// the credential, and webhook_events is about one; DB_PASS and SIM_PIN are
+// the credential, and pass_user_identities_to_ci_jwt and pin_to_top are not;
+// an Authorization or Bearer member is the header value that authenticates,
+// and external_authorization_classification_label is a label.
+var credentialNameLastWords = map[string]bool{
+	"webhook": true, "webhooks": true, "pass": true, "pin": true, "authorization": true, "bearer": true,
+}
 
 // credentialMetadataLastWords are the last words of a name that is about a
 // credential rather than the credential itself: its ID, its expiry, its name,
@@ -334,16 +340,27 @@ var credentialMetadataLastWords = map[string]bool{
 	"scope": true, "scopes": true, "enabled": true, "description": true, "days": true, "count": true,
 }
 
+// credentialSpellingsOverMetadata are the spellings that name a credential
+// although their last word reads as metadata: a HashiCorp Vault AppRole's
+// secret_id is the AppRole's password, not the ID of a secret, and CI inputs
+// spell it VAULT_SECRET_ID.
+var credentialSpellingsOverMetadata = []string{"secret_id"}
+
 // IsCredentialName reports whether a member name says the member carries a
 // credential: one of its words is a credential word, it carries a
-// credential's multi-word spelling, or it ends in webhook, and its last word
-// does not make it metadata about one. The name is read in snake_case, with
-// hyphens and camelCase read as word breaks, so apiKey and api-key read as
-// api_key.
+// credential's multi-word spelling, or it ends in a word that is one only
+// there ([credentialNameLastWords]), and its last word does not make it
+// metadata about one, unless it ends in a spelling that is the credential
+// whatever that word says ([credentialSpellingsOverMetadata]). The name is
+// read in snake_case, with hyphens and camelCase read as word breaks, so
+// apiKey and api-key read as api_key.
 func IsCredentialName(name string) bool {
 	normalized := credentialNameWordsOf(name)
 	words := strings.Split(normalized, "_")
 	last := words[len(words)-1]
+	if endsInSpelling(normalized, credentialSpellingsOverMetadata) {
+		return true
+	}
 	if credentialMetadataLastWords[last] {
 		return false
 	}
@@ -379,7 +396,15 @@ func credentialNameEndsInCredential(name string) bool {
 			return true
 		}
 	}
-	return false
+	return endsInSpelling(normalized, credentialSpellingsOverMetadata)
+}
+
+// endsInSpelling reports whether the normalized name is one of spellings or
+// ends in one of them as whole words.
+func endsInSpelling(normalized string, spellings []string) bool {
+	return slices.ContainsFunc(spellings, func(spelling string) bool {
+		return normalized == spelling || strings.HasSuffix(normalized, "_"+spelling)
+	})
 }
 
 // isURLName reports whether a member name says its value is a URL or a list
@@ -475,23 +500,43 @@ func RedactSecretParams(rt reflect.Type, params map[string]any) map[string]any {
 var marshalRedactedArguments = json.Marshal
 
 // RedactSecretArguments is [RedactSecretParams] for the raw arguments of a
-// tool call. Arguments that are not a JSON object, or that carry no secret,
-// are returned exactly as they came, so a client's own spelling survives;
-// arguments that carried one are re-encoded with it redacted. So are arguments
-// that name an object member twice: encoding/json decodes the last occurrence,
-// which is all the redaction sees, so the bytes may still carry a credential
-// an earlier occurrence holds, and the re-encoded arguments are what the
-// handler would have decoded.
+// tool call. Arguments that carry no secret are returned exactly as they
+// came, so a client's own spelling survives; arguments that carried one are
+// re-encoded with it redacted. So are arguments that name an object member
+// twice: encoding/json decodes the last occurrence, which is all the
+// redaction sees, so the bytes may still carry a credential an earlier
+// occurrence holds, and the re-encoded arguments are what the handler would
+// have decoded.
+//
+// The arguments a raw tool handler receives are not validated, so they may
+// not be an object at all. Absent arguments and null carry nothing and are
+// returned as they came. An object sent as a JSON string, which some clients
+// do, is decoded and redacted as the object it holds, and echoed as that
+// object once something in it was redacted, or as the string it came in when
+// nothing was. Anything else, an array, a scalar or bytes that do not parse, is
+// echoed as null when rt declares a secret, since the preview cannot tell
+// where in it a credential would be.
 func RedactSecretArguments(rt reflect.Type, arguments json.RawMessage) json.RawMessage {
 	tree := secretTree(rt)
 	if tree == nil {
+		return arguments
+	}
+	trimmed := bytes.TrimSpace(arguments)
+	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
+		return arguments
+	}
+	var wrapped string
+	if json.Unmarshal(trimmed, &wrapped) == nil {
+		if redacted := RedactSecretArguments(rt, json.RawMessage(wrapped)); string(redacted) != wrapped {
+			return redacted
+		}
 		return arguments
 	}
 	decoder := json.NewDecoder(bytes.NewReader(arguments))
 	decoder.UseNumber()
 	var params map[string]any
 	if decoder.Decode(&params) != nil || params == nil {
-		return arguments
+		return json.RawMessage("null")
 	}
 	redacted, changed := redactSecretValue(params, tree)
 	// json.RawMessage is jsontext.Value, whose IsValid refuses an object that
@@ -622,8 +667,8 @@ func redactNamedCredentials(value any) (any, bool) {
 
 // redactNamedMember redacts one member of a free-form object by its name: the
 // whole value when the name says it carries a credential ([IsCredentialName])
-// and the value can ([credentialCarrierValue]), the user information and query
-// values of a URL when the name says the value is one ([isURLName]), which
+// and the value can ([credentialCarrierValue]), the credentials of a URL
+// ([redactURLCredentials]) when the name says the value is one ([isURLName]), which
 // can authenticate whatever the name says, and otherwise whatever the value
 // holds at any depth.
 func redactNamedMember(key string, item any) (any, bool) {
@@ -672,13 +717,18 @@ func credentialCarrierValue(name string, value any) bool {
 	return false
 }
 
-// redactURLCredentials redacts the user information and every query value of
-// a URL, which is where a URL carries a credential, and keeps its scheme,
-// host, path and query names. A URL that does not parse is redacted whole,
-// since the preview cannot tell where its credential is.
+// redactURLCredentials redacts the user information, every query value and
+// the fragment of a URL, which is where a URL carries a credential (an OAuth
+// implicit grant answers its access_token in the fragment), and keeps its
+// scheme, host, path and query names. A URL it cannot read is redacted whole,
+// since the preview cannot tell where its credential is: one that does not
+// parse, one url.Parse reads as opaque, such as the scheme-less remote
+// oauth2:glpat-...@gitlab.com/g/r.git whose token lands in the opaque part,
+// and one with no host whose text holds an @, such as glpat-...@gitlab.com/r
+// or https:/user:token@host/r, whose user information lands in the path.
 func redactURLCredentials(raw string) (any, bool) {
 	parsed, err := url.Parse(raw)
-	if err != nil {
+	if err != nil || parsed.Opaque != "" || (parsed.Host == "" && strings.Contains(raw, "@")) {
 		return RedactedSecretValue, true
 	}
 	changed := false
@@ -692,6 +742,11 @@ func redactURLCredentials(raw string) (any, bool) {
 			query[name] = []string{RedactedSecretValue}
 		}
 		parsed.RawQuery = query.Encode()
+		changed = true
+	}
+	if parsed.Fragment != "" {
+		parsed.Fragment = RedactedSecretValue
+		parsed.RawFragment = ""
 		changed = true
 	}
 	if !changed {

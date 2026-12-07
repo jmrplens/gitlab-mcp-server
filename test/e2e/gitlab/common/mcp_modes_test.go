@@ -185,6 +185,17 @@ func assertSecretRedacted(e *harness.Env, s *harness.Session, f modeFixture) {
 	if strings.Contains(text, safeModeVariableSecret) {
 		e.T.Errorf("the safe-mode preview of %s on %s echoes the variable's value: %q", actionCIVariableCreate, s.Surface(), text)
 	}
+	// The dispatcher surfaces also carry the preview as structured content,
+	// which a client may show or keep apart from the Markdown card.
+	if result.StructuredContent != nil {
+		structured, marshalErr := json.Marshal(result.StructuredContent)
+		if marshalErr != nil {
+			e.T.Fatalf("encoding the structured content of the preview on %s: %v", s.Surface(), marshalErr)
+		}
+		if strings.Contains(string(structured), safeModeVariableSecret) {
+			e.T.Errorf("the safe-mode preview of %s on %s echoes the variable's value in its structured content: %s", actionCIVariableCreate, s.Surface(), structured)
+		}
+	}
 	preview, isPreview := toolutil.ParseSafeModePreview(text)
 	if !isPreview {
 		e.T.Fatalf("safe mode did not preview %s on %s: %q", actionCIVariableCreate, s.Surface(), text)

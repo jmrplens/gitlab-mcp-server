@@ -115,10 +115,12 @@ type RuleInput struct {
 	Value any    `json:"value,omitempty" jsonschema:"What the rule evaluates: Rego source as a string for a custom rule, an object for every other kind"`
 }
 
-// ActionInput is one action a policy takes.
+// ActionInput is one action a policy takes. Its value is a free-form
+// configuration passed to GitLab as sent, so a safe-mode preview redacts
+// every member of it whose name reads as a credential.
 type ActionInput struct {
 	Type  string         `json:"type" jsonschema:"Action, one ID compliance_policy.store_action_list returns (block, require_approval, set_setting, log_audit_trail),required"`
-	Value map[string]any `json:"value,omitempty" jsonschema:"Configuration the action uses, as an object"`
+	Value map[string]any `json:"value,omitempty" jsonschema:"Configuration the action uses, as an object" secret:"names"`
 }
 
 // PolicyEntryOutput is one rule or action as a policy stores it.

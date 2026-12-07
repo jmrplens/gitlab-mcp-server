@@ -539,11 +539,19 @@ The tag's value says what of the field is secret:
   (`_id`, `_at`, `_enabled`, `_name`...). Text, an object or an array under
   such a name is redacted, a number only when the name ends in the
   credential (`password` but not `minimum_password_length`), and a switch
-  never. A member whose name ends in `url` or `uri` has the user information
-  and query values of its URL redacted whatever the rest of its name says.
-- `secret:"url"`: the user information and query values of a URL, keeping its
-  scheme, host and path, for a mirror's remote, an import's source or an
-  export's upload destination. A URL that does not parse is redacted whole.
+  never. A few words count only as the last one (`webhook`, `pass`, `pin`,
+  `authorization`, `bearer`), so `db_pass` reads as a credential and
+  `pass_through` does not, and `secret_id`, a Vault AppRole's credential,
+  reads as one although `_id` is metadata elsewhere. A member whose name
+  ends in `url` or `uri` has the credentials of its URL redacted as `url`
+  redacts them, whatever the rest of its name says.
+- `secret:"url"`: the user information, query values and fragment of a URL,
+  keeping its scheme, host and path, for a mirror's remote, an import's
+  source or an export's upload destination. A URL it cannot read that way is
+  redacted whole: one that does not parse, one `url.Parse` reads as opaque
+  (`oauth2:glpat-...@host/r.git`, whose token lands in the opaque part), and
+  one with no host whose text holds an `@` (`glpat-...@host/r.git`,
+  `https:/user:token@host/r.git`), whose user information lands in the path.
 - `secret:"by_name"`: the whole value of a field when its object's `name`
   member reads as a credential, for a list of name and value pairs such as a
   pipeline schedule's inputs, where the name is a value rather than a member
@@ -556,7 +564,17 @@ preview reads a member the type does not declare, at any depth a struct
 describes, as `names` reads a free-form object's member, because the meta
 surface hands the preview the parameters before anything refuses an unknown
 one. A raw argument object that names a member twice is re-encoded as the
-handler would have decoded it, never echoed as sent.
+handler would have decoded it, never echoed as sent. A raw tool handler
+receives its arguments unvalidated, so the individual surface's wrapper can
+be handed something other than an object: an object sent as a JSON string is
+read as that object, and an array, a scalar or bytes that do not parse are
+echoed as `null` when the input type declares a secret.
+
+`writeOnly` reaches the served schemas of the individual tools and the
+per-action `$defs` of the meta tools under `GITLAB_MCP_META_PARAM_SCHEMA=full`,
+which `TestServedInputSchemas_SecretFields_AreWriteOnly` holds; the `compact`
+definitions keep only a parameter's type, enum and `additionalProperties`, and
+`opaque` serves no per-action schema.
 
 `TestActionInputs_SecretNamedFields_CarryTheSecretTag` in `internal/tools`
 reads every action input of both instance classes and fails on a field
@@ -565,8 +583,11 @@ input, a field named like a credential or the value of a CI/CD variable,
 webhook URL variable or header; in the input of a write, also a field whose
 `jsonschema` description says it carries one (`secretDescriptionPhrases`), a
 free-form map, the value of a struct that also declares a name, and a URL of
-an input whose type name holds one of `secretURLDeclarers` (mirror, import,
-export, upload, hook). A field that only reads like one (a keyset
+an input whose package-qualified type name holds one of `secretURLDeclarers`
+(mirror, import, export, upload, hook), so every URL of `systemhooks` or
+`bulkimports` counts through the package whatever its type is called. A
+field named `value` that is none of the values above is read by the same
+rules as any other. A field that only reads like one (a keyset
 `page_token`, an upload's path `secret`) is excused in
 `secretNamedFieldExceptions` with its reason, and an excuse that matches
 nothing fails too. Every tag must name a mode, and `secretFieldExpectations`

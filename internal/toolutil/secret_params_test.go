@@ -201,8 +201,11 @@ func TestRedactSecretParams_RecursiveType_Terminates(t *testing.T) {
 
 // TestRedactSecretArguments_RawJSON verifies the raw-arguments form the
 // individual surface echoes: arguments carrying a declared secret are
-// re-encoded with it redacted, and every other input comes back byte for
+// re-encoded with it redacted, and an object without one comes back byte for
 // byte, so a client's own spelling of a call without a credential survives.
+// Arguments a raw handler receives unvalidated are held too: an object sent
+// as a JSON string is redacted as that object, and an array, a scalar or
+// bytes that do not parse are echoed as null rather than as sent.
 func TestRedactSecretArguments_RawJSON(t *testing.T) {
 	rt := reflect.TypeFor[secretParamsInput]()
 	tests := []struct {
@@ -217,10 +220,17 @@ func TestRedactSecretArguments_RawJSON(t *testing.T) {
 		{name: "empty secret keeps the bytes", rt: rt, in: `{"token":""}`, want: `{"token":""}`},
 		{name: "duplicate member re-encoded as decoded", rt: rt, in: `{"token":"glpat-REAL","name":"a","token":""}`, want: `{"name":"a","token":""}`},
 		{name: "undeclared credential redacted", rt: rt, in: `{"name":"a","private_token":"glpat-REAL"}`, want: `{"name":"a","private_token":"REDACTED"}`},
-		{name: "not an object", rt: rt, in: `["token"]`, want: `["token"]`},
+		{name: "array echoed as null", rt: rt, in: `["glpat-REAL"]`, want: `null`},
+		{name: "number echoed as null", rt: rt, in: `42`, want: `null`},
 		{name: "null", rt: rt, in: `null`, want: `null`},
-		{name: "invalid", rt: rt, in: `{`, want: `{`},
+		{name: "null with spaces", rt: rt, in: " null ", want: " null "},
+		{name: "absent", rt: rt, in: ``, want: ``},
+		{name: "invalid echoed as null", rt: rt, in: `{"token":"glpat-REAL"`, want: `null`},
+		{name: "string-wrapped object redacted as the object", rt: rt, in: `"{\"name\":\"a\",\"token\":\"glpat-REAL\"}"`, want: `{"name":"a","token":"REDACTED"}`},
+		{name: "string-wrapped object without a secret keeps the bytes", rt: rt, in: `"{\"name\":\"a\"}"`, want: `"{\"name\":\"a\"}"`},
+		{name: "string that holds no object echoed as null", rt: rt, in: `"glpat-REAL"`, want: `null`},
 		{name: "no type", rt: nil, in: `{"token":"t0ps3cret"}`, want: `{"token":"t0ps3cret"}`},
+		{name: "no type, not an object", rt: nil, in: `["t0ps3cret"]`, want: `["t0ps3cret"]`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -418,13 +428,17 @@ func TestRedactSecretParams_EachTagMode(t *testing.T) {
 			params: map[string]any{"config": map[string]any{
 				"password":                json.Number("12345678"),
 				"pin":                     float64(1234),
+				"vault_secret_id":         float64(7),
+				"db_pass":                 json.Number("99"),
 				"card_cvv":                float64(123),
 				"minimum_password_length": json.Number("12"),
 				"password_authentication_enabled_for_web": false,
 			}},
 			want: map[string]any{"config": map[string]any{
 				"password":                RedactedSecretValue,
-				"pin":                     float64(1234),
+				"pin":                     RedactedSecretValue,
+				"vault_secret_id":         RedactedSecretValue,
+				"db_pass":                 RedactedSecretValue,
 				"card_cvv":                RedactedSecretValue,
 				"minimum_password_length": json.Number("12"),
 				"password_authentication_enabled_for_web": false,
@@ -440,8 +454,12 @@ func TestRedactSecretParams_EachTagMode(t *testing.T) {
 				"api_url":            map[string]any{"password": "p"},
 				"bad_url":            "://user:pass@",
 				"unparsed_urls_list": "not a list",
+				"remote_url":         "oauth2:glpat-opaque@gitlab.example.com/g/r.git",
+				"redirect_uri":       "https://example.com/cb#access_token=glpat-fragment",
 			}},
 			want: map[string]any{"config": map[string]any{
+				"remote_url":         RedactedSecretValue,
+				"redirect_uri":       "https://example.com/cb#" + RedactedSecretValue,
 				"elasticsearch_url":  "https://REDACTED@search.example.com:9200",
 				"mirror_urls":        []any{"https://REDACTED@a.example.com/r.git", "https://b.example.com/r.git", float64(3), map[string]any{"token": RedactedSecretValue}},
 				"callback_uri":       "https://example.com/cb?code=REDACTED",
@@ -499,6 +517,38 @@ func TestRedactSecretParams_EachTagMode(t *testing.T) {
 			name:   "url that does not parse",
 			params: map[string]any{"remote": "://user:pass@"},
 			want:   map[string]any{"remote": RedactedSecretValue},
+		},
+		{
+			// url.Parse reads oauth2 as the scheme and the rest, token
+			// included, as the opaque part, with no user information.
+			name:   "url read as opaque",
+			params: map[string]any{"remote": "oauth2:glpat-opaque@gitlab.example.com/g/r.git"},
+			want:   map[string]any{"remote": RedactedSecretValue},
+		},
+		{
+			name:   "url with no scheme whose user information lands in the path",
+			params: map[string]any{"remote": "glpat-path@gitlab.example.com/g/r.git"},
+			want:   map[string]any{"remote": RedactedSecretValue},
+		},
+		{
+			name:   "url with one slash whose user information lands in the path",
+			params: map[string]any{"remote": "https:/user:glpat-slash@gitlab.example.com/g/r.git"},
+			want:   map[string]any{"remote": RedactedSecretValue},
+		},
+		{
+			name:   "url fragment",
+			params: map[string]any{"remote": "https://example.com/cb#access_token=glpat-fragment&state=s"},
+			want:   map[string]any{"remote": "https://example.com/cb#" + RedactedSecretValue},
+		},
+		{
+			name:   "url user information, query and fragment together",
+			params: map[string]any{"remote": "https://u:glpat-user@example.com/r.git?sig=glpat-query#glpat-fragment"},
+			want:   map[string]any{"remote": "https://REDACTED@example.com/r.git?sig=REDACTED#REDACTED"},
+		},
+		{
+			name:   "url with no host and no credential",
+			params: map[string]any{"remote": "/group/repo.git"},
+			want:   map[string]any{"remote": "/group/repo.git"},
 		},
 		{
 			name:   "url sent as something else",
@@ -742,9 +792,11 @@ func TestRedactSecretParams_UndeclaredMembers_ReadAsFreeForm(t *testing.T) {
 
 // TestIsCredentialName_ReadsTheNameAsWords verifies the rule a free-form
 // object's members are redacted by: a credential word anywhere, a
-// credential's multi-word spelling, a trailing webhook, read in snake_case
-// with camelCase, hyphens and dots as word breaks, and never a name whose last
-// word makes it metadata about a credential.
+// credential's multi-word spelling, a trailing webhook, pass, pin,
+// authorization or bearer, read in snake_case with camelCase, hyphens and
+// dots as word breaks, and never a name whose last word makes it metadata
+// about a credential, unless it ends in a spelling that is one whatever that
+// word says, as a Vault AppRole's secret_id does.
 func TestIsCredentialName_ReadsTheNameAsWords(t *testing.T) {
 	tests := []struct {
 		name string
@@ -768,6 +820,20 @@ func TestIsCredentialName_ReadsTheNameAsWords(t *testing.T) {
 		{name: "user_key", want: true},
 		{name: "product_analytics_configurator_connection_string", want: true},
 		{name: "minimum_password_length", want: true},
+		{name: "secret_id", want: true},
+		{name: "VAULT_SECRET_ID", want: true},
+		{name: "DB_PASS", want: true},
+		{name: "SMTP_PWD", want: true},
+		{name: "ldap_passwd", want: true},
+		{name: "pin", want: true},
+		{name: "SIM_PIN", want: true},
+		{name: "Authorization", want: true},
+		{name: "proxy_authorization", want: true},
+		{name: "bearer", want: true},
+		{name: "pass_through", want: false},
+		{name: "pin_to_top", want: false},
+		{name: "external_authorization_classification_label", want: false},
+		{name: "compass", want: false},
 		{name: "google_iap_audience_client_id", want: false},
 		{name: "webhook_events", want: false},
 		{name: "token_expires_at", want: false},
@@ -800,15 +866,23 @@ func TestRedactSecretArguments_EncodeFailure_EchoesNull(t *testing.T) {
 	}
 }
 
+// secretNamedTextPair is secretNamedPair with a text value, which
+// jsonschema-go reflects as an object schema that could carry writeOnly; an
+// any value reflects as the schema true, which cannot.
+type secretNamedTextPair struct {
+	Name  string `json:"name"`
+	Value string `json:"value,omitempty" secret:"by_name"`
+}
+
 // secretModesSchemaInput is the part of secretModesInput jsonschema-go
 // reflects into a served schema.
 type secretModesSchemaInput struct {
-	Variables map[string]string `json:"variables,omitempty" secret:"values"`
-	Tags      []string          `json:"tags,omitempty" secret:"values"`
-	Config    map[string]any    `json:"config,omitempty" secret:"names"`
-	Remote    string            `json:"remote,omitempty" secret:"url"`
-	Inputs    []secretNamedPair `json:"inputs,omitempty"`
-	Plain     secretPlainNested `json:"plain"`
+	Variables map[string]string     `json:"variables,omitempty" secret:"values"`
+	Tags      []string              `json:"tags,omitempty" secret:"values"`
+	Config    map[string]any        `json:"config,omitempty" secret:"names"`
+	Remote    string                `json:"remote,omitempty" secret:"url"`
+	Inputs    []secretNamedTextPair `json:"inputs,omitempty"`
+	Plain     secretPlainNested     `json:"plain"`
 }
 
 // TestInputSchemaForType_TagModes_MarkWhatIsWholelySecret verifies writeOnly
@@ -844,6 +918,7 @@ func TestInputSchemaForType_TagModes_MarkWhatIsWholelySecret(t *testing.T) {
 		{name: "tags items", path: []string{"tags", "items"}, want: true},
 		{name: "config", path: []string{"config"}, want: false},
 		{name: "remote", path: []string{"remote"}, want: false},
+		{name: "inputs value", path: []string{"inputs", "items", "properties", "value"}, want: false},
 		{name: "inputs name", path: []string{"inputs", "items", "properties", "name"}, want: false},
 		{name: "plain label", path: []string{"plain", "properties", "label"}, want: false},
 	}
