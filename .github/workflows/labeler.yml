@@ -41,7 +41,9 @@ jobs:
   label:
     name: "🏷️ Label by changed paths"
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # Ten minutes for the largest dispatch the resolve step accepts: each number
+    # costs the two steps about seven sequential API calls.
+    timeout-minutes: 10
     permissions:
       contents: read # the labeler reads .github/labeler.yml through the API
       pull-requests: write # add the labels
@@ -50,6 +52,9 @@ jobs:
       # names. Each has to be a number, since the list reaches a shell below and
       # the labeler's input, and a dispatch naming none is refused rather than
       # passing with nothing done. Globbing is off so that a `*` stays a word.
+      # A dispatch naming more than 50 is refused before any of them is read,
+      # so a long backfill fails here rather than running into the timeout
+      # halfway down the list; dispatch it in parts instead.
       - name: Resolve the pull requests
         id: prs
         env:
@@ -60,14 +65,20 @@ jobs:
           set -f
           requested="${EVENT_NUMBER:-$REQUESTED}"
           list=""
+          count=0
           for number in ${requested//,/ }; do
             case "$number" in
               *[!0-9]* | 0*) echo "::error::not a pull request number: $number"; exit 1 ;;
             esac
             list="$list$number"$'\n'
+            count=$((count + 1))
           done
-          if [ -z "$list" ]; then
+          if [ "$count" -eq 0 ]; then
             echo "::error::no pull request number to label"
+            exit 1
+          fi
+          if [ "$count" -gt 50 ]; then
+            echo "::error::$count numbers named, at most 50 per dispatch"
             exit 1
           fi
           {
@@ -96,7 +107,13 @@ jobs:
       # The title is read from the event payload, or through the API for a pull
       # request a dispatch names, and nothing of the pull request is checked
       # out or run, which is what keeps pull_request_target safe here.
+      #
+      # It runs whatever the path labeler concluded, once the numbers resolved:
+      # the labeler skips a number that is no pull request, but stops at the
+      # first other error (a refused file list or label write), and every
+      # number after that one would otherwise lose its kind label as well.
       - name: Label the kind from the title
+        if: ${{ !cancelled() && steps.prs.outcome == 'success' }}
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -111,7 +128,8 @@ jobs:
           # That one is skipped with a warning, the rest are still labeled, and
           # the run ends red so the mistake is seen. A read or an edit the API
           # refuses (an outage, a rate limit, a missing label) is treated the
-          # same way, so one failure never leaves the numbers after it alone.
+          # same way, so in this step one failure never leaves the numbers after
+          # it without their kind label.
           failed=0
           for number in $NUMBERS; do
             if [ "$FROM_EVENT" = true ]; then

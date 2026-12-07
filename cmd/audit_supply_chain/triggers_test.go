@@ -113,6 +113,57 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 `,
 		},
+		{
+			name: "caller values written into run under pull_request_target",
+			workflow: `
+on:
+  pull_request_target:
+  workflow_dispatch:
+    inputs:
+      pr-number:
+        type: string
+jobs:
+  label:
+    steps:
+      - run: echo "${{ inputs.pr-number }}"
+      - run: |
+          echo "${{ github.event.pull_request.title }}"
+          git log "${{github.head_ref}}"
+      - run: echo "${{ github.event['pull_request'].body }}"
+`,
+			want: []string{
+				"job label step 1 writes an expression reading inputs into its run: script",
+				"job label step 2 writes an expression reading github.event into its run: script",
+				"job label step 2 writes an expression reading github.head_ref into its run: script",
+				"job label step 3 writes an expression reading github.event into its run: script",
+			},
+		},
+		{
+			name: "caller values passed through env under pull_request_target",
+			workflow: `
+on:
+  pull_request_target:
+jobs:
+  label:
+    steps:
+      - env:
+          TITLE: ${{ github.event.pull_request.title }}
+          FROM_EVENT: ${{ github.event_name == 'pull_request_target' }}
+        run: |
+          echo "$TITLE ${{ github.event_name }} ${{ steps.prs.outputs.numbers }} ${{ github.repository }}"
+`,
+		},
+		{
+			name: "caller value written into run under pull_request",
+			workflow: `
+on:
+  pull_request:
+jobs:
+  build:
+    steps:
+      - run: echo "${{ github.event.pull_request.title }}"
+`,
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -135,7 +186,9 @@ jobs:
 
 // TestCheckTriggers_RepositoryWorkflows_Pass holds this repository's own
 // workflows to rule 9, so auto-assign.yml and labeler.yml, the two triggered
-// by pull_request_target, keep naming that event and checking out nothing.
+// by pull_request_target, keep naming that event, checking out nothing, and
+// handing a dispatch input or a pull request's title to a script only through
+// env:.
 func TestCheckTriggers_RepositoryWorkflows_Pass(t *testing.T) {
 	workflows, err := loadWorkflows(repositoryRoot(t))
 	if err != nil {

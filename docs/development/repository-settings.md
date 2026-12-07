@@ -666,8 +666,11 @@ gh workflow run labeler.yml -f pr-number="1985 1986 1987"
 
 A number that is not a pull request of this repository, an issue's for
 instance, is skipped with a warning, the others are still labeled, and the run
-ends red. A title the API will not read or a label it will not add counts the
-same way.
+ends red. The title labels count a title the API will not read, or a label it
+will not add, the same way. The path labels do not: a file list or a label
+write the API refuses ends the path labeling at that number, so the numbers
+after it get their title labels and no path labels, and the run ends red;
+dispatch those numbers again. A dispatch names at most 50 numbers.
 
 **How to check.**
 
@@ -677,7 +680,10 @@ gh run list --workflow auto-assign.yml --event pull_request_target --limit 5 --j
 ```
 
 Once the policy is in place, the runs of the next pull request conclude
-`success` rather than `startup_failure`.
+`success` rather than `startup_failure`, except Auto-assign's on a pull request
+the maintainer or Dependabot opened, which concludes `skipped`: its job assigns
+only someone else's pull request, and `skipped` was its conclusion on those
+before the refusals began. Either means GitHub started the run.
 
 **What tells you it drifted.** A pull request opened without the path labels
 its files call for, and a Labeler run listed as `startup_failure` on it.
@@ -701,4 +707,7 @@ make check-site-headers
 ```
 
 Run these after any change to repository settings, and before a release when one
-of the items above is still open.
+of the items above is still open. `auto_assign_run=skipped` is the healthy
+answer when the newest pull request is the maintainer's or Dependabot's, as
+[Actions event policy for pull_request_target](#actions-event-policy-for-pull_request_target)
+explains; only `startup_failure` means the event is still refused.
