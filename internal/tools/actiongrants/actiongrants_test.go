@@ -327,14 +327,20 @@ func TestTable_NamesTheRoutesTheHandlersSend(t *testing.T) {
 // that opens lib/api/issue_links.rb keeps the record above its floor of
 // authenticating routes and gives back a table that serves the links of a
 // public issue on the public question again, which only a Docker run would
-// notice. So the issue links read is marked as a route that authenticates,
-// and the issue read and the issue list beside it, which GitLab lets an
-// anonymous GET through, are not, as the fine-grained tokens page says.
+// notice. So the issue links read, the route the fine-grained tokens page
+// names as one that always requires a signed-in user, is marked as a route
+// that authenticates, and the issue read and the project issue list beside
+// it, which GitLab lets an anonymous GET through, are not. Neither is the
+// instance-wide issue list, whose `authenticate! unless params[:scope] ==
+// 'all'` is the case cmd/gen_api_live documents its walk leaving unrecorded,
+// because it authenticates on some requests only: a walk that started
+// reading it as unconditional would move the mark with every gate green.
 func TestTable_MarksTheRoutesThatAuthenticate(t *testing.T) {
 	for name, want := range map[string]bool{
 		"GET /projects/:id/issues/:issue_iid/links": true,
 		"GET /projects/:id/issues/:issue_iid":       false,
 		"GET /projects/:id/issues":                  false,
+		"GET /issues":                               false,
 	} {
 		t.Run(name, func(t *testing.T) {
 			at := slices.IndexFunc(Table().Operations, func(op finegrained.Operation) bool { return op.Name == name })

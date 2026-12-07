@@ -216,9 +216,8 @@ every call that is not withheld from all fine-grained tokens. From GitLab 19.6 G
 serves such a public read as an anonymous request, so a read whose route always
 requires a signed-in user, such as an issue's links, is not one of them: GitLab would
 refuse it with the permission the grant lacks, and the server refuses it itself,
-naming that permission. A route that requires a signed-in user on some requests only,
-such as the instance-wide issue list asked without `scope=all`, is still left to
-GitLab. On the prerelease instance the call
+naming that permission. A public read whose route requires a signed-in user on some
+requests only is still left to GitLab. On the prerelease instance the call
 still goes to GitLab, and the answer quotes GitLab's refusal.
 
 The grant is read once when the session starts and again on every revalidation: every

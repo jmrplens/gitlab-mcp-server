@@ -509,7 +509,11 @@ func (j *joiner) sameClassicRule(derived string, declaration RouteDeclaration, n
 
 // sameAuthorization holds a declared route to what it stands for: every
 // record route its placeholders could be must declare what the named route
-// declares, or naming one of them would hide the others' requirement.
+// declares, and refuse an anonymous request where it does, or naming one of
+// them would hide the others' requirement. The operation takes its
+// Authenticates from the named route alone, and R-GRANT reads it back from
+// that same route, so a candidate that authenticates otherwise would mark
+// every request the declaration covers wrongly with nothing left to notice.
 func (j *joiner) sameAuthorization(derived string, named *apilive.Route) {
 	method, path, _ := strings.Cut(derived, " ")
 	segments := apilive.PathSegments(path)
@@ -522,6 +526,14 @@ func (j *joiner) sameAuthorization(derived string, named *apilive.Route) {
 		if !reflect.DeepEqual(candidate.Authorization, named.Authorization) {
 			j.findings = append(j.findings, fmt.Sprintf("%s stands for %s, which declares another authorization than %s",
 				derived, apilive.RouteName(candidate), apilive.RouteName(named)))
+		}
+		if candidate.Authenticates() != named.Authenticates() {
+			candidateVerb, namedVerb := "serves", "refuses"
+			if candidate.Authenticates() {
+				candidateVerb, namedVerb = namedVerb, candidateVerb
+			}
+			j.findings = append(j.findings, fmt.Sprintf("%s stands for %s, which %s an anonymous request %s %s",
+				derived, apilive.RouteName(candidate), candidateVerb, apilive.RouteName(named), namedVerb))
 		}
 	}
 }

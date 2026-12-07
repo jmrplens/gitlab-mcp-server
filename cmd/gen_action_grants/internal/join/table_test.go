@@ -1021,6 +1021,66 @@ func TestJoin_RouteDeclarationAcrossTheReadAPILine_IsAFinding(t *testing.T) {
 	}
 }
 
+// TestJoin_RouteDeclarationStandingForARouteThatAuthenticatesOtherwise_IsAFinding
+// verifies a route declaration is held to the authentication of every record
+// route it stands for, in both directions: the operation takes its
+// Authenticates from the named route alone, so a candidate that refuses an
+// anonymous request where the named one serves it, or the reverse, would
+// have every request the declaration covers marked wrongly. Routes that all
+// authenticate alike are no finding.
+func TestJoin_RouteDeclarationStandingForARouteThatAuthenticatesOtherwise_IsAFinding(t *testing.T) {
+	const (
+		slack  = "PUT /projects/:id/integrations/slack"
+		jira   = "PUT /projects/:id/integrations/jira"
+		other  = "PUT /projects/:id/integrations/other"
+		prefix = "PUT /projects/:/integrations/: stands for "
+	)
+	for _, tc := range []struct {
+		name          string
+		authenticates []string
+		want          []string
+	}{
+		{
+			name:          "a candidate refuses what the named route serves",
+			authenticates: []string{jira},
+			want:          []string{prefix + jira + ", which refuses an anonymous request " + slack + " serves"},
+		},
+		{
+			name:          "a candidate serves what the named route refuses",
+			authenticates: []string{slack},
+			want: []string{
+				prefix + jira + ", which serves an anonymous request " + slack + " refuses",
+				prefix + other + ", which serves an anonymous request " + slack + " refuses",
+			},
+		},
+		{name: "every candidate authenticates alike", authenticates: []string{slack, jira, other}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			result := Join(withAuthentication(fixtureRecord(), tc.authenticates...), fixtureSchema(t), fixtureActions(), fixtureDeclarations())
+			got := slices.DeleteFunc(slices.Clone(result.Findings), func(finding string) bool {
+				return !strings.Contains(finding, " an anonymous request ")
+			})
+			if !slices.Equal(got, tc.want) {
+				t.Errorf("authentication findings =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(tc.want, "\n"))
+			}
+		})
+	}
+}
+
+// withAuthentication marks the named routes of record as refusing an
+// anonymous request in a `before` filter, and returns the record.
+func withAuthentication(record *apilive.Document, names ...string) *apilive.Document {
+	for i := range record.Routes {
+		if slices.Contains(names, apilive.RouteName(&record.Routes[i])) {
+			record.Routes[i].Authentication = &apilive.Authentication{
+				At: apilive.AuthenticatedBefore, Calls: []string{apilive.HelperAuthenticate},
+				File: "lib/api/integrations.rb", Line: 7, Text: "before { authenticate! }",
+			}
+		}
+	}
+	return record
+}
+
 // TestJoin_AnEdgesNodeOnTheSpine_IsACollection verifies the items of a
 // connection make the answer a collection when they are reached through an
 // edge's node with no list above them, the one way the spine meets a

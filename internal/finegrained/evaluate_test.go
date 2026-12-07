@@ -290,6 +290,39 @@ func TestEvaluate_ARouteThatAuthenticates_IsServedOnTheGrantAlone(t *testing.T) 
 	})
 }
 
+// TestEvaluate_APathMixingAnAuthenticatingRoute_JudgesEachOperationOnItsOwn
+// verifies issue 1891's rule is scoped to the one operation whose route
+// authenticates: a path that runs such a route and a public one, as the
+// package downloads do after GET /user, judges the first on the grant alone
+// and still serves the second on the public question, in either order, so a
+// grant holding the user read and nothing on the project is refused the
+// listing and handed the call.
+func TestEvaluate_APathMixingAnAuthenticatingRoute_JudgesEachOperationOnItsOwn(t *testing.T) {
+	table := phaseBTable()
+	table.Operations[3].Authenticates = true
+	// Appended after z.denied, in the order the lookup's binary search needs.
+	table.Actions = append(table.Actions,
+		Requirement{ID: "zz.public_then_user", Paths: [][]uint32{{2, 3}}},
+		Requirement{ID: "zz.user_then_public", Paths: [][]uint32{{3, 2}}})
+	for _, tc := range []struct {
+		name     string
+		grant    Grant
+		callable bool
+	}{
+		{name: "the user read granted", grant: Grant{Scopes: []Scope{scope(AccessUser, NamespaceNone, "user_read")}}, callable: true},
+		{name: "nothing granted", callable: false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			authority := Evaluate(table, tc.grant)
+			for _, id := range []string{"zz.public_then_user", "zz.user_then_public"} {
+				if got := authority.Decide(id); got.Listed || got.Callable != tc.callable {
+					t.Errorf("%s: listed %v callable %v, want unlisted and callable %v", id, got.Listed, got.Callable, tc.callable)
+				}
+			}
+		})
+	}
+}
+
 // TestAuthority_Decide_PhaseB_NamesWhatIsMissingAndWhatIsServedEmpty verifies
 // a decision on an action the grant does not reach names the groups it fails
 // on the path it comes closest to passing, and a decision on a served action
@@ -986,8 +1019,46 @@ func FuzzEvaluate_IsSoundAgainstGitLab(f *testing.F) {
 			if everyCheckAuthenticates(table, row) && decision.Callable != decision.Listed {
 				t.Fatalf("%s authenticates on every way and is decided %+v; table %+v", row.ID, decision, table)
 			}
+			if want := perOperationCallable(authority, row); decision.Callable != want {
+				t.Fatalf("%s is decided callable %v, and judging each operation on its own says %v; table %+v", row.ID, decision.Callable, want, table)
+			}
 		}
 	})
+}
+
+// perOperationCallable is the call guard's verdict on a row with issue 1891's
+// rule applied operation by operation: some way runs every operation that
+// does not opt out, one that authenticates on the grant alone and any other on
+// the grant or the public question. It holds the rule's scope to the one
+// operation whose route authenticates, which a verdict carried along the rest
+// of the path would break only on a path mixing the two kinds.
+func perOperationCallable(a *Authority, row *Requirement) bool {
+	if row.Denied != nil {
+		return false
+	}
+	for _, path := range row.Paths {
+		ok := true
+		for _, index := range path {
+			op := &a.table.Operations[index]
+			if op.Skip {
+				continue
+			}
+			pass := a.groupCallable
+			if op.Authenticates {
+				pass = a.groupListed
+			}
+			rest := !op.graphQL()
+			ok = ok && !slices.ContainsFunc(op.Groups, func(g uint32) bool { return !pass(g, rest) })
+			for _, element := range op.Spine {
+				e := &a.table.Elements[element]
+				ok = ok && !e.Undeclared && !slices.ContainsFunc(e.Groups, func(g uint32) bool { return !pass(g, false) })
+			}
+		}
+		if ok {
+			return true
+		}
+	}
+	return false
 }
 
 // everyCheckAuthenticates reports whether every operation of every way of a

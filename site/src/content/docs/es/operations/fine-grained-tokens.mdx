@@ -224,9 +224,8 @@ que no se retiene a todo token de grano fino. Desde GitLab 19.6, GitLab sirve es
 lectura pública como una petición anónima, así que una lectura cuya ruta exige siempre
 un usuario con sesión, como los enlaces de un issue, no es una de ellas: GitLab la
 rechazaría con el permiso que le falta a la concesión, y el servidor la rechaza él
-mismo, nombrando ese permiso. Una ruta que exige un usuario con sesión solo en algunas
-peticiones, como la lista de issues de toda la instancia pedida sin `scope=all`, se
-sigue dejando a GitLab. En la instancia de
+mismo, nombrando ese permiso. Una lectura pública cuya ruta exige un usuario con sesión
+solo en algunas peticiones se sigue dejando a GitLab. En la instancia de
 versión previa la llamada sigue yendo a GitLab, y la respuesta cita el rechazo de
 GitLab.
 
