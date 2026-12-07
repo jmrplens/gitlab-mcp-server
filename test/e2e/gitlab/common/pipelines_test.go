@@ -96,8 +96,8 @@ const (
 // file wrote them in, with the failure text and the skipped case's parsed
 // element, and names the suite it could not parse with its reason and no
 // case; the summary publishes total as GitLab sends it, the suite's
-// suite_error on the total as on the suite. GitLab writes the summary's rows when each job finishes, in a
-// background job, so it is polled.
+// suite_error on the total as on the suite. GitLab writes the summary's rows
+// when each job finishes, in a background job, so it is polled.
 func TestPipeline_TestReport_PublishesCasesAndSuiteErrors(t *testing.T) {
 	e := harness.New(t, harness.Needs(harness.NeedRunner), harness.Locks(harness.LockRunner))
 

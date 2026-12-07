@@ -297,6 +297,56 @@ func TestGetTestReport_SuiteOverTheCap_KeepsItsHeadAndCountsTheRest(t *testing.T
 	}
 }
 
+// TestGetTestReport_SeveralSuites_SliceEachByTheReportBudget drives the
+// report's budget through the handler: each suite publishes the prefix the
+// budget leaves it and counts the rest as omitted, so a later suite's
+// failures are published before an earlier suite's passing cases and the
+// budget, not the per-suite bound alone, decides what the last suite keeps.
+func TestGetTestReport_SeveralSuites_SliceEachByTheReportBudget(t *testing.T) {
+	failing := func(n int) []string { return repeatStatus(testCaseStatusFailed, n) }
+	passing := func(n int) []string { return repeatStatus("success", n) }
+	tests := []struct {
+		name        string
+		suites      [][]string
+		wantKept    []int
+		wantOmitted []int
+	}{
+		{
+			"a later suite's failures before an earlier suite's passes",
+			[][]string{passing(100), passing(100), failing(80)},
+			[]int{100, 70, 80},
+			[]int{0, 30, 0},
+		},
+		{
+			"the last suite cut at the report's budget",
+			[][]string{passing(100), passing(100), passing(100)},
+			[]int{100, 100, 50},
+			[]int{0, 0, 50},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, respondOn(t, pathPipeline10+"/test_report", testReportBody(t, tt.suites)))
+
+			got, err := GetTestReport(context.Background(), client, GetInput{ProjectID: "42", PipelineID: 10})
+			if err != nil {
+				t.Fatalf("GetTestReport() error = %v", err)
+			}
+			if len(got.TestSuites) != len(tt.suites) {
+				t.Fatalf("published %d suites, want %d", len(got.TestSuites), len(tt.suites))
+			}
+			kept := make([]int, len(got.TestSuites))
+			omitted := make([]int, len(got.TestSuites))
+			for i, s := range got.TestSuites {
+				kept[i], omitted[i] = len(s.TestCases), s.TestCasesOmitted
+			}
+			if !slices.Equal(kept, tt.wantKept) || !slices.Equal(omitted, tt.wantOmitted) {
+				t.Errorf("kept %v and omitted %v, want %v and %v", kept, omitted, tt.wantKept, tt.wantOmitted)
+			}
+		})
+	}
+}
+
 // TestKeptTestCases_ReportBudget_GoesToFailuresFirst holds the share of the
 // report's budget: each suite keeps a prefix, at most the suite's bound, and
 // a later suite's failures are kept before an earlier suite's passing cases.
