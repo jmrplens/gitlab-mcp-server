@@ -459,3 +459,13 @@ func TestCommandsOnlyDecodeError_A202TheSDKCouldNotDecode_IsTheUnreadableAnswer(
 		})
 	}
 }
+
+// TestCommandsOnlyUnreadableDescription_BareSentinel_IsTheCreatesMessage
+// verifies that the sentinel wrapped by no unreadable error, as a caller
+// that builds its own error from it would pass it, is described with the
+// create's message, since no note is named as deleted.
+func TestCommandsOnlyUnreadableDescription_BareSentinel_IsTheCreatesMessage(t *testing.T) {
+	if got := commandsOnlyUnreadableDescription(ErrCommandsOnlyAnswerUnreadable); got != CommandsOnlyAnswerUnreadableMessage {
+		t.Errorf("commandsOnlyUnreadableDescription(sentinel) = %q, want the create's message", got)
+	}
+}
