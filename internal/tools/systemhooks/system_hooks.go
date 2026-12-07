@@ -90,7 +90,7 @@ type GetOutput struct {
 
 // AddInput is the input for adding a system hook.
 type AddInput struct {
-	URL                    string `json:"url"                       jsonschema:"Hook URL to receive events,required"`
+	URL                    string `json:"url"                       jsonschema:"Hook URL to receive events,required" secret:"true"`
 	Name                   string `json:"name,omitempty"            jsonschema:"Descriptive name for the hook"`
 	Description            string `json:"description,omitempty"     jsonschema:"Description for the hook"`
 	Token                  string `json:"token,omitempty"           jsonschema:"Secret token for payload validation" secret:"true"`
@@ -114,7 +114,7 @@ type AddOutput struct {
 // EditInput is the input for editing a system hook.
 type EditInput struct {
 	ID                     int64   `json:"id"                        jsonschema:"System hook ID to edit,required"`
-	URL                    string  `json:"url,omitempty"             jsonschema:"Updated hook URL"`
+	URL                    string  `json:"url,omitempty"             jsonschema:"Updated hook URL" secret:"true"`
 	Name                   *string `json:"name,omitempty"            jsonschema:"Updated hook name. Pass an empty string to remove it. Omit the field to leave it untouched"`
 	Description            *string `json:"description,omitempty"     jsonschema:"Updated hook description. Pass an empty string to remove it. Omit the field to leave it untouched"`
 	Token                  string  `json:"token,omitempty"           jsonschema:"Updated secret token for payload validation" secret:"true"`

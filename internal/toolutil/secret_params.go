@@ -12,9 +12,11 @@ package toolutil
 import (
 	"bytes"
 	"encoding/json"
+	"encoding/json/jsontext"
 	"maps"
 	"net/url"
 	"reflect"
+	"slices"
 	"strings"
 	"unicode"
 )
@@ -38,9 +40,18 @@ import (
 //     is where a URL carries a credential (https://user:token@host/repo.git, or
 //     the signature of a presigned object storage URL), keeping its scheme,
 //     host and path visible.
+//   - [SecretTagByName]: the whole value of a field whose sibling name member
+//     says it carries a credential ([IsCredentialName]), for a list of name and
+//     value pairs, such as a pipeline schedule's inputs, where the credential's
+//     name is a value of the object rather than a member name.
 //
 // Any other value is read as [SecretTagWhole], so a mistyped mode redacts more
 // rather than nothing.
+//
+// Beside what a type declares, a preview reads every member the type does not
+// declare, at any depth a struct describes, as [SecretTagNames] reads a
+// free-form object, since a handler never decodes such a member and a client
+// can still send a credential under it.
 const SecretTag = "secret"
 
 // The values [SecretTag] takes.
@@ -49,21 +60,33 @@ const (
 	SecretTagValues = "values"
 	SecretTagNames  = "names"
 	SecretTagURL    = "url"
+	SecretTagByName = "by_name"
 )
+
+// secretNameMember is the member of an object whose value says, under
+// [SecretTagByName], whether the object's tagged sibling is a credential.
+const secretNameMember = "name"
 
 // secretNode is what one value of an input type holds that is secret. leaf
 // says the whole value is; names that the object's members named like a
 // credential are, at any depth; url that the value is a URL whose credentials
-// are. Otherwise fields names the object members that are or hold one, by
-// JSON name, and elem describes every element of an array or every value of
-// an object a Go map decodes from. A type that holds no secret has no node at
-// all, so a nil node is the common answer and costs nothing.
+// are; byName that the value is when its object's name member reads as a
+// credential. Otherwise the value is an object a struct describes, whose
+// fields name the members that are or hold one by JSON name and whose
+// declared lists every member the struct decodes, or an array or an object a
+// Go map decodes from, every element or value of which elem describes. holds
+// says a declared secret is reachable from the value, which decides whether a
+// value of an unexpected shape is redacted whole. A value that is no struct
+// and holds none has no node at all.
 type secretNode struct {
-	leaf   bool
-	names  bool
-	url    bool
-	fields map[string]*secretNode
-	elem   *secretNode
+	leaf     bool
+	names    bool
+	url      bool
+	byName   bool
+	holds    bool
+	fields   map[string]*secretNode
+	declared []string
+	elem     *secretNode
 }
 
 // secretTreeCache memoizes the tree of each input type, for the reason
@@ -71,7 +94,8 @@ type secretNode struct {
 // or a schema asks for the same few hundred of them for the whole process.
 var secretTreeCache OnceMap[reflect.Type, *secretNode]
 
-// secretTree returns the secret tree of rt, nil when rt holds no secret field.
+// secretTree returns the secret tree of rt, nil when rt is not a struct and
+// holds no secret field.
 func secretTree(rt reflect.Type) *secretNode {
 	if rt == nil {
 		return nil
@@ -81,29 +105,39 @@ func secretTree(rt reflect.Type) *secretNode {
 }
 
 // buildSecretTree walks rt as encoding/json decodes into it and returns its
-// node, nil when rt holds no secret. building holds the node of every struct
-// type the walk is inside, so a type that refers to itself points back at its
-// own node rather than being walked forever, and a secret any number of
-// levels down a recursive value is still found. A member is walked only when
-// [typeHoldsSecret] says its type reaches a secret, so the node a recursive
-// reference points back at is never one that turns out to hold nothing.
+// node: one for every struct, which knows the members it declares, and for a
+// slice, array or map of one, and nil for any other type. building holds the
+// node of every struct type the walk is inside, so a type that refers to
+// itself points back at its own node rather than being walked forever, and a
+// secret any number of levels down a recursive value is still found. Whether
+// a struct holds a secret is decided before its members are walked
+// ([typeHoldsSecret]), so the node a recursive reference points back at
+// already says so.
 func buildSecretTree(rt reflect.Type, building map[reflect.Type]*secretNode) *secretNode {
 	rt = derefType(rt)
-	if !typeHoldsSecret(rt, map[reflect.Type]bool{}) {
+	switch rt.Kind() {
+	case reflect.Slice, reflect.Array, reflect.Map:
+		elem := buildSecretTree(rt.Elem(), building)
+		if elem == nil {
+			return nil
+		}
+		return &secretNode{elem: elem, holds: elem.holds}
+	case reflect.Struct:
+	default:
 		return nil
-	}
-	if rt.Kind() != reflect.Struct {
-		// typeHoldsSecret holds only for a struct, or for a slice, array or
-		// map whose element does.
-		return &secretNode{elem: buildSecretTree(rt.Elem(), building)}
 	}
 	if node, inside := building[rt]; inside {
 		return node
 	}
-	node := &secretNode{fields: map[string]*secretNode{}}
+	members := jsonMembers(rt)
+	node := &secretNode{
+		holds:    typeHoldsSecret(rt, map[reflect.Type]bool{}),
+		fields:   map[string]*secretNode{},
+		declared: slices.Sorted(maps.Keys(members)),
+	}
 	building[rt] = node
 	defer delete(building, rt)
-	for name, candidates := range jsonMembers(rt) {
+	for name, candidates := range members {
 		if child := dominantSecretNode(candidates, building); child != nil {
 			node.fields[name] = child
 		}
@@ -116,19 +150,24 @@ func buildSecretTree(rt reflect.Type, building map[reflect.Type]*secretNode) *se
 // depth. A name two candidates share at that depth is one encoding/json may
 // decode into either, so the most secret answer is the one that cannot leave
 // the value echoed: a tagged candidate first, then one whose type holds a
-// secret.
+// secret, then one that is a struct with members of its own.
 func dominantSecretNode(candidates []jsonMember, building map[reflect.Type]*secretNode) *secretNode {
 	for _, candidate := range candidates {
 		if candidate.mode != "" {
 			return secretModeNode(candidate.mode, candidate.field.Type)
 		}
 	}
+	var plain *secretNode
 	for _, candidate := range candidates {
-		if child := buildSecretTree(candidate.field.Type, building); child != nil {
+		child := buildSecretTree(candidate.field.Type, building)
+		if child != nil && child.holds {
 			return child
 		}
+		if plain == nil {
+			plain = child
+		}
 	}
-	return nil
+	return plain
 }
 
 // secretModeNode returns the node a field of type ft tagged with mode has.
@@ -137,14 +176,16 @@ func secretModeNode(mode string, ft reflect.Type) *secretNode {
 	case SecretTagValues:
 		switch derefType(ft).Kind() {
 		case reflect.Slice, reflect.Array, reflect.Map:
-			return &secretNode{elem: &secretNode{leaf: true}}
+			return &secretNode{holds: true, elem: &secretNode{leaf: true, holds: true}}
 		}
 	case SecretTagNames:
-		return &secretNode{names: true}
+		return &secretNode{names: true, holds: true}
 	case SecretTagURL:
-		return &secretNode{url: true}
+		return &secretNode{url: true, holds: true}
+	case SecretTagByName:
+		return &secretNode{byName: true, holds: true}
 	}
-	return &secretNode{leaf: true}
+	return &secretNode{leaf: true, holds: true}
 }
 
 // typeHoldsSecret reports whether a value of rt can hold a secret: a member
@@ -245,7 +286,7 @@ func fieldSecretMode(field reflect.StructField) string {
 	switch value {
 	case "", "false":
 		return ""
-	case SecretTagValues, SecretTagNames, SecretTagURL:
+	case SecretTagValues, SecretTagNames, SecretTagURL, SecretTagByName:
 		return value
 	}
 	return SecretTagWhole
@@ -265,11 +306,20 @@ var credentialNameWords = map[string]bool{
 }
 
 // credentialNameSpellings are the multi-word spellings of a credential that
-// no single word of the name says alone.
+// no single word of the name says alone: among them Pushover's user_key, which
+// GitLab stores as a password, Diffblue Cover's license key, the Google IAP
+// service account document the Prometheus integration takes, and a connection
+// string, which carries the user and password it connects with.
 var credentialNameSpellings = []string{
 	"api_key", "private_key", "access_key", "json_key", "card_number", "service_account_key", "secret_key",
-	"client_key", "signing_key", "encryption_key", "webhook_url",
+	"client_key", "signing_key", "encryption_key", "webhook_url", "service_account_json", "license_key",
+	"user_key", "connection_string",
 }
+
+// credentialURLLastWords are the last words of a member name that say its
+// value is a URL, or a list of them, which can carry the user and token it
+// authenticates with even when its name says nothing of a credential.
+var credentialURLLastWords = map[string]bool{"url": true, "urls": true, "uri": true, "uris": true}
 
 // credentialNameLastWords are the words that say a member carries a
 // credential only when they end its name: a webhook is a URL whose path is
@@ -313,6 +363,32 @@ func IsCredentialName(name string) bool {
 	return false
 }
 
+// credentialNameEndsInCredential reports whether a member name ends in the
+// credential it names, a credential word or spelling, rather than only
+// mentioning one: password and pushover_user_key do, minimum_password_length
+// does not. It decides whether a number under the name is the credential.
+func credentialNameEndsInCredential(name string) bool {
+	normalized := credentialNameWordsOf(name)
+	words := strings.Split(normalized, "_")
+	last := words[len(words)-1]
+	if credentialNameWords[last] || credentialNameLastWords[last] {
+		return true
+	}
+	for _, spelling := range credentialNameSpellings {
+		if strings.HasSuffix(normalized, spelling) {
+			return true
+		}
+	}
+	return false
+}
+
+// isURLName reports whether a member name says its value is a URL or a list
+// of them ([credentialURLLastWords]).
+func isURLName(name string) bool {
+	words := strings.Split(credentialNameWordsOf(name), "_")
+	return credentialURLLastWords[words[len(words)-1]]
+}
+
 // credentialNameWordsOf lowercases name with its words separated by single
 // underscores.
 func credentialNameWordsOf(name string) string {
@@ -348,6 +424,26 @@ func (n *secretNode) member(key string) *secretNode {
 	return nil
 }
 
+// declares reports whether the struct n describes decodes the object member
+// key into one of its fields, matched as [secretNode.member] matches it.
+func (n *secretNode) declares(key string) bool {
+	return slices.ContainsFunc(n.declared, func(name string) bool { return strings.EqualFold(name, key) })
+}
+
+// objectMemberText returns the text of the object member key, matched as
+// encoding/json matches it, and "" when it is absent or not text.
+func objectMemberText(object map[string]any, key string) string {
+	if text, isText := object[key].(string); isText {
+		return text
+	}
+	for name, value := range object {
+		if text, isText := value.(string); isText && strings.EqualFold(name, key) {
+			return text
+		}
+	}
+	return ""
+}
+
 // RedactSecretParams returns params with the value of every field rt declares
 // secret replaced by [RedactedSecretValue], at any depth. params is left as it
 // is, and returned unchanged when rt declares no secret or params carries none
@@ -357,7 +453,10 @@ func (n *secretNode) member(key string) *secretNode {
 // as it is, so the preview still shows what the call would have left unset. A
 // value whose shape is not the one rt describes, such as a nested object sent
 // as a JSON string, is redacted whole when the field holds a secret, since the
-// handler would have decoded it and the preview cannot tell what is in it.
+// handler would have decoded it and the preview cannot tell what is in it. A
+// member the struct does not declare, at any depth a struct describes, is read
+// as a free-form object's member ([SecretTagNames]): a client can send a
+// credential under a name the type never spells, and the preview echoes it.
 func RedactSecretParams(rt reflect.Type, params map[string]any) map[string]any {
 	tree := secretTree(rt)
 	if tree == nil || len(params) == 0 {
@@ -376,9 +475,13 @@ func RedactSecretParams(rt reflect.Type, params map[string]any) map[string]any {
 var marshalRedactedArguments = json.Marshal
 
 // RedactSecretArguments is [RedactSecretParams] for the raw arguments of a
-// tool call. Arguments that are not a JSON object, or that carry no secret
-// rt declares, are returned exactly as they came, so a client's own spelling
-// survives; arguments that carried one are re-encoded with it redacted.
+// tool call. Arguments that are not a JSON object, or that carry no secret,
+// are returned exactly as they came, so a client's own spelling survives;
+// arguments that carried one are re-encoded with it redacted. So are arguments
+// that name an object member twice: encoding/json decodes the last occurrence,
+// which is all the redaction sees, so the bytes may still carry a credential
+// an earlier occurrence holds, and the re-encoded arguments are what the
+// handler would have decoded.
 func RedactSecretArguments(rt reflect.Type, arguments json.RawMessage) json.RawMessage {
 	tree := secretTree(rt)
 	if tree == nil {
@@ -391,7 +494,9 @@ func RedactSecretArguments(rt reflect.Type, arguments json.RawMessage) json.RawM
 		return arguments
 	}
 	redacted, changed := redactSecretValue(params, tree)
-	if !changed {
+	// json.RawMessage is jsontext.Value, whose IsValid refuses an object that
+	// names a member twice.
+	if !changed && arguments.IsValid(jsontext.AllowInvalidUTF8(true)) {
 		return arguments
 	}
 	encoded, err := marshalRedactedArguments(redacted)
@@ -423,30 +528,53 @@ func redactSecretValue(value any, node *secretNode) (any, bool) {
 		switch typed := value.(type) {
 		case map[string]any:
 			if node.fields != nil {
-				return redactSecretMembers(typed, node.member)
+				return redactStructMembers(typed, node)
 			}
-			return redactSecretMembers(typed, func(string) *secretNode { return node.elem })
+			return redactSecretMembers(typed, func(_ string, item any) (any, bool) { return redactSecretValue(item, node.elem) })
 		case []any:
 			if node.elem != nil {
 				return redactSecretElements(typed, func(item any) (any, bool) { return redactSecretValue(item, node.elem) })
 			}
 		}
 	}
+	if !node.holds {
+		// A struct holding no declared secret, sent in a shape the handler
+		// would refuse to decode: nothing in it is known to be a credential.
+		return value, false
+	}
 	// The value is not the object, the array or the string the type
 	// describes, yet the field holds a secret somewhere inside it.
 	return RedactedSecretValue, true
 }
 
-// redactSecretMembers redacts the members of an object, each as the node
-// childOf returns for its key describes it.
-func redactSecretMembers(object map[string]any, childOf func(string) *secretNode) (any, bool) {
+// redactStructMembers redacts the members of an object the struct node
+// describes: a declared member as its field's node describes it, one tagged
+// [SecretTagByName] whole when the object's name member reads as a
+// credential, and a member the struct does not declare as a free-form
+// object's member ([redactNamedMember]).
+func redactStructMembers(object map[string]any, node *secretNode) (any, bool) {
+	return redactSecretMembers(object, func(key string, item any) (any, bool) {
+		child := node.member(key)
+		switch {
+		case child != nil && child.byName:
+			if emptySecretValue(item) || !IsCredentialName(objectMemberText(object, secretNameMember)) {
+				return item, false
+			}
+			return RedactedSecretValue, true
+		case child != nil:
+			return redactSecretValue(item, child)
+		case node.declares(key):
+			return item, false
+		}
+		return redactNamedMember(key, item)
+	})
+}
+
+// redactSecretMembers redacts the members of an object, each with redact.
+func redactSecretMembers(object map[string]any, redact func(key string, item any) (any, bool)) (any, bool) {
 	var out map[string]any
 	for key, item := range object {
-		child := childOf(key)
-		if child == nil {
-			continue
-		}
-		redacted, changed := redactSecretValue(item, child)
+		redacted, changed := redact(key, item)
 		if !changed {
 			continue
 		}
@@ -481,50 +609,65 @@ func redactSecretElements(items []any, redact func(any) (any, bool)) (any, bool)
 }
 
 // redactNamedCredentials redacts, at any depth of a free-form object, every
-// member whose name says it carries a credential ([IsCredentialName]) and
-// whose value can: text, an object or an array. A switch or a number named
-// like a credential, such as password_authentication_enabled_for_web, is
-// about one and stays.
+// member [redactNamedMember] reads as a credential.
 func redactNamedCredentials(value any) (any, bool) {
 	switch typed := value.(type) {
 	case map[string]any:
-		var out map[string]any
-		for key, item := range typed {
-			var redacted any
-			var changed bool
-			if IsCredentialName(key) && credentialCarrierValue(item) {
-				redacted, changed = RedactedSecretValue, true
-			} else {
-				redacted, changed = redactNamedCredentials(item)
-			}
-			if !changed {
-				continue
-			}
-			if out == nil {
-				out = maps.Clone(typed)
-			}
-			out[key] = redacted
-		}
-		if out == nil {
-			return value, false
-		}
-		return out, true
+		return redactSecretMembers(typed, redactNamedMember)
 	case []any:
 		return redactSecretElements(typed, redactNamedCredentials)
 	}
 	return value, false
 }
 
-// credentialCarrierValue reports whether a member value can carry a
-// credential: text, an object or an array that is not empty. A boolean or a
-// number cannot.
-func credentialCarrierValue(value any) bool {
+// redactNamedMember redacts one member of a free-form object by its name: the
+// whole value when the name says it carries a credential ([IsCredentialName])
+// and the value can ([credentialCarrierValue]), the user information and query
+// values of a URL when the name says the value is one ([isURLName]), which
+// can authenticate whatever the name says, and otherwise whatever the value
+// holds at any depth.
+func redactNamedMember(key string, item any) (any, bool) {
+	if IsCredentialName(key) {
+		if credentialCarrierValue(key, item) {
+			return RedactedSecretValue, true
+		}
+		return item, false
+	}
+	if isURLName(key) {
+		if text, isText := item.(string); isText {
+			return redactURLCredentials(text)
+		}
+		if items, isList := item.([]any); isList {
+			return redactSecretElements(items, redactURLElement)
+		}
+	}
+	return redactNamedCredentials(item)
+}
+
+// redactURLElement redacts the credentials of one element of a list of URLs,
+// and reads any element that is not text as a free-form value.
+func redactURLElement(item any) (any, bool) {
+	if text, isText := item.(string); isText {
+		return redactURLCredentials(text)
+	}
+	return redactNamedCredentials(item)
+}
+
+// credentialCarrierValue reports whether value, under a member name that reads
+// as a credential, is the credential: text, an object or an array that is not
+// empty, or a number when the name ends in the credential it names
+// ([credentialNameEndsInCredential]), such as a password or a PIN sent as a
+// number. A switch never is, nor a number under a name that only mentions a
+// credential, such as minimum_password_length, which is a figure about one.
+func credentialCarrierValue(name string, value any) bool {
 	if emptySecretValue(value) {
 		return false
 	}
 	switch value.(type) {
 	case string, map[string]any, []any:
 		return true
+	case float64, json.Number:
+		return credentialNameEndsInCredential(name)
 	}
 	return false
 }
@@ -586,7 +729,7 @@ func markWriteOnlySecretFields(schema map[string]any, rt reflect.Type) {
 
 // markWriteOnlySecretNode marks the schema of one value as node describes it.
 func markWriteOnlySecretNode(schema map[string]any, node *secretNode) {
-	if node == nil || schema == nil {
+	if node == nil || !node.holds || schema == nil {
 		return
 	}
 	if node.leaf {

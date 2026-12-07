@@ -647,6 +647,7 @@ var secretNamedFieldExceptions = map[string]string{
 	"vulnerabilities.ProjectExportCreateInput.report_data":       "the report components a PDF embeds, keys GitLab defines and discards when unknown",
 	"workitemsavedviews.CreateInput.display_settings":            "a saved view's UI layout, whose camelCase keys GitLab validates and refuses when unknown",
 	"workitemsavedviews.UpdateInput.display_settings":            "a saved view's UI layout, whose camelCase keys GitLab validates and refuses when unknown",
+	"features.SetInput.value":                                    "the state a feature flag is set to, true, false or a percentage, under the flag's own name",
 }
 
 // secretDescriptionPhrases are what a field's own jsonschema description says
@@ -659,22 +660,26 @@ var secretDescriptionPhrases = []string{
 }
 
 // secretURLDeclarers are the words of an input type's name that make a URL it
-// takes one that can authenticate: a mirror's remote, an import's source and
-// an export's upload destination.
-var secretURLDeclarers = []string{"mirror", "import", "export", "upload"}
+// takes one that can authenticate: a mirror's remote, an import's source, an
+// export's upload destination and a webhook's receiver, which GitLab stores
+// encrypted because its user, query or path often carries the receiver's
+// token.
+var secretURLDeclarers = []string{"mirror", "import", "export", "upload", "hook"}
 
 // credentialFieldReason returns why the field of declaring, spelt jsonName,
 // reads as carrying a credential, and "" when it does not. A field that cannot
 // carry text never does. A field named value does when the struct declaring
 // it is a CI/CD variable, whose value is the secret GitLab masks, or a
 // webhook's URL variable or custom header, which GitLab stores write-only
-// because they carry the receiver's credentials. Any other field does when its
-// name is a credential's ([toolutil.IsCredentialName]), and, in the input of
-// an action that writes, whose safe-mode preview echoes it, when its
-// description says it carries one, when it is a free-form map passed to
+// because they carry the receiver's credentials, and, in the input of an
+// action that writes, when the struct also declares a name, which makes it a
+// name and value pair whose name can say it is a credential. Any other field
+// does when its name is a credential's ([toolutil.IsCredentialName]), and, in
+// the input of an action that writes, whose safe-mode preview echoes it, when
+// its description says it carries one, when it is a free-form map passed to
 // GitLab as sent, whose members the struct does not spell and so cannot
-// declare, or when it is a URL of an input that mirrors, imports or uploads,
-// which can carry the user and token it authenticates with.
+// declare, or when it is a URL of an input that mirrors, imports, uploads or
+// sets a webhook, which can carry the user and token it authenticates with.
 func credentialFieldReason(declaring reflect.Type, field reflect.StructField, jsonName string, write bool) string {
 	if !secretFieldCarrier(field.Type) {
 		return ""
@@ -684,6 +689,9 @@ func credentialFieldReason(declaring reflect.Type, field reflect.StructField, js
 	if name == "value" {
 		if strings.Contains(declaringName, "variable") || strings.Contains(declaringName, "header") {
 			return "the value of a CI/CD variable or a webhook header"
+		}
+		if write && declaresJSONName(declaring, "name") {
+			return "the value of a name and value pair, a credential when its name is one's"
 		}
 		return ""
 	}
@@ -705,11 +713,36 @@ func credentialFieldReason(declaring reflect.Type, field reflect.StructField, js
 	if name == "url" || strings.HasSuffix(name, "_url") {
 		for _, word := range secretURLDeclarers {
 			if strings.Contains(declaringName, word) {
-				return "a URL an input that " + word + "s with can authenticate through"
+				return "a URL of a " + word + " input, which can carry the credential it authenticates with"
 			}
 		}
 	}
 	return ""
+}
+
+// declaresJSONName reports whether struct rt declares a member encoding/json
+// decodes the JSON name into, its own or one an untagged embed promotes.
+func declaresJSONName(rt reflect.Type, jsonName string) bool {
+	for field := range rt.Fields() {
+		name, _, _ := strings.Cut(field.Tag.Get("json"), ",")
+		if field.Anonymous && name == "" {
+			embedded := field.Type
+			for embedded.Kind() == reflect.Pointer {
+				embedded = embedded.Elem()
+			}
+			if embedded.Kind() == reflect.Struct && declaresJSONName(embedded, jsonName) {
+				return true
+			}
+			continue
+		}
+		if name == "" {
+			name = field.Name
+		}
+		if strings.EqualFold(name, jsonName) {
+			return true
+		}
+	}
+	return false
 }
 
 // freeFormMap reports whether ft is a map whose values are not structs, so
@@ -828,6 +861,14 @@ var secretFieldExpectations = map[string]string{
 	"projects.UpdateInput.import_url":                    toolutil.SecretTagURL,
 	"projectimportexport.ScheduleExportUploadInput.url":  toolutil.SecretTagURL,
 	"projectimportexport.ScheduleExportInput.upload_url": toolutil.SecretTagURL,
+	"projects.AddHookInput.url":                          toolutil.SecretTagWhole,
+	"projects.EditHookInput.url":                         toolutil.SecretTagWhole,
+	"groups.HookInput.url":                               toolutil.SecretTagWhole,
+	"groups.AddHookInput.url":                            toolutil.SecretTagWhole,
+	"systemhooks.AddInput.url":                           toolutil.SecretTagWhole,
+	"systemhooks.EditInput.url":                          toolutil.SecretTagWhole,
+	"securefiles.CreateInput.content_base64":             toolutil.SecretTagWhole,
+	"pipelineschedules.InputObject.value":                toolutil.SecretTagByName,
 }
 
 // untaggedActionSecretFields walks the input of every action of either
@@ -887,7 +928,7 @@ func TestActionInputs_SecretNamedFields_CarryTheSecretTag(t *testing.T) {
 			}
 		})
 	}
-	known := []string{toolutil.SecretTagWhole, toolutil.SecretTagValues, toolutil.SecretTagNames, toolutil.SecretTagURL}
+	known := []string{toolutil.SecretTagWhole, toolutil.SecretTagValues, toolutil.SecretTagNames, toolutil.SecretTagURL, toolutil.SecretTagByName}
 	for _, key := range slices.Sorted(maps.Keys(walk.tagged)) {
 		t.Run("tag "+key, func(t *testing.T) {
 			if !slices.Contains(known, walk.tagged[key]) {
@@ -899,6 +940,109 @@ func TestActionInputs_SecretNamedFields_CarryTheSecretTag(t *testing.T) {
 		t.Run("expected "+key, func(t *testing.T) {
 			if got, tagged := walk.tagged[key]; !tagged || got != secretFieldExpectations[key] {
 				t.Errorf("%s carries secret:%q (tagged %v), want secret:%q", key, got, tagged, secretFieldExpectations[key])
+			}
+		})
+	}
+}
+
+// The planted inputs below each carry one field a reason of
+// [credentialFieldReason] reads as a credential, untagged and tagged, so the
+// gate's own rule is held to reporting it: the catalog walk alone stays green
+// when the rule is narrowed and no catalog field happens to need it.
+type (
+	plantedNamedToken struct {
+		Token string `json:"token"`
+	}
+	plantedNamedTokenTagged struct {
+		Token string `json:"token" secret:"true"`
+	}
+	plantedNamedTokenNumber struct {
+		Token int `json:"token"`
+	}
+	plantedVariableValue struct {
+		Key   string `json:"key"`
+		Value string `json:"value"`
+	}
+	plantedPairValue struct {
+		Name  string `json:"name"`
+		Value any    `json:"value"`
+	}
+	plantedPairValueTagged struct {
+		Name  string `json:"name"`
+		Value any    `json:"value" secret:"by_name"`
+	}
+	plantedDescribedKey struct {
+		Key string `json:"key" jsonschema:"The certificate's private key"`
+	}
+	plantedFreeFormMap struct {
+		Config map[string]any `json:"config"`
+	}
+	plantedFreeFormMapTagged struct {
+		Config map[string]any `json:"config" secret:"names"`
+	}
+	plantedMirrorURL struct {
+		URL string `json:"url"`
+	}
+	plantedHookURL struct {
+		TargetURL string `json:"target_url"`
+	}
+	plantedPlainURL struct {
+		URL string `json:"url"`
+	}
+	plantedNestedPassword struct {
+		Inner plantedInnerPassword `json:"inner"`
+	}
+	plantedInnerPassword struct {
+		Password string `json:"password"`
+	}
+	plantedPromotedPassword struct {
+		plantedInnerPassword
+	}
+)
+
+// TestUntaggedSecretFields_PlantedFields_ReportEachReason verifies the rule
+// TestActionInputs_SecretNamedFields_CarryTheSecretTag applies to the catalog
+// reports a planted credential for every reason it gives, and nothing once
+// the field is tagged: a name in any input, the value of a CI/CD variable in
+// any input, and in the input of a write the value of a name and value pair,
+// a description that says it carries one, a free-form map and the URL of a
+// mirror or a webhook, at any depth and through a promoted embed. The same
+// field in a read, a URL of any other input and a number named like a
+// credential report nothing.
+func TestUntaggedSecretFields_PlantedFields_ReportEachReason(t *testing.T) {
+	tests := []struct {
+		name  string
+		rt    reflect.Type
+		write bool
+		want  []string
+	}{
+		{name: "named like a credential, read", rt: reflect.TypeFor[plantedNamedToken](), want: []string{"tools.plantedNamedToken.token"}},
+		{name: "named like a credential, tagged", rt: reflect.TypeFor[plantedNamedTokenTagged](), write: true},
+		{name: "named like a credential, a number", rt: reflect.TypeFor[plantedNamedTokenNumber](), write: true},
+		{name: "variable value, read", rt: reflect.TypeFor[plantedVariableValue](), want: []string{"tools.plantedVariableValue.value"}},
+		{name: "pair value, write", rt: reflect.TypeFor[plantedPairValue](), write: true, want: []string{"tools.plantedPairValue.value"}},
+		{name: "pair value, read", rt: reflect.TypeFor[plantedPairValue]()},
+		{name: "pair value, tagged", rt: reflect.TypeFor[plantedPairValueTagged](), write: true},
+		{name: "described as a credential, write", rt: reflect.TypeFor[plantedDescribedKey](), write: true, want: []string{"tools.plantedDescribedKey.key"}},
+		{name: "described as a credential, read", rt: reflect.TypeFor[plantedDescribedKey]()},
+		{name: "free-form map, write", rt: reflect.TypeFor[plantedFreeFormMap](), write: true, want: []string{"tools.plantedFreeFormMap.config"}},
+		{name: "free-form map, read", rt: reflect.TypeFor[plantedFreeFormMap]()},
+		{name: "free-form map, tagged", rt: reflect.TypeFor[plantedFreeFormMapTagged](), write: true},
+		{name: "mirror URL, write", rt: reflect.TypeFor[plantedMirrorURL](), write: true, want: []string{"tools.plantedMirrorURL.url"}},
+		{name: "hook URL, write", rt: reflect.TypeFor[plantedHookURL](), write: true, want: []string{"tools.plantedHookURL.target_url"}},
+		{name: "mirror URL, read", rt: reflect.TypeFor[plantedMirrorURL]()},
+		{name: "URL of another input", rt: reflect.TypeFor[plantedPlainURL](), write: true},
+		{name: "nested", rt: reflect.TypeFor[plantedNestedPassword](), want: []string{"tools.plantedInnerPassword.password"}},
+		{name: "promoted", rt: reflect.TypeFor[plantedPromotedPassword](), want: []string{"tools.plantedInnerPassword.password"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			walk := secretFieldWalk{tagged: map[string]string{}, seen: map[string]bool{}, write: tt.write}
+			var got []string
+			untaggedSecretFields(tt.rt, map[reflect.Type]bool{}, walk, func(key, _ string) { got = append(got, key) })
+			slices.Sort(got)
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("untaggedSecretFields(%s, write=%v) reported %v, want %v", tt.rt, tt.write, got, tt.want)
 			}
 		})
 	}

@@ -508,20 +508,73 @@ surface is read under every mode.
 ### Secret input fields
 
 An input field that carries a credential (a token, a password, a key, a
-CI/CD variable's value, a webhook's URL variable or custom header) is tagged
-`secret:"true"`, at whatever depth the input type holds it: a nested struct,
-the struct a slice or map holds, or a promoted embed. The tag drives two
-things, both in `internal/toolutil/secret_params.go`: the input schema marks
-the field `writeOnly`, and a safe-mode preview echoes it as `REDACTED`
-(`RedactSecretParams` on the dispatcher surfaces, `RedactSecretArguments` on
-the individual one), so a blocked call does not hand the credential back to
-the model and the client's transcript (issue 2000). A secret left empty stays
-empty in the preview. `TestActionInputs_SecretNamedFields_CarryTheSecretTag`
-in `internal/tools` reads every action input of both instance classes and
-fails on a field named like a credential that carries no tag; a field that is
-only named like one (a keyset `page_token`, an upload's path `secret`) is
-excused in `secretNamedFieldExceptions` with its reason, and an excuse that
-matches nothing fails too.
+CI/CD variable's value, a webhook's URL, URL variable or custom header, a
+secure file's content) carries the `secret` tag, at whatever depth the input
+type holds it: a nested struct, the struct a slice or map holds, or a
+promoted embed. The tag drives two things, both in
+`internal/toolutil/secret_params.go`: a safe-mode preview echoes what it
+names as `REDACTED` (`RedactSecretParams` on the dispatcher surfaces,
+`RedactSecretArguments` on the individual one), so a blocked call does not
+hand the credential back to the model and the client's transcript (issue
+2000), and the input schema marks `writeOnly` what it makes secret as a
+whole value. A secret left empty stays empty in the preview.
+
+The tag's value says what of the field is secret:
+
+- `secret:"true"`: the whole value, whatever its type. A struct, slice or map
+  tagged so is redacted as one value, and an embed tagged so makes every
+  member it promotes secret. A webhook URL is tagged so rather than `url`,
+  because a receiver such as Slack carries its token in the path.
+- `secret:"values"`: every element of a list, or every value of an object a
+  Go map decodes from, with the keys left visible, for a map of CI/CD
+  variable names to their values.
+- `secret:"names"`: the members of a free-form object whose names read as a
+  credential, at any depth, for a map passed to GitLab as sent, such as an
+  integration's configuration or the application settings. A name is read by
+  `toolutil.IsCredentialName`: in snake_case, with camelCase, hyphens and
+  dots as word breaks, it holds a credential word (`token`, `password`,
+  `secret`, `jwt`, `dsn`...) or spelling (`api_key`, `private_key`,
+  `service_account_json`, `license_key`, `user_key`, `connection_string`...),
+  or ends in `webhook`, and its last word does not make it a fact about one
+  (`_id`, `_at`, `_enabled`, `_name`...). Text, an object or an array under
+  such a name is redacted, a number only when the name ends in the
+  credential (`password` but not `minimum_password_length`), and a switch
+  never. A member whose name ends in `url` or `uri` has the user information
+  and query values of its URL redacted whatever the rest of its name says.
+- `secret:"url"`: the user information and query values of a URL, keeping its
+  scheme, host and path, for a mirror's remote, an import's source or an
+  export's upload destination. A URL that does not parse is redacted whole.
+- `secret:"by_name"`: the whole value of a field when its object's `name`
+  member reads as a credential, for a list of name and value pairs such as a
+  pipeline schedule's inputs, where the name is a value rather than a member
+  name `names` could read.
+
+Any other value is read as `true`, so a mistyped mode redacts more rather
+than nothing. Only `true` and `values` mark the schema, since the other modes
+leave the rest of the value ordinary data. Beside what a type declares, a
+preview reads a member the type does not declare, at any depth a struct
+describes, as `names` reads a free-form object's member, because the meta
+surface hands the preview the parameters before anything refuses an unknown
+one. A raw argument object that names a member twice is re-encoded as the
+handler would have decoded it, never echoed as sent.
+
+`TestActionInputs_SecretNamedFields_CarryTheSecretTag` in `internal/tools`
+reads every action input of both instance classes and fails on a field
+`credentialFieldReason` reads as a credential that carries no tag: in any
+input, a field named like a credential or the value of a CI/CD variable,
+webhook URL variable or header; in the input of a write, also a field whose
+`jsonschema` description says it carries one (`secretDescriptionPhrases`), a
+free-form map, the value of a struct that also declares a name, and a URL of
+an input whose type name holds one of `secretURLDeclarers` (mirror, import,
+export, upload, hook). A field that only reads like one (a keyset
+`page_token`, an upload's path `secret`) is excused in
+`secretNamedFieldExceptions` with its reason, and an excuse that matches
+nothing fails too. Every tag must name a mode, and `secretFieldExpectations`
+pins each field a review found untagged to the mode it carries, so removing
+its tag or changing its mode fails even if the rule were narrowed again.
+`TestUntaggedSecretFields_PlantedFields_ReportEachReason` holds the rule
+itself to planted inputs, one per reason, so a narrowed rule cannot pass on
+the catalog alone.
 
 ## Historical Duplication
 

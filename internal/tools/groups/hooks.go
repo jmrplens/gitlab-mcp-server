@@ -20,7 +20,7 @@ import (
 // Its URL is the edit's, which GitLab leaves optional; [AddHookInput]
 // declares the add's own, which GitLab requires.
 type HookInput struct {
-	URL                       string                  `json:"url,omitempty"                        jsonschema:"New webhook URL"`
+	URL                       string                  `json:"url,omitempty"                        jsonschema:"New webhook URL" secret:"true"`
 	Name                      *string                 `json:"name,omitempty"                       jsonschema:"Hook name. On an edit, pass an empty string to remove it. Omit the field to leave it untouched"`
 	Description               *string                 `json:"description,omitempty"                jsonschema:"Hook description. On an edit, pass an empty string to remove it. Omit the field to leave it untouched"`
 	Token                     string                  `json:"token,omitempty"                      jsonschema:"Secret token for payload validation" secret:"true"`
@@ -88,7 +88,7 @@ type AddHookInput struct {
 	// URL shadows the shared field, so the schema of a new hook can say what
 	// GitLab says of it: POST /groups/:id/hooks requires url, and the edit
 	// that shares the other fields does not.
-	URL string `json:"url" jsonschema:"Webhook URL,required"`
+	URL string `json:"url" jsonschema:"Webhook URL,required" secret:"true"`
 	HookInput
 }
 

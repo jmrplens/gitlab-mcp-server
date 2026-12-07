@@ -189,8 +189,13 @@ func TestRedactSecretParams_RecursiveType_Terminates(t *testing.T) {
 		Child *plainRecursive `json:"child,omitempty"`
 		Name  string          `json:"name"`
 	}
-	if tree := secretTree(reflect.TypeFor[plainRecursive]()); tree != nil {
-		t.Errorf("secretTree(plainRecursive) = %#v, want nil", tree)
+	tree := secretTree(reflect.TypeFor[plainRecursive]())
+	if tree == nil || tree.holds || tree.fields["child"] != tree {
+		t.Fatalf("secretTree(plainRecursive) = %#v, want a node that holds no secret and points back at itself", tree)
+	}
+	plainParams := map[string]any{"name": "a", "child": "not an object"}
+	if plainGot := RedactSecretParams(reflect.TypeFor[plainRecursive](), plainParams); !reflect.DeepEqual(plainGot, plainParams) {
+		t.Errorf("RedactSecretParams(plainRecursive) = %#v, want %#v", plainGot, plainParams)
 	}
 }
 
@@ -210,6 +215,8 @@ func TestRedactSecretArguments_RawJSON(t *testing.T) {
 		{name: "nested secret", rt: rt, in: `{"variables":[{"key":"A","value":"1"}]}`, want: `{"variables":[{"key":"A","value":"REDACTED"}]}`},
 		{name: "no secret keeps the bytes", rt: rt, in: "{ \"name\" : \"a\" }", want: "{ \"name\" : \"a\" }"},
 		{name: "empty secret keeps the bytes", rt: rt, in: `{"token":""}`, want: `{"token":""}`},
+		{name: "duplicate member re-encoded as decoded", rt: rt, in: `{"token":"glpat-REAL","name":"a","token":""}`, want: `{"name":"a","token":""}`},
+		{name: "undeclared credential redacted", rt: rt, in: `{"name":"a","private_token":"glpat-REAL"}`, want: `{"name":"a","private_token":"REDACTED"}`},
 		{name: "not an object", rt: rt, in: `["token"]`, want: `["token"]`},
 		{name: "null", rt: rt, in: `null`, want: `null`},
 		{name: "invalid", rt: rt, in: `{`, want: `{`},
@@ -313,6 +320,18 @@ type secretModesEmbedded struct {
 	SecretValue string `json:"secret_value"`
 }
 
+// secretNamedPair is one element of a list of name and value pairs, whose
+// value is secret when its name reads as a credential.
+type secretNamedPair struct {
+	Name  string `json:"name"`
+	Value any    `json:"value,omitempty" secret:"by_name"`
+}
+
+// secretPlainNested is an object that holds no declared secret.
+type secretPlainNested struct {
+	Label string `json:"label"`
+}
+
 // secretModesInput carries one field in each mode the secret tag names, an
 // embed tagged whole, a tag that turns the field off and one that names no
 // mode.
@@ -323,6 +342,7 @@ type secretModesInput struct {
 	Single              string            `json:"single,omitempty" secret:"values"`
 	Config              map[string]any    `json:"config,omitempty" secret:"names"`
 	Remote              string            `json:"remote,omitempty" secret:"url"`
+	Inputs              []secretNamedPair `json:"inputs,omitempty"`
 	Off                 string            `json:"off,omitempty" secret:"false"`
 	Mistyped            string            `json:"mistyped,omitempty" secret:"yes"`
 }
@@ -374,6 +394,80 @@ func TestRedactSecretParams_EachTagMode(t *testing.T) {
 				"list":     []any{map[string]any{"token": RedactedSecretValue}, map[string]any{"name": "n"}},
 				"password_authentication_enabled_for_web": true,
 				"token": "",
+			}},
+		},
+		{
+			name: "names reads integration and settings credentials",
+			params: map[string]any{"config": map[string]any{
+				"google_iap_service_account_json":                  `{"private_key":"-----BEGIN PRIVATE KEY-----"}`,
+				"google_iap_audience_client_id":                    "client.apps.example.com",
+				"diffblue_license_key":                             "LIC-1",
+				"user_key":                                         "u4bc",
+				"product_analytics_configurator_connection_string": "https://user:pass@configurator.example.com",
+			}},
+			want: map[string]any{"config": map[string]any{
+				"google_iap_service_account_json":                  RedactedSecretValue,
+				"google_iap_audience_client_id":                    "client.apps.example.com",
+				"diffblue_license_key":                             RedactedSecretValue,
+				"user_key":                                         RedactedSecretValue,
+				"product_analytics_configurator_connection_string": RedactedSecretValue,
+			}},
+		},
+		{
+			name: "names reads a number under a credential's own name",
+			params: map[string]any{"config": map[string]any{
+				"password":                json.Number("12345678"),
+				"pin":                     float64(1234),
+				"card_cvv":                float64(123),
+				"minimum_password_length": json.Number("12"),
+				"password_authentication_enabled_for_web": false,
+			}},
+			want: map[string]any{"config": map[string]any{
+				"password":                RedactedSecretValue,
+				"pin":                     float64(1234),
+				"card_cvv":                RedactedSecretValue,
+				"minimum_password_length": json.Number("12"),
+				"password_authentication_enabled_for_web": false,
+			}},
+		},
+		{
+			name: "names reads the credentials of a URL",
+			params: map[string]any{"config": map[string]any{
+				"elasticsearch_url":  "https://elastic:hunter2@search.example.com:9200",
+				"mirror_urls":        []any{"https://u:t@a.example.com/r.git", "https://b.example.com/r.git", float64(3), map[string]any{"token": "t"}},
+				"callback_uri":       "https://example.com/cb?code=abc",
+				"home_page_url":      "https://example.com",
+				"api_url":            map[string]any{"password": "p"},
+				"bad_url":            "://user:pass@",
+				"unparsed_urls_list": "not a list",
+			}},
+			want: map[string]any{"config": map[string]any{
+				"elasticsearch_url":  "https://REDACTED@search.example.com:9200",
+				"mirror_urls":        []any{"https://REDACTED@a.example.com/r.git", "https://b.example.com/r.git", float64(3), map[string]any{"token": RedactedSecretValue}},
+				"callback_uri":       "https://example.com/cb?code=REDACTED",
+				"home_page_url":      "https://example.com",
+				"api_url":            map[string]any{"password": RedactedSecretValue},
+				"bad_url":            RedactedSecretValue,
+				"unparsed_urls_list": "not a list",
+			}},
+		},
+		{
+			name: "by name redacts the value of a pair whose name is a credential's",
+			params: map[string]any{"inputs": []any{
+				map[string]any{"name": "deploy_token", "value": "glpat-1"},
+				map[string]any{"name": "environment", "value": "staging"},
+				map[string]any{"name": "api_password", "value": ""},
+				map[string]any{"Name": "DB_PASSWORD", "value": float64(5)},
+				map[string]any{"value": "no name"},
+				map[string]any{"name": float64(1), "value": "name not text"},
+			}},
+			want: map[string]any{"inputs": []any{
+				map[string]any{"name": "deploy_token", "value": RedactedSecretValue},
+				map[string]any{"name": "environment", "value": "staging"},
+				map[string]any{"name": "api_password", "value": ""},
+				map[string]any{"Name": "DB_PASSWORD", "value": RedactedSecretValue},
+				map[string]any{"value": "no name"},
+				map[string]any{"name": float64(1), "value": "name not text"},
 			}},
 		},
 		{
@@ -527,6 +621,7 @@ func TestIsSecretField_ReadsEveryMode(t *testing.T) {
 		{field: "Config", want: true},
 		{field: "Remote", want: true},
 		{field: "Mistyped", want: true},
+		{field: "Inputs", want: false},
 		{field: "Off", want: false},
 	}
 	for _, tt := range tests {
@@ -543,6 +638,105 @@ func TestIsSecretField_ReadsEveryMode(t *testing.T) {
 	plain, _ := reflect.TypeFor[secretCredentials]().FieldByName("AccessKeyID")
 	if IsSecretField(plain) {
 		t.Error("IsSecretField(AccessKeyID) = true, want false for an untagged field")
+	}
+	pairValue, _ := reflect.TypeFor[secretNamedPair]().FieldByName("Value")
+	if !IsSecretField(pairValue) {
+		t.Error("IsSecretField(secretNamedPair.Value) = false, want true for a field tagged by_name")
+	}
+}
+
+// secretUndeclaredInput holds objects whose structs declare no secret: one
+// directly, a list of them, and through two embeds that promote one JSON
+// name at the same depth, one of which holds a secret and one of which does
+// not.
+type (
+	secretTwinPlain struct {
+		Inner secretPlainNested `json:"inner"`
+	}
+	secretTwinSecret struct {
+		Inner secretCredentials `json:"inner"`
+	}
+	secretTwinPlainToo struct {
+		Inner secretPlainNested `json:"inner"`
+	}
+	//nolint:govet // two embeds promoting one JSON name at one depth is the ambiguity the test pins.
+	secretStructTwins struct {
+		secretTwinPlain
+		secretTwinSecret
+	}
+	//nolint:govet // two embeds promoting one JSON name at one depth is the ambiguity the test pins.
+	secretPlainTwins struct {
+		secretTwinPlain
+		secretTwinPlainToo
+	}
+	secretUndeclaredInput struct {
+		Name  string              `json:"name"`
+		Plain secretPlainNested   `json:"plain"`
+		Items []secretPlainNested `json:"items,omitempty"`
+		Count int                 `json:"count,omitempty"`
+	}
+)
+
+// TestRedactSecretParams_UndeclaredMembers_ReadAsFreeForm verifies a member
+// the input type does not declare is read as a free-form object's member at
+// every depth a struct describes, in a type that declares no secret at all as
+// in one that does: a client can send a credential under a name the struct
+// never spells, which no handler decodes and the preview would otherwise
+// echo. A declared member is redacted only as its field says, and a struct
+// holding no secret sent in a shape it cannot decode from is left as sent.
+func TestRedactSecretParams_UndeclaredMembers_ReadAsFreeForm(t *testing.T) {
+	tests := []struct {
+		name   string
+		rt     reflect.Type
+		params map[string]any
+		want   map[string]any
+	}{
+		{
+			name:   "top level of a type without secrets",
+			rt:     reflect.TypeFor[secretUndeclaredInput](),
+			params: map[string]any{"name": "hook", "secret_token": "s3cr3t", "count": json.Number("3")},
+			want:   map[string]any{"name": "hook", "secret_token": RedactedSecretValue, "count": json.Number("3")},
+		},
+		{
+			name:   "nested struct and list of structs",
+			rt:     reflect.TypeFor[secretUndeclaredInput](),
+			params: map[string]any{"plain": map[string]any{"label": "a", "password": "p"}, "items": []any{map[string]any{"LABEL": "b", "extra": map[string]any{"api_key": "k"}}}},
+			want:   map[string]any{"plain": map[string]any{"label": "a", "password": RedactedSecretValue}, "items": []any{map[string]any{"LABEL": "b", "extra": map[string]any{"api_key": RedactedSecretValue}}}},
+		},
+		{
+			name:   "struct without secrets in another shape",
+			rt:     reflect.TypeFor[secretUndeclaredInput](),
+			params: map[string]any{"plain": "label", "items": "[]"},
+			want:   map[string]any{"plain": "label", "items": "[]"},
+		},
+		{
+			name:   "undeclared beside declared secrets",
+			rt:     reflect.TypeFor[secretParamsInput](),
+			params: map[string]any{"name": "hook", "private_token": "glpat-1", "credentials": map[string]any{"password": "p", "access_key_id": "AKIA"}},
+			want:   map[string]any{"name": "hook", "private_token": RedactedSecretValue, "credentials": map[string]any{"password": RedactedSecretValue, "access_key_id": "AKIA"}},
+		},
+		{
+			name:   "embeds sharing a name, one holding a secret",
+			rt:     reflect.TypeFor[secretStructTwins](),
+			params: map[string]any{"inner": map[string]any{"secret_access_key": "w", "label": "a"}},
+			want:   map[string]any{"inner": map[string]any{"secret_access_key": RedactedSecretValue, "label": "a"}},
+		},
+		{
+			name:   "embeds sharing a name, neither holding a secret",
+			rt:     reflect.TypeFor[secretPlainTwins](),
+			params: map[string]any{"inner": map[string]any{"label": "a", "token": "t"}},
+			want:   map[string]any{"inner": map[string]any{"label": "a", "token": RedactedSecretValue}},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := RedactSecretParams(tt.rt, tt.params); !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("RedactSecretParams() = %#v, want %#v", got, tt.want)
+			}
+		})
+	}
+	if tree := secretTree(reflect.TypeFor[string]()); tree != nil {
+		t.Errorf("secretTree(string) = %#v, want nil for a type that is no struct", tree)
 	}
 }
 
@@ -569,6 +763,12 @@ func TestIsCredentialName_ReadsTheNameAsWords(t *testing.T) {
 		{name: "webhook", want: true},
 		{name: "slack_webhook", want: true},
 		{name: "webhook_url", want: true},
+		{name: "google_iap_service_account_json", want: true},
+		{name: "diffblue_license_key", want: true},
+		{name: "user_key", want: true},
+		{name: "product_analytics_configurator_connection_string", want: true},
+		{name: "minimum_password_length", want: true},
+		{name: "google_iap_audience_client_id", want: false},
 		{name: "webhook_events", want: false},
 		{name: "token_expires_at", want: false},
 		{name: "secret_name", want: false},
@@ -607,22 +807,30 @@ type secretModesSchemaInput struct {
 	Tags      []string          `json:"tags,omitempty" secret:"values"`
 	Config    map[string]any    `json:"config,omitempty" secret:"names"`
 	Remote    string            `json:"remote,omitempty" secret:"url"`
+	Inputs    []secretNamedPair `json:"inputs,omitempty"`
+	Plain     secretPlainNested `json:"plain"`
 }
 
 // TestInputSchemaForType_TagModes_MarkWhatIsWholelySecret verifies writeOnly
 // lands where a mode makes a whole value secret, every value of a map and
-// every element of a list, and not on a URL or a free-form object whose
-// credentials are only part of it.
+// every element of a list, and not on a URL, a free-form object whose
+// credentials are only part of it, a list of name and value pairs whose
+// values are secret only under some names, or an object that holds no secret.
 func TestInputSchemaForType_TagModes_MarkWhatIsWholelySecret(t *testing.T) {
 	schema := inputSchemaForType(reflect.TypeFor[secretModesSchemaInput]())
 	props, ok := schema["properties"].(map[string]any)
 	if !ok {
 		t.Fatalf("schema has no properties: %v", schema)
 	}
-	writeOnly := func(path ...string) bool {
-		node, _ := props[path[0]].(map[string]any)
-		for _, key := range path[1:] {
-			node, _ = node[key].(map[string]any)
+	writeOnly := func(t *testing.T, path ...string) bool {
+		t.Helper()
+		node := props
+		for _, key := range path {
+			next, isObject := node[key].(map[string]any)
+			if !isObject {
+				t.Fatalf("schema has no object at %v: %v", path, node)
+			}
+			node = next
 		}
 		return node["writeOnly"] == true
 	}
@@ -636,10 +844,12 @@ func TestInputSchemaForType_TagModes_MarkWhatIsWholelySecret(t *testing.T) {
 		{name: "tags items", path: []string{"tags", "items"}, want: true},
 		{name: "config", path: []string{"config"}, want: false},
 		{name: "remote", path: []string{"remote"}, want: false},
+		{name: "inputs name", path: []string{"inputs", "items", "properties", "name"}, want: false},
+		{name: "plain label", path: []string{"plain", "properties", "label"}, want: false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := writeOnly(tt.path...); got != tt.want {
+			if got := writeOnly(t, tt.path...); got != tt.want {
 				t.Errorf("writeOnly at %v = %v, want %v", tt.path, got, tt.want)
 			}
 		})

@@ -2559,7 +2559,7 @@ type HookURLVariableInput struct {
 // AddHookInput defines parameters for adding a webhook to a project.
 type AddHookInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
-	URL       string               `json:"url" jsonschema:"Webhook URL,required"`
+	URL       string               `json:"url" jsonschema:"Webhook URL,required" secret:"true"`
 	HookOptionsInput
 }
 
@@ -2697,7 +2697,7 @@ func editProjectHookOptions(input EditHookInput) *gl.EditProjectHookOptions {
 type EditHookInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	HookID    int64                `json:"hook_id" jsonschema:"Webhook ID to edit,required"`
-	URL       string               `json:"url,omitempty" jsonschema:"Updated webhook URL"`
+	URL       string               `json:"url,omitempty" jsonschema:"Updated webhook URL" secret:"true"`
 	HookOptionsInput
 	// Confirm is declared so the input schema advertises the reserved confirm
 	// key and strict validation accepts it. Its value is never populated:
