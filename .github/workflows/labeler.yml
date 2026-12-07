@@ -109,13 +109,15 @@ jobs:
           # Issues and pull requests share one number space, so a dispatch can
           # name a number the resolve step accepts that is no pull request here.
           # That one is skipped with a warning, the rest are still labeled, and
-          # the run ends red so the mistake is seen.
+          # the run ends red so the mistake is seen. A read or an edit the API
+          # refuses (an outage, a rate limit, a missing label) is treated the
+          # same way, so one failure never leaves the numbers after it alone.
           failed=0
           for number in $NUMBERS; do
             if [ "$FROM_EVENT" = true ]; then
               title="$EVENT_TITLE"
             elif ! title="$(gh pr view "$number" --json title --jq .title)"; then
-              echo "::warning::#$number is not a pull request of this repository, skipped"
+              echo "::warning::could not read the title of #$number (not a pull request here, or the API refused), skipped"
               failed=1
               continue
             fi
@@ -125,6 +127,9 @@ jobs:
               *) echo "#$number: title carries no fix/feat prefix, nothing to add"; continue ;;
             esac
             echo "#$number: title says $label"
-            gh pr edit "$number" --add-label "$label"
+            if ! gh pr edit "$number" --add-label "$label"; then
+              echo "::warning::#$number: could not add $label"
+              failed=1
+            fi
           done
           exit "$failed"

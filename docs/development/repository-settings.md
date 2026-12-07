@@ -666,7 +666,8 @@ gh workflow run labeler.yml -f pr-number="1985 1986 1987"
 
 A number that is not a pull request of this repository, an issue's for
 instance, is skipped with a warning, the others are still labeled, and the run
-ends red.
+ends red. A title the API will not read or a label it will not add counts the
+same way.
 
 **How to check.**
 
