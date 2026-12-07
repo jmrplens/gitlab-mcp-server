@@ -175,7 +175,7 @@ func decorateIssueDiscussionMeta(options *toolutil.ActionSpecOptions, individual
 		options.ParameterGuidance = projectScopeGuidance()
 		options.ParameterGuidance["discussion_id"] = discussionIDGuidance()
 		options.ParameterGuidance["note_id"] = noteIDGuidance()
-		options.IndividualTool.Description = "Update the body of a note in an issue discussion thread. Returns: the updated note. See also: gitlab_add_issue_discussion_note, gitlab_delete_issue_discussion_note, gitlab_get_issue_discussion."
+		options.IndividualTool.Description = "Update the body of a note in an issue discussion thread. Returns: the updated note. A new body of quick actions alone makes GitLab run them and delete the note, and the answer is then the commands with deleted_note_id. See also: gitlab_add_issue_discussion_note, gitlab_delete_issue_discussion_note, gitlab_get_issue_discussion."
 	case "gitlab_delete_issue_discussion_note":
 		options.Usage = "Permanently delete a note from an issue discussion thread (destructive, requires confirmation). Only the note author or a Maintainer can delete a note. Identify the note with discussion_id plus note_id."
 		options.Aliases = []string{"gitlab_delete_issue_discussion_note", "delete issue discussion note", "remove issue discussion reply", "delete issue thread comment"}

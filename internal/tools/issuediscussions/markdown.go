@@ -35,10 +35,11 @@ func FormatMarkdownString(out Output) string {
 
 // FormatNoteMarkdownString renders a note as the shared note card, or, for a
 // reply or an edit whose body held only quick actions, what the commands
-// did, since GitLab kept no note to show.
+// did, since GitLab kept no note to show, and for an edit the note it
+// deleted.
 func FormatNoteMarkdownString(out NoteOutput) string {
 	if toolutil.QuickActionsOnly(out.QuickActionsStatus) {
-		return toolutil.FormatQuickActionsOnlyMarkdown("Discussion Note", *out.QuickActionsStatus, quickActionsOnlyHints...)
+		return toolutil.FormatNoteCommandsOnlyMarkdown("Discussion Note", out.DeletedNoteID, *out.QuickActionsStatus, quickActionsOnlyHints...)
 	}
 	return toolutil.FormatNoteMarkdown(toMarkdownNote(out), toolutil.NoteMarkdownOptions{
 		Title:             "Discussion Note",

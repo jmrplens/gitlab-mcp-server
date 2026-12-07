@@ -413,18 +413,26 @@ func TestNoteOutputFromGitLab_ZeroNote(t *testing.T) {
 }
 
 // TestNoteOutputJSONTags pins the on-wire JSON keys for NoteOutput. The
-// UpdatedAt field must NOT carry omitempty (always present) while
-// Resolvable and Resolved MUST carry omitempty (absent for non-resolvable
-// notes). Any change is a breaking wire-format change.
+// UpdatedAt field appears whenever GitLab set it, which it does on every note
+// it keeps, and is omitted only when empty, which only the commands-only
+// answer of issue 1999 is, so that answer publishes no note times; Resolvable
+// and Resolved MUST carry omitempty (absent for non-resolvable notes). Any
+// change is a breaking wire-format change.
 func TestNoteOutputJSONTags(t *testing.T) {
-	// UpdatedAt without omitempty: must appear even when empty.
+	updated, err := json.Marshal(NoteOutput{ID: 1, UpdatedAt: "2026-01-01T00:00:00Z"})
+	if err != nil {
+		t.Fatalf("marshal NoteOutput: %v", err)
+	}
+	if !strings.Contains(string(updated), `"updated_at":"2026-01-01T00:00:00Z"`) {
+		t.Errorf("NoteOutput.UpdatedAt must appear when GitLab set it; got %s", updated)
+	}
 	n := NoteOutput{ID: 1}
 	raw, err := json.Marshal(n)
 	if err != nil {
 		t.Fatalf("marshal NoteOutput: %v", err)
 	}
-	if !strings.Contains(string(raw), `"updated_at":""`) {
-		t.Errorf("NoteOutput.UpdatedAt must appear even when empty (no omitempty); got %s", raw)
+	if strings.Contains(string(raw), `"updated_at"`) {
+		t.Errorf("NoteOutput.UpdatedAt should be omitted when empty; got %s", raw)
 	}
 	// Resolvable/Resolved with omitempty: must be absent when false.
 	if strings.Contains(string(raw), `"resolvable"`) {

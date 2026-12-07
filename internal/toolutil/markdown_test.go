@@ -1450,6 +1450,43 @@ func TestFormatQuickActionsOnlyMarkdown_SaysNoNoteWasKept(t *testing.T) {
 	}
 }
 
+// TestFormatNoteMarkdown_NoIDAndNoEvent_IsHeadedByTheTitleAlone verifies the
+// heading of a note card that carries neither an ID nor a resource event's
+// global ID: the title alone, never a note #0 a model could go on to address.
+func TestFormatNoteMarkdown_NoIDAndNoEvent_IsHeadedByTheTitleAlone(t *testing.T) {
+	md := FormatNoteMarkdown(NoteMarkdown{Body: "hello"}, NoteMarkdownOptions{Title: "Issue Note"})
+	if !strings.HasPrefix(md, "## Issue Note\n") || strings.Contains(md, "#0") {
+		t.Errorf("FormatNoteMarkdown() with no ID =\n%s\nwant the title alone as its heading", md)
+	}
+}
+
+// TestFormatNoteCommandsOnlyMarkdown_AnEditSaysWhichNoteGitLabDeleted
+// verifies the two answers a REST note write of quick actions alone renders:
+// a create or a reply (no deleted note) is the card that says GitLab kept no
+// note, and an edit names the note it was given and says GitLab deleted it,
+// rather than reading as a note left as it was.
+func TestFormatNoteCommandsOnlyMarkdown_AnEditSaysWhichNoteGitLabDeleted(t *testing.T) {
+	status := QuickActionsStatusOutput{CommandsOnly: true, Messages: []string{"Added ~bug label."}}
+
+	created := FormatNoteCommandsOnlyMarkdown("Issue Note", 0, status, "Read the issue")
+	if want := FormatQuickActionsOnlyMarkdown("Issue Note", status, "Read the issue"); created != want {
+		t.Errorf("create card:\n got %q\nwant %q", created, want)
+	}
+
+	edited := FormatNoteCommandsOnlyMarkdown("Issue Note", 100, status, "Read the issue")
+	want := "## Issue Note #100 deleted: quick actions only\n\n" +
+		"The new body held only quick actions, so GitLab ran them and deleted note 100, the note this edit was given. " +
+		"It no longer exists, so no note action can read, edit or delete it.\n" +
+		"\n- **Applied**: Added ~bug label.\n" +
+		hintsSection("Read the issue")
+	if edited != want {
+		t.Errorf("edit card:\n got %q\nwant %q", edited, want)
+	}
+	if strings.Contains(edited, quickActionsOnlyNote) {
+		t.Errorf("edit card says no note was kept, want the deleted note named:\n%s", edited)
+	}
+}
+
 // TestQuickActionsOnly_TrueOnlyForACommandsOnlyStatus verifies the test a
 // note formatter makes before rendering a note: only a status that says the
 // body held commands alone stands in for the note, and neither no status nor

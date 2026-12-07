@@ -191,7 +191,7 @@ func decorateIssueNoteMeta(options *toolutil.ActionSpecOptions, individualTool s
 				CommonConfusions: []string{"This replaces the whole note body. It does not append to it."},
 			},
 		}
-		options.IndividualTool.Description = "Update an issue note's body. Returns: the updated note with new body and updated_at timestamp. See also: gitlab_issue_note_get, gitlab_issue_note_list, gitlab_issue_note_delete."
+		options.IndividualTool.Description = "Update an issue note's body. Returns: the updated note with new body and updated_at timestamp. A new body of quick actions alone makes GitLab run them and delete the note, and the answer is then the commands with deleted_note_id. See also: gitlab_issue_note_get, gitlab_issue_note_list, gitlab_issue_note_delete."
 	case "gitlab_issue_note_delete":
 		options.Usage = "Permanently delete an issue note. Destructive and irreversible. Only the note author or a project Maintainer can delete a note. System notes cannot be deleted. Requires explicit confirmation."
 		options.Aliases = []string{"delete issue comment", "remove issue note", "delete issue note"}

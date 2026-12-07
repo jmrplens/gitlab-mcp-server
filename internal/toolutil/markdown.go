@@ -1165,12 +1165,17 @@ type NoteMarkdownOptions struct {
 // a mutation reported it.
 //
 // A note GitLab synthesizes from a resource event has no ID, so its card is
-// headed by its global ID and says why no note action takes it.
+// headed by its global ID and says why no note action takes it. A note with
+// neither, which no answer GitLab sends for a kept note carries, is headed
+// by its title alone rather than as a note #0.
 func FormatNoteMarkdown(note NoteMarkdown, opts NoteMarkdownOptions) string {
 	var b strings.Builder
-	heading := fmt.Sprintf("%s #%d", opts.Title, note.ID)
-	if note.EventGID != "" {
+	heading := opts.Title
+	switch {
+	case note.EventGID != "":
 		heading = opts.Title + " " + note.EventGID
+	case note.ID != 0:
+		heading = fmt.Sprintf("%s #%d", opts.Title, note.ID)
 	}
 	c := NewCard(&b, heading)
 	c.Markdown("Author", MdUserHandle(note.Author))
@@ -1210,6 +1215,29 @@ func FormatQuickActionsOnlyMarkdown(title string, status QuickActionsStatusOutpu
 	var b strings.Builder
 	c := NewCard(&b, title+": quick actions only")
 	c.Note(quickActionsOnlyNote)
+	writeQuickActionsRows(c, status)
+	c.End(hints...)
+	return b.String()
+}
+
+// quickActionsEditNote is the sentence a card opens with when an edit's new
+// body held nothing but quick actions: GitLab ran them and deleted the note
+// being edited, so the ID the caller holds names nothing any more.
+const quickActionsEditNote = "The new body held only quick actions, so GitLab ran them and deleted note %d, the note this edit was given. It no longer exists, so no note action can read, edit or delete it."
+
+// FormatNoteCommandsOnlyMarkdown renders the answer to a REST note write
+// whose body held only quick actions. For a create or a reply, deletedNoteID
+// is 0 and the card is [FormatQuickActionsOnlyMarkdown]'s. For an edit it is
+// the note the edit was given, which GitLab deleted (see [CapturedNoteEdit]),
+// and the card says so and names it, since "kept no note" would read as the
+// note being left as it was.
+func FormatNoteCommandsOnlyMarkdown(title string, deletedNoteID int64, status QuickActionsStatusOutput, hints ...string) string {
+	if deletedNoteID == 0 {
+		return FormatQuickActionsOnlyMarkdown(title, status, hints...)
+	}
+	var b strings.Builder
+	c := NewCard(&b, fmt.Sprintf("%s #%d deleted: quick actions only", title, deletedNoteID))
+	c.Note(fmt.Sprintf(quickActionsEditNote, deletedNoteID))
 	writeQuickActionsRows(c, status)
 	c.End(hints...)
 	return b.String()

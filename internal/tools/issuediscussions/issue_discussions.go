@@ -235,7 +235,7 @@ func UpdateNote(ctx context.Context, client *gitlabclient.Client, input UpdateNo
 		return NoteOutput{}, toolutil.WrapErrWithStatusHint("issue_discussion_update_note", err, http.StatusForbidden,
 			"only the note author can edit a discussion note")
 	}
-	return capturedThreadNoteWrite("issue_discussion_update_note", note, resp, captured)
+	return capturedThreadNoteEdit("issue_discussion_update_note", note, resp, captured, input.NoteID)
 }
 
 // DeleteNote deletes an issue discussion note.
@@ -261,15 +261,16 @@ func DeleteNote(ctx context.Context, client *gitlabclient.Client, input DeleteNo
 
 // capturedThread, capturedThreads and capturedThreadNote are the shared
 // conversions of a captured answer, answering in this package's own types;
-// the two Write forms are those of a create, a reply and an edit, which
-// GitLab answers with its commands-only 202 when the body held only quick
-// actions.
+// the Write forms are those of a create and a reply, and the Edit form that
+// of an edit, which GitLab answers with its commands-only 202 when the body
+// held only quick actions, an edit having deleted its note by then.
 var (
 	capturedThread          = toolutil.CapturedThread[Output]
 	capturedThreads         = toolutil.CapturedThreads[Output]
 	capturedThreadNote      = toolutil.CapturedThreadNote[NoteOutput]
 	capturedThreadWrite     = toolutil.CapturedThreadWrite[Output]
 	capturedThreadNoteWrite = toolutil.CapturedThreadNoteWrite[NoteOutput]
+	capturedThreadNoteEdit  = toolutil.CapturedThreadNoteEdit[NoteOutput]
 )
 
 // Formatters.

@@ -42,10 +42,11 @@ func FormatNamespaceListMarkdown(out NamespaceListOutput) string {
 
 // formatQuickActionsOnly renders the answer to a create, a reply or an edit
 // whose body held only quick actions: GitLab ran them and kept no note or
-// thread, so the card says what the commands did, with next steps toward
-// the work item and listHint, the step toward its scope's thread list.
-func formatQuickActionsOnly(title string, status toolutil.QuickActionsStatusOutput, listHint string) string {
-	return toolutil.FormatQuickActionsOnlyMarkdown(title, status,
+// thread, so the card says what the commands did, and for an edit names
+// deletedNoteID, the note GitLab deleted (0 otherwise), with next steps
+// toward the work item and listHint, the step toward its scope's thread list.
+func formatQuickActionsOnly(title string, deletedNoteID int64, status toolutil.QuickActionsStatusOutput, listHint string) string {
+	return toolutil.FormatNoteCommandsOnlyMarkdown(title, deletedNoteID, status,
 		toolutil.HintAction(actionWorkItemGet, "see what the quick actions changed on the work item"),
 		listHint,
 	)
@@ -56,7 +57,7 @@ func formatQuickActionsOnly(title string, status toolutil.QuickActionsStatusOutp
 // did, since GitLab opened no thread.
 func FormatMarkdown(out Output) string {
 	if toolutil.QuickActionsOnly(out.QuickActionsStatus) {
-		return formatQuickActionsOnly("Work Item Discussion", *out.QuickActionsStatus, toolutil.HintAction(actionDiscussionList, hintStepThreads))
+		return formatQuickActionsOnly("Work Item Discussion", 0, *out.QuickActionsStatus, toolutil.HintAction(actionDiscussionList, hintStepThreads))
 	}
 	return toolutil.FormatDiscussionMarkdown(toolutil.DiscussionThreadOutput(out).MarkdownDiscussion(),
 		toolutil.HintAction(actionDiscussionNoteCreate, hintStepReply),
@@ -70,7 +71,7 @@ func FormatMarkdown(out Output) string {
 // the commands a create whose body held only quick actions ran.
 func FormatNamespaceMarkdown(out NamespaceOutput) string {
 	if toolutil.QuickActionsOnly(out.QuickActionsStatus) {
-		return formatQuickActionsOnly("Work Item Discussion", *out.QuickActionsStatus, toolutil.HintAction(actionNamespaceDiscussionList, hintStepThreads))
+		return formatQuickActionsOnly("Work Item Discussion", 0, *out.QuickActionsStatus, toolutil.HintAction(actionNamespaceDiscussionList, hintStepThreads))
 	}
 	return toolutil.FormatDiscussionMarkdown(toolutil.DiscussionThreadOutput(out).MarkdownDiscussion(),
 		toolutil.HintAction(actionNamespaceDiscussionNoteCreate, hintStepReply),
@@ -95,7 +96,7 @@ func FormatGroupMarkdown(out GroupOutput) string {
 // did, since GitLab kept no note to show.
 func FormatNoteMarkdown(out NoteOutput) string {
 	if toolutil.QuickActionsOnly(out.QuickActionsStatus) {
-		return formatQuickActionsOnly("Work Item Discussion Note", *out.QuickActionsStatus, toolutil.HintAction(actionDiscussionList, hintStepThreads))
+		return formatQuickActionsOnly("Work Item Discussion Note", out.DeletedNoteID, *out.QuickActionsStatus, toolutil.HintAction(actionDiscussionList, hintStepThreads))
 	}
 	return formatThreadNote(toolutil.DiscussionThreadNoteOutput(out),
 		toolutil.HintAction(actionDiscussionNoteUpdate, hintStepEditThis),
@@ -108,7 +109,7 @@ func FormatNoteMarkdown(out NoteOutput) string {
 // actions ran.
 func FormatNamespaceNoteMarkdown(out NamespaceNoteOutput) string {
 	if toolutil.QuickActionsOnly(out.QuickActionsStatus) {
-		return formatQuickActionsOnly("Work Item Discussion Note", *out.QuickActionsStatus, toolutil.HintAction(actionNamespaceDiscussionList, hintStepThreads))
+		return formatQuickActionsOnly("Work Item Discussion Note", out.DeletedNoteID, *out.QuickActionsStatus, toolutil.HintAction(actionNamespaceDiscussionList, hintStepThreads))
 	}
 	return formatThreadNote(toolutil.DiscussionThreadNoteOutput(out),
 		toolutil.HintAction(actionNamespaceDiscussionNoteUpdate, hintStepEditThis),

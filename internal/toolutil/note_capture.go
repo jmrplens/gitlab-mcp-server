@@ -82,6 +82,20 @@ func CapturedNoteWrite(resp *gl.Response, capture *gitlabclient.ResponseCapture)
 	return NoteExtra{CommandsChanges: answer.CommandsChanges, QuickActions: answer.status()}, nil
 }
 
+// CapturedNoteEdit is [CapturedNoteWrite] for an edit of the note noteID.
+// GitLab answers an edit whose new body held only quick actions with the
+// same commands-only 202 as a create, but it has deleted the note being
+// edited by then (Notes::UpdateService#delete_note), so the extra also names
+// noteID as the note that is gone and the converters publish it as
+// `deleted_note_id`. Any other answer reads as [CapturedNoteWrite] reads it.
+func CapturedNoteEdit(resp *gl.Response, capture *gitlabclient.ResponseCapture, noteID int64) (NoteExtra, error) {
+	extra, err := CapturedNoteWrite(resp, capture)
+	if err == nil && extra.QuickActions != nil {
+		extra.DeletedNoteID = noteID
+	}
+	return extra, err
+}
+
 // CapturedDiscussionWrite is [CapturedDiscussion] for a thread create, which
 // GitLab answers with its commands-only 202 when the first note held only
 // quick actions: no thread is opened then, and the extra carries the
@@ -158,11 +172,23 @@ func CapturedThreadNote[T any](op string, n *gl.Note, capture *gitlabclient.Resp
 	return CapturedThreadNoteWrite[T](op, n, nil, capture)
 }
 
-// CapturedThreadNoteWrite is [CapturedThreadNote] for a reply or an edit,
-// given the response GitLab answered it with, so the commands-only 202 is
-// published as the commands it ran (see [CapturedNoteWrite]).
+// CapturedThreadNoteWrite is [CapturedThreadNote] for a reply, given the
+// response GitLab answered it with, so the commands-only 202 is published as
+// the commands it ran (see [CapturedNoteWrite]).
 func CapturedThreadNoteWrite[T any](op string, n *gl.Note, resp *gl.Response, capture *gitlabclient.ResponseCapture) (T, error) {
 	extra, err := CapturedNoteWrite(resp, capture)
+	if err != nil {
+		var zero T
+		return zero, WrapErr(op, err)
+	}
+	return convertShape[T](DiscussionThreadNoteOutputFromGitLab(n, extra)), nil
+}
+
+// CapturedThreadNoteEdit is [CapturedThreadNoteWrite] for an edit of the
+// note noteID, whose commands-only 202 also names that note as the one
+// GitLab deleted (see [CapturedNoteEdit]).
+func CapturedThreadNoteEdit[T any](op string, n *gl.Note, resp *gl.Response, capture *gitlabclient.ResponseCapture, noteID int64) (T, error) {
+	extra, err := CapturedNoteEdit(resp, capture, noteID)
 	if err != nil {
 		var zero T
 		return zero, WrapErr(op, err)

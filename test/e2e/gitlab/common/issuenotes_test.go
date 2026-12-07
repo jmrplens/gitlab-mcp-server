@@ -10,6 +10,7 @@
 package common
 
 import (
+	"encoding/json"
 	"slices"
 	"testing"
 
@@ -116,8 +117,13 @@ func TestIssueNotes_Lifecycle_CreateListGetUpdateDelete(t *testing.T) {
 // else. GitLab runs it, keeps no note and answers 202 with what the command
 // did (issue 1999): the server used to read that as a created note with ID
 // 0. The answer must carry the commands-only status with GitLab's summary
-// and no note ID, the label must be on the issue, and no note may hold the
-// command's text.
+// and publish no note ID at all, the label must be on the issue, and no note
+// may hold the command's text.
+//
+// It then edits a note it wrote to a body of another /label alone. GitLab
+// answers that edit with the same 202, having deleted the note it was given
+// (Notes::UpdateService), so the answer must name that note as deleted and
+// the issue's notes must no longer list it.
 func TestIssueNotes_CommandsOnlyBody_PublishesTheCommandsAndNoNote(t *testing.T) {
 	e := harness.New(t)
 
@@ -128,10 +134,9 @@ func TestIssueNotes_CommandsOnlyBody_PublishesTheCommandsAndNoNote(t *testing.T)
 		label := fixture.NewLabel(e, f.project, "commands-"+string(surface))
 		body := `/label ~"` + label.Name + `"`
 
-		answer := harness.Do[issuenotes.Output](s, actionIssueNoteCreate, withParams(f.params(), map[string]any{"body": body}))
-		status := answer.QuickActionsStatus
-		if status == nil || !status.CommandsOnly || len(status.Messages) == 0 || answer.ID != 0 {
-			e.T.Fatalf("note_create of a body of quick actions alone answered %+v, want the commands-only status with GitLab's summary and no note", answer)
+		answer := commandsOnlyAnswer(e, s, actionIssueNoteCreate, withParams(f.params(), map[string]any{"body": body}))
+		if answer.DeletedNoteID != 0 {
+			e.T.Errorf("note_create of a body of quick actions alone answered %+v, want no deleted note", answer)
 		}
 
 		issue, _, err := e.Client().GL().Issues.GetIssue(f.project.ID, f.issue.IID, gl.WithContext(e.Ctx))
@@ -145,5 +150,47 @@ func TestIssueNotes_CommandsOnlyBody_PublishesTheCommandsAndNoNote(t *testing.T)
 		if slices.Contains(noteBodies(listed.Notes), body) {
 			e.T.Errorf("the issue's notes hold the command's text %q, want no note kept for it", body)
 		}
+
+		edited := harness.Do[issuenotes.Output](s, actionIssueNoteCreate, withParams(f.params(), map[string]any{"body": "note to edit on the " + string(surface) + " surface"}))
+		if edited.ID == 0 {
+			e.T.Fatalf("note_create answered %+v, want a note with an ID to edit", edited)
+		}
+		editLabel := fixture.NewLabel(e, f.project, "edit-commands-"+string(surface))
+		editAnswer := commandsOnlyAnswer(e, s, actionIssueNoteUpdate,
+			withParams(f.params(), map[string]any{"note_id": edited.ID, "body": `/label ~"` + editLabel.Name + `"`}))
+		if editAnswer.DeletedNoteID != edited.ID {
+			e.T.Errorf("note_update to a body of quick actions alone answered %+v, want note %d named as deleted", editAnswer, edited.ID)
+		}
+		remaining := harness.Do[issuenotes.ListOutput](s, actionIssueNoteList, f.params())
+		if containsID(noteIDs(remaining.Notes), edited.ID) {
+			e.T.Errorf("note %d is still listed after an edit to quick actions alone, want GitLab to have deleted it", edited.ID)
+		}
 	})
+}
+
+// commandsOnlyAnswer runs a note write whose body is quick actions alone and
+// decodes its answer, failing the test unless the answer carries the
+// commands-only status with GitLab's summary and the published result holds
+// no `id` key: a note ID published as 0 reads as a note a model can go on to
+// read, edit or delete, which is the issue 1999 symptom.
+func commandsOnlyAnswer(e *harness.Env, s *harness.Session, id harness.ActionID, params map[string]any) issuenotes.Output {
+	e.T.Helper()
+
+	published := harness.Do[map[string]any](s, id, params)
+	if _, named := published["id"]; named {
+		e.T.Errorf("%s published %v, want no note id: GitLab kept no note", id, published)
+	}
+	encoded, err := json.Marshal(published)
+	if err != nil {
+		e.T.Fatalf("re-encoding the %s answer: %v", id, err)
+	}
+	var answer issuenotes.Output
+	if err = json.Unmarshal(encoded, &answer); err != nil {
+		e.T.Fatalf("decoding the %s answer %s: %v", id, encoded, err)
+	}
+	status := answer.QuickActionsStatus
+	if status == nil || !status.CommandsOnly || len(status.Messages) == 0 {
+		e.T.Fatalf("%s of a body of quick actions alone answered %+v, want the commands-only status with GitLab's summary", id, answer)
+	}
+	return answer
 }

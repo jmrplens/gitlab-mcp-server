@@ -1148,6 +1148,16 @@ func TestFormatNoteMarkdownString_NoDate(t *testing.T) {
 	}
 }
 
+// TestFormatNoteMarkdownString_NoID pins the heading of a note card that
+// carries no ID, which no note GitLab keeps answers with: the title alone,
+// never a note #0 a model could go on to edit or delete.
+func TestFormatNoteMarkdownString_NoID(t *testing.T) {
+	got := FormatNoteMarkdownString(NoteOutput{Body: "OK"})
+	if !strings.HasPrefix(got, "## Discussion Note\n") || strings.Contains(got, "#0") {
+		t.Errorf("note card with no ID =\n%s\nwant the title alone as its heading", got)
+	}
+}
+
 // ---------------------------------------------------------------------------
 // Test helpers
 // ---------------------------------------------------------------------------.
@@ -1401,12 +1411,14 @@ func TestWrites_CreatedAtThatIsNotATimestamp_IsRefusedBeforeAnyRequest(t *testin
 // TestWrites_CommandsOnlyBody_PublishTheCommandsAndNoNote verifies that a
 // thread create, a reply and an edit GitLab answers with its commands-only
 // 202, a body of quick actions alone that it ran and kept as no note,
-// publish what the commands did rather than a thread or note with no ID.
+// publish what the commands did rather than a thread or note with no ID, and
+// that the edit names note 1 as the note GitLab deleted.
 func TestWrites_CommandsOnlyBody_PublishTheCommandsAndNoNote(t *testing.T) {
 	client := testutil.NewTestClient(t, testutil.NoteCommandsOnlyHandler())
 	writes := []struct {
-		name  string
-		write func() (any, string, error)
+		name    string
+		write   func() (any, string, error)
+		deleted int64
 	}{
 		{name: "create", write: func() (any, string, error) {
 			out, err := Create(t.Context(), client, CreateInput{ProjectID: testProjectID, CommitSHA: testCommitSHA, Body: "/tag v1.0.0"})
@@ -1416,7 +1428,7 @@ func TestWrites_CommandsOnlyBody_PublishTheCommandsAndNoNote(t *testing.T) {
 			out, err := AddNote(t.Context(), client, AddNoteInput{ProjectID: testProjectID, CommitSHA: testCommitSHA, DiscussionID: testDiscussionID, Body: "/tag v1.0.0"})
 			return out, FormatNoteMarkdownString(out), err
 		}},
-		{name: "update", write: func() (any, string, error) {
+		{name: "update", deleted: 1, write: func() (any, string, error) {
 			out, err := UpdateNote(t.Context(), client, UpdateNoteInput{ProjectID: testProjectID, CommitSHA: testCommitSHA, DiscussionID: testDiscussionID, NoteID: 1, Body: "/tag v1.0.0"})
 			return out, FormatNoteMarkdownString(out), err
 		}},
@@ -1427,7 +1439,7 @@ func TestWrites_CommandsOnlyBody_PublishTheCommandsAndNoNote(t *testing.T) {
 			if err != nil {
 				t.Fatalf("%s() error = %v", tc.name, err)
 			}
-			testutil.AssertNoteCommandsOnly(t, out, md)
+			testutil.AssertNoteCommandsOnly(t, out, md, tc.deleted)
 		})
 	}
 }

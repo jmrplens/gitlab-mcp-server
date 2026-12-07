@@ -383,14 +383,17 @@ func TestThreads_Requests_CarryTheCallersContext(t *testing.T) {
 // thread create, a reply and an edit, at project and at namespace scope,
 // that GitLab answers with its commands-only 202, a body of quick actions
 // alone that it ran and kept as no note, publish what the commands did
-// rather than a thread or note with no ID.
+// rather than a thread or note with no ID, that each edit names note 21 as
+// the note GitLab deleted, and that a 202 whose body is not GitLab's entity
+// is an error under the write's operation rather than a zero note.
 func TestWrites_CommandsOnlyBody_PublishTheCommandsAndNoNote(t *testing.T) {
 	client := testutil.NewTestClient(t, testutil.NoteCommandsOnlyHandler())
 	reply := ReplyFields{DiscussionID: threadID, Body: "/label ~bug"}
 	edit := NoteUpdateFields{DiscussionID: threadID, NoteID: 21, Body: "/label ~bug"}
 	writes := []struct {
-		name  string
-		write func() (any, string, error)
+		name    string
+		write   func() (any, string, error)
+		deleted int64
 	}{
 		{name: "create", write: func() (any, string, error) {
 			out, err := CreateProject(t.Context(), client, CreateInput{ProjectID: "1", WorkItemIID: 1, Body: "/label ~bug"})
@@ -408,11 +411,11 @@ func TestWrites_CommandsOnlyBody_PublishTheCommandsAndNoNote(t *testing.T) {
 			out, err := NoteCreateNamespace(t.Context(), client, NamespaceNoteCreateInput{NamespaceID: "1", WorkItemIID: 1, ReplyFields: reply})
 			return out, FormatNamespaceNoteMarkdown(out), err
 		}},
-		{name: "update", write: func() (any, string, error) {
+		{name: "update", deleted: 21, write: func() (any, string, error) {
 			out, err := NoteUpdateProject(t.Context(), client, NoteUpdateInput{ProjectID: "1", WorkItemIID: 1, NoteUpdateFields: edit})
 			return out, FormatNoteMarkdown(out), err
 		}},
-		{name: "namespace update", write: func() (any, string, error) {
+		{name: "namespace update", deleted: 21, write: func() (any, string, error) {
 			out, err := NoteUpdateNamespace(t.Context(), client, NamespaceNoteUpdateInput{NamespaceID: "1", WorkItemIID: 1, NoteUpdateFields: edit})
 			return out, FormatNamespaceNoteMarkdown(out), err
 		}},
@@ -423,7 +426,32 @@ func TestWrites_CommandsOnlyBody_PublishTheCommandsAndNoNote(t *testing.T) {
 			if err != nil {
 				t.Fatalf("%s() error = %v", tc.name, err)
 			}
-			testutil.AssertNoteCommandsOnly(t, out, md)
+			testutil.AssertNoteCommandsOnly(t, out, md, tc.deleted)
+		})
+	}
+
+	malformed := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusAccepted, `{"summary":7}`)
+	}))
+	refusals := []struct {
+		name  string
+		op    string
+		write func() error
+	}{
+		{name: "reply", op: "work_item_discussion_note_create", write: func() error {
+			_, err := NoteCreateProject(t.Context(), malformed, NoteCreateInput{ProjectID: "1", WorkItemIID: 1, ReplyFields: reply})
+			return err
+		}},
+		{name: "update", op: "work_item_discussion_note_update", write: func() error {
+			_, err := NoteUpdateProject(t.Context(), malformed, NoteUpdateInput{ProjectID: "1", WorkItemIID: 1, NoteUpdateFields: edit})
+			return err
+		}},
+	}
+	for _, tc := range refusals {
+		t.Run("malformed 202 "+tc.name, func(t *testing.T) {
+			if err := tc.write(); err == nil || !strings.Contains(err.Error(), tc.op) {
+				t.Errorf("%s() on a 202 that is not GitLab's entity = %v, want an error under %s", tc.name, err, tc.op)
+			}
 		})
 	}
 }

@@ -386,7 +386,7 @@ func UpdateNote(ctx context.Context, client *gitlabclient.Client, input UpdateNo
 		return NoteOutput{}, toolutil.WrapErrWithStatusHint("mrDiscussionNoteUpdate", err, http.StatusNotFound,
 			"verify note_id with mr_review.discussion_get")
 	}
-	extra, err := toolutil.CapturedNoteWrite(resp, captured)
+	extra, err := toolutil.CapturedNoteEdit(resp, captured, input.NoteID)
 	if err != nil {
 		return NoteOutput{}, toolutil.WrapErr("mrDiscussionNoteUpdate", err)
 	}

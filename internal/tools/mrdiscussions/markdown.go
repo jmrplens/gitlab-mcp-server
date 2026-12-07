@@ -54,10 +54,11 @@ func toMarkdownDiscussion(d Output) toolutil.DiscussionMarkdown {
 // showed neither the internal flag nor who resolved the thread.
 //
 // A reply or an edit whose body held only quick actions renders what the
-// commands did instead, since GitLab kept no note to show.
+// commands did instead, since GitLab kept no note to show, and for an edit
+// the note it deleted.
 func FormatNoteMarkdown(n NoteOutput) string {
 	if toolutil.QuickActionsOnly(n.QuickActionsStatus) {
-		return toolutil.FormatQuickActionsOnlyMarkdown("Discussion Note", *n.QuickActionsStatus, quickActionsOnlyHints...)
+		return toolutil.FormatNoteCommandsOnlyMarkdown("Discussion Note", n.DeletedNoteID, *n.QuickActionsStatus, quickActionsOnlyHints...)
 	}
 	return toolutil.FormatNoteMarkdown(toMarkdownNote(n), toolutil.NoteMarkdownOptions{
 		Title:             "Discussion Note",

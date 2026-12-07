@@ -249,7 +249,7 @@ func UpdateNote(ctx context.Context, client *gitlabclient.Client, input UpdateNo
 		return NoteOutput{}, toolutil.WrapErrWithStatusHint("commit_discussion_update_note", err, http.StatusForbidden,
 			"only the note author can edit a discussion note")
 	}
-	extra, err := toolutil.CapturedNoteWrite(resp, captured)
+	extra, err := toolutil.CapturedNoteEdit(resp, captured, input.NoteID)
 	if err != nil {
 		return NoteOutput{}, toolutil.WrapErr("commit_discussion_update_note", err)
 	}

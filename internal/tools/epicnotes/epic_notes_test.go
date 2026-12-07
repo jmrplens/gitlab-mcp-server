@@ -1660,10 +1660,11 @@ func TestFormatOutputMarkdown(t *testing.T) {
 		},
 		{
 			// A note whose global ID did not parse converts with id 0; without
-			// a quick actions status it is still a note, and renders as one.
+			// a quick actions status it is still a note, and renders as one,
+			// headed by its title alone rather than as a note #0.
 			name:  "renders a note with no id and no quick actions as a note",
 			input: Output{Body: "unparseable identifiers", Author: authorObj("nobody")},
-			want: "## Epic Note #0\n\n" +
+			want: "## Epic Note\n\n" +
 				"- **Author**: @nobody\n" +
 				"- **Body**: unparseable identifiers\n" +
 				noteHintsBlock,

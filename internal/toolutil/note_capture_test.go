@@ -4,6 +4,7 @@
 package toolutil
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 	"reflect"
@@ -254,11 +255,91 @@ func TestCapturedWrites_MalformedCommandsOnlyAnswer_IsADecodeError(t *testing.T)
 			_, _, err := CapturedCommandsOnly(accepted, c)
 			return err
 		}},
+		{name: "edit", read: func(c *gitlabclient.ResponseCapture) error {
+			_, err := CapturedNoteEdit(accepted, c, 100)
+			return err
+		}},
+		{name: "thread note edit", read: func(c *gitlabclient.ResponseCapture) error {
+			_, err := CapturedThreadNoteEdit[packageThreadNote]("op", &gl.Note{}, accepted, c, 100)
+			if err != nil && !strings.Contains(err.Error(), "op") {
+				t.Errorf("CapturedThreadNoteEdit() error = %v, want it to name the operation", err)
+			}
+			return err
+		}},
 	}
 	for _, tc := range readers {
 		t.Run(tc.name, func(t *testing.T) {
 			if err := tc.read(gitlabclient.CapturedBody([]byte(`{"summary":7}`))); err == nil {
 				t.Error("error = nil, want a decode error")
+			}
+		})
+	}
+}
+
+// TestCapturedNoteEdit_CommandsOnlyAnswer_NamesTheDeletedNote verifies the
+// edit form of the commands-only reader: GitLab deletes the note an edit of
+// quick actions alone was given, so its 202 converts to the commands and the
+// note_id the edit sent as the note that is gone, on both note shapes, while
+// any other answer to an edit reads the edited note and names nothing
+// deleted.
+func TestCapturedNoteEdit_CommandsOnlyAnswer_NamesTheDeletedNote(t *testing.T) {
+	accepted := answeredWith(http.StatusAccepted)
+	extra, err := CapturedNoteEdit(accepted, gitlabclient.CapturedBody([]byte(commandsOnlyBody)), 100)
+	if err != nil {
+		t.Fatalf("CapturedNoteEdit() error = %v", err)
+	}
+	if extra.DeletedNoteID != 100 || extra.QuickActions == nil || !reflect.DeepEqual(*extra.QuickActions, commandsOnlyStatus()) {
+		t.Fatalf("CapturedNoteEdit() = %+v, want the commands and note 100 deleted", extra)
+	}
+	if out := NoteOutputFromGitLab(&gl.Note{}, extra); out.DeletedNoteID != 100 || out.QuickActionsStatus == nil {
+		t.Errorf("NoteOutputFromGitLab() = %+v, want note 100 named as deleted", out)
+	}
+	note, err := CapturedThreadNoteEdit[packageThreadNote]("op", &gl.Note{}, accepted, gitlabclient.CapturedBody([]byte(commandsOnlyBody)), 100)
+	if err != nil || note.DeletedNoteID != 100 || note.QuickActionsStatus == nil {
+		t.Errorf("CapturedThreadNoteEdit() = %+v, %v; want the commands and note 100 deleted", note, err)
+	}
+
+	kept, err := CapturedNoteEdit(answeredWith(http.StatusOK), gitlabclient.CapturedBody([]byte(`{"id":100,"imported":true}`)), 100)
+	if err != nil || kept.DeletedNoteID != 0 || kept.QuickActions != nil || !kept.Imported {
+		t.Errorf("CapturedNoteEdit() on a 200 = %+v, %v; want the edited note's extra and nothing deleted", kept, err)
+	}
+}
+
+// TestCommandsOnlyOutputs_Marshal_PublishNoIDOrNoteTimes verifies what the
+// structured result of a commands-only answer carries: no `id`, `body` or
+// note times, which published as zeros read as a note or thread with ID 0
+// that a model could go on to read, edit or delete, and the deleted note's
+// ID only on an edit.
+func TestCommandsOnlyOutputs_Marshal_PublishNoIDOrNoteTimes(t *testing.T) {
+	status := commandsOnlyStatus()
+	created := NoteExtra{CommandsChanges: map[string]any{"add_label_ids": []int{1}}, QuickActions: &status}
+	edited := created
+	edited.DeletedNoteID = 100
+	outputs := []struct {
+		name        string
+		out         any
+		wantDeleted bool
+	}{
+		{name: "note", out: NoteOutputFromGitLab(&gl.Note{}, created)},
+		{name: "note edit", out: NoteOutputFromGitLab(&gl.Note{}, edited), wantDeleted: true},
+		{name: "thread note", out: DiscussionThreadNoteOutputFromGitLab(&gl.Note{}, created)},
+		{name: "thread note edit", out: DiscussionThreadNoteOutputFromGitLab(&gl.Note{}, edited), wantDeleted: true},
+		{name: "thread", out: DiscussionThreadOutputFromGitLab(&gl.Discussion{}, DiscussionExtra{CommandsChanges: created.CommandsChanges, QuickActions: &status})},
+	}
+	for _, tc := range outputs {
+		t.Run(tc.name, func(t *testing.T) {
+			raw, err := json.Marshal(tc.out)
+			if err != nil {
+				t.Fatalf("json.Marshal() error = %v", err)
+			}
+			got := string(raw)
+			for _, key := range []string{`"id":`, `"body":`, `"created_at":`, `"updated_at":`} {
+				if strings.Contains(got, key) {
+					t.Errorf("published %s, want no %s", got, key)
+				}
+			}
+			if strings.Contains(got, `"deleted_note_id":100`) != tc.wantDeleted {
+				t.Errorf("published %s, want deleted_note_id present = %v", got, tc.wantDeleted)
 			}
 		})
 	}

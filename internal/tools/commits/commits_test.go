@@ -4139,7 +4139,7 @@ func TestPostComment_CommandsOnlyBody_PublishesTheCommandsAndNoComment(t *testin
 	if err != nil {
 		t.Fatalf("PostComment() error = %v", err)
 	}
-	testutil.AssertNoteCommandsOnly(t, out, FormatCommentMarkdown(out))
+	testutil.AssertNoteCommandsOnly(t, out, FormatCommentMarkdown(out), 0)
 
 	malformed := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		testutil.RespondJSON(w, http.StatusAccepted, `{"summary":7}`)

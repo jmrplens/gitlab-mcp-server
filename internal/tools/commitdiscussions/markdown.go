@@ -70,14 +70,18 @@ var quickActionsOnlyHints = []string{
 // state, where the card used to print "Resolved: false" for every note in a
 // domain whose notes cannot be resolved at all. A reply or an edit whose body
 // held only quick actions renders what the commands did instead, since GitLab
-// kept no note to show.
+// kept no note to show, and for an edit the note it deleted.
 func FormatNoteMarkdownString(n NoteOutput) string {
 	if toolutil.QuickActionsOnly(n.QuickActionsStatus) {
-		return toolutil.FormatQuickActionsOnlyMarkdown("Commit Discussion Note", *n.QuickActionsStatus, quickActionsOnlyHints...)
+		return toolutil.FormatNoteCommandsOnlyMarkdown("Commit Discussion Note", n.DeletedNoteID, *n.QuickActionsStatus, quickActionsOnlyHints...)
 	}
 	var b strings.Builder
 	note := toolutil.DiscussionThreadNoteOutput(n)
-	c := toolutil.NewCard(&b, fmt.Sprintf("Discussion Note #%d", n.ID))
+	heading := "Discussion Note"
+	if n.ID != 0 {
+		heading = fmt.Sprintf("Discussion Note #%d", n.ID)
+	}
+	c := toolutil.NewCard(&b, heading)
 	c.Markdown("Author", toolutil.MdUserHandle(note.AuthorUsername()))
 	c.Time("Created", n.CreatedAt)
 	c.Flag("", "System note", n.System)

@@ -51,11 +51,12 @@ func FormatNamespaceListMarkdown(out NamespaceListOutput) string {
 
 // formatNote renders one note with the next steps given. A create or an edit
 // whose body held only quick actions renders what the commands did instead,
-// since GitLab kept no note to show, with next steps toward the work item
-// and listHint, the step toward its scope's note list.
+// since GitLab kept no note to show (and an edit names the note GitLab
+// deleted), with next steps toward the work item and listHint, the step
+// toward its scope's note list.
 func formatNote(n toolutil.NoteOutput, listHint string, hints ...string) string {
 	if toolutil.QuickActionsOnly(n.QuickActionsStatus) {
-		return toolutil.FormatQuickActionsOnlyMarkdown("Work Item Note", *n.QuickActionsStatus,
+		return toolutil.FormatNoteCommandsOnlyMarkdown("Work Item Note", n.DeletedNoteID, *n.QuickActionsStatus,
 			toolutil.HintAction(actionWorkItemGet, "see what the quick actions changed on the work item"),
 			listHint,
 		)

@@ -222,7 +222,7 @@ func decorateMRDiscussionMeta(options *toolutil.ActionSpecOptions, individualToo
 		options.ParameterGuidance = mrScopeGuidance()
 		options.ParameterGuidance["discussion_id"] = discussionIDGuidance()
 		options.ParameterGuidance["note_id"] = noteIDGuidance()
-		options.IndividualTool.Description = "Update the body or resolved state of a note in a merge request discussion thread. Returns: the updated note. See also: gitlab_mr_discussion_reply, gitlab_mr_discussion_note_delete, gitlab_mr_discussion_get."
+		options.IndividualTool.Description = "Update the body or resolved state of a note in a merge request discussion thread. Returns: the updated note. A new body of quick actions alone makes GitLab run them and delete the note, and the answer is then the commands with deleted_note_id. See also: gitlab_mr_discussion_reply, gitlab_mr_discussion_note_delete, gitlab_mr_discussion_get."
 	case "gitlab_mr_discussion_note_delete":
 		options.Usage = "Permanently delete a note from a merge request discussion thread (destructive, requires confirmation). Only the note author or a Maintainer can delete a note. Identify the note with discussion_id plus note_id."
 		options.Aliases = []string{"gitlab_mr_discussion_note_delete", "delete merge request discussion note", "remove MR discussion reply", "delete merge request thread comment"}

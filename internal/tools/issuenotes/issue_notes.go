@@ -224,7 +224,7 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 		return Output{}, toolutil.WrapErrWithStatusHint("issueNoteUpdate", err, http.StatusForbidden,
 			"only the note author can edit a note. System notes cannot be edited")
 	}
-	extra, err := toolutil.CapturedNoteWrite(resp, captured)
+	extra, err := toolutil.CapturedNoteEdit(resp, captured, input.NoteID)
 	if err != nil {
 		return Output{}, toolutil.WrapErr("issueNoteUpdate", err)
 	}
