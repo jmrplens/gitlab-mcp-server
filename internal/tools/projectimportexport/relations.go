@@ -364,13 +364,11 @@ func archiveContent(op, filePath, content string) (io.Reader, func(), error) {
 			// The decoded archive is held in memory, so there is nothing to release.
 		}, nil
 	}
-	archivePath, err := toolutil.CanonicalImportArchivePath(filePath)
+	// Opened once and held to the file its checks read, the upload ceiling
+	// included, so what is read is the file that was checked.
+	file, err := openArchive(filePath)
 	if err != nil {
 		return nil, nil, toolutil.WrapErrWithMessage(op, err)
-	}
-	file, err := openArchive(archivePath) // canonicalized and constrained to the allowed import directories above
-	if err != nil {
-		return nil, nil, toolutil.WrapErrWithMessage(op, fmt.Errorf("open archive: %w", err))
 	}
 	// The upload ceiling holds for a file as it does for an inline archive.
 	// client-go copies the reader into the multipart body it buffers before

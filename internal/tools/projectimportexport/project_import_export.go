@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"os"
 	"time"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
@@ -382,10 +381,9 @@ func importStatusToOutput(s *gl.ImportStatus) ImportStatusOutput {
 	return out
 }
 
-// openArchive opens an import archive that already passed every check. It is
-// a variable so a test can take the branch where the open fails anyway, which
-// a real file reaches only through a permission root does not lack.
-var openArchive = os.Open
+// openArchive opens and checks an import archive. It is a variable so a test
+// can make the open or the read fail, or the file grow after it was checked.
+var openArchive = toolutil.OpenImportArchive
 
 // importTarget names where an import is aimed, for the confirmation: the
 // path under the namespace the call names, or the path alone when it names

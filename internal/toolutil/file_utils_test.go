@@ -2088,6 +2088,121 @@ func TestCanonicalImportArchivePath_TheArchiveGoesAwayAfterItWasResolved(t *test
 	}
 }
 
+// TestOpenImportArchive_OpensTheFileItChecked verifies an archive that passes
+// every check is opened under its canonical path and reads whole, and that a
+// path the checks refuse is refused with nothing opened.
+func TestOpenImportArchive_OpensTheFileItChecked(t *testing.T) {
+	dir := t.TempDir()
+	archive := filepath.Join(dir, "export.tar.gz")
+	if err := os.WriteFile(archive, []byte("archive"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	canonical, err := filepath.EvalSymlinks(archive)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	f, err := OpenImportArchive(archive)
+	if err != nil {
+		t.Fatalf("OpenImportArchive() error: %v", err)
+	}
+	content, readErr := io.ReadAll(f)
+	if err = errors.Join(readErr, f.Close()); err != nil {
+		t.Fatalf("read the opened archive: %v", err)
+	}
+	if f.Name() != canonical || string(content) != "archive" {
+		t.Errorf("OpenImportArchive() opened %q holding %q, want %q holding %q", f.Name(), content, canonical, "archive")
+	}
+
+	notArchive := filepath.Join(dir, "export.zip")
+	if err = os.WriteFile(notArchive, []byte("archive"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if f, err = OpenImportArchive(notArchive); f != nil || err == nil || !strings.Contains(err.Error(), "must use .tar.gz extension") {
+		t.Errorf("OpenImportArchive(.zip) = %v, %v; want no file and the extension refusal", f, err)
+	}
+}
+
+// TestOpenImportArchive_TheFileChangesAfterItWasChecked verifies the open
+// holds what it opened to the file its path checks read, closing whatever it
+// had opened when it refuses: the open failing, a descriptor whose own stat
+// fails, another file in the checked one's place, and the checked file grown
+// past the ceiling in between. No input can schedule the race, so the open
+// seam stands in for it, and each case says which check caught it. The real
+// swaps, a symlink and a FIFO at the leaf, are in file_utils_unix_test.go.
+func TestOpenImportArchive_TheFileChangesAfterItWasChecked(t *testing.T) {
+	original := GetUploadConfig()
+	t.Cleanup(func() { SetUploadConfig(original.MaxFileSize) })
+	SetUploadConfig(4)
+	dir := t.TempDir()
+	other := filepath.Join(dir, "other.tar.gz")
+	if err := os.WriteFile(other, []byte("1234"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	closed, err := os.Open(other)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = closed.Close(); err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		name   string
+		opened func(string) (*os.File, error)
+		want   string
+	}{
+		{name: "a descriptor whose stat fails", opened: func(string) (*os.File, error) { return closed, nil }, want: "stat archive "},
+		{name: "another file in its place", opened: func(string) (*os.File, error) { return os.Open(other) }, want: "was replaced after it was checked"},
+		{
+			name: "the file grown past the ceiling",
+			opened: func(name string) (*os.File, error) {
+				w, openErr := os.OpenFile(name, os.O_APPEND|os.O_WRONLY, 0)
+				if openErr != nil {
+					return nil, openErr
+				}
+				_, writeErr := w.WriteString("5")
+				if openErr = errors.Join(writeErr, w.Close()); openErr != nil {
+					return nil, openErr
+				}
+				return os.Open(name)
+			},
+			want: "is 5 bytes, exceeds maximum allowed size of 4 bytes",
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			archive := filepath.Join(t.TempDir(), "export.tar.gz")
+			if writeErr := os.WriteFile(archive, []byte("1234"), 0o600); writeErr != nil {
+				t.Fatal(writeErr)
+			}
+			var handed *os.File
+			replaceForTest(t, &openResolved, func(name string) (*os.File, error) {
+				f, openErr := tt.opened(name)
+				handed = f
+				return f, openErr
+			})
+			f, openErr := OpenImportArchive(archive)
+			if f != nil || openErr == nil || !strings.Contains(openErr.Error(), tt.want) {
+				t.Fatalf("OpenImportArchive() = %v, %v; want no file and an error saying %q", f, openErr, tt.want)
+			}
+			// The descriptor the race handed back is closed, not leaked: a
+			// second close reports it already was.
+			if closeErr := handed.Close(); !errors.Is(closeErr, os.ErrClosed) {
+				t.Errorf("the refused descriptor was left open: Close() = %v", closeErr)
+			}
+		})
+	}
+	t.Run("the open fails", func(t *testing.T) {
+		archive := filepath.Join(t.TempDir(), "export.tar.gz")
+		if writeErr := os.WriteFile(archive, []byte("1234"), 0o600); writeErr != nil {
+			t.Fatal(writeErr)
+		}
+		replaceForTest(t, &openResolved, func(string) (*os.File, error) { return nil, errRaced })
+		if f, openErr := OpenImportArchive(archive); f != nil || !errors.Is(openErr, errRaced) || !strings.HasPrefix(openErr.Error(), "open archive ") {
+			t.Errorf("OpenImportArchive() = %v, %v; want no file and the open failure", f, openErr)
+		}
+	})
+}
+
 // TestCanonicalDirPath_TheDirectoryGoesAwayAfterItWasResolved verifies the
 // stat that follows a directory's resolution reports it removed in between.
 func TestCanonicalDirPath_TheDirectoryGoesAwayAfterItWasResolved(t *testing.T) {

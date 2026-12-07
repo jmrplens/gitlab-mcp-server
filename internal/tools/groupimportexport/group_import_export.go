@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"os"
 	"path/filepath"
 	"strings"
 
@@ -105,10 +104,11 @@ func exportDownloadOutput(reader io.Reader) (ExportDownloadOutput, error) {
 
 // ImportFileInput is the input for importing a group from an archive file.
 type ImportFileInput struct {
-	Name     string `json:"name" jsonschema:"Name for the imported group,required"`
-	Path     string `json:"path" jsonschema:"URL path for the imported group,required"`
-	File     string `json:"file" jsonschema:"Canonical path to a local export archive (.tar.gz) under the current working directory, OS temp directory, or GITLAB_MCP_ALLOWED_IMPORT_DIRS. Symlinks are resolved and escapes are rejected,required"`
-	ParentID *int64 `json:"parent_id,omitempty" jsonschema:"ID of the parent group to import into"`
+	Name           string `json:"name" jsonschema:"Name for the imported group,required"`
+	Path           string `json:"path" jsonschema:"URL path for the imported group,required"`
+	File           string `json:"file" jsonschema:"Canonical path to a local export archive (.tar.gz) under the current working directory, OS temp directory, or GITLAB_MCP_ALLOWED_IMPORT_DIRS. Symlinks are resolved and escapes are rejected,required"`
+	ParentID       *int64 `json:"parent_id,omitempty" jsonschema:"ID of the parent group to import into"`
+	OrganizationID *int64 `json:"organization_id,omitempty" jsonschema:"ID of the organization the group becomes part of. Defaults to the parent group's organization when parent_id is given, otherwise the current organization"`
 }
 
 // ImportFileOutput is the output for importing a group.
@@ -120,16 +120,16 @@ type ImportFileOutput struct {
 // groupImportPath is the route a group import is posted to.
 const groupImportPath = "groups/import"
 
-// openArchive opens an import archive that already passed every check. It is
-// a variable so a test can make the open or the read fail, or the file grow
-// after its size was checked.
-var openArchive = os.Open
+// openArchive opens and checks an import archive. It is a variable so a test
+// can make the open or the read fail, or the file grow after it was checked.
+var openArchive = toolutil.OpenImportArchive
 
 // importFileFields are the form fields of a group import beside the archive.
 type importFileFields struct {
-	Name     string `url:"name"`
-	Path     string `url:"path"`
-	ParentID *int64 `url:"parent_id,omitempty"`
+	Name           string `url:"name"`
+	Path           string `url:"path"`
+	ParentID       *int64 `url:"parent_id,omitempty"`
+	OrganizationID *int64 `url:"organization_id,omitempty"`
 }
 
 // ImportFile imports a group from an export archive, through POST
@@ -137,11 +137,11 @@ type importFileFields struct {
 //
 // The archive is opened here rather than handed to client-go's
 // GroupImportExport.ImportFile, which opens the path itself and copies the
-// whole file into memory (issue 2001): the size the path's check reads cannot
-// hold a file that grows after it, so the file is read through a reader that
-// fails one byte past the upload ceiling, which fails the body client-go
-// builds before anything is sent, and the file read is the one that was
-// checked rather than whatever the path names by the time it is opened again.
+// whole file into memory (issue 2001). [toolutil.OpenImportArchive] opens it
+// once and holds what it opened to the file its checks read, the size
+// ceiling included, and the file is read through a reader that fails one
+// byte past that ceiling, for a file that grows after it was opened: the
+// failed read fails the body client-go builds before anything is sent.
 func ImportFile(ctx context.Context, client *gitlabclient.Client, input ImportFileInput) (ImportFileOutput, error) {
 	const op = "import_group_file"
 	if strings.TrimSpace(input.Name) == "" {
@@ -150,25 +150,21 @@ func ImportFile(ctx context.Context, client *gitlabclient.Client, input ImportFi
 	if strings.TrimSpace(input.Path) == "" {
 		return ImportFileOutput{}, toolutil.ErrRequiredString(op, "path")
 	}
-	archivePath, err := toolutil.CanonicalImportArchivePath(input.File)
+	file, err := openArchive(input.File)
 	if err != nil {
 		return ImportFileOutput{}, toolutil.WrapErrWithMessage(op, err)
-	}
-	file, err := openArchive(archivePath) // canonicalized and constrained to the allowed import directories above
-	if err != nil {
-		return ImportFileOutput{}, toolutil.WrapErrWithMessage(op, fmt.Errorf("open archive: %w", err))
 	}
 	defer file.Close()
 
 	archive := toolutil.CapArchive(file, toolutil.GetUploadConfig().MaxFileSize)
-	fields := &importFileFields{Name: input.Name, Path: input.Path, ParentID: input.ParentID}
-	req, err := client.GL().UploadRequest(http.MethodPost, groupImportPath, archive, filepath.Base(archivePath), gl.UploadFile,
+	fields := &importFileFields{Name: input.Name, Path: input.Path, ParentID: input.ParentID, OrganizationID: input.OrganizationID}
+	req, err := client.GL().UploadRequest(http.MethodPost, groupImportPath, archive, filepath.Base(file.Name()), gl.UploadFile,
 		fields, []gl.RequestOptionFunc{gl.WithContext(ctx)})
 	if tooLarge := (toolutil.ArchiveTooLargeError{}); errors.As(err, &tooLarge) {
 		return ImportFileOutput{}, fmt.Errorf("%s: %w", op, err)
 	}
 	if err != nil {
-		return ImportFileOutput{}, toolutil.WrapErr(op, fmt.Errorf("read archive: %w", err))
+		return ImportFileOutput{}, toolutil.WrapErr(op, err)
 	}
 	if _, err = client.GL().Do(req, nil); err != nil {
 		return ImportFileOutput{}, toolutil.WrapErrWithStatusHint(op, err, http.StatusBadRequest, "verify the file path points to a valid .tar.gz group export archive")

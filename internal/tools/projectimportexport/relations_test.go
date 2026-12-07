@@ -719,7 +719,7 @@ func TestRelationImport_ArchiveThatWillNotRead_IsRefusedBeforeAnyRequest(t *test
 	original := openArchive
 	t.Cleanup(func() { openArchive = original })
 	openArchive = func(name string) (*os.File, error) {
-		f, err := os.Open(name)
+		f, err := original(name)
 		if err != nil {
 			return nil, err
 		}

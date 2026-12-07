@@ -788,14 +788,15 @@ func TestImportFromFile_FilePathOpenError(t *testing.T) {
 }
 
 // TestImportFromFile_AnArchiveThatWillNotOpen_NamesTheOpen verifies an archive
-// that passed every check and still cannot be opened is reported as the open
-// that failed, and that nothing is sent. It reaches the branch through the
-// open seam, which is what lets it run as root, where the permission test
-// above has to skip.
+// that cannot be opened is reported under the operation with the open's
+// cause, and that nothing is sent. It reaches the branch through the open
+// seam, which is what lets it run as root, where the permission test above
+// has to skip; what the open itself says is held in toolutil.
 func TestImportFromFile_AnArchiveThatWillNotOpen_NamesTheOpen(t *testing.T) {
 	original := openArchive
 	t.Cleanup(func() { openArchive = original })
-	openArchive = func(string) (*os.File, error) { return nil, errors.New("too many open files") }
+	errOpen := errors.New("open archive project.tar.gz: too many open files")
+	openArchive = func(string) (*os.File, error) { return nil, errOpen }
 	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
 
 	archivePath := t.TempDir() + "/project.tar.gz"
@@ -803,8 +804,8 @@ func TestImportFromFile_AnArchiveThatWillNotOpen_NamesTheOpen(t *testing.T) {
 		t.Fatalf("write archive: %v", err)
 	}
 	_, err := ImportFromFile(t.Context(), client, ImportFromFileInput{FilePath: archivePath, Path: "imported"})
-	if err == nil || !strings.Contains(err.Error(), "open archive: too many open files") {
-		t.Fatalf("error = %v, want the open named with its cause", err)
+	if err == nil || !strings.HasPrefix(err.Error(), "import_from_file: ") || !errors.Is(err, errOpen) {
+		t.Fatalf("error = %v, want the open's failure under import_from_file", err)
 	}
 }
 
@@ -923,8 +924,8 @@ func TestImportFromFile_UploadCeiling_HoldsTheFileAndTheInlineArchive(t *testing
 			out, err := ImportFromFile(t.Context(), client, tt.input)
 			parts, wasSent := sent.Load("/api/v4/projects/import")
 			if tt.wantErr != "" {
-				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
-					t.Fatalf("error = %v, want one naming %q", err, tt.wantErr)
+				if err == nil || !strings.HasPrefix(err.Error(), "import_from_file: ") || !strings.Contains(err.Error(), tt.wantErr) {
+					t.Fatalf("error = %v, want one of import_from_file naming %q", err, tt.wantErr)
 				}
 				if wasSent {
 					t.Fatal("the oversized archive was sent")

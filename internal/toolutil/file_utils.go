@@ -408,52 +408,115 @@ func outsideAllowedDirsError(kind, canonicalPath, envName string) error {
 // upload ceiling ([UploadConfig.MaxFileSize], GITLAB_MCP_UPLOAD_MAX_FILE_SIZE),
 // and on Unix neither their group nor the world may write them.
 //
-// The size is the one the file system reports when the path is checked, which
-// cannot hold a file that grows afterwards, so every importer opens the
-// canonical path itself and reads it through [CapArchive] as well.
+// It checks a path, and a path can name another file by the time it is
+// opened, so an importer reads the archive through [OpenImportArchive], which
+// holds the file it opened to these checks, rather than opening the path this
+// returns.
 func CanonicalImportArchivePath(path string) (string, error) {
+	canonicalPath, _, err := checkImportArchive(path)
+	return canonicalPath, err
+}
+
+// OpenImportArchive opens a local GitLab export archive for an import, once,
+// and returns the open file only when it is the file the checks of
+// [CanonicalImportArchivePath] passed. The file's name is the canonical path.
+//
+// Those checks read a path, and between them and the open the path can be
+// replaced by somebody able to write in an allowed root (the OS temp
+// directory is always one): with a symlink to any file this process can
+// read, which would be uploaded to GitLab as the archive, or with a FIFO,
+// whose open would block the action past its deadline. So the open follows
+// no symlink at the leaf and does not wait for a FIFO's writer where the
+// platform can say so ([openLeafNoFollow]), and what was opened is held to
+// the same file system object the checks read ([os.SameFile]), and to the
+// size ceiling and the permission check again, read from the descriptor.
+// The file can still grow after that, which is why every importer reads it
+// through [CapArchive] as well (issue 2001).
+func OpenImportArchive(path string) (*os.File, error) {
+	canonicalPath, checked, err := checkImportArchive(path)
+	if err != nil {
+		return nil, err
+	}
+	f, err := openResolved(canonicalPath)
+	if err != nil {
+		return nil, fmt.Errorf("open archive %s: %w", canonicalPath, err)
+	}
+	if err = checkOpenedArchive(f, canonicalPath, checked); err != nil {
+		_ = f.Close()
+		return nil, err
+	}
+	return f, nil
+}
+
+// checkOpenedArchive holds the descriptor [OpenImportArchive] opened to the
+// file its path checks read. The same file is the same kind of file, so the
+// regular-file check holds for it without being repeated; its size and its
+// mode can have changed since, so those are read again.
+func checkOpenedArchive(f *os.File, canonicalPath string, checked os.FileInfo) error {
+	opened, err := f.Stat()
+	if err != nil {
+		return fmt.Errorf("stat archive %s: %w", canonicalPath, err)
+	}
+	if !os.SameFile(checked, opened) {
+		return fmt.Errorf("archive %s was replaced after it was checked", canonicalPath)
+	}
+	return refuseArchiveSizeAndMode(canonicalPath, opened)
+}
+
+// checkImportArchive runs the checks [CanonicalImportArchivePath] documents
+// and returns the canonical path with what the file system reported for it.
+func checkImportArchive(path string) (canonicalPath string, info os.FileInfo, err error) {
 	if path == "" {
-		return "", errors.New("archive path is required")
+		return "", nil, errors.New("archive path is required")
 	}
 	// An archive path is the same primitive as file_path, so it answers to the
 	// same transport rule: a remote caller never placed an archive here.
-	if err := requireLocalFilesystemAccess("a local archive path", ""); err != nil {
-		return "", err
+	if refused := requireLocalFilesystemAccess("a local archive path", ""); refused != nil {
+		return "", nil, refused
 	}
 
 	absolutePath, err := absPath(filepath.Clean(path))
 	if err != nil {
-		return "", fmt.Errorf("resolve archive path: %w", err)
+		return "", nil, fmt.Errorf("resolve archive path: %w", err)
 	}
-	canonicalPath, err := filepath.EvalSymlinks(absolutePath)
+	canonicalPath, err = filepath.EvalSymlinks(absolutePath)
 	if err != nil {
-		return "", fmt.Errorf("resolve archive symlinks: %w", err)
+		return "", nil, fmt.Errorf("resolve archive symlinks: %w", err)
 	}
 	if !strings.HasSuffix(strings.ToLower(canonicalPath), ".tar.gz") {
-		return "", fmt.Errorf("archive %s must use .tar.gz extension", canonicalPath)
+		return "", nil, fmt.Errorf("archive %s must use .tar.gz extension", canonicalPath)
 	}
 
-	info, err := statResolved(canonicalPath)
+	info, err = statResolved(canonicalPath)
 	if err != nil {
-		return "", fmt.Errorf("stat archive %s: %w", canonicalPath, err)
+		return "", nil, fmt.Errorf("stat archive %s: %w", canonicalPath, err)
 	}
 	if !info.Mode().IsRegular() {
-		return "", fmt.Errorf("archive %s is not a regular file", canonicalPath)
+		return "", nil, fmt.Errorf("archive %s is not a regular file", canonicalPath)
 	}
 
 	if !pathWithinAllowedImportDirs(canonicalPath) {
-		return "", fmt.Errorf("archive %s is outside allowed import directories; use the current working directory, the OS temp directory, or set %s", canonicalPath, ImportArchiveAllowlistEnv)
+		return "", nil, fmt.Errorf("archive %s is outside allowed import directories; use the current working directory, the OS temp directory, or set %s", canonicalPath, ImportArchiveAllowlistEnv)
 	}
 	// After the roots, so an archive outside them is refused without a word
-	// about its size (issue 2001).
+	// about its size or its permissions.
+	if refused := refuseArchiveSizeAndMode(canonicalPath, info); refused != nil {
+		return "", nil, refused
+	}
+	return canonicalPath, info, nil
+}
+
+// refuseArchiveSizeAndMode refuses an import archive larger than the upload
+// ceiling (issue 2001), and then, in the platform halves because only a Unix
+// mode says who else may write the file, one its group or the world may write
+// (issue 1212).
+func refuseArchiveSizeAndMode(canonicalPath string, info os.FileInfo) error {
 	if maxSize := GetUploadConfig().MaxFileSize; maxSize > 0 && info.Size() > maxSize {
-		return "", fmt.Errorf("archive %s is %d bytes, exceeds maximum allowed size of %d bytes",
+		return fmt.Errorf("archive %s is %d bytes, exceeds maximum allowed size of %d bytes",
 			canonicalPath, info.Size(), maxSize)
 	}
-	// Last, so an archive outside the roots is refused without a word about
-	// its permissions, and in the platform halves, because only a Unix mode
-	// says who else may write the file (issue 1212).
-	return refuseWritableArchive(canonicalPath, info)
+	_, err := refuseWritableArchive(canonicalPath, info)
+	return err
 }
 
 // ArchiveTooLargeError is the refusal of an import archive past the upload
@@ -490,8 +553,8 @@ func (c *cappedArchiveReader) Read(p []byte) (int, error) {
 }
 
 // CapArchive holds an import archive to maxSize bytes, which the size
-// [CanonicalImportArchivePath] checked cannot do for a file that grows after
-// the check (issue 2001); a maxSize of zero or less sets no ceiling. client-go
+// [OpenImportArchive] checked cannot do for a file that grows after the check
+// (issue 2001); a maxSize of zero or less sets no ceiling. client-go
 // copies an upload's reader into the multipart body it buffers before sending
 // anything, so the read that crosses the ceiling fails the request before it
 // is built and GitLab is sent nothing.
