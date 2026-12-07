@@ -13,6 +13,8 @@
 package common
 
 import (
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/jobs"
@@ -42,6 +44,130 @@ func TestPipeline_Create_RunsOnTheDefaultBranch(t *testing.T) {
 		}
 		e.T.Logf("pipeline %d ended in %q", created.ID, fixture.WaitForPipeline(e, project, created.ID, 0))
 	})
+}
+
+// junitCIYAML has two jobs that pass and upload a JUnit report each. One
+// writes a suite with an errored, a failed, a passed and a skipped case,
+// the skipped one carrying only a message attribute, which GitLab parses
+// into an object; the other writes a file that is not XML, which GitLab
+// reports as that suite's suite_error with every count at 0.
+const junitCIYAML = `junit-cases:
+  stage: test
+  script:
+    - |
+      cat > report.xml <<'EOF'
+      <?xml version="1.0" encoding="UTF-8"?>
+      <testsuites>
+        <testsuite name="e2e" tests="4" failures="1" errors="1" skipped="1">
+          <testcase classname="e2e.Report" name="passes" time="0.1"></testcase>
+          <testcase classname="e2e.Report" name="skips" time="0"><skipped message="not on this runner"/></testcase>
+          <testcase classname="e2e.Report" name="fails" time="0.2"><failure message="mismatch">expected 1, got 2</failure></testcase>
+          <testcase classname="e2e.Report" name="errors" time="0.3"><error message="boom">panic: boom</error></testcase>
+        </testsuite>
+      </testsuites>
+      EOF
+  artifacts:
+    when: always
+    reports:
+      junit: report.xml
+  tags: []
+
+junit-broken:
+  stage: test
+  script:
+    - echo "not xml" > broken.xml
+  artifacts:
+    when: always
+    reports:
+      junit: broken.xml
+  tags: []
+`
+
+// The suites junitCIYAML's jobs report, which GitLab names after the jobs.
+const (
+	junitCasesSuite  = "junit-cases"
+	junitBrokenSuite = "junit-broken"
+)
+
+// TestPipeline_TestReport_PublishesCasesAndSuiteErrors runs a pipeline whose
+// jobs upload a JUnit report with a case of every status and one that does
+// not parse, and reads both test reports on every surface. The report lists
+// the cases in GitLab's order, errored and failed first whatever order the
+// file wrote them in, with the failure text and the skipped case's parsed
+// element, and names the suite it could not parse with its reason and no
+// case; the summary publishes total as GitLab sends it and the same
+// suite_error. GitLab writes the summary's rows when each job finishes, in a
+// background job, so it is polled.
+func TestPipeline_TestReport_PublishesCasesAndSuiteErrors(t *testing.T) {
+	e := harness.New(t, harness.Needs(harness.NeedRunner), harness.Locks(harness.LockRunner))
+
+	harness.SurfacesWith(e, func(e *harness.Env) map[string]any {
+		project := fixture.NewProject(e, fixture.WithNamePrefix("pipejunit"))
+		fixture.CommitFile(e, project, project.DefaultBranch, fixture.CIFilePath, junitCIYAML, "ci: add two jobs that upload JUnit reports "+fixture.SkipCIMarker)
+		pipeline := fixture.NewPipeline(e, project, project.DefaultBranch)
+		if pipeline.Status != "success" {
+			e.T.Fatalf("the JUnit pipeline %d ended %q, want success", pipeline.ID, pipeline.Status)
+		}
+		return map[string]any{"project_id": project.IDParam(), "pipeline_id": pipeline.ID}
+	}, func(e *harness.Env, surface harness.Surface, byID map[string]any) {
+		s := e.On(surface)
+
+		report := harness.Do[pipelines.TestReportOutput](s, actionPipelineTestReport, byID)
+		checkJUnitCasesSuite(e, reportSuite(e, report, junitCasesSuite))
+		broken := reportSuite(e, report, junitBrokenSuite)
+		if broken.SuiteError == nil || *broken.SuiteError == "" || len(broken.TestCases) != 0 || broken.TotalCount != 0 {
+			e.T.Errorf("suite %s answered %+v, want its suite_error, no case and no count", junitBrokenSuite, broken)
+		}
+
+		summary := harness.Eventually(s, actionPipelineTestReportSummary, byID, pipelineRetryPollInterval, pipelineRetryWait,
+			func(out pipelines.TestReportSummaryOutput) bool { return len(out.TestSuites) == 2 })
+		if summary.Total.Count != 4 || summary.Total.Failed != 1 || summary.Total.Error != 1 {
+			e.T.Errorf("the summary's total = %+v, want 4 cases with one failed and one errored", summary.Total)
+		}
+		for _, suite := range summary.TestSuites {
+			if (suite.Name == junitBrokenSuite) != (suite.SuiteError != nil) {
+				e.T.Errorf("summary suite %s has suite_error %v, want one only on %s", suite.Name, suite.SuiteError, junitBrokenSuite)
+			}
+		}
+	})
+}
+
+// checkJUnitCasesSuite holds the suite of junitCIYAML's valid report to what
+// the file says: four cases, one of each status, in GitLab's order rather
+// than the file's, the failed case's system_output the failure text and the
+// skipped case's the element GitLab parsed into an object.
+func checkJUnitCasesSuite(e *harness.Env, suite pipelines.TestSuiteOutput) {
+	e.T.Helper()
+	if suite.TotalCount != 4 || suite.SuccessCount != 1 || suite.FailedCount != 1 || suite.SkippedCount != 1 || suite.ErrorCount != 1 || suite.SuiteError != nil {
+		e.T.Errorf("suite %s answered %+v, want 4 cases, one of each status, and no suite_error", junitCasesSuite, suite)
+	}
+	names := make([]string, 0, len(suite.TestCases))
+	for _, tc := range suite.TestCases {
+		names = append(names, tc.Status+":"+tc.Name)
+	}
+	if want := []string{"error:errors", "failed:fails", "success:passes", "skipped:skips"}; !slices.Equal(names, want) {
+		e.T.Errorf("suite %s lists %v, want GitLab's order %v", junitCasesSuite, names, want)
+		return
+	}
+	if out, ok := suite.TestCases[1].SystemOutput.(string); !ok || !strings.Contains(out, "expected 1, got 2") {
+		e.T.Errorf("the failed case's system_output = %#v, want the failure text", suite.TestCases[1].SystemOutput)
+	}
+	if out, ok := suite.TestCases[3].SystemOutput.(map[string]any); !ok || out["message"] != "not on this runner" {
+		e.T.Errorf("the skipped case's system_output = %#v, want the parsed element {message: not on this runner}", suite.TestCases[3].SystemOutput)
+	}
+}
+
+// reportSuite is the suite of the report named name, failing the test when
+// the report has none.
+func reportSuite(e *harness.Env, report pipelines.TestReportOutput, name string) pipelines.TestSuiteOutput {
+	e.T.Helper()
+	for _, suite := range report.TestSuites {
+		if suite.Name == name {
+			return suite
+		}
+	}
+	e.T.Fatalf("the test report has no suite %s: %+v", name, report.TestSuites)
+	return pipelines.TestSuiteOutput{}
 }
 
 // neverRunCIYAML has one job and it is manual, so the pipeline it creates

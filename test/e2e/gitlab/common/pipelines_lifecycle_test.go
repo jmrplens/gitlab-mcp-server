@@ -198,7 +198,7 @@ func inspectPipelineJobs(e *harness.Env, s *harness.Session, project fixture.Pro
 		e.T.Errorf("the test report of pipeline %d answered %+v, want an empty report", pipelineID, report)
 	}
 	summary := harness.Do[pipelines.TestReportSummaryOutput](s, actionPipelineTestReportSummary, byID)
-	if summary.TotalCount != 0 || len(summary.TestSuites) != 0 {
+	if summary.Total.Count != 0 || len(summary.TestSuites) != 0 {
 		e.T.Errorf("the test report summary of pipeline %d answered %+v, want an empty summary", pipelineID, summary)
 	}
 }

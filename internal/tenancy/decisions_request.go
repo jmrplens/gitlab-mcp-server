@@ -121,6 +121,17 @@ func requestDecisions() []Decision {
 			// The lines of a log one trace read counts back from its end.
 			enforce("internal/tools/jobs", "maxTraceTailLines"),
 			enforce("internal/tools/jobs", "maxArtifactBytes"),
+			// A pipeline's test report: GitLab sends every case of every
+			// suite, passing ones with their system-out, so the cases one
+			// read publishes are bounded per suite and per report, errored
+			// and failed first, each case's output to its head, and the
+			// Markdown lists a bounded number of failing cases with a
+			// shorter head of each (issue 1718).
+			enforce("internal/tools/pipelines", "maxSuiteTestCases"),
+			enforce("internal/tools/pipelines", "maxReportTestCases"),
+			enforce("internal/tools/pipelines", "maxTestCaseOutputBytes"),
+			enforce("internal/tools/pipelines", "maxMarkdownFailingCases"),
+			enforce("internal/tools/pipelines", "maxMarkdownCaseOutputBytes"),
 			// The file content one read of the file blob resource carries;
 			// a larger file is answered with its metadata and no content.
 			enforce("internal/resources", "fileBlobMaxBytes"),

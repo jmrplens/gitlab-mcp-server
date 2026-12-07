@@ -1747,7 +1747,7 @@ var allMarkdownFixtureData = []markdownFixture{
 	{"pipelines.DetailOutput", pipelines.DetailOutput{ID: 1, Status: "success", WebURL: "u"}},
 	{"pipelines.VariablesOutput", pipelines.VariablesOutput{Variables: []pipelines.VariableOutput{{Key: "K", Value: "V"}}}},
 	{"pipelines.TestReportOutput", pipelines.TestReportOutput{TotalCount: 10}},
-	{"pipelines.TestReportSummaryOutput", pipelines.TestReportSummaryOutput{TotalCount: 10}},
+	{"pipelines.TestReportSummaryOutput", pipelines.TestReportSummaryOutput{Total: pipelines.TestReportTotalOutput{Count: 10}}},
 
 	// Pipeline Schedules
 	{"pipelineschedules.Output", pipelineschedules.Output{ID: 1, Description: "nightly"}},

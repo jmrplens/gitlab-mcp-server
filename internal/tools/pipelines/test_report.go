@@ -1,0 +1,359 @@
+// Copyright (c) 2026 José M. Requena Plens
+// SPDX-License-Identifier: MIT
+
+package pipelines
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"unicode/utf8"
+
+	gl "gitlab.com/gitlab-org/api/client-go/v3"
+
+	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
+)
+
+// What one read of a pipeline's test report carries. GitLab sends every case
+// of every suite, passing ones with their system-out, so a report of a large
+// suite runs to megabytes of text a model pays for and mostly does not need.
+// GitLab orders each suite's cases errored, failed, passed and skipped, the
+// slowest first within each, so a prefix of a suite keeps its failures; the
+// bounds below keep such a prefix and count what they leave out.
+const (
+	// maxSuiteTestCases is the most cases one suite publishes.
+	maxSuiteTestCases = 100
+	// maxReportTestCases is the most cases the whole report publishes,
+	// shared out among the suites errored and failed cases first.
+	maxReportTestCases = 250
+	// maxTestCaseOutputBytes is the head of one case's system_output that
+	// is published, 4 KiB: GitLab writes the failure or error text first,
+	// then the system-out and the system-err, so the head is the part that
+	// says why the case failed. With [maxReportTestCases] it bounds the
+	// output of the cases to about the megabyte one artifact read returns.
+	maxTestCaseOutputBytes = 4 << 10
+)
+
+// The statuses GitLab gives a test case (Gitlab::Ci::Reports::TestCase) that
+// mark it as failing, and that the bounds keep ahead of the rest.
+const (
+	testCaseStatusFailed = "failed"
+	testCaseStatusError  = "error"
+)
+
+// TestCaseOutput is one test case of a suite, as TestCaseEntity presents it.
+type TestCaseOutput struct {
+	Status        string  `json:"status"`
+	Name          string  `json:"name"`
+	Classname     string  `json:"classname"`
+	File          string  `json:"file"`
+	ExecutionTime float64 `json:"execution_time"`
+	// SystemOutput is a string for every case but a skipped one, whose
+	// <skipped> element GitLab parses and sends as it is: absent, text, or
+	// an object of its attributes.
+	SystemOutput          any                   `json:"system_output" jsonschema:"For a failed or errored case the failure or error text followed by its system-out and system-err, for a passed one its system-out, and for a skipped one the skipped element as GitLab parsed it: null, a string, or an object of its attributes"`
+	SystemOutputTruncated bool                  `json:"system_output_truncated,omitempty" jsonschema:"Set when system_output is only the head of what GitLab sent. An object too long to publish is then its JSON text, cut"`
+	StackTrace            *string               `json:"stack_trace"`
+	RecentFailures        *RecentFailuresOutput `json:"recent_failures"`
+	AttachmentURL         string                `json:"attachment_url,omitempty"`
+}
+
+// RecentFailuresOutput mirrors gl.RecentFailures: how often the case failed
+// recently on the project's default branch.
+type RecentFailuresOutput struct {
+	Count      int64  `json:"count"`
+	BaseBranch string `json:"base_branch"`
+}
+
+// TestSuiteOutput represents a test suite within a test report.
+type TestSuiteOutput struct {
+	Name             string           `json:"name"`
+	TotalTime        float64          `json:"total_time"`
+	TotalCount       int64            `json:"total_count"`
+	SuccessCount     int64            `json:"success_count"`
+	FailedCount      int64            `json:"failed_count"`
+	SkippedCount     int64            `json:"skipped_count"`
+	ErrorCount       int64            `json:"error_count"`
+	SuiteError       *string          `json:"suite_error" jsonschema:"Why GitLab could not parse a JUnit report of the suite. Every count then reads 0 and test_cases is empty"`
+	TestCases        []TestCaseOutput `json:"test_cases"`
+	TestCasesOmitted int              `json:"test_cases_omitted,omitempty" jsonschema:"How many of the suite's cases GitLab sent that test_cases leaves out, from its end: the passed and skipped ones go before any failed or errored one"`
+}
+
+// TestReportOutput represents a pipeline test report.
+type TestReportOutput struct {
+	toolutil.HintableOutput
+	TotalTime    float64           `json:"total_time"`
+	TotalCount   int64             `json:"total_count"`
+	SuccessCount int64             `json:"success_count"`
+	FailedCount  int64             `json:"failed_count"`
+	SkippedCount int64             `json:"skipped_count"`
+	ErrorCount   int64             `json:"error_count"`
+	TestSuites   []TestSuiteOutput `json:"test_suites"`
+}
+
+// capturedTestReport reads off the captured report the one key client-go's
+// PipelineTestSuites does not model: each suite's suite_error, in the order
+// GitLab sends the suites.
+type capturedTestReport struct {
+	TestSuites []capturedTestSuite `json:"test_suites"`
+}
+
+// capturedTestSuite is one suite of a [capturedTestReport].
+type capturedTestSuite struct {
+	SuiteError *string `json:"suite_error"`
+}
+
+// suiteErrorAt is the suite_error of the i-th suite the capture read, nil
+// past its end. The capture decodes the bytes the SDK decoded, so both hold
+// the same suites.
+func (c capturedTestReport) suiteErrorAt(i int) *string {
+	if i >= len(c.TestSuites) {
+		return nil
+	}
+	return c.TestSuites[i].SuiteError
+}
+
+// GetTestReport retrieves the test report for a specific pipeline: its
+// totals and, per suite, its counts, the suite_error GitLab reports for a
+// JUnit file it could not parse, and its test cases within the bounds above.
+func GetTestReport(ctx context.Context, client *gitlabclient.Client, input GetInput) (TestReportOutput, error) {
+	if err := ctx.Err(); err != nil {
+		return TestReportOutput{}, err
+	}
+	if input.ProjectID == "" {
+		return TestReportOutput{}, errors.New("pipelineGetTestReport: project_id is required")
+	}
+	if input.PipelineID <= 0 {
+		return TestReportOutput{}, toolutil.ErrRequiredInt64("pipelineGetTestReport", "pipeline_id")
+	}
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
+	report, _, err := client.GL().Pipelines.GetPipelineTestReport(string(input.ProjectID), input.PipelineID, gl.WithContext(ctx))
+	if err != nil {
+		return TestReportOutput{}, toolutil.WrapErrWithStatusHint("pipelineGetTestReport", err, http.StatusNotFound,
+			"verify pipeline_id with pipeline.list. Test reports require at least one job that uploaded a JUnit-format artifact")
+	}
+	var extra capturedTestReport
+	if err = captured.Decode(&extra); err != nil {
+		return TestReportOutput{}, toolutil.WrapErr("pipelineGetTestReport", err)
+	}
+	keep := keptTestCases(report.TestSuites)
+	suites := make([]TestSuiteOutput, len(report.TestSuites))
+	for i, s := range report.TestSuites {
+		if s == nil {
+			s = &gl.PipelineTestSuites{}
+		}
+		suites[i] = TestSuiteOutput{
+			Name:             s.Name,
+			TotalTime:        s.TotalTime,
+			TotalCount:       s.TotalCount,
+			SuccessCount:     s.SuccessCount,
+			FailedCount:      s.FailedCount,
+			SkippedCount:     s.SkippedCount,
+			ErrorCount:       s.ErrorCount,
+			SuiteError:       extra.suiteErrorAt(i),
+			TestCases:        testCaseOutputs(s.TestCases[:keep[i]]),
+			TestCasesOmitted: len(s.TestCases) - keep[i],
+		}
+	}
+	return TestReportOutput{
+		TotalTime:    report.TotalTime,
+		TotalCount:   report.TotalCount,
+		SuccessCount: report.SuccessCount,
+		FailedCount:  report.FailedCount,
+		SkippedCount: report.SkippedCount,
+		ErrorCount:   report.ErrorCount,
+		TestSuites:   suites,
+	}, nil
+}
+
+// keptTestCases says how many cases of each suite the report publishes,
+// always a prefix of the suite as GitLab ordered it. Each suite may publish
+// [maxSuiteTestCases] and the report [maxReportTestCases]; the report's
+// share goes first to every suite's leading errored and failed cases, and
+// only what is left to the passed and skipped ones, so a failure in a later
+// suite is never dropped for a passing case in an earlier one.
+func keptTestCases(suites []*gl.PipelineTestSuites) []int {
+	keep := make([]int, len(suites))
+	budget := maxReportTestCases
+	for i, s := range suites {
+		if s == nil {
+			continue
+		}
+		n := min(failingPrefix(s.TestCases), maxSuiteTestCases, budget)
+		keep[i] = n
+		budget -= n
+	}
+	for i, s := range suites {
+		if s == nil {
+			continue
+		}
+		n := min(min(len(s.TestCases), maxSuiteTestCases)-keep[i], budget)
+		keep[i] += n
+		budget -= n
+	}
+	return keep
+}
+
+// failingPrefix counts the errored and failed cases a suite leads with.
+func failingPrefix(cases []*gl.PipelineTestCases) int {
+	for i, c := range cases {
+		if c == nil || (c.Status != testCaseStatusError && c.Status != testCaseStatusFailed) {
+			return i
+		}
+	}
+	return len(cases)
+}
+
+// testCaseOutputs converts the cases a suite publishes, each system_output
+// bounded to [maxTestCaseOutputBytes].
+func testCaseOutputs(cases []*gl.PipelineTestCases) []TestCaseOutput {
+	out := make([]TestCaseOutput, 0, len(cases))
+	for _, c := range cases {
+		if c == nil {
+			continue
+		}
+		output, truncated := boundedSystemOutput(c.SystemOutput)
+		tc := TestCaseOutput{
+			Status:                c.Status,
+			Name:                  c.Name,
+			Classname:             c.Classname,
+			File:                  c.File,
+			ExecutionTime:         c.ExecutionTime,
+			SystemOutput:          output,
+			SystemOutputTruncated: truncated,
+			AttachmentURL:         c.AttachmentURL,
+		}
+		// GitLab sends null where no parser set a stack trace, which is
+		// every case today; client-go reads it as "".
+		if c.StackTrace != "" {
+			tc.StackTrace = new(c.StackTrace)
+		}
+		if c.RecentFailures != nil {
+			tc.RecentFailures = &RecentFailuresOutput{Count: c.RecentFailures.Count, BaseBranch: c.RecentFailures.BaseBranch}
+		}
+		out = append(out, tc)
+	}
+	return out
+}
+
+// boundedSystemOutput returns a case's system_output within
+// [maxTestCaseOutputBytes], and whether it was cut. A string keeps its head;
+// a value GitLab parsed into an object keeps its shape when it fits, and is
+// otherwise published as the head of its JSON text.
+func boundedSystemOutput(v any) (any, bool) {
+	if s, ok := v.(string); ok {
+		if len(s) <= maxTestCaseOutputBytes {
+			return s, false
+		}
+		return textHead(s, maxTestCaseOutputBytes), true
+	}
+	if v == nil {
+		return nil, false
+	}
+	text := jsonText(v)
+	if len(text) <= maxTestCaseOutputBytes {
+		return v, false
+	}
+	return textHead(text, maxTestCaseOutputBytes), true
+}
+
+// jsonText is v as JSON text, or as fmt prints it when it does not marshal,
+// which a value json.Unmarshal produced always does.
+func jsonText(v any) string {
+	raw, err := json.Marshal(v)
+	if err != nil {
+		return fmt.Sprint(v)
+	}
+	return string(raw)
+}
+
+// textHead returns the longest prefix of s that holds at most limit bytes
+// and ends on a whole rune.
+func textHead(s string, limit int) string {
+	if len(s) <= limit {
+		return s
+	}
+	end := limit
+	for end > 0 && !utf8.RuneStart(s[end]) {
+		end--
+	}
+	return s[:end]
+}
+
+// TestReportTotalOutput is a summary's total, as GitLab sends it.
+type TestReportTotalOutput struct {
+	Time       float64 `json:"time"`
+	Count      int64   `json:"count"`
+	Success    int64   `json:"success"`
+	Failed     int64   `json:"failed"`
+	Skipped    int64   `json:"skipped"`
+	Error      int64   `json:"error"`
+	SuiteError *string `json:"suite_error" jsonschema:"Why GitLab could not parse a JUnit report of the pipeline, when one failed to parse"`
+}
+
+// TestReportSummaryOutput represents a pipeline test report summary.
+type TestReportSummaryOutput struct {
+	toolutil.HintableOutput
+	Total      TestReportTotalOutput    `json:"total"`
+	TestSuites []TestSuiteSummaryOutput `json:"test_suites"`
+}
+
+// TestSuiteSummaryOutput represents a test suite summary.
+type TestSuiteSummaryOutput struct {
+	Name         string  `json:"name"`
+	TotalTime    float64 `json:"total_time"`
+	TotalCount   int64   `json:"total_count"`
+	SuccessCount int64   `json:"success_count"`
+	FailedCount  int64   `json:"failed_count"`
+	SkippedCount int64   `json:"skipped_count"`
+	ErrorCount   int64   `json:"error_count"`
+	BuildIDs     []int64 `json:"build_ids"`
+	SuiteError   *string `json:"suite_error" jsonschema:"Why GitLab could not parse a JUnit report of the suite. Every count then reads 0"`
+}
+
+// GetTestReportSummary retrieves the test report summary for a specific pipeline.
+func GetTestReportSummary(ctx context.Context, client *gitlabclient.Client, input GetInput) (TestReportSummaryOutput, error) {
+	if err := ctx.Err(); err != nil {
+		return TestReportSummaryOutput{}, err
+	}
+	if input.ProjectID == "" {
+		return TestReportSummaryOutput{}, errors.New("pipelineGetTestReportSummary: project_id is required")
+	}
+	if input.PipelineID <= 0 {
+		return TestReportSummaryOutput{}, toolutil.ErrRequiredInt64("pipelineGetTestReportSummary", "pipeline_id")
+	}
+	summary, _, err := client.GL().Pipelines.GetPipelineTestReportSummary(string(input.ProjectID), input.PipelineID, gl.WithContext(ctx))
+	if err != nil {
+		return TestReportSummaryOutput{}, toolutil.WrapErrWithStatusHint("pipelineGetTestReportSummary", err, http.StatusNotFound,
+			"verify pipeline_id with pipeline.list. Test report summary requires JUnit artifacts uploaded by pipeline jobs")
+	}
+	suites := make([]TestSuiteSummaryOutput, len(summary.TestSuites))
+	for i, s := range summary.TestSuites {
+		suites[i] = TestSuiteSummaryOutput{
+			Name:         s.Name,
+			TotalTime:    s.TotalTime,
+			TotalCount:   s.TotalCount,
+			SuccessCount: s.SuccessCount,
+			FailedCount:  s.FailedCount,
+			SkippedCount: s.SkippedCount,
+			ErrorCount:   s.ErrorCount,
+			BuildIDs:     s.BuildIDs,
+			SuiteError:   s.SuiteError,
+		}
+	}
+	return TestReportSummaryOutput{
+		Total: TestReportTotalOutput{
+			Time:       summary.Total.Time,
+			Count:      summary.Total.Count,
+			Success:    summary.Total.Success,
+			Failed:     summary.Total.Failed,
+			Skipped:    summary.Total.Skipped,
+			Error:      summary.Total.Error,
+			SuiteError: summary.Total.SuiteError,
+		},
+		TestSuites: suites,
+	}, nil
+}

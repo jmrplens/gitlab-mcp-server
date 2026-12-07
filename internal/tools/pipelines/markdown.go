@@ -210,35 +210,49 @@ func FormatVariablesMarkdown(out VariablesOutput) string {
 	return b.String()
 }
 
+// What the Markdown of one test report shows of its cases: the failed and
+// errored ones only, since the passed and skipped ones are in the structured
+// test_cases and a model reading the text wants to know what broke. The two
+// bound the failure output to the 100 KiB one job trace read returns.
+const (
+	// maxMarkdownFailingCases is the most failed or errored cases the
+	// Markdown lists.
+	maxMarkdownFailingCases = 50
+	// maxMarkdownCaseOutputBytes is the head of one case's output the
+	// Markdown shows, 2 KiB.
+	maxMarkdownCaseOutputBytes = 2 << 10
+)
+
 // FormatTestReportMarkdown renders a pipeline's test report as the card of one
-// object: the totals as rows, the suites as the nested collection they are.
-//
-// The report carries no individual test case, so the hints name the jobs and
-// their logs rather than promising per-test detail this rendering cannot show.
+// object: the totals as rows, the suites as the nested collection they are,
+// then the failed and errored cases with the head of each one's output in a
+// fence sized to it, since the output is the test run's own text.
 func FormatTestReportMarkdown(out TestReportOutput) string {
 	var b strings.Builder
 	c := toolutil.NewCard(&b, "Pipeline Test Report")
 	writeTestReportTotals(c, out.TotalCount, out.TotalTime, out.SuccessCount, out.FailedCount, out.SkippedCount, out.ErrorCount)
 	writeTestSuites(c, testSuiteOutputs(out.TestSuites))
+	writeFailingTestCases(c, out.TestSuites)
 	c.End(
 		toolutil.HintAction(actionJobList, "see the jobs these suites ran in"),
-		toolutil.HintAction(actionJobTrace, "read the log of a failing job"),
+		toolutil.HintAction(actionJobTrace, "read the whole log of a failing job"),
 	)
 	return b.String()
 }
 
 // FormatTestReportSummaryMarkdown renders a pipeline's test report summary as
 // the card of one object.
-//
-// The full report shows the same per-suite totals and no test cases, so the
-// hint says that rather than offering "full test details".
 func FormatTestReportSummaryMarkdown(out TestReportSummaryOutput) string {
 	var b strings.Builder
 	c := toolutil.NewCard(&b, "Pipeline Test Report Summary")
-	writeTestReportTotals(c, out.TotalCount, out.TotalTime, out.SuccessCount, out.FailedCount, out.SkippedCount, out.ErrorCount)
+	t := out.Total
+	writeTestReportTotals(c, t.Count, t.Time, t.Success, t.Failed, t.Skipped, t.Error)
+	if t.SuiteError != nil {
+		c.Field("Suite error", *t.SuiteError)
+	}
 	writeTestSuites(c, testSuiteSummaryOutputs(out.TestSuites))
 	c.End(
-		toolutil.HintAction(actionPipelineTestReport, "see the same per-suite totals in the full report"),
+		toolutil.HintAction(actionPipelineTestReport, "see each suite's test cases and the output of the failing ones"),
 		toolutil.HintAction(actionJobList, "investigate failures job by job"),
 	)
 	return b.String()
@@ -252,6 +266,7 @@ type testSuiteMarkdown struct {
 	FailedCount  int64
 	SkippedCount int64
 	ErrorCount   int64
+	SuiteError   *string
 }
 
 // writeTestReportTotals writes one row per count. The four counts used to
@@ -266,13 +281,25 @@ func writeTestReportTotals(c *toolutil.Card, totalCount int64, totalTime float64
 	c.Int("Errors", errorCount)
 }
 
-// writeTestSuites writes the suites as the nested collection of a card.
+// suiteNotParsed is what a suite's count cells read when GitLab could not
+// parse its JUnit report: GitLab sends every count as 0 then, which would
+// read as a suite that ran no test.
+const suiteNotParsed = "not parsed"
+
+// writeTestSuites writes the suites as the nested collection of a card, and
+// the reason of each suite GitLab could not parse as a second one.
 func writeTestSuites(c *toolutil.Card, suites []testSuiteMarkdown) {
 	if len(suites) == 0 {
 		return
 	}
 	table := c.Table("Test Suites", "Suite", "Total", "Passed", "Failed", "Skipped", "Errors", "Time")
+	var unparsed []testSuiteMarkdown
 	for _, suite := range suites {
+		if suite.SuiteError != nil {
+			unparsed = append(unparsed, suite)
+			table.Row(toolutil.EscapeMdTableCell(suite.Name), suiteNotParsed, "", "", "", "", "")
+			continue
+		}
 		table.Row(
 			toolutil.EscapeMdTableCell(suite.Name),
 			strconv.FormatInt(suite.TotalCount, 10),
@@ -283,12 +310,99 @@ func writeTestSuites(c *toolutil.Card, suites []testSuiteMarkdown) {
 			fmt.Sprintf("%.2fs", suite.TotalTime),
 		)
 	}
+	if len(unparsed) == 0 {
+		return
+	}
+	errs := c.Table("Suite Errors", "Suite", "Error")
+	for _, suite := range unparsed {
+		errs.Row(toolutil.EscapeMdTableCell(suite.Name), toolutil.EscapeMdTableCell(*suite.SuiteError))
+	}
+}
+
+// failingTestCase is one failed or errored case the Markdown lists, with the
+// suite it belongs to.
+type failingTestCase struct {
+	suite string
+	tc    TestCaseOutput
+}
+
+// writeFailingTestCases lists the report's failed and errored cases, at most
+// [maxMarkdownFailingCases], as a table, then the head of each one's output
+// under a heading naming it, in a fence sized to the output so that a fence
+// inside the test's text cannot close it. A note says when the list, an
+// output or the structured test_cases leave cases out.
+func writeFailingTestCases(c *toolutil.Card, suites []TestSuiteOutput) {
+	var failing []failingTestCase
+	var reported, omitted int64
+	for _, suite := range suites {
+		reported += suite.FailedCount + suite.ErrorCount
+		omitted += int64(suite.TestCasesOmitted)
+		for _, tc := range suite.TestCases {
+			if tc.Status == testCaseStatusFailed || tc.Status == testCaseStatusError {
+				failing = append(failing, failingTestCase{suite: suite.Name, tc: tc})
+			}
+		}
+	}
+	shown := failing[:min(len(failing), maxMarkdownFailingCases)]
+	if len(shown) > 0 {
+		table := c.Table("Failing Test Cases", "Suite", "Status", "Name", "Classname", "File", "Time")
+		for _, f := range shown {
+			table.Row(
+				toolutil.EscapeMdTableCell(f.suite),
+				toolutil.EscapeMdTableCell(f.tc.Status),
+				toolutil.EscapeMdTableCell(f.tc.Name),
+				toolutil.EscapeMdTableCell(f.tc.Classname),
+				toolutil.CellOr(f.tc.File, "-"),
+				fmt.Sprintf("%.2fs", f.tc.ExecutionTime),
+			)
+		}
+		cut := false
+		for _, f := range shown {
+			body, truncated := failureOutputText(f.tc)
+			cut = cut || truncated
+			c.Fence(f.suite+" › "+f.tc.Name, "text", body)
+		}
+		if cut {
+			c.Note(fmt.Sprintf("Each output above is at most its first %d KiB; system_output in test_cases carries up to %d KiB of it.", maxMarkdownCaseOutputBytes>>10, maxTestCaseOutputBytes>>10))
+		}
+	}
+	if int64(len(shown)) < reported {
+		c.Note(fmt.Sprintf("%d of the report's %d failed or errored cases are listed.", len(shown), reported))
+	}
+	if omitted > 0 {
+		c.Note(fmt.Sprintf("test_cases leaves out %d cases GitLab sent, each suite's last ones (passed and skipped before any failing one): it carries at most %d cases per suite and %d per report.", omitted, maxSuiteTestCases, maxReportTestCases))
+	}
+}
+
+// failureOutputText is the head of a failing case's output the Markdown
+// shows, and whether it was cut here or before.
+func failureOutputText(tc TestCaseOutput) (string, bool) {
+	var text string
+	switch v := tc.SystemOutput.(type) {
+	case nil:
+		return "", tc.SystemOutputTruncated
+	case string:
+		text = v
+	default:
+		text = jsonText(v)
+	}
+	head := textHead(text, maxMarkdownCaseOutputBytes)
+	return head, tc.SystemOutputTruncated || len(head) < len(text)
 }
 
 func testSuiteOutputs(suites []TestSuiteOutput) []testSuiteMarkdown {
 	out := make([]testSuiteMarkdown, 0, len(suites))
 	for _, suite := range suites {
-		out = append(out, testSuiteMarkdown(suite))
+		out = append(out, testSuiteMarkdown{
+			Name:         suite.Name,
+			TotalTime:    suite.TotalTime,
+			TotalCount:   suite.TotalCount,
+			SuccessCount: suite.SuccessCount,
+			FailedCount:  suite.FailedCount,
+			SkippedCount: suite.SkippedCount,
+			ErrorCount:   suite.ErrorCount,
+			SuiteError:   suite.SuiteError,
+		})
 	}
 	return out
 }
@@ -304,6 +418,7 @@ func testSuiteSummaryOutputs(suites []TestSuiteSummaryOutput) []testSuiteMarkdow
 			FailedCount:  suite.FailedCount,
 			SkippedCount: suite.SkippedCount,
 			ErrorCount:   suite.ErrorCount,
+			SuiteError:   suite.SuiteError,
 		})
 	}
 	return out

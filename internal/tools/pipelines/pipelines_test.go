@@ -672,8 +672,8 @@ func TestGetTestReportSummary_Success(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetTestReportSummary() unexpected error: %v", err)
 	}
-	if out.TotalCount != 10 {
-		t.Errorf("TotalCount = %d, want 10", out.TotalCount)
+	if out.Total.Count != 10 {
+		t.Errorf("Total.Count = %d, want 10", out.Total.Count)
 	}
 	if len(out.TestSuites) != 1 {
 		t.Fatalf("len(TestSuites) = %d, want 1", len(out.TestSuites))
@@ -1814,7 +1814,13 @@ func TestFormatTestReportMarkdown_WithSuites(t *testing.T) {
 		SkippedCount: 1,
 		ErrorCount:   0,
 		TestSuites: []TestSuiteOutput{
-			{Name: "Unit Tests", TotalTime: 60.0, TotalCount: 5, SuccessCount: 4, FailedCount: 1, SkippedCount: 0, ErrorCount: 0},
+			{
+				Name: "Unit Tests", TotalTime: 60.0, TotalCount: 5, SuccessCount: 4, FailedCount: 1, SkippedCount: 0, ErrorCount: 0,
+				TestCases: []TestCaseOutput{
+					{Status: "failed", Name: "adds", Classname: "calc", File: "calc_test.go", ExecutionTime: 0.25, SystemOutput: "want 3, got 4"},
+					{Status: statusSuccess, Name: "subtracts", Classname: "calc", ExecutionTime: 0.1},
+				},
+			},
 			{Name: "Integration", TotalTime: 60.5, TotalCount: 5, SuccessCount: 4, FailedCount: 0, SkippedCount: 1, ErrorCount: 0},
 		},
 	}
@@ -1830,6 +1836,11 @@ func TestFormatTestReportMarkdown_WithSuites(t *testing.T) {
 		"| --- | --- | --- | --- | --- | --- | --- |\n" +
 		"| Unit Tests | 5 | 4 | 1 | 0 | 0 | 60.00s |\n" +
 		"| Integration | 5 | 4 | 0 | 1 | 0 | 60.50s |\n" +
+		"\n### Failing Test Cases\n\n" +
+		"| Suite | Status | Name | Classname | File | Time |\n" +
+		"| --- | --- | --- | --- | --- | --- |\n" +
+		"| Unit Tests | failed | adds | calc | calc_test.go | 0.25s |\n" +
+		"\n### Unit Tests › adds\n\n```text\nwant 3, got 4\n```\n" +
 		reportHints
 	if got := FormatTestReportMarkdown(out); got != want {
 		t.Errorf("FormatTestReportMarkdown()\n got %q\nwant %q", got, want)
@@ -1839,7 +1850,7 @@ func TestFormatTestReportMarkdown_WithSuites(t *testing.T) {
 // reportHints is the guidance section the full test report closes with.
 const reportHints = "\n---\n💡 **Next steps:**\n" +
 	"- Use action 'job.list' to see the jobs these suites ran in\n" +
-	"- Use action 'job.trace' to read the log of a failing job\n"
+	"- Use action 'job.trace' to read the whole log of a failing job\n"
 
 // TestFormatTestReportMarkdown_Empty checks that a report of zeros keeps every
 // count row — a zero is an answer GitLab gave — and opens no suites section.
@@ -1864,12 +1875,7 @@ func TestFormatTestReportMarkdown_Empty(t *testing.T) {
 // TestFormatTestReportSummaryMarkdown_WithSuites verifies FormatTestReportSummaryMarkdown when with suites.
 func TestFormatTestReportSummaryMarkdown_WithSuites(t *testing.T) {
 	out := TestReportSummaryOutput{
-		TotalTime:    200.0,
-		TotalCount:   20,
-		SuccessCount: 18,
-		FailedCount:  1,
-		SkippedCount: 1,
-		ErrorCount:   0,
+		Total: TestReportTotalOutput{Time: 200.0, Count: 20, Success: 18, Failed: 1, Skipped: 1, Error: 0},
 		TestSuites: []TestSuiteSummaryOutput{
 			{Name: "Unit", TotalTime: 100.0, TotalCount: 10, SuccessCount: 9, FailedCount: 1, SkippedCount: 0, ErrorCount: 0, BuildIDs: []int64{101, 102}},
 		},
@@ -1892,10 +1898,9 @@ func TestFormatTestReportSummaryMarkdown_WithSuites(t *testing.T) {
 }
 
 // summaryHints is the guidance section the summary closes with. It offers the
-// full report's per-suite totals rather than "full test details", which the
-// full report does not carry either.
+// full report's test cases, which the summary does not carry.
 const summaryHints = "\n---\n💡 **Next steps:**\n" +
-	"- Use action 'pipeline.test_report' to see the same per-suite totals in the full report\n" +
+	"- Use action 'pipeline.test_report' to see each suite's test cases and the output of the failing ones\n" +
 	"- Use action 'job.list' to investigate failures job by job\n"
 
 // TestFormatTestReportSummaryMarkdown_Empty checks the summary of a pipeline
