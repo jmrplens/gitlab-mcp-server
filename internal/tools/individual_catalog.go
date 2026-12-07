@@ -328,7 +328,9 @@ func actionSpecFromCatalogAction(action actioncatalog.Action) toolutil.ActionSpe
 // tool. The handler enforces safe-mode previews for mutating actions,
 // destructive-action confirmation via [toolutil.ConfirmDestructiveAction],
 // before which it refuses a destructive call that completes none of its
-// action's alternatives ([unmetAlternativesRefusal]), and finishes the
+// action's alternatives ([unmetAlternativesRefusal]), refuses before both a
+// value outside an enum no served schema carries
+// ([toolutil.UnservableEnumRefusal]), and finishes the
 // result through [toolutil.FinishToolResult], the tail the meta and
 // standalone dispatchers apply too. The catalog route's handler is invoked
 // with the request context enhanced by [toolutil.ContextWithRequest] so
@@ -340,6 +342,14 @@ func individualCatalogHandler(toolName string, action actioncatalog.Action, form
 		// previewed or offered for confirmation.
 		if withheld := toolutil.FineGrainedRefusal(ctx, req, toolName, string(action.ID), ""); withheld != nil {
 			return withheld, nil, nil
+		}
+		// Before safe mode and the confirmation too, neither of which runs
+		// the route's handler and its enum guard: a value outside an enum no
+		// served schema carries is refused rather than previewed or offered
+		// for confirmation. See [toolutil.UnservableEnumRefusal].
+		if refused := toolutil.UnservableEnumRefusal(toolName, action.Route, input); refused != nil {
+			toolutil.LogToolRefusal(ctx, req, toolName, toolutil.RefusalInvalidParams)
+			return refused, nil, nil
 		}
 		if opts.SafeMode && !individualCatalogActionReadOnly(action) {
 			// safeModeHandler records the safe_mode refusal itself, as it must

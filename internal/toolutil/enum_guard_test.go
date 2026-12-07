@@ -10,6 +10,9 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"unicode/utf8"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 )
@@ -267,6 +270,158 @@ func TestEnumAccepts_ComparesNumbersAsNumbers(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := enumAccepts(tc.values, tc.value); got != tc.want {
 				t.Errorf("enumAccepts(%v, %#v) = %t, want %t", tc.values, tc.value, got, tc.want)
+			}
+		})
+	}
+}
+
+// TestRefusedValueText_NamesAContainerByItsKindAndCutsAScalar verifies a
+// refusal names an object or a list by its kind alone and repeats at most
+// refusedValueRunes runes of a scalar, a string still quoted after the cut,
+// so a value of several megabytes is never echoed back whole.
+func TestRefusedValueText_NamesAContainerByItsKindAndCutsAScalar(t *testing.T) {
+	long := strings.Repeat("é", refusedValueRunes+10)
+	for _, tc := range []struct {
+		name  string
+		value any
+		want  string
+	}{
+		{"an object", map[string]any{"padding": strings.Repeat("x", 1<<20)}, "an object"},
+		{"a typed map", map[string]int{"a": 1}, "an object"},
+		{"a struct", struct{ A int }{A: 1}, "an object"},
+		{"a list", []any{1, 2, 3}, "a list"},
+		{"a typed list", []int{1}, "a list"},
+		{"a short string", "asc", `"asc"`},
+		{"a long string", long, `"` + strings.Repeat("é", refusedValueRunes) + `…"`},
+		{"a number", 35, "35"},
+		{"a long JSON number", json.Number(strings.Repeat("9", 1000)), strings.Repeat("9", refusedValueRunes) + "…"},
+		{"a boolean", true, "true"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := refusedValueText(tc.value); got != tc.want {
+				t.Errorf("refusedValueText() = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+// TestGuardUnservableEnums_LargeValue_IsNamedByItsKindNotEchoed verifies the
+// guard's refusal of an object or a list sent where an integer of a set
+// belongs, at the top or inside a list, names the parameter and the kind of
+// what was sent and repeats none of its content, however large: the dynamic
+// and meta surfaces check no schema type, so such a value reaches the guard
+// as it was sent, and its refusal goes back to the model and into the log.
+func TestGuardUnservableEnums_LargeValue_IsNamedByItsKindNotEchoed(t *testing.T) {
+	var calls atomic.Int64
+	spec := NewActionSpec("guarded", enumGuardRoute(&calls), ActionSpecOptions{})
+	padding := strings.Repeat("x", 4<<20)
+	for _, tc := range []struct {
+		name   string
+		params map[string]any
+		want   string
+	}{
+		{"an object for a required level", map[string]any{"required_level": map[string]any{"padding": padding}}, "required_level is an object, which"},
+		{"a list for an optional level", map[string]any{"required_level": 10, "level": []any{padding}}, "level is a list, which"},
+		{"an object for a rule's level", map[string]any{"required_level": 10, "rules": []any{map[string]any{"level": map[string]any{"padding": padding}}}}, "rules[0].level is an object, which"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			calls.Store(0)
+			_, err := spec.Route.Handler(context.Background(), tc.params)
+			if err == nil {
+				t.Fatalf("Handler() error = nil, want a refusal")
+			}
+			if !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("Handler() error = %.200q, want it to carry %q", err, tc.want)
+			}
+			if size := utf8.RuneCountInString(err.Error()); size > 512 {
+				t.Errorf("Handler() error is %d runes long, want the sent value left out of it", size)
+			}
+			if calls.Load() != 0 {
+				t.Errorf("handler ran %d times before the refusal, want none", calls.Load())
+			}
+		})
+	}
+}
+
+// TestUnservableEnumRefusal_AnswersAsTheHandlerGuardDoes verifies the check a
+// dispatcher makes before a safe-mode preview or a confirmation refuses what
+// the handler's guard refuses, in the same words after the call's name, on a
+// route whose handler no longer carries the guard, as a safe-mode preview's
+// does not, and passes a value in the set, a route with no such enum and a
+// route with no schema.
+func TestUnservableEnumRefusal_AnswersAsTheHandlerGuardDoes(t *testing.T) {
+	var calls atomic.Int64
+	guarded := NewActionSpec("guarded", enumGuardRoute(&calls), ActionSpecOptions{}).Route
+	previewed := guarded.WithBoundHandler(nil, func(*gitlabclient.Client) ActionFunc { return SafeModeActionFunc("guarded") })
+	outside := map[string]any{"required_level": 15, "confirm": true}
+
+	_, handlerErr := guarded.Handler(context.Background(), outside)
+	if _, validation := errors.AsType[*ParamValidationError](handlerErr); !validation {
+		t.Fatalf("the guarded handler error = %v, want a ParamValidationError", handlerErr)
+	}
+	refused := UnservableEnumRefusal("gitlab_demo/guarded", previewed, outside)
+	if refused == nil || !refused.IsError {
+		t.Fatalf("UnservableEnumRefusal(outside) = %+v, want a tool error", refused)
+	}
+	if text, want := textOf(t, refused), "gitlab_demo/guarded: "+handlerErr.Error(); text != want {
+		t.Errorf("UnservableEnumRefusal(outside) = %q, want %q", text, want)
+	}
+	if refused = UnservableEnumRefusal("gitlab_demo/guarded", previewed, map[string]any{"required_level": 20}); refused != nil {
+		t.Errorf("UnservableEnumRefusal(in the set) = %q, want nil", textOf(t, refused))
+	}
+	plain := RouteFunc(func(_ context.Context, input enumGuardRule) (enumGuardRule, error) { return input, nil })
+	if refused = UnservableEnumRefusal("gitlab_demo/plain", plain, map[string]any{"level": 99}); refused != nil {
+		t.Errorf("UnservableEnumRefusal(no unservable enum) = %q, want nil", textOf(t, refused))
+	}
+	if refused = UnservableEnumRefusal("gitlab_demo/bare", ActionRoute{}, outside); refused != nil {
+		t.Errorf("UnservableEnumRefusal(no schema) = %q, want nil", textOf(t, refused))
+	}
+	if calls.Load() != 0 {
+		t.Errorf("the guarded handler ran %d times, want none", calls.Load())
+	}
+}
+
+// TestMakeMetaHandler_UnservableEnum_RefusedBeforePreviewAndConfirmation
+// verifies the meta dispatcher refuses a value outside an enum no served
+// schema carries before it answers with the safe-mode preview the route was
+// rebound to, which runs no guard, and before it asks to confirm a
+// destructive call, and still previews and asks for confirmation of a call
+// whose value is in the set.
+func TestMakeMetaHandler_UnservableEnum_RefusedBeforePreviewAndConfirmation(t *testing.T) {
+	t.Setenv("GITLAB_MCP_YOLO_MODE", "false")
+	var calls atomic.Int64
+	guarded := NewActionSpec("guarded", enumGuardRoute(&calls), ActionSpecOptions{}).Route
+	previewed := guarded.WithBoundHandler(nil, func(*gitlabclient.Client) ActionFunc { return SafeModeActionFunc("demo.previewed") })
+	destructive := guarded
+	destructive.Destructive = true
+	handler := MakeMetaHandler("gitlab_demo", ActionMap{"previewed": previewed, "destructive": destructive}, nil)
+	req := &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Name: "gitlab_demo"}}
+	const refusal = "required_level is 15, which is not one of the values it takes. Send one of 10, 20"
+	for _, tc := range []struct {
+		name    string
+		action  string
+		level   int
+		want    string
+		wantErr bool
+	}{
+		{"a preview of a value outside the set", "previewed", 15, "gitlab_demo/previewed: invalid params for this action: " + refusal, true},
+		{"a preview of a value in the set", "previewed", 20, "demo.previewed", false},
+		{"a confirmation of a value outside the set", "destructive", 15, "gitlab_demo/destructive: invalid params for this action: " + refusal, true},
+		{"a confirmation of a value in the set", "destructive", 20, "may be irreversible", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			result, _, err := handler(context.Background(), req, MetaToolInput{Action: tc.action, Params: map[string]any{"required_level": tc.level}})
+			if err != nil {
+				t.Fatalf("handler() error = %v", err)
+			}
+			if text := textOf(t, result); !strings.Contains(text, tc.want) {
+				t.Errorf("handler() text = %q, want it to carry %q", text, tc.want)
+			}
+			if tc.wantErr && !result.IsError {
+				t.Errorf("handler() IsError = false, want the refusal as a tool error")
+			}
+			if calls.Load() != 0 {
+				t.Errorf("the guarded handler ran %d times, want none", calls.Load())
 			}
 		})
 	}

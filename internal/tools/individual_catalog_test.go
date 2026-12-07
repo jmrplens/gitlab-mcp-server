@@ -2124,6 +2124,68 @@ func TestIndividualCatalogHandler_DestructiveCallCompletingNoAlternative_IsRefus
 	}
 }
 
+// enumLevelInput is the input of a destructive test action whose level the
+// catalog states an integer set for, an enum no served schema carries.
+type enumLevelInput struct {
+	Level int `json:"level" jsonschema:"Level,required"`
+}
+
+// TestDestructiveCall_UnservableEnumOutsideTheSet_IsRefusedBeforeConfirmation
+// verifies the individual tool and the dynamic execute refuse a destructive
+// call whose value lies outside an integer set before they ask a person to
+// confirm it, in the enum guard's words, and still ask for the confirmation
+// of a call whose value is in the set. The guard sits in the route's handler,
+// which runs only after the confirmation, so without the check before it a
+// person was asked to approve a call the handler then refused.
+func TestDestructiveCall_UnservableEnumOutsideTheSet_IsRefusedBeforeConfirmation(t *testing.T) {
+	t.Setenv("GITLAB_MCP_YOLO_MODE", "false")
+	var ran atomic.Bool
+	spec := toolutil.NewActionSpec("delete", toolutil.RouteFunc(func(context.Context, enumLevelInput) (string, error) {
+		ran.Store(true)
+		return "deleted", nil
+	}), toolutil.ActionSpecOptions{
+		Destructive:          true,
+		OwnerPackage:         "tools",
+		InputSchemaOverrides: []toolutil.InputSchemaOverride{toolutil.SchemaPropertyOverride("level", map[string]any{"enum": []any{10, 20}})},
+		IndividualTool:       toolutil.IndividualToolSpec{Name: "gitlab_test_delete", Title: "Test Delete", Description: "Test delete."},
+	})
+	catalog := testIndividualCatalog(t, spec)
+	individual := individualCatalogHandler("gitlab_test_delete", catalog.Actions()[0], markdownForResult, IndividualCatalogRegisterOptions{})
+	registry := dynamic.NewRegistryFromCatalog(catalog)
+	req := &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Name: "gitlab_test_delete", Arguments: json.RawMessage(`{}`)}}
+	const refusal = "level is 15, which is not one of the values it takes. Send one of 10, 20"
+	for _, tc := range []struct {
+		name    string
+		level   int
+		dynamic string
+		indiv   string
+	}{
+		{"a level outside the set", 15, "gitlab_execute_action/test.delete: invalid params for this action: " + refusal, "gitlab_test_delete: invalid params for this action: " + refusal},
+		{"a level in the set", 20, "is destructive. Re-send with confirm=true", "Confirm gitlab_test_delete? This action may be irreversible."},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ran.Store(false)
+			result, _, err := individual(context.Background(), req, map[string]any{"level": tc.level})
+			if err != nil || result == nil || len(result.Content) == 0 {
+				t.Fatalf("individual = (%+v, %v), want a result", result, err)
+			}
+			if text := result.Content[0].(*mcp.TextContent).Text; !strings.Contains(text, tc.indiv) {
+				t.Errorf("individual text = %q, want it to carry %q", text, tc.indiv)
+			}
+			result, _, err = registry.Execute(context.Background(), nil, dynamic.ExecuteInput{Action: "test.delete", Params: map[string]any{"level": tc.level}})
+			if err != nil || result == nil || len(result.Content) == 0 {
+				t.Fatalf("dynamic = (%+v, %v), want a result", result, err)
+			}
+			if text := result.Content[0].(*mcp.TextContent).Text; !strings.Contains(text, tc.dynamic) {
+				t.Errorf("dynamic text = %q, want it to carry %q", text, tc.dynamic)
+			}
+			if ran.Load() {
+				t.Error("the route ran, want neither call to reach it")
+			}
+		})
+	}
+}
+
 // TestIndividualCatalogHandler_FineGrained_NotesAGraphQLNotFound verifies the
 // individual dispatcher hands a fine-grained session a GraphQL action's
 // not-found error with the note that the token may be what cannot see the

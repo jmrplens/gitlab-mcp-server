@@ -620,9 +620,21 @@ description of its own. What holds a call to the set is the handler:
 with `guardUnservableEnums`, which reads the params as the handler decodes
 them (aliases resolved, numbers coerced) and refuses a value outside the set
 before the handler runs, naming the parameter, the value and the values it
-takes. A null is a parameter left out and is never refused. This runs on every
+takes. An object or a list sent where a member belongs is named by its kind
+and a scalar is cut to 64 runes, since the dynamic and meta surfaces check no
+schema type and the refusal reaches the model and the log line. A null
+property is a parameter left out and is never refused; a null list element,
+which decodes to 0, is judged like any other value. This runs on every
 surface, the dynamic execute included, which validates nothing against a
 schema.
+
+Safe mode and the destructive confirmation answer without running the
+handler, so the guard's question is also asked before them: the individual
+dispatcher, the meta handler and the dynamic execute each call
+`toolutil.UnservableEnumRefusal` before the safe-mode preview and the
+confirmation, and refuse in the guard's words rather than preview a call that
+cannot run or ask a person to approve it. The handler keeps its guard as the
+backstop for a call that reaches it any other way.
 
 A value that used to be an enum member only to mean "remove" moves to a flag:
 `clear_health_status` on `group.epic_update` and `issue.work_item_update` removes the

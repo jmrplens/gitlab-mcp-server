@@ -244,8 +244,8 @@ func TestApplyWorkItemWidgets_NegativeWeight_IsRefused(t *testing.T) {
 // health status is removed by clear_health_status and by nothing else: the
 // empty string that removed it before the flag (issue 1302) is refused naming
 // the flag, and the flag beside a health status is refused as a call that
-// both sets and removes it. Each refusal is made before any option is set
-// (issue 1508).
+// both sets and removes it. Each refusal is made before the health status is
+// set or a removal is recorded (issue 1508).
 func TestApplyWorkItemWidgets_HealthStatusRemoval_TakesTheFlagAlone(t *testing.T) {
 	empty, onTrack := "", "onTrack"
 	cases := []struct {

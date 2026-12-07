@@ -5,6 +5,7 @@ package tools
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -2986,6 +2987,127 @@ func valueReaching(segments []string, value any) (any, bool) {
 		return []any{inner}, ok
 	}
 	return nil, false
+}
+
+// TestUnservableEnum_LargeObject_IsRefusedWithoutEchoingIt sends an object of
+// four megabytes, the size a request body may reach, where
+// project.member_add takes an access level, through the action's catalog
+// handler, as the dynamic and meta surfaces do without checking its type, and
+// requires the enum guard's refusal to name the parameter and the kind of
+// what was sent and to repeat none of it, so neither the model nor the log
+// line of the call is handed the value back.
+func TestUnservableEnum_LargeObject_IsRefusedWithoutEchoingIt(t *testing.T) {
+	var requests atomic.Int64
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		requests.Add(1)
+		testutil.RespondJSON(w, http.StatusNotFound, `{"message":"404 Not Found"}`)
+	}))
+	action, ok := mustBuildActionCatalog(t, client, ActionCatalogOptions{Tier: edition.Ultimate}).Action("project.member_add")
+	if !ok {
+		t.Fatal("the catalog holds no project.member_add")
+	}
+	padding := strings.Repeat("x", 4<<20)
+	_, err := action.Route.Handler(context.Background(), map[string]any{
+		"project_id":   "42",
+		"user_id":      7,
+		"access_level": map[string]any{"padding": padding},
+	})
+	if _, validation := errors.AsType[*toolutil.ParamValidationError](err); !validation || !strings.Contains(err.Error(), "access_level is an object, "+enumGuardRefusal) {
+		t.Fatalf("project.member_add with an object for access_level error = %.300q (%T), want the enum guard's refusal naming it an object", err, err)
+	}
+	if size := len(err.Error()); size > 1024 {
+		t.Errorf("the refusal is %d bytes long, want the object left out of it", size)
+	}
+	if got := requests.Load(); got != 0 {
+		t.Errorf("project.member_add sent %d request(s) before refusing, want none", got)
+	}
+}
+
+// TestUnservableEnum_SafeMode_IsRefusedOnEverySurfaceBeforeThePreview drives
+// writes the catalog states an integer set for, under safe mode, through the
+// dynamic execute, the meta handler and the individual tool, and requires a
+// value outside the set to be refused in the enum guard's words while a value
+// in it is previewed. Safe mode answers with a preview in place of the route's
+// handler, which is where the guard sits, so each dispatcher asks the guard's
+// question first; without that the preview said a call would run that the
+// handler refuses. Nothing is sent to GitLab either way.
+func TestUnservableEnum_SafeMode_IsRefusedOnEverySurfaceBeforeThePreview(t *testing.T) {
+	var requests atomic.Int64
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		requests.Add(1)
+		testutil.RespondJSON(w, http.StatusNotFound, `{"message":"404 Not Found"}`)
+	}))
+	previewed := mustBuildActionCatalog(t, client, ActionCatalogOptions{Tier: edition.Ultimate}).WithSafeModePreviews()
+	registry := dynamictools.NewRegistryFromCatalog(previewed)
+	req := &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Name: "test", Arguments: json.RawMessage(`{}`)}}
+	for _, tc := range []struct {
+		name    string
+		id      actioncatalog.ActionID
+		params  map[string]any
+		refused string
+	}{
+		{"a group access outside the set", "project.share_with_group", map[string]any{"project_id": "42", "group_id": 7, "group_access": 99}, "group_access is 99, " + enumGuardRefusal},
+		{"a group access in the set", "project.share_with_group", map[string]any{"project_id": "42", "group_id": 7, "group_access": 30}, ""},
+		{"a null target level", "admin.broadcast_message_create", map[string]any{"message": "maintenance", "target_access_levels": []any{30, nil}}, "target_access_levels[1] is null, " + enumGuardRefusal},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			action, ok := previewed.Action(tc.id)
+			if !ok {
+				t.Fatalf("the catalog holds no %s", tc.id)
+			}
+			group, ok := previewed.Group(action.ToolName)
+			if !ok {
+				t.Fatalf("the catalog holds no group %s", action.ToolName)
+			}
+			meta := toolutil.MakeMetaHandler(action.ToolName, group.ActionMap(), nil)
+			individual := individualCatalogHandler(action.IndividualTool.Name, action, markdownForResult, IndividualCatalogRegisterOptions{SafeMode: true})
+			surfaces := map[string]func() (*mcp.CallToolResult, error){
+				"dynamic": func() (*mcp.CallToolResult, error) {
+					result, _, err := registry.Execute(context.Background(), req, dynamictools.ExecuteInput{Action: string(tc.id), Params: maps.Clone(tc.params)})
+					return result, err
+				},
+				"meta": func() (*mcp.CallToolResult, error) {
+					result, _, err := meta(context.Background(), req, toolutil.MetaToolInput{Action: action.Name, Params: maps.Clone(tc.params)})
+					return result, err
+				},
+				"individual": func() (*mcp.CallToolResult, error) {
+					result, _, err := individual(context.Background(), req, maps.Clone(tc.params))
+					return result, err
+				},
+			}
+			for _, surface := range slices.Sorted(maps.Keys(surfaces)) {
+				t.Run(surface, func(t *testing.T) {
+					requests.Store(0)
+					result, err := surfaces[surface]()
+					assertSafeModeEnumAnswer(t, result, err, tc.refused)
+					if got := requests.Load(); got != 0 {
+						t.Errorf("call sent %d request(s), want none", got)
+					}
+				})
+			}
+		})
+	}
+}
+
+// assertSafeModeEnumAnswer requires result to be the refusal that carries
+// refused, or the safe-mode preview when refused is empty. The individual
+// tool answers a preview as a tool error and the meta handler renders it as
+// JSON when given no formatter, so a preview is told by its blocked status.
+func assertSafeModeEnumAnswer(t *testing.T, result *mcp.CallToolResult, err error, refused string) {
+	t.Helper()
+	if err != nil || result == nil || len(result.Content) == 0 {
+		t.Fatalf("call = (%+v, %v), want a result", result, err)
+	}
+	text := result.Content[0].(*mcp.TextContent).Text
+	if refused != "" {
+		if !result.IsError || !strings.Contains(text, refused) {
+			t.Errorf("call = %q (IsError %t), want the refusal %q", text, result.IsError, refused)
+		}
+		return
+	}
+	if !strings.Contains(strings.ToLower(text), "blocked") || strings.Contains(text, enumGuardRefusal) {
+		t.Errorf("call = %q (IsError %t), want the safe-mode preview", text, result.IsError)
+	}
 }
 
 // membershipLevelLabels is the role GitLab's Gitlab::Access names for each

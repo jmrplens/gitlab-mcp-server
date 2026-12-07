@@ -12,6 +12,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 // enumRule is what the catalog's input schema of an action says about the
@@ -81,7 +83,7 @@ func (rule *enumRule) refuse(path string, value any) error {
 		if rule.optional {
 			omit = ", or omit " + path
 		}
-		return fmt.Errorf("%s is %s, which is not one of the values it takes. Send one of %s%s", path, enumValueText(value), EnumValuesText(withoutNull(rule.values)), omit)
+		return fmt.Errorf("%s is %s, which is not one of the values it takes. Send one of %s%s", path, refusedValueText(value), EnumValuesText(withoutNull(rule.values)), omit)
 	}
 	if rule.properties != nil {
 		if object, ok := value.(map[string]any); ok {
@@ -100,6 +102,32 @@ func (rule *enumRule) refuse(path string, value any) error {
 		}
 	}
 	return nil
+}
+
+// refusedValueRunes is the most of a refused scalar's rendering a refusal
+// repeats.
+const refusedValueRunes = 64
+
+// refusedValueText names value, a value a refusal turns down, without
+// repeating more of it than a caller needs to recognize it: an object or a
+// list by its kind alone, a string cut to [refusedValueRunes] runes before it
+// is quoted, and any other scalar's JSON form cut to as many. The dynamic and
+// meta surfaces check no schema type, so an object of several megabytes sent
+// for an integer reaches the guard as it was sent, and the refusal goes back
+// to the model and into the log line of the call. The path it is named at
+// needs no such bound: each key on it is matched to a property's name without
+// regard to case, which keeps it the length of that name.
+func refusedValueText(value any) string {
+	if text, isString := value.(string); isString {
+		return enumValueText(truncateRunes(text, refusedValueRunes))
+	}
+	switch reflect.ValueOf(value).Kind() {
+	case reflect.Map, reflect.Struct:
+		return "an object"
+	case reflect.Slice, reflect.Array:
+		return "a list"
+	}
+	return truncateRunes(enumValueText(value), refusedValueRunes)
 }
 
 // refuseItem returns the refusal of item, an element of a list given at path,
@@ -232,6 +260,35 @@ func guardUnservableEnums(route ActionRoute) ActionRoute {
 			return next(ctx, params)
 		}
 	})
+}
+
+// UnservableEnumRefusal returns the tool error, prefixed with callName, that
+// refuses params when they give a value outside an enum of route's input
+// schema that the served projection drops, in the words of the enum guard of
+// route's handler ([guardUnservableEnums]), and nil for any other params.
+// Each dispatcher asks it before it answers a write with a safe-mode preview
+// or asks a person to confirm one, since neither of those runs the handler
+// the guard sits in: the preview would say a call would run that the handler
+// refuses, and the confirmation would ask a person to approve one. The
+// handler keeps its guard, which holds a call that reaches it any other way.
+func UnservableEnumRefusal(callName string, route ActionRoute, params map[string]any) *mcp.CallToolResult {
+	if err := unservableEnumRefusal(route, params); err != nil {
+		return ErrorResult(callName + ": " + err.Error())
+	}
+	return nil
+}
+
+// unservableEnumRefusal returns the refusal the enum guard of route's handler
+// makes of params, as a [ParamValidationError], or nil when it makes none.
+func unservableEnumRefusal(route ActionRoute, params map[string]any) error {
+	if route.InputSchema == nil {
+		return nil
+	}
+	rule := unservableEnumRule(route.InputSchema)
+	if rule == nil {
+		return nil
+	}
+	return refuseUnservableEnumValues(rule, route.InputType, params)
 }
 
 // refuseUnservableEnumValues applies rule to params as a value of target

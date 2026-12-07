@@ -2555,6 +2555,15 @@ func MakeMetaHandler(toolName string, routes ActionMap, formatResult FormatResul
 		// enters this handler too, so this one call covers both surfaces.
 		mcpotel.RecordDispatch(ctx, toolName, input.Action)
 
+		// Before the confirmation and the route's safe-mode preview, which
+		// answers in place of the handler and its enum guard, so a value
+		// outside an enum no served schema carries is refused rather than
+		// previewed or offered for confirmation. See [UnservableEnumRefusal].
+		if refused := UnservableEnumRefusal(metaCallName(toolName, input.Action), route, input.Params); refused != nil {
+			LogToolRefusal(ctx, req, metaCallName(toolName, input.Action), RefusalInvalidParams)
+			return refused, nil, nil
+		}
+
 		// Confirm destructive actions before execution using route metadata.
 		if route.Destructive {
 			prompt := i18n.New(i18n.ConfirmDestructiveMeta, i18n.S("tool", toolName), i18n.S("action", input.Action))
