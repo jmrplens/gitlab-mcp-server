@@ -861,7 +861,18 @@ func assertCatalogMissingAction(t *testing.T, catalog *actioncatalog.Catalog, ac
 
 const (
 	// expectedBaseDynamicCatalogActions identifies the expected base (Free tier)
-	// dynamic catalog actions. 1104 = 1084 + the twenty Free actions of
+	// dynamic catalog actions. 1128 = 1104 + the twenty-four Free admin
+	// actions of R-ROUTE layer S6: nine of a project's infrastructure (issue
+	// 1954), admin.terraform_state_download,
+	// admin.terraform_state_version_download, admin.terraform_state_write,
+	// the four admin.terraform_state_protection_rule_* actions,
+	// admin.secure_file_download and admin.error_tracking_create_settings;
+	// and fifteen of database and background maintenance (issue 1948),
+	// admin.db_migration_pending_list, the two admin.db_dictionary_table_*
+	// reads, the four admin.batched_background_migration_* and four
+	// admin.batched_background_operation_* actions,
+	// admin.sidekiq_queue_delete and the three
+	// admin.sidekiq_concurrency_limit_* actions. The 1104 was 1084 + the twenty Free actions of
 	// R-ROUTE layer S5, the work item REST relations and children (issue
 	// 1942): the project and namespace relation lists and child list and
 	// reorder. The 1084 was 1056 + the twenty-eight Free actions of
@@ -949,9 +960,14 @@ const (
 	// 858 was 872 −11 group webhooks −3 MR dependencies gated to Premium
 	// (group_webhooks.md and merge request dependencies are
 	// Premium/Ultimate). See cmd/audit_edition_tier.
-	expectedBaseDynamicCatalogActions = 1104
+	expectedBaseDynamicCatalogActions = 1128
 	// expectedEnterpriseDynamicCatalogActions identifies the expected enterprise dynamic catalog actions constant used by this package.
-	// 1530 = 1499 + the thirty-one work item REST relation and child
+	// 1562 = 1530 + the thirty-two admin actions of R-ROUTE layer S6: its
+	// twenty-four Free ones (see the base count), the four Ultimate
+	// admin.cluster_agent_url_config_* actions of an agent's URL
+	// configurations (issue 1954), and the four Premium
+	// admin.data_management_* actions of the Geo data management API (issue
+	// 1948), list, get, checksum and checksum_all. The 1530 was 1499 + the thirty-one work item REST relation and child
 	// actions of R-ROUTE layer S5 (issue 1942): the twenty Free ones of the
 	// base count and the eleven paid group and feature flag lists. The 1499
 	// was 1470 + the twenty-nine work item REST note and discussion
@@ -1040,9 +1056,11 @@ const (
 	// 1069 + 7 work item saved view actions (get/list/create/update/
 	// delete/subscribe/unsubscribe, Free, client-go v2.62.0)
 	// + 1 Dependency Firewall package evaluation (Premium).
-	expectedEnterpriseDynamicCatalogActions = 1530
+	expectedEnterpriseDynamicCatalogActions = 1562
 	// expectedGitLabComEnterpriseCatalogActions identifies the expected GitLab com enterprise catalog actions constant used by this package.
-	// 1551 = 1520 + the thirty-one actions of R-ROUTE layer S5 (see the
+	// 1583 = 1551 + the thirty-two admin actions of R-ROUTE layer S6 (see the
+	// self-managed enterprise count). The 1551 was 1520 + the thirty-one
+	// actions of R-ROUTE layer S5 (see the
 	// self-managed enterprise count). The 1520 was 1491 + the twenty-nine
 	// actions of R-ROUTE layer S4 (see the
 	// self-managed enterprise count). The 1491 was 1450 + the forty-one
@@ -1086,7 +1104,7 @@ const (
 	// + 12 achievement actions (Free, client-go v2.64.0), and the 1083 was
 	// 1075 + 7 work item saved view actions (Free, client-go v2.62.0)
 	// + 1 Dependency Firewall package evaluation (Premium).
-	expectedGitLabComEnterpriseCatalogActions = 1551
+	expectedGitLabComEnterpriseCatalogActions = 1583
 )
 
 // TestActionCatalog_BaselineCountsDoNotRegress covers ActionCatalog with table-driven subtests for baseline counts do not regress.

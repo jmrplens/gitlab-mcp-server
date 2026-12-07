@@ -55,11 +55,10 @@ func FormatListMarkdown(out ListOutput) string {
 // identity, the digest, the two timestamps, and the parsed certificate or
 // provisioning-profile metadata as a section of its own.
 //
-// The download hint this card used to carry named `gitlab_show_secure_file`,
-// which is the action that produced the card and downloads nothing: GitLab
-// serves a secure file's contents only to a CI job, and this server exposes
-// no such route. A hint pointing at a route nobody implements is worse than
-// no hint, so it is gone.
+// The card's hints do not offer the download. A secure file holds
+// certificates, keys and provisioning profiles: admin.secure_file_download
+// returns those bytes in its structured output only, and never in a Markdown
+// card.
 func FormatShowMarkdown(f SecureFileItem) string {
 	var b strings.Builder
 	c := toolutil.NewCard(&b, showHeading(f.Name))
@@ -134,7 +133,22 @@ func showHeading(name string) string {
 	return "Secure File: " + name
 }
 
+// FormatDownloadMarkdown renders a downloaded secure file as the card of one
+// object. The bytes are a certificate, a key or a profile, so they travel in
+// the structured output alone and the card never shows them.
+func FormatDownloadMarkdown(out DownloadOutput) string {
+	var b strings.Builder
+	c := toolutil.NewCard(&b, "Secure File #"+strconv.FormatInt(out.FileID, 10))
+	c.Field("Project", out.ProjectID)
+	c.Int("File ID", out.FileID)
+	c.Field("Size", strconv.Itoa(out.SizeBytes)+" bytes")
+	c.Note("_Content is base64-encoded in the structured JSON output._")
+	c.End(toolutil.HintAction("admin.secure_file_get", "read the file's name, checksum and expiry"))
+	return b.String()
+}
+
 func init() {
 	toolutil.RegisterMarkdown(FormatListMarkdown)
 	toolutil.RegisterMarkdown(FormatShowMarkdown)
+	toolutil.RegisterMarkdown(FormatDownloadMarkdown)
 }

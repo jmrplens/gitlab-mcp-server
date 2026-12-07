@@ -358,7 +358,9 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 		if err != nil {
 			t.Fatalf(fmtListToolsErr, err)
 		}
-		// 1526 = 1495 + the thirty-one work item REST relation and child
+		// 1558 = 1526 + the thirty-two admin actions of R-ROUTE layer S6
+		// (issues 1954 and 1948), twenty-four Free, four Premium and four
+		// Ultimate. The 1526 was 1495 + the thirty-one work item REST relation and child
 		// actions of R-ROUTE layer S5 (issue 1942), twenty Free and eleven
 		// paid. The 1495 was 1466 + the twenty-nine work item REST note and discussion
 		// actions of R-ROUTE layer S4 (issue 1941), twenty-eight Free and
@@ -407,7 +409,7 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 		// 1073 was 1065 + 7 work item saved view actions (get/list/create/
 		// update/delete/subscribe/unsubscribe, Free, client-go v2.62.0)
 		// + 1 Dependency Firewall package evaluation (Premium).
-		const expectedTools = 1526
+		const expectedTools = 1558
 		if len(result.Tools) != expectedTools {
 			t.Errorf("tool count = %d, want %d", len(result.Tools), expectedTools)
 			for _, tool := range result.Tools {
@@ -423,7 +425,8 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 			t.Fatalf(fmtListToolsErr, err)
 		}
 		t.Logf("CE tool count: %d", len(result.Tools))
-		// 1100 = 1080 + the twenty Free actions of R-ROUTE layer S5 (issue
+		// 1124 = 1100 + the twenty-four Free admin actions of R-ROUTE layer
+		// S6 (issues 1954 and 1948). The 1100 was 1080 + the twenty Free actions of R-ROUTE layer S5 (issue
 		// 1942). The 1080 was 1052 + the twenty-eight Free actions of R-ROUTE layer S4
 		// (issue 1941). The 1052 was 1032 + the twenty Free actions of R-ROUTE layer S3 (issue
 		// 1605). The 1032 was 1027 + the five Free actions of R-ROUTE layer
@@ -458,7 +461,7 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 		// (group_webhooks.md and merge request dependencies are
 		// Premium/Ultimate). See cmd/audit_edition_tier. The base moved from
 		// 861 with the 7 work item saved view actions, which are Free.
-		const expectedTools = 1100
+		const expectedTools = 1124
 		if len(result.Tools) != expectedTools {
 			t.Errorf("tool count = %d, want %d", len(result.Tools), expectedTools)
 			for _, tool := range result.Tools {
@@ -1570,7 +1573,19 @@ var knownNonKeywordDestructive = map[string]struct{}{
 	"group_member_unshare": {}, "unshare_from_group": {},
 	"mirror_force_push": {},
 	"db_migration_mark": {}, "terraform_state_unlock": {},
-	"detach": {},
+	// terraform_state_write stores a state document under its serial, which
+	// replaces the version a serial already names, and the version terraform
+	// plans against next is whatever the write held. See
+	// terraformStateWriteSpec in internal/tools/adminspecs/project_infra.go.
+	"terraform_state_write": {},
+	// batched_background_operation_stop halts the operation where it stands,
+	// and nothing resumes it until a restart is asked for; the pause of a
+	// batched background migration holds it the same way until a resume, and
+	// holds up the next upgrade meanwhile. See adminConfirmedUpdateSpec in
+	// internal/tools/adminspecs/database.go.
+	"batched_background_operation_stop":  {},
+	"batched_background_migration_pause": {},
+	"detach":                             {},
 	// push_subscription_unregister removes every push subscription of a
 	// device token, another user's included, so the device stops receiving
 	// notifications until it registers again.

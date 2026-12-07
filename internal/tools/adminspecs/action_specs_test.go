@@ -59,6 +59,30 @@ func TestActionSpecs_MetadataInvariants(t *testing.T) {
 	}
 }
 
+// TestAdminMetaTables_EveryToolIsDescribedOnce holds the split metadata to
+// one table per individual tool: decorateAdminMeta stops at the first table
+// that names a tool, so a second entry in another area's table would be read
+// by nobody and could drift from the one served. Every entry must also name a
+// tool ActionSpecs builds, or it describes nothing.
+func TestAdminMetaTables_EveryToolIsDescribedOnce(t *testing.T) {
+	built := make(map[string]bool)
+	for _, spec := range ActionSpecs(nil) {
+		built[spec.IndividualTool.Name] = true
+	}
+	seen := make(map[string]int)
+	for i, table := range adminMetaTables {
+		for tool := range table {
+			if first, dup := seen[tool]; dup {
+				t.Errorf("%s is described by tables %d and %d", tool, first, i)
+			}
+			seen[tool] = i
+			if !built[tool] {
+				t.Errorf("table %d describes %s, which no admin action is projected as", i, tool)
+			}
+		}
+	}
+}
+
 // TestActionSpecs_OwnerPackage_IsThePackageTheHandlerComesFrom verifies that
 // every admin action names the domain package whose handler it routes to,
 // rather than this one, which declares the specs and issues no request of its
@@ -611,11 +635,16 @@ func TestActionSpecs_InputSchemaOverrides_CoverExactlyTheDocumentedActions(t *te
 		"custom_attr_get",
 		"custom_attr_list",
 		"custom_attr_set",
+		"data_management_checksum_all",
+		"data_management_list",
+		"db_dictionary_table_list",
 		"db_migration_mark",
 		"feature_set",
 		"import_bitbucket",
 		"import_bitbucket_server",
 		"import_github",
+		"terraform_state_protection_rule_create",
+		"terraform_state_protection_rule_update",
 		"terraform_state_unlock",
 	}
 	if !slices.Equal(overridden, want) {

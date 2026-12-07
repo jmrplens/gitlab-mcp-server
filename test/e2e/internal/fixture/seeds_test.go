@@ -48,6 +48,7 @@ func TestSeedReaders_Provisioned_AnswerTheSlotOfThisPackageAndSurface(t *testing
 		slot(SeedPendingApproveUserID): "41",
 		slot(SeedPendingRejectUserID):  "42",
 		SettingDBMigrationVersion:      "20261101000000",
+		SettingBatchedMigrationID:      "7",
 		SettingRootToken:               "glpat-root",
 	})
 
@@ -62,6 +63,9 @@ func TestSeedReaders_Provisioned_AnswerTheSlotOfThisPackageAndSurface(t *testing
 	}
 	if got := DBMigrationVersion(e); got != "20261101000000" {
 		t.Errorf("DBMigrationVersion() = %q, want the seeded version", got)
+	}
+	if got := BatchedMigrationID(e); got != 7 {
+		t.Errorf("BatchedMigrationID() = %d, want the seeded ID", got)
 	}
 	if got := RootToken(e); got != "glpat-root" {
 		t.Errorf("RootToken() = %q, want the recorded token", got)
@@ -79,6 +83,7 @@ func TestSeedReaders_Unprovisioned_SkipTheTestThatAsked(t *testing.T) {
 		{name: "seed", read: func(e *harness.Env) { RequireSeed(e, SeedRegistryProject, harness.SurfaceDynamic) }},
 		{name: "pending users", read: func(e *harness.Env) { PendingApprovalUsers(e, harness.SurfaceDynamic) }},
 		{name: "migration", read: func(e *harness.Env) { DBMigrationVersion(e) }},
+		{name: "batched migration", read: func(e *harness.Env) { BatchedMigrationID(e) }},
 		{name: "root token", read: func(e *harness.Env) { RootToken(e) }},
 	}
 	for _, tc := range cases {

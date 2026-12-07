@@ -46,6 +46,11 @@ const (
 	// instance has one schema_migrations table, so there is one of these,
 	// and its scenario runs on one surface with OnSurfaces and this reason.
 	SettingDBMigrationVersion = "E2E_DB_MIGRATION_VERSION"
+	// SettingBatchedMigrationID is the ID of a finished batched background
+	// migration the setup script wrote, for the routes that name one. No
+	// scenario changes it (GitLab refuses to pause or resume a finished
+	// one), so every surface reads the one row.
+	SettingBatchedMigrationID = "E2E_BATCHED_MIGRATION_ID"
 	// SettingRootToken is the root user's token the setup script created,
 	// for a scenario that needs an administrator other than the run's own.
 	SettingRootToken = "E2E_ROOT_TOKEN" //nolint:gosec // G101: the name of the setting that holds a token, not a token
@@ -128,6 +133,19 @@ func DBMigrationVersion(e *harness.Env) string {
 		e.Skipf("%s is not set: the setup script could not seed a pending schema migration", SettingDBMigrationVersion)
 	}
 	return version
+}
+
+// BatchedMigrationID returns the ID of the finished batched background
+// migration the setup script wrote, skipping the test when there is none or
+// what was recorded is not an ID.
+func BatchedMigrationID(e *harness.Env) int64 {
+	e.T.Helper()
+
+	id, err := strconv.ParseInt(e.Setting(SettingBatchedMigrationID), 10, 64)
+	if err != nil {
+		e.Skipf("%s is not a batched background migration ID: the setup script could not seed one", SettingBatchedMigrationID)
+	}
+	return id
 }
 
 // RootToken returns the root user's token the setup script recorded,

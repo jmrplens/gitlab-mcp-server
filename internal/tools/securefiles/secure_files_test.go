@@ -264,9 +264,9 @@ func TestRemove_Error(t *testing.T) {
 }
 
 // secureFileListHints is the guidance a secure file list closes with, and
-// secureFileCardHints the guidance the detail card closes with. Neither names
-// a download route: GitLab serves a secure file's contents only to a CI job
-// and this server exposes no such action.
+// secureFileCardHints the guidance the detail card closes with. Neither offers
+// the download: admin.secure_file_download returns a secure file's bytes in
+// its structured output only, and never in a Markdown card.
 const (
 	secureFileListHints = "\n---\n💡 **Next steps:**\n" +
 		"- Use `admin.secure_file_get` to view details of a specific file\n"

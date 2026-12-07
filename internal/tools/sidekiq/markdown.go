@@ -147,9 +147,55 @@ func writeJobStats(c *toolutil.Card, jobs JobStatsItem) {
 	c.Int("Enqueued", jobs.Enqueued)
 }
 
+// FormatQueueDeleteMarkdown renders what a queue delete did as the card of
+// one object, and says to repeat the call when GitLab ran out of time.
+func FormatQueueDeleteMarkdown(out QueueDeleteOutput) string {
+	var b strings.Builder
+	c := toolutil.NewCard(&b, "Sidekiq Queue Delete")
+	c.Int("Deleted Jobs", out.DeletedJobs)
+	c.Int("Queue Size", out.QueueSize)
+	c.Bool("Completed", out.Completed)
+	if !out.Completed {
+		c.Note("GitLab stopped before it went through the whole queue; the same call again deletes more of the matching jobs.")
+	}
+	c.End(toolutil.HintAction(actionQueueMetrics, "read the queues' backlog"))
+	return b.String()
+}
+
+// FormatConcurrencyLimitMarkdown renders a worker's concurrency limit status
+// as the card of one object.
+func FormatConcurrencyLimitMarkdown(out ConcurrencyLimitOutput) string {
+	var b strings.Builder
+	c := toolutil.NewCard(&b, "Concurrency Limit of "+out.WorkerClass)
+	c.Code("Worker Class", out.WorkerClass)
+	c.Field("Effective Limit", limitCell(out.EffectiveLimit))
+	c.Field("Class Limit", limitCell(out.ClassLimit))
+	c.Field("Adaptive Limit", limitCell(out.AdaptiveLimit))
+	c.Field("Override Limit", limitCell(out.OverrideLimit))
+	c.Field("Override TTL", limitCell(out.OverrideTTL))
+	c.Field("Running Jobs", limitCell(out.RunningJobs))
+	c.Field("Deferred Jobs", limitCell(out.DeferredJobs))
+	c.Bool("Middleware Enabled", out.MiddlewareEnabled)
+	c.Warn("Disabled For Worker", out.DisabledForWorker)
+	c.Flag(toolutil.EmojiWarning, "Default Limit Requires Shard Context", out.DefaultLimitRequiresShardContext)
+	c.End(toolutil.HintAction(actionQueueMetrics, "read the queues' backlog"))
+	return b.String()
+}
+
+// limitCell renders a limit or a count GitLab may leave null, and nothing for
+// a null, so the card shows what GitLab sent.
+func limitCell(v *int64) string {
+	if v == nil {
+		return ""
+	}
+	return strconv.FormatInt(*v, 10)
+}
+
 func init() {
 	toolutil.RegisterMarkdown(FormatQueueMetricsMarkdown)
 	toolutil.RegisterMarkdown(FormatProcessMetricsMarkdown)
 	toolutil.RegisterMarkdown(FormatJobStatsMarkdown)
 	toolutil.RegisterMarkdown(FormatCompoundMetricsMarkdown)
+	toolutil.RegisterMarkdown(FormatQueueDeleteMarkdown)
+	toolutil.RegisterMarkdown(FormatConcurrencyLimitMarkdown)
 }

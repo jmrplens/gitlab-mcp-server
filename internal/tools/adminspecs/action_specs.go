@@ -58,6 +58,7 @@ const (
 	ownerBulkImports       = "bulkimports"
 	ownerClusterAgents     = "clusteragents"
 	ownerCustomAttributes  = "customattributes"
+	ownerDataManagement    = "datamanagement"
 	ownerDBMigrations      = "dbmigrations"
 	ownerDependencyProxy   = "dependencyproxy"
 	ownerErrorTracking     = "errortracking"
@@ -94,6 +95,7 @@ var adminOwnerTags = map[string][]string{
 	ownerBulkImports:       {"import"},
 	ownerClusterAgents:     {"cluster-agent"},
 	ownerCustomAttributes:  {"custom-attribute"},
+	ownerDataManagement:    {"data-management", "geo"},
 	ownerDBMigrations:      {"database"},
 	ownerDependencyProxy:   {"dependency-proxy"},
 	ownerErrorTracking:     {"error-tracking"},
@@ -170,8 +172,29 @@ const (
 	actionAlertImgDelete     = "admin.alert_metric_image_delete"
 )
 
+// adminAreas are the builders of the admin actions issue 1614 reached, one
+// per area and each in a file of its own beside its discovery metadata, in
+// the order the catalog lists them after the actions below. They are separate
+// so that each area is added and changed without touching another's lines.
+var adminAreas = []func(*gitlabclient.Client) []toolutil.ActionSpec{
+	projectInfraSpecs,
+	databaseSpecs,
+	governanceSpecs,
+	billingSpecs,
+	searchSpecs,
+}
+
 // ActionSpecs returns canonical specs for gitlab_admin meta-tool actions.
 func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
+	specs := baseSpecs(client)
+	for _, area := range adminAreas {
+		specs = append(specs, area(client)...)
+	}
+	return specs
+}
+
+// baseSpecs returns the admin actions that predate the per-area files.
+func baseSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 	return []toolutil.ActionSpec{
 		adminReadSpec("topic_list", ownerTopics, toolutil.RouteAction(client, topics.List), "gitlab_list_topics"),
 		adminReadSpec("topic_get", ownerTopics, toolutil.RouteAction(client, topics.Get), "gitlab_get_topic"),
@@ -562,11 +585,25 @@ type adminActionMetaEntry struct {
 // already set by a dedicated builder is preserved while aliases, related actions,
 // and the description are still added.
 func decorateAdminMeta(options *toolutil.ActionSpecOptions, individualTool string) {
-	meta, ok := adminActionMeta[individualTool]
-	if !ok {
-		return
+	for _, table := range adminMetaTables {
+		if meta, ok := table[individualTool]; ok {
+			applyAdminMeta(options, meta)
+			return
+		}
 	}
-	applyAdminMeta(options, meta)
+}
+
+// adminMetaTables are the discovery metadata tables decorateAdminMeta reads:
+// the shared one below and one per area file. An individual tool name is a
+// key of one table at most, which
+// TestAdminMetaTables_EveryToolIsDescribedOnce holds.
+var adminMetaTables = []map[string]adminActionMetaEntry{
+	adminActionMeta,
+	projectInfraMeta,
+	databaseMeta,
+	governanceMeta,
+	billingMeta,
+	searchMeta,
 }
 
 // applyAdminMeta copies onto options the fields this entry states, and only

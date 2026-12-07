@@ -203,6 +203,21 @@ func TestClusterAgentFormattersAreRegistered(t *testing.T) {
 			output:   AgentTokenItem{ID: 1, Name: "t", Status: "active"},
 			rendered: FormatTokenMarkdown(AgentTokenItem{ID: 1, Name: "t", Status: "active"}),
 		},
+		{
+			name:     "URLConfigOutput",
+			output:   URLConfigOutput{ID: 3, AgentID: 5, URL: "grpcs://a"},
+			rendered: FormatURLConfigMarkdown(URLConfigOutput{ID: 3, AgentID: 5, URL: "grpcs://a"}),
+		},
+		{
+			name:     "URLConfigListOutput",
+			output:   URLConfigListOutput{URLConfigurations: []URLConfigOutput{{ID: 3, AgentID: 5}}},
+			rendered: FormatURLConfigListMarkdown(URLConfigListOutput{URLConfigurations: []URLConfigOutput{{ID: 3, AgentID: 5}}}),
+		},
+		{
+			name:     "URLConfigDeleteOutput",
+			output:   URLConfigDeleteOutput{Success: true, Message: "deleted"},
+			rendered: FormatURLConfigDeleteMarkdown(URLConfigDeleteOutput{Success: true, Message: "deleted"}),
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -226,4 +241,36 @@ func markdownText(t *testing.T, result *mcp.CallToolResult) string {
 		t.Fatalf("content block = %T, want *mcp.TextContent", result.Content[0])
 	}
 	return text.Text
+}
+
+// TestFormatURLConfigMarkdown_NamesTheAuthentication holds the card and the
+// table to the authentication each configuration uses, read from which of the
+// client certificate and the generated public key GitLab answered, and to the
+// escaping of the URL GitLab stored.
+func TestFormatURLConfigMarkdown_NamesTheAuthentication(t *testing.T) {
+	tests := []struct {
+		name string
+		cfg  URLConfigOutput
+		want string
+	}{
+		{name: "mtls", cfg: URLConfigOutput{ID: 3, AgentID: 5, URL: "grpcs://a", ClientCert: "CERT"}, want: "mTLS (client certificate)"},
+		{name: "jwt", cfg: URLConfigOutput{ID: 3, AgentID: 5, URL: "grpcs://a", PublicKey: "cHVi"}, want: "JWT (public key in the structured output)"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			card := FormatURLConfigMarkdown(tt.cfg)
+			table := FormatURLConfigListMarkdown(URLConfigListOutput{URLConfigurations: []URLConfigOutput{tt.cfg}})
+			for _, md := range []string{card, table} {
+				if !strings.Contains(md, tt.want) || strings.Contains(md, "CERT") || strings.Contains(md, "cHVi") {
+					t.Errorf("markdown = %s, want %q and no certificate or key", md, tt.want)
+				}
+			}
+		})
+	}
+	if table := FormatURLConfigListMarkdown(URLConfigListOutput{URLConfigurations: []URLConfigOutput{{ID: 1, URL: "a|b"}}}); !strings.Contains(table, "a&#124;b") {
+		t.Errorf("table = %s, want the URL escaped", table)
+	}
+	if empty := FormatURLConfigListMarkdown(URLConfigListOutput{}); empty != toolutil.EmptyMessage("agent URL configurations") {
+		t.Errorf("empty = %q", empty)
+	}
 }

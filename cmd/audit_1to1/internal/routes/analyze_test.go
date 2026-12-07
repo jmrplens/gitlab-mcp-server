@@ -916,23 +916,22 @@ func TestRun_Repository_HoldsTheRoutesClientGoLaterModels(t *testing.T) {
 // TestRun_Repository_DeclaresTheRoutesADecisionDoesNotCarryOnto fixes the
 // routes no action reaches whose client-go method no decision carries onto
 // them: whatever decision there is stays on the route and does not carry,
-// and a tracked row answers the route. One was decided COVERED_GENERIC,
-// which says another route covers the capability, the question this scope
-// asks: the PUT of the error tracking settings; five more, a merge
-// request's changes, a project's and a group's direct members, a group's
-// subgroups and the delete of an LDAP link by its cn, are no longer here
-// since merge_request.legacy_changes, project.member_direct_list,
-// group.member_direct_list, group.subgroup_direct_list and
-// group.ldap_link_delete_by_cn send them. Three were decided
-// INTENTIONAL_SKIP_*, all downloads (a secure file and two Terraform
-// states); eight more, the streamed repository archive, the deprecated write
-// of a merge request's approvals, the two Markdown upload downloads of a
-// project and of a group, a group's avatar and its relations export, are no
-// longer here since repository.archive_download,
-// merge_request.legacy_approvals_required_set, project.upload_download,
-// project.upload_download_by_secret, the two group.group_upload_download_*
-// actions, group.avatar_download and group.group_relations_download send
-// them. An action still to implement is no method R-ACTION may settle, so
+// and a tracked row answers the route. None is left: the six decided
+// COVERED_GENERIC, a merge request's changes, a project's and a group's
+// direct members, a group's subgroups, the delete of an LDAP link by its cn
+// and the PUT of a project's error tracking settings, are sent by
+// merge_request.legacy_changes, project.member_direct_list,
+// group.member_direct_list, group.subgroup_direct_list,
+// group.ldap_link_delete_by_cn and admin.error_tracking_create_settings,
+// and the eleven decided INTENTIONAL_SKIP_*, the streamed repository
+// archive, the deprecated write of a merge request's approvals, the two
+// Markdown upload downloads of a project and of a group, a group's avatar
+// and its relations export, a secure file and two Terraform states, by
+// repository.archive_download, merge_request.legacy_approvals_required_set,
+// project.upload_download, project.upload_download_by_secret, the two
+// group.group_upload_download_* actions, group.avatar_download,
+// group.group_relations_download and the admin.secure_file_download and
+// admin.terraform_state_* downloads. An action still to implement is no method R-ACTION may settle, so
 // those entries left acceptedMissingMethods and their methods are decided by
 // nothing, R-ACTION's backlog. The list of a project's vulnerabilities is
 // inherited from vulnerability.list through the KEEP decision of
@@ -950,30 +949,6 @@ func TestRun_Repository_DeclaresTheRoutesADecisionDoesNotCarryOnto(t *testing.T)
 	answered := map[string]Route{}
 	for _, route := range report.Answered {
 		answered[route.Route] = route
-	}
-	none := func(method string) string { return method + " " + adjudicationNone }
-	cases := map[string]struct{ decisions, reason string }{
-		"PUT /projects/:id/error_tracking/settings":                {decisions: none("ErrorTracking.CreateErrorTrackingSettings")},
-		"GET /projects/:id/secure_files/:secure_file_id/download":  {decisions: none("SecureFiles.DownloadSecureFile")},
-		"GET /projects/:id/terraform/state/:name":                  {decisions: none("TerraformStates.DownloadLatest")},
-		"GET /projects/:id/terraform/state/:name/versions/:serial": {decisions: none("TerraformStates.Download")},
-	}
-	for name, want := range cases {
-		t.Run(name, func(t *testing.T) {
-			route := answered[name]
-			var got []string
-			for _, decision := range route.Adjudications {
-				label := decision.Method + " " + decision.Category
-				if decision.Carries {
-					label += " (carries)"
-				}
-				got = append(got, label)
-			}
-			if route.Class != ClassDeclared || route.Category != categoryTracked || route.Issue == 0 ||
-				strings.Join(got, ", ") != want.decisions || !strings.Contains(route.Reason, want.reason) {
-				t.Errorf("%s = %+v, want it tracked by a family row whose reason names %q, with the decisions %q", name, route, want.reason, want.decisions)
-			}
-		})
 	}
 	inherited := map[string]struct {
 		category string
@@ -1285,7 +1260,7 @@ func TestRun_Repository_AdjudicatesEveryRouteNoActionReaches(t *testing.T) {
 			mislabeled = append(mislabeled, route.Route)
 		}
 	}
-	want := map[string]int{categoryTracked: 89, categoryClientProtocol: 176, categoryCoveredByGraphQL: 51}
+	want := map[string]int{categoryTracked: 57, categoryClientProtocol: 176, categoryCoveredByGraphQL: 51}
 	if !reflect.DeepEqual(categories, want) || len(issues) != 1 {
 		t.Errorf("declared %v under %d issues; want %v under one issue for each of 1 catalog domain", categories, len(issues), want)
 	}
