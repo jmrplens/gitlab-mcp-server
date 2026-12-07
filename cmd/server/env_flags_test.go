@@ -227,6 +227,7 @@ func TestEnvBackedFlags_UploadLimitUsage_NamesTheSuffixes(t *testing.T) {
 	}
 	for _, want := range []string{
 		"KB, MB or GB suffix",
+		"an import archive included",
 		fmt.Sprintf("default %dGB, at most %dGB", config.DefaultMaxFileSize>>30, config.MaxFileSize>>30),
 	} {
 		t.Run(want, func(t *testing.T) {

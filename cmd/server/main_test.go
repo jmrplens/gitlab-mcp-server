@@ -2024,6 +2024,11 @@ func TestPrintHelp_EachDefaultIsPrintedInItsOwnEntry(t *testing.T) {
 		{entry: "-upload-max-file-size s", want: fmt.Sprintf("(default %dGB, at most %dGB)", config.DefaultMaxFileSize>>30, config.MaxFileSize>>30)},
 		{entry: "GITLAB_MCP_UPLOAD_MAX_FILE_SIZE", want: "a byte count, or one with a KB, MB or GB suffix"},
 		{entry: "GITLAB_MCP_UPLOAD_MAX_FILE_SIZE", want: fmt.Sprintf("(default %dGB, at most %dGB)", config.DefaultMaxFileSize>>30, config.MaxFileSize>>30)},
+		// The same ceiling holds an import archive (issue 2001), which the
+		// entries used to leave out by naming the upload and file-read tools
+		// alone.
+		{entry: "-upload-max-file-size s", want: "the upload and file-read tools accept, an import archive included"},
+		{entry: "GITLAB_MCP_UPLOAD_MAX_FILE_SIZE", want: "the upload and file-read tools accept, an import archive included"},
 		{entry: "-resource-documentation string", want: "(default: this project's OAuth application page)"},
 		// The listen ceiling's flag, which issue 957 added, and its variable
 		// state the register's two ceilings, the configurable one and the
