@@ -978,7 +978,9 @@ end
 # before this was recorded:
 #
 #   - a call is recorded only where nothing ahead of it in its sequence can
-#     skip it: no branch or jump over it, and no return before it. A route
+#     skip it: no branch or jump over it, no return before it, and no rescue
+#     clause covering it or anything ahead of it, since a rescued exception
+#     continues wherever its clause says, a return included. A route
 #     that authenticates on some requests only (`authenticate! unless
 #     params[:scope] == 'all'` on the issue list) is not recorded, and neither
 #     is a call inside a block handed to another call, which may never run.
@@ -1051,12 +1053,15 @@ class AuthenticationWalk
 
   # unconditional_calls lists, in order, every call of a sequence that runs on
   # each path through it, as [operation, calldata, line]: those no branch or
-  # jump ahead of them skips, up to the first instruction that leaves it.
+  # jump ahead of them skips and no rescue clause covers or precedes, up to
+  # the first instruction that leaves it.
   def unconditional_calls(form)
     body = form[13]
     labels = {}
     body.each_with_index { |item, index| labels[item] = index if label?(item) }
     skipped = Array.new(body.size, false)
+    rescued = rescue_start(form, labels)
+    (rescued...body.size).each { |at| skipped[at] = true } if rescued
     line = form[8]
     calls = []
     body.each_with_index do |item, index|
@@ -1072,6 +1077,16 @@ class AuthenticationWalk
       break if EXIT_INSTRUCTIONS.include?(operation)
     end
     calls
+  end
+
+  # rescue_start is where the earliest rescue clause of a sequence begins to
+  # cover it, as an index into its bytecode, or nil when it has none. The
+  # catch table (form[12]) and not the bytecode says where a rescued exception
+  # continues, a return in the clause included, so no call from there on runs
+  # on every path. A clause whose start label the bytecode does not hold
+  # covers the whole sequence, which records nothing rather than too much.
+  def rescue_start(form, labels)
+    Array(form[12]).filter_map { |entry| labels.fetch(entry[2], 0) if entry[0] == :rescue }.min
   end
 
   def label?(item)

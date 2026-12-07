@@ -4,6 +4,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -24,15 +25,27 @@ func authenticationSite(i int) *apilive.Authentication {
 }
 
 // authenticationDocument is a document holding count routes whose code
-// refuses an anonymous request and one that serves it, which every
-// authentication rule passes: the base each case below edits.
+// refuses an anonymous request and, after them, the floor's worth of GET
+// routes that serve one, which every authentication rule passes: the base
+// each case below edits.
 func authenticationDocument(count int) apilive.Document {
 	doc := apilive.Document{}
 	for i := range count {
 		doc.Routes = append(doc.Routes, apilive.Route{Method: "GET", Path: routePath(i), Authentication: authenticationSite(i)})
 	}
-	doc.Routes = append(doc.Routes, apilive.Route{Method: "GET", Path: "/api/:version/anonymous"})
+	for i := range minAnonymousReads {
+		doc.Routes = append(doc.Routes, apilive.Route{Method: "GET", Path: "/api/:version/anonymous/" + itoa(i)})
+	}
 	return doc
+}
+
+// anonymousReadsProblem is the sentence the floor on anonymous reads refuses a
+// record leaving got GET routes anonymous with.
+func anonymousReadsProblem(got int) string {
+	return fmt.Sprintf("it leaves %d GET routes serving an anonymous request and a GitLab has at least %d: the walk "+
+		"read a helper many routes share as one that refuses an anonymous request, and the reads it marked would be "+
+		"withheld from every fine-grained token whose grant does not cover them while GitLab serves them",
+		got, minAnonymousReads)
 }
 
 // TestAuthenticationProblems_EachRule_NamesWhatItRefuses walks every
@@ -50,14 +63,24 @@ func TestAuthenticationProblems_EachRule_NamesWhatItRefuses(t *testing.T) {
 		{
 			name: "one route short of the floor",
 			edit: func(d *apilive.Document) { d.Routes[0].Authentication = nil },
-			want: []string{"it holds 599 routes whose code refuses an anonymous request and a GitLab has at least 600: " +
-				"the authentication walk did not finish, or an introspection that does not walk it wrote the record"},
+			want: []string{fmt.Sprintf("it holds %d routes whose code refuses an anonymous request and a GitLab has at "+
+				"least %d: the authentication walk did not finish, or an introspection that does not walk it wrote the record",
+				minAuthenticatingRoutes-1, minAuthenticatingRoutes)},
+		},
+		{
+			name: "one anonymous GET short of the floor",
+			edit: func(d *apilive.Document) { d.Routes = d.Routes[:len(d.Routes)-1] },
+			want: []string{anonymousReadsProblem(minAnonymousReads - 1)},
+		},
+		{
+			name: "an anonymous route mounted for another method does not count toward the floor",
+			edit: func(d *apilive.Document) { d.Routes[len(d.Routes)-1].Method = "HEAD" },
+			want: []string{anonymousReadsProblem(minAnonymousReads - 1)},
 		},
 		{
 			name: "every route recorded as refusing an anonymous request",
-			edit: func(d *apilive.Document) { d.Routes = d.Routes[:len(d.Routes)-1] },
-			want: []string{"every one of its 600 routes refuses an anonymous request: GitLab serves some anonymously, so " +
-				"the walk read a filter every route runs as one that authenticates, and no read would be left public"},
+			edit: func(d *apilive.Document) { d.Routes = d.Routes[:minAuthenticatingRoutes] },
+			want: []string{anonymousReadsProblem(0)},
 		},
 		{
 			name: "sites naming a place nothing reads, ending at no refusal, and carrying no place",
@@ -198,9 +221,9 @@ func TestRunCheck_AVersion6RecordLabeled7_IsRefused(t *testing.T) {
 
 	err := runCheck(dir, time.Now())
 
-	want := "the live API record cannot be rested on:\n" +
-		"  it holds 0 routes whose code refuses an anonymous request and a GitLab has at least 600: the authentication " +
-		"walk did not finish, or an introspection that does not walk it wrote the record"
+	want := "the live API record cannot be rested on:\n" + fmt.Sprintf("  it holds 0 routes whose code refuses an "+
+		"anonymous request and a GitLab has at least %d: the authentication walk did not finish, or an introspection "+
+		"that does not walk it wrote the record", minAuthenticatingRoutes)
 	if err == nil || err.Error() != want {
 		t.Errorf("runCheck = %v, want %q", err, want)
 	}
@@ -233,15 +256,15 @@ func TestIntrospectScript_SpellsEveryAuthenticationTheGateReads(t *testing.T) {
 }
 
 // TestAuthenticationFixtures_ClearTheFloor holds the fixture every other case
-// starts from to the floor it has to clear without tripping the rule against
-// a record in which every route authenticates.
+// starts from to the floor it has to clear without tripping the floor on the
+// GET routes left anonymous.
 func TestAuthenticationFixtures_ClearTheFloor(t *testing.T) {
 	t.Parallel()
 	doc := documentOf(wholeEnough())
 	if got := doc.AuthenticatingRoutes(); got != minAuthenticatingRoutes+1 {
 		t.Errorf("wholeEnough marks %d routes, want one above the floor of %d", got, minAuthenticatingRoutes)
 	}
-	if doc.AuthenticatingRoutes() >= len(doc.Routes) {
-		t.Errorf("wholeEnough marks all %d routes, which the rule against a walk reading every route trips", len(doc.Routes))
+	if got := anonymousReads(doc.Routes); got < minAnonymousReads {
+		t.Errorf("wholeEnough leaves %d GET routes anonymous, under the floor of %d", got, minAnonymousReads)
 	}
 }

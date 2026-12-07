@@ -122,7 +122,7 @@ func expectDeniedWithheld(e *harness.Env, s *harness.Session, id harness.ActionI
 	}
 }
 
-// expectNotGranted asserts what a write outside the grant gets: where the
+// expectNotGranted asserts what a call outside the grant gets: where the
 // grant decides the calls (phase B) the server withholds it naming the
 // permission the grant lacks, and elsewhere it lets GitLab answer, which names
 // the same permission in its refusal.

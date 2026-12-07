@@ -213,11 +213,12 @@ to GitLab. Two kinds of call are let through even though the listing leaves them
 so GitLab judges them: a read GitLab would serve on a public project or group whatever
 the grant, and, on the prerelease instance [below](#gitlabcom-and-other-releases),
 every call that is not withheld from all fine-grained tokens. From GitLab 19.6 GitLab
-serves such a public read as an anonymous request, so a read whose route requires a
-signed-in user, such as an issue's links, is not one of them: GitLab would refuse it
-with the permission the grant lacks, and the server answers it with that permission
-itself. On the prerelease instance the call still goes to GitLab, and the answer
-quotes GitLab's refusal.
+serves such a public read as an anonymous request, so a read whose route always
+requires a signed-in user, such as an issue's links, is not one of them: GitLab would
+refuse it with the permission the grant lacks, and the server refuses it itself,
+naming that permission. A route that requires a signed-in user on some requests only,
+such as the issue list, is still left to GitLab. On the prerelease instance the call
+still goes to GitLab, and the answer quotes GitLab's refusal.
 
 The grant is read once when the session starts and again on every revalidation: every
 15 minutes by default in HTTP mode (`--revalidate-interval`), and on a timer of the

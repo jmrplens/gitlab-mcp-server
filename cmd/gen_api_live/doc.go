@@ -84,9 +84,9 @@
 // leaves an abstract type without members or a field leading nowhere, or
 // holds a public set that does not say how it was produced. The generator
 // refuses to write the same record. -check alone also refuses a source block
-// whose figures, the four the provenance always carried and the fine-grained
-// ones, are not what the content gives, since a passing run prints them as
-// the record's own.
+// whose figures, the four the provenance always carried, the fine-grained
+// ones, keyset_routes and authenticating_routes, are not what the content
+// gives, since a passing run prints them as the record's own.
 //
 // # Keyset pagination
 //
@@ -135,6 +135,44 @@
 // since the walk never follows a call on another object, a route that
 // declares a cursor parameter and records no site asked by it. The generator
 // refuses to write the same record, and the source block carries the count.
+//
+// # Authentication
+//
+// Since schema version 7 the boot also records where each route's code
+// refuses an anonymous request, which is what issue 1891 needs to keep a read
+// off the public question. From 19.6 GitLab serves a request its public access
+// rule alone admits, a fine-grained token's on a public project or group whose
+// grant lacks the permission, as an anonymous one, so a route that asks for a
+// signed-in user refuses it with the permission the grant lacks, and the
+// public anonymous set cannot say which routes ask before any policy is
+// consulted. The script walks the instruction sequences Grape runs before a
+// route serves, the before, before_validation and after_validation filters in
+// that order and then the route's block, and records the first call that
+// reaches authenticate! on every request, directly or through helpers of the
+// endpoint (authenticated_as_admin! among them), with its place, its line and
+// the chain of calls. It errs toward recording nothing, which leaves a read to
+// GitLab as before:
+//
+//   - a call is recorded only where no branch or jump ahead of it can skip it,
+//     no return precedes it and no rescue clause covers it or anything ahead
+//     of it, so the issue list's `authenticate! unless params[:scope] ==
+//     'all'` is not recorded;
+//   - a call inside a block handed to another call is not recorded, since the
+//     block may never run;
+//   - authenticate_non_get!, which lets GET and HEAD through, is read as an
+//     authentication of every route mounted for another method and of no GET
+//     or HEAD.
+//
+// -check refuses a version 7 record with fewer authenticating routes than the
+// floor, which is what a walk that half ran or a version 6 script labeled 7
+// produces; one leaving fewer GET routes anonymous than the floor on the other
+// side, which is a walk that read a helper many classes share as one that
+// refuses, a record in which every route authenticates included; and a site
+// that names a place the reader does not know, ends at no helper that refuses,
+// carries no file and line, or is authenticate_non_get! on a GET or HEAD
+// route. The generator refuses to write the same record, and the source block
+// carries the count as authenticating_routes, which -check holds to the
+// content with the other figures.
 //
 // # What it cannot give
 //

@@ -17,37 +17,57 @@ import (
 // exists for: a walk that half ran records fewer routes rather than failing,
 // and a route it lost reads downstream as one GitLab's public bypass serves.
 //
-// It was set before the first version 7 recording, from GitLab 19.6.1's
-// source: the 202 API classes whose filters call authenticate! or
-// authenticated_as_admin! unconditionally mount about 930 routes, and
-// authenticate_non_get! guards about 146 more that are not a GET, before any
-// route block that authenticates on its own. This keeps well under
-// two-thirds of that, the margin the other floors keep, and the first
-// recording replaces it with two-thirds of what it counts.
-const minAuthenticatingRoutes = 600
+// The first version 7 recording, at 19.6.1-ee, has 1492 routes whose code
+// refuses an anonymous request (511 GET, 415 POST, 323 PUT, 208 DELETE and 35
+// PATCH), and this keeps the two-thirds margin the other floors keep.
+const minAuthenticatingRoutes = 994
+
+// minAnonymousReads is the floor on the other side: the GET routes a record
+// leaves without an authentication, which are the reads GitLab's public
+// bypass can serve. A walk that misreads a helper many classes share as one
+// that always refuses marks hundreds of public reads at once, and every
+// route it marks is withheld from a fine-grained token whose grant does not
+// cover it while GitLab would serve it: nothing leaks, and sessions silently
+// lose reads. The first version 7 recording, at 19.6.1-ee, leaves 481 GET
+// routes anonymous, and this keeps the same two-thirds margin. A record in
+// which every route authenticates is the extreme of the same misreading, and
+// this floor refuses it too.
+const minAnonymousReads = 320
 
 // authenticationProblems reports the ways the authentication half of a
 // version 7 record cannot be rested on: too few routes recorded as
-// authenticating, every route recorded as one, which is a filter every route
-// runs read as authenticating, and a site a reader would misread.
+// authenticating, too few GET routes left anonymous, which is a walk reading a
+// shared helper as one that refuses, and a site a reader would misread.
 func authenticationProblems(doc apilive.Document) []string {
 	var problems []string
-	got := doc.AuthenticatingRoutes()
-	if got < minAuthenticatingRoutes {
+	if got := doc.AuthenticatingRoutes(); got < minAuthenticatingRoutes {
 		problems = append(problems, fmt.Sprintf(
 			"it holds %d routes whose code refuses an anonymous request and a GitLab has at least %d: the authentication "+
 				"walk did not finish, or an introspection that does not walk it wrote the record",
 			got, minAuthenticatingRoutes,
 		))
 	}
-	if got > 0 && got == len(doc.Routes) {
+	if got := anonymousReads(doc.Routes); got < minAnonymousReads {
 		problems = append(problems, fmt.Sprintf(
-			"every one of its %d routes refuses an anonymous request: GitLab serves some anonymously, so the walk read "+
-				"a filter every route runs as one that authenticates, and no read would be left public",
-			got,
+			"it leaves %d GET routes serving an anonymous request and a GitLab has at least %d: the walk read a helper "+
+				"many routes share as one that refuses an anonymous request, and the reads it marked would be withheld "+
+				"from every fine-grained token whose grant does not cover them while GitLab serves them",
+			got, minAnonymousReads,
 		))
 	}
 	return append(problems, authenticationSiteProblems(doc.Routes)...)
+}
+
+// anonymousReads counts the GET routes a record leaves without an
+// authentication.
+func anonymousReads(routes []apilive.Route) int {
+	count := 0
+	for _, route := range routes {
+		if route.Method == http.MethodGet && route.Authentication == nil {
+			count++
+		}
+	}
+	return count
 }
 
 // authenticationSiteProblems holds every recorded authentication to what a

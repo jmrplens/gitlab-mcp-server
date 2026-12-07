@@ -268,6 +268,20 @@ func TestEvaluate_ARouteThatAuthenticates_IsServedOnTheGrantAlone(t *testing.T) 
 		})
 	}
 
+	// An operation that opts out of the check stays out of it when its route
+	// also authenticates: GitLab skips the granular check on such a route, so
+	// there is no grant for the authentication to be judged by.
+	t.Run("an operation that skips the check and authenticates is still served with nothing granted", func(t *testing.T) {
+		table := authenticating(true)
+		table.Operations[6].Authenticates = true
+
+		got := Evaluate(table, Grant{}).Decide("skip.action")
+
+		if !got.Listed || !got.Callable || len(got.Missing) != 0 {
+			t.Errorf("Decide(skip.action) = %+v, want listed and callable with nothing missing", got)
+		}
+	})
+
 	t.Run("the refusal names the group the grant lacks", func(t *testing.T) {
 		got := Evaluate(authenticating(true), Grant{}).Decide("issue_link.list")
 		if got.Cause != CauseNotGranted || !slices.Equal(got.Missing, []uint32{2}) {
