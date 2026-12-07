@@ -75,7 +75,7 @@ func groupCredentialOptions(individualTool, description string) toolutil.ActionS
 	options := toolutil.ActionSpecOptions{
 		Aliases: []string{individualTool}, Usage: "Use to execute groupcredentials domain action.", Tags: []string{"group", "credential"},
 		RelatedActions: []string{actionGroupGet},
-		Edition:        "premium",
+		Edition:        "ultimate",
 		OpenWorld:      true,
 		OwnerPackage:   "groupcredentials",
 		IndividualTool: toolutil.IndividualToolSpec{Name: individualTool, Title: toolutil.TitleFromName(individualTool), Description: description},
@@ -85,6 +85,12 @@ func groupCredentialOptions(individualTool, description string) toolutil.ActionS
 		options.InputSchemaOverrides = []toolutil.InputSchemaOverride{
 			toolutil.SchemaEnumOverride("state", "active", "inactive"),
 		}
+	}
+	if individualTool == "gitlab_group_credential_list_resource_tokens" {
+		// The resource token inventory sorts by a field and a direction in one
+		// value (ee/lib/api/manage/groups.rb), not by asc or desc alone.
+		options.InputSchemaOverrides = append(options.InputSchemaOverrides, toolutil.SchemaEnumOverride("sort",
+			"created_asc", "created_desc", "expires_asc", "expires_desc", "last_used_asc", "last_used_desc", "name_asc", "name_desc"))
 	}
 	return options
 }

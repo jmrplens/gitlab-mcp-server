@@ -65,7 +65,47 @@ type ListInput struct{}
 // ListOutput is every license the instance holds.
 type ListOutput struct {
 	toolutil.HintableOutput
-	Licenses []Item `json:"licenses"`
+	Licenses []ListItem `json:"licenses"`
+}
+
+// ListItem is one license as GET /licenses renders it
+// (API::Entities::GitlabLicense): every field of [Item] but the active user
+// count, which only the routes reading one license answer
+// (GitlabLicenseWithActiveUsers). Publishing that field here would report a
+// count of 0 GitLab never sent.
+type ListItem struct {
+	ID               int64        `json:"id"`
+	Plan             string       `json:"plan"`
+	CreatedAt        string       `json:"created_at,omitempty"`
+	StartsAt         string       `json:"starts_at,omitempty"`
+	ExpiresAt        string       `json:"expires_at,omitempty"`
+	HistoricalMax    int64        `json:"historical_max"`
+	MaximumUserCount int64        `json:"maximum_user_count"`
+	Expired          bool         `json:"expired"`
+	Overage          int64        `json:"overage"`
+	UserLimit        int64        `json:"user_limit"`
+	Licensee         LicenseeItem `json:"licensee"`
+	AddOns           AddOnsItem   `json:"add_ons"`
+}
+
+// toListItem converts a license of the listing, leaving out the active user
+// count the listing does not carry.
+func toListItem(l *gl.License) ListItem {
+	item := toItem(l)
+	return ListItem{
+		ID:               item.ID,
+		Plan:             item.Plan,
+		CreatedAt:        item.CreatedAt,
+		StartsAt:         item.StartsAt,
+		ExpiresAt:        item.ExpiresAt,
+		HistoricalMax:    item.HistoricalMax,
+		MaximumUserCount: item.MaximumUserCount,
+		Expired:          item.Expired,
+		Overage:          item.Overage,
+		UserLimit:        item.UserLimit,
+		Licensee:         item.Licensee,
+		AddOns:           item.AddOns,
+	}
 }
 
 // GetByIDInput names one license.
@@ -109,10 +149,10 @@ func List(ctx context.Context, client *gitlabclient.Client, _ ListInput) (ListOu
 	if err := send(ctx, client, opList, http.MethodGet, licensesPath, &licenses); err != nil {
 		return ListOutput{}, err
 	}
-	out := ListOutput{Licenses: make([]Item, 0, len(licenses))}
+	out := ListOutput{Licenses: make([]ListItem, 0, len(licenses))}
 	for _, l := range licenses {
 		if l != nil {
-			out.Licenses = append(out.Licenses, toItem(l))
+			out.Licenses = append(out.Licenses, toListItem(l))
 		}
 	}
 	return out, nil

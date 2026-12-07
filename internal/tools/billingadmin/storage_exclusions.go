@@ -35,7 +35,7 @@ type ExclusionListInput struct {
 
 // ExclusionCreateInput excludes a namespace from the storage limit.
 type ExclusionCreateInput struct {
-	NamespaceID toolutil.StringOrInt `json:"namespace_id" jsonschema:"Namespace ID or URL-encoded full path of a top-level namespace,required"`
+	NamespaceID toolutil.StringOrInt `json:"namespace_id" jsonschema:"Namespace ID or full path, not URL-encoded, of a top-level namespace,required"`
 	Reason      string               `json:"reason"       jsonschema:"Why the namespace is excluded,required"`
 }
 
@@ -46,7 +46,7 @@ type exclusionBody struct {
 
 // ExclusionDeleteInput names the namespace whose exclusion is removed.
 type ExclusionDeleteInput struct {
-	NamespaceID toolutil.StringOrInt `json:"namespace_id" jsonschema:"Namespace ID or URL-encoded full path,required"`
+	NamespaceID toolutil.StringOrInt `json:"namespace_id" jsonschema:"Namespace ID or full path, not URL-encoded,required"`
 }
 
 // Exclusion is one storage limit exclusion as

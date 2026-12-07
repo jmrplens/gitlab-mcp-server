@@ -96,6 +96,14 @@ func (l *limitedFileReader) tooLarge() error {
 	return fmt.Errorf("%s: file exceeds maximum allowed size of %d bytes", l.op, l.maxSize)
 }
 
+// DecodeBase64Upload decodes an inline content_base64 payload under the
+// configured upload size limit, for a handler that reads its file_path branch
+// another way than [OpenFileOrBase64Source] does, such as from the allowed
+// import directories. Its errors are prefixed with op.
+func DecodeBase64Upload(op, contentBase64 string) ([]byte, error) {
+	return decodeBase64Content(op, contentBase64)
+}
+
 // decodeBase64Content decodes an inline content_base64 payload and enforces
 // the same configured upload size limit that OpenAndValidateFile applies to
 // file_path sources, so neither input branch can bypass MaxFileSize. The

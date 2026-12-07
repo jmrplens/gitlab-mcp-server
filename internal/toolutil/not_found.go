@@ -86,3 +86,34 @@ func (route ActionRoute) WrapNotFound(notFound func(params map[string]any) any) 
 		}
 	})
 }
+
+// NamedNotFound is the not-found output of a get whose 404 needs no output
+// type of its own: the object, named by the parameters the caller sent, and
+// the hints that say what to verify.
+type NamedNotFound struct {
+	Resource   string
+	Identifier string
+	Hints      []string
+}
+
+// WrapNamedNotFound is [ActionRoute.WrapNotFound] for a get that names its
+// object by params, in order, as the caller wrote them, and answers its 404
+// with resource and hints through [NamedNotFound].
+func (route ActionRoute) WrapNamedNotFound(resource string, hints []string, params ...string) ActionRoute {
+	return route.WrapNotFound(func(values map[string]any) any {
+		parts := make([]string, 0, len(params))
+		for _, name := range params {
+			parts = append(parts, name+" "+ParamText(values[name]))
+		}
+		return NamedNotFound{Resource: resource, Identifier: strings.Join(parts, ", "), Hints: hints}
+	})
+}
+
+// formatNamedNotFound renders a [NamedNotFound] as the not-found result.
+func formatNamedNotFound(out NamedNotFound) *mcp.CallToolResult {
+	return NotFoundResult(out.Resource, out.Identifier, out.Hints...)
+}
+
+func init() {
+	RegisterMarkdownResult(formatNamedNotFound)
+}

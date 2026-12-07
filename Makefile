@@ -574,8 +574,10 @@ E2E_SERVER_BINARY=dist/e2e/$(BINARY_NAME)$(BINARY_EXT)
 # It was 1800s and that was not a budget, it was the wall the run hit. A CE
 # run of common measures ~1800s on a developer machine, so the margin was two
 # seconds, and CI, on a slower runner, panicked with "test timed out after
-# 30m0s" after 1800.077s. The figure is 3600s, which the licensed run used
-# too until its packages needed 5400s on GitLab 19.6.1
+# 30m0s" after 1800.077s. It was then 3600s, and the R-ROUTE scenarios on
+# GitLab 19.6.2 outgrew that too: a complete CE run of common panicked with
+# "test timed out after 1h0m0s" at 3601s, with 12 of its 481 tests still to
+# run. The figure is now 5400s, the licensed run's
 # (E2E_DOCKER_ENTERPRISE_TIMEOUT): common grows with every scenario, and a
 # timeout is meant to stop a hang rather than to cap a suite that is doing its
 # work.
@@ -588,7 +590,7 @@ E2E_SERVER_BINARY=dist/e2e/$(BINARY_NAME)$(BINARY_EXT)
 # or more at the 2h default; raising it for one run on the command line
 # (E2E_GITLAB_TIMEOUT=3h) is invisible to that test, and e2e-clean-orphans
 # below says what to do then.
-E2E_GITLAB_TIMEOUT ?= 3600s
+E2E_GITLAB_TIMEOUT ?= 5400s
 
 # What makes the two Docker runs of the rebuilt suite, test-e2e-ce and
 # test-e2e-ee, the complete runs: the ones whose record says what the suite
@@ -704,14 +706,13 @@ test-e2e-gitlab: ensure-gotestsum e2e-server-binary
 #
 # The default, 2h, outlasts every package of a run started with the default
 # timeouts above. Each package stamps its own start, and its tests end by its
-# timeout, E2E_GITLAB_TIMEOUT or E2E_DOCKER_ENTERPRISE_TIMEOUT (3600s and
-# 5400s), since the binary's own alarm at that moment is a fatal panic. The
+# timeout, E2E_GITLAB_TIMEOUT or E2E_DOCKER_ENTERPRISE_TIMEOUT (5400s each),
+# since the binary's own alarm at that moment is a fatal panic. The
 # exit hooks therefore run only after tests that ended in time, and then on the
 # exit sweep's 5m and the World teardown's 3m budgets, which bound how long the
 # package's fixtures are in use: its timeout plus 8m. go test's own backstop
 # only shortens that: it sends SIGQUIT max(1m, timeout/10) past the timeout,
-# 6m at 3600s and 9m at 5400s, and kills the binary up to timeout/10 after
-# that.
+# 9m at 5400s, and kills the binary up to timeout/10 after that.
 # TestSweepMinAge_MakefileDefaults_OutlastEveryPackage fails when a default
 # timeout plus the exit hooks' 8m reaches E2E_SWEEP_MIN_AGE, a timeout of 112
 # minutes or more at the 2h default. It cannot see a run started with a longer

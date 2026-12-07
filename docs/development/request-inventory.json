@@ -2351,6 +2351,102 @@
       ]
     },
     {
+      "package": "internal/tools/activecontext",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/admin/active_context/code/enabled_namespaces",
+      "body": [
+        "namespace_id",
+        "state"
+      ]
+    },
+    {
+      "package": "internal/tools/activecontext",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/admin/active_context/collections/:collection_id",
+      "body": [
+        "connection_id",
+        "queue_shard_count",
+        "queue_shard_limit"
+      ],
+      "identifiers": {
+        ":collection_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/activecontext",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/admin/active_context/collections/gitlab_active_context_code",
+      "body": [
+        "queue_shard_count"
+      ]
+    },
+    {
+      "package": "internal/tools/activecontext",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/admin/active_context/connections"
+    },
+    {
+      "package": "internal/tools/activecontext",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/admin/active_context/connections/activate",
+      "body": [
+        "connection_id"
+      ]
+    },
+    {
+      "package": "internal/tools/activecontext",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/admin/active_context/connections/deactivate",
+      "body": [
+        "connection_id"
+      ]
+    },
+    {
+      "package": "internal/tools/activecontext",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/admin/active_context/dead_queue"
+    },
+    {
+      "package": "internal/tools/activecontext",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/admin/active_context/dead_queue/replay",
+      "body": [
+        "queue"
+      ]
+    },
+    {
+      "package": "internal/tools/admintokens",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/admin/token",
+      "body": [
+        "token"
+      ]
+    },
+    {
+      "package": "internal/tools/admintokens",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/admin/token",
+      "body": [
+        "token"
+      ]
+    },
+    {
+      "package": "internal/tools/aicatalog",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/admin/ai_catalog/seed_external_agents"
+    },
+    {
       "package": "internal/tools/alertmanagement",
       "kind": "rest",
       "method": "GET",
@@ -2521,6 +2617,19 @@
       }
     },
     {
+      "package": "internal/tools/attestations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/attestations/signing_certificates",
+      "query": [
+        "page",
+        "per_page"
+      ],
+      "identifiers": {
+        ":project_id": 2
+      }
+    },
+    {
       "package": "internal/tools/auditevents",
       "kind": "rest",
       "method": "GET",
@@ -2603,6 +2712,186 @@
         "email",
         "size"
       ]
+    },
+    {
+      "package": "internal/tools/awardemoji",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/:group_id/epics/:epic_id/award_emoji",
+      "identifiers": {
+        ":epic_id": 1,
+        ":group_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/awardemoji",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/groups/:group_id/epics/:epic_id/award_emoji",
+      "body": [
+        "name"
+      ],
+      "identifiers": {
+        ":epic_id": 1,
+        ":group_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/awardemoji",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/groups/:group_id/epics/:epic_id/award_emoji/:award_emoji_id",
+      "identifiers": {
+        ":award_emoji_id": 1,
+        ":epic_id": 1,
+        ":group_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/awardemoji",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/:group_id/epics/:epic_id/award_emoji/:award_emoji_id",
+      "identifiers": {
+        ":award_emoji_id": 1,
+        ":epic_id": 1,
+        ":group_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/awardemoji",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/:group_id/epics/:epic_id/notes/:note_id/award_emoji",
+      "identifiers": {
+        ":epic_id": 1,
+        ":group_id": 1,
+        ":note_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/awardemoji",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/groups/:group_id/epics/:epic_id/notes/:note_id/award_emoji",
+      "body": [
+        "name"
+      ],
+      "identifiers": {
+        ":epic_id": 1,
+        ":group_id": 1,
+        ":note_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/awardemoji",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/groups/:group_id/epics/:epic_id/notes/:note_id/award_emoji/:award_emoji_id",
+      "identifiers": {
+        ":award_emoji_id": 1,
+        ":epic_id": 1,
+        ":group_id": 1,
+        ":note_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/awardemoji",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/:group_id/epics/:epic_id/notes/:note_id/award_emoji/:award_emoji_id",
+      "identifiers": {
+        ":award_emoji_id": 1,
+        ":epic_id": 1,
+        ":group_id": 1,
+        ":note_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/awardemoji",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/g/epics/:epic_id/award_emoji",
+      "identifiers": {
+        ":epic_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/awardemoji",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/groups/g/epics/:epic_id/award_emoji",
+      "body": [
+        "name"
+      ],
+      "identifiers": {
+        ":epic_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/awardemoji",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/groups/g/epics/:epic_id/award_emoji/:award_emoji_id",
+      "identifiers": {
+        ":award_emoji_id": 1,
+        ":epic_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/awardemoji",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/g/epics/:epic_id/award_emoji/:award_emoji_id",
+      "identifiers": {
+        ":award_emoji_id": 1,
+        ":epic_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/awardemoji",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/g/epics/:epic_id/notes/:note_id/award_emoji",
+      "identifiers": {
+        ":epic_id": 1,
+        ":note_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/awardemoji",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/groups/g/epics/:epic_id/notes/:note_id/award_emoji",
+      "body": [
+        "name"
+      ],
+      "identifiers": {
+        ":epic_id": 1,
+        ":note_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/awardemoji",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/groups/g/epics/:epic_id/notes/:note_id/award_emoji/:award_emoji_id",
+      "identifiers": {
+        ":award_emoji_id": 1,
+        ":epic_id": 1,
+        ":note_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/awardemoji",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/g/epics/:epic_id/notes/:note_id/award_emoji/:award_emoji_id",
+      "identifiers": {
+        ":award_emoji_id": 1,
+        ":epic_id": 1,
+        ":note_id": 1
+      }
     },
     {
       "package": "internal/tools/awardemoji",
@@ -3271,6 +3560,199 @@
       }
     },
     {
+      "package": "internal/tools/billingadmin",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/namespaces/:namespace_id",
+      "body": [
+        "gitlab_subscription_attributes",
+        "shared_runners_minutes_limit"
+      ],
+      "identifiers": {
+        ":namespace_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/billingadmin",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/namespaces/:namespace_id/gitlab_subscription",
+      "identifiers": {
+        ":namespace_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/billingadmin",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/namespaces/:namespace_id/gitlab_subscription",
+      "body": [
+        "plan_code",
+        "seats",
+        "start_date"
+      ],
+      "identifiers": {
+        ":namespace_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/billingadmin",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/namespaces/:namespace_id/gitlab_subscription",
+      "body": [
+        "auto_renew",
+        "trial_ends_on"
+      ],
+      "identifiers": {
+        ":namespace_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/billingadmin",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/namespaces/:namespace_id/minutes",
+      "body": [
+        "packs"
+      ],
+      "identifiers": {
+        ":namespace_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/billingadmin",
+      "kind": "rest",
+      "method": "PATCH",
+      "path": "/namespaces/:namespace_id/minutes/move/:move_id",
+      "identifiers": {
+        ":move_id": 1,
+        ":namespace_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/billingadmin",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/namespaces/:namespace_id/storage/limit_exclusion",
+      "identifiers": {
+        ":namespace_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/billingadmin",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/namespaces/:namespace_id/storage/limit_exclusion",
+      "body": [
+        "reason"
+      ],
+      "identifiers": {
+        ":namespace_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/billingadmin",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/namespaces/:namespace_id/subscription_add_on_purchase/a",
+      "identifiers": {
+        ":namespace_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/billingadmin",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/namespaces/:namespace_id/subscription_add_on_purchase/a",
+      "body": [
+        "expires_on",
+        "purchase_xid",
+        "quantity",
+        "started_on"
+      ],
+      "identifiers": {
+        ":namespace_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/billingadmin",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/namespaces/:namespace_id/subscription_add_on_purchase/a",
+      "body": [
+        "expires_on",
+        "started_on"
+      ],
+      "identifiers": {
+        ":namespace_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/billingadmin",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/namespaces/:namespace_id/subscription_add_on_purchase/code_suggestions",
+      "identifiers": {
+        ":namespace_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/billingadmin",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/namespaces/:namespace_id/subscription_add_on_purchase/code_suggestions",
+      "body": [
+        "expires_on",
+        "purchase_xid",
+        "quantity",
+        "started_on"
+      ],
+      "identifiers": {
+        ":namespace_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/billingadmin",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/namespaces/:namespace_id/subscription_add_on_purchase/code_suggestions",
+      "body": [
+        "expires_on",
+        "quantity",
+        "started_on"
+      ],
+      "identifiers": {
+        ":namespace_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/billingadmin",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/namespaces/storage/limit_exclusions",
+      "query": [
+        "page"
+      ]
+    },
+    {
+      "package": "internal/tools/billingadmin",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/user/:user_id/credit_card_validation",
+      "body": [
+        "credit_card_expiration_month",
+        "credit_card_expiration_year",
+        "credit_card_holder_name",
+        "credit_card_mask_number",
+        "credit_card_type",
+        "credit_card_validated_at"
+      ],
+      "identifiers": {
+        ":user_id": 1
+      }
+    },
+    {
       "package": "internal/tools/boards",
       "kind": "rest",
       "method": "GET",
@@ -3840,6 +4322,50 @@
       ]
     },
     {
+      "package": "internal/tools/bulkimports",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/offline_exports",
+      "query": [
+        "page",
+        "per_page",
+        "sort",
+        "status"
+      ]
+    },
+    {
+      "package": "internal/tools/bulkimports",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/offline_exports",
+      "body": [
+        "aws_s3_configuration",
+        "bucket",
+        "entities"
+      ]
+    },
+    {
+      "package": "internal/tools/bulkimports",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/offline_exports/:offline_export_id",
+      "identifiers": {
+        ":offline_export_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/bulkimports",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/offline_imports",
+      "body": [
+        "aws_s3_configuration",
+        "bucket",
+        "export_prefix",
+        "import_all"
+      ]
+    },
+    {
       "package": "internal/tools/cicatalog",
       "kind": "graphql",
       "method": "POST",
@@ -4123,6 +4649,54 @@
         ":cluster_agent_id": 1,
         ":project_id": 1,
         ":token_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/clusteragents",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/cluster_agents/:cluster_agent_id/url_configurations",
+      "identifiers": {
+        ":cluster_agent_id": 1,
+        ":project_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/clusteragents",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/projects/:project_id/cluster_agents/:cluster_agent_id/url_configurations",
+      "body": [
+        "client_cert",
+        "client_key",
+        "tls_host",
+        "url"
+      ],
+      "identifiers": {
+        ":cluster_agent_id": 1,
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/clusteragents",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/projects/:project_id/cluster_agents/:cluster_agent_id/url_configurations/:url_configuration_id",
+      "identifiers": {
+        ":cluster_agent_id": 1,
+        ":project_id": 1,
+        ":url_configuration_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/clusteragents",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/cluster_agents/:cluster_agent_id/url_configurations/:url_configuration_id",
+      "identifiers": {
+        ":cluster_agent_id": 1,
+        ":project_id": 1,
+        ":url_configuration_id": 1
       }
     },
     {
@@ -5525,6 +6099,171 @@
       ]
     },
     {
+      "package": "internal/tools/datamanagement",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/admin/data_management/lfs_objects",
+      "query": [
+        "cursor",
+        "pagination",
+        "per_page"
+      ]
+    },
+    {
+      "package": "internal/tools/datamanagement",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/admin/data_management/project"
+    },
+    {
+      "package": "internal/tools/datamanagement",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/admin/data_management/projects",
+      "query": [
+        "checksum_state",
+        "identifiers[]",
+        "page",
+        "per_page",
+        "sort"
+      ]
+    },
+    {
+      "package": "internal/tools/datamanagement",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/admin/data_management/projects/:project_id",
+      "identifiers": {
+        ":project_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/datamanagement",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/admin/data_management/projects/:project_id/checksum",
+      "identifiers": {
+        ":project_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/datamanagement",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/admin/data_management/projects/checksum",
+      "body": [
+        "checksum_state"
+      ]
+    },
+    {
+      "package": "internal/tools/datamanagement",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/admin/data_management/uploads/MSAy"
+    },
+    {
+      "package": "internal/tools/dbmigrations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/admin/batched_background_migrations",
+      "query": [
+        "database",
+        "job_class_name"
+      ]
+    },
+    {
+      "package": "internal/tools/dbmigrations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/admin/batched_background_migrations/:batched_background_migration_id",
+      "query": [
+        "database"
+      ],
+      "identifiers": {
+        ":batched_background_migration_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/dbmigrations",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/admin/batched_background_migrations/:batched_background_migration_id/pause",
+      "body": [
+        "id"
+      ],
+      "identifiers": {
+        ":batched_background_migration_id": 3
+      }
+    },
+    {
+      "package": "internal/tools/dbmigrations",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/admin/batched_background_migrations/:batched_background_migration_id/resume",
+      "body": [
+        "database",
+        "id"
+      ],
+      "identifiers": {
+        ":batched_background_migration_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/dbmigrations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/admin/batched_background_operations",
+      "query": [
+        "database",
+        "job_class_name"
+      ]
+    },
+    {
+      "package": "internal/tools/dbmigrations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/admin/batched_background_operations/:batched_background_operation_id",
+      "identifiers": {
+        ":batched_background_operation_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/dbmigrations",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/admin/batched_background_operations/:batched_background_operation_id/restart",
+      "body": [
+        "id"
+      ],
+      "identifiers": {
+        ":batched_background_operation_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/dbmigrations",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/admin/batched_background_operations/:batched_background_operation_id/stop",
+      "body": [
+        "id"
+      ],
+      "identifiers": {
+        ":batched_background_operation_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/dbmigrations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/admin/databases/main/dictionary/tables/nope"
+    },
+    {
+      "package": "internal/tools/dbmigrations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/admin/databases/main/dictionary/tables/projects"
+    },
+    {
       "package": "internal/tools/dbmigrations",
       "kind": "rest",
       "method": "POST",
@@ -5535,6 +6274,30 @@
       "identifiers": {
         ":migration_id": 2
       }
+    },
+    {
+      "package": "internal/tools/dbmigrations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/admin/migrations/pending",
+      "query": [
+        "database"
+      ]
+    },
+    {
+      "package": "internal/tools/dbmigrations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/databases/main/dictionary/tables",
+      "query": [
+        "table_size"
+      ]
+    },
+    {
+      "package": "internal/tools/dbmigrations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/databases/nope/dictionary/tables"
     },
     {
       "package": "internal/tools/debiandistributions",
@@ -5746,6 +6509,15 @@
         "export_type",
         "send_email"
       ],
+      "identifiers": {
+        ":project_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/dependencyfirewall",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/dependency_firewall/enablement",
       "identifiers": {
         ":project_id": 2
       }
@@ -6768,6 +7540,31 @@
       ]
     },
     {
+      "package": "internal/tools/epicdiscussions",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/groups/:group_id/epics/:epic_id/discussions/abc123",
+      "body": [
+        "resolved"
+      ],
+      "identifiers": {
+        ":epic_id": 1,
+        ":group_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/epicdiscussions",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/groups/g/epics/:epic_id/discussions/d",
+      "body": [
+        "resolved"
+      ],
+      "identifiers": {
+        ":epic_id": 2
+      }
+    },
+    {
       "package": "internal/tools/epicissues",
       "kind": "graphql",
       "method": "POST",
@@ -6983,6 +7780,79 @@
       "package": "internal/tools/epics",
       "kind": "rest",
       "method": "GET",
+      "path": "/groups/:group_id/epics/:epic_id/related_epics",
+      "identifiers": {
+        ":epic_id": 1,
+        ":group_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/epics",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/groups/:group_id/epics/:epic_id/todo",
+      "identifiers": {
+        ":epic_id": 1,
+        ":group_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/epics",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/g/epics/:epic_id/related_epics",
+      "identifiers": {
+        ":epic_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/epics",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/groups/g/epics/:epic_id/related_epics",
+      "body": [
+        "link_type",
+        "target_epic_iid",
+        "target_group_id"
+      ],
+      "identifiers": {
+        ":epic_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/epics",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/groups/g/epics/:epic_id/related_epics/:related_epic_id",
+      "identifiers": {
+        ":epic_id": 1,
+        ":related_epic_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/epics",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/groups/g/epics/:epic_id/todo",
+      "identifiers": {
+        ":epic_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/epics",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/g/related_epic_links",
+      "query": [
+        "created_after",
+        "page",
+        "updated_before"
+      ]
+    },
+    {
+      "package": "internal/tools/epics",
+      "kind": "rest",
+      "method": "GET",
       "path": "/groups/my-group/epics",
       "query": [
         "author_id",
@@ -7090,6 +7960,19 @@
       }
     },
     {
+      "package": "internal/tools/errortracking",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/projects/:project_id/error_tracking/settings",
+      "body": [
+        "active",
+        "integrated"
+      ],
+      "identifiers": {
+        ":project_id": 2
+      }
+    },
+    {
       "package": "internal/tools/events",
       "kind": "rest",
       "method": "GET",
@@ -7145,6 +8028,71 @@
         "before",
         "sort",
         "target_type"
+      ]
+    },
+    {
+      "package": "internal/tools/experiments",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/experiments"
+    },
+    {
+      "package": "internal/tools/experiments",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/experiments/e/assignments"
+    },
+    {
+      "package": "internal/tools/experiments",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/experiments/e/assignments"
+    },
+    {
+      "package": "internal/tools/experiments",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/experiments/e/assignments",
+      "body": [
+        "variant"
+      ]
+    },
+    {
+      "package": "internal/tools/experiments",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/experiments/e/cache"
+    },
+    {
+      "package": "internal/tools/experiments",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/experiments/old%20experiment/cache"
+    },
+    {
+      "package": "internal/tools/experiments",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/experiments/trial_redesign/assignments"
+    },
+    {
+      "package": "internal/tools/experiments",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/experiments/trial_redesign/assignments",
+      "query": [
+        "context[project]",
+        "context[user]"
+      ]
+    },
+    {
+      "package": "internal/tools/experiments",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/experiments/trial_redesign/assignments",
+      "body": [
+        "context",
+        "variant"
       ]
     },
     {
@@ -8376,6 +9324,96 @@
       ]
     },
     {
+      "package": "internal/tools/groupapplications",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/:group_id/applications",
+      "identifiers": {
+        ":group_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/groupapplications",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/groups/:group_id/applications",
+      "body": [
+        "name",
+        "redirect_uri",
+        "scopes"
+      ],
+      "identifiers": {
+        ":group_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/groupapplications",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/groups/:group_id/applications/:application_id",
+      "identifiers": {
+        ":application_id": 1,
+        ":group_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/groupapplications",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/:group_id/applications/:application_id",
+      "identifiers": {
+        ":application_id": 1,
+        ":group_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/groupapplications",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/groups/:group_id/applications/:application_id",
+      "body": [
+        "name"
+      ],
+      "identifiers": {
+        ":application_id": 1,
+        ":group_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/groupapprovalrules",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/acme/approval_rules",
+      "query": [
+        "page",
+        "per_page"
+      ]
+    },
+    {
+      "package": "internal/tools/groupapprovalrules",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/groups/acme/approval_rules",
+      "body": [
+        "approvals_required",
+        "name",
+        "user_ids"
+      ]
+    },
+    {
+      "package": "internal/tools/groupapprovalrules",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/groups/acme/approval_rules/:approval_rule_id",
+      "body": [
+        "approvals_required",
+        "name"
+      ],
+      "identifiers": {
+        ":approval_rule_id": 1
+      }
+    },
+    {
       "package": "internal/tools/groupboards",
       "kind": "rest",
       "method": "GET",
@@ -8546,6 +9584,50 @@
     {
       "package": "internal/tools/groupcredentials",
       "kind": "rest",
+      "method": "POST",
+      "path": "/groups/acme/manage/personal_access_tokens/:personal_access_token_id/rotate",
+      "identifiers": {
+        ":personal_access_token_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/groupcredentials",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/acme/manage/resource_access_tokens",
+      "query": [
+        "created_after",
+        "expires_before",
+        "revoked",
+        "search",
+        "sort",
+        "state"
+      ]
+    },
+    {
+      "package": "internal/tools/groupcredentials",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/groups/acme/manage/resource_access_tokens/:resource_access_token_id",
+      "identifiers": {
+        ":resource_access_token_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/groupcredentials",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/groups/acme/manage/resource_access_tokens/:resource_access_token_id/rotate",
+      "body": [
+        "expires_at"
+      ],
+      "identifiers": {
+        ":resource_access_token_id": 3
+      }
+    },
+    {
+      "package": "internal/tools/groupcredentials",
+      "kind": "rest",
       "method": "GET",
       "path": "/groups/mygroup/manage/personal_access_tokens",
       "query": [
@@ -8613,6 +9695,46 @@
       "identifiers": {
         ":epic_board_id": 2,
         ":group_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/groupepicboards",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/:group_id/epic_boards/:epic_board_id/lists",
+      "identifiers": {
+        ":epic_board_id": 1,
+        ":group_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/groupepicboards",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/:group_id/epic_boards/:epic_board_id/lists/:list_id",
+      "identifiers": {
+        ":epic_board_id": 1,
+        ":group_id": 1,
+        ":list_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/groupepicboards",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/g/epic_boards/:epic_board_id/lists",
+      "identifiers": {
+        ":epic_board_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/groupepicboards",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/g/epic_boards/:epic_board_id/lists/:list_id",
+      "identifiers": {
+        ":epic_board_id": 1,
+        ":list_id": 2
       }
     },
     {
@@ -8778,6 +9900,27 @@
       "package": "internal/tools/grouplabels",
       "kind": "rest",
       "method": "DELETE",
+      "path": "/groups/acme/labels",
+      "query": [
+        "name"
+      ]
+    },
+    {
+      "package": "internal/tools/grouplabels",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/groups/acme/labels",
+      "body": [
+        "color",
+        "label_id",
+        "name",
+        "new_name"
+      ]
+    },
+    {
+      "package": "internal/tools/grouplabels",
+      "kind": "rest",
+      "method": "DELETE",
       "path": "/groups/my-group/labels/bug"
     },
     {
@@ -8818,6 +9961,24 @@
         "group_access",
         "provider"
       ],
+      "identifiers": {
+        ":group_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/groupldap",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/groups/:group_id/ldap_group_links/dev",
+      "identifiers": {
+        ":group_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/groupldap",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/groups/:group_id/ldap_group_links/dev%20ops",
       "identifiers": {
         ":group_id": 1
       }
@@ -8907,6 +10068,36 @@
       "path": "/groups/mygroup/ldap_sync"
     },
     {
+      "package": "internal/tools/groupldap",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/ldap/groups",
+      "query": [
+        "search"
+      ]
+    },
+    {
+      "package": "internal/tools/groupldap",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/ldap/ldap%20main/groups",
+      "query": [
+        "search"
+      ]
+    },
+    {
+      "package": "internal/tools/groupldap",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/ldap/ldapmain/groups"
+    },
+    {
+      "package": "internal/tools/groupldap",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/ldap/nope/groups"
+    },
+    {
       "package": "internal/tools/groupmarkdownuploads",
       "kind": "rest",
       "method": "GET",
@@ -8941,6 +10132,44 @@
       "identifiers": {
         ":group_id": 1,
         ":upload_id": 3
+      }
+    },
+    {
+      "package": "internal/tools/groupmarkdownuploads",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/:group_id/uploads/:upload_id",
+      "identifiers": {
+        ":group_id": 2,
+        ":upload_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/groupmarkdownuploads",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/:group_id/uploads/:upload_id/logo.png",
+      "identifiers": {
+        ":group_id": 1,
+        ":upload_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/groupmarkdownuploads",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/:group_id/uploads/abc/a.bin",
+      "identifiers": {
+        ":group_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/groupmarkdownuploads",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/:group_id/uploads/abc/a.png",
+      "identifiers": {
+        ":group_id": 1
       }
     },
     {
@@ -8989,6 +10218,16 @@
       "kind": "rest",
       "method": "DELETE",
       "path": "/groups/:group_id/billable_members/:billable_member_id",
+      "identifiers": {
+        ":billable_member_id": 1,
+        ":group_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/groupmembers",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/:group_id/billable_members/:billable_member_id/indirect",
       "identifiers": {
         ":billable_member_id": 1,
         ":group_id": 1
@@ -9066,11 +10305,72 @@
     {
       "package": "internal/tools/groupmembers",
       "kind": "rest",
+      "method": "PUT",
+      "path": "/groups/:group_id/members/:member_id/approve",
+      "identifiers": {
+        ":group_id": 2,
+        ":member_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/groupmembers",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/groups/:group_id/members/:member_id/override",
+      "identifiers": {
+        ":group_id": 1,
+        ":member_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/groupmembers",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/groups/:group_id/members/:member_id/override",
+      "identifiers": {
+        ":group_id": 1,
+        ":member_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/groupmembers",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/groups/:group_id/members/:member_id/state",
+      "body": [
+        "state"
+      ],
+      "identifiers": {
+        ":group_id": 1,
+        ":member_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/groupmembers",
+      "kind": "rest",
       "method": "GET",
       "path": "/groups/:group_id/members/all/:all_id",
       "identifiers": {
         ":all_id": 3,
         ":group_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/groupmembers",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/groups/:group_id/members/approve_all",
+      "identifiers": {
+        ":group_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/groupmembers",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/:group_id/pending_members",
+      "identifiers": {
+        ":group_id": 2
       }
     },
     {
@@ -9097,6 +10397,66 @@
         ":group_id": 2,
         ":share_id": 2
       }
+    },
+    {
+      "package": "internal/tools/groupmembers",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/g/billable_members/:billable_member_id/indirect",
+      "identifiers": {
+        ":billable_member_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/groupmembers",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/groups/g/members/:member_id/approve",
+      "identifiers": {
+        ":member_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/groupmembers",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/groups/g/members/:member_id/override",
+      "identifiers": {
+        ":member_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/groupmembers",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/groups/g/members/:member_id/override",
+      "identifiers": {
+        ":member_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/groupmembers",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/groups/g/members/:member_id/state",
+      "body": [
+        "state"
+      ],
+      "identifiers": {
+        ":member_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/groupmembers",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/groups/g/members/approve_all"
+    },
+    {
+      "package": "internal/tools/groupmembers",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/g/pending_members"
     },
     {
       "package": "internal/tools/groupmilestones",
@@ -9415,6 +10775,20 @@
       "package": "internal/tools/grouprelationsexport",
       "kind": "rest",
       "method": "GET",
+      "path": "/groups/:group_id/export_relations/download",
+      "query": [
+        "batch_number",
+        "batched",
+        "relation"
+      ],
+      "identifiers": {
+        ":group_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/grouprelationsexport",
+      "kind": "rest",
+      "method": "GET",
       "path": "/groups/:group_id/export_relations/status",
       "query": [
         "order_by",
@@ -9447,6 +10821,15 @@
         "per_page",
         "simple",
         "sort"
+      ]
+    },
+    {
+      "package": "internal/tools/groups",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/discover-cert-based-clusters",
+      "query": [
+        "group_id"
       ]
     },
     {
@@ -9624,6 +11007,15 @@
       "kind": "rest",
       "method": "POST",
       "path": "/groups/:group_id/archive",
+      "identifiers": {
+        ":group_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/groups",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/:group_id/avatar",
       "identifiers": {
         ":group_id": 2
       }
@@ -10012,6 +11404,20 @@
     {
       "package": "internal/tools/groups",
       "kind": "rest",
+      "method": "GET",
+      "path": "/groups/:group_id/hooks/:hook_id/events",
+      "query": [
+        "per_page",
+        "status"
+      ],
+      "identifiers": {
+        ":group_id": 2,
+        ":hook_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/groups",
+      "kind": "rest",
       "method": "POST",
       "path": "/groups/:group_id/hooks/:hook_id/events/:event_id/resend",
       "identifiers": {
@@ -10130,6 +11536,20 @@
         "search",
         "sort",
         "with_custom_attributes"
+      ],
+      "identifiers": {
+        ":group_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/groups",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/:group_id/members",
+      "query": [
+        "query",
+        "show_seat_info",
+        "user_ids[]"
       ],
       "identifiers": {
         ":group_id": 2
@@ -10347,6 +11767,18 @@
     {
       "package": "internal/tools/groups",
       "kind": "rest",
+      "method": "GET",
+      "path": "/groups/:group_id/subgroups",
+      "query": [
+        "search"
+      ],
+      "identifiers": {
+        ":group_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/groups",
+      "kind": "rest",
       "method": "POST",
       "path": "/groups/:group_id/transfer",
       "body": [
@@ -10367,6 +11799,18 @@
         "per_page",
         "search",
         "sort"
+      ],
+      "identifiers": {
+        ":group_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/groups",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/groups/:group_id/transfer_to_organization",
+      "body": [
+        "organization_id"
       ],
       "identifiers": {
         ":group_id": 2
@@ -10408,6 +11852,55 @@
       "kind": "rest",
       "method": "GET",
       "path": "/version"
+    },
+    {
+      "package": "internal/tools/groupsaml",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/:group_id/saml/:saml_id",
+      "identifiers": {
+        ":group_id": 1,
+        ":saml_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/groupsaml",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/:group_id/saml/identities",
+      "identifiers": {
+        ":group_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/groupsaml",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/groups/:group_id/saml/old",
+      "identifiers": {
+        ":group_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/groupsaml",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/:group_id/saml/old",
+      "identifiers": {
+        ":group_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/groupsaml",
+      "kind": "rest",
+      "method": "PATCH",
+      "path": "/groups/:group_id/saml/old",
+      "body": [
+        "extern_uid"
+      ],
+      "identifiers": {
+        ":group_id": 1
+      }
     },
     {
       "package": "internal/tools/groupsaml",
@@ -11012,6 +12505,69 @@
       "package": "internal/tools/groupwikis",
       "kind": "rest",
       "method": "GET",
+      "path": "/groups/:group_id/wiki_pages/:wiki_page_id/notes",
+      "query": [
+        "activity_filter",
+        "sort"
+      ],
+      "identifiers": {
+        ":group_id": 2,
+        ":wiki_page_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/groupwikis",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/groups/:group_id/wiki_pages/:wiki_page_id/notes",
+      "body": [
+        "body"
+      ],
+      "identifiers": {
+        ":group_id": 1,
+        ":wiki_page_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/groupwikis",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/groups/:group_id/wiki_pages/:wiki_page_id/notes/:note_id",
+      "identifiers": {
+        ":group_id": 1,
+        ":note_id": 1,
+        ":wiki_page_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/groupwikis",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/:group_id/wiki_pages/:wiki_page_id/notes/:note_id",
+      "identifiers": {
+        ":group_id": 1,
+        ":note_id": 1,
+        ":wiki_page_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/groupwikis",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/groups/:group_id/wiki_pages/:wiki_page_id/notes/:note_id",
+      "body": [
+        "body"
+      ],
+      "identifiers": {
+        ":group_id": 1,
+        ":note_id": 1,
+        ":wiki_page_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/groupwikis",
+      "kind": "rest",
+      "method": "GET",
       "path": "/groups/:group_id/wikis",
       "identifiers": {
         ":group_id": 1
@@ -11059,6 +12615,16 @@
       "identifiers": {
         ":group_id": 1
       }
+    },
+    {
+      "package": "internal/tools/groupwikis",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/groups/acme/wikis/attachments",
+      "body": [
+        "branch",
+        "file"
+      ]
     },
     {
       "package": "internal/tools/groupwikis",
@@ -11286,6 +12852,35 @@
       ]
     },
     {
+      "package": "internal/tools/instancesshcerts",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/admin/ssh_certificates",
+      "query": [
+        "page",
+        "per_page"
+      ]
+    },
+    {
+      "package": "internal/tools/instancesshcerts",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/admin/ssh_certificates",
+      "body": [
+        "key",
+        "title"
+      ]
+    },
+    {
+      "package": "internal/tools/instancesshcerts",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/admin/ssh_certificates/:ssh_certificate_id",
+      "identifiers": {
+        ":ssh_certificate_id": 2
+      }
+    },
+    {
       "package": "internal/tools/instancevariables",
       "kind": "rest",
       "method": "GET",
@@ -11441,6 +13036,50 @@
       "body": [
         "webhook"
       ]
+    },
+    {
+      "package": "internal/tools/integrations",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/integrations/jira_connect/subscriptions",
+      "body": [
+        "jwt",
+        "namespace_path"
+      ]
+    },
+    {
+      "package": "internal/tools/integrations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/google_cloud/setup/integrations.sh",
+      "query": [
+        "enable_google_cloud_artifact_registry",
+        "google_cloud_artifact_registry_project_id"
+      ],
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/integrations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/google_cloud/setup/runner_deployment_project.sh",
+      "query": [
+        "google_cloud_project_id"
+      ],
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/integrations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/integrations",
+      "identifiers": {
+        ":project_id": 1
+      }
     },
     {
       "package": "internal/tools/integrations",
@@ -11634,15 +13273,6 @@
       ],
       "identifiers": {
         ":project_id": 2
-      }
-    },
-    {
-      "package": "internal/tools/integrations",
-      "kind": "rest",
-      "method": "GET",
-      "path": "/projects/:project_id/services",
-      "identifiers": {
-        ":project_id": 1
       }
     },
     {
@@ -13824,6 +15454,36 @@
       }
     },
     {
+      "package": "internal/tools/license",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/license/:license_id",
+      "identifiers": {
+        ":license_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/license",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/license/:license_id/refresh_billable_users",
+      "identifiers": {
+        ":license_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/license",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/license/usage_export"
+    },
+    {
+      "package": "internal/tools/license",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/licenses"
+    },
+    {
       "package": "internal/tools/licensetemplates",
       "kind": "rest",
       "method": "GET",
@@ -14039,6 +15699,20 @@
       "path": "/member_roles/:member_role_id",
       "identifiers": {
         ":member_role_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/members",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/members",
+      "query": [
+        "query",
+        "show_seat_info",
+        "user_ids[]"
+      ],
+      "identifiers": {
+        ":project_id": 2
       }
     },
     {
@@ -16256,6 +17930,98 @@
       "path": "/orbit/skills/orbit/references/100%25%20a%2520b.md"
     },
     {
+      "package": "internal/tools/organizations",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/organizations",
+      "body": [
+        "avatar",
+        "name",
+        "path",
+        "visibility"
+      ]
+    },
+    {
+      "package": "internal/tools/organizations",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/organizations/:organization_id",
+      "identifiers": {
+        ":organization_id": 3
+      }
+    },
+    {
+      "package": "internal/tools/organizations",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/organizations/:organization_id/restore",
+      "identifiers": {
+        ":organization_id": 3
+      }
+    },
+    {
+      "package": "internal/tools/organizations",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/organizations/:organization_id/transfer_users",
+      "body": [
+        "user_ids"
+      ],
+      "identifiers": {
+        ":organization_id": 3
+      }
+    },
+    {
+      "package": "internal/tools/organizations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/organizations/:organization_id/users",
+      "query": [
+        "cursor",
+        "per_page",
+        "sort"
+      ],
+      "identifiers": {
+        ":organization_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/organizations",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/organizations/:organization_id/users",
+      "body": [
+        "access_level",
+        "username"
+      ],
+      "identifiers": {
+        ":organization_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/organizations",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/organizations/:organization_id/users/:user_id",
+      "identifiers": {
+        ":organization_id": 1,
+        ":user_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/organizations",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/organizations/:organization_id/users/:user_id",
+      "body": [
+        "access_level"
+      ],
+      "identifiers": {
+        ":organization_id": 1,
+        ":user_id": 2
+      }
+    },
+    {
       "package": "internal/tools/packageformats",
       "kind": "rest",
       "method": "GET",
@@ -16345,6 +18111,21 @@
       "kind": "rest",
       "method": "GET",
       "path": "/packages/maven/com/acme/app/maven-metadata.xml"
+    },
+    {
+      "package": "internal/tools/packageformats",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/packages/terraform/modules/v1/my-group/infra/aws/1.0.0/download"
+    },
+    {
+      "package": "internal/tools/packageformats",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/packages/terraform/modules/v1/my-group/infra/aws/1.0.0/file",
+      "query": [
+        "token"
+      ]
     },
     {
       "package": "internal/tools/packageformats",
@@ -17112,6 +18893,15 @@
     {
       "package": "internal/tools/pages",
       "kind": "rest",
+      "method": "PUT",
+      "path": "/projects/:project_id/pages/domains/example.com/verify",
+      "identifiers": {
+        ":project_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/pages",
+      "kind": "rest",
       "method": "DELETE",
       "path": "/projects/:project_id/pages/domains/nonexistent.com",
       "identifiers": {
@@ -17125,6 +18915,15 @@
       "path": "/projects/:project_id/pages/domains/shop.example.com",
       "identifiers": {
         ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/pages",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/pages_access",
+      "identifiers": {
+        ":project_id": 2
       }
     },
     {
@@ -17547,6 +19346,21 @@
       }
     },
     {
+      "package": "internal/tools/placeholderreassignments",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/acme/placeholder_reassignments"
+    },
+    {
+      "package": "internal/tools/placeholderreassignments",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/groups/acme/placeholder_reassignments",
+      "body": [
+        "file"
+      ]
+    },
+    {
       "package": "internal/tools/planlimits",
       "kind": "rest",
       "method": "GET",
@@ -17704,8 +19518,69 @@
     {
       "package": "internal/tools/projectimportexport",
       "kind": "rest",
+      "method": "POST",
+      "path": "/projects/:project_id/export_relations",
+      "body": [
+        "batched"
+      ],
+      "identifiers": {
+        ":project_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/projectimportexport",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/export_relations/download",
+      "query": [
+        "batch_number",
+        "batched",
+        "relation"
+      ],
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/projectimportexport",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/export_relations/status",
+      "query": [
+        "relation"
+      ],
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/projectimportexport",
+      "kind": "rest",
       "method": "GET",
       "path": "/projects/:project_id/import",
+      "identifiers": {
+        ":project_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/projectimportexport",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/projects/:project_id/import/git",
+      "body": [
+        "import_url",
+        "import_url_password",
+        "import_url_user"
+      ],
+      "identifiers": {
+        ":project_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/projectimportexport",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/relation-imports",
       "identifiers": {
         ":project_id": 2
       }
@@ -17771,6 +19646,45 @@
         "override_params[wiki_enabled]",
         "overwrite",
         "path"
+      ]
+    },
+    {
+      "package": "internal/tools/projectimportexport",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/projects/import-relation",
+      "body": [
+        "file",
+        "path",
+        "relation"
+      ]
+    },
+    {
+      "package": "internal/tools/projectimportexport",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/projects/remote-import",
+      "body": [
+        "namespace_path",
+        "override_params",
+        "overwrite",
+        "path",
+        "url"
+      ]
+    },
+    {
+      "package": "internal/tools/projectimportexport",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/projects/remote-import-s3",
+      "body": [
+        "access_key_id",
+        "bucket_name",
+        "file_key",
+        "namespace_id",
+        "path",
+        "region",
+        "secret_access_key"
       ]
     },
     {
@@ -18063,7 +19977,7 @@
         "with_custom_attributes"
       ],
       "identifiers": {
-        ":project_id": 6
+        ":project_id": 7
       }
     },
     {
@@ -18184,6 +20098,59 @@
       "identifiers": {
         ":approval_rule_id": 2,
         ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/projects",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/approval_settings",
+      "query": [
+        "target_branch"
+      ],
+      "identifiers": {
+        ":project_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/projects",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/projects/:project_id/approval_settings/rules",
+      "body": [
+        "approvals_required",
+        "name",
+        "rule_type",
+        "scanners",
+        "user_ids"
+      ],
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/projects",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/projects/:project_id/approval_settings/rules/:rule_id",
+      "identifiers": {
+        ":project_id": 1,
+        ":rule_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/projects",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/projects/:project_id/approval_settings/rules/:rule_id",
+      "body": [
+        "approvals_required",
+        "remove_hidden_groups",
+        "user_ids"
+      ],
+      "identifiers": {
+        ":project_id": 1,
+        ":rule_id": 1
       }
     },
     {
@@ -18493,6 +20460,30 @@
     {
       "package": "internal/tools/projects",
       "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/hooks/:hook_id/events",
+      "query": [
+        "status[]"
+      ],
+      "identifiers": {
+        ":hook_id": 1,
+        ":project_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/projects",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/projects/:project_id/hooks/:hook_id/events/:event_id/resend",
+      "identifiers": {
+        ":event_id": 1,
+        ":hook_id": 1,
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/projects",
+      "kind": "rest",
       "method": "POST",
       "path": "/projects/:project_id/hooks/:hook_id/test/push_events",
       "identifiers": {
@@ -18531,6 +20522,16 @@
       "method": "POST",
       "path": "/projects/:project_id/housekeeping",
       "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/projects",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/projects/:project_id/import_project_members/:import_project_member_id",
+      "identifiers": {
+        ":import_project_member_id": 1,
         ":project_id": 1
       }
     },
@@ -18669,6 +20670,15 @@
       "package": "internal/tools/projects",
       "kind": "rest",
       "method": "POST",
+      "path": "/projects/:project_id/repository_size",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/projects",
+      "kind": "rest",
+      "method": "POST",
       "path": "/projects/:project_id/restore",
       "identifiers": {
         ":project_id": 3
@@ -18696,6 +20706,20 @@
       "identifiers": {
         ":project_id": 2,
         ":share_id": 3
+      }
+    },
+    {
+      "package": "internal/tools/projects",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/share_locations",
+      "query": [
+        "page",
+        "per_page",
+        "search"
+      ],
+      "identifiers": {
+        ":project_id": 2
       }
     },
     {
@@ -18737,6 +20761,20 @@
       "path": "/projects/:project_id/transfer",
       "body": [
         "namespace"
+      ],
+      "identifiers": {
+        ":project_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/projects",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/transfer_locations",
+      "query": [
+        "page",
+        "per_page",
+        "search"
       ],
       "identifiers": {
         ":project_id": 2
@@ -20144,6 +22182,27 @@
       "package": "internal/tools/resourceevents",
       "kind": "rest",
       "method": "GET",
+      "path": "/groups/:group_id/epics/:epic_id/resource_state_events",
+      "identifiers": {
+        ":epic_id": 1,
+        ":group_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/resourceevents",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/:group_id/epics/:epic_id/resource_state_events/:resource_state_event_id",
+      "identifiers": {
+        ":epic_id": 1,
+        ":group_id": 1,
+        ":resource_state_event_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/resourceevents",
+      "kind": "rest",
+      "method": "GET",
       "path": "/groups/acme/epics/:epic_id/resource_label_events",
       "identifiers": {
         ":epic_id": 2
@@ -20157,6 +22216,25 @@
       "identifiers": {
         ":epic_id": 2,
         ":resource_label_event_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/resourceevents",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/g/epics/:epic_id/resource_state_events",
+      "identifiers": {
+        ":epic_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/resourceevents",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/g/epics/:epic_id/resource_state_events/:resource_state_event_id",
+      "identifiers": {
+        ":epic_id": 1,
+        ":resource_state_event_id": 1
       }
     },
     {
@@ -20911,6 +22989,95 @@
       ]
     },
     {
+      "package": "internal/tools/searchadmin",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/admin/knowledge_graph/namespaces"
+    },
+    {
+      "package": "internal/tools/searchadmin",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/admin/knowledge_graph/namespaces/:namespace_id",
+      "identifiers": {
+        ":namespace_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/searchadmin",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/admin/knowledge_graph/namespaces/:namespace_id",
+      "identifiers": {
+        ":namespace_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/searchadmin",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/admin/knowledge_graph/namespaces/my-group"
+    },
+    {
+      "package": "internal/tools/searchadmin",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/admin/search/migrations"
+    },
+    {
+      "package": "internal/tools/searchadmin",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/admin/search/migrations/:migration_id",
+      "identifiers": {
+        ":migration_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/searchadmin",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/admin/search/migrations/BackfillHiddenOnMergeRequests"
+    },
+    {
+      "package": "internal/tools/searchadmin",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/elasticsearch_indexed_namespaces/rollback",
+      "body": [
+        "percentage",
+        "plan"
+      ]
+    },
+    {
+      "package": "internal/tools/searchadmin",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/elasticsearch_indexed_namespaces/rollout",
+      "body": [
+        "percentage",
+        "plan"
+      ]
+    },
+    {
+      "package": "internal/tools/secretsmanager",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/groups/:group_id/secrets_manager/access_token",
+      "identifiers": {
+        ":group_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/secretsmanager",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/projects/:project_id/secrets_manager/access_token",
+      "identifiers": {
+        ":project_id": 2
+      }
+    },
+    {
       "package": "internal/tools/securefiles",
       "kind": "rest",
       "method": "GET",
@@ -20956,6 +23123,16 @@
       "identifiers": {
         ":project_id": 2,
         ":secure_file_id": 3
+      }
+    },
+    {
+      "package": "internal/tools/securefiles",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/secure_files/:secure_file_id/download",
+      "identifiers": {
+        ":project_id": 2,
+        ":secure_file_id": 1
       }
     },
     {
@@ -21199,6 +23376,60 @@
       "kind": "rest",
       "method": "GET",
       "path": "//sidekiq/queue_metrics"
+    },
+    {
+      "package": "internal/tools/sidekiq",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/admin/sidekiq/concurrency_limits/Ci::BuildFinishedWorker"
+    },
+    {
+      "package": "internal/tools/sidekiq",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/admin/sidekiq/concurrency_limits/Ci::BuildFinishedWorker"
+    },
+    {
+      "package": "internal/tools/sidekiq",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/admin/sidekiq/concurrency_limits/Ci::BuildFinishedWorker",
+      "body": [
+        "limit",
+        "ttl"
+      ]
+    },
+    {
+      "package": "internal/tools/sidekiq",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/admin/sidekiq/concurrency_limits/W"
+    },
+    {
+      "package": "internal/tools/sidekiq",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/admin/sidekiq/concurrency_limits/W"
+    },
+    {
+      "package": "internal/tools/sidekiq",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/admin/sidekiq/concurrency_limits/W",
+      "body": [
+        "limit"
+      ]
+    },
+    {
+      "package": "internal/tools/sidekiq",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/admin/sidekiq/queues/default",
+      "query": [
+        "project",
+        "user",
+        "worker_class"
+      ]
     },
     {
       "package": "internal/tools/snippetdiscussions",
@@ -21834,6 +24065,81 @@
       "package": "internal/tools/systemhooks",
       "kind": "rest",
       "method": "DELETE",
+      "path": "/hooks/:hook_id/custom_headers/Authorization",
+      "identifiers": {
+        ":hook_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/systemhooks",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/hooks/:hook_id/custom_headers/X%20Api",
+      "body": [
+        "value"
+      ],
+      "identifiers": {
+        ":hook_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/systemhooks",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/hooks/:hook_id/custom_headers/X-Api",
+      "identifiers": {
+        ":hook_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/systemhooks",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/hooks/:hook_id/custom_headers/X-Api",
+      "body": [
+        "value"
+      ],
+      "identifiers": {
+        ":hook_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/systemhooks",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/hooks/:hook_id/custom_headers/X-Fresh",
+      "body": [
+        "value"
+      ],
+      "identifiers": {
+        ":hook_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/systemhooks",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/hooks/:hook_id/custom_headers/k",
+      "identifiers": {
+        ":hook_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/systemhooks",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/hooks/:hook_id/custom_headers/k",
+      "body": [
+        "value"
+      ],
+      "identifiers": {
+        ":hook_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/systemhooks",
+      "kind": "rest",
+      "method": "DELETE",
       "path": "/hooks/:hook_id/url_variables/:key",
       "identifiers": {
         ":hook_id": 2,
@@ -22055,6 +24361,33 @@
     {
       "package": "internal/tools/terraformstates",
       "kind": "rest",
+      "method": "POST",
+      "path": "/projects/:project_id/terraform/state/prod",
+      "query": [
+        "ID"
+      ],
+      "body": [
+        "lineage",
+        "resources",
+        "serial",
+        "version"
+      ],
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/terraformstates",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/terraform/state/prod%20env",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/terraformstates",
+      "kind": "rest",
       "method": "DELETE",
       "path": "/projects/:project_id/terraform/state/prod.eu/lock",
       "query": [
@@ -22080,6 +24413,47 @@
       ],
       "identifiers": {
         ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/terraformstates",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/terraform/state/prod/versions/:version_id",
+      "identifiers": {
+        ":project_id": 1,
+        ":version_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/terraformstates",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/terraform/state/s",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/terraformstates",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/projects/:project_id/terraform/state/s",
+      "body": [
+        "serial"
+      ],
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/terraformstates",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/terraform/state/s/versions/:version_id",
+      "identifiers": {
+        ":project_id": 1,
+        ":version_id": 2
       }
     },
     {
@@ -22138,6 +24512,51 @@
       "path": "/projects/:project_id/terraform/state/x",
       "identifiers": {
         ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/terraformstates",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/terraform/state_protection_rules",
+      "identifiers": {
+        ":project_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/terraformstates",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/projects/:project_id/terraform/state_protection_rules",
+      "body": [
+        "minimum_access_level_for_write",
+        "state_name"
+      ],
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/terraformstates",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/projects/:project_id/terraform/state_protection_rules/:state_protection_rule_id",
+      "identifiers": {
+        ":project_id": 1,
+        ":state_protection_rule_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/terraformstates",
+      "kind": "rest",
+      "method": "PATCH",
+      "path": "/projects/:project_id/terraform/state_protection_rules/:state_protection_rule_id",
+      "body": [
+        "allowed_from"
+      ],
+      "identifiers": {
+        ":project_id": 1,
+        ":state_protection_rule_id": 1
       }
     },
     {
@@ -22243,6 +24662,16 @@
       }
     },
     {
+      "package": "internal/tools/topics",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/topics/merge",
+      "body": [
+        "source_topic_id",
+        "target_topic_id"
+      ]
+    },
+    {
       "package": "internal/tools/uploads",
       "kind": "rest",
       "method": "GET",
@@ -22277,6 +24706,26 @@
       "identifiers": {
         ":project_id": 1,
         ":upload_id": 3
+      }
+    },
+    {
+      "package": "internal/tools/uploads",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/uploads/:upload_id",
+      "identifiers": {
+        ":project_id": 1,
+        ":upload_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/uploads",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/uploads/:upload_id/shot.png",
+      "identifiers": {
+        ":project_id": 1,
+        ":upload_id": 1
       }
     },
     {
@@ -22317,6 +24766,24 @@
       "kind": "rest",
       "method": "DELETE",
       "path": "/projects/p/uploads/abc123/f.txt"
+    },
+    {
+      "package": "internal/tools/usagedata",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/usage_data/increment_counter",
+      "body": [
+        "event"
+      ]
+    },
+    {
+      "package": "internal/tools/usagedata",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/usage_data/increment_unique_users",
+      "body": [
+        "event"
+      ]
     },
     {
       "package": "internal/tools/usagedata",
@@ -24158,6 +26625,18 @@
     {
       "package": "internal/tools/vulnerabilities",
       "kind": "rest",
+      "method": "POST",
+      "path": "/projects/:project_id/vulnerabilities",
+      "body": [
+        "finding_id"
+      ],
+      "identifiers": {
+        ":project_id": 3
+      }
+    },
+    {
+      "package": "internal/tools/vulnerabilities",
+      "kind": "rest",
       "method": "GET",
       "path": "/projects/:project_id/vulnerabilities/:vulnerability_id/notes",
       "query": [
@@ -24659,6 +27138,852 @@
       }
     },
     {
+      "package": "internal/tools/workitemchildren",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/namespaces/:namespace_id/-/work_items/:work_item_id/children",
+      "query": [
+        "cursor",
+        "features",
+        "fields",
+        "per_page",
+        "state"
+      ],
+      "identifiers": {
+        ":namespace_id": 1,
+        ":work_item_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/workitemchildren",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/namespaces/:namespace_id/-/work_items/:work_item_id/children/:children_id",
+      "body": [
+        "move_after_id",
+        "move_before_id"
+      ],
+      "identifiers": {
+        ":children_id": 2,
+        ":namespace_id": 1,
+        ":work_item_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/workitemchildren",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/-/work_items/:work_item_id/children",
+      "query": [
+        "cursor",
+        "features",
+        "fields",
+        "per_page",
+        "state"
+      ],
+      "identifiers": {
+        ":project_id": 1,
+        ":work_item_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/workitemchildren",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/projects/:project_id/-/work_items/:work_item_id/children/:children_id",
+      "body": [
+        "move_before_id"
+      ],
+      "identifiers": {
+        ":children_id": 2,
+        ":project_id": 1,
+        ":work_item_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/workitemdiscussions",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/groups/:group_id/-/work_items/:work_item_id/discussions/:discussion_id",
+      "body": [
+        "resolved"
+      ],
+      "identifiers": {
+        ":discussion_id": 1,
+        ":group_id": 2,
+        ":work_item_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/workitemdiscussions",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/namespaces/:namespace_id/-/work_items/:work_item_id/discussions",
+      "query": [
+        "cursor"
+      ],
+      "identifiers": {
+        ":namespace_id": 2,
+        ":work_item_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/workitemdiscussions",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/namespaces/:namespace_id/-/work_items/:work_item_id/discussions",
+      "body": [
+        "body",
+        "created_at"
+      ],
+      "identifiers": {
+        ":namespace_id": 2,
+        ":work_item_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/workitemdiscussions",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/namespaces/:namespace_id/-/work_items/:work_item_id/discussions/:discussion_id",
+      "identifiers": {
+        ":discussion_id": 1,
+        ":namespace_id": 2,
+        ":work_item_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/workitemdiscussions",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/namespaces/:namespace_id/-/work_items/:work_item_id/discussions/:discussion_id",
+      "body": [
+        "resolved"
+      ],
+      "identifiers": {
+        ":discussion_id": 1,
+        ":namespace_id": 2,
+        ":work_item_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/workitemdiscussions",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/namespaces/:namespace_id/-/work_items/:work_item_id/discussions/:discussion_id/notes",
+      "query": [
+        "cursor",
+        "per_page"
+      ],
+      "identifiers": {
+        ":discussion_id": 1,
+        ":namespace_id": 2,
+        ":work_item_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/workitemdiscussions",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/namespaces/:namespace_id/-/work_items/:work_item_id/discussions/:discussion_id/notes",
+      "body": [
+        "body",
+        "created_at"
+      ],
+      "identifiers": {
+        ":discussion_id": 1,
+        ":namespace_id": 2,
+        ":work_item_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/workitemdiscussions",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/namespaces/:namespace_id/-/work_items/:work_item_id/discussions/:discussion_id/notes/:note_id",
+      "identifiers": {
+        ":discussion_id": 1,
+        ":namespace_id": 2,
+        ":note_id": 2,
+        ":work_item_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/workitemdiscussions",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/namespaces/:namespace_id/-/work_items/:work_item_id/discussions/:discussion_id/notes/:note_id",
+      "identifiers": {
+        ":discussion_id": 1,
+        ":namespace_id": 2,
+        ":note_id": 2,
+        ":work_item_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/workitemdiscussions",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/namespaces/:namespace_id/-/work_items/:work_item_id/discussions/:discussion_id/notes/:note_id",
+      "body": [
+        "body",
+        "resolved"
+      ],
+      "identifiers": {
+        ":discussion_id": 1,
+        ":namespace_id": 2,
+        ":note_id": 2,
+        ":work_item_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/workitemdiscussions",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/-/work_items/:work_item_id/discussions",
+      "query": [
+        "activity_filter",
+        "cursor",
+        "per_page",
+        "sort"
+      ],
+      "identifiers": {
+        ":project_id": 2,
+        ":work_item_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/workitemdiscussions",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/projects/:project_id/-/work_items/:work_item_id/discussions",
+      "body": [
+        "body",
+        "internal"
+      ],
+      "identifiers": {
+        ":project_id": 2,
+        ":work_item_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/workitemdiscussions",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/-/work_items/:work_item_id/discussions/:discussion_id",
+      "identifiers": {
+        ":discussion_id": 1,
+        ":project_id": 2,
+        ":work_item_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/workitemdiscussions",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/projects/:project_id/-/work_items/:work_item_id/discussions/:discussion_id",
+      "body": [
+        "resolved"
+      ],
+      "identifiers": {
+        ":discussion_id": 1,
+        ":project_id": 2,
+        ":work_item_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/workitemdiscussions",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/-/work_items/:work_item_id/discussions/:discussion_id/notes",
+      "query": [
+        "cursor",
+        "per_page"
+      ],
+      "identifiers": {
+        ":discussion_id": 1,
+        ":project_id": 2,
+        ":work_item_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/workitemdiscussions",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/projects/:project_id/-/work_items/:work_item_id/discussions/:discussion_id/notes",
+      "body": [
+        "body"
+      ],
+      "identifiers": {
+        ":discussion_id": 1,
+        ":project_id": 2,
+        ":work_item_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/workitemdiscussions",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/projects/:project_id/-/work_items/:work_item_id/discussions/:discussion_id/notes/:note_id",
+      "identifiers": {
+        ":discussion_id": 1,
+        ":note_id": 2,
+        ":project_id": 2,
+        ":work_item_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/workitemdiscussions",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/-/work_items/:work_item_id/discussions/:discussion_id/notes/:note_id",
+      "identifiers": {
+        ":discussion_id": 1,
+        ":note_id": 2,
+        ":project_id": 2,
+        ":work_item_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/workitemdiscussions",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/projects/:project_id/-/work_items/:work_item_id/discussions/:discussion_id/notes/:note_id",
+      "body": [
+        "body"
+      ],
+      "identifiers": {
+        ":discussion_id": 1,
+        ":note_id": 2,
+        ":project_id": 2,
+        ":work_item_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/workitemnotes",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/namespaces/:namespace_id/-/work_items/:work_item_id/notes",
+      "query": [
+        "cursor"
+      ],
+      "identifiers": {
+        ":namespace_id": 2,
+        ":work_item_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/workitemnotes",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/namespaces/:namespace_id/-/work_items/:work_item_id/notes",
+      "body": [
+        "body"
+      ],
+      "identifiers": {
+        ":namespace_id": 2,
+        ":work_item_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/workitemnotes",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/namespaces/:namespace_id/-/work_items/:work_item_id/notes/:note_id",
+      "identifiers": {
+        ":namespace_id": 2,
+        ":note_id": 2,
+        ":work_item_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/workitemnotes",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/namespaces/:namespace_id/-/work_items/:work_item_id/notes/:note_id",
+      "identifiers": {
+        ":namespace_id": 2,
+        ":note_id": 2,
+        ":work_item_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/workitemnotes",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/namespaces/:namespace_id/-/work_items/:work_item_id/notes/:note_id",
+      "body": [
+        "body"
+      ],
+      "identifiers": {
+        ":namespace_id": 2,
+        ":note_id": 2,
+        ":work_item_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/workitemnotes",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/-/work_items/:work_item_id/notes",
+      "query": [
+        "activity_filter",
+        "cursor",
+        "order_by",
+        "per_page",
+        "sort"
+      ],
+      "identifiers": {
+        ":project_id": 2,
+        ":work_item_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/workitemnotes",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/projects/:project_id/-/work_items/:work_item_id/notes",
+      "body": [
+        "body",
+        "created_at",
+        "internal"
+      ],
+      "identifiers": {
+        ":project_id": 2,
+        ":work_item_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/workitemnotes",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/projects/:project_id/-/work_items/:work_item_id/notes/:note_id",
+      "identifiers": {
+        ":note_id": 2,
+        ":project_id": 2,
+        ":work_item_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/workitemnotes",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/-/work_items/:work_item_id/notes/:note_id",
+      "identifiers": {
+        ":note_id": 2,
+        ":project_id": 2,
+        ":work_item_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/workitemnotes",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/projects/:project_id/-/work_items/:work_item_id/notes/:note_id",
+      "body": [
+        "body"
+      ],
+      "identifiers": {
+        ":note_id": 2,
+        ":project_id": 2,
+        ":work_item_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/workitemrelations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/:group_id/-/work_items/:work_item_id/award_emoji",
+      "query": [
+        "cursor",
+        "per_page"
+      ],
+      "identifiers": {
+        ":group_id": 1,
+        ":work_item_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/workitemrelations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/:group_id/-/work_items/:work_item_id/closing_merge_requests",
+      "query": [
+        "cursor",
+        "per_page"
+      ],
+      "identifiers": {
+        ":group_id": 1,
+        ":work_item_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/workitemrelations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/:group_id/-/work_items/:work_item_id/current_user_todos",
+      "query": [
+        "cursor",
+        "per_page"
+      ],
+      "identifiers": {
+        ":group_id": 1,
+        ":work_item_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/workitemrelations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/:group_id/-/work_items/:work_item_id/email_participants",
+      "query": [
+        "cursor",
+        "fields",
+        "per_page"
+      ],
+      "identifiers": {
+        ":group_id": 1,
+        ":work_item_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/workitemrelations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/:group_id/-/work_items/:work_item_id/feature_flags",
+      "query": [
+        "cursor",
+        "per_page"
+      ],
+      "identifiers": {
+        ":group_id": 1,
+        ":work_item_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/workitemrelations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/:group_id/-/work_items/:work_item_id/linked_items",
+      "query": [
+        "cursor",
+        "per_page"
+      ],
+      "identifiers": {
+        ":group_id": 1,
+        ":work_item_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/workitemrelations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/:group_id/-/work_items/:work_item_id/linked_resources",
+      "query": [
+        "cursor",
+        "per_page"
+      ],
+      "identifiers": {
+        ":group_id": 1,
+        ":work_item_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/workitemrelations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/:group_id/-/work_items/:work_item_id/related_branches",
+      "query": [
+        "cursor",
+        "per_page"
+      ],
+      "identifiers": {
+        ":group_id": 1,
+        ":work_item_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/workitemrelations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/:group_id/-/work_items/:work_item_id/related_merge_requests",
+      "query": [
+        "cursor",
+        "per_page"
+      ],
+      "identifiers": {
+        ":group_id": 1,
+        ":work_item_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/workitemrelations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/g/-/work_items/:work_item_id/email_participants",
+      "identifiers": {
+        ":work_item_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/workitemrelations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/namespaces/:namespace_id/-/work_items/:work_item_id/award_emoji",
+      "query": [
+        "cursor",
+        "per_page"
+      ],
+      "identifiers": {
+        ":namespace_id": 1,
+        ":work_item_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/workitemrelations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/namespaces/:namespace_id/-/work_items/:work_item_id/closing_merge_requests",
+      "query": [
+        "cursor",
+        "per_page"
+      ],
+      "identifiers": {
+        ":namespace_id": 1,
+        ":work_item_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/workitemrelations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/namespaces/:namespace_id/-/work_items/:work_item_id/current_user_todos",
+      "query": [
+        "cursor",
+        "per_page"
+      ],
+      "identifiers": {
+        ":namespace_id": 1,
+        ":work_item_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/workitemrelations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/namespaces/:namespace_id/-/work_items/:work_item_id/email_participants",
+      "query": [
+        "cursor",
+        "per_page"
+      ],
+      "identifiers": {
+        ":namespace_id": 1,
+        ":work_item_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/workitemrelations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/namespaces/:namespace_id/-/work_items/:work_item_id/feature_flags",
+      "query": [
+        "cursor",
+        "per_page"
+      ],
+      "identifiers": {
+        ":namespace_id": 1,
+        ":work_item_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/workitemrelations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/namespaces/:namespace_id/-/work_items/:work_item_id/linked_items",
+      "query": [
+        "cursor",
+        "features",
+        "fields",
+        "link_type",
+        "per_page",
+        "state"
+      ],
+      "identifiers": {
+        ":namespace_id": 1,
+        ":work_item_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/workitemrelations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/namespaces/:namespace_id/-/work_items/:work_item_id/linked_resources",
+      "query": [
+        "cursor",
+        "per_page"
+      ],
+      "identifiers": {
+        ":namespace_id": 1,
+        ":work_item_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/workitemrelations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/namespaces/:namespace_id/-/work_items/:work_item_id/related_branches",
+      "query": [
+        "cursor",
+        "per_page"
+      ],
+      "identifiers": {
+        ":namespace_id": 1,
+        ":work_item_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/workitemrelations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/namespaces/:namespace_id/-/work_items/:work_item_id/related_merge_requests",
+      "query": [
+        "cursor",
+        "per_page"
+      ],
+      "identifiers": {
+        ":namespace_id": 1,
+        ":work_item_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/workitemrelations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/-/work_items/:work_item_id/award_emoji",
+      "query": [
+        "cursor",
+        "per_page"
+      ],
+      "identifiers": {
+        ":project_id": 1,
+        ":work_item_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/workitemrelations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/-/work_items/:work_item_id/closing_merge_requests",
+      "query": [
+        "cursor",
+        "per_page"
+      ],
+      "identifiers": {
+        ":project_id": 1,
+        ":work_item_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/workitemrelations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/-/work_items/:work_item_id/current_user_todos",
+      "query": [
+        "cursor",
+        "per_page",
+        "state"
+      ],
+      "identifiers": {
+        ":project_id": 1,
+        ":work_item_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/workitemrelations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/-/work_items/:work_item_id/email_participants",
+      "query": [
+        "cursor",
+        "per_page"
+      ],
+      "identifiers": {
+        ":project_id": 1,
+        ":work_item_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/workitemrelations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/-/work_items/:work_item_id/feature_flags",
+      "query": [
+        "cursor",
+        "per_page"
+      ],
+      "identifiers": {
+        ":project_id": 1,
+        ":work_item_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/workitemrelations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/-/work_items/:work_item_id/linked_items",
+      "query": [
+        "cursor",
+        "fields",
+        "per_page"
+      ],
+      "identifiers": {
+        ":project_id": 1,
+        ":work_item_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/workitemrelations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/-/work_items/:work_item_id/linked_resources",
+      "query": [
+        "cursor",
+        "per_page"
+      ],
+      "identifiers": {
+        ":project_id": 1,
+        ":work_item_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/workitemrelations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/-/work_items/:work_item_id/related_branches",
+      "query": [
+        "cursor",
+        "per_page"
+      ],
+      "identifiers": {
+        ":project_id": 1,
+        ":work_item_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/workitemrelations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/-/work_items/:work_item_id/related_merge_requests",
+      "query": [
+        "cursor",
+        "per_page"
+      ],
+      "identifiers": {
+        ":project_id": 1,
+        ":work_item_id": 1
+      }
+    },
+    {
       "package": "internal/tools/workitems",
       "kind": "graphql",
       "method": "POST",
@@ -24841,6 +28166,74 @@
         "id",
         "last"
       ]
+    },
+    {
+      "package": "internal/tools/zoekt",
+      "kind": "rest",
+      "method": "PATCH",
+      "path": "/admin/zoekt/namespaces/:namespace_id",
+      "body": [
+        "number_of_replicas_override"
+      ],
+      "identifiers": {
+        ":namespace_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/zoekt",
+      "kind": "rest",
+      "method": "PATCH",
+      "path": "/admin/zoekt/namespaces/my-group",
+      "body": [
+        "number_of_replicas_override"
+      ]
+    },
+    {
+      "package": "internal/tools/zoekt",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/admin/zoekt/projects/:project_id/index",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/zoekt",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/admin/zoekt/shards"
+    },
+    {
+      "package": "internal/tools/zoekt",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/admin/zoekt/shards/:shard_id/indexed_namespaces",
+      "identifiers": {
+        ":shard_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/zoekt",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/admin/zoekt/shards/:shard_id/indexed_namespaces/:indexed_namespace_id",
+      "identifiers": {
+        ":indexed_namespace_id": 1,
+        ":shard_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/zoekt",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/admin/zoekt/shards/:shard_id/indexed_namespaces/:indexed_namespace_id",
+      "body": [
+        "search"
+      ],
+      "identifiers": {
+        ":indexed_namespace_id": 1,
+        ":shard_id": 2
+      }
     },
     {
       "package": "internal/toolutil",

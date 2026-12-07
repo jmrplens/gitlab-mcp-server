@@ -358,7 +358,13 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 		if err != nil {
 			t.Fatalf(fmtListToolsErr, err)
 		}
-		// 1595 = 1558 + the thirty-seven actions of R-ROUTE layer S7 (issues
+		// 1613 = 1615 - project.google_cloud_integration_script and
+		// project.google_cloud_runner_script, which GitLab.com alone serves
+		// and the catalog withholds from a self-managed instance since the
+		// review of R-ROUTE layer S1 (GitLabDotComOnly, Free on GitLab.com).
+		// The 1615 = 1595 + the twenty Premium admin actions of search and
+		// indexing in R-ROUTE layer S8 (issue 1947). The 1595 was 1558 + the
+		// thirty-seven actions of R-ROUTE layer S7 (issues
 		// 1952 and 1950), nineteen Free and eighteen Premium. The 1558 was
 		// 1526 + the thirty-two admin actions of R-ROUTE layer S6
 		// (issues 1954 and 1948), twenty-four Free, four Premium and four
@@ -371,8 +377,8 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 		// 1605), twenty Free and twenty-one Premium or Ultimate. The 1425 was
 		// 1394 + the thirty-one actions of R-ROUTE layer S2 (issue
 		// 1605), five Free and twenty-six paid. The 1394 was 1363 + the
-		// thirty-one actions of R-ROUTE layer S1, twenty-one Free, six
-		// Premium and four Ultimate (issues 1606, 1615 and 1617;
+		// thirty-one actions of R-ROUTE layer S1, twenty-one Free, eight
+		// Premium and two Ultimate (issues 1606, 1615 and 1617;
 		// expectedEnterpriseDynamicCatalogActions names them). The
 		// 1363 was 1212 + the hundred and fifty-one actions of R-ROUTE wave 5:
 		// the sixty-one Premium virtual_registry.* actions (issue 1616), the
@@ -411,7 +417,7 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 		// 1073 was 1065 + 7 work item saved view actions (get/list/create/
 		// update/delete/subscribe/unsubscribe, Free, client-go v2.62.0)
 		// + 1 Dependency Firewall package evaluation (Premium).
-		const expectedTools = 1595
+		const expectedTools = 1613
 		if len(result.Tools) != expectedTools {
 			t.Errorf("tool count = %d, want %d", len(result.Tools), expectedTools)
 			for _, tool := range result.Tools {
@@ -1589,6 +1595,21 @@ var knownNonKeywordDestructive = map[string]struct{}{
 	"batched_background_operation_stop":  {},
 	"batched_background_migration_pause": {},
 	"detach":                             {},
+	// The search and indexing writes that discard an index. See
+	// searchConfirmedUpdateSpec in internal/tools/adminspecs/search.go:
+	// active_context_connection_activate deactivates the connection that was
+	// active before, which has GitLab drop its indexed data and delete it,
+	// active_context_connection_deactivate has GitLab drop the connection's
+	// indexed data and delete the connection, active_context_dead_queue_clear
+	// discards the items that failed to index, elasticsearch_namespace_rollback
+	// takes namespaces out of the Elasticsearch index (its name holds "search",
+	// a safe keyword), and knowledge_graph_namespace_disable stops the
+	// Knowledge Graph indexing a group.
+	"active_context_connection_activate":   {},
+	"active_context_connection_deactivate": {},
+	"active_context_dead_queue_clear":      {},
+	"elasticsearch_namespace_rollback":     {},
+	"knowledge_graph_namespace_disable":    {},
 	// push_subscription_unregister removes every push subscription of a
 	// device token, another user's included, so the device stops receiving
 	// notifications until it registers again.

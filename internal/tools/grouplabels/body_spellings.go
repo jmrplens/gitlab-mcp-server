@@ -58,13 +58,14 @@ type DeleteByNameInput struct {
 
 // labelSelectorError refuses an update that names both a label ID and a
 // name, or neither, before anything is sent: GitLab declares exactly_one_of
-// :label_id, :name on the route.
+// :label_id, :name on the route. A name of blanks beside a label ID counts as
+// a name, since the request would carry it: only a name left empty leaves
+// the label ID alone.
 func labelSelectorError(labelID *int64, name string) error {
-	hasName := strings.TrimSpace(name) != ""
-	if labelID != nil && hasName {
+	if labelID != nil && name != "" {
 		return fmt.Errorf("%s: send exactly one of label_id or name, not both", opUpdateByBody)
 	}
-	if labelID == nil && !hasName {
+	if labelID == nil && strings.TrimSpace(name) == "" {
 		return fmt.Errorf("%s: exactly one of label_id or name is required", opUpdateByBody)
 	}
 	return nil

@@ -42,7 +42,7 @@ const (
 func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 	return []toolutil.ActionSpec{
 		toolutil.NewReadActionSpec(nameList, toolutil.RouteAction(client, List), options(nameList, toolList)),
-		toolutil.NewReadActionSpec(nameGet, toolutil.RouteAction(client, Get), options(nameGet, toolGet)),
+		toolutil.NewReadActionSpec(nameGet, toolutil.RouteAction(client, Get).WrapNamedNotFound("Group Application", []string{hintApplication}, paramGroupID, paramAppID), options(nameGet, toolGet)),
 		toolutil.NewCreateActionSpec(nameCreate, toolutil.RouteAction(client, Create), options(nameCreate, toolCreate)),
 		toolutil.NewUpdateActionSpec(nameUpdate, toolutil.RouteAction(client, Update), options(nameUpdate, toolUpdate)),
 		toolutil.NewDeleteActionSpec(nameDelete, toolutil.DestructiveVoidAction(client, Delete), options(nameDelete, toolDelete)),

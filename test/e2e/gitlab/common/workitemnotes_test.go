@@ -104,6 +104,12 @@ func assertWorkItemNoteLifecycle(e *harness.Env, s *harness.Session, a workItemN
 		e.T.Errorf("%s answered %+v, want note %d", a.get, got, created.ID)
 	}
 
+	// lib/api/work_items/notes.rb mounts the note update and delete from
+	// GitLab 19.6; an older release stops at the read.
+	if !e.GitLabAtLeast(19, 6) {
+		e.T.Logf("this GitLab predates the work item note update and delete (19.6), so %s and %s are not sent", a.update, a.deleteAction)
+		return
+	}
 	edited := harness.Do[workitemnotes.NoteOutput](s, a.update, withParams(note, map[string]any{"body": body + ", edited"}))
 	if edited.ID != created.ID || edited.Body != body+", edited" {
 		e.T.Errorf("%s answered %+v, want note %d with the new body", a.update, edited, created.ID)

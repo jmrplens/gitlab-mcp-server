@@ -92,6 +92,15 @@ var oauthRefusedRoutes = []oauthDeclaration{
 		Route:  "GET /projects/:id/packages/terraform/modules/:module_name/:module_system/*module_version",
 		Reason: "lib/api/terraform/modules/v1/project_packages.rb:77-83 at v19.5.0-ee authenticates the module downloads, this version's among them, with a personal access token, a deploy token or a job token sent through HTTP Basic with its owner's username and no other; " + reasonAuthenticateWith,
 	},
+	{
+		Route:  "GET /packages/terraform/modules/v1/:module_namespace/:module_name/:module_system/*module_version/download",
+		Reason: "lib/api/terraform/modules/v1/namespace_packages.rb:103-106 at v19.6.1-ee authenticates the namespace module routes, the version's download location among them, with a personal access token, a deploy token or a job token sent as the Bearer token and no other; " + reasonAuthenticateWith,
+	},
+	{
+		Route: "GET /packages/terraform/modules/v1/:module_namespace/:module_name/:module_system/*module_version/file",
+		Reason: "lib/api/terraform/modules/v1/namespace_packages.rb:225-228 at v19.6.1-ee authenticates the archive download with the JWT the download location writes into its token parameter, minted from a personal access token, a deploy token or a job token alone, so an OAuth session, whose location request is refused, has no token to send it; " +
+			reasonAuthenticateWith,
+	},
 	{Route: "GET /projects/:id/packages/conan/v1/files/:package_name/:package_version/:package_username/:package_channel/:recipe_revision/export/:file_name", Reason: reasonConan},
 	{Route: "GET /projects/:id/packages/conan/v1/files/:package_name/:package_version/:package_username/:package_channel/:recipe_revision/package/:conan_package_reference/:package_revision/:file_name", Reason: reasonConan},
 	{Route: "GET /packages/conan/v1/files/:package_name/:package_version/:package_username/:package_channel/:recipe_revision/export/:file_name", Reason: reasonConan},

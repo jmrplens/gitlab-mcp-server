@@ -43,19 +43,19 @@ type SubscriptionAttributes struct {
 
 // SubscriptionGetInput names the namespace whose subscription is read.
 type SubscriptionGetInput struct {
-	NamespaceID toolutil.StringOrInt `json:"namespace_id" jsonschema:"Namespace ID or URL-encoded full path,required"`
+	NamespaceID toolutil.StringOrInt `json:"namespace_id" jsonschema:"Namespace ID or full path, not URL-encoded,required"`
 }
 
 // SubscriptionCreateInput creates a namespace's subscription.
 type SubscriptionCreateInput struct {
-	NamespaceID toolutil.StringOrInt `json:"namespace_id" jsonschema:"Namespace ID or URL-encoded full path,required"`
+	NamespaceID toolutil.StringOrInt `json:"namespace_id" jsonschema:"Namespace ID or full path, not URL-encoded,required"`
 	StartDate   string               `json:"start_date"   jsonschema:"Start date of the subscription, YYYY-MM-DD,required"`
 	SubscriptionAttributes
 }
 
 // SubscriptionUpdateInput changes a namespace's subscription.
 type SubscriptionUpdateInput struct {
-	NamespaceID toolutil.StringOrInt `json:"namespace_id"         jsonschema:"Namespace ID or URL-encoded full path,required"`
+	NamespaceID toolutil.StringOrInt `json:"namespace_id"         jsonschema:"Namespace ID or full path, not URL-encoded,required"`
 	StartDate   *string              `json:"start_date,omitempty" jsonschema:"Start date of the subscription, YYYY-MM-DD"`
 	SubscriptionAttributes
 }
@@ -75,7 +75,7 @@ type NamespaceSubscriptionAttributes struct {
 
 // NamespaceUpdateInput changes a namespace's plan settings.
 type NamespaceUpdateInput struct {
-	NamespaceID                      toolutil.StringOrInt             `json:"namespace_id"                                   jsonschema:"Namespace ID or URL-encoded full path,required"`
+	NamespaceID                      toolutil.StringOrInt             `json:"namespace_id"                                   jsonschema:"Namespace ID or full path, not URL-encoded,required"`
 	SharedRunnersMinutesLimit        *int64                           `json:"shared_runners_minutes_limit,omitempty"         jsonschema:"Compute minutes quota of the namespace"`
 	ExtraSharedRunnersMinutesLimit   *int64                           `json:"extra_shared_runners_minutes_limit,omitempty"   jsonschema:"Extra compute minutes of the namespace"`
 	AdditionalPurchasedStorageSize   *int64                           `json:"additional_purchased_storage_size,omitempty"    jsonschema:"Additional storage purchased for the namespace, in MiB"`
@@ -131,13 +131,20 @@ type SubscriptionOutput struct {
 // API::Entities::Namespace renders it.
 type NamespaceOutput struct {
 	toolutil.HintableOutput
-	ID                               int64   `json:"id"`
-	Name                             string  `json:"name"`
-	Path                             string  `json:"path"`
-	Kind                             string  `json:"kind"`
-	FullPath                         string  `json:"full_path"`
-	ParentID                         *int64  `json:"parent_id,omitempty"`
-	WebURL                           string  `json:"web_url,omitempty"`
+	ID        int64  `json:"id"`
+	Name      string `json:"name"`
+	Path      string `json:"path"`
+	Kind      string `json:"kind"`
+	FullPath  string `json:"full_path"`
+	ParentID  *int64 `json:"parent_id,omitempty"`
+	WebURL    string `json:"web_url,omitempty"`
+	AvatarURL string `json:"avatar_url,omitempty"`
+	// MembersCountWithDescendants, ProjectsCount and RootRepositorySize are
+	// sent for a group, the first to whoever may administer its members and
+	// the other two to an administrator, which this route's caller is.
+	MembersCountWithDescendants      *int64  `json:"members_count_with_descendants,omitempty"`
+	ProjectsCount                    *int64  `json:"projects_count,omitempty"`
+	RootRepositorySize               *int64  `json:"root_repository_size,omitempty"`
 	Plan                             string  `json:"plan,omitempty"`
 	SharedRunnersMinutesLimit        *int64  `json:"shared_runners_minutes_limit"`
 	ExtraSharedRunnersMinutesLimit   *int64  `json:"extra_shared_runners_minutes_limit"`
@@ -146,9 +153,13 @@ type NamespaceOutput struct {
 	BillableMembersCount             *int64  `json:"billable_members_count,omitempty"`
 	SeatsInUse                       *int64  `json:"seats_in_use,omitempty"`
 	MaxSeatsUsed                     *int64  `json:"max_seats_used,omitempty"`
+	MaxSeatsUsedChangedAt            *string `json:"max_seats_used_changed_at,omitempty"`
 	EndDate                          *string `json:"end_date,omitempty"`
 	Trial                            *bool   `json:"trial,omitempty"`
 	TrialEndsOn                      *string `json:"trial_ends_on,omitempty"`
+	// CIMinutesUsage is sent for a top-level namespace to a caller who may
+	// read its compute minutes.
+	CIMinutesUsage *toolutil.CIMinutesUsageOutput `json:"ci_minutes_usage,omitempty"`
 }
 
 // SubscriptionGet reads a namespace's subscription, through GET

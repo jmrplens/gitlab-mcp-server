@@ -22,6 +22,7 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -107,6 +108,8 @@ func TestAdminToken_IdentifyAndRevoke(t *testing.T) {
 		harness.DoVoid(s, actionAdminTokenRevoke, named)
 		after, err := harness.Try[admintokens.Output](s, actionAdminTokenIdentify, named)
 		switch {
+		case err != nil && (!harness.RefusedByGitLab(err) || strings.Contains(err.Error(), harness.FailureForbidden.String())):
+			e.T.Errorf("%s of the revoked token failed with %s, want GitLab's not-found answer or the token marked revoked", actionAdminTokenIdentify, firstLine(err.Error()))
 		case err != nil:
 			e.T.Logf("%s of the revoked token: %s", actionAdminTokenIdentify, firstLine(err.Error()))
 		case after.Revoked == nil || !*after.Revoked:

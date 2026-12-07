@@ -220,13 +220,16 @@ func TestNotes_CarryTheCallersContext(t *testing.T) {
 // TestFormatNoteMarkdown covers the card, the table and the empty page.
 func TestFormatNoteMarkdown(t *testing.T) {
 	note := NoteOutput{ID: 100, Body: "Looks | good"}
+	system := NoteOutput{ID: 101, Body: "changed the page", System: true}
 	cases := map[string]struct {
-		text string
-		want []string
+		text    string
+		want    []string
+		notWant []string
 	}{
-		"card":  {FormatNoteMarkdown(note), []string{"Group Wiki Page Note", "Looks", actionGroupWikiNoteUpdate}},
-		"table": {FormatNoteListMarkdown(NoteListOutput{Notes: []NoteOutput{note}}), []string{"Group Wiki Page Notes", "100", actionGroupWikiNoteGet}},
-		"empty": {FormatNoteListMarkdown(NoteListOutput{}), []string{"No group wiki page notes found."}},
+		"card":        {text: FormatNoteMarkdown(note), want: []string{"Group Wiki Page Note", "Looks", actionGroupWikiNoteUpdate, actionGroupWikiNoteDelete}},
+		"system card": {text: FormatNoteMarkdown(system), want: []string{"System note", "changed the page"}, notWant: []string{actionGroupWikiNoteUpdate, actionGroupWikiNoteDelete}},
+		"table":       {text: FormatNoteListMarkdown(NoteListOutput{Notes: []NoteOutput{note}}), want: []string{"Group Wiki Page Notes", "100", actionGroupWikiNoteGet}},
+		"empty":       {text: FormatNoteListMarkdown(NoteListOutput{}), want: []string{"No group wiki page notes found."}},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -234,6 +237,13 @@ func TestFormatNoteMarkdown(t *testing.T) {
 				t.Run(want, func(t *testing.T) {
 					if !strings.Contains(tc.text, want) {
 						t.Errorf("%s lacks %q:\n%s", name, want, tc.text)
+					}
+				})
+			}
+			for _, notWant := range tc.notWant {
+				t.Run("no "+notWant, func(t *testing.T) {
+					if strings.Contains(tc.text, notWant) {
+						t.Errorf("%s carries %q:\n%s", name, notWant, tc.text)
 					}
 				})
 			}

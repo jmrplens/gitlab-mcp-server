@@ -81,6 +81,29 @@ func TestList_Keyset_SendsThePaginationMode(t *testing.T) {
 	}
 }
 
+// TestList_Keyset_FollowsTheNextLink holds a keyset list to asking for the
+// next page with the query of the next link the previous page published,
+// cursor included, and to publishing the next link of the page it gets.
+func TestList_Keyset_FollowsTheNextLink(t *testing.T) {
+	const (
+		next  = "http://gitlab.example.com/api/v4/admin/data_management/lfs_objects?cursor=eyJpZCI6Mn0&pagination=keyset&per_page=1"
+		after = "http://gitlab.example.com/api/v4/admin/data_management/lfs_objects?cursor=eyJpZCI6M30&pagination=keyset&per_page=1"
+	)
+	var got atomic.Value
+	client := recordingClient(t, http.StatusOK, "["+recordBody+"]", map[string]string{"Link": "<" + after + `>; rel="next"`}, &got)
+	out, err := List(t.Context(), client, ListInput{ModelName: "lfs_objects", PageToken: next})
+	if err != nil {
+		t.Fatalf("error: %v", err)
+	}
+	if req := got.Load().(request); req.path != "/api/v4/admin/data_management/lfs_objects" ||
+		req.query != "cursor=eyJpZCI6Mn0&pagination=keyset&per_page=1" {
+		t.Errorf("request = %+v, want the next link's route and query", req)
+	}
+	if len(out.Records) != 1 || out.Pagination.NextPageToken != after {
+		t.Errorf("page = %+v, want one record and the next link %q", out, after)
+	}
+}
+
 // TestRecordActions_SendTheirRequest holds the read and the two checksum
 // writes to their method, route and body.
 func TestRecordActions_SendTheirRequest(t *testing.T) {

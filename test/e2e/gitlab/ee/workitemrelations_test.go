@@ -15,8 +15,8 @@
 // named, and a refusal would fail the call; the award the fixture puts on
 // the epic is held to being listed. The email participant list is the one
 // GitLab refuses: the epic type has no email participants widget, so the
-// route answers 404 with its own message, which only the mounted route
-// says, and the scenario holds that refusal.
+// route answers 404, and the scenario holds that refusal and the hint the
+// server gives with it.
 
 package ee
 
@@ -82,10 +82,12 @@ func TestWorkItemRelations_GroupEpicAndFeatureFlags_ListOnEveryScope(t *testing.
 
 		// The email participant list is refused rather than empty: GitLab
 		// reads the work item's email participants widget, which only issues,
-		// incidents, tasks and tickets have, and answers an epic with 404 and
-		// a message of the route's own (lib/api/work_items/email_participants.rb).
+		// incidents, tasks and tickets have, and answers an epic with 404
+		// (lib/api/work_items/email_participants.rb). client-go answers every
+		// 404 with its shared ErrNotFound and drops GitLab's message, so the
+		// refusal is held to its class and the hint that names the types.
 		refused := harness.Refused(s, actionGroupWorkItemEmailParticipantList, epic, harness.FailureNotFound)
-		assertMentions(e, string(actionGroupWorkItemEmailParticipantList)+" on an epic", refused, epicEmailParticipantsRefusal)
+		assertMentions(e, string(actionGroupWorkItemEmailParticipantList)+" on an epic", refused, epicEmailParticipantsHint)
 
 		// No REST or GraphQL call links a feature flag to an issue, so both
 		// scopes answer the empty page of a work item that has none.
@@ -135,9 +137,10 @@ func newEpicRelationsFixture(e *harness.Env) epicRelationsFixture {
 // epicAwardName is the emoji the fixture awards on the epic.
 const epicAwardName = "thumbsup"
 
-// epicEmailParticipantsRefusal is what GitLab says when it refuses the email
-// participants of a work item whose type has no such widget, an epic's.
-const epicEmailParticipantsRefusal = "Email participants are not available for this work item type"
+// epicEmailParticipantsHint is what the server's hint says when GitLab
+// refuses the email participants of a work item whose type has no such
+// widget, an epic's.
+const epicEmailParticipantsHint = "only issues, incidents, tasks and tickets have email participants"
 
 // assertEmptyOnEpic reads one list of the epic and holds it to the empty
 // first page an epic answers for what attaches to issues.

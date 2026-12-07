@@ -16,6 +16,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/debiandistributions"
 	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/fixture"
@@ -90,12 +91,16 @@ func assertDebianDistributionLifecycle(e *harness.Env, s *harness.Session, a deb
 	e.T.Helper()
 	scope := map[string]any{a.scope: container}
 	named := withParams(scope, map[string]any{"codename": codename})
+	// The suites carry the codename because GitLab refuses a suite another
+	// distribution of the container already uses, and the surfaces share the
+	// container: one that stopped before its delete would refuse the next.
+	unstable, nextSuite := codename+"-unstable", codename+"-testing"
 
 	created := harness.Do[debiandistributions.Output](s, a.create, withParams(named, map[string]any{
-		"suite": "unstable", "components": []string{"main"}, "architectures": []string{"amd64"},
+		"suite": unstable, "components": []string{"main"}, "architectures": []string{"amd64"},
 	}))
-	if created.Codename != codename || created.Suite != "unstable" || !slices.Contains(created.Components, "main") || !slices.Contains(created.Architectures, "amd64") {
-		e.T.Errorf("%s answered %+v, want %s in unstable with main and amd64", a.create, created, codename)
+	if created.Codename != codename || created.Suite != unstable || !slices.Contains(created.Components, "main") || !slices.Contains(created.Architectures, "amd64") {
+		e.T.Errorf("%s answered %+v, want %s in %s with main and amd64", a.create, created, codename, unstable)
 	}
 
 	listed := harness.Do[debiandistributions.ListOutput](s, a.list, scope)
@@ -106,14 +111,19 @@ func assertDebianDistributionLifecycle(e *harness.Env, s *harness.Session, a deb
 	if got.ID != created.ID {
 		e.T.Errorf("%s answered %+v, want distribution %d", a.get, got, created.ID)
 	}
-	key := harness.Do[debiandistributions.KeyOutput](s, a.keyGet, named)
+	// GitLab generates a distribution's signing key in a Sidekiq job the
+	// create enqueues (Packages::Debian::GenerateDistributionWorker), and
+	// answers the key route 404 until that job has run.
+	key := harness.Eventually(s, a.keyGet, named, 2*time.Second, 2*time.Minute, func(k debiandistributions.KeyOutput) bool {
+		return k.PublicKey != ""
+	})
 	if !strings.Contains(key.PublicKey, "BEGIN PGP PUBLIC KEY BLOCK") {
 		e.T.Errorf("%s answered %q, want an armored public key", a.keyGet, firstLine(key.PublicKey))
 	}
 
-	updated := harness.Do[debiandistributions.Output](s, a.update, withParams(named, map[string]any{"suite": "testing"}))
-	if updated.ID != created.ID || updated.Suite != "testing" {
-		e.T.Errorf("%s answered %+v, want distribution %d in testing", a.update, updated, created.ID)
+	updated := harness.Do[debiandistributions.Output](s, a.update, withParams(named, map[string]any{"suite": nextSuite}))
+	if updated.ID != created.ID || updated.Suite != nextSuite {
+		e.T.Errorf("%s answered %+v, want distribution %d in %s", a.update, updated, created.ID, nextSuite)
 	}
 
 	harness.DoVoid(s, a.deleteDist, named)

@@ -812,6 +812,35 @@ var declaredUndocumentedEndpoints = []endpointDeclaration{
 	{Shape: "/*/*/-/work_items/*/related_branches", Methods: []string{"GET"}, Category: categoryUndocumentedAPI, Reason: workItemRESTReason},
 	{Shape: "/*/*/-/work_items/*/related_merge_requests", Methods: []string{"GET"}, Category: categoryUndocumentedAPI, Reason: workItemRESTReason},
 	{
+		Shape:    "/admin/active_context/...",
+		Category: categoryUndocumentedAPI,
+		Reason: "no page under doc/api spells the ActiveContext API out: ee/lib/api/admin/ai/active_context.rb mounts the " +
+			"connection list, activate and deactivate, the collection update, the enabled namespace update and the dead " +
+			"queue's clear and replay, the live record holds the seven, and the admin.active_context_* actions send them.",
+	},
+	{
+		Shape:    "/admin/zoekt/...",
+		Category: categoryUndocumentedAPI,
+		Reason: "no page under doc/api spells the Zoekt API out: ee/lib/api/admin/search/zoekt.rb mounts the node list, a " +
+			"node's indexed namespaces with their assignment and removal, a namespace's replica override and a project's " +
+			"index, the live record holds the six, and the admin.zoekt_* actions send them.",
+	},
+	{
+		Shape:    "/elasticsearch_indexed_namespaces/*",
+		Methods:  []string{"PUT"},
+		Category: categoryDeprecatedRoute,
+		Reason: "ee/lib/api/elasticsearch_indexed_namespaces.rb marks the rollout and rollback deprecated and for GitLab.com " +
+			"use only, and no page under doc/api spells them out; the live record holds both, and " +
+			"admin.elasticsearch_namespace_rollout and admin.elasticsearch_namespace_rollback send them.",
+	},
+	{
+		Shape:    "/admin/knowledge_graph/namespaces/...",
+		Category: categoryUndocumentedAPI,
+		Reason: "no page under doc/api spells the Knowledge Graph's enabled namespaces out: ee/lib/api/admin/knowledge_graph.rb " +
+			"mounts their list, enable and disable, the live record holds the three, and the admin.knowledge_graph_namespace_* " +
+			"actions send them.",
+	},
+	{
 		Shape:    "//sidekiq/...",
 		Category: categoryClientDefect,
 		Reason: "client-go declares the four Sidekiq routes with a leading slash (sidekiq_metrics.go), against its " +
@@ -842,6 +871,121 @@ var declaredUndocumentedEndpoints = []endpointDeclaration{
 		Category: categoryUndocumentedAPI,
 		Reason: "the provider half of the same pair: ee/lib/api/ldap.rb mounts GET /ldap/:provider/groups, no page " +
 			"under doc/api spells it, the live record holds it, and group.ldap_group_list_for_provider sends it.",
+	},
+	{
+		Shape:    "/admin/batched_background_operations/...",
+		Methods:  []string{"GET", "PUT"},
+		Category: categoryUndocumentedAPI,
+		Reason: "lib/api/admin/batched_background_operations.rb mounts the list, the read, the stop and the restart of " +
+			"the batched background operations introduced in GitLab 19.1, and no page under doc/api spells them, which " +
+			"only the generated OpenAPI documents carry: batched_background_migrations.md documents the older migration " +
+			"routes alone. The live record holds them, and admin.batched_background_operation_list, _get, _stop and " +
+			"_restart send them.",
+	},
+	{
+		Shape:    "/admin/databases/*/dictionary/tables/*",
+		Methods:  []string{"GET"},
+		Category: categoryUndocumentedAPI,
+		Reason: "lib/api/admin/dictionary.rb mounts the read of one table of a database's dictionary, and no page under " +
+			"doc/api spells it, which only the generated OpenAPI documents carry. The live record holds it, and " +
+			"admin.db_dictionary_table_get sends it.",
+	},
+	{
+		Shape:    "/databases/*/dictionary/tables",
+		Methods:  []string{"GET"},
+		Category: categoryUndocumentedAPI,
+		Reason: "lib/api/databases.rb mounts the list of a database's dictionary tables outside /admin, and no page " +
+			"under doc/api spells it, which only the generated OpenAPI documents carry. The live record holds it, and " +
+			"admin.db_dictionary_table_list sends it.",
+	},
+	{
+		Shape:    "/groups/*/epics/*/award_emoji/...",
+		Category: categoryDocumentedInProse,
+		Reason: "emoji_reactions.md lists epics among the awardables and spells as lines only the project routes of " +
+			"issues, merge requests and snippets; ee/lib/ee/api/helpers/award_emoji.rb adds the epic to the awardables " +
+			"lib/api/award_emoji.rb mounts under /groups/:id/epics/:epic_iid. The live record holds the list, the " +
+			"creation, the read and the delete, and group.emoji_epic_list, _create, _get and _delete send them.",
+	},
+	{
+		Shape:    "/groups/*/epics/*/notes/*/award_emoji/...",
+		Category: categoryDocumentedInProse,
+		Reason: "the reactions to an epic's comments, mounted by lib/api/award_emoji.rb for every awardable's notes " +
+			"and spelled by emoji_reactions.md for issue comments alone. The live record holds the list, the creation, " +
+			"the read and the delete, and group.emoji_epic_note_list, _create, _get and _delete send them.",
+	},
+	{
+		Shape:    "/groups/*/epics/*/discussions/*",
+		Methods:  []string{"PUT"},
+		Category: categoryUndocumentedMethod,
+		Reason: "discussions.md documents the GET of one epic thread and not its PUT. lib/api/discussions.rb mounts the " +
+			"resolve for every noteable Noteable.resolvable_types names, Epic included ('Resolve or unresolve an epic " +
+			"discussion'), the live record holds it, and group.epic_discussion_resolve sends it.",
+	},
+	{
+		Shape:    "/groups/*/transfer_to_organization",
+		Methods:  []string{"POST"},
+		Category: categoryUndocumentedAPI,
+		Reason: "lib/api/groups.rb mounts POST :id/transfer_to_organization as an experiment (route_setting :lifecycle, " +
+			":experiment), and no page under doc/api spells it, which only the generated OpenAPI documents carry. The " +
+			"live record holds it, and group.transfer_to_organization sends it.",
+	},
+	{
+		Shape:    "/integrations/jira_connect/subscriptions",
+		Methods:  []string{"POST"},
+		Category: categoryDocumentedElsewhere,
+		Reason: "doc/administration/settings/jira_cloud_app.md lists POST /api/v4/integrations/jira_connect/subscriptions " +
+			"in a table of the routes the GitLab for Jira Cloud app calls, outside doc/api. " +
+			"lib/api/integrations/jira_connect/subscriptions.rb mounts it, the live record holds it, and " +
+			"project.jira_connect_subscribe sends it.",
+	},
+	{
+		Shape:    "/projects/*/approval_settings",
+		Methods:  []string{"GET"},
+		Category: categoryUndocumentedAPI,
+		Reason: "ee/lib/api/project_approval_settings.rb mounts the read the merge request approvals settings page makes, " +
+			"and no page under doc/api spells it: merge_request_approvals.md documents /approval_rules instead. The live " +
+			"record holds it, and project.approval_setting_get sends it.",
+	},
+	{
+		Shape:    "/projects/*/approval_settings/rules/...",
+		Methods:  []string{"POST", "PUT", "DELETE"},
+		Category: categoryUndocumentedAPI,
+		Reason: "the rule writes of the same settings API, mounted by ee/lib/api/project_approval_settings.rb and spelled " +
+			"on no page under doc/api. The live record holds the creation, the update and the delete, and " +
+			"project.approval_setting_rule_create, _update and _delete send them.",
+	},
+	{
+		Shape:    "/projects/*/import/git",
+		Methods:  []string{"POST"},
+		Category: categoryUndocumentedAPI,
+		Reason: "lib/api/project_import.rb mounts POST :id/import/git ('Import a project from a Git URL', introduced in " +
+			"GitLab 18.10), and no page under doc/api spells it, which only the generated OpenAPI documents carry. The " +
+			"live record holds it, and project.import_git sends it.",
+	},
+	{
+		Shape:    "/projects/*/pages_access",
+		Methods:  []string{"GET"},
+		Category: categoryUndocumentedAPI,
+		Reason: "lib/api/projects.rb mounts GET :id/pages_access, which answers 200 when the caller may read the " +
+			"project's Pages, and no page under doc/api spells it, which only the generated OpenAPI documents carry. The " +
+			"live record holds it, and project.pages_access sends it.",
+	},
+	{
+		Shape:    "/projects/*/repository_size",
+		Methods:  []string{"POST"},
+		Category: categoryUndocumentedAPI,
+		Reason: "lib/api/projects.rb mounts POST :id/repository_size, which starts the recalculation of the repository's " +
+			"size, and no page under doc/api spells it, which only the generated OpenAPI documents carry. The live record " +
+			"holds it, and project.repository_size_recalculate sends it.",
+	},
+	{
+		Shape:    "/projects/*/terraform/state_protection_rules/...",
+		Methods:  []string{"GET", "POST", "PATCH", "DELETE"},
+		Category: categoryUndocumentedAPI,
+		Reason: "lib/api/terraform/state_protection_rules.rb mounts the Terraform state protection rules behind the " +
+			"protected_terraform_states feature flag, and no page under doc/api or doc/user spells them, which only the " +
+			"generated OpenAPI documents carry. The live record holds the list, the creation, the update and the " +
+			"delete, and admin.terraform_state_protection_rule_list, _create, _update and _delete send them.",
 	},
 	{
 		Shape:    "/groups/*/labels",

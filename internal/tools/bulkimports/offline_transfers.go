@@ -142,9 +142,12 @@ type OfflineImportEntity struct {
 	DestinationSlug      string `json:"destination_slug,omitempty" jsonschema:"Slug of the imported entity in its new namespace"`
 }
 
-// OfflineImportAll imports every top-level group of an export.
+// OfflineImportAll imports every top-level group of an export. GitLab reads
+// an empty destination_namespace as the instance root, so the handler refuses
+// one left out or empty rather than send it: a field the caller forgot would
+// otherwise recreate the whole export at the root.
 type OfflineImportAll struct {
-	DestinationNamespace string `json:"destination_namespace" jsonschema:"Full path of the namespace the source structure is recreated under. An empty string recreates it at the instance root,required"`
+	DestinationNamespace string `json:"destination_namespace" jsonschema:"Full path of the existing namespace the source structure is recreated under, such as my-group. Required and not empty,required"`
 }
 
 // OfflineImportCreateInput starts an import of an export another instance
@@ -264,6 +267,9 @@ func OfflineImportCreate(ctx context.Context, client *gitlabclient.Client, input
 	}
 	if (len(input.Entities) == 0) == (input.ImportAll == nil) {
 		return MigrationSummary{}, fmt.Errorf("%s: %w", opOfflineImportCreate, errOneImportScope)
+	}
+	if input.ImportAll != nil && strings.TrimSpace(input.ImportAll.DestinationNamespace) == "" {
+		return MigrationSummary{}, toolutil.ErrRequiredString(opOfflineImportCreate, "import_all.destination_namespace")
 	}
 	var imported gl.BulkImport
 	if err := sendOffline(ctx, client, opOfflineImportCreate, http.MethodPost, offlineImportsPath, input, &imported); err != nil {

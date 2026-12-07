@@ -138,7 +138,7 @@ var metadata = map[string]specMeta{
 		overrides:   accessLevelOverride(),
 	},
 	nameUserUpdate: {
-		usage:       "Change the access level (default or owner) a user holds in an organization, naming the user by the ID organization_user_list answers. Requires the organization's owner role or administrator access." + experimentNote,
+		usage:       "Change the access level (default or owner) a user holds in an organization, naming the user by the ID group.organization_user_list answers. Requires the organization's owner role or administrator access." + experimentNote,
 		aliases:     []string{"update organization user", "make organization owner", "change organization access level", "demote organization owner"},
 		related:     []string{actionUserList, actionUserRemove},
 		description: "Update a user's access level in a GitLab organization. Returns: the user's id, username, bot flag and new access level. See also: gitlab_group_organization_user_list, gitlab_group_organization_user_remove.",
@@ -151,7 +151,7 @@ var metadata = map[string]specMeta{
 		description: "Remove a user from a GitLab organization. Returns: a removal confirmation. See also: gitlab_group_organization_user_list, gitlab_group_organization_user_add.",
 	},
 	nameRestore: {
-		usage:       "Restore an organization that organization_delete soft-deleted, by its ID. Administrator only. GitLab answers 400 for an organization that is not soft-deleted.",
+		usage:       "Restore an organization that group.organization_delete soft-deleted, by its ID. Administrator only. GitLab answers 400 for an organization that is not soft-deleted.",
 		aliases:     []string{"restore organization", "undelete organization", "recover deleted organization", "bring back organization"},
 		related:     []string{actionDelete, actionUserList},
 		description: "Restore a soft-deleted GitLab organization (administrator). Returns: the restored organization's id, name, path and visibility. See also: gitlab_group_organization_delete.",

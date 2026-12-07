@@ -41,8 +41,11 @@ const (
 	hintIncrementRateLimited = "GitLab limits how many events a user tracks in a period. Wait before tracking more"
 )
 
-// statusIncremented is the status an increment GitLab accepted publishes.
-const statusIncremented = "incremented"
+// statusAccepted is the status an increment GitLab accepted publishes. It
+// says accepted rather than counted: GitLab answers an event it does not know
+// with the same 200 and ignores it, so the answer proves the request reached
+// the route and nothing about the counter.
+const statusAccepted = "accepted"
 
 // IncrementInput names the event to count.
 type IncrementInput struct {
@@ -92,5 +95,5 @@ func increment(ctx context.Context, client *gitlabclient.Client, op, path string
 		}
 		return IncrementOutput{}, toolutil.WrapErrWithStatusHint(op, err, http.StatusNotFound, hintIncrementNotFound)
 	}
-	return IncrementOutput{Event: input.Event, Status: statusIncremented}, nil
+	return IncrementOutput{Event: input.Event, Status: statusAccepted}, nil
 }

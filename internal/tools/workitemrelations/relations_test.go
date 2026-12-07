@@ -640,3 +640,24 @@ func TestLists_CredentialInPageToken_IsRefusedBeforeAnyRequest(t *testing.T) {
 		t.Errorf("error = %v, want the refusal of the credential under %s", err, opRelatedMRs)
 	}
 }
+
+// TestProjectRelatedMRs_ClosedMergeRequest_PublishesWhoClosedItAndWhen holds
+// a closed merge request to the closing details API::Entities::MergeRequestBasic
+// sends, and to its imported flag and short reference, so a caller needs no
+// second request for them.
+func TestProjectRelatedMRs_ClosedMergeRequest_PublishesWhoClosedItAndWhen(t *testing.T) {
+	const closed = `[{"id":32,"iid":4,"project_id":5,"title":"Drop it","state":"closed","imported":true,"reference":"!4",` +
+		`"closed_by":{"id":2,"username":"maintainer"},"closed_at":"2026-12-02T09:00:00.000Z",` +
+		`"author":{"id":1,"username":"root"},"web_url":"https://gitlab.example.com/g/p/-/merge_requests/4"}]`
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, closed)
+	}))
+	out, err := ProjectRelatedMRs(t.Context(), client, ProjectListInput{ProjectWorkItem: project})
+	if err != nil || len(out.MergeRequests) != 1 {
+		t.Fatalf("ProjectRelatedMRs() = %+v, %v, want the closed merge request", out, err)
+	}
+	mr := out.MergeRequests[0]
+	if mr.ClosedBy == nil || mr.ClosedBy.Username != "maintainer" || mr.ClosedAt != "2026-12-02T09:00:00.000Z" || !mr.Imported || mr.Reference != "!4" {
+		t.Errorf("merge request = %+v, want who closed it, when, the imported flag and the reference", mr)
+	}
+}

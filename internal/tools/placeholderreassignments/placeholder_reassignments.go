@@ -22,12 +22,24 @@ const (
 // none: GitLab reads the content, and the name only labels the file.
 const defaultCSVName = "placeholder_reassignments.csv"
 
-// The hints a refusal carries.
+// The hints a refusal carries. The Owner role is added only where GitLab's
+// answer leaves a missing permission open (withOwnerHint), so a group with
+// nothing to reassign or a file GitLab refused is not sent to look for one.
 const (
-	hintGroup         = "placeholder reassignment works on a top-level group that received a direct transfer import; verify group_id with group.get; requires the Owner role"
+	hintGroup         = "placeholder reassignment works on a top-level group that received a direct transfer import; verify group_id with group.get"
 	hintDownloadLarge = "the CSV file is too large to return in one MCP response; download it from GitLab directly (GET /groups/:id/placeholder_reassignments)"
-	hintUpload        = "upload the CSV group.placeholder_reassignment_download answered with the GitLab username (or GitLab public email) column filled in; placeholder reassignment works on a top-level group that received a direct transfer import and requires the Owner role"
+	hintUpload        = "upload the CSV group.placeholder_reassignment_download answered with the GitLab username (or GitLab public email) column filled in; placeholder reassignment works on a top-level group that received a direct transfer import"
+	hintOwnerRole     = "placeholder reassignment requires the Owner role in the group"
 )
+
+// withOwnerHint adds the Owner role to hint when GitLab's answer leaves a
+// missing permission open.
+func withOwnerHint(err error, hint string) string {
+	if toolutil.IsPermissionRefusal(err) {
+		return hint + "; " + hintOwnerRole
+	}
+	return hint
+}
 
 // GroupInput names the top-level group whose placeholders are read.
 type GroupInput struct {
@@ -74,7 +86,7 @@ func Download(ctx context.Context, client *gitlabclient.Client, input GroupInput
 		if toolutil.IsDownloadTooLarge(err) {
 			return DownloadOutput{}, toolutil.WrapErrWithHint(opDownload, err, hintDownloadLarge)
 		}
-		return DownloadOutput{}, toolutil.WrapErrWithHint(opDownload, err, hintGroup)
+		return DownloadOutput{}, toolutil.WrapErrWithHint(opDownload, err, withOwnerHint(err, hintGroup))
 	}
 	defer body.Close()
 	data, err := toolutil.ReadDownload(opDownload, body, hintDownloadLarge)
@@ -96,17 +108,20 @@ func Upload(ctx context.Context, client *gitlabclient.Client, input UploadInput)
 	if input.GroupID.String() == "" {
 		return UploadOutput{}, toolutil.ErrRequiredString(opUpload, "group_id")
 	}
-	reader, err := toolutil.ReadFileOrBase64(opUpload, input.FilePath, input.ContentBase64)
+	// The file is streamed rather than read whole first: client-go buffers
+	// the multipart body itself, and a second full copy would sit beside it.
+	reader, _, release, err := toolutil.OpenFileOrBase64Source(opUpload, input.FilePath, input.ContentBase64)
 	if err != nil {
 		return UploadOutput{}, err
 	}
+	defer release()
 	filename := input.Filename
 	if filename == "" {
 		filename = defaultCSVName
 	}
 	result, _, err := client.GL().GroupPlaceholderReassignments.ReassignPlaceholders(input.GroupID.String(), reader, filename, gl.WithContext(ctx))
 	if err != nil {
-		return UploadOutput{}, toolutil.WrapErrWithHint(opUpload, err, hintUpload)
+		return UploadOutput{}, toolutil.WrapErrWithHint(opUpload, err, withOwnerHint(err, hintUpload))
 	}
 	out := UploadOutput{GroupID: input.GroupID.String()}
 	if result != nil {

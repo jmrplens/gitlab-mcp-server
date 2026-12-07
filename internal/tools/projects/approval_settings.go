@@ -203,7 +203,7 @@ type ApprovalSettingRuleUpdateInput struct {
 	ProjectID          toolutil.StringOrInt `json:"project_id"                     jsonschema:"Project ID or URL-encoded path,required"`
 	ApprovalRuleID     int64                `json:"approval_rule_id"               jsonschema:"ID of the rule, as project.approval_setting_get lists it,required"`
 	Name               string               `json:"name,omitempty"                 jsonschema:"New name of the rule"`
-	RemoveHiddenGroups *bool                `json:"remove_hidden_groups,omitempty" jsonschema:"Remove the groups the caller cannot see from the rule"`
+	RemoveHiddenGroups *bool                `json:"remove_hidden_groups,omitempty" jsonschema:"Drop the groups the caller cannot see when the rule's groups are replaced. GitLab reads it only beside group_ids, which lists the visible groups to keep: alone it changes nothing, and group_ids [] with it removes the visible groups as well"`
 	ApprovalSettingRuleFields
 }
 

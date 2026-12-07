@@ -12,26 +12,26 @@
       "minimal": 1994
     },
     "reachable_actions": {
-      "free": 1010,
-      "premium": 1263,
-      "ultimate": 1367
+      "free": 1147,
+      "premium": 1503,
+      "ultimate": 1617
     }
   },
   "individual": {
     "free": {
-      "visible_tools": 1006,
-      "tool_schema_tokens": 618438,
-      "reduction_factor_vs_dynamic": 339
+      "visible_tools": 1143,
+      "tool_schema_tokens": 698883,
+      "reduction_factor_vs_dynamic": 383
     },
     "premium": {
-      "visible_tools": 1259,
-      "tool_schema_tokens": 781223,
-      "reduction_factor_vs_dynamic": 428
+      "visible_tools": 1499,
+      "tool_schema_tokens": 911086,
+      "reduction_factor_vs_dynamic": 499
     },
     "ultimate": {
-      "visible_tools": 1363,
-      "tool_schema_tokens": 840959,
-      "reduction_factor_vs_dynamic": 461
+      "visible_tools": 1613,
+      "tool_schema_tokens": 975565,
+      "reduction_factor_vs_dynamic": 535
     }
   }
 }

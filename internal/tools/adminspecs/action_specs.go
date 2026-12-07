@@ -50,6 +50,7 @@ const (
 // these against the package its route's input type comes from, so a
 // copy-pasted constant fails rather than lands.
 const (
+	ownerActiveContext     = "activecontext"
 	ownerAlertManagement   = "alertmanagement"
 	ownerAppStatistics     = "appstatistics"
 	ownerAppearance        = "appearance"
@@ -67,6 +68,7 @@ const (
 	ownerLicense           = "license"
 	ownerMetadata          = "metadata"
 	ownerPlanLimits        = "planlimits"
+	ownerSearchAdmin       = "searchadmin"
 	ownerSecureFiles       = "securefiles"
 	ownerSettings          = "settings"
 	ownerSidekiq           = "sidekiq"
@@ -74,6 +76,7 @@ const (
 	ownerTerraformStates   = "terraformstates"
 	ownerTopics            = "topics"
 	ownerUsageData         = "usagedata"
+	ownerZoekt             = "zoekt"
 )
 
 // adminOwnerTags is the domain tag set each owner package contributes to its
@@ -87,6 +90,7 @@ const (
 // than by action because that is the grain the tags were written at, and it
 // leaves an action free to append its own on top.
 var adminOwnerTags = map[string][]string{
+	ownerActiveContext:     {"active-context", "semantic-search"},
 	ownerAdminTokens:       {"token"},
 	ownerAICatalog:         {"ai-catalog", "duo"},
 	ownerAlertManagement:   {"alert", "metric-image"},
@@ -109,6 +113,7 @@ var adminOwnerTags = map[string][]string{
 	ownerLicense:           {"license"},
 	ownerMetadata:          {"metadata", "version"},
 	ownerPlanLimits:        {"plan-limit"},
+	ownerSearchAdmin:       {"advanced-search", "knowledge-graph"},
 	ownerSecureFiles:       {"secure-file"},
 	ownerSettings:          {"settings", "application_settings"},
 	ownerSidekiq:           {"sidekiq", "metrics"},
@@ -116,6 +121,7 @@ var adminOwnerTags = map[string][]string{
 	ownerTerraformStates:   {"terraform-state"},
 	ownerTopics:            {"topic"},
 	ownerUsageData:         {"usage-data"},
+	ownerZoekt:             {"zoekt", "code-search"},
 }
 
 const (

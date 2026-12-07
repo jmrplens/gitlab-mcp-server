@@ -125,3 +125,25 @@ func TestGroupActionSpecs_TheTokenCreation(t *testing.T) {
 		t.Errorf("usage does not name the %s flag: %q", FeatureFlag, spec.Usage)
 	}
 }
+
+// TestGroupActionSpecs_EncodedGroupPath_IsEscapedOnce holds a group path the
+// caller sent URL-encoded, the form the schema names, to the one escape a
+// plain path gets: the route decodes a group_id carrying %2F before the
+// handler escapes it, so GitLab never reads acme%252Fsub.
+func TestGroupActionSpecs_EncodedGroupPath_IsEscapedOnce(t *testing.T) {
+	for _, groupID := range []string{"acme/sub", "acme%2Fsub", "acme%2fsub"} {
+		t.Run(groupID, func(t *testing.T) {
+			var path atomic.Value
+			specs := GroupActionSpecs(testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				path.Store(r.URL.EscapedPath())
+				testutil.RespondJSON(w, http.StatusCreated, groupTokenJSON)
+			})))
+			if _, err := specs[0].Route.Handler(t.Context(), map[string]any{"group_id": groupID}); err != nil {
+				t.Fatalf("handler error: %v", err)
+			}
+			if got := path.Load(); got != "/api/v4/groups/acme%2Fsub/secrets_manager/access_token" {
+				t.Errorf("path = %v, want the group path escaped once", got)
+			}
+		})
+	}
+}

@@ -236,7 +236,8 @@ func reasonData(t *testing.T, reason string) string {
 // reason.
 const noReasonData = `{"data":{"todo":{"transferFailureReason":null}}}`
 
-// retryAfter sets the pause before the item is read once more for one test.
+// retryAfter sets the pause before each further read of the item for one
+// test.
 func retryAfter(t *testing.T, pause time.Duration) {
 	t.Helper()
 	previous := transferReasonRetry
@@ -248,7 +249,8 @@ func retryAfter(t *testing.T, pause time.Duration) {
 // with a status and a body, and records what the GraphQL requests sent. A
 // version status of 0 fails the test if the version is asked for, and so does
 // a GraphQL status of 0 if a document is sent. A laterGraphqlBody answers
-// every GraphQL request after the first in graphqlBody's place.
+// every GraphQL request from the laterFrom-th on (the second when laterFrom
+// is 0) in graphqlBody's place.
 type reasonGitLab struct {
 	t                *testing.T
 	versionStatus    int
@@ -256,6 +258,7 @@ type reasonGitLab struct {
 	graphqlStatus    int
 	graphqlBody      string
 	laterGraphqlBody string
+	laterFrom        int64
 	versionHits      atomic.Int64
 	graphqlHits      atomic.Int64
 	variables        atomic.Value
@@ -270,7 +273,11 @@ func (g *reasonGitLab) handler() http.HandlerFunc {
 			testutil.RespondJSON(w, g.versionStatus, g.versionBody)
 		case r.Method == http.MethodPost && r.URL.Path == "/api/graphql" && g.graphqlStatus != 0:
 			body := g.graphqlBody
-			if g.graphqlHits.Add(1) > 1 && g.laterGraphqlBody != "" {
+			from := g.laterFrom
+			if from == 0 {
+				from = 2
+			}
+			if g.graphqlHits.Add(1) >= from && g.laterGraphqlBody != "" {
 				body = g.laterGraphqlBody
 			}
 			variables, err := testutil.ParseGraphQLVariables(r)
@@ -390,8 +397,9 @@ func TestTransferFailureReason_ReleaseNotKnown_AsksAnyway(t *testing.T) {
 // failed transfer, and that none of them is read again: GitLab failing the
 // request, a release that does not know the field after all, a fine-grained
 // token refused the item, and an item that is gone. An item that holds no
-// reason is read once more, which
-// TestTransferFailureReason_ItemWithoutAReasonYet_IsReadOnceMore holds.
+// reason is read again, which
+// TestTransferFailureReason_ItemWithoutAReasonYet_IsReadAgainUntilOneArrives
+// holds.
 func TestTransferFailureReason_NoReason_IsSilent(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -428,36 +436,40 @@ func TestTransferFailureReason_NoReason_IsSilent(t *testing.T) {
 	}
 }
 
-// TestTransferFailureReason_ItemWithoutAReasonYet_IsReadOnceMore verifies
-// that an item GitLab answers with no reason is read once more after a pause,
-// and no more. GitLab's worker creates the item and stores the reason a moment
-// later, in two writes (Projects::TransferWorker and
-// Namespaces::Groups::TransferWorker at v19.5.0-ee), so a read between them
-// finds the item without the reason; the second answer is what the call
-// returns, whether it carries the reason or still none.
-func TestTransferFailureReason_ItemWithoutAReasonYet_IsReadOnceMore(t *testing.T) {
+// TestTransferFailureReason_ItemWithoutAReasonYet_IsReadAgainUntilOneArrives
+// verifies that an item GitLab answers with no reason is read again after
+// each pause until an answer carries the reason or no item, and at most
+// transferReasonRereads times. GitLab's worker creates the item and stores
+// the reason a moment later, in two writes (Projects::TransferWorker and
+// Namespaces::Groups::TransferWorker at v19.6.2-ee), and a loaded instance
+// took more than a second between them on a complete e2e run.
+func TestTransferFailureReason_ItemWithoutAReasonYet_IsReadAgainUntilOneArrives(t *testing.T) {
 	tests := []struct {
-		name  string
-		later string
-		want  string
+		name      string
+		later     string
+		laterFrom int64
+		want      string
+		reads     int64
 	}{
-		{name: "the reason stored meanwhile", later: reasonData(t, npmReason), want: npmReason},
-		{name: "still no reason", later: noReasonData, want: ""},
+		{name: "the reason stored by the second read", later: reasonData(t, npmReason), want: npmReason, reads: 2},
+		{name: "the reason stored after three reads without it", later: reasonData(t, npmReason), laterFrom: 4, want: npmReason, reads: 4},
+		{name: "the item gone on a later read", later: `{"data":{"todo":null}}`, laterFrom: 3, want: "", reads: 3},
+		{name: "still no reason", later: noReasonData, want: "", reads: 1 + transferReasonRereads},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			retryAfter(t, time.Millisecond)
 			gitlab := &reasonGitLab{
 				t: t, versionStatus: http.StatusOK, versionBody: version195,
-				graphqlStatus: http.StatusOK, graphqlBody: noReasonData, laterGraphqlBody: tt.later,
+				graphqlStatus: http.StatusOK, graphqlBody: noReasonData, laterGraphqlBody: tt.later, laterFrom: tt.laterFrom,
 			}
 			client := testutil.NewTestClient(t, gitlab.handler())
 
 			if got := TransferFailureReason(t.Context(), client, 1042); got != tt.want {
 				t.Errorf("TransferFailureReason() = %q, want %q", got, tt.want)
 			}
-			if got := gitlab.graphqlHits.Load(); got != 2 {
-				t.Errorf("GraphQL was asked %d times, want twice", got)
+			if got := gitlab.graphqlHits.Load(); got != tt.reads {
+				t.Errorf("GraphQL was asked %d times, want %d", got, tt.reads)
 			}
 		})
 	}
@@ -465,8 +477,8 @@ func TestTransferFailureReason_ItemWithoutAReasonYet_IsReadOnceMore(t *testing.T
 
 // TestTransferFailureReason_CallerGoesAwayDuringThePause_ReadsNoMore verifies
 // that a call whose context ends while it waits to read an item without a
-// reason once more answers no reason at once, and does not read the item
-// again: the pause is an hour, and the context ends half a second in.
+// reason again answers no reason at once, and does not read the item again:
+// the pause is an hour, and the context ends half a second in.
 func TestTransferFailureReason_CallerGoesAwayDuringThePause_ReadsNoMore(t *testing.T) {
 	retryAfter(t, time.Hour)
 	gitlab := &reasonGitLab{
@@ -488,8 +500,8 @@ func TestTransferFailureReason_CallerGoesAwayDuringThePause_ReadsNoMore(t *testi
 // TestTransferFailureReason_CleansTheReason verifies the reason is quoted as
 // one line: control characters and runs of white space are one space, the
 // ends are trimmed, and printable text in any script is kept. A reason that
-// is nothing but white space is no reason, so the item is read once more and
-// gives the same.
+// is nothing but white space is no reason, so the item is read again and
+// gives the same each time.
 func TestTransferFailureReason_CleansTheReason(t *testing.T) {
 	tests := []struct {
 		name   string

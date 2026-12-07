@@ -30,6 +30,11 @@ const flagApprovalGroupRules = "approval_group_rules"
 // listing and raises the approvals it requires. A flag this GitLab does not
 // define belongs to a release the API predates, and the scenario logs it
 // and stops.
+//
+// Each surface makes its own group: a rule that names no approver is
+// GitLab's any_approver rule, of which a group holds one ("any-approver for
+// the group already exists"), so a second surface creating it on a shared
+// group would be refused 400.
 func TestGroupApprovalRules_Lifecycle_CreateListUpdate(t *testing.T) {
 	e := harness.New(t, harness.Needs(harness.NeedAdmin), harness.Locks(harness.LockInstanceGlobal))
 	if !fixture.FeatureDefined(e, flagApprovalGroupRules) {
@@ -38,9 +43,8 @@ func TestGroupApprovalRules_Lifecycle_CreateListUpdate(t *testing.T) {
 	}
 	fixture.PinFeature(e, flagApprovalGroupRules, true)
 
-	harness.SurfacesWith(e, func(e *harness.Env) fixture.Group {
-		return fixture.NewGroup(e, fixture.WithGroupNamePrefix("grprules"))
-	}, func(e *harness.Env, surface harness.Surface, group fixture.Group) {
+	harness.EachSurface(e, func(e *harness.Env, surface harness.Surface) {
+		group := fixture.NewGroup(e, fixture.WithGroupNamePrefix("grprules"))
 		s := e.On(surface)
 		params := map[string]any{"group_id": group.IDParam()}
 		name := e.Name("rule")

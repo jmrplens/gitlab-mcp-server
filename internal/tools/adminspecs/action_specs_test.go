@@ -115,20 +115,27 @@ func TestActionSpecs_OwnerPackage_IsThePackageTheHandlerComesFrom(t *testing.T) 
 }
 
 // TestActionSpecs_DestructiveActions_AreProjectedAsDestructive verifies that
-// the two admin actions that used to declare destructiveHint false on the
-// individual surface alone, marking a migration and unlocking a Terraform
-// state, are served as destructive there too.
+// the admin actions whose names do not say they destroy anything are served
+// as destructive on the individual surface too: the two that used to declare
+// destructiveHint false there alone, marking a migration and unlocking a
+// Terraform state, and the three search updates searchConfirmedUpdateSpec
+// builds, among them the activation of an ActiveContext connection, which
+// has GitLab drop the index of the connection active before it.
 //
-// Both are registered through NewDeleteActionSpec, so the individual handler
-// demands confirm for them exactly as the dynamic and meta dispatchers do. MCP
-// defines destructiveHint false as "only additive updates", which neither is,
+// The first two are registered through NewDeleteActionSpec and the other
+// three through searchConfirmedUpdateSpec, so the individual handler demands
+// confirm for each exactly as the dynamic and meta dispatchers do. MCP
+// defines destructiveHint false as "only additive updates", which none is,
 // and a client that decides from the hint whether to ask its user would have
 // sent the call without asking and met the server's own confirmation instead.
 // The assertion reads the projected tool rather than the override field,
 // because what a client is told is the annotation.
 func TestActionSpecs_DestructiveActions_AreProjectedAsDestructive(t *testing.T) {
 	specs := specsByName(t, ActionSpecs(nil))
-	for _, name := range []string{"db_migration_mark", "terraform_state_unlock"} {
+	for _, name := range []string{
+		"db_migration_mark", "terraform_state_unlock",
+		"active_context_connection_activate", "active_context_connection_deactivate", "elasticsearch_namespace_rollback",
+	} {
 		t.Run(name, func(t *testing.T) {
 			spec := specs[name]
 			if !spec.Destructive || !spec.Route.Destructive {
@@ -630,6 +637,7 @@ func TestActionSpecs_InputSchemaOverrides_CoverExactlyTheDocumentedActions(t *te
 	slices.Sort(overridden)
 
 	want := []string{
+		"active_context_namespace_update",
 		"broadcast_message_create",
 		"broadcast_message_update",
 		"bulk_import_entity_list",
@@ -644,6 +652,8 @@ func TestActionSpecs_InputSchemaOverrides_CoverExactlyTheDocumentedActions(t *te
 		"data_management_list",
 		"db_dictionary_table_list",
 		"db_migration_mark",
+		"elasticsearch_namespace_rollback",
+		"elasticsearch_namespace_rollout",
 		"feature_set",
 		"import_bitbucket",
 		"import_bitbucket_server",

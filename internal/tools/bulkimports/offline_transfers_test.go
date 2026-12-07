@@ -106,12 +106,12 @@ func TestOfflineCreates_SendTheBucketAndPublishNoCredential(t *testing.T) {
 	}
 	imported, err := OfflineImportCreate(t.Context(), offlineClient(t, http.StatusCreated,
 		`{"id":9,"status":"created","source_type":"offline","created_at":"2026-12-04T10:00:00Z","updated_at":"2026-12-04T10:00:00Z"}`, &got),
-		OfflineImportCreateInput{ObjectStorageInput: awsStorage(), ExportPrefix: "export_4", ImportAll: &OfflineImportAll{}})
+		OfflineImportCreateInput{ObjectStorageInput: awsStorage(), ExportPrefix: "export_4", ImportAll: &OfflineImportAll{DestinationNamespace: "imported"}})
 	if err != nil {
 		t.Fatalf("import error: %v", err)
 	}
 	req = got.Load().(offlineRequest)
-	if req.path != "/api/v4/offline_imports" || !strings.Contains(req.body, `"export_prefix":"export_4","import_all":{"destination_namespace":""}`) {
+	if req.path != "/api/v4/offline_imports" || !strings.Contains(req.body, `"export_prefix":"export_4","import_all":{"destination_namespace":"imported"}`) {
 		t.Errorf("import request = %+v", req)
 	}
 	if imported.ID != 9 || imported.SourceType != "offline" {
@@ -173,9 +173,17 @@ func TestOfflineCreates_Refusals_SendNothing(t *testing.T) {
 			_, err := OfflineImportCreate(ctx, client, OfflineImportCreateInput{ObjectStorageInput: awsStorage(), ExportPrefix: "e"})
 			return err
 		}},
+		{name: "import all without a destination", want: "import_all.destination_namespace", call: func(ctx context.Context) error {
+			_, err := OfflineImportCreate(ctx, client, OfflineImportCreateInput{ObjectStorageInput: awsStorage(), ExportPrefix: "e", ImportAll: &OfflineImportAll{}})
+			return err
+		}},
+		{name: "import all with a blank destination", want: "import_all.destination_namespace", call: func(ctx context.Context) error {
+			_, err := OfflineImportCreate(ctx, client, OfflineImportCreateInput{ObjectStorageInput: awsStorage(), ExportPrefix: "e", ImportAll: &OfflineImportAll{DestinationNamespace: "  "}})
+			return err
+		}},
 		{name: "import with both scopes", want: "entities or import_all", call: func(ctx context.Context) error {
 			_, err := OfflineImportCreate(ctx, client, OfflineImportCreateInput{
-				ObjectStorageInput: awsStorage(), ExportPrefix: "e", ImportAll: &OfflineImportAll{},
+				ObjectStorageInput: awsStorage(), ExportPrefix: "e", ImportAll: &OfflineImportAll{DestinationNamespace: "d"},
 				Entities: []OfflineImportEntity{{SourceType: "group_entity", SourceFullPath: "g", DestinationNamespace: "d"}},
 			})
 			return err
@@ -243,7 +251,7 @@ func TestOfflineRequests_CarryTheCallersContext(t *testing.T) {
 			return err
 		}},
 		{name: "import", call: func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := OfflineImportCreate(ctx, c, OfflineImportCreateInput{ObjectStorageInput: awsStorage(), ExportPrefix: "e", ImportAll: &OfflineImportAll{}})
+			_, err := OfflineImportCreate(ctx, c, OfflineImportCreateInput{ObjectStorageInput: awsStorage(), ExportPrefix: "e", ImportAll: &OfflineImportAll{DestinationNamespace: "d"}})
 			return err
 		}},
 	}

@@ -6,8 +6,11 @@ package workitemrest
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 
+	"github.com/hashicorp/go-retryablehttp"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
@@ -38,6 +41,41 @@ const FlagHint = "GitLab serves the work item REST API only while the work_item_
 // route of the API carries.
 func NotFoundHint(verify string) string {
 	return verify + "; " + FlagHint
+}
+
+// NotFoundOutput is what a read of the API answers in place of GitLab's 404:
+// the object, named by the parameters the caller sent, as an informational
+// result rather than an error, so an ordinary missing read is not logged as a
+// failure of the server.
+type NotFoundOutput struct {
+	Resource   string
+	Identifier string
+}
+
+// WrapNotFound turns the 404 of a read into a [NotFoundOutput] naming
+// resource by the parameters given, in order, as the caller wrote them. The
+// result carries [FlagHint], since the flag being off answers the same 404.
+func WrapNotFound(route toolutil.ActionRoute, resource string, params ...string) toolutil.ActionRoute {
+	return route.WrapNotFound(func(values map[string]any) any {
+		parts := make([]string, 0, len(params))
+		for _, name := range params {
+			parts = append(parts, name+" "+toolutil.ParamText(values[name]))
+		}
+		return NotFoundOutput{Resource: resource, Identifier: strings.Join(parts, ", ")}
+	})
+}
+
+// formatNotFound renders a [NotFoundOutput] as the not-found result, with the
+// flag and the work item to verify.
+func formatNotFound(out NotFoundOutput) *mcp.CallToolResult {
+	return toolutil.NotFoundResult(out.Resource, out.Identifier,
+		FlagHint,
+		"Verify the work item with issue.work_item_get, and list what it holds before naming one by its ID",
+	)
+}
+
+func init() {
+	toolutil.RegisterMarkdownResult(formatNotFound)
 }
 
 // RequireTarget refuses, under op and before any request, a call whose
@@ -123,7 +161,21 @@ func (p CursorPage) Cursor() string {
 
 // Continuation is the request option a list passes last: a next link a
 // previous page published becomes the whole query of the request, so the
-// cursor and every filter go back as GitLab wrote them.
+// cursor and every filter go back as GitLab wrote them. A per_page the call
+// names is set over the link's, since the page size is the caller's to
+// choose page by page and is no filter of the listing.
 func (p CursorPage) Continuation() gl.RequestOptionFunc {
-	return toolutil.KeysetContinuation(toolutil.KeysetPaginationInput{PageToken: p.PageToken})
+	link := toolutil.KeysetContinuation(toolutil.KeysetPaginationInput{PageToken: p.PageToken})
+	if p.PerPage <= 0 {
+		return link
+	}
+	return func(req *retryablehttp.Request) error {
+		if err := link(req); err != nil {
+			return err
+		}
+		query := req.URL.Query()
+		query.Set("per_page", strconv.Itoa(p.PerPage))
+		req.URL.RawQuery = query.Encode()
+		return nil
+	}
 }

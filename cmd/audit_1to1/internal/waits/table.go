@@ -1157,10 +1157,13 @@ var upstreamWaits = []Entry{
 		Reason: "client-go's ResourceStateEventsService models the state events of an issue and of a merge request and not those lib/api/resource_state_events.rb mounts for a group epic, so group.event_epic_state_list and get send their request through NewRequest and decode client-go's StateEvent",
 	},
 	{
-		Category:   CategoryUpstream,
-		Sites:      []string{"epicdiscussions.Resolve"},
-		Predicates: []Predicate{NoMethodFor{Route: "PUT /groups/:/epics/:/discussions/:"}},
-		Reason:     "client-go's DiscussionsService resolves a merge request thread and models no epic discussion route, so group.epic_discussion_resolve sends the PUT lib/api/discussions.rb mounts for the Epic noteable through NewRequest and decodes client-go's Discussion; the other epic discussion actions take the work item GraphQL API, which resolves no epic thread",
+		Category: CategoryUpstream,
+		Sites:    []string{"epicdiscussions.Resolve"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "PUT /groups/:/epics/:/discussions/:"},
+			LacksKey{Type: "Note", Key: "imported"},
+		},
+		Reason: "client-go's DiscussionsService resolves a merge request thread and models no epic discussion route, so group.epic_discussion_resolve sends the PUT lib/api/discussions.rb mounts for the Epic noteable through NewRequest and decodes client-go's Discussion, reading from the same answer the imported flag of each note, which GitLab's Note entity exposes and client-go's Note lacks; the other epic discussion actions take the work item GraphQL API, which resolves no epic thread",
 	},
 	{
 		Category: CategoryUpstream,
@@ -1456,6 +1459,56 @@ var upstreamWaits = []Entry{
 		},
 		Reason: "client-go's NamespacesService reads namespaces and models none of the billing routes GitLab's subscription portal drives, nor the credit card validation of a user, so the admin.namespace_*, admin.storage_limit_exclusion_* and admin.credit_card_validation_update actions send each route through NewRequest",
 	},
+	{
+		Category: CategoryUpstream,
+		Sites:    []string{"activecontext.send"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "GET /admin/active_context/connections"},
+			NoMethodFor{Route: "PUT /admin/active_context/connections/activate"},
+			NoMethodFor{Route: "PUT /admin/active_context/connections/deactivate"},
+			NoMethodFor{Route: "PUT /admin/active_context/collections/:"},
+			NoMethodFor{Route: "PUT /admin/active_context/code/enabled_namespaces"},
+			NoMethodFor{Route: "DELETE /admin/active_context/dead_queue"},
+			NoMethodFor{Route: "POST /admin/active_context/dead_queue/replay"},
+		},
+		Reason: "client-go models none of the ActiveContext API (ee/lib/api/admin/ai/active_context.rb), so the admin.active_context_* actions send each route through NewRequest and decode the connection, collection and enabled namespace into types of their own",
+	},
+	{
+		Category: CategoryUpstream,
+		Sites:    []string{"zoekt.send"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "GET /admin/zoekt/shards"},
+			NoMethodFor{Route: "GET /admin/zoekt/shards/:/indexed_namespaces"},
+			NoMethodFor{Route: "PUT /admin/zoekt/shards/:/indexed_namespaces/:"},
+			NoMethodFor{Route: "DELETE /admin/zoekt/shards/:/indexed_namespaces/:"},
+			NoMethodFor{Route: "PATCH /admin/zoekt/namespaces/:"},
+			NoMethodFor{Route: "PUT /admin/zoekt/projects/:/index"},
+		},
+		Reason: "client-go models none of the Zoekt API (ee/lib/api/admin/search/zoekt.rb), so the admin.zoekt_* actions send each route through NewRequest and decode the node and the indexed namespace into types of their own",
+	},
+	{
+		Category: CategoryUpstream,
+		Sites:    []string{"searchadmin.send"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "GET /admin/search/migrations"},
+			NoMethodFor{Route: "GET /admin/search/migrations/:"},
+			NoMethodFor{Route: "PUT /elasticsearch_indexed_namespaces/rollout"},
+			NoMethodFor{Route: "PUT /elasticsearch_indexed_namespaces/rollback"},
+			NoMethodFor{Route: "GET /admin/knowledge_graph/namespaces"},
+			NoMethodFor{Route: "PUT /admin/knowledge_graph/namespaces/:"},
+			NoMethodFor{Route: "DELETE /admin/knowledge_graph/namespaces/:"},
+		},
+		Reason: "client-go models neither the advanced search migrations, the Elasticsearch namespace rollout nor the Knowledge Graph's enabled namespaces, so admin.search_migration_*, admin.elasticsearch_namespace_* and admin.knowledge_graph_namespace_* send each route through NewRequest and decode the migration and the enabled namespace into types of their own",
+	},
+	{
+		Category: CategoryUpstream,
+		Sites:    []string{"ee.enableZoektIndexing"},
+		Predicates: []Predicate{
+			LacksKey{Type: "Settings", Key: "zoekt_indexing_enabled"},
+			LacksKey{Type: "UpdateSettingsOptions", Key: "zoekt_indexing_enabled"},
+		},
+		Reason: "client-go's Settings and UpdateSettingsOptions do not model zoekt_indexing_enabled, the application setting that turns Zoekt indexing on, so the admin search scenario reads and writes the setting through NewRequest",
+	},
 }
 
 // rawReasons are the raw requests and request options that wait on nothing
@@ -1516,6 +1569,11 @@ var rawReasons = []Entry{
 		Category: CategoryPagination,
 		Sites:    []string{"toolutil.KeysetContinuation"},
 		Reason:   "the keyset continuation every keyset list passes last, which follows the next link a keyset page answers with rather than any parameter an options struct could carry",
+	},
+	{
+		Category: CategoryPagination,
+		Sites:    []string{"workitemrest.CursorPage.Continuation"},
+		Reason:   "the work item REST lists' cursor continuation: the keyset continuation, with the per_page the call names set over the one the followed next link carries, which no options struct can do once the link has replaced the query",
 	},
 }
 

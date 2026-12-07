@@ -46,11 +46,13 @@ const paramCodename = "codename"
 
 // The hints a refusal carries. GitLab answers 404 while the feature flag of
 // the container's kind is off, which it is by default, as it does for a
-// distribution that does not exist; 400 for an attribute its validation
-// refuses; and 401 to a token sent other than as PRIVATE-TOKEN, which is how
-// an OAuth session sends its token.
+// distribution that does not exist, and for the key of one whose key the
+// background job GitLab starts at the create has not generated yet; 400 for
+// an attribute its validation refuses; and 401 to a token sent other than as
+// PRIVATE-TOKEN, which is how an OAuth session sends its token.
 const (
 	hintNotFound     = "GitLab serves Debian distributions only while the debian_packages feature flag (debian_group_packages for a group) is on, which it is not by default, and only with the package registry enabled; otherwise verify the codename with the list action"
+	hintKeyNotFound  = "GitLab generates a distribution's signing key in a background job it starts when the distribution is created, and answers 404 for the key until that job has run, so read it again shortly after a create; " + hintNotFound
 	hintBadRequest   = "codename, suite, origin and label take letters, digits, dots and dashes; components and architectures take lowercase names (main, amd64); valid_time_duration_seconds must be at least 86400; and a codename or a suite already used by another distribution of the container is refused"
 	hintUnauthorized = "the Debian distribution routes authenticate a personal access token sent as PRIVATE-TOKEN, a deploy token or a job token, and no OAuth access token; connect with a personal access token"
 )
@@ -421,6 +423,9 @@ func readKey(ctx context.Context, client *gitlabclient.Client, path, codename st
 	}
 	var key bytes.Buffer
 	if _, err = client.GL().Do(req, &key); err != nil {
+		if toolutil.IsHTTPStatus(err, http.StatusNotFound) {
+			return KeyOutput{}, toolutil.WrapErrWithHint(opKey, err, hintKeyNotFound)
+		}
 		return KeyOutput{}, refusal(client, opKey, err)
 	}
 	return KeyOutput{Codename: codename, PublicKey: key.String()}, nil

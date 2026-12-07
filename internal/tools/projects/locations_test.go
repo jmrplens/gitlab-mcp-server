@@ -12,6 +12,7 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
@@ -276,20 +277,6 @@ func TestLocations_SendTheirRoute(t *testing.T) {
 			},
 		},
 		{
-			name: "member import", status: http.StatusCreated, answer: `{"status":"error","message":{"bob":"refused"},"total_members_count":2}`,
-			call: func(ctx context.Context, c *gitlab.Client) (any, error) {
-				return ImportMembers(ctx, c, MemberImportInput{ProjectID: "g/p", SourceProjectID: 7})
-			},
-			method: http.MethodPost, path: "/api/v4/projects/g%2Fp/import_project_members/7",
-			check: func(t *testing.T, out any) {
-				t.Helper()
-				got, _ := out.(MemberImportOutput)
-				if got.Status != "error" || got.TotalMembersCount != 2 || got.MemberErrors["bob"] != "refused" || got.Message != "" {
-					t.Errorf("import = %+v, want the error status, the reason by member and the count", got)
-				}
-			},
-		},
-		{
 			name: "member import success", status: http.StatusCreated, answer: `{"status":"success"}`,
 			call: func(ctx context.Context, c *gitlab.Client) (any, error) {
 				return ImportMembers(ctx, c, MemberImportInput{ProjectID: "5", SourceProjectID: 7})
@@ -328,6 +315,80 @@ func TestLocations_SendTheirRoute(t *testing.T) {
 				t.Errorf("request = %s %s?%s, want %s %s?%s", got.method, got.path, got.query, tt.method, tt.path, tt.qry)
 			}
 			tt.check(t, out)
+		})
+	}
+}
+
+// TestImportMembers_TargetPath_IsReadIntoItsID holds the member import to
+// reading a target named by its path into the project's ID before the POST:
+// GitLab's import service finds the target by numeric ID alone, so the path
+// spelling of the route would be answered 422.
+func TestImportMembers_TargetPath_IsReadIntoItsID(t *testing.T) {
+	var (
+		mu       sync.Mutex
+		requests []string
+	)
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		requests = append(requests, r.Method+" "+r.URL.EscapedPath())
+		mu.Unlock()
+		switch {
+		case r.Method == http.MethodGet && r.URL.EscapedPath() == "/api/v4/projects/g%2Fp":
+			testutil.RespondJSON(w, http.StatusOK, `{"id":5,"path_with_namespace":"g/p"}`)
+		case r.Method == http.MethodPost && r.URL.EscapedPath() == "/api/v4/projects/5/import_project_members/7":
+			testutil.RespondJSON(w, http.StatusCreated, `{"status":"success"}`)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	out, err := ImportMembers(t.Context(), client, MemberImportInput{ProjectID: "g/p", SourceProjectID: 7})
+	if err != nil || out.Status != "success" {
+		t.Fatalf("ImportMembers() = %+v, %v, want the success", out, err)
+	}
+	want := []string{"GET /api/v4/projects/g%2Fp", "POST /api/v4/projects/5/import_project_members/7"}
+	mu.Lock()
+	got := strings.Join(requests, ", ")
+	mu.Unlock()
+	if got != strings.Join(want, ", ") {
+		t.Errorf("requests = %v, want %v", got, want)
+	}
+}
+
+// TestImportMembers_TargetPathNotFound_NamesTheNumericID holds a target path
+// no project answers to a refusal before the import is sent.
+func TestImportMembers_TargetPathNotFound_NamesTheNumericID(t *testing.T) {
+	client, mock := newSettingsMock(t, http.StatusNotFound, `{"message":"404 Project Not Found"}`)
+	_, err := ImportMembers(t.Context(), client, MemberImportInput{ProjectID: "g/p", SourceProjectID: 7})
+	if err == nil || !strings.Contains(err.Error(), "numeric ID") {
+		t.Fatalf("error = %v, want the hint naming the numeric ID", err)
+	}
+	if got, _ := mock.request(); got.method != http.MethodGet {
+		t.Errorf("last request = %s %s, want only the project read", got.method, got.path)
+	}
+}
+
+// TestImportMembers_ErrorStatus_IsAnErrorCarryingTheReasons holds an import
+// GitLab answered 201 with status "error" to an error, so the tool result is
+// marked as one, that names each member's reason and the whole message.
+func TestImportMembers_ErrorStatus_IsAnErrorCarryingTheReasons(t *testing.T) {
+	for name, answer := range map[string]string{
+		"by member": `{"status":"error","message":{"bob":"refused","amy":"blocked"},"total_members_count":2}`,
+		"whole":     `{"status":"error","message":"Import failed","total_members_count":0}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			client, _ := newSettingsMock(t, http.StatusCreated, answer)
+			out, err := ImportMembers(t.Context(), client, MemberImportInput{ProjectID: "5", SourceProjectID: 7})
+			if err == nil {
+				t.Fatalf("ImportMembers() = %+v, want an error for the error status", out)
+			}
+			for _, want := range map[string][]string{
+				"by member": {`status "error"`, "amy: blocked; bob: refused", "2 member(s)"},
+				"whole":     {`status "error"`, "Import failed"},
+			}[name] {
+				if !strings.Contains(err.Error(), want) {
+					t.Errorf("error = %v, want it to hold %q", err, want)
+				}
+			}
 		})
 	}
 }

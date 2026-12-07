@@ -272,6 +272,18 @@ func TestDistribution_Errors(t *testing.T) {
 			_, err := KeyProject(ctx, c, ProjectGetInput{ProjectID: "42", Codename: "sid"})
 			return err
 		}, status: http.StatusNotFound, wantText: opKey},
+		{name: "key not found names the background job", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := KeyGroup(ctx, c, GroupGetInput{GroupID: "7", Codename: "sid"})
+			return err
+		}, status: http.StatusNotFound, wantText: "background job"},
+		{name: "key not found still names the flag", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := KeyProject(ctx, c, ProjectGetInput{ProjectID: "42", Codename: "sid"})
+			return err
+		}, status: http.StatusNotFound, wantText: "debian_packages"},
+		{name: "key bad request names the rules", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := KeyProject(ctx, c, ProjectGetInput{ProjectID: "42", Codename: "sid"})
+			return err
+		}, status: http.StatusBadRequest, wantText: "86400"},
 		{name: "delete refused", call: func(ctx context.Context, c *gitlab.Client) error {
 			return DeleteProject(ctx, c, ProjectGetInput{ProjectID: "42", Codename: "sid"})
 		}, status: http.StatusInternalServerError, wantText: opDelete},

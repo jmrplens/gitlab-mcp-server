@@ -26,22 +26,23 @@ GitLab sirve las dos rutas solo donde la feature flag `slsa_provenance_statement
 
 ## Disponibilidad
 
-Cuántas de estas acciones sirve una instancia en cada nivel, de un total de 2:
+Cuántas de estas acciones sirve una instancia en cada nivel, de un total de 3:
 
 - **Free**: 0
 - **Premium**: 0
-- **Ultimate**: 2
+- **Ultimate**: 3
 
-Acciones de solo lectura: 2 de 2, las que conserva un despliegue en modo de solo lectura. A un token con `read_api` y sin `api` se le sirven 2 de las 2.
+Acciones de solo lectura: 3 de 3, las que conserva un despliegue en modo de solo lectura. A un token con `read_api` y sin `api` se le sirven 3 de las 3.
 
 ## Acciones
 
 La descripción de cada acción, y la de cada uno de sus parámetros, es el texto que sirve el servidor para ella en la superficie predeterminada, citado tal cual; por eso está en inglés. Las líneas de token dicen lo que exige GitLab 19.6.1 a un token para las peticiones que envía cada acción; en una instancia con Admin Mode activado, una acción que solo puede ejecutar un administrador necesita además `admin_mode`.
 
-| Acción                                         | Individual                    |
-| ---------------------------------------------- | ----------------------------- |
-| [`attestation.download`](#attestationdownload) | `gitlab_download_attestation` |
-| [`attestation.list`](#attestationlist)         | `gitlab_list_attestations`    |
+| Acción                                                                         | Individual                                    |
+| ------------------------------------------------------------------------------ | --------------------------------------------- |
+| [`attestation.download`](#attestationdownload)                                 | `gitlab_download_attestation`                 |
+| [`attestation.list`](#attestationlist)                                         | `gitlab_list_attestations`                    |
+| [`attestation.signing_certificate_list`](#attestationsigning_certificate_list) | `gitlab_attestation_signing_certificate_list` |
 
 ### `attestation.download`
 
@@ -76,3 +77,20 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 | `subject_digest` | `string`         | sí        | Hex-encoded SHA-256 digest of the attested artifact: its 64 hex characters, in either case. An OCI-style sha256: prefix is accepted and removed and the hex is lowered before the request |
 | `page`           | `integer`        | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.                                                                     |
 | `per_page`       | `integer`        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.                                                                     |
+
+### `attestation.signing_certificate_list`
+
+> List the certificates a project's attestations are signed with (Ultimate). Returns: each certificate's id, PEM body, active flag and expiry, with pagination metadata. See also: [`attestation.list`](#attestationlist), [`attestation.download`](#attestationdownload).
+
+- **Meta-herramienta**: `gitlab_attestation`, acción `signing_certificate_list`
+- **Herramienta individual**: `gitlab_attestation_signing_certificate_list`
+- **Nivel**: Ultimate
+- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token de grano fino**: Attestation: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#attestation))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro    | Tipo             | Requerido | Descripción                                                                                                           |
+| ------------ | ---------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `project_id` | `string/integer` | sí        | Project ID or URL-encoded path                                                                                        |
+| `page`       | `integer`        | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page`   | `integer`        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |

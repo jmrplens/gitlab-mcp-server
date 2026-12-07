@@ -121,13 +121,18 @@ func GetIdentity(ctx context.Context, client *gitlabclient.Client, input Identit
 }
 
 // UpdateIdentity changes the external UID of a group's SAML identity,
-// through PATCH /groups/:id/saml/:uid.
+// through PATCH /groups/:id/saml/:uid. The new UID is held to the rule the
+// uid of every identity action is, so an update never stores one that the
+// get, the update and the delete would refuse to name afterwards.
 func UpdateIdentity(ctx context.Context, client *gitlabclient.Client, input IdentityUpdateInput) (IdentityOutput, error) {
 	if err := requireIdentity(ctx, opIdentityUpdate, input.GroupID, input.UID); err != nil {
 		return IdentityOutput{}, err
 	}
 	if strings.TrimSpace(input.ExternUID) == "" {
 		return IdentityOutput{}, toolutil.ErrRequiredString(opIdentityUpdate, paramExternUID)
+	}
+	if err := toolutil.RejectTraversalArg(opIdentityUpdate, paramExternUID, input.ExternUID); err != nil {
+		return IdentityOutput{}, err
 	}
 	path := fmt.Sprintf(samlIdentityPath, gl.PathEscape(input.GroupID.String()), url.PathEscape(input.UID))
 	return sendIdentity(ctx, client, opIdentityUpdate, http.MethodPatch, path, &identityUpdateBody{ExternUID: input.ExternUID})

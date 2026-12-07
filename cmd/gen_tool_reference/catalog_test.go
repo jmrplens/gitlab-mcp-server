@@ -449,7 +449,7 @@ func TestAssemble_RealCatalog_NamesTheActionsRefusedToAnOAuthToken(t *testing.T)
 		"package.group_debian_distribution_create", "package.group_debian_distribution_delete",
 		"package.group_debian_distribution_get", "package.group_debian_distribution_key_get",
 		"package.group_debian_distribution_list", "package.group_debian_distribution_update",
-		"package.group_debian_file_download", "package.helm_chart_download",
+		"package.group_debian_file_download", "package.group_terraform_module_download", "package.helm_chart_download",
 		"package.instance_conan_package_file_download", "package.instance_conan_recipe_file_download",
 		"package.nuget_package_download", "package.rpm_file_download", "package.rubygem_download",
 		"package.terraform_module_download", "package.terraform_module_version_download",

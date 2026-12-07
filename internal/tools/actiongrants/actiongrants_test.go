@@ -295,9 +295,11 @@ func grantableWithout(table *finegrained.Table, needed map[uint16]bool, perm uin
 // written by an escaped file path, the raw file's HEAD read off its GET (the
 // route GitLab mounts only as a GET, whose authorization a HEAD carries, which
 // a booted 19.4.1 shows), the GraphQL endpoint, and a route no action calls,
-// GitLab's certificate-based cluster discovery, which no template names. The
-// version route used to be that example, until the cancel of an auto-merge
-// and the transfers read the instance's release through it.
+// the job request the GitLab Runner process sends with its own token, which
+// no template names. The version route used to be that example, until the
+// cancel of an auto-merge and the transfers read the instance's release
+// through it, and so was GitLab's certificate-based cluster discovery, until
+// group.cert_cluster_discover sent it.
 func TestTable_NamesTheRoutesTheHandlersSend(t *testing.T) {
 	cases := []struct {
 		method, path, want string
@@ -307,7 +309,7 @@ func TestTable_NamesTheRoutesTheHandlersSend(t *testing.T) {
 		{"POST", "/api/v4/projects/7/repository/files/docs%2Fguide.md", "/api/v4/projects/:id/repository/files/:file_path"},
 		{"HEAD", "/api/v4/projects/7/repository/files/README.md/raw", "/api/v4/projects/:id/repository/files/:file_path/raw"},
 		{"POST", "/api/graphql", "/api/graphql"},
-		{"GET", "/api/v4/discover-cert-based-clusters", ""},
+		{"POST", "/api/v4/jobs/request", ""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.method+" "+tc.path, func(t *testing.T) {

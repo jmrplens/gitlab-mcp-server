@@ -1028,7 +1028,7 @@ func normalizeEnvironmentIDAlias(out map[string]any, accepts func(string) bool, 
 }
 
 func normalizeEncodedPathIdentifiers(out map[string]any, accepts func(string) bool, clone func() map[string]any) {
-	for _, name := range []string{"project_id", "project_path", "group_id", "group_path", "full_path", "child_project_path"} {
+	for _, name := range []string{"project_id", "project_path", "group_id", "group_path", "namespace_id", "full_path", "child_project_path"} {
 		if !accepts(name) {
 			continue
 		}

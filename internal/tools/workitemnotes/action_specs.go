@@ -5,7 +5,15 @@ package workitemnotes
 
 import (
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/workitemrest"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
+)
+
+// The object a note read names when GitLab answers 404, and the parameter
+// that names the note.
+const (
+	resourceNote = "Work Item Note"
+	paramNoteID  = "note_id"
 )
 
 // The spec names these actions register under in the issue catalog group.
@@ -67,12 +75,14 @@ const (
 func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 	return []toolutil.ActionSpec{
 		toolutil.NewReadActionSpec(specNoteList, toolutil.RouteAction(client, ListProject), noteOptions(toolNoteList)),
-		toolutil.NewReadActionSpec(specNoteGet, toolutil.RouteAction(client, GetProject), noteOptions(toolNoteGet)),
+		toolutil.NewReadActionSpec(specNoteGet, workitemrest.WrapNotFound(toolutil.RouteAction(client, GetProject), resourceNote,
+			workitemrest.ParamProjectID, workitemrest.ParamWorkItemIID, paramNoteID), noteOptions(toolNoteGet)),
 		toolutil.NewCreateActionSpec(specNoteCreate, toolutil.RouteAction(client, CreateProject), noteOptions(toolNoteCreate)),
 		toolutil.NewUpdateActionSpec(specNoteUpdate, toolutil.RouteAction(client, UpdateProject), noteOptions(toolNoteUpdate)),
 		toolutil.NewDeleteActionSpec(specNoteDelete, toolutil.DestructiveVoidAction(client, DeleteProject), noteOptions(toolNoteDelete)),
 		toolutil.NewReadActionSpec(specNamespaceNoteList, toolutil.RouteAction(client, ListNamespace), noteOptions(toolNamespaceNoteList)),
-		toolutil.NewReadActionSpec(specNamespaceNoteGet, toolutil.RouteAction(client, GetNamespace), noteOptions(toolNamespaceNoteGet)),
+		toolutil.NewReadActionSpec(specNamespaceNoteGet, workitemrest.WrapNotFound(toolutil.RouteAction(client, GetNamespace), resourceNote,
+			workitemrest.ParamNamespaceID, workitemrest.ParamWorkItemIID, paramNoteID), noteOptions(toolNamespaceNoteGet)),
 		toolutil.NewCreateActionSpec(specNamespaceNoteCreate, toolutil.RouteAction(client, CreateNamespace), noteOptions(toolNamespaceNoteCreate)),
 		toolutil.NewUpdateActionSpec(specNamespaceNoteUpdate, toolutil.RouteAction(client, UpdateNamespace), noteOptions(toolNamespaceNoteUpdate)),
 		toolutil.NewDeleteActionSpec(specNamespaceNoteDelete, toolutil.DestructiveVoidAction(client, DeleteNamespace), noteOptions(toolNamespaceNoteDelete)),

@@ -27,7 +27,9 @@ import (
 // once per surface. The access level is instance-wide state, so the
 // scenario holds the instance lock.
 func TestOrganizations_DefaultOrganization_ListsUpdatesAndHoldsEachRefusal(t *testing.T) {
-	e := harness.New(t, harness.Needs(harness.NeedAdmin), harness.Locks(harness.LockInstanceGlobal))
+	// The user, restore and transfer routes of lib/api/organizations.rb are
+	// mounted from GitLab 19.6.
+	e := harness.New(t, harness.Needs(harness.NeedAdmin, harness.GitLabAtLeast(19, 6)), harness.Locks(harness.LockInstanceGlobal))
 
 	harness.SurfacesWith(e, func(e *harness.Env) fixture.User {
 		return fixture.NewUser(e, "orguser")
@@ -64,7 +66,7 @@ func TestOrganizations_DefaultOrganization_ListsUpdatesAndHoldsEachRefusal(t *te
 		assertMentions(e, "the delete of the default organization", said, "cannot be deleted")
 
 		said = harness.ExpectToolError(s, actionOrganizationRestore, organization, "not soft-deleted")
-		assertMentions(e, "the restore of a live organization", said, "soft-deleted with organization_delete")
+		assertMentions(e, "the restore of a live organization", said, "soft-deleted with group.organization_delete")
 		said = harness.ExpectToolError(s, actionOrganizationTransferUsers, withParams(organization, map[string]any{"user_ids": []int64{user.ID}}), "already in the target organization")
 		assertMentions(e, "the transfer into the user's own organization", said, "at most 50")
 	})

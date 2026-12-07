@@ -453,9 +453,13 @@ type NoteOutput struct {
 // quick_actions_status is set by create alone, when the opening note carried
 // a quick action; a body of quick actions alone opens no thread, so the
 // output then carries the status, an empty id and no notes.
+// individual_note is set by resolve alone, from the REST discussion it
+// answers with: the work item GraphQL API the other actions read exposes no
+// such key on a discussion.
 type Output struct {
 	toolutil.HintableOutput
 	ID                 string                             `json:"id"`
+	IndividualNote     bool                               `json:"individual_note,omitempty"`
 	Resolvable         bool                               `json:"resolvable,omitempty"`
 	Resolved           bool                               `json:"resolved,omitempty"`
 	ResolvedAt         string                             `json:"resolved_at,omitempty"`

@@ -57,7 +57,7 @@ const (
 	hintNameNotFound  = "verify organization_id (a self-managed instance holds the default organization, ID 1) and username; GitLab answers 404 for an organization or a user it does not hold"
 	hintCreate        = "GitLab creates organizations only on GitLab.com: a self-managed instance refuses every caller with 403. On GitLab.com, path must be unique and visibility one GitLab accepts"
 	hintDelete        = "only an owner of the organization can delete it, and the default organization (ID 1) cannot be deleted"
-	hintRestore       = "only an administrator can restore an organization, and GitLab restores only one that was soft-deleted with organization_delete"
+	hintRestore       = "only an administrator can restore an organization, and GitLab restores only one that was soft-deleted with group.organization_delete"
 	hintTransferUsers = "only an administrator can transfer users; user_ids holds at most 50 IDs, and GitLab refuses a transfer of users who are already in the target organization"
 	hintUserList      = "order_by is id, sort is asc or desc, and page_token must be the next_page_token of the previous response of this action, passed back unchanged; GitLab answers 403 to a caller who cannot read the organization's users"
 	hintUserAdd       = "a user belongs to one organization: on a self-managed instance every user is already in the default organization, which GitLab answers with 400; adding a user requires the organization's owner role"
@@ -214,7 +214,7 @@ type userAddBody struct {
 // UserUpdateInput changes a user's access level in an organization.
 type UserUpdateInput struct {
 	OrganizationID int64  `json:"organization_id" jsonschema:"ID of the organization,required"`
-	UserID         int64  `json:"user_id"         jsonschema:"ID of the user, as organization_user_list answers it,required"`
+	UserID         int64  `json:"user_id"         jsonschema:"ID of the user, as group.organization_user_list answers it,required"`
 	AccessLevel    string `json:"access_level"    jsonschema:"Access level the user gets: default or owner,required"`
 }
 
@@ -226,7 +226,7 @@ type userUpdateBody struct {
 // UserRemoveInput names the user to remove from an organization.
 type UserRemoveInput struct {
 	OrganizationID int64 `json:"organization_id" jsonschema:"ID of the organization,required"`
-	UserID         int64 `json:"user_id"         jsonschema:"ID of the user to remove, as organization_user_list answers it,required"`
+	UserID         int64 `json:"user_id"         jsonschema:"ID of the user to remove, as group.organization_user_list answers it,required"`
 }
 
 // Create creates an organization, through POST /organizations. With an

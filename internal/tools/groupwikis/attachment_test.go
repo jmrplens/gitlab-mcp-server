@@ -84,14 +84,33 @@ func TestUploadAttachment_InvalidInput_IsRefusedBeforeAnyRequest(t *testing.T) {
 }
 
 // TestUploadAttachment_Refusal_CarriesTheHint holds a 400 to the hint naming
-// the role and the tier.
+// the file, a 403 to the one naming the role and the tier, and a 401 GitLab
+// said was about the token to neither.
 func TestUploadAttachment_Refusal_CarriesTheHint(t *testing.T) {
-	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		testutil.RespondJSON(w, http.StatusBadRequest, `{"message":"file is invalid"}`)
-	}))
-	_, err := UploadAttachment(t.Context(), client, UploadAttachmentInput{GroupID: "acme", Filename: "a.png", ContentBase64: "aGVsbG8="})
-	if err == nil || !strings.Contains(err.Error(), "Developer role") {
-		t.Errorf("error = %v, want the hint", err)
+	tests := []struct {
+		name    string
+		status  int
+		body    string
+		want    string
+		notWant string
+	}{
+		{name: "invalid file", status: http.StatusBadRequest, body: `{"message":"file is invalid"}`, want: hintAttachmentInvalid, notWant: "Developer role"},
+		{name: "forbidden", status: http.StatusForbidden, body: `{"message":"403 Forbidden"}`, want: "Developer role", notWant: hintAttachmentInvalid},
+		{name: "rejected token", status: http.StatusUnauthorized, body: `{"error":"invalid_token","error_description":"Token is expired."}`, want: opUploadAttachment, notWant: "Developer role"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, tt.status, tt.body)
+			}))
+			_, err := UploadAttachment(t.Context(), client, UploadAttachmentInput{GroupID: "acme", Filename: "a.png", ContentBase64: "aGVsbG8="})
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Fatalf("error = %v, want one naming %q", err, tt.want)
+			}
+			if strings.Contains(err.Error(), tt.notWant) {
+				t.Errorf("error = %v, want none naming %q", err, tt.notWant)
+			}
+		})
 	}
 }
 

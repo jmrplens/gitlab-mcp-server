@@ -35,9 +35,13 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/harness"
 )
 
-// projectImportSource is the import source POST /projects/import needs
-// enabled, which a fresh instance leaves off.
-const projectImportSource = "gitlab_project"
+// The import sources GitLab's import routes need enabled, which a fresh
+// instance leaves off (lib/api/project_import.rb): gitlab_project for the
+// project imports, and git for POST /projects/:id/import/git.
+const (
+	projectImportSource = "gitlab_project"
+	gitImportSource     = "git"
+)
 
 // The bounds of the waits this file makes: for Sidekiq's queues to empty
 // before an export the round trip waits for, for a scheduled export to be
@@ -151,7 +155,7 @@ func TestProjectImport_FromFile_RefusedWhileTheSourceIsDisabled(t *testing.T) {
 // Replaces: TestMeta_ProjectExportDownloadImport
 func TestProjectExport_DownloadAndImport_RoundTrips(t *testing.T) {
 	e := harness.New(t, harness.Needs(harness.NeedAdmin), harness.Locks(harness.LockInstanceGlobal))
-	enableImportSource(e)
+	enableImportSources(e, projectImportSource)
 
 	harness.EachSurface(e, func(e *harness.Env, surface harness.Surface) {
 		s := e.On(surface)
@@ -337,18 +341,23 @@ func readImportSources(e *harness.Env) []string {
 	return settings.ImportSources
 }
 
-// enableImportSource adds the gitlab_project import source to the instance
-// for the length of the test, restoring the sources it found when the test
-// ends. An instance that already enables it is left alone.
-func enableImportSource(e *harness.Env) {
+// enableImportSources adds the import sources named to the instance for the
+// length of the test, restoring the sources it found when the test ends. An
+// instance that already enables every one of them is left alone.
+func enableImportSources(e *harness.Env, sources ...string) {
 	e.T.Helper()
 	original := readImportSources(e)
-	if slices.Contains(original, projectImportSource) {
+	enabled := slices.Clone(original)
+	for _, source := range sources {
+		if !slices.Contains(enabled, source) {
+			enabled = append(enabled, source)
+		}
+	}
+	if len(enabled) == len(original) {
 		return
 	}
-	enabled := append(slices.Clone(original), projectImportSource)
 	if _, _, err := e.Client().GL().Settings.UpdateSettings(&gl.UpdateSettingsOptions{ImportSources: &enabled}, gl.WithContext(e.Ctx)); err != nil {
-		e.T.Fatalf("enabling the %s import source: %v", projectImportSource, err)
+		e.T.Fatalf("enabling the %v import sources: %v", sources, err)
 	}
 	e.Defer("import sources restored", func(ctx context.Context) error {
 		_, _, err := e.Client().GL().Settings.UpdateSettings(&gl.UpdateSettingsOptions{ImportSources: &original}, gl.WithContext(ctx))

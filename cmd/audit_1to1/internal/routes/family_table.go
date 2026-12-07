@@ -5,12 +5,10 @@ package routes
 
 import "net/http"
 
-// The issues the tracked rows name, one per domain of the catalog. Each
-// tracks every route of its domain the table declares tracked.
-const (
-	// issueAdminRoutes tracks the administration routes no action reaches.
-	issueAdminRoutes = 1614
-)
+// No row is tracked: R-ROUTE's waves and the stack after them retired the
+// issue of every domain of the catalog as its last route was reached. A row a
+// later re-pin tracks names the issue of its domain, declared here, one per
+// domain, and built with tracked.
 
 // on lists the verbs a row answers, every verb when it lists none.
 func on(methods ...string) []string { return methods }
@@ -170,20 +168,11 @@ var routeFamilies = []routeFamily{
 		"lists the children of a group's work item through the REST API GitLab serves behind the work_item_rest_api flag, which group.epic_issue_list does over GraphQL"),
 	overGraphQL([]string{"group.epic_issue_update"}, 1, on(http.MethodPut), "/groups/*/-/work_items/*/children/*",
 		"reorders a child of a group's work item through the REST API GitLab serves behind the work_item_rest_api flag, which group.epic_issue_update does over GraphQL"),
-	// The administration domain (issueAdminRoutes), one block per sub-issue
-	// of issue 1614 so that each is reached by deleting its block whole.
-	//
-	// Sub-issue 1947, search and indexing.
-	tracked(issueAdminRoutes, 7, on(), "/admin/active_context/**",
-		"an administrator manages ActiveContext, the index of code embeddings GitLab Duo searches: lists its connections and activates or deactivates one, updates a collection's options and the namespaces it indexes, and clears or replays its dead queue"),
-	tracked(issueAdminRoutes, 3, on(), "/admin/knowledge_graph/namespaces/**",
-		"an administrator lists the namespaces the Knowledge Graph indexes and enables or disables one"),
-	tracked(issueAdminRoutes, 2, on(http.MethodGet), "/admin/search/migrations/**",
-		"an administrator lists the advanced search migrations and reads one"),
-	tracked(issueAdminRoutes, 6, on(), "/admin/zoekt/**",
-		"an administrator manages Zoekt, the exact code search: lists its nodes and the namespaces each indexes, adds or removes a namespace on a node, overrides a namespace's replica count and indexes a project"),
-	tracked(issueAdminRoutes, 2, on(http.MethodPut), "/elasticsearch_indexed_namespaces/*",
-		"an administrator rolls the namespaces Elasticsearch indexes out to, or back to, a percentage of all namespaces"),
+	// The administration domain tracks no route: R-ROUTE's final stack
+	// reached the routes of issue 1614 one sub-issue at a time, a project's
+	// infrastructure (1954), database and background maintenance (1948),
+	// governance and offline transfer (1952), licensing and namespace billing
+	// (1950) and search and indexing (1947).
 	// The package domain. R-ROUTE's fifth wave reached every download a
 	// package manager's client sends, through the package.*_download actions
 	// of the packageformats package, the NuGet feed's service indexes, OData

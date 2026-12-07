@@ -20,9 +20,10 @@ import (
 )
 
 // resolvedThreadJSON is a thread GitLab answers after resolving it: a
-// resolvable note, resolved, and a system note that is not resolvable.
+// resolvable note, resolved and imported, and a system note that is not
+// resolvable.
 const resolvedThreadJSON = `{"id":"abc123","individual_note":false,"notes":[` +
-	`{"id":31,"body":"first","author":{"username":"alice"},"created_at":"2026-01-02T03:04:05Z","noteable_id":4,"noteable_type":"Epic",` +
+	`{"id":31,"body":"first","author":{"username":"alice"},"created_at":"2026-01-02T03:04:05Z","noteable_id":4,"noteable_type":"Epic","imported":true,` +
 	`"resolvable":true,"resolved":true,"resolved_at":"2026-01-03T03:04:05Z","resolved_by":{"username":"bob"}},` +
 	`{"id":32,"body":"changed","author":{"username":"bot"},"system":true,"resolvable":false},null]}`
 
@@ -46,6 +47,11 @@ func TestResolve_Success_SendsTheResolutionAndDecodesTheThread(t *testing.T) {
 	}
 	if out.ID != "abc123" || !out.Resolvable || !out.Resolved || out.ResolvedBy != "bob" || len(out.Notes) != 2 || out.Notes[0].Author != "alice" {
 		t.Fatalf("Resolve() = %+v, want the resolved thread abc123 with its two notes", out)
+	}
+	// client-go's Note does not model imported; the flag is read from the
+	// same answer, note by note.
+	if !out.Notes[0].Imported || out.Notes[1].Imported {
+		t.Errorf("imported = %t, %t; want the first note imported and the second not", out.Notes[0].Imported, out.Notes[1].Imported)
 	}
 	if md := FormatMarkdownString(out); !strings.Contains(md, "first") {
 		t.Errorf("Markdown = %s, want the thread's note", md)
@@ -121,6 +127,26 @@ func TestResolve_Refusals(t *testing.T) {
 			client := testutil.NewTestClient(t, handler)
 			if _, err := Resolve(t.Context(), client, tt.input); err == nil || !strings.Contains(err.Error(), tt.want) {
 				t.Fatalf("error = %v, want one naming %q", err, tt.want)
+			}
+		})
+	}
+}
+
+// TestResolve_UndecodableThread_IsAnError holds an answer that does not
+// decode, whether its notes or one note's fields, to an error rather than a
+// thread read in part.
+func TestResolve_UndecodableThread_IsAnError(t *testing.T) {
+	yes := true
+	for _, tt := range []struct{ name, body string }{
+		{name: "notes not a list", body: `{"id":"d","notes":"x"}`},
+		{name: "a note's date", body: `{"id":"d","notes":[{"id":1,"created_at":"yesterday"}]}`},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, http.StatusOK, tt.body)
+			}))
+			if _, err := Resolve(t.Context(), client, ResolveInput{FullPath: "g", EpicID: 4, DiscussionID: "d", Resolved: &yes}); err == nil {
+				t.Fatal("Resolve() error = nil, want the decoding error")
 			}
 		})
 	}

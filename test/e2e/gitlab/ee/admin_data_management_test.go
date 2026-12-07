@@ -54,6 +54,13 @@ func TestAdminDataManagement_ReadAndChecksumRefusal(t *testing.T) {
 			e.T.Errorf("%s answered %+v, want the fixture project", actionAdminDataGet, record)
 		}
 
+		// Only the Docker stack is known not to be a Geo primary, which is
+		// what the checksum routes refuse here; a self-hosted primary would
+		// answer them, so the refusals are held on Docker alone.
+		if !e.DockerMode() {
+			e.T.Logf("the checksum refusals hold only on a site that is not a Geo primary, which only the Docker stack guarantees")
+			return
+		}
 		refusal := harness.Refused(s, actionAdminDataChecksum, map[string]any{"model_name": dataModel, "record_identifier": project.ID}, harness.FailureToolError)
 		if !strings.Contains(refusal, notPrimaryRefusal) {
 			e.T.Errorf("%s was refused with %q, want the refusal of a site that is not a Geo primary", actionAdminDataChecksum, firstLine(refusal))

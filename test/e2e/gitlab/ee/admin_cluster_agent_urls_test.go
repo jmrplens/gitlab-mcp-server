@@ -30,7 +30,9 @@ const receptiveAgentURL = "grpcs://agent.e2e.invalid:443"
 
 // enableReceptiveAgents turns the receptive_cluster_agents_enabled
 // application setting on for the length of the test, restoring the value it
-// found.
+// found, and returns once every GitLab process serves it: a process still
+// holding the setting off in its settings cache answers the routes 404, which
+// a list right after a create met on a complete run.
 func enableReceptiveAgents(e *harness.Env) {
 	e.T.Helper()
 	settings, _, err := e.Client().GL().Settings.GetSettings(gl.WithContext(e.Ctx))
@@ -48,6 +50,9 @@ func enableReceptiveAgents(e *harness.Env) {
 		_, _, restoreErr := e.Client().GL().Settings.UpdateSettings(&gl.UpdateSettingsOptions{ReceptiveClusterAgentsEnabled: &off}, gl.WithContext(ctx))
 		return restoreErr
 	})
+	if err = awaitSettingsCache(e.Ctx); err != nil {
+		e.T.Fatalf("waiting for receptive cluster agents to be on everywhere: %v", err)
+	}
 }
 
 // TestAdminClusterAgentURLConfigs_Lifecycle registers an agent and, on every
@@ -63,8 +68,8 @@ func TestAdminClusterAgentURLConfigs_Lifecycle(t *testing.T) {
 	}, func(e *harness.Env, surface harness.Surface, project fixture.Project) {
 		s := e.On(surface)
 		agent := harness.Do[clusteragents.AgentItem](s, actionAdminClusterAgentRegister, map[string]any{"project_id": project.IDParam(), "name": "e2e-receptive"})
-		e.Defer("cluster agent deleted", func(context.Context) error {
-			_, err := harness.Try[any](s, actionAdminClusterAgentDelete, map[string]any{"project_id": project.IDParam(), "agent_id": agent.ID})
+		e.Defer("cluster agent deleted", func(ctx context.Context) error {
+			_, err := harness.Undo[any](ctx, s, actionAdminClusterAgentDelete, map[string]any{"project_id": project.IDParam(), "agent_id": agent.ID})
 			return err
 		})
 		scope := map[string]any{"project_id": project.IDParam(), "agent_id": agent.ID}

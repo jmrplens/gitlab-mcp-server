@@ -539,10 +539,12 @@ const reasonGroupReleaseWarningsNeverPassed = "lib/api/entities/release.rb expos
 	"without it (lib/api/group_releases.rb), so a group release list never carries the key. releases.Output " +
 	"publishes it on the create."
 
-// The entities the two create_todo routes and the approve are read on.
+// The entities the create_todo routes, the approve and the creation of a
+// vulnerability are read on.
 const (
 	todoEntity                  = "API::Entities::Todo"
 	mergeRequestApprovalsEntity = "API::Entities::MergeRequestApprovals"
+	vulnerabilityEntity         = "API::Entities::Vulnerability"
 )
 
 // reasonTodoGroupOnProjectRoutes answers the group of the to-do the two
@@ -553,6 +555,45 @@ const reasonTodoGroupOnProjectRoutes = "lib/api/entities/todo.rb exposes group o
 	"/projects/:id/merge_requests/:merge_request_iid/todo (lib/api/todos.rb) mark a to-do on an issuable of the project the route " +
 	"names, and TodoService#mark_todo gives it that project (app/services/todo_service.rb), so no to-do these routes present " +
 	"carries the key. A group's to-dos are user.todo_list's."
+
+// reasonEpicTodoProject answers the project of the to-do an epic's
+// create_todo answers with.
+const reasonEpicTodoProject = "lib/api/entities/todo.rb exposes project only `if: ->(todo, _) { todo.project_id }`, and " +
+	"app/models/todo.rb validates a to-do's project absent whenever it has a group (line 102). POST " +
+	"/groups/:id/epics/:epic_iid/todo (ee/lib/ee/api/todos.rb) marks a to-do on an epic, which TodoService#mark_todo " +
+	"gives the epic's group, so no to-do this route presents carries the key."
+
+// reasonEpicTodoConfirmation answers the target of the to-do an epic's
+// create_todo answers with.
+const reasonEpicTodoConfirmation = "POST /groups/:id/epics/:epic_iid/todo presents Entities::Todo (ee/lib/ee/api/todos.rb, " +
+	"line 36), whose target is the whole epic the caller named in epic_iid, rendered through Entities::Epic. " +
+	"group.epic_todo_create answers with the to-do's own keys, its author and the epic's title and URL as target_title " +
+	"and target_url; group.epic_get returns the epic."
+
+// reasonVulnerabilityRetiredKeys answers the keys of a vulnerability GitLab
+// renders null through a block.
+const reasonVulnerabilityRetiredKeys = "ee/lib/api/entities/vulnerability.rb renders last_edited_at, start_date, " +
+	"updated_by_id, last_edited_by_id and due_date through blocks that return nil whatever the vulnerability holds " +
+	"(lines 34 to 40, deprecated pending their removal), so POST /projects/:id/vulnerabilities and every other route " +
+	"presenting the entity answers them null. vulnerability.create_from_finding leaves them out."
+
+// reasonVulnerabilityStartDate answers start_date, which the package-grain
+// finding reads on two entities: the package reaches it on the creation's
+// vulnerability and on the issues GET /vulnerabilities/:id/issue_links lists,
+// and the finding is spelled with the first.
+const reasonVulnerabilityStartDate = reasonVulnerabilityRetiredKeys + " The same key reaches the package on the issues " +
+	"GET /vulnerabilities/:id/issue_links presents as Entities::VulnerabilityRelatedIssue, where it is the issue's own start " +
+	"date: vulnerabilities.RelatedIssueOutput is a compact row that leaves it to issue.get, which returns the whole issue, " +
+	"as it leaves the issue's other counts and links (see reasonVulnerabilityRelatedIssueRow)."
+
+// reasonGroupApplicationOptionsNeverPassed answers the granular scopes and
+// warnings of a group's OAuth application.
+const reasonGroupApplicationOptionsNeverPassed = "lib/api/entities/application.rb exposes granular_scopes only when the " +
+	"presenter is handed with_granular_scopes, and lib/api/entities/application_with_secret.rb exposes warnings only when " +
+	"it is handed warnings, which POST /applications alone passes (lib/api/applications.rb, lines 72 to 75). The four " +
+	"group application routes present their applications without either (lib/api/group_applications.rb, lines 63, 87, " +
+	"110 and 150), so no answer of theirs carries the keys. applications.ApplicationItem publishes both on the instance " +
+	"creation."
 
 // reasonIssueTodoConfirmation answers the target and project of the to-do an
 // issue's create_todo answers with.
@@ -685,6 +726,9 @@ const (
 	securityFindingsPkg = toolsDir + "/securityfindings"
 	vulnerabilitiesPkg  = toolsDir + "/vulnerabilities"
 )
+
+// epicsPkg is the package the epic rows below are filed under.
+const epicsPkg = toolsDir + "/epics"
 
 // The presenter options behind the 31 package-grain findings the live record
 // used to report as sent on every response, because version 2 of it recorded
@@ -943,6 +987,23 @@ var declaredUnsurfaced = slices.Concat([]sentDeclaration{ //nolint:gochecknoglob
 	{Package: mergeRequestsPkg, Entity: todoEntity, Field: "target", Category: categoryConfirmationOnly, Reason: reasonMergeRequestTodoConfirmation},
 	{Package: mergeRequestsPkg, Entity: todoEntity, Field: "project", Category: categoryConfirmationOnly, Reason: reasonMergeRequestTodoConfirmation},
 
+	// The to-do an epic answers a create_todo with: a group's, so its project
+	// is never sent, and its target is the epic the caller named.
+	{Package: epicsPkg, Entity: todoEntity, Field: "project", Category: categoryAssociationNullOnScope, Reason: reasonEpicTodoProject},
+	{Package: epicsPkg, Entity: todoEntity, Field: "target", Category: categoryConfirmationOnly, Reason: reasonEpicTodoConfirmation},
+
+	// The keys of a vulnerability GitLab retired and renders null on every
+	// one, which the creation from a finding answers with.
+	{Package: vulnerabilitiesPkg, Entity: vulnerabilityEntity, Field: "last_edited_at", Category: categoryConstantEmpty, Reason: reasonVulnerabilityRetiredKeys},
+	{Package: vulnerabilitiesPkg, Entity: vulnerabilityEntity, Field: "last_edited_by_id", Category: categoryConstantEmpty, Reason: reasonVulnerabilityRetiredKeys},
+	{Package: vulnerabilitiesPkg, Entity: vulnerabilityEntity, Field: "start_date", Category: categoryConstantEmpty, Reason: reasonVulnerabilityStartDate},
+	{Package: vulnerabilitiesPkg, Entity: vulnerabilityEntity, Field: "updated_by_id", Category: categoryConstantEmpty, Reason: reasonVulnerabilityRetiredKeys},
+
+	// The two keys of a group's OAuth application that only the instance
+	// route's presenter is handed the options for.
+	{Package: toolsDir + "/groupapplications", Entity: "API::Entities::Application", Field: "granular_scopes", Category: categoryOptionNeverPassed, Reason: reasonGroupApplicationOptionsNeverPassed},
+	{Package: toolsDir + "/groupapplications", Entity: "API::Entities::ApplicationWithSecret", Field: "warnings", Category: categoryOptionNeverPassed, Reason: reasonGroupApplicationOptionsNeverPassed},
+
 	// A merge request's reviewer, whose user this server publishes one level
 	// up beside the review.
 	{
@@ -1055,7 +1116,7 @@ var declaredUnsurfaced = slices.Concat([]sentDeclaration{ //nolint:gochecknoglob
 	// The commit a submodule update answers with, and an epic's deprecated
 	// short reference.
 	{Package: repositorySubmodulesPkg, Entity: commitDetailEntity, Field: "stats", Category: categoryOptionNeverPassed, Reason: reasonSubmoduleCommitStatsNeverPassed},
-	{Package: toolsDir + "/epics", Entity: "API::Entities::Epic", Field: "reference", Category: categoryOptionNeverPassed, Reason: reasonEpicReferenceNeverPassed},
+	{Package: epicsPkg, Entity: "API::Entities::Epic", Field: "reference", Category: categoryOptionNeverPassed, Reason: reasonEpicReferenceNeverPassed},
 
 	// The two access-request types, each answered for the entity of the
 	// other's routes alone. Both pair with client-go's AccessRequest, so
@@ -1126,7 +1187,7 @@ var declaredUnsurfaced = slices.Concat([]sentDeclaration{ //nolint:gochecknoglob
 	// An epic's subscription on the list, which only the read of one epic
 	// passes the option for.
 	{
-		Package: toolsDir + "/epics", Entity: "API::Entities::Epic", Field: "subscribed", Category: categoryOptionNeverPassed,
+		Package: epicsPkg, Entity: "API::Entities::Epic", Field: "subscribed", Category: categoryOptionNeverPassed,
 		Reason: "lib/api/entities/epic.rb exposes subscribed under `options.fetch(:include_subscribed, false)`. ee/lib/api/epics.rb " +
 			"passes `include_subscribed: true` on the read of one epic (GET /groups/:id/epics/:epic_iid, line 167) and nowhere else, " +
 			"and GET /groups/:id/epics presents through epic_options (ee/lib/api/helpers/epics_helpers.rb), which never sets it, so " +
@@ -1151,6 +1212,19 @@ var declaredUnsurfaced = slices.Concat([]sentDeclaration{ //nolint:gochecknoglob
 		Package: toolsDir + "/wikis", Entity: "API::Entities::WikiAttachment", Field: "link", Category: categoryEntityPublishedElsewhere,
 		Reason: "lib/api/entities/wiki_attachment.rb exposes link as an object of two keys, url (the file path) and markdown, and " +
 			"wikis.AttachmentOutput publishes both one level up, as url and markdown beside file_name, file_path and branch.",
+	},
+	{
+		Package: toolsDir + "/groupwikis", Entity: "API::Entities::WikiAttachment", Field: "link", Category: categoryEntityPublishedElsewhere,
+		Reason: "POST /groups/:id/wikis/attachments presents the same entity (lib/api/wikis.rb), whose link is an object of two keys, " +
+			"url (the file path) and markdown, and groupwikis.AttachmentOutput publishes both one level up, as url and markdown beside " +
+			"file_name, file_path and branch.",
+	},
+	{
+		Package: toolsDir + "/secretsmanager", Entity: "API::Entities::SecretsManagement::AccessToken", Field: "provider", Category: categoryEntityPublishedElsewhere,
+		Reason: "ee/lib/api/entities/secrets_management/access_token.rb nests everything but expires_at under provider.vault, shaped " +
+			"as an external-secrets.io Vault provider, with the JWT under auth.jwt, and secretsmanager.AccessTokenOutput publishes " +
+			"each leaf one level up: server, namespace, path, version and secrets_path, and the JWT's path, role and token as " +
+			"auth_path, auth_role and token.",
 	},
 	{
 		Package: toolsDir + "/projectstatistics", Entity: "API::Entities::ProjectDailyStatistics", Field: "fetches", Category: categoryEntityPublishedElsewhere,
@@ -1599,9 +1673,9 @@ func declaredCompactRows() []sentDeclaration {
 		"work_in_progress",
 	}
 	return slices.Concat(
-		compactRow(toolsDir+"/vulnerabilities", "RelatedIssueOutput", "API::Entities::VulnerabilityRelatedIssue", reasonVulnerabilityRelatedIssueRow,
+		compactRow(vulnerabilitiesPkg, "RelatedIssueOutput", "API::Entities::VulnerabilityRelatedIssue", reasonVulnerabilityRelatedIssueRow,
 			"assignee", "blocking_issues_count", "closed_by", "discussion_locked", "downvotes", "merge_requests_count",
-			"start_date", "task_completion_status", "time_stats", "upvotes"),
+			"task_completion_status", "time_stats", "upvotes"),
 		compactRow(milestonesPkg, "IssueItem", issueBasicEntity, reasonMilestoneIssueRow, milestoneIssueKeys...),
 		compactRow(groupMilestonesPkg, "IssueItem", issueBasicEntity, reasonMilestoneIssueRow, milestoneIssueKeys...),
 		compactRow(milestonesPkg, "MergeRequestItem", mrBasicEntity, reasonMilestoneMergeRequestRow, milestoneMergeRequestKeys...),

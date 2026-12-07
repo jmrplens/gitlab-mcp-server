@@ -13,14 +13,19 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
+	"testing/iotest"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
 // recorded is what one request carried.
@@ -102,7 +107,8 @@ func TestRelationsAndImports_SendTheirRoute(t *testing.T) {
 			check: func(t *testing.T, out any) {
 				t.Helper()
 				got := out.(RelationsExportStatusOutput)
-				if len(got.Relations) != 1 || got.Relations[0].Relation != "issues" || len(got.Relations[0].Batches) != 1 {
+				if len(got.Relations) != 1 || got.Relations[0].Relation != "issues" || got.Relations[0].Status != "finished" ||
+					len(got.Relations[0].Batches) != 1 || got.Relations[0].Batches[0].Status != "finished" || got.Relations[0].Batches[0].ObjectsCount != 4 {
 					t.Errorf("relations = %+v, want the one status as a list", got.Relations)
 				}
 			},
@@ -308,6 +314,67 @@ func TestRelationsAndImports_Refusals_CarryTheirHint(t *testing.T) {
 			client, _ := newRecorder(t, tt.status, `{"message":"refused"}`)
 			if err := tt.call(t.Context(), client); err == nil || !strings.Contains(err.Error(), tt.want) {
 				t.Fatalf("error = %v, want it to say %q", err, tt.want)
+			}
+		})
+	}
+}
+
+// TestRelationsExportStatus_IntegerStatuses_AreNamedByTheirState verifies
+// that the integers GitLab sends for a relation's export status and each
+// batch's are published as the names of the states they store: GitLab's
+// entities expose the status columns as stored, and the two models number
+// their states differently. An integer no state stores is kept as its text,
+// and a null status is empty.
+func TestRelationsExportStatus_IntegerStatuses_AreNamedByTheirState(t *testing.T) {
+	client, _ := newRecorder(t, http.StatusOK,
+		`[{"relation":"issues","status":1,"batched":true,"batches_count":3,"batches":[{"status":2,"batch_number":1},{"status":0,"batch_number":2},{"status":-1,"batch_number":3,"error":"boom"}]},`+
+			`{"relation":"labels","status":-2},{"relation":"milestones","status":0},{"relation":"releases","status":-1},{"relation":"boards","status":7},{"relation":"wikis","status":null}]`)
+	got, err := RelationsExportStatus(t.Context(), client, RelationsExportStatusInput{ProjectID: "5"})
+	if err != nil {
+		t.Fatalf("RelationsExportStatus() error = %v", err)
+	}
+	statuses := make([]string, 0, len(got.Relations))
+	for _, r := range got.Relations {
+		statuses = append(statuses, r.Relation+"="+r.Status)
+	}
+	if want := []string{"issues=finished", "labels=pending", "milestones=started", "releases=failed", "boards=7", "wikis="}; !slices.Equal(statuses, want) {
+		t.Errorf("statuses = %v, want %v", statuses, want)
+	}
+	batches := make([]string, 0, len(got.Relations[0].Batches))
+	for _, b := range got.Relations[0].Batches {
+		batches = append(batches, b.Status)
+	}
+	if want := []string{"started", "created", "failed"}; !slices.Equal(batches, want) || got.Relations[0].Batches[2].Error != "boom" {
+		t.Errorf("batches = %+v, want %v with the failed batch's error", got.Relations[0].Batches, want)
+	}
+}
+
+// TestRelationsExportStatus_StatusNeitherNameNorInteger_IsAnError verifies
+// that a status that is neither a state's name nor a stored integer, on a
+// relation or on one of its batches, fails the read with the relation it
+// belongs to named, rather than being published as an empty state.
+func TestRelationsExportStatus_StatusNeitherNameNorInteger_IsAnError(t *testing.T) {
+	tests := []struct {
+		name   string
+		answer string
+		want   []string
+	}{
+		{name: "relation status", answer: `[{"relation":"issues","status":true}]`, want: []string{`"issues"`, "neither a name nor a stored value"}},
+		{name: "fractional status", answer: `{"relation":"labels","status":1.5}`, want: []string{`"labels"`, "neither a name nor a stored value"}},
+		{name: "batch status", answer: `{"relation":"issues","status":1,"batches":[{"status":{},"batch_number":4}]}`, want: []string{`"issues"`, "batch 4"}},
+		{name: "one status of the wrong shape", answer: `{"relation":1,"status":1}`, want: []string{"decode the export status"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client, _ := newRecorder(t, http.StatusOK, tt.answer)
+			_, err := RelationsExportStatus(t.Context(), client, RelationsExportStatusInput{ProjectID: "5"})
+			if err == nil {
+				t.Fatal("RelationsExportStatus() succeeded, want the status refused")
+			}
+			for _, want := range tt.want {
+				if !strings.Contains(err.Error(), want) {
+					t.Errorf("error = %v, want it to say %s", err, want)
+				}
 			}
 		})
 	}
@@ -560,6 +627,103 @@ func TestRemoteImportTarget_NamesWhereTheImportGoes(t *testing.T) {
 		t.Run(tt.want, func(t *testing.T) {
 			if got := tt.target.target(); got != tt.want {
 				t.Errorf("target() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+// TestRelationImport_InlineArchiveOverTheCeiling_IsRefusedBeforeAnyRequest
+// holds an inline archive to the configured upload ceiling, which a file
+// path is held to as well: an archive one byte over it is refused before
+// anything is sent, and one at the ceiling is sent.
+func TestRelationImport_InlineArchiveOverTheCeiling_IsRefusedBeforeAnyRequest(t *testing.T) {
+	original := toolutil.GetUploadConfig()
+	toolutil.SetUploadConfig(4)
+	t.Cleanup(func() { toolutil.SetUploadConfig(original.MaxFileSize) })
+
+	var hits sync.Map
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Store(r.URL.Path, true)
+		testutil.RespondJSON(w, http.StatusCreated, `{"id":1,"relation":"issues","status":"created"}`)
+	}))
+	over := base64.StdEncoding.EncodeToString([]byte("12345"))
+	if _, err := RelationImport(t.Context(), client, RelationImportInput{Path: "a/b", Relation: "issues", ContentBase64: over}); err == nil || !strings.Contains(err.Error(), "maximum allowed size") {
+		t.Fatalf("error = %v, want the upload ceiling's refusal", err)
+	}
+	if _, sent := hits.Load("/api/v4/projects/import-relation"); sent {
+		t.Fatal("the oversized archive was sent")
+	}
+	at := base64.StdEncoding.EncodeToString([]byte("1234"))
+	if _, err := RelationImport(t.Context(), client, RelationImportInput{Path: "a/b", Relation: "issues", ContentBase64: at}); err != nil {
+		t.Fatalf("an archive at the ceiling was refused: %v", err)
+	}
+}
+
+// TestRelationImport_FileArchiveOverTheCeiling_IsRefusedBeforeAnyRequest
+// holds an archive named by file_path to the configured upload ceiling, as
+// an inline one is: a file one byte over it is refused before anything is
+// sent, and one at the ceiling is sent whole.
+func TestRelationImport_FileArchiveOverTheCeiling_IsRefusedBeforeAnyRequest(t *testing.T) {
+	original := toolutil.GetUploadConfig()
+	toolutil.SetUploadConfig(4)
+	t.Cleanup(func() { toolutil.SetUploadConfig(original.MaxFileSize) })
+
+	var sent sync.Map
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		sent.Store(r.URL.Path, string(body))
+		testutil.RespondJSON(w, http.StatusCreated, `{"id":1,"relation":"issues","status":"created"}`)
+	}))
+	dir := t.TempDir()
+	over := filepath.Join(dir, "over.tar.gz")
+	at := filepath.Join(dir, "at.tar.gz")
+	if err := errors.Join(os.WriteFile(over, []byte("12345"), 0o600), os.WriteFile(at, []byte("1234"), 0o600)); err != nil {
+		t.Fatalf("write archives: %v", err)
+	}
+	if _, err := RelationImport(t.Context(), client, RelationImportInput{Path: "a/b", Relation: "issues", FilePath: over}); err == nil || !strings.Contains(err.Error(), "maximum allowed size") {
+		t.Fatalf("error = %v, want the upload ceiling's refusal", err)
+	}
+	if _, ok := sent.Load("/api/v4/projects/import-relation"); ok {
+		t.Fatal("the oversized archive was sent")
+	}
+	if _, err := RelationImport(t.Context(), client, RelationImportInput{Path: "a/b", Relation: "issues", FilePath: at}); err != nil {
+		t.Fatalf("an archive at the ceiling was refused: %v", err)
+	}
+	if body, _ := sent.Load("/api/v4/projects/import-relation"); !strings.Contains(body.(string), "1234") {
+		t.Errorf("the request body does not carry the whole archive: %v", body)
+	}
+}
+
+// TestCappedArchive_ReadsUnderTheCeiling holds the capped archive to the
+// whole content when no ceiling is set or the content fits, to a refusal past
+// one however small the reads, and to the read error of a source that fails.
+func TestCappedArchive_ReadsUnderTheCeiling(t *testing.T) {
+	tests := []struct {
+		name    string
+		r       io.Reader
+		max     int64
+		want    string
+		wantErr string
+	}{
+		{name: "no ceiling", r: strings.NewReader("123456"), max: 0, want: "123456"},
+		{name: "at the ceiling", r: strings.NewReader("1234"), max: 4, want: "1234"},
+		{name: "at the ceiling, one byte per read", r: iotest.OneByteReader(strings.NewReader("1234")), max: 4, want: "1234"},
+		{name: "over the ceiling", r: strings.NewReader("12345"), max: 4, wantErr: "maximum allowed size of 4 bytes"},
+		{name: "over the ceiling, one byte per read", r: iotest.OneByteReader(strings.NewReader("12345")), max: 4, wantErr: "maximum allowed size of 4 bytes"},
+		{name: "a failing source under a ceiling", r: iotest.ErrReader(errors.New("disk gone")), max: 4, wantErr: "disk gone"},
+		{name: "a failing source with no ceiling", r: iotest.ErrReader(errors.New("disk gone")), max: 0, wantErr: "disk gone"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := io.ReadAll(cappedArchive(tt.r, tt.max))
+			if tt.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+					t.Fatalf("cappedArchive() error = %v, want one naming %q", err, tt.wantErr)
+				}
+				return
+			}
+			if err != nil || string(got) != tt.want {
+				t.Fatalf("cappedArchive() = %q, %v; want %q", got, err, tt.want)
 			}
 		})
 	}

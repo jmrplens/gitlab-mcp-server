@@ -80,11 +80,11 @@ func TestGetGoogleCloudIntegrationScript_LeftOutRegistryFlag_SendsFalse(t *testi
 		w.Header().Set("Content-Type", "text/plain")
 		_, _ = w.Write([]byte(googleCloudScript))
 	}))
-	if _, err := GetGoogleCloudIntegrationScript(t.Context(), client, GoogleCloudIntegrationScriptInput{ProjectID: "g/p"}); err != nil {
+	if _, err := GetGoogleCloudIntegrationScript(t.Context(), client, GoogleCloudIntegrationScriptInput{ProjectID: "g/p", GoogleCloudArtifactRegistryProjectID: "gcp-1"}); err != nil {
 		t.Fatalf("error: %v", err)
 	}
-	if got := query.Load(); got != "enable_google_cloud_artifact_registry=false" {
-		t.Errorf("query = %v, want enable_google_cloud_artifact_registry=false", got)
+	if got := query.Load(); got != "enable_google_cloud_artifact_registry=false&google_cloud_artifact_registry_project_id=gcp-1" {
+		t.Errorf("query = %v, want enable_google_cloud_artifact_registry=false beside the project", got)
 	}
 }
 
@@ -133,7 +133,11 @@ func TestGoogleCloudScripts_Refusals(t *testing.T) {
 func TestGoogleCloudScripts_RefuseBeforeAnyRequest(t *testing.T) {
 	refused := map[string]func(context.Context, *gitlab.Client) error{
 		"integration without project": func(ctx context.Context, c *gitlab.Client) error {
-			_, err := GetGoogleCloudIntegrationScript(ctx, c, GoogleCloudIntegrationScriptInput{})
+			_, err := GetGoogleCloudIntegrationScript(ctx, c, GoogleCloudIntegrationScriptInput{GoogleCloudArtifactRegistryProjectID: "gcp-1"})
+			return err
+		},
+		"integration without artifact registry project": func(ctx context.Context, c *gitlab.Client) error {
+			_, err := GetGoogleCloudIntegrationScript(ctx, c, GoogleCloudIntegrationScriptInput{ProjectID: "5", EnableGoogleCloudArtifactRegistry: new(false)})
 			return err
 		},
 		"runner without project": func(ctx context.Context, c *gitlab.Client) error {

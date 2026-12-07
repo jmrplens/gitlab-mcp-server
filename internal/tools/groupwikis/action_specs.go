@@ -33,7 +33,7 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		groupWikiUpdateSpec("wiki_edit", toolutil.RouteAction(client, Edit), "gitlab_group_wiki_edit"),
 		groupWikiDeleteSpec("wiki_delete", toolutil.DestructiveVoidAction(client, Delete), "gitlab_group_wiki_delete"),
 		groupWikiReadSpec("wiki_note_list", toolutil.RouteAction(client, ListNotes), "gitlab_group_wiki_note_list"),
-		groupWikiReadSpec("wiki_note_get", toolutil.RouteAction(client, GetNote), "gitlab_group_wiki_note_get"),
+		groupWikiReadSpec("wiki_note_get", toolutil.RouteAction(client, GetNote).WrapNamedNotFound("Group Wiki Note", []string{pageNotFoundHint}, "group_id", "wiki_page_meta_id", "note_id"), "gitlab_group_wiki_note_get"),
 		groupWikiCreateSpec("wiki_note_create", toolutil.RouteAction(client, CreateNote), "gitlab_group_wiki_note_create"),
 		groupWikiUpdateSpec("wiki_note_update", toolutil.RouteAction(client, UpdateNote), "gitlab_group_wiki_note_update"),
 		groupWikiDeleteSpec("wiki_note_delete", toolutil.DestructiveVoidAction(client, DeleteNote), "gitlab_group_wiki_note_delete"),

@@ -87,6 +87,9 @@ func TestAdminDatabase_MigrationsAndDictionary(t *testing.T) {
 // and, on every surface, the first by the trailing number of its ID, and
 // holds the stop and restart of a finished one to GitLab's 422. An operation
 // in any other state is only read, so the scenario never stops real work.
+// The two reads are held to the same ID only: an operation still running can
+// finish or pause between them, so the state that decides is the one the
+// detail read answered last.
 func TestAdminDatabase_BatchedOperations(t *testing.T) {
 	e := harness.New(t, harness.Needs(harness.NeedAdmin))
 	harness.EachSurface(e, func(e *harness.Env, surface harness.Surface) {
@@ -103,11 +106,11 @@ func TestAdminDatabase_BatchedOperations(t *testing.T) {
 		}
 		named := map[string]any{"id": id, "database": mainDatabase}
 		got := harness.Do[dbmigrations.BatchedOperation](s, actionAdminBBOGet, named)
-		if got.ID != first.ID || got.Status != first.Status {
-			e.T.Errorf("%s answered %+v, want operation %s", actionAdminBBOGet, got, first.ID)
+		if got.ID != first.ID || got.Status == "" {
+			e.T.Errorf("%s answered %+v, want operation %s with its state", actionAdminBBOGet, got, first.ID)
 		}
-		if first.Status != batchedOperationEnd {
-			e.T.Logf("operation %s is %s, so its stop and restart are not sent", first.ID, first.Status)
+		if got.Status != batchedOperationEnd {
+			e.T.Logf("operation %s is %s, so its stop and restart are not sent", first.ID, got.Status)
 			return
 		}
 		holdRefusal(e, s, actionAdminBBOStop, named, refusalStopOnlyRunning)
@@ -157,13 +160,26 @@ func TestAdminSidekiq_QueueDeleteAndConcurrencyOverride(t *testing.T) {
 			e.T.Errorf("%s answered %+v, want no job deleted and the queue gone through", actionAdminSidekiqQueueDelete, deleted)
 		}
 
+		// GitLab mounts the worker concurrency limit routes from 19.6 on; the
+		// queue delete above runs on every release the harness admits.
+		if !e.GitLabAtLeast(19, 6) {
+			e.T.Logf("this GitLab predates 19.6, which mounts the Sidekiq concurrency limit routes, so the override is not exercised")
+			return
+		}
 		worker := map[string]any{"worker_class": concurrencyWorker}
 		before := harness.Do[sidekiq.ConcurrencyLimitOutput](s, actionAdminConcurrencyGet, worker)
 		if before.WorkerClass != concurrencyWorker {
 			e.T.Fatalf("%s answered %+v, want %s", actionAdminConcurrencyGet, before, concurrencyWorker)
 		}
-		e.Defer("concurrency override cleared", func(context.Context) error {
-			_, err := harness.Try[sidekiq.ConcurrencyLimitOutput](s, actionAdminConcurrencyDelete, worker)
+		// An override someone else set is left alone: the set below would
+		// replace it and the clear delete it, and neither its limit nor its
+		// remaining lifetime could be put back.
+		if before.OverrideLimit != nil {
+			e.T.Logf("%s already carries an override of %d, so the override is not set or cleared here", concurrencyWorker, *before.OverrideLimit)
+			return
+		}
+		e.Defer("concurrency override cleared", func(ctx context.Context) error {
+			_, err := harness.Undo[sidekiq.ConcurrencyLimitOutput](ctx, s, actionAdminConcurrencyDelete, worker)
 			return err
 		})
 		set := harness.Do[sidekiq.ConcurrencyLimitOutput](s, actionAdminConcurrencySet, withParams(worker, map[string]any{"limit": 7, "ttl": 120}))

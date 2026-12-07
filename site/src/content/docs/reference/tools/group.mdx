@@ -30,180 +30,250 @@ From Premium the group also carries webhooks, push rules, protected branches and
 
 ## Availability
 
-How many of these actions an instance serves at each tier, out of a total of 160:
+How many of these actions an instance serves at each tier, out of a total of 230:
 
-- **Free**: 77
-- **Premium**: 155
-- **Ultimate**: 160
+- **Free**: 100
+- **Premium**: 221
+- **Ultimate**: 230
 
-Read-only actions: 68 of 160, the ones a deployment in read-only mode keeps. A token with `read_api` and not `api` is served 68 of the 160.
+Read-only actions: 100 of 230, the ones a deployment in read-only mode keeps. A token with `read_api` and not `api` is served 100 of the 230.
 
 ## Actions
 
 The description of each action, and of each of its parameters, is the text the server serves for it on the default surface, quoted as served. The token lines say what GitLab 19.6.1 requires of a token for the requests each action sends; on an instance with Admin Mode turned on, an action only an administrator may run also needs `admin_mode`. A destructive action runs only once confirmed, unless `GITLAB_MCP_YOLO_MODE` (or `AUTOPILOT`) skips that step: the dynamic surface needs `confirm: true` on `gitlab_execute_action`, and the other two take a `confirm` parameter or the client's prompt ([Destructive actions](/gitlab-mcp-server/operations/security/#destructive-actions)). A parameter followed by a tier in parentheses is served only from that tier on.
 
-| Action                                                                                         | Tier     | Individual                                      |
-| ---------------------------------------------------------------------------------------------- | -------- | ----------------------------------------------- |
-| [`group.analytics_issues_count`](#groupanalytics_issues_count)                                 | Premium  | `gitlab_get_recently_created_issues_count`      |
-| [`group.analytics_members_count`](#groupanalytics_members_count)                               | Premium  | `gitlab_get_recently_added_members_count`       |
-| [`group.analytics_mr_count`](#groupanalytics_mr_count)                                         | Premium  | `gitlab_get_recently_created_mr_count`          |
-| [`group.archive`](#grouparchive)                                                               | Free     | `gitlab_group_archive`                          |
-| [`group.badge_add`](#groupbadge_add)                                                           | Free     | `gitlab_add_group_badge`                        |
-| [`group.badge_delete`](#groupbadge_delete)                                                     | Free     | `gitlab_delete_group_badge`                     |
-| [`group.badge_edit`](#groupbadge_edit)                                                         | Free     | `gitlab_edit_group_badge`                       |
-| [`group.badge_get`](#groupbadge_get)                                                           | Free     | `gitlab_get_group_badge`                        |
-| [`group.badge_list`](#groupbadge_list)                                                         | Free     | `gitlab_list_group_badges`                      |
-| [`group.badge_preview`](#groupbadge_preview)                                                   | Free     | `gitlab_preview_group_badge`                    |
-| [`group.create`](#groupcreate)                                                                 | Free     | `gitlab_group_create`                           |
-| [`group.credential_delete_ssh_key`](#groupcredential_delete_ssh_key)                           | Ultimate | `gitlab_delete_group_ssh_key`                   |
-| [`group.credential_list_pats`](#groupcredential_list_pats)                                     | Ultimate | `gitlab_list_group_personal_access_tokens`      |
-| [`group.credential_list_ssh_keys`](#groupcredential_list_ssh_keys)                             | Ultimate | `gitlab_list_group_ssh_keys`                    |
-| [`group.credential_revoke_pat`](#groupcredential_revoke_pat)                                   | Ultimate | `gitlab_revoke_group_personal_access_token`     |
-| [`group.delete`](#groupdelete)                                                                 | Free     | `gitlab_group_delete`                           |
-| [`group.epic_board_get`](#groupepic_board_get)                                                 | Premium  | `gitlab_group_epic_board_get`                   |
-| [`group.epic_board_list`](#groupepic_board_list)                                               | Premium  | `gitlab_group_epic_board_list`                  |
-| [`group.epic_create`](#groupepic_create)                                                       | Premium  | `gitlab_epic_create`                            |
-| [`group.epic_delete`](#groupepic_delete)                                                       | Premium  | `gitlab_epic_delete`                            |
-| [`group.epic_discussion_add_note`](#groupepic_discussion_add_note)                             | Premium  | `gitlab_add_epic_discussion_note`               |
-| [`group.epic_discussion_create`](#groupepic_discussion_create)                                 | Premium  | `gitlab_create_epic_discussion`                 |
-| [`group.epic_discussion_delete_note`](#groupepic_discussion_delete_note)                       | Premium  | `gitlab_delete_epic_discussion_note`            |
-| [`group.epic_discussion_get`](#groupepic_discussion_get)                                       | Premium  | `gitlab_get_epic_discussion`                    |
-| [`group.epic_discussion_list`](#groupepic_discussion_list)                                     | Premium  | `gitlab_list_epic_discussions`                  |
-| [`group.epic_discussion_update_note`](#groupepic_discussion_update_note)                       | Premium  | `gitlab_update_epic_discussion_note`            |
-| [`group.epic_get`](#groupepic_get)                                                             | Premium  | `gitlab_epic_get`                               |
-| [`group.epic_get_links`](#groupepic_get_links)                                                 | Premium  | `gitlab_epic_get_links`                         |
-| [`group.epic_issue_assign`](#groupepic_issue_assign)                                           | Premium  | `gitlab_epic_issue_assign`                      |
-| [`group.epic_issue_list`](#groupepic_issue_list)                                               | Premium  | `gitlab_epic_issue_list`                        |
-| [`group.epic_issue_remove`](#groupepic_issue_remove)                                           | Premium  | `gitlab_epic_issue_remove`                      |
-| [`group.epic_issue_update`](#groupepic_issue_update)                                           | Premium  | `gitlab_epic_issue_update`                      |
-| [`group.epic_list`](#groupepic_list)                                                           | Premium  | `gitlab_epic_list`                              |
-| [`group.epic_note_create`](#groupepic_note_create)                                             | Premium  | `gitlab_epic_note_create`                       |
-| [`group.epic_note_delete`](#groupepic_note_delete)                                             | Premium  | `gitlab_epic_note_delete`                       |
-| [`group.epic_note_get`](#groupepic_note_get)                                                   | Premium  | `gitlab_epic_note_get`                          |
-| [`group.epic_note_list`](#groupepic_note_list)                                                 | Premium  | `gitlab_epic_note_list`                         |
-| [`group.epic_note_update`](#groupepic_note_update)                                             | Premium  | `gitlab_epic_note_update`                       |
-| [`group.epic_update`](#groupepic_update)                                                       | Premium  | `gitlab_epic_update`                            |
-| [`group.event_epic_label_get`](#groupevent_epic_label_get)                                     | Premium  | `gitlab_get_group_epic_label_event`             |
-| [`group.event_epic_label_list`](#groupevent_epic_label_list)                                   | Premium  | `gitlab_list_group_epic_label_events`           |
-| [`group.get`](#groupget)                                                                       | Free     | `gitlab_group_get`                              |
-| [`group.group_billable_member_memberships_list`](#groupgroup_billable_member_memberships_list) | Premium  | `gitlab_list_billable_member_memberships`       |
-| [`group.group_billable_member_remove`](#groupgroup_billable_member_remove)                     | Premium  | `gitlab_remove_billable_group_member`           |
-| [`group.group_billable_members_list`](#groupgroup_billable_members_list)                       | Premium  | `gitlab_list_billable_group_members`            |
-| [`group.group_board_create`](#groupgroup_board_create)                                         | Premium  | `gitlab_group_board_create`                     |
-| [`group.group_board_create_list`](#groupgroup_board_create_list)                               | Free     | `gitlab_group_board_list_create`                |
-| [`group.group_board_delete`](#groupgroup_board_delete)                                         | Premium  | `gitlab_group_board_delete`                     |
-| [`group.group_board_delete_list`](#groupgroup_board_delete_list)                               | Free     | `gitlab_group_board_list_delete`                |
-| [`group.group_board_get`](#groupgroup_board_get)                                               | Free     | `gitlab_group_board_get`                        |
-| [`group.group_board_get_list`](#groupgroup_board_get_list)                                     | Free     | `gitlab_group_board_list_get`                   |
-| [`group.group_board_list`](#groupgroup_board_list)                                             | Free     | `gitlab_group_board_list`                       |
-| [`group.group_board_list_lists`](#groupgroup_board_list_lists)                                 | Free     | `gitlab_group_board_list_lists`                 |
-| [`group.group_board_update`](#groupgroup_board_update)                                         | Free     | `gitlab_group_board_update`                     |
-| [`group.group_board_update_list`](#groupgroup_board_update_list)                               | Free     | `gitlab_group_board_list_update`                |
-| [`group.group_export_download`](#groupgroup_export_download)                                   | Free     | `gitlab_download_group_export`                  |
-| [`group.group_export_schedule`](#groupgroup_export_schedule)                                   | Free     | `gitlab_schedule_group_export`                  |
-| [`group.group_import_file`](#groupgroup_import_file)                                           | Free     | `gitlab_import_group_from_file`                 |
-| [`group.group_label_create`](#groupgroup_label_create)                                         | Free     | `gitlab_group_label_create`                     |
-| [`group.group_label_delete`](#groupgroup_label_delete)                                         | Free     | `gitlab_group_label_delete`                     |
-| [`group.group_label_get`](#groupgroup_label_get)                                               | Free     | `gitlab_group_label_get`                        |
-| [`group.group_label_list`](#groupgroup_label_list)                                             | Free     | `gitlab_group_label_list`                       |
-| [`group.group_label_subscribe`](#groupgroup_label_subscribe)                                   | Free     | `gitlab_group_label_subscribe`                  |
-| [`group.group_label_unsubscribe`](#groupgroup_label_unsubscribe)                               | Free     | `gitlab_group_label_unsubscribe`                |
-| [`group.group_label_update`](#groupgroup_label_update)                                         | Free     | `gitlab_group_label_update`                     |
-| [`group.group_member_add`](#groupgroup_member_add)                                             | Free     | `gitlab_group_member_add`                       |
-| [`group.group_member_edit`](#groupgroup_member_edit)                                           | Free     | `gitlab_group_member_edit`                      |
-| [`group.group_member_get`](#groupgroup_member_get)                                             | Free     | `gitlab_group_member_get`                       |
-| [`group.group_member_get_inherited`](#groupgroup_member_get_inherited)                         | Free     | `gitlab_group_member_get_inherited`             |
-| [`group.group_member_remove`](#groupgroup_member_remove)                                       | Free     | `gitlab_group_member_remove`                    |
-| [`group.group_member_share`](#groupgroup_member_share)                                         | Free     | `gitlab_group_share`                            |
-| [`group.group_member_unshare`](#groupgroup_member_unshare)                                     | Free     | `gitlab_group_unshare`                          |
-| [`group.group_milestone_burndown`](#groupgroup_milestone_burndown)                             | Premium  | `gitlab_group_milestone_burndown_events`        |
-| [`group.group_milestone_create`](#groupgroup_milestone_create)                                 | Free     | `gitlab_group_milestone_create`                 |
-| [`group.group_milestone_delete`](#groupgroup_milestone_delete)                                 | Free     | `gitlab_group_milestone_delete`                 |
-| [`group.group_milestone_get`](#groupgroup_milestone_get)                                       | Free     | `gitlab_group_milestone_get`                    |
-| [`group.group_milestone_issues`](#groupgroup_milestone_issues)                                 | Free     | `gitlab_group_milestone_issues`                 |
-| [`group.group_milestone_list`](#groupgroup_milestone_list)                                     | Free     | `gitlab_group_milestone_list`                   |
-| [`group.group_milestone_merge_requests`](#groupgroup_milestone_merge_requests)                 | Free     | `gitlab_group_milestone_merge_requests`         |
-| [`group.group_milestone_update`](#groupgroup_milestone_update)                                 | Free     | `gitlab_group_milestone_update`                 |
-| [`group.group_relations_list_status`](#groupgroup_relations_list_status)                       | Free     | `gitlab_list_group_relations_export_status`     |
-| [`group.group_relations_schedule`](#groupgroup_relations_schedule)                             | Free     | `gitlab_schedule_group_relations_export`        |
-| [`group.group_upload`](#groupgroup_upload)                                                     | Free     | `gitlab_group_markdown_upload`                  |
-| [`group.group_upload_delete_by_id`](#groupgroup_upload_delete_by_id)                           | Free     | `gitlab_delete_group_markdown_upload_by_id`     |
-| [`group.group_upload_delete_by_secret`](#groupgroup_upload_delete_by_secret)                   | Free     | `gitlab_delete_group_markdown_upload_by_secret` |
-| [`group.group_upload_list`](#groupgroup_upload_list)                                           | Free     | `gitlab_list_group_markdown_uploads`            |
-| [`group.hook_add`](#grouphook_add)                                                             | Premium  | `gitlab_group_hook_add`                         |
-| [`group.hook_delete`](#grouphook_delete)                                                       | Premium  | `gitlab_group_hook_delete`                      |
-| [`group.hook_delete_custom_header`](#grouphook_delete_custom_header)                           | Premium  | `gitlab_group_hook_delete_custom_header`        |
-| [`group.hook_delete_url_variable`](#grouphook_delete_url_variable)                             | Premium  | `gitlab_group_hook_delete_url_variable`         |
-| [`group.hook_edit`](#grouphook_edit)                                                           | Premium  | `gitlab_group_hook_edit`                        |
-| [`group.hook_get`](#grouphook_get)                                                             | Premium  | `gitlab_group_hook_get`                         |
-| [`group.hook_list`](#grouphook_list)                                                           | Premium  | `gitlab_group_hook_list`                        |
-| [`group.hook_resend_event`](#grouphook_resend_event)                                           | Premium  | `gitlab_group_hook_resend_event`                |
-| [`group.hook_set_custom_header`](#grouphook_set_custom_header)                                 | Premium  | `gitlab_group_hook_set_custom_header`           |
-| [`group.hook_set_url_variable`](#grouphook_set_url_variable)                                   | Premium  | `gitlab_group_hook_set_url_variable`            |
-| [`group.hook_test`](#grouphook_test)                                                           | Premium  | `gitlab_group_hook_test`                        |
-| [`group.invited_groups`](#groupinvited_groups)                                                 | Free     | `gitlab_group_invited_list`                     |
-| [`group.issues`](#groupissues)                                                                 | Free     | `gitlab_issue_list_group`                       |
-| [`group.ldap_link_add`](#groupldap_link_add)                                                   | Premium  | `gitlab_group_ldap_link_add`                    |
-| [`group.ldap_link_delete`](#groupldap_link_delete)                                             | Premium  | `gitlab_group_ldap_link_delete`                 |
-| [`group.ldap_link_delete_for_provider`](#groupldap_link_delete_for_provider)                   | Premium  | `gitlab_group_ldap_link_delete_for_provider`    |
-| [`group.ldap_link_list`](#groupldap_link_list)                                                 | Premium  | `gitlab_group_ldap_link_list`                   |
-| [`group.ldap_sync`](#groupldap_sync)                                                           | Premium  | `gitlab_group_ldap_sync`                        |
-| [`group.list`](#grouplist)                                                                     | Free     | `gitlab_group_list`                             |
-| [`group.list_provisioned_users`](#grouplist_provisioned_users)                                 | Premium  | `gitlab_group_list_provisioned_users`           |
-| [`group.members`](#groupmembers)                                                               | Free     | `gitlab_group_members_list`                     |
-| [`group.projects`](#groupprojects)                                                             | Free     | `gitlab_group_projects`                         |
-| [`group.protected_branch_get`](#groupprotected_branch_get)                                     | Premium  | `gitlab_group_protected_branch_get`             |
-| [`group.protected_branch_list`](#groupprotected_branch_list)                                   | Premium  | `gitlab_group_protected_branch_list`            |
-| [`group.protected_branch_protect`](#groupprotected_branch_protect)                             | Premium  | `gitlab_group_protected_branch_protect`         |
-| [`group.protected_branch_unprotect`](#groupprotected_branch_unprotect)                         | Premium  | `gitlab_group_protected_branch_unprotect`       |
-| [`group.protected_branch_update`](#groupprotected_branch_update)                               | Premium  | `gitlab_group_protected_branch_update`          |
-| [`group.protected_env_get`](#groupprotected_env_get)                                           | Premium  | `gitlab_group_protected_environment_get`        |
-| [`group.protected_env_list`](#groupprotected_env_list)                                         | Premium  | `gitlab_group_protected_environment_list`       |
-| [`group.protected_env_protect`](#groupprotected_env_protect)                                   | Premium  | `gitlab_group_protected_environment_protect`    |
-| [`group.protected_env_unprotect`](#groupprotected_env_unprotect)                               | Premium  | `gitlab_group_protected_environment_unprotect`  |
-| [`group.protected_env_update`](#groupprotected_env_update)                                     | Premium  | `gitlab_group_protected_environment_update`     |
-| [`group.push_rule_add`](#grouppush_rule_add)                                                   | Premium  | `gitlab_group_add_push_rule`                    |
-| [`group.push_rule_delete`](#grouppush_rule_delete)                                             | Premium  | `gitlab_group_delete_push_rule`                 |
-| [`group.push_rule_edit`](#grouppush_rule_edit)                                                 | Premium  | `gitlab_group_edit_push_rule`                   |
-| [`group.push_rule_get`](#grouppush_rule_get)                                                   | Premium  | `gitlab_group_get_push_rules`                   |
-| [`group.release_list`](#grouprelease_list)                                                     | Free     | `gitlab_group_release_list`                     |
-| [`group.restore`](#grouprestore)                                                               | Free     | `gitlab_group_restore`                          |
-| [`group.saml_link_add`](#groupsaml_link_add)                                                   | Premium  | `gitlab_group_saml_link_add`                    |
-| [`group.saml_link_delete`](#groupsaml_link_delete)                                             | Premium  | `gitlab_group_saml_link_delete`                 |
-| [`group.saml_link_get`](#groupsaml_link_get)                                                   | Premium  | `gitlab_group_saml_link_get`                    |
-| [`group.saml_link_list`](#groupsaml_link_list)                                                 | Premium  | `gitlab_group_saml_link_list`                   |
-| [`group.saml_users_list`](#groupsaml_users_list)                                               | Premium  | `gitlab_group_saml_users_list`                  |
-| [`group.search`](#groupsearch)                                                                 | Free     | `gitlab_group_search`                           |
-| [`group.security_settings_update`](#groupsecurity_settings_update)                             | Ultimate | `gitlab_update_group_secret_push_protection`    |
-| [`group.service_account_create`](#groupservice_account_create)                                 | Free     | `gitlab_group_service_account_create`           |
-| [`group.service_account_delete`](#groupservice_account_delete)                                 | Free     | `gitlab_group_service_account_delete`           |
-| [`group.service_account_get`](#groupservice_account_get)                                       | Free     | `gitlab_group_service_account_get`              |
-| [`group.service_account_list`](#groupservice_account_list)                                     | Free     | `gitlab_group_service_account_list`             |
-| [`group.service_account_pat_create`](#groupservice_account_pat_create)                         | Free     | `gitlab_group_service_account_pat_create`       |
-| [`group.service_account_pat_list`](#groupservice_account_pat_list)                             | Free     | `gitlab_group_service_account_pat_list`         |
-| [`group.service_account_pat_revoke`](#groupservice_account_pat_revoke)                         | Free     | `gitlab_group_service_account_pat_revoke`       |
-| [`group.service_account_pat_rotate`](#groupservice_account_pat_rotate)                         | Free     | `gitlab_group_service_account_pat_rotate`       |
-| [`group.service_account_update`](#groupservice_account_update)                                 | Free     | `gitlab_group_service_account_update`           |
-| [`group.share_with_group`](#groupshare_with_group)                                             | Free     | `gitlab_group_share_with_group`                 |
-| [`group.shared_project_delete`](#groupshared_project_delete)                                   | Free     | `gitlab_group_shared_project_delete`            |
-| [`group.shared_projects`](#groupshared_projects)                                               | Free     | `gitlab_group_shared_projects_list`             |
-| [`group.shared_with`](#groupshared_with)                                                       | Free     | `gitlab_group_shared_with_list`                 |
-| [`group.ssh_cert_create`](#groupssh_cert_create)                                               | Premium  | `gitlab_create_group_ssh_certificate`           |
-| [`group.ssh_cert_delete`](#groupssh_cert_delete)                                               | Premium  | `gitlab_delete_group_ssh_certificate`           |
-| [`group.ssh_cert_list`](#groupssh_cert_list)                                                   | Premium  | `gitlab_list_group_ssh_certificates`            |
-| [`group.subgroups`](#groupsubgroups)                                                           | Free     | `gitlab_subgroups_list`                         |
-| [`group.transfer`](#grouptransfer)                                                             | Free     | `gitlab_group_transfer`                         |
-| [`group.transfer_locations`](#grouptransfer_locations)                                         | Free     | `gitlab_group_transfer_locations`               |
-| [`group.transfer_project`](#grouptransfer_project)                                             | Free     | `gitlab_group_transfer_project`                 |
-| [`group.unarchive`](#groupunarchive)                                                           | Free     | `gitlab_group_unarchive`                        |
-| [`group.unshare_from_group`](#groupunshare_from_group)                                         | Free     | `gitlab_group_unshare_from_group`               |
-| [`group.update`](#groupupdate)                                                                 | Free     | `gitlab_group_update`                           |
-| [`group.upload_avatar`](#groupupload_avatar)                                                   | Free     | `gitlab_group_upload_avatar`                    |
-| [`group.wiki_create`](#groupwiki_create)                                                       | Premium  | `gitlab_group_wiki_create`                      |
-| [`group.wiki_delete`](#groupwiki_delete)                                                       | Premium  | `gitlab_group_wiki_delete`                      |
-| [`group.wiki_edit`](#groupwiki_edit)                                                           | Premium  | `gitlab_group_wiki_edit`                        |
-| [`group.wiki_get`](#groupwiki_get)                                                             | Premium  | `gitlab_group_wiki_get`                         |
-| [`group.wiki_list`](#groupwiki_list)                                                           | Premium  | `gitlab_group_wiki_list`                        |
+| Action                                                                                         | Tier     | Individual                                        |
+| ---------------------------------------------------------------------------------------------- | -------- | ------------------------------------------------- |
+| [`group.analytics_issues_count`](#groupanalytics_issues_count)                                 | Premium  | `gitlab_get_recently_created_issues_count`        |
+| [`group.analytics_members_count`](#groupanalytics_members_count)                               | Premium  | `gitlab_get_recently_added_members_count`         |
+| [`group.analytics_mr_count`](#groupanalytics_mr_count)                                         | Premium  | `gitlab_get_recently_created_mr_count`            |
+| [`group.application_create`](#groupapplication_create)                                         | Free     | `gitlab_group_application_create`                 |
+| [`group.application_delete`](#groupapplication_delete)                                         | Free     | `gitlab_group_application_delete`                 |
+| [`group.application_get`](#groupapplication_get)                                               | Free     | `gitlab_group_application_get`                    |
+| [`group.application_list`](#groupapplication_list)                                             | Free     | `gitlab_group_application_list`                   |
+| [`group.application_update`](#groupapplication_update)                                         | Free     | `gitlab_group_application_update`                 |
+| [`group.approval_rule_create`](#groupapproval_rule_create)                                     | Premium  | `gitlab_group_approval_rule_create`               |
+| [`group.approval_rule_list`](#groupapproval_rule_list)                                         | Premium  | `gitlab_group_approval_rule_list`                 |
+| [`group.approval_rule_update`](#groupapproval_rule_update)                                     | Premium  | `gitlab_group_approval_rule_update`               |
+| [`group.archive`](#grouparchive)                                                               | Free     | `gitlab_group_archive`                            |
+| [`group.avatar_download`](#groupavatar_download)                                               | Free     | `gitlab_group_avatar_download`                    |
+| [`group.badge_add`](#groupbadge_add)                                                           | Free     | `gitlab_add_group_badge`                          |
+| [`group.badge_delete`](#groupbadge_delete)                                                     | Free     | `gitlab_delete_group_badge`                       |
+| [`group.badge_edit`](#groupbadge_edit)                                                         | Free     | `gitlab_edit_group_badge`                         |
+| [`group.badge_get`](#groupbadge_get)                                                           | Free     | `gitlab_get_group_badge`                          |
+| [`group.badge_list`](#groupbadge_list)                                                         | Free     | `gitlab_list_group_badges`                        |
+| [`group.badge_preview`](#groupbadge_preview)                                                   | Free     | `gitlab_preview_group_badge`                      |
+| [`group.cert_cluster_discover`](#groupcert_cluster_discover)                                   | Free     | `gitlab_group_cert_cluster_discover`              |
+| [`group.create`](#groupcreate)                                                                 | Free     | `gitlab_group_create`                             |
+| [`group.credential_delete_ssh_key`](#groupcredential_delete_ssh_key)                           | Ultimate | `gitlab_delete_group_ssh_key`                     |
+| [`group.credential_list_pats`](#groupcredential_list_pats)                                     | Ultimate | `gitlab_list_group_personal_access_tokens`        |
+| [`group.credential_list_resource_tokens`](#groupcredential_list_resource_tokens)               | Ultimate | `gitlab_group_credential_list_resource_tokens`    |
+| [`group.credential_list_ssh_keys`](#groupcredential_list_ssh_keys)                             | Ultimate | `gitlab_list_group_ssh_keys`                      |
+| [`group.credential_revoke_pat`](#groupcredential_revoke_pat)                                   | Ultimate | `gitlab_revoke_group_personal_access_token`       |
+| [`group.credential_revoke_resource_token`](#groupcredential_revoke_resource_token)             | Ultimate | `gitlab_group_credential_revoke_resource_token`   |
+| [`group.credential_rotate_pat`](#groupcredential_rotate_pat)                                   | Ultimate | `gitlab_group_credential_rotate_pat`              |
+| [`group.credential_rotate_resource_token`](#groupcredential_rotate_resource_token)             | Ultimate | `gitlab_group_credential_rotate_resource_token`   |
+| [`group.delete`](#groupdelete)                                                                 | Free     | `gitlab_group_delete`                             |
+| [`group.emoji_epic_create`](#groupemoji_epic_create)                                           | Premium  | `gitlab_epic_emoji_create`                        |
+| [`group.emoji_epic_delete`](#groupemoji_epic_delete)                                           | Premium  | `gitlab_epic_emoji_delete`                        |
+| [`group.emoji_epic_get`](#groupemoji_epic_get)                                                 | Premium  | `gitlab_epic_emoji_get`                           |
+| [`group.emoji_epic_list`](#groupemoji_epic_list)                                               | Premium  | `gitlab_epic_emoji_list`                          |
+| [`group.emoji_epic_note_create`](#groupemoji_epic_note_create)                                 | Premium  | `gitlab_epic_note_emoji_create`                   |
+| [`group.emoji_epic_note_delete`](#groupemoji_epic_note_delete)                                 | Premium  | `gitlab_epic_note_emoji_delete`                   |
+| [`group.emoji_epic_note_get`](#groupemoji_epic_note_get)                                       | Premium  | `gitlab_epic_note_emoji_get`                      |
+| [`group.emoji_epic_note_list`](#groupemoji_epic_note_list)                                     | Premium  | `gitlab_epic_note_emoji_list`                     |
+| [`group.epic_board_get`](#groupepic_board_get)                                                 | Premium  | `gitlab_group_epic_board_get`                     |
+| [`group.epic_board_list`](#groupepic_board_list)                                               | Premium  | `gitlab_group_epic_board_list`                    |
+| [`group.epic_board_list_get`](#groupepic_board_list_get)                                       | Premium  | `gitlab_group_epic_board_list_get`                |
+| [`group.epic_board_list_list`](#groupepic_board_list_list)                                     | Premium  | `gitlab_group_epic_board_lists`                   |
+| [`group.epic_create`](#groupepic_create)                                                       | Premium  | `gitlab_epic_create`                              |
+| [`group.epic_delete`](#groupepic_delete)                                                       | Premium  | `gitlab_epic_delete`                              |
+| [`group.epic_discussion_add_note`](#groupepic_discussion_add_note)                             | Premium  | `gitlab_add_epic_discussion_note`                 |
+| [`group.epic_discussion_create`](#groupepic_discussion_create)                                 | Premium  | `gitlab_create_epic_discussion`                   |
+| [`group.epic_discussion_delete_note`](#groupepic_discussion_delete_note)                       | Premium  | `gitlab_delete_epic_discussion_note`              |
+| [`group.epic_discussion_get`](#groupepic_discussion_get)                                       | Premium  | `gitlab_get_epic_discussion`                      |
+| [`group.epic_discussion_list`](#groupepic_discussion_list)                                     | Premium  | `gitlab_list_epic_discussions`                    |
+| [`group.epic_discussion_resolve`](#groupepic_discussion_resolve)                               | Premium  | `gitlab_epic_discussion_resolve`                  |
+| [`group.epic_discussion_update_note`](#groupepic_discussion_update_note)                       | Premium  | `gitlab_update_epic_discussion_note`              |
+| [`group.epic_get`](#groupepic_get)                                                             | Premium  | `gitlab_epic_get`                                 |
+| [`group.epic_get_links`](#groupepic_get_links)                                                 | Premium  | `gitlab_epic_get_links`                           |
+| [`group.epic_issue_assign`](#groupepic_issue_assign)                                           | Premium  | `gitlab_epic_issue_assign`                        |
+| [`group.epic_issue_list`](#groupepic_issue_list)                                               | Premium  | `gitlab_epic_issue_list`                          |
+| [`group.epic_issue_remove`](#groupepic_issue_remove)                                           | Premium  | `gitlab_epic_issue_remove`                        |
+| [`group.epic_issue_update`](#groupepic_issue_update)                                           | Premium  | `gitlab_epic_issue_update`                        |
+| [`group.epic_list`](#groupepic_list)                                                           | Premium  | `gitlab_epic_list`                                |
+| [`group.epic_note_create`](#groupepic_note_create)                                             | Premium  | `gitlab_epic_note_create`                         |
+| [`group.epic_note_delete`](#groupepic_note_delete)                                             | Premium  | `gitlab_epic_note_delete`                         |
+| [`group.epic_note_get`](#groupepic_note_get)                                                   | Premium  | `gitlab_epic_note_get`                            |
+| [`group.epic_note_list`](#groupepic_note_list)                                                 | Premium  | `gitlab_epic_note_list`                           |
+| [`group.epic_note_update`](#groupepic_note_update)                                             | Premium  | `gitlab_epic_note_update`                         |
+| [`group.epic_related_create`](#groupepic_related_create)                                       | Premium  | `gitlab_epic_related_create`                      |
+| [`group.epic_related_delete`](#groupepic_related_delete)                                       | Premium  | `gitlab_epic_related_delete`                      |
+| [`group.epic_related_link_list`](#groupepic_related_link_list)                                 | Premium  | `gitlab_epic_related_link_list`                   |
+| [`group.epic_related_list`](#groupepic_related_list)                                           | Premium  | `gitlab_epic_related_list`                        |
+| [`group.epic_todo_create`](#groupepic_todo_create)                                             | Premium  | `gitlab_epic_todo_create`                         |
+| [`group.epic_update`](#groupepic_update)                                                       | Premium  | `gitlab_epic_update`                              |
+| [`group.event_epic_label_get`](#groupevent_epic_label_get)                                     | Premium  | `gitlab_get_group_epic_label_event`               |
+| [`group.event_epic_label_list`](#groupevent_epic_label_list)                                   | Premium  | `gitlab_list_group_epic_label_events`             |
+| [`group.event_epic_state_get`](#groupevent_epic_state_get)                                     | Premium  | `gitlab_epic_state_event_get`                     |
+| [`group.event_epic_state_list`](#groupevent_epic_state_list)                                   | Premium  | `gitlab_epic_state_event_list`                    |
+| [`group.get`](#groupget)                                                                       | Free     | `gitlab_group_get`                                |
+| [`group.group_billable_member_indirect_list`](#groupgroup_billable_member_indirect_list)       | Premium  | `gitlab_group_billable_member_indirect_list`      |
+| [`group.group_billable_member_memberships_list`](#groupgroup_billable_member_memberships_list) | Premium  | `gitlab_list_billable_member_memberships`         |
+| [`group.group_billable_member_remove`](#groupgroup_billable_member_remove)                     | Premium  | `gitlab_remove_billable_group_member`             |
+| [`group.group_billable_members_list`](#groupgroup_billable_members_list)                       | Premium  | `gitlab_list_billable_group_members`              |
+| [`group.group_board_create`](#groupgroup_board_create)                                         | Premium  | `gitlab_group_board_create`                       |
+| [`group.group_board_create_list`](#groupgroup_board_create_list)                               | Free     | `gitlab_group_board_list_create`                  |
+| [`group.group_board_delete`](#groupgroup_board_delete)                                         | Premium  | `gitlab_group_board_delete`                       |
+| [`group.group_board_delete_list`](#groupgroup_board_delete_list)                               | Free     | `gitlab_group_board_list_delete`                  |
+| [`group.group_board_get`](#groupgroup_board_get)                                               | Free     | `gitlab_group_board_get`                          |
+| [`group.group_board_get_list`](#groupgroup_board_get_list)                                     | Free     | `gitlab_group_board_list_get`                     |
+| [`group.group_board_list`](#groupgroup_board_list)                                             | Free     | `gitlab_group_board_list`                         |
+| [`group.group_board_list_lists`](#groupgroup_board_list_lists)                                 | Free     | `gitlab_group_board_list_lists`                   |
+| [`group.group_board_update`](#groupgroup_board_update)                                         | Free     | `gitlab_group_board_update`                       |
+| [`group.group_board_update_list`](#groupgroup_board_update_list)                               | Free     | `gitlab_group_board_list_update`                  |
+| [`group.group_export_download`](#groupgroup_export_download)                                   | Free     | `gitlab_download_group_export`                    |
+| [`group.group_export_schedule`](#groupgroup_export_schedule)                                   | Free     | `gitlab_schedule_group_export`                    |
+| [`group.group_import_file`](#groupgroup_import_file)                                           | Free     | `gitlab_import_group_from_file`                   |
+| [`group.group_label_create`](#groupgroup_label_create)                                         | Free     | `gitlab_group_label_create`                       |
+| [`group.group_label_delete`](#groupgroup_label_delete)                                         | Free     | `gitlab_group_label_delete`                       |
+| [`group.group_label_delete_by_name`](#groupgroup_label_delete_by_name)                         | Free     | `gitlab_group_label_delete_by_name`               |
+| [`group.group_label_get`](#groupgroup_label_get)                                               | Free     | `gitlab_group_label_get`                          |
+| [`group.group_label_list`](#groupgroup_label_list)                                             | Free     | `gitlab_group_label_list`                         |
+| [`group.group_label_subscribe`](#groupgroup_label_subscribe)                                   | Free     | `gitlab_group_label_subscribe`                    |
+| [`group.group_label_unsubscribe`](#groupgroup_label_unsubscribe)                               | Free     | `gitlab_group_label_unsubscribe`                  |
+| [`group.group_label_update`](#groupgroup_label_update)                                         | Free     | `gitlab_group_label_update`                       |
+| [`group.group_label_update_by_body`](#groupgroup_label_update_by_body)                         | Free     | `gitlab_group_label_update_by_body`               |
+| [`group.group_member_add`](#groupgroup_member_add)                                             | Free     | `gitlab_group_member_add`                         |
+| [`group.group_member_approve`](#groupgroup_member_approve)                                     | Premium  | `gitlab_group_member_approve`                     |
+| [`group.group_member_approve_all`](#groupgroup_member_approve_all)                             | Premium  | `gitlab_group_member_approve_all`                 |
+| [`group.group_member_edit`](#groupgroup_member_edit)                                           | Free     | `gitlab_group_member_edit`                        |
+| [`group.group_member_get`](#groupgroup_member_get)                                             | Free     | `gitlab_group_member_get`                         |
+| [`group.group_member_get_inherited`](#groupgroup_member_get_inherited)                         | Free     | `gitlab_group_member_get_inherited`               |
+| [`group.group_member_override_remove`](#groupgroup_member_override_remove)                     | Premium  | `gitlab_group_member_override_remove`             |
+| [`group.group_member_override_set`](#groupgroup_member_override_set)                           | Premium  | `gitlab_group_member_override_set`                |
+| [`group.group_member_remove`](#groupgroup_member_remove)                                       | Free     | `gitlab_group_member_remove`                      |
+| [`group.group_member_share`](#groupgroup_member_share)                                         | Free     | `gitlab_group_share`                              |
+| [`group.group_member_state_update`](#groupgroup_member_state_update)                           | Premium  | `gitlab_group_member_state_update`                |
+| [`group.group_member_unshare`](#groupgroup_member_unshare)                                     | Free     | `gitlab_group_unshare`                            |
+| [`group.group_milestone_burndown`](#groupgroup_milestone_burndown)                             | Premium  | `gitlab_group_milestone_burndown_events`          |
+| [`group.group_milestone_create`](#groupgroup_milestone_create)                                 | Free     | `gitlab_group_milestone_create`                   |
+| [`group.group_milestone_delete`](#groupgroup_milestone_delete)                                 | Free     | `gitlab_group_milestone_delete`                   |
+| [`group.group_milestone_get`](#groupgroup_milestone_get)                                       | Free     | `gitlab_group_milestone_get`                      |
+| [`group.group_milestone_issues`](#groupgroup_milestone_issues)                                 | Free     | `gitlab_group_milestone_issues`                   |
+| [`group.group_milestone_list`](#groupgroup_milestone_list)                                     | Free     | `gitlab_group_milestone_list`                     |
+| [`group.group_milestone_merge_requests`](#groupgroup_milestone_merge_requests)                 | Free     | `gitlab_group_milestone_merge_requests`           |
+| [`group.group_milestone_update`](#groupgroup_milestone_update)                                 | Free     | `gitlab_group_milestone_update`                   |
+| [`group.group_pending_member_list`](#groupgroup_pending_member_list)                           | Premium  | `gitlab_group_pending_member_list`                |
+| [`group.group_relations_download`](#groupgroup_relations_download)                             | Free     | `gitlab_group_relations_export_download`          |
+| [`group.group_relations_list_status`](#groupgroup_relations_list_status)                       | Free     | `gitlab_list_group_relations_export_status`       |
+| [`group.group_relations_schedule`](#groupgroup_relations_schedule)                             | Free     | `gitlab_schedule_group_relations_export`          |
+| [`group.group_upload`](#groupgroup_upload)                                                     | Free     | `gitlab_group_markdown_upload`                    |
+| [`group.group_upload_delete_by_id`](#groupgroup_upload_delete_by_id)                           | Free     | `gitlab_delete_group_markdown_upload_by_id`       |
+| [`group.group_upload_delete_by_secret`](#groupgroup_upload_delete_by_secret)                   | Free     | `gitlab_delete_group_markdown_upload_by_secret`   |
+| [`group.group_upload_download_by_id`](#groupgroup_upload_download_by_id)                       | Free     | `gitlab_group_markdown_upload_download_by_id`     |
+| [`group.group_upload_download_by_secret`](#groupgroup_upload_download_by_secret)               | Free     | `gitlab_group_markdown_upload_download_by_secret` |
+| [`group.group_upload_list`](#groupgroup_upload_list)                                           | Free     | `gitlab_list_group_markdown_uploads`              |
+| [`group.hook_add`](#grouphook_add)                                                             | Premium  | `gitlab_group_hook_add`                           |
+| [`group.hook_delete`](#grouphook_delete)                                                       | Premium  | `gitlab_group_hook_delete`                        |
+| [`group.hook_delete_custom_header`](#grouphook_delete_custom_header)                           | Premium  | `gitlab_group_hook_delete_custom_header`          |
+| [`group.hook_delete_url_variable`](#grouphook_delete_url_variable)                             | Premium  | `gitlab_group_hook_delete_url_variable`           |
+| [`group.hook_edit`](#grouphook_edit)                                                           | Premium  | `gitlab_group_hook_edit`                          |
+| [`group.hook_event_list`](#grouphook_event_list)                                               | Premium  | `gitlab_group_hook_event_list`                    |
+| [`group.hook_get`](#grouphook_get)                                                             | Premium  | `gitlab_group_hook_get`                           |
+| [`group.hook_list`](#grouphook_list)                                                           | Premium  | `gitlab_group_hook_list`                          |
+| [`group.hook_resend_event`](#grouphook_resend_event)                                           | Premium  | `gitlab_group_hook_resend_event`                  |
+| [`group.hook_set_custom_header`](#grouphook_set_custom_header)                                 | Premium  | `gitlab_group_hook_set_custom_header`             |
+| [`group.hook_set_url_variable`](#grouphook_set_url_variable)                                   | Premium  | `gitlab_group_hook_set_url_variable`              |
+| [`group.hook_test`](#grouphook_test)                                                           | Premium  | `gitlab_group_hook_test`                          |
+| [`group.invited_groups`](#groupinvited_groups)                                                 | Free     | `gitlab_group_invited_list`                       |
+| [`group.issues`](#groupissues)                                                                 | Free     | `gitlab_issue_list_group`                         |
+| [`group.ldap_group_list`](#groupldap_group_list)                                               | Premium  | `gitlab_group_ldap_group_list`                    |
+| [`group.ldap_group_list_for_provider`](#groupldap_group_list_for_provider)                     | Premium  | `gitlab_group_ldap_group_list_for_provider`       |
+| [`group.ldap_link_add`](#groupldap_link_add)                                                   | Premium  | `gitlab_group_ldap_link_add`                      |
+| [`group.ldap_link_delete`](#groupldap_link_delete)                                             | Premium  | `gitlab_group_ldap_link_delete`                   |
+| [`group.ldap_link_delete_by_cn`](#groupldap_link_delete_by_cn)                                 | Premium  | `gitlab_group_ldap_link_delete_by_cn`             |
+| [`group.ldap_link_delete_for_provider`](#groupldap_link_delete_for_provider)                   | Premium  | `gitlab_group_ldap_link_delete_for_provider`      |
+| [`group.ldap_link_list`](#groupldap_link_list)                                                 | Premium  | `gitlab_group_ldap_link_list`                     |
+| [`group.ldap_sync`](#groupldap_sync)                                                           | Premium  | `gitlab_group_ldap_sync`                          |
+| [`group.list`](#grouplist)                                                                     | Free     | `gitlab_group_list`                               |
+| [`group.list_provisioned_users`](#grouplist_provisioned_users)                                 | Premium  | `gitlab_group_list_provisioned_users`             |
+| [`group.member_direct_list`](#groupmember_direct_list)                                         | Free     | `gitlab_group_member_direct_list`                 |
+| [`group.members`](#groupmembers)                                                               | Free     | `gitlab_group_members_list`                       |
+| [`group.organization_create`](#grouporganization_create)                                       | Free     | `gitlab_group_organization_create`                |
+| [`group.organization_delete`](#grouporganization_delete)                                       | Free     | `gitlab_group_organization_delete`                |
+| [`group.organization_user_add`](#grouporganization_user_add)                                   | Free     | `gitlab_group_organization_user_add`              |
+| [`group.organization_user_list`](#grouporganization_user_list)                                 | Free     | `gitlab_group_organization_user_list`             |
+| [`group.organization_user_remove`](#grouporganization_user_remove)                             | Free     | `gitlab_group_organization_user_remove`           |
+| [`group.organization_user_update`](#grouporganization_user_update)                             | Free     | `gitlab_group_organization_user_update`           |
+| [`group.placeholder_reassignment_download`](#groupplaceholder_reassignment_download)           | Free     | `gitlab_group_placeholder_reassignment_download`  |
+| [`group.placeholder_reassignment_upload`](#groupplaceholder_reassignment_upload)               | Free     | `gitlab_group_placeholder_reassignment_upload`    |
+| [`group.projects`](#groupprojects)                                                             | Free     | `gitlab_group_projects`                           |
+| [`group.protected_branch_get`](#groupprotected_branch_get)                                     | Premium  | `gitlab_group_protected_branch_get`               |
+| [`group.protected_branch_list`](#groupprotected_branch_list)                                   | Premium  | `gitlab_group_protected_branch_list`              |
+| [`group.protected_branch_protect`](#groupprotected_branch_protect)                             | Premium  | `gitlab_group_protected_branch_protect`           |
+| [`group.protected_branch_unprotect`](#groupprotected_branch_unprotect)                         | Premium  | `gitlab_group_protected_branch_unprotect`         |
+| [`group.protected_branch_update`](#groupprotected_branch_update)                               | Premium  | `gitlab_group_protected_branch_update`            |
+| [`group.protected_env_get`](#groupprotected_env_get)                                           | Premium  | `gitlab_group_protected_environment_get`          |
+| [`group.protected_env_list`](#groupprotected_env_list)                                         | Premium  | `gitlab_group_protected_environment_list`         |
+| [`group.protected_env_protect`](#groupprotected_env_protect)                                   | Premium  | `gitlab_group_protected_environment_protect`      |
+| [`group.protected_env_unprotect`](#groupprotected_env_unprotect)                               | Premium  | `gitlab_group_protected_environment_unprotect`    |
+| [`group.protected_env_update`](#groupprotected_env_update)                                     | Premium  | `gitlab_group_protected_environment_update`       |
+| [`group.push_rule_add`](#grouppush_rule_add)                                                   | Premium  | `gitlab_group_add_push_rule`                      |
+| [`group.push_rule_delete`](#grouppush_rule_delete)                                             | Premium  | `gitlab_group_delete_push_rule`                   |
+| [`group.push_rule_edit`](#grouppush_rule_edit)                                                 | Premium  | `gitlab_group_edit_push_rule`                     |
+| [`group.push_rule_get`](#grouppush_rule_get)                                                   | Premium  | `gitlab_group_get_push_rules`                     |
+| [`group.release_list`](#grouprelease_list)                                                     | Free     | `gitlab_group_release_list`                       |
+| [`group.restore`](#grouprestore)                                                               | Free     | `gitlab_group_restore`                            |
+| [`group.saml_identity_delete`](#groupsaml_identity_delete)                                     | Premium  | `gitlab_group_saml_identity_delete`               |
+| [`group.saml_identity_get`](#groupsaml_identity_get)                                           | Premium  | `gitlab_group_saml_identity_get`                  |
+| [`group.saml_identity_list`](#groupsaml_identity_list)                                         | Premium  | `gitlab_group_saml_identity_list`                 |
+| [`group.saml_identity_update`](#groupsaml_identity_update)                                     | Premium  | `gitlab_group_saml_identity_update`               |
+| [`group.saml_link_add`](#groupsaml_link_add)                                                   | Premium  | `gitlab_group_saml_link_add`                      |
+| [`group.saml_link_delete`](#groupsaml_link_delete)                                             | Premium  | `gitlab_group_saml_link_delete`                   |
+| [`group.saml_link_get`](#groupsaml_link_get)                                                   | Premium  | `gitlab_group_saml_link_get`                      |
+| [`group.saml_link_list`](#groupsaml_link_list)                                                 | Premium  | `gitlab_group_saml_link_list`                     |
+| [`group.saml_users_list`](#groupsaml_users_list)                                               | Premium  | `gitlab_group_saml_users_list`                    |
+| [`group.search`](#groupsearch)                                                                 | Free     | `gitlab_group_search`                             |
+| [`group.secrets_manager_token_create`](#groupsecrets_manager_token_create)                     | Premium  | `gitlab_group_secrets_manager_token_create`       |
+| [`group.security_settings_update`](#groupsecurity_settings_update)                             | Ultimate | `gitlab_update_group_secret_push_protection`      |
+| [`group.service_account_create`](#groupservice_account_create)                                 | Free     | `gitlab_group_service_account_create`             |
+| [`group.service_account_delete`](#groupservice_account_delete)                                 | Free     | `gitlab_group_service_account_delete`             |
+| [`group.service_account_get`](#groupservice_account_get)                                       | Free     | `gitlab_group_service_account_get`                |
+| [`group.service_account_list`](#groupservice_account_list)                                     | Free     | `gitlab_group_service_account_list`               |
+| [`group.service_account_pat_create`](#groupservice_account_pat_create)                         | Free     | `gitlab_group_service_account_pat_create`         |
+| [`group.service_account_pat_list`](#groupservice_account_pat_list)                             | Free     | `gitlab_group_service_account_pat_list`           |
+| [`group.service_account_pat_revoke`](#groupservice_account_pat_revoke)                         | Free     | `gitlab_group_service_account_pat_revoke`         |
+| [`group.service_account_pat_rotate`](#groupservice_account_pat_rotate)                         | Free     | `gitlab_group_service_account_pat_rotate`         |
+| [`group.service_account_update`](#groupservice_account_update)                                 | Free     | `gitlab_group_service_account_update`             |
+| [`group.share_with_group`](#groupshare_with_group)                                             | Free     | `gitlab_group_share_with_group`                   |
+| [`group.shared_project_delete`](#groupshared_project_delete)                                   | Free     | `gitlab_group_shared_project_delete`              |
+| [`group.shared_projects`](#groupshared_projects)                                               | Free     | `gitlab_group_shared_projects_list`               |
+| [`group.shared_with`](#groupshared_with)                                                       | Free     | `gitlab_group_shared_with_list`                   |
+| [`group.ssh_cert_create`](#groupssh_cert_create)                                               | Premium  | `gitlab_create_group_ssh_certificate`             |
+| [`group.ssh_cert_delete`](#groupssh_cert_delete)                                               | Premium  | `gitlab_delete_group_ssh_certificate`             |
+| [`group.ssh_cert_list`](#groupssh_cert_list)                                                   | Premium  | `gitlab_list_group_ssh_certificates`              |
+| [`group.subgroup_direct_list`](#groupsubgroup_direct_list)                                     | Free     | `gitlab_group_subgroup_direct_list`               |
+| [`group.subgroups`](#groupsubgroups)                                                           | Free     | `gitlab_subgroups_list`                           |
+| [`group.transfer`](#grouptransfer)                                                             | Free     | `gitlab_group_transfer`                           |
+| [`group.transfer_locations`](#grouptransfer_locations)                                         | Free     | `gitlab_group_transfer_locations`                 |
+| [`group.transfer_project`](#grouptransfer_project)                                             | Free     | `gitlab_group_transfer_project`                   |
+| [`group.transfer_to_organization`](#grouptransfer_to_organization)                             | Free     | `gitlab_group_transfer_to_organization`           |
+| [`group.unarchive`](#groupunarchive)                                                           | Free     | `gitlab_group_unarchive`                          |
+| [`group.unshare_from_group`](#groupunshare_from_group)                                         | Free     | `gitlab_group_unshare_from_group`                 |
+| [`group.update`](#groupupdate)                                                                 | Free     | `gitlab_group_update`                             |
+| [`group.upload_avatar`](#groupupload_avatar)                                                   | Free     | `gitlab_group_upload_avatar`                      |
+| [`group.wiki_create`](#groupwiki_create)                                                       | Premium  | `gitlab_group_wiki_create`                        |
+| [`group.wiki_delete`](#groupwiki_delete)                                                       | Premium  | `gitlab_group_wiki_delete`                        |
+| [`group.wiki_edit`](#groupwiki_edit)                                                           | Premium  | `gitlab_group_wiki_edit`                          |
+| [`group.wiki_get`](#groupwiki_get)                                                             | Premium  | `gitlab_group_wiki_get`                           |
+| [`group.wiki_list`](#groupwiki_list)                                                           | Premium  | `gitlab_group_wiki_list`                          |
+| [`group.wiki_note_create`](#groupwiki_note_create)                                             | Premium  | `gitlab_group_wiki_note_create`                   |
+| [`group.wiki_note_delete`](#groupwiki_note_delete)                                             | Premium  | `gitlab_group_wiki_note_delete`                   |
+| [`group.wiki_note_get`](#groupwiki_note_get)                                                   | Premium  | `gitlab_group_wiki_note_get`                      |
+| [`group.wiki_note_list`](#groupwiki_note_list)                                                 | Premium  | `gitlab_group_wiki_note_list`                     |
+| [`group.wiki_note_update`](#groupwiki_note_update)                                             | Premium  | `gitlab_group_wiki_note_update`                   |
+| [`group.wiki_upload_attachment`](#groupwiki_upload_attachment)                                 | Premium  | `gitlab_group_wiki_upload_attachment`             |
 
 ### `group.analytics_issues_count`
 
@@ -250,6 +320,150 @@ The description of each action, and of each of its parameters, is the text the s
 | ------------ | -------- | --------- | ------------------------------------------------------ |
 | `group_path` | `string` | yes       | Full path of the group (e.g. my-group or parent/child) |
 
+### `group.application_create`
+
+> Create an OAuth application owned by a GitLab group. Returns: the application's id, OAuth application_id, name, callback URL, scopes and its secret, shown once. See also: [`group.application_list`](#groupapplication_list), [`group.application_update`](#groupapplication_update).
+
+- **Meta-tool**: `gitlab_group`, action `application_create`
+- **Individual tool**: `gitlab_group_application_create`
+- **Tier**: Free
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: OAuth Application: Create at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: writes, not idempotent
+
+| Parameter      | Type             | Mandatory | Description                                                                                                                                                           |
+| -------------- | ---------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `group_id`     | `string/integer` | yes       | Group ID or URL-encoded path                                                                                                                                          |
+| `name`         | `string`         | yes       | Application name                                                                                                                                                      |
+| `redirect_uri` | `string`         | yes       | OAuth2 redirect URI, an absolute URL such as [`https://example.com/callback`](https://example.com/callback). Several are written one per line, separated by a newline |
+| `scopes`       | `string`         | yes       | Space-separated list of scopes, such as api read_user                                                                                                                 |
+| `confidential` | `boolean`        | no        | Whether the application can keep its secret confidential, true by default                                                                                             |
+
+### `group.application_delete`
+
+> Delete an OAuth application a GitLab group owns. Returns: a deletion confirmation. See also: [`group.application_list`](#groupapplication_list).
+
+- **Meta-tool**: `gitlab_group`, action `application_delete`
+- **Individual tool**: `gitlab_group_application_delete`
+- **Tier**: Free
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: OAuth Application: Delete at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: writes, destructive (needs confirmation), idempotent
+
+| Parameter        | Type             | Mandatory | Description                                                                                               |
+| ---------------- | ---------------- | --------- | --------------------------------------------------------------------------------------------------------- |
+| `application_id` | `integer`        | yes       | Numeric ID of the application, the id group.application_list answers, not its OAuth client application_id |
+| `group_id`       | `string/integer` | yes       | Group ID or URL-encoded path                                                                              |
+
+### `group.application_get`
+
+> Get one OAuth application a GitLab group owns. Returns: the application's id, OAuth application_id, name, callback URL, confidential flag and scopes. See also: [`group.application_list`](#groupapplication_list), [`group.application_update`](#groupapplication_update).
+
+- **Meta-tool**: `gitlab_group`, action `application_get`
+- **Individual tool**: `gitlab_group_application_get`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: OAuth Application: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: read-only, idempotent
+
+| Parameter        | Type             | Mandatory | Description                                                                                               |
+| ---------------- | ---------------- | --------- | --------------------------------------------------------------------------------------------------------- |
+| `application_id` | `integer`        | yes       | Numeric ID of the application, the id group.application_list answers, not its OAuth client application_id |
+| `group_id`       | `string/integer` | yes       | Group ID or URL-encoded path                                                                              |
+
+### `group.application_list`
+
+> List the OAuth applications a GitLab group owns. Returns: each application's id, OAuth application_id, name, callback URL, confidential flag and scopes, with pagination. See also: [`group.application_get`](#groupapplication_get), [`group.application_create`](#groupapplication_create).
+
+- **Meta-tool**: `gitlab_group`, action `application_list`
+- **Individual tool**: `gitlab_group_application_list`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: OAuth Application: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: read-only, idempotent
+
+| Parameter  | Type             | Mandatory | Description                                                                                                           |
+| ---------- | ---------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `group_id` | `string/integer` | yes       | Group ID or URL-encoded path                                                                                          |
+| `page`     | `integer`        | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page` | `integer`        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
+
+### `group.application_update`
+
+> Update the name or scopes of an OAuth application a GitLab group owns. Returns: the updated application's id, name, callback URL and scopes. See also: [`group.application_get`](#groupapplication_get), [`group.application_delete`](#groupapplication_delete).
+
+- **Meta-tool**: `gitlab_group`, action `application_update`
+- **Individual tool**: `gitlab_group_application_update`
+- **Tier**: Free
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: OAuth Application: Update at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: writes, idempotent
+
+| Parameter        | Type             | Mandatory | Description                                                         |
+| ---------------- | ---------------- | --------- | ------------------------------------------------------------------- |
+| `application_id` | `integer`        | yes       | Numeric ID of the application, as group.application_list answers it |
+| `group_id`       | `string/integer` | yes       | Group ID or URL-encoded path                                        |
+| `name`           | `string`         | no        | New application name                                                |
+| `scopes`         | `string`         | no        | New space-separated list of scopes, which replaces the current ones |
+
+### `group.approval_rule_create`
+
+> Create a merge request approval rule on a GitLab group (Premium/Ultimate). Returns: the created rule with its id, name, type, approvals required and approvers. See also: [`group.approval_rule_list`](#groupapproval_rule_list), [`group.approval_rule_update`](#groupapproval_rule_update).
+
+- **Meta-tool**: `gitlab_group`, action `approval_rule_create`
+- **Individual tool**: `gitlab_group_approval_rule_create`
+- **Tier**: Premium
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Approval Rule: Create at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: writes, not idempotent
+
+| Parameter            | Type                                                    | Mandatory | Description                                                              |
+| -------------------- | ------------------------------------------------------- | --------- | ------------------------------------------------------------------------ |
+| `approvals_required` | `integer`                                               | yes       | Number of approvals the rule requires, zero or more                      |
+| `group_id`           | `string/integer`                                        | yes       | Group ID or URL-encoded path                                             |
+| `name`               | `string`                                                | yes       | Name of the approval rule, at most 1024 characters                       |
+| `group_ids`          | `integer[]`                                             | no        | IDs of the groups whose members may approve under the rule               |
+| `rule_type`          | `string` (`any_approver`, `regular`, `report_approver`) | no        | Type of the rule: any_approver, regular (the default) or report_approver |
+| `user_ids`           | `integer[]`                                             | no        | IDs of the users who may approve under the rule                          |
+
+### `group.approval_rule_list`
+
+> List a GitLab group's merge request approval rules (Premium/Ultimate). Returns: each rule's id, name, type, approvals required, eligible approvers, users, groups and protected branches, with pagination. See also: [`group.approval_rule_create`](#groupapproval_rule_create), [`group.approval_rule_update`](#groupapproval_rule_update).
+
+- **Meta-tool**: `gitlab_group`, action `approval_rule_list`
+- **Individual tool**: `gitlab_group_approval_rule_list`
+- **Tier**: Premium
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Approval Rule: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: read-only, idempotent
+
+| Parameter  | Type             | Mandatory | Description                                                                                                           |
+| ---------- | ---------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `group_id` | `string/integer` | yes       | Group ID or URL-encoded path                                                                                          |
+| `page`     | `integer`        | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page` | `integer`        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
+
+### `group.approval_rule_update`
+
+> Update a GitLab group's merge request approval rule (Premium/Ultimate). Returns: the updated rule with its id, name, type, approvals required and approvers. See also: [`group.approval_rule_list`](#groupapproval_rule_list), [`group.approval_rule_create`](#groupapproval_rule_create).
+
+- **Meta-tool**: `gitlab_group`, action `approval_rule_update`
+- **Individual tool**: `gitlab_group_approval_rule_update`
+- **Tier**: Premium
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Approval Rule: Update at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: writes, idempotent
+
+| Parameter            | Type                                                    | Mandatory | Description                                                           |
+| -------------------- | ------------------------------------------------------- | --------- | --------------------------------------------------------------------- |
+| `approval_rule_id`   | `integer`                                               | yes       | ID of the approval rule, as group.approval_rule_list answers it       |
+| `group_id`           | `string/integer`                                        | yes       | Group ID or URL-encoded path                                          |
+| `approvals_required` | `integer`                                               | no        | New number of approvals the rule requires                             |
+| `group_ids`          | `integer[]`                                             | no        | IDs of the groups whose members may approve, which replace the rule's |
+| `name`               | `string`                                                | no        | New name of the rule, at most 1024 characters                         |
+| `rule_type`          | `string` (`any_approver`, `regular`, `report_approver`) | no        | New type of the rule: any_approver, regular or report_approver        |
+| `user_ids`           | `integer[]`                                             | no        | IDs of the users who may approve, which replace the rule's            |
+
 ### `group.archive`
 
 > Archive a GitLab group, making it and its projects read-only in GitLab. Requires confirmation. Returns: a success confirmation. See also: [`group.unarchive`](#groupunarchive), [`group.get`](#groupget), [`group.update`](#groupupdate).
@@ -260,6 +474,21 @@ The description of each action, and of each of its parameters, is the text the s
 - **Classic or OAuth token**: `api`
 - **Fine-grained token**: Group: Archive at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
 - **Behavior**: writes, destructive (needs confirmation), idempotent
+
+| Parameter  | Type             | Mandatory | Description                  |
+| ---------- | ---------------- | --------- | ---------------------------- |
+| `group_id` | `string/integer` | yes       | Group ID or URL-encoded path |
+
+### `group.avatar_download`
+
+> Download the avatar of a GitLab group. Returns: the image base64-encoded with its media type and size. See also: [`group.get`](#groupget), [`group.upload_avatar`](#groupupload_avatar).
+
+- **Meta-tool**: `gitlab_group`, action `avatar_download`
+- **Individual tool**: `gitlab_group_avatar_download`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Avatar: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: read-only, idempotent
 
 | Parameter  | Type             | Mandatory | Description                  |
 | ---------- | ---------------- | --------- | ---------------------------- |
@@ -372,6 +601,21 @@ The description of each action, and of each of its parameters, is the text the s
 | `link_url`  | `string`         | yes       | Badge link URL with placeholders  |
 | `name`      | `string`         | no        | Badge name                        |
 
+### `group.cert_cluster_discover`
+
+> Discover the certificate-based clusters in a GitLab group's hierarchy. Returns: the clusters (id, name) of each group and project that holds any. See also: [`group.get`](#groupget), [`group.subgroups`](#groupsubgroups).
+
+- **Meta-tool**: `gitlab_group`, action `cert_cluster_discover`
+- **Individual tool**: `gitlab_group_cert_cluster_discover`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Cluster: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: read-only, idempotent
+
+| Parameter  | Type      | Mandatory | Description                                                                     |
+| ---------- | --------- | --------- | ------------------------------------------------------------------------------- |
+| `group_id` | `integer` | yes       | Numeric ID of the group whose hierarchy is searched (GitLab takes no path here) |
+
 ### `group.create`
 
 > Create a GitLab group or subgroup. Returns: created group metadata including ID, full path, and visibility. See also: [`group.get`](#groupget), [`group.update`](#groupupdate), [`group.delete`](#groupdelete).
@@ -465,6 +709,33 @@ The description of each action, and of each of its parameters, is the text the s
 | `sort`             | `string` (`asc`, `desc`)        | no        | Sort order: 'asc' or 'desc'                                                                                           |
 | `state`            | `string` (`active`, `inactive`) | no        | Filter by token state: active or inactive                                                                             |
 
+### `group.credential_list_resource_tokens`
+
+> List the group and project access tokens under a GitLab.com group's credentials inventory (Ultimate). Returns: tokens with name, scopes, access level, resource type and ID, active/revoked flags, created, last-used and expiry dates, and pagination metadata. See also: [`group.credential_revoke_resource_token`](#groupcredential_revoke_resource_token), [`group.credential_rotate_resource_token`](#groupcredential_rotate_resource_token).
+
+- **Meta-tool**: `gitlab_group`, action `credential_list_resource_tokens`
+- **Individual tool**: `gitlab_group_credential_list_resource_tokens`
+- **Tier**: Ultimate
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Resource Access Token: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: read-only, idempotent
+
+| Parameter          | Type                                                                                                                                | Mandatory | Description                                                                                                           |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `group_id`         | `string/integer`                                                                                                                    | yes       | Top-level group ID or URL-encoded path                                                                                |
+| `created_after`    | `string`                                                                                                                            | no        | Return tokens created on or after this time (RFC 3339, e.g. 2026-01-15T10:00:00Z)                                     |
+| `created_before`   | `string`                                                                                                                            | no        | Return tokens created on or before this time (RFC 3339)                                                               |
+| `expires_after`    | `string`                                                                                                                            | no        | Return tokens that expire on or after this date (YYYY-MM-DD)                                                          |
+| `expires_before`   | `string`                                                                                                                            | no        | Return tokens that expire before this date (YYYY-MM-DD)                                                               |
+| `last_used_after`  | `string`                                                                                                                            | no        | Return tokens last used on or after this time (RFC 3339)                                                              |
+| `last_used_before` | `string`                                                                                                                            | no        | Return tokens last used on or before this time (RFC 3339)                                                             |
+| `page`             | `integer`                                                                                                                           | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page`         | `integer`                                                                                                                           | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
+| `revoked`          | `boolean`                                                                                                                           | no        | Return only revoked tokens (true) or only tokens not revoked (false)                                                  |
+| `search`           | `string`                                                                                                                            | no        | Return tokens whose name contains this text                                                                           |
+| `sort`             | `string` (`created_asc`, `created_desc`, `expires_asc`, `expires_desc`, `last_used_asc`, `last_used_desc`, `name_asc`, `name_desc`) | no        | Order of the tokens, such as created_asc, created_desc, expires_asc, last_used_desc or name_asc                       |
+| `state`            | `string` (`active`, `inactive`)                                                                                                     | no        | Return tokens in this state: active or inactive                                                                       |
+
 ### `group.credential_list_ssh_keys`
 
 > List a group's enterprise SSH keys. Returns: keys with title, owner user ID, usage type, created/expiry/last-used dates, and pagination metadata. See also: [`group.credential_delete_ssh_key`](#groupcredential_delete_ssh_key), [`group.credential_list_pats`](#groupcredential_list_pats), [`group.get`](#groupget).
@@ -504,6 +775,56 @@ The description of each action, and of each of its parameters, is the text the s
 | `group_id` | `string/integer` | yes       | Group ID or URL-encoded path |
 | `token_id` | `integer`        | yes       | Personal access token ID     |
 
+### `group.credential_revoke_resource_token`
+
+> Revoke a group or project access token under a GitLab.com group's credentials inventory (Ultimate). Returns: a revocation confirmation. See also: [`group.credential_list_resource_tokens`](#groupcredential_list_resource_tokens).
+
+- **Meta-tool**: `gitlab_group`, action `credential_revoke_resource_token`
+- **Individual tool**: `gitlab_group_credential_revoke_resource_token`
+- **Tier**: Ultimate
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Resource Access Token: Delete at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: writes, destructive (needs confirmation), idempotent
+
+| Parameter  | Type             | Mandatory | Description                                                                                  |
+| ---------- | ---------------- | --------- | -------------------------------------------------------------------------------------------- |
+| `group_id` | `string/integer` | yes       | Top-level group ID or URL-encoded path                                                       |
+| `token_id` | `integer`        | yes       | ID of the group or project access token, as group.credential_list_resource_tokens answers it |
+
+### `group.credential_rotate_pat`
+
+> Rotate an enterprise user's personal access token through a GitLab.com group's credentials inventory (Ultimate). Returns: the new token, shown once, with its name, scopes and expiry. See also: [`group.credential_list_pats`](#groupcredential_list_pats), [`group.credential_revoke_pat`](#groupcredential_revoke_pat).
+
+- **Meta-tool**: `gitlab_group`, action `credential_rotate_pat`
+- **Individual tool**: `gitlab_group_credential_rotate_pat`
+- **Tier**: Ultimate
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Personal Access Token: Rotate at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: writes, destructive (needs confirmation), not idempotent
+
+| Parameter    | Type             | Mandatory | Description                                                                                                             |
+| ------------ | ---------------- | --------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `group_id`   | `string/integer` | yes       | Top-level group ID or URL-encoded path                                                                                  |
+| `token_id`   | `integer`        | yes       | ID of the token to rotate                                                                                               |
+| `expires_at` | `string`         | no        | Date the new token expires (YYYY-MM-DD). Omitted, it expires one week after the rotation where token expiry is enforced |
+
+### `group.credential_rotate_resource_token`
+
+> Rotate a group or project access token under a GitLab.com group's credentials inventory (Ultimate). Returns: the new token, shown once, with its name, scopes and expiry. See also: [`group.credential_list_resource_tokens`](#groupcredential_list_resource_tokens), [`group.credential_revoke_resource_token`](#groupcredential_revoke_resource_token).
+
+- **Meta-tool**: `gitlab_group`, action `credential_rotate_resource_token`
+- **Individual tool**: `gitlab_group_credential_rotate_resource_token`
+- **Tier**: Ultimate
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Resource Access Token: Rotate at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: writes, destructive (needs confirmation), not idempotent
+
+| Parameter    | Type             | Mandatory | Description                                                                                                             |
+| ------------ | ---------------- | --------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `group_id`   | `string/integer` | yes       | Top-level group ID or URL-encoded path                                                                                  |
+| `token_id`   | `integer`        | yes       | ID of the token to rotate                                                                                               |
+| `expires_at` | `string`         | no        | Date the new token expires (YYYY-MM-DD). Omitted, it expires one week after the rotation where token expiry is enforced |
+
 ### `group.delete`
 
 > Delete a GitLab group and its projects. Returns: a success confirmation. See also: [`group.restore`](#grouprestore), [`group.get`](#groupget), [`group.update`](#groupupdate).
@@ -520,6 +841,148 @@ The description of each action, and of each of its parameters, is the text the s
 | `group_id`           | `string/integer` | yes       | Group ID or URL-encoded path                       |
 | `full_path`          | `string`         | no        | Full path (required when permanently_remove=true)  |
 | `permanently_remove` | `boolean`        | no        | Permanently remove instead of marking for deletion |
+
+### `group.emoji_epic_create`
+
+> Add an emoji reaction to a group epic. Returns: the created award with its emoji name, awarding user object, timestamps, and awardable id/type. See also: [`group.emoji_epic_list`](#groupemoji_epic_list), [`group.emoji_epic_delete`](#groupemoji_epic_delete).
+
+- **Meta-tool**: `gitlab_group`, action `emoji_epic_create`
+- **Individual tool**: `gitlab_epic_emoji_create`
+- **Tier**: Premium
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Work Item: Create at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: writes, not idempotent
+
+| Parameter   | Type      | Mandatory | Description                                                      |
+| ----------- | --------- | --------- | ---------------------------------------------------------------- |
+| `epic_iid`  | `integer` | yes       | Epic IID (the number shown in the group, not the global epic ID) |
+| `full_path` | `string`  | yes       | Full path or numeric ID of the group the epic belongs to         |
+| `name`      | `string`  | yes       | Emoji name without colons (e.g. thumbsup)                        |
+
+### `group.emoji_epic_delete`
+
+> Remove an emoji reaction from a group epic by award id. Returns: a success confirmation naming the award emoji. See also: [`group.emoji_epic_list`](#groupemoji_epic_list), [`group.emoji_epic_get`](#groupemoji_epic_get).
+
+- **Meta-tool**: `gitlab_group`, action `emoji_epic_delete`
+- **Individual tool**: `gitlab_epic_emoji_delete`
+- **Tier**: Premium
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Work Item: Delete at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: writes, destructive (needs confirmation), idempotent
+
+| Parameter   | Type      | Mandatory | Description                                                      |
+| ----------- | --------- | --------- | ---------------------------------------------------------------- |
+| `award_id`  | `integer` | yes       | Award emoji ID                                                   |
+| `epic_iid`  | `integer` | yes       | Epic IID (the number shown in the group, not the global epic ID) |
+| `full_path` | `string`  | yes       | Full path or numeric ID of the group the epic belongs to         |
+
+### `group.emoji_epic_get`
+
+> Get a single emoji reaction on a group epic by award id. Returns: the award with its emoji name, awarding user object, timestamps, and awardable id/type. See also: [`group.emoji_epic_list`](#groupemoji_epic_list), [`group.emoji_epic_delete`](#groupemoji_epic_delete).
+
+- **Meta-tool**: `gitlab_group`, action `emoji_epic_get`
+- **Individual tool**: `gitlab_epic_emoji_get`
+- **Tier**: Premium
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Work Item: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: read-only, idempotent
+
+| Parameter   | Type      | Mandatory | Description                                                      |
+| ----------- | --------- | --------- | ---------------------------------------------------------------- |
+| `award_id`  | `integer` | yes       | Award emoji ID                                                   |
+| `epic_iid`  | `integer` | yes       | Epic IID (the number shown in the group, not the global epic ID) |
+| `full_path` | `string`  | yes       | Full path or numeric ID of the group the epic belongs to         |
+
+### `group.emoji_epic_list`
+
+> List all emoji reactions on a group epic. Returns: each award with its emoji name, the awarding user object, awardable id/type, and pagination metadata. See also: [`group.emoji_epic_get`](#groupemoji_epic_get), [`group.emoji_epic_create`](#groupemoji_epic_create), [`group.epic_get`](#groupepic_get).
+
+- **Meta-tool**: `gitlab_group`, action `emoji_epic_list`
+- **Individual tool**: `gitlab_epic_emoji_list`
+- **Tier**: Premium
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Work Item: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: read-only, idempotent
+
+| Parameter   | Type      | Mandatory | Description                                                                                                           |
+| ----------- | --------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `epic_iid`  | `integer` | yes       | Epic IID (the number shown in the group, not the global epic ID)                                                      |
+| `full_path` | `string`  | yes       | Full path or numeric ID of the group the epic belongs to                                                              |
+| `page`      | `integer` | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page`  | `integer` | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
+
+### `group.emoji_epic_note_create`
+
+> Add an emoji reaction to a group epic note. Returns: the created award with its emoji name, awarding user object, timestamps, and awardable id/type. See also: [`group.emoji_epic_note_list`](#groupemoji_epic_note_list), [`group.emoji_epic_note_delete`](#groupemoji_epic_note_delete).
+
+- **Meta-tool**: `gitlab_group`, action `emoji_epic_note_create`
+- **Individual tool**: `gitlab_epic_note_emoji_create`
+- **Tier**: Premium
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Work Item: Create at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: writes, not idempotent
+
+| Parameter   | Type      | Mandatory | Description                                                      |
+| ----------- | --------- | --------- | ---------------------------------------------------------------- |
+| `epic_iid`  | `integer` | yes       | Epic IID (the number shown in the group, not the global epic ID) |
+| `full_path` | `string`  | yes       | Full path or numeric ID of the group the epic belongs to         |
+| `name`      | `string`  | yes       | Emoji name without colons (e.g. thumbsup)                        |
+| `note_id`   | `integer` | yes       | Numeric ID of the note on the epic                               |
+
+### `group.emoji_epic_note_delete`
+
+> Remove an emoji reaction from a group epic note by award id. Returns: a success confirmation naming the award emoji. See also: [`group.emoji_epic_note_list`](#groupemoji_epic_note_list), [`group.emoji_epic_note_get`](#groupemoji_epic_note_get).
+
+- **Meta-tool**: `gitlab_group`, action `emoji_epic_note_delete`
+- **Individual tool**: `gitlab_epic_note_emoji_delete`
+- **Tier**: Premium
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Work Item: Delete at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: writes, destructive (needs confirmation), idempotent
+
+| Parameter   | Type      | Mandatory | Description                                                      |
+| ----------- | --------- | --------- | ---------------------------------------------------------------- |
+| `award_id`  | `integer` | yes       | Award emoji ID                                                   |
+| `epic_iid`  | `integer` | yes       | Epic IID (the number shown in the group, not the global epic ID) |
+| `full_path` | `string`  | yes       | Full path or numeric ID of the group the epic belongs to         |
+| `note_id`   | `integer` | yes       | Numeric ID of the note on the epic                               |
+
+### `group.emoji_epic_note_get`
+
+> Get a single emoji reaction on a group epic note by award id. Returns: the award with its emoji name, awarding user object, timestamps, and awardable id/type. See also: [`group.emoji_epic_note_list`](#groupemoji_epic_note_list), [`group.emoji_epic_note_delete`](#groupemoji_epic_note_delete).
+
+- **Meta-tool**: `gitlab_group`, action `emoji_epic_note_get`
+- **Individual tool**: `gitlab_epic_note_emoji_get`
+- **Tier**: Premium
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Work Item: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: read-only, idempotent
+
+| Parameter   | Type      | Mandatory | Description                                                      |
+| ----------- | --------- | --------- | ---------------------------------------------------------------- |
+| `award_id`  | `integer` | yes       | Award emoji ID                                                   |
+| `epic_iid`  | `integer` | yes       | Epic IID (the number shown in the group, not the global epic ID) |
+| `full_path` | `string`  | yes       | Full path or numeric ID of the group the epic belongs to         |
+| `note_id`   | `integer` | yes       | Numeric ID of the note on the epic                               |
+
+### `group.emoji_epic_note_list`
+
+> List all emoji reactions on a group epic note (comment). Returns: each award with its emoji name, the awarding user object, awardable id/type, and pagination metadata. See also: [`group.emoji_epic_note_get`](#groupemoji_epic_note_get), [`group.emoji_epic_note_create`](#groupemoji_epic_note_create), [`group.epic_note_list`](#groupepic_note_list).
+
+- **Meta-tool**: `gitlab_group`, action `emoji_epic_note_list`
+- **Individual tool**: `gitlab_epic_note_emoji_list`
+- **Tier**: Premium
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Work Item: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: read-only, idempotent
+
+| Parameter   | Type      | Mandatory | Description                                                                                                           |
+| ----------- | --------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `epic_iid`  | `integer` | yes       | Epic IID (the number shown in the group, not the global epic ID)                                                      |
+| `full_path` | `string`  | yes       | Full path or numeric ID of the group the epic belongs to                                                              |
+| `note_id`   | `integer` | yes       | Numeric ID of the note on the epic                                                                                    |
+| `page`      | `integer` | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page`  | `integer` | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
 
 ### `group.epic_board_get`
 
@@ -555,6 +1018,41 @@ The description of each action, and of each of its parameters, is the text the s
 | `page`     | `integer`                | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
 | `per_page` | `integer`                | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
 | `sort`     | `string` (`asc`, `desc`) | no        | Sort direction (asc, desc)                                                                                            |
+
+### `group.epic_board_list_get`
+
+> Get a single label list of a group epic board (Premium/Ultimate). Returns: the list with its ID, label, list type, position, and collapsed flag. See also: [`group.epic_board_list_list`](#groupepic_board_list_list), [`group.epic_board_get`](#groupepic_board_get).
+
+- **Meta-tool**: `gitlab_group`, action `epic_board_list_get`
+- **Individual tool**: `gitlab_group_epic_board_list_get`
+- **Tier**: Premium
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Work Item: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: read-only, idempotent
+
+| Parameter  | Type             | Mandatory | Description                     |
+| ---------- | ---------------- | --------- | ------------------------------- |
+| `board_id` | `integer`        | yes       | Epic board ID                   |
+| `group_id` | `string/integer` | yes       | Group ID or URL-encoded path    |
+| `list_id`  | `integer`        | yes       | ID of a label list of the board |
+
+### `group.epic_board_list_list`
+
+> List the label lists of a group epic board (Premium/Ultimate). Returns: each list with its ID, label, list type, position, and collapsed flag, plus pagination metadata. See also: [`group.epic_board_list_get`](#groupepic_board_list_get), [`group.epic_board_get`](#groupepic_board_get).
+
+- **Meta-tool**: `gitlab_group`, action `epic_board_list_list`
+- **Individual tool**: `gitlab_group_epic_board_lists`
+- **Tier**: Premium
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Work Item: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: read-only, idempotent
+
+| Parameter  | Type             | Mandatory | Description                                                                                                           |
+| ---------- | ---------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `board_id` | `integer`        | yes       | Epic board ID                                                                                                         |
+| `group_id` | `string/integer` | yes       | Group ID or URL-encoded path                                                                                          |
+| `page`     | `integer`        | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page` | `integer`        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
 
 ### `group.epic_create`
 
@@ -691,6 +1189,24 @@ The description of each action, and of each of its parameters, is the text the s
 | `full_path` | `string`  | yes       | Full path of the group (e.g. my-group or my-group/sub-group)      |
 | `after`     | `string`  | no        | Cursor for forward pagination (from previous response end_cursor) |
 | `first`     | `integer` | no        | Number of items to return (default 20, max 100)                   |
+
+### `group.epic_discussion_resolve`
+
+> Resolve or reopen a discussion thread on a group epic. Returns: the thread with its resolution state and every note (id, author username, body, timestamps). See also: [`group.epic_discussion_list`](#groupepic_discussion_list), [`group.epic_discussion_get`](#groupepic_discussion_get), [`group.epic_list`](#groupepic_list).
+
+- **Meta-tool**: `gitlab_group`, action `epic_discussion_resolve`
+- **Individual tool**: `gitlab_epic_discussion_resolve`
+- **Tier**: Premium
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Work Item: Update at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: writes, idempotent
+
+| Parameter       | Type      | Mandatory | Description                                                                                                                          |
+| --------------- | --------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `discussion_id` | `string`  | yes       | Discussion thread ID (hex hash or full Discussion GID)                                                                               |
+| `epic_id`       | `integer` | yes       | Numeric ID of the epic (the id of a group.epic_list result whose id differs from its work_item_id), not its IID nor its work item ID |
+| `full_path`     | `string`  | yes       | Full path or numeric ID of the group the epic belongs to                                                                             |
+| `resolved`      | `boolean` | yes       | true resolves the thread and false reopens it                                                                                        |
 
 ### `group.epic_discussion_update_note`
 
@@ -960,6 +1476,95 @@ The description of each action, and of each of its parameters, is the text the s
 | `note_id`   | `integer` | yes       | ID of the note to update                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `confirm`   | `boolean` | no        | Confirms running the quick actions the text carries. Pass true only after the user approves that. Only required when a line of the text begins with /move, /merge, /promote, /convert_to_ticket, /add_email, /publish, /unapprove, /unlink, /remove_epic, /remove_parent, /remove_parent_epic, /remove_child, /remove_child_epic, /remove_contacts, /unassign or a /reassign that names nobody, which GitLab runs when it saves the text. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked |
 
+### `group.epic_related_create`
+
+> Create a two-way relation between two epics. Returns: the created link with its ID, link type, and both epics. See also: [`group.epic_related_list`](#groupepic_related_list), [`group.epic_related_delete`](#groupepic_related_delete).
+
+- **Meta-tool**: `gitlab_group`, action `epic_related_create`
+- **Individual tool**: `gitlab_epic_related_create`
+- **Tier**: Premium
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Work Item: Create at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: writes, not idempotent
+
+| Parameter         | Type                                               | Mandatory | Description                                                                                                  |
+| ----------------- | -------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------ |
+| `epic_iid`        | `integer`                                          | yes       | IID of the source epic within its group                                                                      |
+| `full_path`       | `string`                                           | yes       | Full path or numeric ID of the group the source epic belongs to                                              |
+| `target_epic_iid` | `integer`                                          | yes       | IID of the target epic within its group                                                                      |
+| `target_group_id` | `string`                                           | yes       | Full path or numeric ID of the group the target epic belongs to                                              |
+| `link_type`       | `string` (`relates_to`, `blocks`, `is_blocked_by`) | no        | Kind of relation: relates_to (GitLab's default), blocks (the source epic blocks the target) or is_blocked_by |
+
+### `group.epic_related_delete`
+
+> Delete a two-way relation between two epics. Returns: the removed link with both epics. See also: [`group.epic_related_list`](#groupepic_related_list), [`group.epic_related_create`](#groupepic_related_create).
+
+- **Meta-tool**: `gitlab_group`, action `epic_related_delete`
+- **Individual tool**: `gitlab_epic_related_delete`
+- **Tier**: Premium
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Work Item: Delete at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: writes, destructive (needs confirmation), idempotent
+
+| Parameter              | Type      | Mandatory | Description                                                                                    |
+| ---------------------- | --------- | --------- | ---------------------------------------------------------------------------------------------- |
+| `epic_iid`             | `integer` | yes       | Epic IID within the group                                                                      |
+| `full_path`            | `string`  | yes       | Full path or numeric ID of the group the epic belongs to                                       |
+| `related_epic_link_id` | `integer` | yes       | ID of the link, the related_epic_link_id group.epic_related_list answers for each related epic |
+
+### `group.epic_related_link_list`
+
+> List the related epic links of a group and its subgroups. Returns: each link with its ID, link type, timestamps, and both epics, and pagination metadata. See also: [`group.epic_related_list`](#groupepic_related_list), [`group.epic_list`](#groupepic_list).
+
+- **Meta-tool**: `gitlab_group`, action `epic_related_link_list`
+- **Individual tool**: `gitlab_epic_related_link_list`
+- **Tier**: Premium
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Work Item: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: read-only, idempotent
+
+| Parameter        | Type      | Mandatory | Description                                                                                                           |
+| ---------------- | --------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `full_path`      | `string`  | yes       | Full path or numeric ID of the group whose related epic links are listed (its subgroups' links included)              |
+| `created_after`  | `string`  | no        | Only links created after this time (ISO 8601)                                                                         |
+| `created_before` | `string`  | no        | Only links created before this time (ISO 8601)                                                                        |
+| `page`           | `integer` | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page`       | `integer` | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
+| `updated_after`  | `string`  | no        | Only links updated after this time (ISO 8601)                                                                         |
+| `updated_before` | `string`  | no        | Only links updated before this time (ISO 8601)                                                                        |
+
+### `group.epic_related_list`
+
+> List the epics related to an epic. Returns: each related epic with its state, author, dates, the related_epic_link_id and the link type. See also: [`group.epic_related_create`](#groupepic_related_create), [`group.epic_related_delete`](#groupepic_related_delete), [`group.epic_get`](#groupepic_get).
+
+- **Meta-tool**: `gitlab_group`, action `epic_related_list`
+- **Individual tool**: `gitlab_epic_related_list`
+- **Tier**: Premium
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Work Item: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: read-only, idempotent
+
+| Parameter   | Type      | Mandatory | Description                                              |
+| ----------- | --------- | --------- | -------------------------------------------------------- |
+| `epic_iid`  | `integer` | yes       | Epic IID within the group                                |
+| `full_path` | `string`  | yes       | Full path or numeric ID of the group the epic belongs to |
+
+### `group.epic_todo_create`
+
+> Create a to-do item for the current user on an epic. Returns: the to-do with its action, state, and epic link, or already_pending when one existed. See also: [`user.todo_list`](/gitlab-mcp-server/reference/tools/user/#usertodo_list), [`group.epic_get`](#groupepic_get).
+
+- **Meta-tool**: `gitlab_group`, action `epic_todo_create`
+- **Individual tool**: `gitlab_epic_todo_create`
+- **Tier**: Premium
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Todo: Create at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: writes, not idempotent
+
+| Parameter   | Type      | Mandatory | Description                                              |
+| ----------- | --------- | --------- | -------------------------------------------------------- |
+| `epic_iid`  | `integer` | yes       | Epic IID within the group                                |
+| `full_path` | `string`  | yes       | Full path or numeric ID of the group the epic belongs to |
+
 ### `group.epic_update`
 
 > Update an existing epic. Supports close/reopen via state_event. Returns: the updated epic with its current state, labels, assignees, dates, and web URL. See also: [`group.epic_get`](#groupepic_get), [`group.epic_list`](#groupepic_list), [`group.epic_delete`](#groupepic_delete).
@@ -1001,11 +1606,11 @@ The description of each action, and of each of its parameters, is the text the s
 - **Fine-grained token**: Work Item: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
 - **Behavior**: read-only, idempotent
 
-| Parameter        | Type             | Mandatory | Description                             |
-| ---------------- | ---------------- | --------- | --------------------------------------- |
-| `epic_iid`       | `integer`        | yes       | Epic internal ID (IID) within the group |
-| `group_id`       | `string/integer` | yes       | Group ID or URL-encoded path            |
-| `label_event_id` | `integer`        | yes       | Label event ID                          |
+| Parameter        | Type             | Mandatory | Description                                                                                                                          |
+| ---------------- | ---------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `epic_id`        | `integer`        | yes       | Numeric ID of the epic (the id of a group.epic_list result whose id differs from its work_item_id), not its IID nor its work item ID |
+| `group_id`       | `string/integer` | yes       | Group ID or URL-encoded path                                                                                                         |
+| `label_event_id` | `integer`        | yes       | Label event ID                                                                                                                       |
 
 ### `group.event_epic_label_list`
 
@@ -1018,14 +1623,49 @@ The description of each action, and of each of its parameters, is the text the s
 - **Fine-grained token**: Work Item: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
 - **Behavior**: read-only, idempotent
 
-| Parameter  | Type                     | Mandatory | Description                                                                                                           |
-| ---------- | ------------------------ | --------- | --------------------------------------------------------------------------------------------------------------------- |
-| `epic_iid` | `integer`                | yes       | Epic internal ID (IID) within the group                                                                               |
-| `group_id` | `string/integer`         | yes       | Group ID or URL-encoded path                                                                                          |
-| `order_by` | `string`                 | no        | Column to order results by (e.g. id)                                                                                  |
-| `page`     | `integer`                | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
-| `per_page` | `integer`                | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
-| `sort`     | `string` (`asc`, `desc`) | no        | Sort direction: asc or desc                                                                                           |
+| Parameter  | Type                     | Mandatory | Description                                                                                                                          |
+| ---------- | ------------------------ | --------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `epic_id`  | `integer`                | yes       | Numeric ID of the epic (the id of a group.epic_list result whose id differs from its work_item_id), not its IID nor its work item ID |
+| `group_id` | `string/integer`         | yes       | Group ID or URL-encoded path                                                                                                         |
+| `order_by` | `string`                 | no        | Column to order results by (e.g. id)                                                                                                 |
+| `page`     | `integer`                | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.                |
+| `per_page` | `integer`                | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.                |
+| `sort`     | `string` (`asc`, `desc`) | no        | Sort direction: asc or desc                                                                                                          |
+
+### `group.event_epic_state_get`
+
+> Get a single state event for a group epic (Premium/Ultimate). Returns: the event with the state, the acting user, and its timestamp. See also: [`group.event_epic_state_list`](#groupevent_epic_state_list), [`group.epic_list`](#groupepic_list).
+
+- **Meta-tool**: `gitlab_group`, action `event_epic_state_get`
+- **Individual tool**: `gitlab_epic_state_event_get`
+- **Tier**: Premium
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Work Item: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: read-only, idempotent
+
+| Parameter        | Type             | Mandatory | Description                                                                                                                          |
+| ---------------- | ---------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `epic_id`        | `integer`        | yes       | Numeric ID of the epic (the id of a group.epic_list result whose id differs from its work_item_id), not its IID nor its work item ID |
+| `group_id`       | `string/integer` | yes       | Group ID or URL-encoded path                                                                                                         |
+| `state_event_id` | `integer`        | yes       | State event ID                                                                                                                       |
+
+### `group.event_epic_state_list`
+
+> List state events for a group epic (Premium/Ultimate). Returns: state events with the state, the acting user, timestamps, and pagination metadata. See also: [`group.event_epic_state_get`](#groupevent_epic_state_get), [`group.epic_list`](#groupepic_list).
+
+- **Meta-tool**: `gitlab_group`, action `event_epic_state_list`
+- **Individual tool**: `gitlab_epic_state_event_list`
+- **Tier**: Premium
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Work Item: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: read-only, idempotent
+
+| Parameter  | Type             | Mandatory | Description                                                                                                                          |
+| ---------- | ---------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `epic_id`  | `integer`        | yes       | Numeric ID of the epic (the id of a group.epic_list result whose id differs from its work_item_id), not its IID nor its work item ID |
+| `group_id` | `string/integer` | yes       | Group ID or URL-encoded path                                                                                                         |
+| `page`     | `integer`        | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.                |
+| `per_page` | `integer`        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.                |
 
 ### `group.get`
 
@@ -1047,6 +1687,24 @@ The description of each action, and of each of its parameters, is the text the s
 | `sort`                   | `string` (`asc`, `desc`) | no        | Sort direction for embedded projects (asc, desc)                                                                      |
 | `with_custom_attributes` | `boolean`                | no        | Include custom attributes in the response                                                                             |
 | `with_projects`          | `boolean`                | no        | Include the group's projects in the response (deprecated. Prefer group.projects)                                      |
+
+### `group.group_billable_member_indirect_list`
+
+> List the indirect memberships of a billable group member, those held through an invited group (Premium/Ultimate). Returns: each membership's source, access level, dates, plus pagination. See also: [`group.group_billable_member_memberships_list`](#groupgroup_billable_member_memberships_list), [`group.group_billable_members_list`](#groupgroup_billable_members_list).
+
+- **Meta-tool**: `gitlab_group`, action `group_billable_member_indirect_list`
+- **Individual tool**: `gitlab_group_billable_member_indirect_list`
+- **Tier**: Premium
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Member: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: read-only, idempotent
+
+| Parameter  | Type             | Mandatory | Description                                                                                                           |
+| ---------- | ---------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `group_id` | `string/integer` | yes       | Group ID or URL-encoded path of a top-level group                                                                     |
+| `user_id`  | `integer`        | yes       | User ID of the billable member                                                                                        |
+| `page`     | `integer`        | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page` | `integer`        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
 
 ### `group.group_billable_member_memberships_list`
 
@@ -1370,6 +2028,22 @@ The description of each action, and of each of its parameters, is the text the s
 | `group_id` | `string/integer` | yes       | Group ID or URL-encoded path |
 | `label_id` | `string/integer` | yes       | Label ID or name             |
 
+### `group.group_label_delete_by_name`
+
+> Delete a group label permanently, named by its name in the request body. Returns: a success confirmation. See also: [`group.group_label_delete`](#groupgroup_label_delete), [`group.group_label_list`](#groupgroup_label_list).
+
+- **Meta-tool**: `gitlab_group`, action `group_label_delete_by_name`
+- **Individual tool**: `gitlab_group_label_delete_by_name`
+- **Tier**: Free
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Label: Delete at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: writes, destructive (needs confirmation), idempotent
+
+| Parameter  | Type             | Mandatory | Description                  |
+| ---------- | ---------------- | --------- | ---------------------------- |
+| `group_id` | `string/integer` | yes       | Group ID or URL-encoded path |
+| `name`     | `string`         | yes       | Name of the label to delete  |
+
 ### `group.group_label_get`
 
 > Get a single group label by ID or name. Returns: the label with color, text color, description, and subscription state. GitLab sends a label's usage counts only to group.group_label_list with with_counts. See also: [`group.group_label_list`](#groupgroup_label_list), [`group.group_label_update`](#groupgroup_label_update), [`group.group_label_delete`](#groupgroup_label_delete).
@@ -1463,6 +2137,29 @@ The description of each action, and of each of its parameters, is the text the s
 | `description` | `string`         | no        | New label description. Pass an empty string to remove it. Omit the field to leave it untouched |
 | `new_name`    | `string`         | no        | New label name                                                                                 |
 
+### `group.group_label_update_by_body`
+
+> Update a group label named by its ID or name in the request body. Send exactly one of label_id or name. Returns: the updated label with id, name, color, text color, description, and subscription state. See also: [`group.group_label_update`](#groupgroup_label_update), [`group.group_label_list`](#groupgroup_label_list).
+
+- **Meta-tool**: `gitlab_group`, action `group_label_update_by_body`
+- **Individual tool**: `gitlab_group_label_update_by_body`
+- **Tier**: Free
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Label: Update at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: writes, idempotent
+
+| Parameter     | Type             | Mandatory | Description                                                                                    |
+| ------------- | ---------------- | --------- | ---------------------------------------------------------------------------------------------- |
+| `group_id`    | `string/integer` | yes       | Group ID or URL-encoded path                                                                   |
+| `archived`    | `boolean`        | no        | Set true to archive, false to unarchive                                                        |
+| `color`       | `string`         | no        | New label color in hex format                                                                  |
+| `description` | `string`         | no        | New label description. Pass an empty string to remove it. Omit the field to leave it untouched |
+| `label_id`    | `integer`        | no        | Numeric ID of the label to update. Send exactly one of label_id or name                        |
+| `name`        | `string`         | no        | Current name of the label to update. Send exactly one of label_id or name                      |
+| `new_name`    | `string`         | no        | New label name                                                                                 |
+
+Also needs exactly one of: `label_id`; `name`.
+
 ### `group.group_member_add`
 
 > Add a user as a direct member of a group. Returns: the created membership with access level, custom member role, expiry, and seat usage. See also: [`group.members`](#groupmembers), [`group.group_member_edit`](#groupgroup_member_edit), [`group.group_member_get`](#groupgroup_member_get).
@@ -1484,6 +2181,37 @@ The description of each action, and of each of its parameters, is the text the s
 | `username`                  | `string`                                                  | no        | Username to add (provide user_id or username)                                                                                                                                                                                |
 
 Also needs at least one of: `user_id`; `username`.
+
+### `group.group_member_approve`
+
+> Approve a group membership awaiting approval (Premium/Ultimate). Returns: a confirmation naming the membership. See also: [`group.group_pending_member_list`](#groupgroup_pending_member_list), [`group.group_member_approve_all`](#groupgroup_member_approve_all).
+
+- **Meta-tool**: `gitlab_group`, action `group_member_approve`
+- **Individual tool**: `gitlab_group_member_approve`
+- **Tier**: Premium
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Member: Update at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: writes, idempotent
+
+| Parameter   | Type             | Mandatory | Description                                                                            |
+| ----------- | ---------------- | --------- | -------------------------------------------------------------------------------------- |
+| `group_id`  | `string/integer` | yes       | Group ID or URL-encoded path of a top-level group                                      |
+| `member_id` | `integer`        | yes       | ID of the membership awaiting approval, the id group.group_pending_member_list answers |
+
+### `group.group_member_approve_all`
+
+> Approve every pending membership of a top-level group (Premium/Ultimate). Returns: a confirmation naming the group. See also: [`group.group_pending_member_list`](#groupgroup_pending_member_list), [`group.group_member_approve`](#groupgroup_member_approve).
+
+- **Meta-tool**: `gitlab_group`, action `group_member_approve_all`
+- **Individual tool**: `gitlab_group_member_approve_all`
+- **Tier**: Premium
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Member: Update at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: writes, destructive (needs confirmation), idempotent
+
+| Parameter  | Type             | Mandatory | Description                                       |
+| ---------- | ---------------- | --------- | ------------------------------------------------- |
+| `group_id` | `string/integer` | yes       | Group ID or URL-encoded path of a top-level group |
 
 ### `group.group_member_edit`
 
@@ -1536,6 +2264,38 @@ Also needs at least one of: `user_id`; `username`.
 | `group_id` | `string/integer` | yes       | Group ID or URL-encoded path |
 | `user_id`  | `integer`        | yes       | User ID                      |
 
+### `group.group_member_override_remove`
+
+> Remove the LDAP access level override of a group member (Premium/Ultimate). Returns: the member with its access level and override flag. See also: [`group.group_member_override_set`](#groupgroup_member_override_set), [`group.group_member_get`](#groupgroup_member_get).
+
+- **Meta-tool**: `gitlab_group`, action `group_member_override_remove`
+- **Individual tool**: `gitlab_group_member_override_remove`
+- **Tier**: Premium
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Member: Update at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: writes, destructive (needs confirmation), idempotent
+
+| Parameter  | Type             | Mandatory | Description                  |
+| ---------- | ---------------- | --------- | ---------------------------- |
+| `group_id` | `string/integer` | yes       | Group ID or URL-encoded path |
+| `user_id`  | `integer`        | yes       | User ID of the member        |
+
+### `group.group_member_override_set`
+
+> Set the LDAP access level override of a group member (Premium/Ultimate). Returns: the member with its access level and override flag. See also: [`group.group_member_override_remove`](#groupgroup_member_override_remove), [`group.group_member_edit`](#groupgroup_member_edit).
+
+- **Meta-tool**: `gitlab_group`, action `group_member_override_set`
+- **Individual tool**: `gitlab_group_member_override_set`
+- **Tier**: Premium
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Member: Update at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: writes, idempotent
+
+| Parameter  | Type             | Mandatory | Description                  |
+| ---------- | ---------------- | --------- | ---------------------------- |
+| `group_id` | `string/integer` | yes       | Group ID or URL-encoded path |
+| `user_id`  | `integer`        | yes       | User ID of the member        |
+
 ### `group.group_member_remove`
 
 > Remove a direct member from a group (destructive, requires confirmation). Returns: a delete confirmation. See also: [`group.members`](#groupmembers), [`group.group_member_get`](#groupgroup_member_get), [`group.group_member_edit`](#groupgroup_member_edit).
@@ -1572,6 +2332,23 @@ Also needs at least one of: `user_id`; `username`.
 | `share_group_id`            | `integer`                                                 | yes       | Group ID to share with                                                                                                                                                                                                                                                      |
 | `expires_at`                | `string`                                                  | no        | Share expiration date (YYYY-MM-DD)                                                                                                                                                                                                                                          |
 | `member_role_id` (Ultimate) | `integer`                                                 | no        | Custom member role the share grants (Ultimate only). Its base access level must equal group_access                                                                                                                                                                          |
+
+### `group.group_member_state_update`
+
+> Update the membership state of a user in a top-level group (Premium/Ultimate). Returns: a confirmation naming the user and the state. See also: [`group.group_pending_member_list`](#groupgroup_pending_member_list), [`group.group_member_approve`](#groupgroup_member_approve).
+
+- **Meta-tool**: `gitlab_group`, action `group_member_state_update`
+- **Individual tool**: `gitlab_group_member_state_update`
+- **Tier**: Premium
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Member: Update at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: writes, destructive (needs confirmation), idempotent
+
+| Parameter  | Type                            | Mandatory | Description                                                                          |
+| ---------- | ------------------------------- | --------- | ------------------------------------------------------------------------------------ |
+| `group_id` | `string/integer`                | yes       | Group ID or URL-encoded path of a top-level group                                    |
+| `state`    | `string` (`awaiting`, `active`) | yes       | New state of the user's memberships: awaiting (held for approval, no seat) or active |
+| `user_id`  | `integer`                       | yes       | User ID whose memberships change state                                               |
 
 ### `group.group_member_unshare`
 
@@ -1749,6 +2526,41 @@ Also needs at least one of: `user_id`; `username`.
 | `state_event`   | `string` (`close`, `activate`) | no        | State transition: activate or close                                                              |
 | `title`         | `string`                       | no        | Milestone title                                                                                  |
 
+### `group.group_pending_member_list`
+
+> List the pending members of a top-level group (Premium/Ultimate). Returns: each membership's id, the user's name, username and web URL or the invited email, and the invited and approved flags, plus pagination. See also: [`group.group_member_approve`](#groupgroup_member_approve), [`group.group_member_approve_all`](#groupgroup_member_approve_all).
+
+- **Meta-tool**: `gitlab_group`, action `group_pending_member_list`
+- **Individual tool**: `gitlab_group_pending_member_list`
+- **Tier**: Premium
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Member: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: read-only, idempotent
+
+| Parameter  | Type             | Mandatory | Description                                                                                                           |
+| ---------- | ---------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `group_id` | `string/integer` | yes       | Group ID or URL-encoded path of a top-level group                                                                     |
+| `page`     | `integer`        | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page` | `integer`        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
+
+### `group.group_relations_download`
+
+> Download the finished export of one relation of a group. Returns: the group, the relation, the batch, the size and the base64-encoded gzipped NDJSON content. See also: [`group.group_relations_list_status`](#groupgroup_relations_list_status), [`group.group_relations_schedule`](#groupgroup_relations_schedule).
+
+- **Meta-tool**: `gitlab_group`, action `group_relations_download`
+- **Individual tool**: `gitlab_group_relations_export_download`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Export: Download at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: read-only, idempotent
+
+| Parameter      | Type             | Mandatory | Description                                                                                                                         |
+| -------------- | ---------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `group_id`     | `string/integer` | yes       | Group ID or URL-encoded path                                                                                                        |
+| `relation`     | `string`         | yes       | Name of the relation whose export is downloaded, such as labels, milestones or epics, as group.group_relations_list_status names it |
+| `batch_number` | `integer`        | no        | Number of the batch to download, for a batched export                                                                               |
+| `batched`      | `boolean`        | no        | Whether the export was made in batches, as group.group_relations_list_status reports it                                             |
+
 ### `group.group_relations_list_status`
 
 > List the status of a group's relations export, optionally filtered by relation. Returns: per-relation export status, error detail, batched flag, batch count, per-batch progress, and pagination metadata. See also: [`group.group_relations_schedule`](#groupgroup_relations_schedule), [`group.get`](#groupget).
@@ -1835,6 +2647,39 @@ Also needs at least one of: `user_id`; `username`.
 | `filename` | `string`         | yes       | The filename of the upload              |
 | `group_id` | `string/integer` | yes       | The ID or URL-encoded path of the group |
 | `secret`   | `string`         | yes       | The secret of the upload                |
+
+### `group.group_upload_download_by_id`
+
+> Download a group Markdown upload by its numeric upload ID. Returns: the group, the upload ID, the size and the base64-encoded content. See also: [`group.group_upload_list`](#groupgroup_upload_list), [`group.group_upload_download_by_secret`](#groupgroup_upload_download_by_secret).
+
+- **Meta-tool**: `gitlab_group`, action `group_upload_download_by_id`
+- **Individual tool**: `gitlab_group_markdown_upload_download_by_id`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Markdown Upload: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: read-only, idempotent
+
+| Parameter   | Type             | Mandatory | Description                                                 |
+| ----------- | ---------------- | --------- | ----------------------------------------------------------- |
+| `group_id`  | `string/integer` | yes       | The ID or URL-encoded path of the group                     |
+| `upload_id` | `integer`        | yes       | The ID of the upload, as group.group_upload_list answers it |
+
+### `group.group_upload_download_by_secret`
+
+> Download a group Markdown upload by its 32-character secret and file name. Returns: the group, the file name, the size and the base64-encoded content. See also: [`group.group_upload_list`](#groupgroup_upload_list), [`group.group_upload_download_by_id`](#groupgroup_upload_download_by_id).
+
+- **Meta-tool**: `gitlab_group`, action `group_upload_download_by_secret`
+- **Individual tool**: `gitlab_group_markdown_upload_download_by_secret`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Markdown Upload: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: read-only, idempotent
+
+| Parameter  | Type             | Mandatory | Description                                                                   |
+| ---------- | ---------------- | --------- | ----------------------------------------------------------------------------- |
+| `filename` | `string`         | yes       | The file name of the upload, the last segment of its URL                      |
+| `group_id` | `string/integer` | yes       | The ID or URL-encoded path of the group                                       |
+| `secret`   | `string`         | yes       | The 32-character secret of the upload, the segment of its URL after /uploads/ |
 
 ### `group.group_upload_list`
 
@@ -1998,6 +2843,25 @@ Also needs at least one of: `user_id`; `username`.
 | `url_variables`                | `object[]`                                     | no        | Values for the \{name\} placeholders of the webhook URL, one key and value each. On an edit, each one named is set and the hook's other variables are kept                                                                                                                                                                                                                                                                                                                                      |
 | `vulnerability_events`         | `boolean`                                      | no        | Trigger on vulnerability events                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `wiki_page_events`             | `boolean`                                      | no        | Trigger on wiki page events                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+
+### `group.hook_event_list`
+
+> List the delivered events of a GitLab group webhook (Premium/Ultimate). Returns: each event's trigger, URL, request and response headers and bodies, status, and duration, and pagination. See also: [`group.hook_get`](#grouphook_get), [`group.hook_resend_event`](#grouphook_resend_event).
+
+- **Meta-tool**: `gitlab_group`, action `hook_event_list`
+- **Individual tool**: `gitlab_group_hook_event_list`
+- **Tier**: Premium
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Webhook: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: read-only, idempotent
+
+| Parameter  | Type             | Mandatory | Description                                                                                                               |
+| ---------- | ---------------- | --------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `group_id` | `string/integer` | yes       | Group ID or URL-encoded path                                                                                              |
+| `hook_id`  | `integer`        | yes       | Group hook ID                                                                                                             |
+| `page`     | `integer`        | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.     |
+| `per_page` | `integer`        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.     |
+| `status`   | `string[]`       | no        | Only events answered with these HTTP status codes (e.g. 200, 500) or classes (successful, client_failure, server_failure) |
 
 ### `group.hook_get`
 
@@ -2178,6 +3042,37 @@ Also needs at least one of: `user_id`; `username`.
 | `updated_before`         | `string`                                                                                                                                               | no        | Return issues updated before date (ISO 8601)                                                                                                                                                              |
 | `with_labels_details`    | `boolean`                                                                                                                                              | no        | Return label objects with full details instead of just names                                                                                                                                              |
 
+### `group.ldap_group_list`
+
+> List up to 20 groups of the first configured LDAP provider's directory (Premium/Ultimate, administrator). Returns: each LDAP group's cn. See also: [`group.ldap_group_list_for_provider`](#groupldap_group_list_for_provider), [`group.ldap_link_add`](#groupldap_link_add).
+
+- **Meta-tool**: `gitlab_group`, action `ldap_group_list`
+- **Individual tool**: `gitlab_group_ldap_group_list`
+- **Tier**: Premium
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: LDAP Group: Read at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: read-only, idempotent
+
+| Parameter | Type     | Mandatory | Description                                                         |
+| --------- | -------- | --------- | ------------------------------------------------------------------- |
+| `search`  | `string` | no        | Return only the LDAP groups whose common name starts with this text |
+
+### `group.ldap_group_list_for_provider`
+
+> List up to 20 groups of one LDAP provider's directory (Premium/Ultimate, administrator). Returns: the provider and each LDAP group's cn. See also: [`group.ldap_group_list`](#groupldap_group_list), [`group.ldap_link_add`](#groupldap_link_add).
+
+- **Meta-tool**: `gitlab_group`, action `ldap_group_list_for_provider`
+- **Individual tool**: `gitlab_group_ldap_group_list_for_provider`
+- **Tier**: Premium
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: LDAP Group: Read at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: read-only, idempotent
+
+| Parameter  | Type     | Mandatory | Description                                                         |
+| ---------- | -------- | --------- | ------------------------------------------------------------------- |
+| `provider` | `string` | yes       | LDAP provider name the instance configures, such as ldapmain        |
+| `search`   | `string` | no        | Return only the LDAP groups whose common name starts with this text |
+
 ### `group.ldap_link_add`
 
 > Add an LDAP group link to a GitLab group by CN or filter (Premium/Ultimate). Send exactly one of cn or filter, not both. Returns: the created link with its CN/filter, provider, access level, and member role ID. See also: [`group.ldap_link_list`](#groupldap_link_list), [`group.ldap_sync`](#groupldap_sync), [`group.ldap_link_delete`](#groupldap_link_delete).
@@ -2219,6 +3114,22 @@ Also needs exactly one of: `cn`; `filter`.
 | `filter`   | `string` | no        | LDAP filter of the link to delete. Send exactly one of cn or filter, not both.      |
 
 Also needs exactly one of: `cn`; `filter`.
+
+### `group.ldap_link_delete_by_cn`
+
+> Delete a GitLab group's LDAP link by its common name alone (Premium/Ultimate). Returns: a success confirmation. See also: [`group.ldap_link_list`](#groupldap_link_list), [`group.ldap_link_delete`](#groupldap_link_delete), [`group.ldap_sync`](#groupldap_sync).
+
+- **Meta-tool**: `gitlab_group`, action `ldap_link_delete_by_cn`
+- **Individual tool**: `gitlab_group_ldap_link_delete_by_cn`
+- **Tier**: Premium
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: LDAP Group Link: Delete at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: writes, destructive (needs confirmation), idempotent
+
+| Parameter  | Type     | Mandatory | Description                                                              |
+| ---------- | -------- | --------- | ------------------------------------------------------------------------ |
+| `cn`       | `string` | yes       | LDAP Common Name of the link to delete, as group.ldap_link_list lists it |
+| `group_id` | `string` | yes       | Group ID or URL-encoded path                                             |
 
 ### `group.ldap_link_delete_for_provider`
 
@@ -2324,6 +3235,26 @@ Also needs exactly one of: `cn`; `filter`.
 | `sort`           | `string` (`asc`, `desc`) | no        | Sort direction: asc or desc                                                                                           |
 | `username`       | `string`                 | no        | Filter provisioned users by exact username                                                                            |
 
+### `group.member_direct_list`
+
+> List the direct members of a GitLab group. Returns: members with username, access level, and seat/role metadata, and pagination. See also: [`group.members`](#groupmembers), [`group.group_member_add`](#groupgroup_member_add).
+
+- **Meta-tool**: `gitlab_group`, action `member_direct_list`
+- **Individual tool**: `gitlab_group_member_direct_list`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Member: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: read-only, idempotent
+
+| Parameter        | Type             | Mandatory | Description                                                                                                           |
+| ---------------- | ---------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `group_id`       | `string/integer` | yes       | Group ID or URL-encoded path                                                                                          |
+| `page`           | `integer`        | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page`       | `integer`        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
+| `query`          | `string`         | no        | Filter members by name or username                                                                                    |
+| `show_seat_info` | `boolean`        | no        | Include seat information for each member (Premium/Ultimate)                                                           |
+| `user_ids`       | `integer[]`      | no        | Filter the result to the given user IDs                                                                               |
+
 ### `group.members`
 
 > List the members of a GitLab group (direct and inherited). Returns: members with username, access level, and seat/role metadata. See also: [`group.get`](#groupget), [`group.projects`](#groupprojects), [`group.group_member_add`](#groupgroup_member_add).
@@ -2345,6 +3276,142 @@ Also needs exactly one of: `cn`; `filter`.
 | `show_seat_info` | `boolean`                                                               | no        | Include seat information for each member (Premium/Ultimate)                                                           |
 | `sort`           | `string` (`asc`, `desc`)                                                | no        | Sort direction (asc, desc)                                                                                            |
 | `user_ids`       | `integer[]`                                                             | no        | Filter the result to the given user IDs                                                                               |
+
+### `group.organization_create`
+
+> Create a GitLab organization (GitLab.com only). Returns: the organization's id, uuid, name, path, description, visibility, web URL and timestamps. See also: [`group.organization_user_list`](#grouporganization_user_list), [`group.organization_delete`](#grouporganization_delete).
+
+- **Meta-tool**: `gitlab_group`, action `organization_create`
+- **Individual tool**: `gitlab_group_organization_create`
+- **Tier**: Free
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Organization: Create at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: writes, not idempotent
+
+| Parameter     | Type                                       | Mandatory | Description                                                                       |
+| ------------- | ------------------------------------------ | --------- | --------------------------------------------------------------------------------- |
+| `name`        | `string`                                   | yes       | Name of the organization                                                          |
+| `path`        | `string`                                   | yes       | Path of the organization, unique on the instance                                  |
+| `avatar`      | `object`                                   | no        | Avatar image to upload with the organization, from a local file or base64 content |
+| `description` | `string`                                   | no        | Description of the organization                                                   |
+| `visibility`  | `string` (`private`, `internal`, `public`) | no        | Visibility of the organization, such as private or public                         |
+
+### `group.organization_delete`
+
+> Soft-delete a GitLab organization. Returns: a deletion confirmation. See also: [`admin.organization_restore`](/gitlab-mcp-server/reference/tools/admin/#adminorganization_restore), [`group.organization_create`](#grouporganization_create).
+
+- **Meta-tool**: `gitlab_group`, action `organization_delete`
+- **Individual tool**: `gitlab_group_organization_delete`
+- **Tier**: Free
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Organization: Delete at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: writes, destructive (needs confirmation), idempotent
+
+| Parameter         | Type      | Mandatory | Description                                                                          |
+| ----------------- | --------- | --------- | ------------------------------------------------------------------------------------ |
+| `organization_id` | `integer` | yes       | ID of the organization. A self-managed instance holds the default organization, ID 1 |
+
+### `group.organization_user_add`
+
+> Add a user to a GitLab organization. Returns: the user's id, username, bot flag and access level. See also: [`group.organization_user_list`](#grouporganization_user_list), [`admin.organization_transfer_users`](/gitlab-mcp-server/reference/tools/admin/#adminorganization_transfer_users).
+
+- **Meta-tool**: `gitlab_group`, action `organization_user_add`
+- **Individual tool**: `gitlab_group_organization_user_add`
+- **Tier**: Free
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Organization User: Create at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: writes, not idempotent
+
+| Parameter         | Type                          | Mandatory | Description                                                |
+| ----------------- | ----------------------------- | --------- | ---------------------------------------------------------- |
+| `organization_id` | `integer`                     | yes       | ID of the organization                                     |
+| `username`        | `string`                      | yes       | Username of the user to add                                |
+| `access_level`    | `string` (`default`, `owner`) | no        | Access level the user gets: default (the default) or owner |
+
+### `group.organization_user_list`
+
+> List the users of a GitLab organization. Returns: each user's id, username, bot flag and access level, with pagination by next_page_token. See also: [`group.organization_user_update`](#grouporganization_user_update), [`group.organization_user_add`](#grouporganization_user_add).
+
+- **Meta-tool**: `gitlab_group`, action `organization_user_list`
+- **Individual tool**: `gitlab_group_organization_user_list`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Organization: Read at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: read-only, idempotent
+
+| Parameter         | Type                     | Mandatory | Description                                                                                                                                                                                                      |
+| ----------------- | ------------------------ | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `organization_id` | `integer`                | yes       | ID of the organization. A self-managed instance holds the default organization, ID 1                                                                                                                             |
+| `order_by`        | `string` (`id`)          | no        | Field to order the users by (id, the default)                                                                                                                                                                    |
+| `page_token`      | `string`                 | no        | Next page of the listing: the next_page_token of the previous response of this action, passed back unchanged. Leave it empty for the first page. GitLab pages this list by cursor only, so it has no page number |
+| `per_page`        | `integer`                | no        | Users per page, 20 by default                                                                                                                                                                                    |
+| `sort`            | `string` (`asc`, `desc`) | no        | Sort direction: asc (the default) or desc                                                                                                                                                                        |
+
+### `group.organization_user_remove`
+
+> Remove a user from a GitLab organization. Returns: a removal confirmation. See also: [`group.organization_user_list`](#grouporganization_user_list), [`group.organization_user_add`](#grouporganization_user_add).
+
+- **Meta-tool**: `gitlab_group`, action `organization_user_remove`
+- **Individual tool**: `gitlab_group_organization_user_remove`
+- **Tier**: Free
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Organization User: Delete at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: writes, destructive (needs confirmation), idempotent
+
+| Parameter         | Type      | Mandatory | Description                                                          |
+| ----------------- | --------- | --------- | -------------------------------------------------------------------- |
+| `organization_id` | `integer` | yes       | ID of the organization                                               |
+| `user_id`         | `integer` | yes       | ID of the user to remove, as group.organization_user_list answers it |
+
+### `group.organization_user_update`
+
+> Update a user's access level in a GitLab organization. Returns: the user's id, username, bot flag and new access level. See also: [`group.organization_user_list`](#grouporganization_user_list), [`group.organization_user_remove`](#grouporganization_user_remove).
+
+- **Meta-tool**: `gitlab_group`, action `organization_user_update`
+- **Individual tool**: `gitlab_group_organization_user_update`
+- **Tier**: Free
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Organization User: Update at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: writes, idempotent
+
+| Parameter         | Type                          | Mandatory | Description                                                |
+| ----------------- | ----------------------------- | --------- | ---------------------------------------------------------- |
+| `access_level`    | `string` (`default`, `owner`) | yes       | Access level the user gets: default or owner               |
+| `organization_id` | `integer`                     | yes       | ID of the organization                                     |
+| `user_id`         | `integer`                     | yes       | ID of the user, as group.organization_user_list answers it |
+
+### `group.placeholder_reassignment_download`
+
+> Download a top-level GitLab group's pending placeholder reassignments as CSV. Returns: the group, the size and the CSV text. See also: [`group.placeholder_reassignment_upload`](#groupplaceholder_reassignment_upload).
+
+- **Meta-tool**: `gitlab_group`, action `placeholder_reassignment_download`
+- **Individual tool**: `gitlab_group_placeholder_reassignment_download`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Placeholder Reassignment: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: read-only, idempotent
+
+| Parameter  | Type             | Mandatory | Description                            |
+| ---------- | ---------------- | --------- | -------------------------------------- |
+| `group_id` | `string/integer` | yes       | Top-level group ID or URL-encoded path |
+
+### `group.placeholder_reassignment_upload`
+
+> Upload a filled-in CSV file to reassign a top-level GitLab group's placeholder users, permanently. Returns: GitLab's acknowledgement message. See also: [`group.placeholder_reassignment_download`](#groupplaceholder_reassignment_download).
+
+- **Meta-tool**: `gitlab_group`, action `placeholder_reassignment_upload`
+- **Individual tool**: `gitlab_group_placeholder_reassignment_upload`
+- **Tier**: Free
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Placeholder Reassignment: Create at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: writes, destructive (needs confirmation), not idempotent
+
+| Parameter        | Type             | Mandatory | Description                                                                   |
+| ---------------- | ---------------- | --------- | ----------------------------------------------------------------------------- |
+| `group_id`       | `string/integer` | yes       | Top-level group ID or URL-encoded path                                        |
+| `content_base64` | `string`         | no        | Base64-encoded CSV content. Provide either content_base64 or file_path        |
+| `file_path`      | `string`         | no        | Absolute path to a local CSV file. Provide either file_path or content_base64 |
+| `filename`       | `string`         | no        | Name of the CSV file, placeholder_reassignments.csv when left out             |
 
 ### `group.projects`
 
@@ -2690,6 +3757,70 @@ Also needs exactly one of: `cn`; `filter`.
 | ---------- | ---------------- | --------- | ---------------------------- |
 | `group_id` | `string/integer` | yes       | Group ID or URL-encoded path |
 
+### `group.saml_identity_delete`
+
+> Delete a GitLab group's SAML identity by external UID (Premium/Ultimate). Returns: a deletion confirmation. See also: [`group.saml_identity_list`](#groupsaml_identity_list), [`group.saml_identity_get`](#groupsaml_identity_get).
+
+- **Meta-tool**: `gitlab_group`, action `saml_identity_delete`
+- **Individual tool**: `gitlab_group_saml_identity_delete`
+- **Tier**: Premium
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: SAML Group Identity: Delete at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: writes, destructive (needs confirmation), idempotent
+
+| Parameter  | Type             | Mandatory | Description                                                                   |
+| ---------- | ---------------- | --------- | ----------------------------------------------------------------------------- |
+| `group_id` | `string/integer` | yes       | Top-level group ID or URL-encoded path                                        |
+| `uid`      | `string`         | yes       | External UID of the identity, the extern_uid group.saml_identity_list answers |
+
+### `group.saml_identity_get`
+
+> Get one SAML identity of a GitLab group by external UID (Premium/Ultimate). Returns: the identity's extern_uid, user_id and active flag. See also: [`group.saml_identity_list`](#groupsaml_identity_list), [`group.saml_identity_update`](#groupsaml_identity_update).
+
+- **Meta-tool**: `gitlab_group`, action `saml_identity_get`
+- **Individual tool**: `gitlab_group_saml_identity_get`
+- **Tier**: Premium
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: SAML Group Identity: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: read-only, idempotent
+
+| Parameter  | Type             | Mandatory | Description                                                                   |
+| ---------- | ---------------- | --------- | ----------------------------------------------------------------------------- |
+| `group_id` | `string/integer` | yes       | Top-level group ID or URL-encoded path                                        |
+| `uid`      | `string`         | yes       | External UID of the identity, the extern_uid group.saml_identity_list answers |
+
+### `group.saml_identity_list`
+
+> List a top-level GitLab group's SAML identities (Premium/Ultimate). Returns: each identity's extern_uid, user_id and active flag. See also: [`group.saml_identity_get`](#groupsaml_identity_get), [`group.saml_identity_update`](#groupsaml_identity_update).
+
+- **Meta-tool**: `gitlab_group`, action `saml_identity_list`
+- **Individual tool**: `gitlab_group_saml_identity_list`
+- **Tier**: Premium
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: SAML Group Identity: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: read-only, idempotent
+
+| Parameter  | Type             | Mandatory | Description                            |
+| ---------- | ---------------- | --------- | -------------------------------------- |
+| `group_id` | `string/integer` | yes       | Top-level group ID or URL-encoded path |
+
+### `group.saml_identity_update`
+
+> Update the external UID of a GitLab group's SAML identity (Premium/Ultimate). Returns: the identity with its new extern_uid and user_id. See also: [`group.saml_identity_get`](#groupsaml_identity_get), [`group.saml_identity_list`](#groupsaml_identity_list).
+
+- **Meta-tool**: `gitlab_group`, action `saml_identity_update`
+- **Individual tool**: `gitlab_group_saml_identity_update`
+- **Tier**: Premium
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: SAML Group Identity: Update at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: writes, destructive (needs confirmation), idempotent
+
+| Parameter    | Type             | Mandatory | Description                                                                  |
+| ------------ | ---------------- | --------- | ---------------------------------------------------------------------------- |
+| `extern_uid` | `string`         | yes       | New external UID the identity provider knows the user by                     |
+| `group_id`   | `string/integer` | yes       | Top-level group ID or URL-encoded path                                       |
+| `uid`        | `string`         | yes       | Current external UID of the identity, as group.saml_identity_list answers it |
+
 ### `group.saml_link_add`
 
 > Add a SAML group link mapping a SAML group name to an access level (Premium/Ultimate).
@@ -2795,6 +3926,21 @@ Also needs exactly one of: `cn`; `filter`.
 | Parameter | Type     | Mandatory | Description         |
 | --------- | -------- | --------- | ------------------- |
 | `query`   | `string` | yes       | Search query string |
+
+### `group.secrets_manager_token_create`
+
+> Create a short-lived access token for a group's Secrets Manager (Premium, beta). Returns: the OpenBao server, namespace, KV mount, secrets path, JWT auth mount and role, the token and its expiry. See also: [`group.get`](#groupget).
+
+- **Meta-tool**: `gitlab_group`, action `secrets_manager_token_create`
+- **Individual tool**: `gitlab_group_secrets_manager_token_create`
+- **Tier**: Premium
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Secrets Manager API JWT: Create at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: writes, not idempotent
+
+| Parameter  | Type             | Mandatory | Description                  |
+| ---------- | ---------------- | --------- | ---------------------------- |
+| `group_id` | `string/integer` | yes       | Group ID or URL-encoded path |
 
 ### `group.security_settings_update`
 
@@ -3129,6 +4275,39 @@ Also needs exactly one of: `cn`; `filter`.
 | `page`     | `integer`        | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
 | `per_page` | `integer`        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
 
+### `group.subgroup_direct_list`
+
+> List the direct subgroups of a GitLab group. Returns: subgroups with path, name, and visibility, and pagination. See also: [`group.subgroups`](#groupsubgroups), [`group.get`](#groupget).
+
+- **Meta-tool**: `gitlab_group`, action `subgroup_direct_list`
+- **Individual tool**: `gitlab_group_subgroup_direct_list`
+- **Tier**: Free
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Group: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: read-only, idempotent
+
+| Parameter                      | Type                                                 | Mandatory | Description                                                                                                                                                |
+| ------------------------------ | ---------------------------------------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `group_id`                     | `string/integer`                                     | yes       | Group ID or URL-encoded path                                                                                                                               |
+| `active`                       | `boolean`                                            | no        | Filter by active (true) or inactive/archived (false) subgroups                                                                                             |
+| `all_available`                | `boolean`                                            | no        | Show all subgroups accessible by the authenticated user                                                                                                    |
+| `archived`                     | `boolean`                                            | no        | Limit to archived subgroups (true) or non-archived (false)                                                                                                 |
+| `custom_attributes`            | `object`                                             | no        | Filter subgroups by custom attribute key/value pairs (administrators only). Distinct from with_custom_attributes, which only includes them in the response |
+| `marked_for_deletion_on`       | `string`                                             | no        | Filter to subgroups marked for deletion on this date (YYYY-MM-DD)                                                                                          |
+| `min_access_level`             | `integer` (`10`, `15`, `20`, `25`, `30`, `40`, `50`) | no        | Minimum access level (10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner)                                       |
+| `order_by`                     | `string` (`name`, `path`, `id`, `similarity`)        | no        | Order subgroups by field (name, path, id, similarity)                                                                                                      |
+| `owned`                        | `boolean`                                            | no        | Limit to subgroups explicitly owned by the authenticated user                                                                                              |
+| `page`                         | `integer`                                            | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.                                      |
+| `per_page`                     | `integer`                                            | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.                                      |
+| `repository_storage` (Premium) | `string`                                             | no        | Filter by the storage shard of the subgroup's wiki repository (administrators only)                                                                        |
+| `search`                       | `string`                                             | no        | Filter subgroups by name or path                                                                                                                           |
+| `skip_groups`                  | `integer[]`                                          | no        | Group IDs to exclude from results                                                                                                                          |
+| `sort`                         | `string` (`asc`, `desc`)                             | no        | Sort direction (asc, desc)                                                                                                                                 |
+| `statistics`                   | `boolean`                                            | no        | Include group statistics (storage, counts)                                                                                                                 |
+| `top_level_only`               | `boolean`                                            | no        | Limit to top-level subgroups (exclude nested descendants)                                                                                                  |
+| `visibility`                   | `string` (`private`, `internal`, `public`)           | no        | Filter by visibility (public, internal, private)                                                                                                           |
+| `with_custom_attributes`       | `boolean`                                            | no        | Include custom attributes in the response                                                                                                                  |
+
 ### `group.subgroups`
 
 > List the subgroups (descendant groups) of a GitLab group. Returns: descendant groups with path, name, and visibility. See also: [`group.get`](#groupget), [`group.projects`](#groupprojects), [`group.transfer_locations`](#grouptransfer_locations).
@@ -3213,6 +4392,22 @@ Also needs exactly one of: `cn`; `filter`.
 | ------------ | ---------------- | --------- | ------------------------------------------ |
 | `group_id`   | `string/integer` | yes       | Group ID or URL-encoded path               |
 | `project_id` | `string/integer` | yes       | Project ID or URL-encoded path to transfer |
+
+### `group.transfer_to_organization`
+
+> Transfer a GitLab group to an organization. Requires confirmation. Returns: the group as GitLab answered when it accepted the move. See also: [`group.transfer`](#grouptransfer), [`group.get`](#groupget).
+
+- **Meta-tool**: `gitlab_group`, action `transfer_to_organization`
+- **Individual tool**: `gitlab_group_transfer_to_organization`
+- **Tier**: Free
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Group: Transfer at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: writes, destructive (needs confirmation), idempotent
+
+| Parameter         | Type             | Mandatory | Description                                                 |
+| ----------------- | ---------------- | --------- | ----------------------------------------------------------- |
+| `group_id`        | `string/integer` | yes       | Group ID or URL-encoded path of the top-level group to move |
+| `organization_id` | `integer`        | yes       | ID of the organization to move the group into               |
 
 ### `group.unarchive`
 
@@ -3413,3 +4608,114 @@ Also needs exactly one of: `cn`; `filter`.
 | -------------- | ---------------- | --------- | ------------------------------------ |
 | `group_id`     | `string/integer` | yes       | Group ID or URL-encoded path         |
 | `with_content` | `boolean`        | no        | Include page content in the response |
+
+### `group.wiki_note_create`
+
+> Add a comment (note) to a group wiki page. Returns: the created note with id, author, body, and timestamps. See also: [`group.wiki_note_list`](#groupwiki_note_list), [`group.wiki_note_get`](#groupwiki_note_get), [`group.wiki_get`](#groupwiki_get).
+
+- **Meta-tool**: `gitlab_group`, action `wiki_note_create`
+- **Individual tool**: `gitlab_group_wiki_note_create`
+- **Tier**: Premium
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Work Item: Create at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: writes, not idempotent
+
+| Parameter           | Type             | Mandatory | Description                                                                                                                                     |
+| ------------------- | ---------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `body`              | `string`         | yes       | Note body (Markdown supported)                                                                                                                  |
+| `group_id`          | `string/integer` | yes       | Group ID or URL-encoded path                                                                                                                    |
+| `wiki_page_meta_id` | `integer`        | yes       | ID of the wiki page's metadata record, the wiki_page_meta_id group.wiki_get answers. Not the page slug                                          |
+| `created_at`        | `string`         | no        | Backdate the note to this RFC 3339 timestamp (e.g. 2026-01-15T10:00:00Z). Requires administrator or group owner permissions. Ignored otherwise. |
+| `internal`          | `boolean`        | no        | Mark the note as internal, visible only to group members with at least the Reporter role                                                        |
+
+### `group.wiki_note_delete`
+
+> Delete a group wiki page note permanently. Returns: a success confirmation. See also: [`group.wiki_note_get`](#groupwiki_note_get), [`group.wiki_note_list`](#groupwiki_note_list).
+
+- **Meta-tool**: `gitlab_group`, action `wiki_note_delete`
+- **Individual tool**: `gitlab_group_wiki_note_delete`
+- **Tier**: Premium
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Work Item: Delete at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: writes, destructive (needs confirmation), idempotent
+
+| Parameter           | Type             | Mandatory | Description                                                                                            |
+| ------------------- | ---------------- | --------- | ------------------------------------------------------------------------------------------------------ |
+| `group_id`          | `string/integer` | yes       | Group ID or URL-encoded path                                                                           |
+| `note_id`           | `integer`        | yes       | ID of the note to delete                                                                               |
+| `wiki_page_meta_id` | `integer`        | yes       | ID of the wiki page's metadata record, the wiki_page_meta_id group.wiki_get answers. Not the page slug |
+
+### `group.wiki_note_get`
+
+> Get a single note on a group wiki page by its ID. Returns: the note with author, body, and timestamps. See also: [`group.wiki_note_list`](#groupwiki_note_list), [`group.wiki_note_update`](#groupwiki_note_update), [`group.wiki_note_delete`](#groupwiki_note_delete).
+
+- **Meta-tool**: `gitlab_group`, action `wiki_note_get`
+- **Individual tool**: `gitlab_group_wiki_note_get`
+- **Tier**: Premium
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Work Item: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: read-only, idempotent
+
+| Parameter           | Type             | Mandatory | Description                                                                                            |
+| ------------------- | ---------------- | --------- | ------------------------------------------------------------------------------------------------------ |
+| `group_id`          | `string/integer` | yes       | Group ID or URL-encoded path                                                                           |
+| `note_id`           | `integer`        | yes       | ID of the note to retrieve                                                                             |
+| `wiki_page_meta_id` | `integer`        | yes       | ID of the wiki page's metadata record, the wiki_page_meta_id group.wiki_get answers. Not the page slug |
+
+### `group.wiki_note_list`
+
+> List the notes (comments) on a group wiki page. Returns: notes with author, body, system flag, and pagination metadata. See also: [`group.wiki_note_get`](#groupwiki_note_get), [`group.wiki_note_create`](#groupwiki_note_create), [`group.wiki_get`](#groupwiki_get).
+
+- **Meta-tool**: `gitlab_group`, action `wiki_note_list`
+- **Individual tool**: `gitlab_group_wiki_note_list`
+- **Tier**: Premium
+- **Classic or OAuth token**: `read_api` (or `api`)
+- **Fine-grained token**: Work Item: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: read-only, idempotent
+
+| Parameter           | Type                                                     | Mandatory | Description                                                                                                           |
+| ------------------- | -------------------------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `group_id`          | `string/integer`                                         | yes       | Group ID or URL-encoded path                                                                                          |
+| `wiki_page_meta_id` | `integer`                                                | yes       | ID of the wiki page's metadata record, the wiki_page_meta_id group.wiki_get answers. Not the page slug                |
+| `activity_filter`   | `string` (`all_notes`, `only_comments`, `only_activity`) | no        | Which notes to list: all_notes (default), only_comments or only_activity                                              |
+| `order_by`          | `string` (`created_at`, `updated_at`)                    | no        | Order by field (created_at, updated_at)                                                                               |
+| `page`              | `integer`                                                | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page`          | `integer`                                                | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
+| `sort`              | `string` (`asc`, `desc`)                                 | no        | Sort direction (asc, desc)                                                                                            |
+
+### `group.wiki_note_update`
+
+> Update a group wiki page note's body. Returns: the updated note with its new body and updated_at timestamp. See also: [`group.wiki_note_get`](#groupwiki_note_get), [`group.wiki_note_list`](#groupwiki_note_list), [`group.wiki_note_delete`](#groupwiki_note_delete).
+
+- **Meta-tool**: `gitlab_group`, action `wiki_note_update`
+- **Individual tool**: `gitlab_group_wiki_note_update`
+- **Tier**: Premium
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Work Item: Update at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: writes, idempotent
+
+| Parameter           | Type             | Mandatory | Description                                                                                            |
+| ------------------- | ---------------- | --------- | ------------------------------------------------------------------------------------------------------ |
+| `body`              | `string`         | yes       | Updated note body (Markdown supported)                                                                 |
+| `group_id`          | `string/integer` | yes       | Group ID or URL-encoded path                                                                           |
+| `note_id`           | `integer`        | yes       | ID of the note to update                                                                               |
+| `wiki_page_meta_id` | `integer`        | yes       | ID of the wiki page's metadata record, the wiki_page_meta_id group.wiki_get answers. Not the page slug |
+
+### `group.wiki_upload_attachment`
+
+> Upload an attachment to a group wiki repository. Returns: the attachment file name, file path, branch, URL, and ready-to-paste Markdown link. See also: [`group.wiki_edit`](#groupwiki_edit), [`group.wiki_get`](#groupwiki_get).
+
+- **Meta-tool**: `gitlab_group`, action `wiki_upload_attachment`
+- **Individual tool**: `gitlab_group_wiki_upload_attachment`
+- **Tier**: Premium
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Wiki: Update at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Behavior**: writes, not idempotent
+
+| Parameter        | Type             | Mandatory | Description                                                               |
+| ---------------- | ---------------- | --------- | ------------------------------------------------------------------------- |
+| `filename`       | `string`         | yes       | Name of the file to upload (e.g. diagram.png)                             |
+| `group_id`       | `string/integer` | yes       | Group ID or URL-encoded path                                              |
+| `branch`         | `string`         | no        | Branch of the wiki repository to upload the attachment to                 |
+| `content_base64` | `string`         | no        | Base64-encoded file content. Provide either content_base64 or file_path   |
+| `file_path`      | `string`         | no        | Absolute path to a local file. Provide either file_path or content_base64 |

@@ -59,7 +59,7 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		// gitlab_epic_delete — delete an epic and its associations.
 		epicDeleteSpec("epic_delete", toolutil.DestructiveAction(client, DeleteOutput), "gitlab_epic_delete"),
 		// The related (linked) epics and the to-do, over the Epics REST API.
-		epicReadSpec("epic_related_list", toolutil.RouteAction(client, ListRelated), "gitlab_epic_related_list"),
+		epicListSpec("epic_related_list", toolutil.RouteAction(client, ListRelated), "gitlab_epic_related_list"),
 		relatedCreateSpec(client),
 		epicDeleteSpec("epic_related_delete", toolutil.DestructiveAction(client, DeleteRelated), "gitlab_epic_related_delete"),
 		epicReadSpec("epic_related_link_list", toolutil.RouteAction(client, ListRelatedLinks), "gitlab_epic_related_link_list"),
@@ -87,6 +87,15 @@ func DeleteOutput(ctx context.Context, client *gitlabclient.Client, input Delete
 		Status:  "success",
 		Message: fmt.Sprintf("Successfully deleted epic &%d from group %s.", input.IID, input.FullPath),
 	}, nil
+}
+
+// epicListSpec is epicReadSpec for a list the output's shape cannot show: the
+// related epics are published beside the epic they relate to, with no
+// pagination block, which the catalog would derive as a read of one object.
+func epicListSpec(name string, route toolutil.ActionRoute, individualTool string) toolutil.ActionSpec {
+	spec := epicReadSpec(name, route, individualTool)
+	spec.ContentKind = toolutil.ActionSpecContentList
+	return spec
 }
 
 func epicReadSpec(name string, route toolutil.ActionRoute, individualTool string) toolutil.ActionSpec {

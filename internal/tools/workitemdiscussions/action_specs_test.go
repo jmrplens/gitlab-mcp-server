@@ -7,8 +7,11 @@
 package workitemdiscussions
 
 import (
+	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
 // TestActionSpecs_EveryAction_IsDeclaredOnce holds the specs to the nineteen
@@ -59,14 +62,20 @@ func TestActionSpecs_EveryAction_IsDeclaredOnce(t *testing.T) {
 // TestActionSpecs_NoteUpdates_DeclareBodyOrResolved holds both note edits to
 // the one-of override their handler enforces.
 func TestActionSpecs_NoteUpdates_DeclareBodyOrResolved(t *testing.T) {
+	checked := 0
 	for _, spec := range ActionSpecs(nil) {
 		if spec.Name != specDiscussionNoteUpdate && spec.Name != specNamespaceDiscussionNoteUpdate {
 			continue
 		}
+		checked++
 		t.Run(spec.Name, func(t *testing.T) {
-			if len(spec.InputSchemaOverrides) != 1 {
-				t.Fatalf("%d overrides, want the body or resolved rule", len(spec.InputSchemaOverrides))
+			want := []toolutil.InputSchemaOverride{toolutil.SchemaOneOfRequired("body", "resolved")}
+			if !reflect.DeepEqual(spec.InputSchemaOverrides, want) {
+				t.Errorf("overrides = %#v, want exactly one of body or resolved %#v", spec.InputSchemaOverrides, want)
 			}
 		})
+	}
+	if checked != 2 {
+		t.Errorf("checked %d note edits, want the project and the namespace one", checked)
 	}
 }

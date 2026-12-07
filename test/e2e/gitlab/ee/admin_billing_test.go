@@ -113,13 +113,20 @@ func TestAdminNamespaceBilling_SubscriptionMinutesAndAddOns(t *testing.T) {
 			e.T.Errorf("%s answered %+v, want 12 seats", actionAdminSubscriptionUpdate, updated.Usage)
 		}
 
+		// GitLab shows the quota only to an administrator of GitLab.com
+		// (update_subscription_limit in ee/app/policies/ee/group_policy.rb), so a
+		// self-managed instance answers the update without it: the namespace
+		// is what is held here, and the quota only when one comes back.
 		limits := harness.Do[billingadmin.NamespaceOutput](s, actionAdminNamespaceUpdate, withParams(namespace, map[string]any{"shared_runners_minutes_limit": 400}))
-		if limits.SharedRunnersMinutesLimit == nil || *limits.SharedRunnersMinutesLimit != 400 {
-			e.T.Errorf("%s answered %+v, want a quota of 400 minutes", actionAdminNamespaceUpdate, limits)
+		if limits.ID != from.ID || (limits.SharedRunnersMinutesLimit != nil && *limits.SharedRunnersMinutesLimit != 400) {
+			e.T.Errorf("%s answered %+v, want group %d with a quota of 400 minutes or none shown", actionAdminNamespaceUpdate, limits, from.ID)
 		}
 
+		// A pack's purchase_xid takes at most 50 characters
+		// (ee/app/models/ci/minutes/additional_pack.rb), fewer than a generated
+		// name carries, so it is a short one of its own.
 		packs := harness.Do[billingadmin.MinutesCreateOutput](s, actionAdminMinutesCreate, withParams(namespace, map[string]any{
-			"packs": []map[string]any{{"number_of_minutes": 1000, "expires_at": nextYear, "purchase_xid": e.Name("minutes")}},
+			"packs": []map[string]any{{"number_of_minutes": 1000, "expires_at": nextYear, "purchase_xid": "e2e-minutes-" + strconv.FormatInt(time.Now().UnixNano(), 36)}},
 		}))
 		if len(packs.Packs) != 1 || packs.Packs[0].NumberOfMinutes != 1000 {
 			e.T.Errorf("%s answered %+v, want the one pack of 1000 minutes", actionAdminMinutesCreate, packs)

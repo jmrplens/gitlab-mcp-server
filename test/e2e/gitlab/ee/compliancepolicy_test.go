@@ -87,6 +87,13 @@ const organizationOptInDocument = `mutation($id: OrganizationsOrganizationID!, $
 //
 // The policy is created disabled and stays so, because an active
 // organization policy would act on every other test's deployments.
+//
+// The setting is written before the flag on purpose. Each Puma process keeps
+// the application settings for application_settings_cache_seconds (60 s by
+// default), and the opt-in answers "Policy Store experiment is not available
+// for this organization" while the process it reaches still holds the setting
+// off (Organization#policy_store_experiment_available?), so the flag's wait for
+// its own cache, about 61 s from the flag write, covers the setting's too.
 func TestCompliancePolicy_PolicyStore_CatalogsAndAnOrganizationPolicysLife(t *testing.T) {
 	e := harness.New(t, harness.Needs(harness.NeedAdmin, harness.Tier(edition.Ultimate)), harness.Locks(harness.LockInstanceGlobal))
 
@@ -94,8 +101,8 @@ func TestCompliancePolicy_PolicyStore_CatalogsAndAnOrganizationPolicysLife(t *te
 		e.T.Logf("this GitLab does not define %s, so the policy store is not in this release", flagPolicyStore)
 		return
 	}
-	fixture.PinFeature(e, flagPolicyStore, true)
 	enablePolicyStoreSetting(e)
+	fixture.PinFeature(e, flagPolicyStore, true)
 	optInOrganization(e, defaultOrganizationID)
 
 	harness.SurfacesWith(e, func(e *harness.Env) fixture.Group {

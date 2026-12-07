@@ -32,6 +32,12 @@ import (
 const (
 	dockerHubURL    = "https://registry-1.docker.io"
 	mavenCentralURL = "https://repo.maven.apache.org/maven2"
+	// mavenMirrorURL is the URL the test of a stored upstream is given as its
+	// override. It must differ from mavenCentralURL once GitLab normalizes it:
+	// GitLab compares the override before normalizing, so a spelling of the
+	// same address (a trailing slash) is built as a new upstream and refused
+	// as a duplicate of the stored one.
+	mavenMirrorURL = "https://repo1.maven.org/maven2"
 )
 
 // missingCacheEntry is a cache entry identifier GitLab decodes to an entry
@@ -161,7 +167,7 @@ func TestVirtualRegistry_Maven_RemoteAndLocalUpstreams(t *testing.T) {
 		}
 		verdict = harness.Do[virtualregistry.UpstreamTestOutput](s, actionVRMavenUpstreamTestStored, remoteParam)
 		e.T.Logf("the stored test answered success %t %s", verdict.Success, verdict.Result)
-		verdict = harness.Do[virtualregistry.UpstreamTestOutput](s, actionVRMavenUpstreamTest, withParams(remoteParam, map[string]any{"url": mavenCentralURL + "/"}))
+		verdict = harness.Do[virtualregistry.UpstreamTestOutput](s, actionVRMavenUpstreamTest, withParams(remoteParam, map[string]any{"url": mavenMirrorURL}))
 		e.T.Logf("the override test answered success %t %s", verdict.Success, verdict.Result)
 		entries := harness.Do[virtualregistry.MavenCacheEntryListOutput](s, actionVRMavenCacheEntryList, remoteParam)
 		if len(entries.CacheEntries) != 0 {

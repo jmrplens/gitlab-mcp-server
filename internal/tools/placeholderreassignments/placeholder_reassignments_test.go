@@ -119,6 +119,49 @@ func TestPlaceholders_Refusals_CarryTheHint(t *testing.T) {
 	}
 }
 
+// TestPlaceholders_Refusals_NameTheOwnerRoleOnlyForAPermissionRefusal holds
+// the Owner role to an answer that leaves a missing permission open: a 403
+// carries it, while an invalid file, a group with nothing to reassign and a
+// 401 GitLab said was about the token do not.
+func TestPlaceholders_Refusals_NameTheOwnerRoleOnlyForAPermissionRefusal(t *testing.T) {
+	tests := []struct {
+		name      string
+		status    int
+		body      string
+		wantOwner bool
+	}{
+		{name: "forbidden", status: http.StatusForbidden, body: `{"message":"403 Forbidden"}`, wantOwner: true},
+		{name: "invalid file", status: http.StatusUnprocessableEntity, body: `{"message":"invalid file"}`},
+		{name: "nothing to reassign", status: http.StatusNotFound, body: `{"message":"404 Not found"}`},
+		{name: "rejected token", status: http.StatusUnauthorized, body: `{"error":"invalid_token","error_description":"Token is expired."}`},
+	}
+	calls := map[string]func(context.Context, *gitlab.Client) error{
+		"upload": func(ctx context.Context, c *gitlab.Client) error {
+			_, err := Upload(ctx, c, UploadInput{GroupID: "acme", ContentBase64: "YSxi"})
+			return err
+		},
+		"download": func(ctx context.Context, c *gitlab.Client) error {
+			_, err := Download(ctx, c, GroupInput{GroupID: "acme"})
+			return err
+		},
+	}
+	for _, tt := range tests {
+		for action, call := range calls {
+			t.Run(tt.name+"/"+action, func(t *testing.T) {
+				err := call(t.Context(), testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+					testutil.RespondJSON(w, tt.status, tt.body)
+				})))
+				if err == nil {
+					t.Fatal("error = nil, want GitLab's refusal")
+				}
+				if named := strings.Contains(err.Error(), hintOwnerRole); named != tt.wantOwner {
+					t.Errorf("error = %v, names the Owner role: %v, want %v", err, named, tt.wantOwner)
+				}
+			})
+		}
+	}
+}
+
 // TestPlaceholders_CarryTheCallersContext holds both requests to the
 // handler's context.
 func TestPlaceholders_CarryTheCallersContext(t *testing.T) {
