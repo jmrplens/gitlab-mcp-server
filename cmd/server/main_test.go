@@ -3153,25 +3153,50 @@ func TestCreateServer_ServedInputSchemas_CarryNoRootCombinator(t *testing.T) {
 // an empty string in one ("cannot be empty"), so a client making that mapping
 // could make no call while one tool it listed carried such an enum. The
 // individual snapshot carried 56 of them on 42 tools, the meta full
-// definitions the same and the compact ones 38 (issue 1508). The values
-// stay in the property's description, which is held here for the access
-// levels of gitlab_branch_protect, the tool the issue opened with.
+// definitions the same and the compact ones 38 (issue 1508).
+//
+// The values move into the description of the subschema that carried the
+// enum, which is held here where that description did not already name them,
+// so only the move can make it: the items of a broadcast message's
+// target_access_levels on the individual surface, which carry no description
+// of their own, and a project access token's access_level in the meta
+// compact definitions, which serve no description from the input type. A
+// listing in which the witness tool is missing fails, rather than passing
+// with nothing checked.
 func TestCreateServer_ServedInputSchemas_CarryOnlyStringEnums(t *testing.T) {
-	forEachServedListing(t, func(t *testing.T, cfg *config.ServerConfig, _ bool, listed []*mcp.Tool) {
+	type witness struct {
+		tool, want string
+		path       []string
+	}
+	forEachServedListing(t, func(t *testing.T, cfg *config.ServerConfig, dotcom bool, listed []*mcp.Tool) {
 		t.Helper()
+		var want *witness
+		switch {
+		case dotcom:
+		case cfg.ToolSurface == config.ToolSurfaceIndividual:
+			want = &witness{tool: "gitlab_create_broadcast_message", want: "One of: 10, 15, 20, 30, 40, 50.", path: []string{"properties", "target_access_levels", "items"}}
+		case cfg.ToolSurface == config.ToolSurfaceMeta && cfg.MetaParamSchema == config.MetaParamSchemaCompact:
+			want = &witness{tool: "gitlab_access", want: "One of: 10, 15, 20, 25, 30, 40, 50.", path: []string{"$defs", "token_project_create", "properties", "access_level"}}
+		}
+		seen := false
 		for _, tool := range listed {
 			if found := toolutil.UnservableEnums(tool.InputSchema); len(found) > 0 {
 				t.Errorf("%s serves an enum that is not a list of non-empty strings at %v", tool.Name, found)
 			}
-			if tool.Name != "gitlab_branch_protect" || cfg.ToolSurface != config.ToolSurfaceIndividual {
+			if want == nil || tool.Name != want.tool {
 				continue
 			}
-			schema, _ := tool.InputSchema.(map[string]any)
-			props, _ := schema["properties"].(map[string]any)
-			level, _ := props["push_access_level"].(map[string]any)
-			if description, _ := level["description"].(string); !strings.Contains(description, "30=Developer") {
-				t.Errorf("gitlab_branch_protect push_access_level description = %q, want the levels it takes", description)
+			seen = true
+			node, _ := tool.InputSchema.(map[string]any)
+			for _, key := range want.path {
+				node, _ = node[key].(map[string]any)
 			}
+			if description, _ := node["description"].(string); description != want.want {
+				t.Errorf("%s %s description = %q, want %q", want.tool, strings.Join(want.path, "/"), description, want.want)
+			}
+		}
+		if want != nil && !seen {
+			t.Errorf("%s was not listed, so the values its enum states were not looked for", want.tool)
 		}
 	})
 }

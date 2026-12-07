@@ -2809,7 +2809,7 @@ func TestEveryUnservableEnum_IsRefusedByTheHandlerBeforeAnyRequest(t *testing.T)
 		mustBuildActionCatalog(t, client, ActionCatalogOptions{Tier: edition.Ultimate}).Actions(),
 		mustBuildActionCatalog(t, dotCom, ActionCatalogOptions{Tier: edition.Ultimate}).Actions(),
 	)
-	driven := map[actioncatalog.ActionID]bool{}
+	driven, nullDriven := map[actioncatalog.ActionID]bool{}, map[actioncatalog.ActionID]bool{}
 	for _, action := range actions {
 		paths := toolutil.UnservableEnums(action.Route.InputSchema)
 		if len(paths) == 0 || driven[action.ID] {
@@ -2825,8 +2825,16 @@ func TestEveryUnservableEnum_IsRefusedByTheHandlerBeforeAnyRequest(t *testing.T)
 			}
 			for _, path := range paths {
 				t.Run(path, func(t *testing.T) {
-					assertEnumValueRefused(t, action, base, path, &requests)
+					assertEnumValueRefused(t, action, base, path, false, &requests)
 				})
+				// A null element of a list of integers decodes to 0, which
+				// the handler sends, so a list item is driven with a null too.
+				if strings.HasSuffix(path, "/items") {
+					nullDriven[action.ID] = true
+					t.Run(path+"/null", func(t *testing.T) {
+						assertEnumValueRefused(t, action, base, path, true, &requests)
+					})
+				}
 			}
 		})
 	}
@@ -2835,6 +2843,10 @@ func TestEveryUnservableEnum_IsRefusedByTheHandlerBeforeAnyRequest(t *testing.T)
 	want := []actioncatalog.ActionID{"branch.protect", "project.member_add", "environment.protected_protect", "group.protected_env_update"}
 	if missing := slices.DeleteFunc(slices.Clone(want), func(id actioncatalog.ActionID) bool { return driven[id] }); len(missing) > 0 {
 		t.Errorf("drove %v, want %v among them", slices.Sorted(maps.Keys(driven)), missing)
+	}
+	wantNull := []actioncatalog.ActionID{"admin.broadcast_message_create", "admin.broadcast_message_update"}
+	if missing := slices.DeleteFunc(slices.Clone(wantNull), func(id actioncatalog.ActionID) bool { return nullDriven[id] }); len(missing) > 0 {
+		t.Errorf("drove a null list item in %v, want %v among them", slices.Sorted(maps.Keys(nullDriven)), missing)
 	}
 }
 
@@ -2848,11 +2860,12 @@ func TestEveryUnservableEnum_IsRefusedByTheHandlerBeforeAnyRequest(t *testing.T)
 const enumGuardRefusal = "which is not one of the values it takes"
 
 // assertEnumValueRefused calls action's catalog handler with base and, at
-// path, a value outside the enum the schema states there, and requires the
+// path, a value outside the enum the schema states there (a null when
+// nullItem is set, for a path that ends at a list's items), and requires the
 // enum guard's refusal (a toolutil.ParamValidationError in its wording)
 // naming the parameter the path starts at, made before any request reaches
 // GitLab (counted by requests).
-func assertEnumValueRefused(t *testing.T, action actioncatalog.Action, base map[string]any, path string, requests *atomic.Int64) {
+func assertEnumValueRefused(t *testing.T, action actioncatalog.Action, base map[string]any, path string, nullItem bool, requests *atomic.Int64) {
 	t.Helper()
 	segments := strings.Split(path, "/")
 	node := schemaNodeAt(action.Route.InputSchema, segments)
@@ -2862,6 +2875,12 @@ func assertEnumValueRefused(t *testing.T, action actioncatalog.Action, base map[
 		return
 	}
 	outside := valueOutsideEnum(enum)
+	if nullItem {
+		if slices.Contains(enum, nil) {
+			return // a set that lists null takes a null element
+		}
+		outside = nil
+	}
 	reach, ok := paramReaching(segments, outside)
 	if !ok {
 		t.Errorf("%s states an enum at %s, which this drive cannot reach and the handler's guard does not read", action.ID, path)

@@ -69,8 +69,9 @@ func unservableEnumRule(node map[string]any) *enumRule {
 }
 
 // refuse returns the refusal of value, given at path, or nil when the rule
-// accepts it. A null is a value the call leaves out, which no enum is asked
-// about. A list whose items carry a rule has each item judged.
+// accepts it. A null property is a value the call leaves out, which no enum
+// is asked about. A list whose items carry a rule has each item judged,
+// a null one included ([enumRule.refuseItem]).
 func (rule *enumRule) refuse(path string, value any) error {
 	if value == nil {
 		return nil
@@ -92,13 +93,26 @@ func (rule *enumRule) refuse(path string, value any) error {
 	if rule.items != nil {
 		if list, ok := listValues(value); ok {
 			for i, item := range list {
-				if err := rule.items.refuse(path+"["+strconv.Itoa(i)+"]", item); err != nil {
+				if err := rule.items.refuseItem(path+"["+strconv.Itoa(i)+"]", item); err != nil {
 					return err
 				}
 			}
 		}
 	}
 	return nil
+}
+
+// refuseItem returns the refusal of item, an element of a list given at path,
+// or nil when the rule accepts it. Unlike a property, a null element is not a
+// value the call leaves out: the decoder turns it into the zero value of the
+// list's element type, 0 for a list of integers, and the handler sends that,
+// so a null element is judged against the values like any other, and
+// accepted only when they list null.
+func (rule *enumRule) refuseItem(path string, item any) error {
+	if item == nil && rule.values != nil && !slices.Contains(rule.values, nil) {
+		return fmt.Errorf("%s is null, which is not one of the values it takes. Send one of %s", path, EnumValuesText(withoutNull(rule.values)))
+	}
+	return rule.refuse(path, item)
 }
 
 // refuseProperties judges each key of object that names a property with a

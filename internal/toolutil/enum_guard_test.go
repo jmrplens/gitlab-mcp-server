@@ -10,6 +10,8 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+
+	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 )
 
 // enumGuardInput is a typed input with an integer level, a list of levels,
@@ -72,6 +74,9 @@ func TestGuardUnservableEnums_RefusesAValueOutsideTheSet(t *testing.T) {
 		{"an optional level outside the set", map[string]any{"required_level": 10, "level": 35}, "level is 35, which is not one of the values it takes. Send one of 10, 20, 30, or omit level"},
 		{"a required level outside the set", map[string]any{"required_level": 15}, "required_level is 15, which is not one of the values it takes. Send one of 10, 20"},
 		{"a list item outside the set", map[string]any{"required_level": 10, "levels": []any{10, 50}}, "levels[1] is 50, which is not one of the values it takes. Send one of 10, 20"},
+		// A null element of a list of integers decodes to 0, which the
+		// handler would send, so it is no value left out but one outside the set.
+		{"a null list item", map[string]any{"required_level": 10, "levels": []any{10, nil}}, "levels[1] is null, which is not one of the values it takes. Send one of 10, 20"},
 		{"a rule's level outside the set", map[string]any{"required_level": 10, "rules": []any{map[string]any{"level": 40}, map[string]any{"level": 30}}}, "rules[1].level is 30, which is not one of the values it takes. Send one of 20, 40, or omit rules[1].level"},
 		// encoding/json fills a field from a key in any case, so a key in
 		// another case is judged as the property it decodes into.
@@ -124,12 +129,57 @@ func TestGuardUnservableEnums_WrapsOnceAndOnlyWhenNeeded(t *testing.T) {
 	if funcIdentity(rebuilt.Route.Handler) != funcIdentity(guarded.Route.Handler) {
 		t.Error("a spec rebuilt from a guarded route wrapped its handler again")
 	}
-	if err := ValidateRouteBinding(guarded.Route); err != nil {
-		t.Errorf("ValidateRouteBinding() = %v", err)
-	}
 	empty := ActionRoute{InputSchema: map[string]any{"properties": map[string]any{"level": map[string]any{"enum": []any{1}}}}}
 	if got := guardUnservableEnums(empty); got.Handler != nil || got.enumGuarded {
 		t.Error("a route with no handler was wrapped")
+	}
+}
+
+// TestGuardUnservableEnums_BoundRoute_KeepsTheGuardAcrossRebinding verifies
+// the guard of a route that captured a client survives BindTo, which is how
+// HTTP mode serves one shared catalog to every credential: the route stays
+// consistent with its binder, and the handler rebuilt for another client
+// refuses a value outside the set before the handler it wraps runs, and
+// passes a value in the set to that handler under the other client.
+func TestGuardUnservableEnums_BoundRoute_KeepsTheGuardAcrossRebinding(t *testing.T) {
+	clientA, clientB := &gitlabclient.Client{}, &gitlabclient.Client{}
+	var calls atomic.Int64
+	var seen atomic.Pointer[gitlabclient.Client]
+	route := RouteAction(clientA, func(_ context.Context, client *gitlabclient.Client, input enumGuardInput) (enumGuardInput, error) {
+		calls.Add(1)
+		seen.Store(client)
+		return input, nil
+	})
+	route.InputSchema = specInputSchema(route.InputSchema, []InputSchemaOverride{
+		SchemaPropertyOverride("required_level", map[string]any{"enum": []any{10, 20}}),
+	})
+	guarded := NewActionSpec("guarded", route, ActionSpecOptions{})
+	if !guarded.Route.enumGuarded || guarded.Route.Bind == nil {
+		t.Fatalf("guarded route: enumGuarded = %t, has binder = %t, want both", guarded.Route.enumGuarded, guarded.Route.Bind != nil)
+	}
+	if err := ValidateRouteBinding(guarded.Route); err != nil {
+		t.Errorf("ValidateRouteBinding(guarded) = %v", err)
+	}
+
+	bound := guarded.Route.BindTo(clientB)
+	if err := ValidateRouteBinding(bound); err != nil {
+		t.Errorf("ValidateRouteBinding(bound) = %v", err)
+	}
+	_, err := bound.Handler(context.Background(), map[string]any{"required_level": 15})
+	if _, validation := errors.AsType[*ParamValidationError](err); !validation {
+		t.Fatalf("rebound Handler(required_level 15) error = %v, want a ParamValidationError", err)
+	}
+	if want := "invalid params for this action: required_level is 15, which is not one of the values it takes. Send one of 10, 20"; err.Error() != want {
+		t.Errorf("rebound Handler(required_level 15) error = %q, want %q", err, want)
+	}
+	if calls.Load() != 0 {
+		t.Errorf("handler ran %d times before the rebound refusal, want none", calls.Load())
+	}
+	if _, err = bound.Handler(context.Background(), map[string]any{"required_level": 20}); err != nil {
+		t.Fatalf("rebound Handler(required_level 20) error = %v, want none", err)
+	}
+	if calls.Load() != 1 || seen.Load() != clientB {
+		t.Errorf("rebound handler ran %d times under %p, want once under client B %p", calls.Load(), seen.Load(), clientB)
 	}
 }
 
@@ -146,9 +196,10 @@ func TestGuardUnservableEnums_UntypedRoute_JudgesTheParamsAsSent(t *testing.T) {
 	// A property whose schema is not an object (x, the boolean schema true)
 	// carries no rule and does not stop the rules of the others being built.
 	untyped.InputSchema = map[string]any{"properties": map[string]any{
-		"x":      true,
-		"level":  map[string]any{"enum": []any{1, 2}},
-		"levels": map[string]any{"type": "array", "items": map[string]any{"enum": []any{10, 20}}},
+		"x":               true,
+		"level":           map[string]any{"enum": []any{1, 2}},
+		"levels":          map[string]any{"type": "array", "items": map[string]any{"enum": []any{10, 20}}},
+		"nullable_levels": map[string]any{"type": "array", "items": map[string]any{"enum": []any{nil, 10}}},
 	}}
 	route := guardUnservableEnums(untyped)
 	if !route.enumGuarded {
@@ -168,6 +219,14 @@ func TestGuardUnservableEnums_UntypedRoute_JudgesTheParamsAsSent(t *testing.T) {
 	}
 	if _, err := route.Handler(context.Background(), map[string]any{"levels": []any{10, 30}}); err == nil {
 		t.Error("an untyped route took a list item outside its set")
+	}
+	// A null element is judged like any other, so a set that lists null
+	// takes it and one that does not refuses it.
+	if _, err := route.Handler(context.Background(), map[string]any{"nullable_levels": []any{10, nil}}); err != nil || calls.Load() != 3 {
+		t.Errorf("an untyped route refused a null list item its set lists: %v, %d calls", err, calls.Load())
+	}
+	if _, err := route.Handler(context.Background(), map[string]any{"levels": []any{nil}}); err == nil {
+		t.Error("an untyped route took a null list item its set does not list")
 	}
 
 	typed := guardUnservableEnums(enumGuardRoute(&calls))
