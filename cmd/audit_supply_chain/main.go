@@ -1408,7 +1408,8 @@ func run(args []string, stdout, stderr io.Writer, declared tables) int {
 	}
 	fmt.Fprint(stdout, "supply-chain audit passed: pinned actions, locked release jobs, "+
 		"stated cooldowns, current security policy, signature-verifying installers, declared scripts, "+
-		"written release notes, a blocking dependency scan, conditions on the events that trigger them\n")
+		"written release notes, a blocking dependency scan, conditions on the events that trigger them, "+
+		"pull_request_target workflows that check out nothing and pass caller values to scripts only through env:\n")
 	return 0
 }
 

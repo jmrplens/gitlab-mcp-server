@@ -139,6 +139,54 @@ jobs:
 			},
 		},
 		{
+			name: "caller values behind a brace, an index or the whole context under pull_request_target",
+			workflow: `
+on:
+  pull_request_target:
+jobs:
+  label:
+    steps:
+      - run: echo "${{ format('{0}', github.event.pull_request.title) }}"
+      - run: echo "${{ format('{{ {0} }}', inputs.pr-number) }}"
+      - run: echo "${{ github['event'].pull_request.title }} ${{ GitHub [ "HEAD_REF" ] }}"
+      - run: echo '${{ toJSON(github) }}' "${{ github[format('{0}', 'event')] }}"
+      - run: echo "${{ github.event_name }} ${{ github.event_path }} ${{ contains('inputs github', 'x') }}"
+`,
+			want: []string{
+				"job label step 1 writes an expression reading github.event into its run: script",
+				"job label step 2 writes an expression reading inputs into its run: script",
+				"job label step 3 writes an expression reading github.event into its run: script",
+				"job label step 3 writes an expression reading github.head_ref into its run: script",
+				"job label step 4 writes an expression reading github into its run: script",
+				"job label step 4 writes an expression reading github into its run: script",
+			},
+		},
+		{
+			name: "caller value written into a github-script script under pull_request_target",
+			workflow: `
+on:
+  pull_request_target:
+jobs:
+  label:
+    steps:
+      - uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+        with:
+          script: |
+            core.info("${{ github.event.pull_request.title }}")
+      - uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        with:
+          script: core.info(process.env.TITLE)
+      - uses: actions/labeler@bf12e9b00b37c5c0ca2b87b79b2daf7891dbda13 # v7
+        with:
+          script: ${{ inputs.pr-number }}
+`,
+			want: []string{
+				"job label step 1 writes an expression reading github.event into its script: input of actions/github-script",
+			},
+		},
+		{
 			name: "caller values passed through env under pull_request_target",
 			workflow: `
 on:
@@ -179,6 +227,51 @@ jobs:
 				if !strings.Contains(problems[i], fragment) {
 					t.Errorf("checkTriggers()[%d] = %q, want it to carry %q", i, problems[i], fragment)
 				}
+			}
+		})
+	}
+}
+
+// TestCallerReferences_Expressions_NameWhatTheCallerChooses verifies the
+// expression reader on what no workflow above spells: an expression or a
+// string literal never closed, a dot or an index that names no property, and
+// a property that follows another, so a malformed expression is read as far
+// as it goes and an unresolvable access to github is named as the whole
+// context rather than passed.
+func TestCallerReferences_Expressions_NameWhatTheCallerChooses(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name   string
+		script string
+		want   []string
+	}{
+		{name: "no expression", script: `echo "$TITLE"`},
+		{name: "expression never closed", script: `echo "${{ github.head_ref"`, want: []string{"github.head_ref"}},
+		{name: "literal never closed", script: `echo "${{ format('{0}, github.event) }}"`},
+		{name: "dot naming nothing", script: `${{ github. }}`, want: []string{"github"}},
+		{name: "index by a number", script: `${{ github[0] }}`, want: []string{"github"}},
+		{name: "index at the end", script: `${{ github[`, want: []string{"github"}},
+		{name: "index literal never closed", script: `${{ github['event }}`, want: []string{"github"}},
+		{name: "index literal not closed by a bracket", script: `${{ github['event' }}`, want: []string{"github"}},
+		{name: "property of another context", script: `${{ steps.github.outputs.inputs }}`},
+		{
+			name:   "one expression read twice",
+			script: `${{ github.event.a || github.event.b || inputs.x }}`,
+			want:   []string{"github.event", "inputs"},
+		},
+		{
+			name:   "doubled quote inside a literal",
+			script: `${{ format('it''s {0}', github.event.title) }}`,
+			want:   []string{"github.event"},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			got := callerReferences(tc.script)
+			if strings.Join(got, ",") != strings.Join(tc.want, ",") {
+				t.Errorf("callerReferences(%q) = %q, want %q", tc.script, got, tc.want)
 			}
 		})
 	}
