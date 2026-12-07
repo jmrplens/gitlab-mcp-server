@@ -24,7 +24,23 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 			"Revoke an enterprise personal access token in a group. Returns: a success confirmation naming the token and group. See also: gitlab_list_group_personal_access_tokens, gitlab_group_get."),
 		groupCredentialDeleteSpec("credential_delete_ssh_key", toolutil.DestructiveAction(client, deleteSSHKeyOutput), "gitlab_delete_group_ssh_key",
 			"Delete an enterprise SSH key in a group. Returns: a success confirmation naming the key and group. See also: gitlab_list_group_ssh_keys, gitlab_group_get."),
+		groupCredentialReadSpec("credential_list_resource_tokens", toolutil.RouteAction(client, ListResourceTokens), "gitlab_group_credential_list_resource_tokens",
+			"List the group and project access tokens under a GitLab.com group's credentials inventory (Ultimate). Returns: tokens with name, scopes, access level, resource type and ID, active/revoked flags, created, last-used and expiry dates, and pagination metadata. See also: gitlab_group_credential_revoke_resource_token, gitlab_group_credential_rotate_resource_token."),
+		groupCredentialDeleteSpec("credential_revoke_resource_token", toolutil.DestructiveVoidAction(client, RevokeResourceToken), "gitlab_group_credential_revoke_resource_token",
+			"Revoke a group or project access token under a GitLab.com group's credentials inventory (Ultimate). Returns: a revocation confirmation. See also: gitlab_group_credential_list_resource_tokens."),
+		groupCredentialRotateSpec("credential_rotate_resource_token", toolutil.RouteAction(client, RotateResourceToken), "gitlab_group_credential_rotate_resource_token",
+			"Rotate a group or project access token under a GitLab.com group's credentials inventory (Ultimate). Returns: the new token, shown once, with its name, scopes and expiry. See also: gitlab_group_credential_list_resource_tokens, gitlab_group_credential_revoke_resource_token."),
+		groupCredentialRotateSpec("credential_rotate_pat", toolutil.RouteAction(client, RotatePersonalToken), "gitlab_group_credential_rotate_pat",
+			"Rotate an enterprise user's personal access token through a GitLab.com group's credentials inventory (Ultimate). Returns: the new token, shown once, with its name, scopes and expiry. See also: gitlab_list_group_personal_access_tokens, gitlab_revoke_group_personal_access_token."),
 	}
+}
+
+// groupCredentialRotateSpec builds the spec of a rotation: a write that
+// revokes the token it is given, so destructive, and answers the new one.
+func groupCredentialRotateSpec(name string, route toolutil.ActionRoute, individualTool, description string) toolutil.ActionSpec {
+	options := groupCredentialOptions(individualTool, description)
+	options.Destructive = true
+	return toolutil.NewCreateActionSpec(name, route, options)
 }
 
 func revokePATOutput(ctx context.Context, client *gitlabclient.Client, input RevokePATInput) (toolutil.DeleteOutput, error) {
@@ -65,7 +81,7 @@ func groupCredentialOptions(individualTool, description string) toolutil.ActionS
 		IndividualTool: toolutil.IndividualToolSpec{Name: individualTool, Title: toolutil.TitleFromName(individualTool), Description: description},
 	}
 	decorateGroupCredentialMeta(&options, individualTool)
-	if individualTool == "gitlab_list_group_personal_access_tokens" {
+	if individualTool == "gitlab_list_group_personal_access_tokens" || individualTool == "gitlab_group_credential_list_resource_tokens" {
 		options.InputSchemaOverrides = []toolutil.InputSchemaOverride{
 			toolutil.SchemaEnumOverride("state", "active", "inactive"),
 		}
@@ -116,16 +132,36 @@ var groupCredentialActionMeta = map[string]groupCredentialActionMetaEntry{
 	"gitlab_list_group_ssh_keys": {
 		usage:   "Inventory the enterprise SSH keys registered under a group. Use when auditing which group members' SSH keys exist, their titles, owners, usage type, and expiry. Filter by created/expiry dates. Requires Ultimate and Owner or admin access.",
 		aliases: []string{"audit group SSH keys", "list enterprise group SSH keys", "group SSH key inventory", "review group member SSH keys"},
-		related: []string{"group.credential_delete_ssh_key", "group.credential_list_pats", actionGroupGet},
+		related: []string{"group.credential_delete_ssh_key", actionListPATs, actionGroupGet},
 	},
 	"gitlab_revoke_group_personal_access_token": {
 		usage:   "Revoke one enterprise personal access token belonging to a group, by token_id. Destructive and irreversible. Confirm group_id and token_id from credential_list_pats first. Requires Ultimate and Owner or admin access.",
 		aliases: []string{"revoke group PAT from credentials inventory", "kill enterprise group PAT", "disable group-owned token", "revoke group member personal access token"},
-		related: []string{"group.credential_list_pats", actionGroupGet},
+		related: []string{actionListPATs, actionGroupGet},
 	},
 	"gitlab_delete_group_ssh_key": {
 		usage:   "Delete one enterprise SSH key belonging to a group, by key_id. Destructive and irreversible. Confirm group_id and key_id from credential_list_ssh_keys first. Requires Ultimate and Owner or admin access.",
 		aliases: []string{"delete group SSH key", "remove enterprise group SSH key", "revoke group member SSH key", "purge group-owned SSH key"},
 		related: []string{"group.credential_list_ssh_keys", actionGroupGet},
+	},
+	"gitlab_group_credential_list_resource_tokens": {
+		usage:   "Inventory the group and project access tokens under a top-level enterprise group, filtered by search, state, revoked, created, last-used and expiry dates. GitLab serves the credentials inventory on GitLab.com only: a self-managed instance answers 404. Requires Ultimate and the Owner role.",
+		aliases: []string{"audit group access tokens", "list project access tokens in group", "group bot token inventory", "review resource access tokens"},
+		related: []string{"group.credential_revoke_resource_token", "group.credential_rotate_resource_token", actionListPATs},
+	},
+	"gitlab_group_credential_revoke_resource_token": {
+		usage:   "Revoke one group or project access token under a top-level enterprise group, by token_id from group.credential_list_resource_tokens. Destructive and irreversible. GitLab.com only: a self-managed instance answers 404. Requires Ultimate and the Owner role.",
+		aliases: []string{"revoke group access token from inventory", "kill project access token in group", "disable group bot token"},
+		related: []string{"group.credential_list_resource_tokens", "group.credential_rotate_resource_token"},
+	},
+	"gitlab_group_credential_rotate_resource_token": {
+		usage:   "Rotate one group or project access token under a top-level enterprise group, by token_id: the old token stops working and the answer shows the new one once. Set expires_at for its expiry. GitLab.com only: a self-managed instance answers 404. Requires Ultimate and the Owner role.",
+		aliases: []string{"rotate group access token from inventory", "regenerate project access token in group", "renew group bot token"},
+		related: []string{"group.credential_list_resource_tokens", "group.credential_revoke_resource_token"},
+	},
+	"gitlab_group_credential_rotate_pat": {
+		usage:   "Rotate an enterprise user's personal access token, by token_id from group.credential_list_pats: the old token stops working and the answer shows the new one once. Set expires_at for its expiry. GitLab.com only: a self-managed instance answers 404. Requires Ultimate and the Owner role.",
+		aliases: []string{"rotate enterprise user personal access token", "regenerate group member PAT", "renew enterprise PAT"},
+		related: []string{actionListPATs, "group.credential_revoke_pat"},
 	},
 }

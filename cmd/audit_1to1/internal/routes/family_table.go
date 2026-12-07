@@ -8,8 +8,6 @@ import "net/http"
 // The issues the tracked rows name, one per domain of the catalog. Each
 // tracks every route of its domain the table declares tracked.
 const (
-	// issueGroupRoutes tracks the group routes no action reaches.
-	issueGroupRoutes = 1605
 	// issueIssueRoutes tracks the issue and work item routes no action reaches.
 	issueIssueRoutes = 1607
 	// issueAdminRoutes tracks the administration routes no action reaches.
@@ -89,9 +87,7 @@ const (
 // route, so every action still to implement stays a row whose issue names
 // it.
 var routeFamilies = []routeFamily{
-	// The group domain (issueGroupRoutes).
-	tracked(issueGroupRoutes, 3, on(), "/groups/*/approval_rules/**",
-		"lists, creates and updates a group's merge request approval rules; project.approval_rule_* manage a project's"),
+	// The group domain tracks no route: issue 1605's are all reached.
 	// R-ROUTE's final stack reached the thirteen hierarchy and membership
 	// routes issue 1943 and its siblings tracked: the direct members
 	// (group.member_direct_list) and subgroups (group.subgroup_direct_list),
@@ -104,34 +100,6 @@ var routeFamilies = []routeFamily{
 	// awaiting it (group.group_member_approve and approve_all, and
 	// group.group_pending_member_list) and a user's membership state
 	// (group.group_member_state_update).
-	tracked(issueGroupRoutes, 2, on(http.MethodPut, http.MethodDelete), "/groups/*/labels",
-		"updates or deletes a group label named in the body; group.group_label_update and group.group_label_delete hand client-go the label as a string, so its nil check always sends the PUT and DELETE /groups/:id/labels/:name spelling, which names it in the path"),
-	tracked(issueGroupRoutes, 1, on(http.MethodDelete), "/groups/*/ldap_group_links/*",
-		"deletes an LDAP group link named by its cn alone, through Groups.DeleteGroupLDAPLink; group.ldap_link_delete deletes one by cn or filter in the body and group.ldap_link_delete_for_provider one by provider and cn, two other routes"),
-	tracked(issueGroupRoutes, 4, on(), "/groups/*/manage/**",
-		"a GitLab.com group's credentials inventory (assignable_when saas) lists, revokes and rotates the group and project access tokens under the group and rotates an enterprise user's personal access token; group.credential_* list and revoke the personal access tokens and SSH keys"),
-	tracked(issueGroupRoutes, 4, on(), "/groups/*/saml/**",
-		"lists a group's SAML identities, reads and deletes one and updates its extern_uid; group.saml_link_* manage the SAML group links"),
-	tracked(issueGroupRoutes, 1, on(http.MethodPost), "/groups/*/secrets_manager/access_token",
-		"creates an access token for a group's Secrets Manager"),
-	tracked(issueGroupRoutes, 1, on(http.MethodPost), "/organizations",
-		"creates an organization, the level above top-level groups, on GitLab.com (assignable_when saas)"),
-	tracked(issueGroupRoutes, 1, on(http.MethodDelete), "/organizations/*",
-		"soft-deletes an organization, the level above top-level groups"),
-	tracked(issueGroupRoutes, 1, on(http.MethodPost), "/organizations/*/restore",
-		"an administrator restores a soft-deleted organization, from 19.6"),
-	tracked(issueGroupRoutes, 1, on(http.MethodPost), "/organizations/*/transfer_users",
-		"an administrator transfers users to an organization, from 19.6"),
-	tracked(issueGroupRoutes, 4, on(), "/organizations/*/users/**",
-		"lists the users of an organization and adds, updates and removes one, from 19.6"),
-	tracked(issueGroupRoutes, 2, on(http.MethodGet), "/groups/*/uploads/**",
-		"downloads a group's Markdown upload by its ID or by its secret and name, through GroupMarkdownUploads; group.group_upload uploads one, group.group_upload_* list and delete them, and a download is an action to implement, bounded by toolutil.MaxDownloadBytes"),
-	tracked(issueGroupRoutes, 1, on(http.MethodGet), "/groups/*/export_relations/download",
-		"downloads a group's relations export, which group.group_relations_schedule schedules, through GroupRelationsExport.ExportDownload: a download is an action to implement, bounded by toolutil.MaxDownloadBytes"),
-	tracked(issueGroupRoutes, 5, on(), "/groups/*/wiki_pages/*/notes/**",
-		"lists, reads, creates, updates and deletes the comments on a group wiki page; group.wiki_* manage the pages"),
-	tracked(issueGroupRoutes, 1, on(http.MethodPost), "/groups/*/wikis/attachments",
-		"uploads an attachment to a group wiki; wiki.upload_attachment uploads one to a project's"),
 	// R-ROUTE's final stack reached the eighteen epic routes issue 1955
 	// tracked over the Epics REST API: an epic's and its notes' award emoji
 	// (group.emoji_epic_list, get, create and delete and
@@ -157,10 +125,6 @@ var routeFamilies = []routeFamily{
 		"lists the comments of an epic discussion, which group.epic_discussion_get reads with the discussion"),
 	overGraphQL([]string{actionEpicNoteGet}, 1, on(http.MethodGet), "/groups/*/epics/*/discussions/*/notes/*",
 		"reads one comment of an epic discussion, which group.epic_note_get reads as any note of the epic"),
-	tracked(issueGroupRoutes, 1, on(http.MethodGet), "/ldap/groups",
-		"lists the LDAP groups of every provider, which a group's LDAP link names (group.ldap_link_add)"),
-	tracked(issueGroupRoutes, 1, on(http.MethodGet), "/ldap/*/groups",
-		"lists the LDAP groups of one provider, which a group's LDAP link names (group.ldap_link_add)"),
 	// The project domain tracks no route: issue 1606's are all reached, and
 	// the three deprecated label spellings it listed are answered by the
 	// deprecated-spelling rule (rules.go).

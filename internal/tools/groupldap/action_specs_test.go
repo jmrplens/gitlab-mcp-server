@@ -294,8 +294,8 @@ func TestActionSpecs_Metadata(t *testing.T) {
 	}))
 	specs := ActionSpecs(client)
 
-	if len(specs) != 5 {
-		t.Fatalf("len(ActionSpecs) = %d, want 5", len(specs))
+	if len(specs) != 8 {
+		t.Fatalf("len(ActionSpecs) = %d, want 8", len(specs))
 	}
 	for _, spec := range specs {
 		if spec.OwnerPackage != "groupldap" {
@@ -307,10 +307,14 @@ func TestActionSpecs_Metadata(t *testing.T) {
 	}
 
 	byTool := groupLDAPSpecsByTool(t, specs)
-	if !byTool["gitlab_group_ldap_link_list"].ReadOnly {
-		t.Error("list action should be read-only")
+	for _, name := range []string{"gitlab_group_ldap_link_list", "gitlab_group_ldap_group_list", "gitlab_group_ldap_group_list_for_provider"} {
+		t.Run(name, func(t *testing.T) {
+			if !byTool[name].ReadOnly {
+				t.Errorf("%s should be read-only", name)
+			}
+		})
 	}
-	for _, name := range []string{"gitlab_group_ldap_link_delete", "gitlab_group_ldap_link_delete_for_provider"} {
+	for _, name := range []string{"gitlab_group_ldap_link_delete", "gitlab_group_ldap_link_delete_for_provider", "gitlab_group_ldap_link_delete_by_cn"} {
 		t.Run(name, func(t *testing.T) {
 			spec := byTool[name]
 			if !spec.Destructive || !spec.Route.Destructive {

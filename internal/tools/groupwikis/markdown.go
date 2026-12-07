@@ -78,7 +78,63 @@ func FormatListMarkdown(out ListOutput) string {
 	return b.String()
 }
 
+// FormatNoteMarkdown renders one comment on a group wiki page as a card.
+func FormatNoteMarkdown(n NoteOutput) string {
+	return toolutil.FormatNoteMarkdown(toNoteMarkdown(n), toolutil.NoteMarkdownOptions{
+		Title:           "Group Wiki Page Note",
+		IncludeInternal: true,
+		Hints: []string{
+			toolutil.HintAction(actionGroupWikiNoteUpdate, "edit this note, given its note_id"),
+			toolutil.HintAction(actionGroupWikiNoteDelete, "remove this note, given its note_id"),
+		},
+	})
+}
+
+// FormatNoteListMarkdown renders a page of the comments on a group wiki page
+// as a Markdown table.
+func FormatNoteListMarkdown(out NoteListOutput) string {
+	return toolutil.FormatNoteListMarkdown(toolutil.NoteMarkdowns(out.Notes, toNoteMarkdown), out.Pagination, toolutil.NoteListMarkdownOptions{
+		Title:           "Group Wiki Page Notes",
+		EmptyMessage:    "No group wiki page notes found.\n",
+		IncludeInternal: true,
+		Hints: toolutil.ListHints(
+			toolutil.HintAction(actionGroupWikiNoteGet, "read a specific note, given its note_id"),
+			toolutil.HintAction(actionGroupWikiNoteCreate, "add a new note to this wiki page"),
+		),
+	})
+}
+
+// toNoteMarkdown is the part of a group wiki page note the shared note
+// renderers read.
+func toNoteMarkdown(n NoteOutput) toolutil.NoteMarkdown {
+	flags := toolutil.NoteMarkdownFlags{System: n.System, Internal: n.Internal}
+	return toolutil.NewNoteMarkdown(n.ID, n.Body, toolutil.NoteOutput(n).AuthorUsername(), n.CreatedAt, flags, "")
+}
+
+// FormatAttachmentMarkdown renders a group wiki attachment upload as the
+// card of the object it created.
+func FormatAttachmentMarkdown(o AttachmentOutput) string {
+	var b strings.Builder
+	c := toolutil.NewCard(&b, "Group Wiki Attachment Uploaded")
+	c.Field("File Name", o.FileName)
+	c.Field("File Path", o.FilePath)
+	c.Field("Branch", o.Branch)
+	c.URL(o.URL)
+	// GitLab builds this snippet around the file name whoever uploaded it
+	// chose, and it is meant to be copied into a page verbatim, so it is a
+	// code span.
+	c.Code("Markdown", o.Markdown)
+	c.End(
+		toolutil.HintAction(actionGroupWikiEdit, "reference the attachment from a group wiki page"),
+		toolutil.HintAction(actionGroupWikiList, "see the group's wiki pages"),
+	)
+	return b.String()
+}
+
 func init() {
 	toolutil.RegisterMarkdown(FormatOutputMarkdown)
 	toolutil.RegisterMarkdown(FormatListMarkdown)
+	toolutil.RegisterMarkdown(FormatNoteMarkdown)
+	toolutil.RegisterMarkdown(FormatNoteListMarkdown)
+	toolutil.RegisterMarkdown(FormatAttachmentMarkdown)
 }

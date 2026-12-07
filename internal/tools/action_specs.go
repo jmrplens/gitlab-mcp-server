@@ -58,6 +58,8 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/geo"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/gitignoretemplates"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/groupanalytics"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/groupapplications"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/groupapprovalrules"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/groupboards"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/groupcredentials"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/groupepicboards"
@@ -111,12 +113,14 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/namespaces"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/notifications"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/orbit"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/organizations"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/packageformats"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/packages"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/pages"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/pipelines"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/pipelineschedules"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/pipelinetriggers"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/placeholderreassignments"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/projectaliases"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/projectimportexport"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/projectiterations"
@@ -215,9 +219,14 @@ func CollectActionSpecs(client *gitlabclient.Client) []ActionSpecGroup {
 	return fillScopeGuidanceInGroups(sortedActionSpecGroups(actioncompat.ApplyToGroupSpecs(groups)))
 }
 
-// buildAdminActionSpecs contributes the gitlab_admin catalog group.
+// buildAdminActionSpecs contributes the gitlab_admin catalog group: the
+// instance-administration specs adminspecs declares, and the two
+// organization actions only an administrator can make, which the
+// organizations package declares beside the six any caller can.
 func buildAdminActionSpecs(client *gitlabclient.Client) []ActionSpecGroup {
-	return actionSpecGroup("gitlab_admin", adminspecs.ActionSpecs(client))
+	specs := adminspecs.ActionSpecs(client)
+	specs = append(specs, organizations.AdminActionSpecs(client)...)
+	return actionSpecGroup("gitlab_admin", specs)
 }
 
 // buildAccessActionSpecs contributes the gitlab_access catalog group by
@@ -395,6 +404,11 @@ func buildGroupActionSpecs(client *gitlabclient.Client) []ActionSpecGroup {
 	specs = append(specs, editionTaggedSpecs(groupcredentials.ActionSpecs(client), editionUltimate)...)
 	specs = append(specs, groupsshcerts.ActionSpecs(client)...)
 	specs = append(specs, editionTaggedSpecs(securitysettings.GroupActionSpecs(client), editionUltimate)...)
+	specs = append(specs, organizations.ActionSpecs(client)...)
+	specs = append(specs, secretsmanager.GroupActionSpecs(client)...)
+	specs = append(specs, groupapprovalrules.ActionSpecs(client)...)
+	specs = append(specs, groupapplications.ActionSpecs(client)...)
+	specs = append(specs, placeholderreassignments.ActionSpecs(client)...)
 	return actionSpecGroup("gitlab_group", specs)
 }
 

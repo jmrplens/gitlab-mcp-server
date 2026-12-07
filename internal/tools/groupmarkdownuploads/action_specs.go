@@ -52,6 +52,16 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 			"Delete a group Markdown upload by its 32-character secret and filename. Returns: a success confirmation. See also: gitlab_list_group_markdown_uploads, gitlab_delete_group_markdown_upload_by_id.",
 			[]string{idGroupUploadList, idGroupUploadDeleteByID, actionGroupGet},
 			[]string{"delete group markdown upload by secret", "remove group attachment by secret and filename", "purge group markdown file by secret"}),
+		groupUploadReadSpec(actionGroupUploadDownloadByID, toolutil.RouteAction(client, DownloadByID), "gitlab_group_markdown_upload_download_by_id",
+			"Use to download a file from a group's Markdown attachments store by its numeric upload ID, as group.group_upload_list answers it. The content is returned base64-encoded, up to the size one response carries.",
+			"Download a group Markdown upload by its numeric upload ID. Returns: the group, the upload ID, the size and the base64-encoded content. See also: gitlab_list_group_markdown_uploads, gitlab_group_markdown_upload_download_by_secret.",
+			[]string{idGroupUploadList, idGroupUploadDownloadBySecret, idGroupUploadDeleteByID},
+			[]string{"download group markdown upload", "get group attachment content by id", "fetch group upload file", "read group description attachment"}),
+		groupUploadReadSpec(actionGroupUploadDownloadBySecret, toolutil.RouteAction(client, DownloadBySecret), "gitlab_group_markdown_upload_download_by_secret",
+			"Use to download a file from a group's Markdown attachments store by its secret and file name, the two segments of its URL after /uploads/. The content is returned base64-encoded, up to the size one response carries.",
+			"Download a group Markdown upload by its 32-character secret and file name. Returns: the group, the file name, the size and the base64-encoded content. See also: gitlab_list_group_markdown_uploads, gitlab_group_markdown_upload_download_by_id.",
+			[]string{idGroupUploadList, idGroupUploadDownloadByID, idGroupUploadDeleteBySecret},
+			[]string{"download group markdown upload by secret", "get group attachment from its url", "fetch group upload by secret and filename"}),
 	}
 }
 

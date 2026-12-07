@@ -45,6 +45,15 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 			[]string{"group relations export status", "check group relation export progress", "list group export relation statuses"},
 			[]string{"group.group_relations_schedule", "group.get"},
 		),
+		groupRelationsReadSpec(
+			"group_relations_download",
+			toolutil.RouteAction(client, Download),
+			"gitlab_group_relations_export_download",
+			"Download the finished export of one relation of a group. Returns: the group, the relation, the batch, the size and the base64-encoded gzipped NDJSON content. See also: gitlab_list_group_relations_export_status, gitlab_schedule_group_relations_export.",
+			"Download the finished export of one relation of a group (such as labels, milestones or epics) by group_id and relation, after group.group_relations_list_status reports it finished. For a batched export pass batched and the batch_number to download. The content is returned base64-encoded, up to the size one response carries.",
+			[]string{"download group relations export", "fetch group relation export file", "get exported group labels ndjson"},
+			[]string{"group.group_relations_list_status", "group.group_relations_schedule"},
+		),
 	}
 }
 

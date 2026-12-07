@@ -861,7 +861,14 @@ func assertCatalogMissingAction(t *testing.T, catalog *actioncatalog.Catalog, ac
 
 const (
 	// expectedBaseDynamicCatalogActions identifies the expected base (Free tier)
-	// dynamic catalog actions. 1036 = 1031 + the five Free actions of
+	// dynamic catalog actions. 1056 = 1036 + the twenty Free actions of
+	// R-ROUTE layer S3 (issue 1605): the six group.organization_* actions
+	// and admin.organization_restore and admin.organization_transfer_users;
+	// group.group_upload_download_by_id, group.group_upload_download_by_secret,
+	// group.group_relations_download, group.group_label_update_by_body and
+	// group.group_label_delete_by_name; and the five group.application_*
+	// actions and the two group.placeholder_reassignment_* actions. The 1036
+	// was 1031 + the five Free actions of
 	// R-ROUTE layer S2 (issue 1605): group.member_direct_list,
 	// group.subgroup_direct_list, group.transfer_to_organization,
 	// group.cert_cluster_discover and group.avatar_download. The 1031 was
@@ -934,9 +941,17 @@ const (
 	// 858 was 872 −11 group webhooks −3 MR dependencies gated to Premium
 	// (group_webhooks.md and merge request dependencies are
 	// Premium/Ultimate). See cmd/audit_edition_tier.
-	expectedBaseDynamicCatalogActions = 1036
+	expectedBaseDynamicCatalogActions = 1056
 	// expectedEnterpriseDynamicCatalogActions identifies the expected enterprise dynamic catalog actions constant used by this package.
-	// 1429 = 1398 + the thirty-one actions of R-ROUTE layer S2 (issue
+	// 1470 = 1429 + the forty-one actions of R-ROUTE layer S3 (issue 1605):
+	// its twenty Free ones (see the base count), the fifteen paid ones of the
+	// group's identity, credential, secrets and approval rule routes (the
+	// three LDAP group actions, the four SAML identity actions, the four
+	// resource token actions, group.secrets_manager_token_create and the
+	// three group.approval_rule_* actions), and the six Premium actions of a
+	// group wiki, group.wiki_note_list, _get, _create, _update and _delete
+	// and group.wiki_upload_attachment. The 1429 was 1398 + the thirty-one
+	// actions of R-ROUTE layer S2 (issue
 	// 1605): the five Free ones the base count names and twenty-six paid
 	// ones (the epic routes of the Epics REST API, a group hook's events,
 	// the billable, pending and LDAP-overridden members). The 1398 was
@@ -1011,9 +1026,11 @@ const (
 	// 1069 + 7 work item saved view actions (get/list/create/update/
 	// delete/subscribe/unsubscribe, Free, client-go v2.62.0)
 	// + 1 Dependency Firewall package evaluation (Premium).
-	expectedEnterpriseDynamicCatalogActions = 1429
+	expectedEnterpriseDynamicCatalogActions = 1470
 	// expectedGitLabComEnterpriseCatalogActions identifies the expected GitLab com enterprise catalog actions constant used by this package.
-	// 1450 = 1419 + the thirty-one actions of R-ROUTE layer S2 (see the
+	// 1491 = 1450 + the forty-one actions of R-ROUTE layer S3 (see the
+	// self-managed enterprise count). The 1450 was 1419 + the thirty-one
+	// actions of R-ROUTE layer S2 (see the
 	// self-managed enterprise count). The 1419 was 1388 + the thirty-one
 	// actions of R-ROUTE layer S1 (see the self-managed enterprise count).
 	// The 1388 was 1237 + the hundred and fifty-one actions of R-ROUTE wave 5
@@ -1051,7 +1068,7 @@ const (
 	// + 12 achievement actions (Free, client-go v2.64.0), and the 1083 was
 	// 1075 + 7 work item saved view actions (Free, client-go v2.62.0)
 	// + 1 Dependency Firewall package evaluation (Premium).
-	expectedGitLabComEnterpriseCatalogActions = 1450
+	expectedGitLabComEnterpriseCatalogActions = 1491
 )
 
 // TestActionCatalog_BaselineCountsDoNotRegress covers ActionCatalog with table-driven subtests for baseline counts do not regress.

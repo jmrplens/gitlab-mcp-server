@@ -80,7 +80,30 @@ func FormatListMarkdown(out ListOutput) string {
 	return b.String()
 }
 
+// FormatLDAPGroupsMarkdown renders the LDAP groups a directory listing found
+// as a table of common names, which are the directory's and escaped.
+func FormatLDAPGroupsMarkdown(out LDAPGroupsOutput) string {
+	if len(out.Groups) == 0 {
+		return toolutil.EmptyMessage("LDAP groups")
+	}
+	var b strings.Builder
+	title := "LDAP Groups"
+	if out.Provider != "" {
+		title = "LDAP Groups of " + out.Provider
+	}
+	toolutil.WriteListHeading(&b, title, len(out.Groups), toolutil.PaginationOutput{})
+	b.WriteString(toolutil.MarkdownTableHeader("CN"))
+	for _, g := range out.Groups {
+		b.WriteString(toolutil.MarkdownTableRow(toolutil.EscapeMdTableCell(g.CN)))
+	}
+	toolutil.WriteListFooter(&b, toolutil.PaginationOutput{}, false,
+		toolutil.HintAction(actionGroupLDAPLinkAdd, "link one of these LDAP groups to a GitLab group by its cn"),
+	)
+	return b.String()
+}
+
 func init() {
 	toolutil.RegisterMarkdown(FormatOutputMarkdown)
 	toolutil.RegisterMarkdown(FormatListMarkdown)
+	toolutil.RegisterMarkdown(FormatLDAPGroupsMarkdown)
 }

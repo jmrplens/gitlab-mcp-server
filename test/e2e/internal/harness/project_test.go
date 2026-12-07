@@ -567,6 +567,24 @@ func TestProjection_NextStepCall_SpellsWhatEachSurfaceResolvesTo(t *testing.T) {
 		})
 	}
 
+	// A bare ID inside a sentence is left as written on dynamic and becomes
+	// the same call as above on the other two.
+	for surface, want := range map[Surface]string{
+		SurfaceDynamic:    "project.label_delete",
+		SurfaceMeta:       "gitlab_project with action 'label_delete'",
+		SurfaceIndividual: action.individualTool,
+	} {
+		t.Run("mention on "+surface.String(), func(t *testing.T) {
+			got, err := action.nextStepMentionOn(surface)
+			if err != nil || got != want || got == "" {
+				t.Errorf("nextStepMentionOn(%s) = %q, %v, want %q", surface, got, err, want)
+			}
+		})
+	}
+	if _, err := (projectedAction{id: "ghost.list"}).nextStepMentionOn(SurfaceIndividual); err == nil {
+		t.Error("nextStepMentionOn(individual) for an action with no individual tool answered no error")
+	}
+
 	refusals := []struct {
 		name    string
 		action  projectedAction

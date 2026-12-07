@@ -13,6 +13,8 @@ const (
 	actionGroupSAMLLinkAdd   = "group.saml_link_add"
 	actionGroupSAMLLinkList  = "group.saml_link_list"
 	actionGroupSAMLUsersList = "group.saml_users_list"
+	actionGroupSAMLIdentGet  = "group.saml_identity_get"
+	actionGroupSAMLIdentList = "group.saml_identity_list"
 )
 
 // ActionSpecs returns canonical specs for group SAML link actions.
@@ -23,6 +25,10 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		groupSAMLReadSpec("saml_users_list", toolutil.RouteAction(client, SAMLUsersList), "gitlab_group_saml_users_list"),
 		groupSAMLCreateSpec("saml_link_add", toolutil.RouteAction(client, Add), "gitlab_group_saml_link_add"),
 		groupSAMLDeleteSpec("saml_link_delete", toolutil.DestructiveVoidAction(client, Delete), "gitlab_group_saml_link_delete"),
+		groupSAMLReadSpec("saml_identity_list", toolutil.RouteAction(client, ListIdentities), "gitlab_group_saml_identity_list"),
+		groupSAMLReadSpec("saml_identity_get", toolutil.RouteAction(client, GetIdentity), "gitlab_group_saml_identity_get"),
+		groupSAMLIdentityUpdateSpec(toolutil.DestructiveAction(client, UpdateIdentity)),
+		groupSAMLDeleteSpec("saml_identity_delete", toolutil.DestructiveVoidAction(client, DeleteIdentity), "gitlab_group_saml_identity_delete"),
 	}
 }
 
@@ -36,6 +42,19 @@ func groupSAMLCreateSpec(name string, route toolutil.ActionRoute, individualTool
 
 func groupSAMLDeleteSpec(name string, route toolutil.ActionRoute, individualTool string) toolutil.ActionSpec {
 	return toolutil.NewDeleteActionSpec(name, route, groupSAMLOptions(individualTool))
+}
+
+// groupSAMLIdentityUpdateSpec is the update of a SAML identity's external
+// UID, classified destructive so every call is confirmed first. It edits
+// rather than deletes, but what it replaces is the external identity the
+// account signs in with, the change the users package confirms before
+// modify_user replaces provider or extern_uid: a call steered by a prompt
+// injection could point a member's identity at an identity provider account
+// the attacker controls, and the UID it replaced cannot be read back.
+func groupSAMLIdentityUpdateSpec(route toolutil.ActionRoute) toolutil.ActionSpec {
+	options := groupSAMLOptions("gitlab_group_saml_identity_update")
+	options.Destructive = true
+	return toolutil.NewUpdateActionSpec("saml_identity_update", route, options)
 }
 
 func groupSAMLOptions(individualTool string) toolutil.ActionSpecOptions {
@@ -86,6 +105,26 @@ func groupSAMLOptions(individualTool string) toolutil.ActionSpecOptions {
 		options.Aliases = []string{"delete saml link", "remove group saml mapping", "unlink saml group", "drop saml sso mapping"}
 		options.RelatedActions = []string{actionGroupSAMLLinkList, "group.saml_link_get", actionGroupSAMLLinkAdd}
 		options.IndividualTool.Description = "Delete a SAML group link from a GitLab group by SAML group name. Returns: a confirmation that the SAML group mapping was removed (members are not deleted). See also: gitlab_group_saml_link_list, gitlab_group_saml_link_get, gitlab_group_saml_link_add."
+	case "gitlab_group_saml_identity_list":
+		options.Usage = "List the SAML identities of a top-level group with SAML SSO (Premium/Ultimate): each member's user ID and the external UID the identity provider knows them by. Requires the Owner role. A group without SAML SSO answers with an error."
+		options.Aliases = []string{"list saml identities", "group saml extern uids", "who is linked through saml", "saml identity mapping"}
+		options.RelatedActions = []string{actionGroupSAMLIdentGet, "group.saml_identity_update", actionGroupSAMLUsersList}
+		options.IndividualTool.Description = "List a top-level GitLab group's SAML identities (Premium/Ultimate). Returns: each identity's extern_uid, user_id and active flag. See also: gitlab_group_saml_identity_get, gitlab_group_saml_identity_update."
+	case "gitlab_group_saml_identity_get":
+		options.Usage = "Get one SAML identity of a top-level group by its external UID, the extern_uid group.saml_identity_list answers (Premium/Ultimate). Requires the Owner role."
+		options.Aliases = []string{"get saml identity", "show saml extern uid", "find saml identity by uid"}
+		options.RelatedActions = []string{actionGroupSAMLIdentList, "group.saml_identity_update", "group.saml_identity_delete"}
+		options.IndividualTool.Description = "Get one SAML identity of a GitLab group by external UID (Premium/Ultimate). Returns: the identity's extern_uid, user_id and active flag. See also: gitlab_group_saml_identity_list, gitlab_group_saml_identity_update."
+	case "gitlab_group_saml_identity_update":
+		options.Usage = "Change the external UID of a top-level group's SAML identity, named by its current uid, to extern_uid, for example after the identity provider renamed the user (Premium/Ultimate). Requires the Owner role. Destructive: from then on the identity provider account with the new extern_uid signs in as the user, and the UID it replaces cannot be read back, so confirm the user and the new UID with the user first."
+		options.Aliases = []string{"update saml identity", "change saml extern uid", "relink saml identity"}
+		options.RelatedActions = []string{actionGroupSAMLIdentGet, actionGroupSAMLIdentList}
+		options.IndividualTool.Description = "Update the external UID of a GitLab group's SAML identity (Premium/Ultimate). Returns: the identity with its new extern_uid and user_id. See also: gitlab_group_saml_identity_get, gitlab_group_saml_identity_list."
+	case "gitlab_group_saml_identity_delete":
+		options.Usage = "Delete a top-level group's SAML identity by its external UID, unlinking the user from the identity provider (Premium/Ultimate). Destructive: the user signs in through SSO again to relink. Requires the Owner role."
+		options.Aliases = []string{"delete saml identity", "unlink saml user", "remove saml extern uid"}
+		options.RelatedActions = []string{actionGroupSAMLIdentList, actionGroupSAMLIdentGet}
+		options.IndividualTool.Description = "Delete a GitLab group's SAML identity by external UID (Premium/Ultimate). Returns: a deletion confirmation. See also: gitlab_group_saml_identity_list, gitlab_group_saml_identity_get."
 	}
 
 	return options

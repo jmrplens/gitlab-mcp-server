@@ -19,9 +19,15 @@ const (
 	actionListSSHKeys  = "group.credential_list_ssh_keys"
 	actionDeleteSSHKey = "group.credential_delete_ssh_key"
 
-	// The two labels a card row and a table column both carry.
+	actionListResourceTokens  = "group.credential_list_resource_tokens"  //nolint:gosec // G101: an action ID, not a credential.
+	actionRevokeResourceToken = "group.credential_revoke_resource_token" //nolint:gosec // G101: an action ID, not a credential.
+	actionRotateResourceToken = "group.credential_rotate_resource_token" //nolint:gosec // G101: an action ID, not a credential.
+
+	// The labels a card row and a table column both carry, and the one the
+	// three token cards share.
 	labelUserID    = "User ID"
 	labelExpiresAt = "Expires At"
+	labelLastUsed  = "Last Used"
 )
 
 // FormatPATMarkdown renders one enterprise personal access token as a card.
@@ -40,7 +46,7 @@ func FormatPATMarkdown(out PATOutput) string {
 	c.Field("Scopes", strings.Join(out.Scopes, ", "))
 	c.Time(labelExpiresAt, out.ExpiresAt)
 	c.Time("Created", out.CreatedAt)
-	c.Time("Last Used", out.LastUsedAt)
+	c.Time(labelLastUsed, out.LastUsedAt)
 	c.End(
 		toolutil.HintAction(actionListPATs, "see the group's other tokens"),
 		toolutil.HintAction(actionRevokePAT, "revoke this token"),
@@ -89,7 +95,7 @@ func FormatSSHKeyMarkdown(out SSHKeyOutput) string {
 	c.Field("Usage Type", out.UsageType)
 	c.Time("Created", out.CreatedAt)
 	c.Time(labelExpiresAt, out.ExpiresAt)
-	c.Time("Last Used", out.LastUsedAt)
+	c.Time(labelLastUsed, out.LastUsedAt)
 	c.End(
 		toolutil.HintAction(actionListSSHKeys, "see the group's other keys"),
 		toolutil.HintAction(actionDeleteSSHKey, "delete this key"),
@@ -121,9 +127,76 @@ func FormatSSHKeyListMarkdown(out SSHKeyListOutput) string {
 	return b.String()
 }
 
+// FormatResourceTokenMarkdown renders one token of the inventory as a card.
+// A rotation's answer carries the new token, which the card shows once as a
+// secret with the advice to store it; a listing's row never does.
+func FormatResourceTokenMarkdown(out ResourceTokenOutput) string {
+	var b strings.Builder
+	c := toolutil.NewCard(&b, fmt.Sprintf("Access Token: %s (ID: %d)", out.Name, out.ID))
+	c.Int("ID", out.ID)
+	c.Int(labelUserID, out.UserID)
+	c.Field("Resource", resourceLabel(out))
+	c.Count("Access Level", out.AccessLevel)
+	c.Field("Description", out.Description)
+	c.Bool("Active", out.Active)
+	c.Warn("Revoked", out.Revoked)
+	c.Field("Scopes", strings.Join(out.Scopes, ", "))
+	c.Time(labelExpiresAt, out.ExpiresAt)
+	c.Time("Created", out.CreatedAt)
+	c.Time(labelLastUsed, out.LastUsedAt)
+	c.Secret("Token", out.Token)
+	c.End(
+		toolutil.HintAction(actionListResourceTokens, "see the group's other access tokens"),
+	)
+	return b.String()
+}
+
+// resourceLabel names the group or project a token belongs to, empty for a
+// personal access token, which belongs to neither, and the type alone when
+// GitLab sent no ID, so no ID of 0 is shown.
+func resourceLabel(out ResourceTokenOutput) string {
+	switch {
+	case out.ResourceType == "":
+		return ""
+	case out.ResourceID == 0:
+		return out.ResourceType
+	default:
+		return fmt.Sprintf("%s %d", out.ResourceType, out.ResourceID)
+	}
+}
+
+// FormatResourceTokenListMarkdown renders a page of the inventory's group
+// and project access tokens as a table.
+func FormatResourceTokenListMarkdown(out ResourceTokenListOutput) string {
+	if len(out.Tokens) == 0 {
+		return toolutil.EmptyMessage("group or project access tokens")
+	}
+	var b strings.Builder
+	toolutil.WriteListHeading(&b, "Group and Project Access Tokens", len(out.Tokens), out.Pagination)
+	b.WriteString(toolutil.MarkdownTableHeader("ID", "Name", "Resource", "Access Level", "Active", "Revoked", labelExpiresAt))
+	for _, t := range out.Tokens {
+		b.WriteString(toolutil.MarkdownTableRow(
+			strconv.FormatInt(t.ID, 10),
+			toolutil.EscapeMdTableCell(t.Name),
+			toolutil.EscapeMdTableCell(resourceLabel(t)),
+			strconv.FormatInt(t.AccessLevel, 10),
+			toolutil.BoolEmoji(t.Active),
+			toolutil.BoolEmoji(t.Revoked),
+			toolutil.FormatTime(t.ExpiresAt),
+		))
+	}
+	toolutil.WriteListFooter(&b, out.Pagination, false,
+		toolutil.HintAction(actionRotateResourceToken, "rotate a token, given its ID"),
+		toolutil.HintAction(actionRevokeResourceToken, "revoke a token, given its ID"),
+	)
+	return b.String()
+}
+
 func init() {
 	toolutil.RegisterMarkdown(FormatPATMarkdown)
 	toolutil.RegisterMarkdown(FormatPATListMarkdown)
 	toolutil.RegisterMarkdown(FormatSSHKeyMarkdown)
 	toolutil.RegisterMarkdown(FormatSSHKeyListMarkdown)
+	toolutil.RegisterMarkdown(FormatResourceTokenMarkdown)
+	toolutil.RegisterMarkdown(FormatResourceTokenListMarkdown)
 }

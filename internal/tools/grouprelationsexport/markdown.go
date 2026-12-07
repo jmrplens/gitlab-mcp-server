@@ -16,6 +16,7 @@ const hintActionSchedule = "group.group_relations_schedule"
 
 func init() {
 	toolutil.RegisterMarkdown(FormatListExportStatusMarkdownString)
+	toolutil.RegisterMarkdown(FormatDownloadMarkdown)
 }
 
 // FormatListExportStatusMarkdownString renders group relations export statuses.
