@@ -131,42 +131,51 @@ func TestGroupCredential404Hints(t *testing.T) {
 // carries no RFC 6750 error code here, since GitLab refuses a missing
 // permission with 401 at a family of REST routes, while a 404, a 401 GitLab
 // said was about the token and a conflict do not name them.
-// A 404 keeps the hint that says where GitLab serves the inventory.
+// A 404 keeps the hint that says where GitLab serves the inventory, and the
+// 403 of the revocation, which GitLab also answers to the group's owner for a
+// token whose user is not an enterprise user or service account of the
+// group, names that cause before the license and the role.
 func TestGroupCredentials_Refusals_NameTheLicenseAndRoleOnlyForAPermissionRefusal(t *testing.T) {
 	tests := []struct {
 		name       string
 		status     int
 		body       string
 		wantRole   bool
+		wantOwner  bool
 		wantDotCom bool
 	}{
-		{name: "forbidden", status: http.StatusForbidden, body: `{"message":"403 Forbidden"}`, wantRole: true, wantDotCom: true},
+		{name: "forbidden", status: http.StatusForbidden, body: `{"message":"403 Forbidden"}`, wantRole: true, wantOwner: true, wantDotCom: true},
 		{name: "unauthorized without a token error", status: http.StatusUnauthorized, body: `{"message":"401 Unauthorized"}`, wantRole: true, wantDotCom: true},
 		{name: "not found", status: http.StatusNotFound, body: `{"message":"404 Not Found"}`, wantDotCom: true},
 		{name: "rejected token", status: http.StatusUnauthorized, body: `{"error":"invalid_token","error_description":"Token is expired."}`},
 		{name: "conflict", status: http.StatusConflict, body: `{"message":"409 Conflict"}`},
 	}
-	calls := map[string]func(context.Context, *gitlabclient.Client) error{
-		"list PATs": func(ctx context.Context, c *gitlabclient.Client) error {
+	calls := map[string]struct {
+		call func(context.Context, *gitlabclient.Client) error
+		// ownerHint is the second meaning the route's 403 has, empty for a
+		// route whose 403 means a missing permission alone.
+		ownerHint string
+	}{
+		"list PATs": {call: func(ctx context.Context, c *gitlabclient.Client) error {
 			_, err := ListPATs(ctx, c, ListPATsInput{GroupID: "acme"})
 			return err
-		},
-		"list SSH keys": func(ctx context.Context, c *gitlabclient.Client) error {
+		}},
+		"list SSH keys": {call: func(ctx context.Context, c *gitlabclient.Client) error {
 			_, err := ListSSHKeys(ctx, c, ListSSHKeysInput{GroupID: "acme"})
 			return err
-		},
-		"revoke PAT": func(ctx context.Context, c *gitlabclient.Client) error {
+		}},
+		"revoke PAT": {call: func(ctx context.Context, c *gitlabclient.Client) error {
 			return RevokePAT(ctx, c, RevokePATInput{GroupID: "acme", TokenID: 1})
-		},
-		"delete SSH key": func(ctx context.Context, c *gitlabclient.Client) error {
+		}, ownerHint: personalTokenOwnerHint},
+		"delete SSH key": {call: func(ctx context.Context, c *gitlabclient.Client) error {
 			return DeleteSSHKey(ctx, c, DeleteSSHKeyInput{GroupID: "acme", KeyID: 1})
-		},
+		}},
 	}
 	for _, tt := range tests {
-		for action, call := range calls {
+		for action, route := range calls {
 			t.Run(tt.name+"/"+action, func(t *testing.T) {
 				var got atomic.Value
-				err := call(t.Context(), credentialClient(t, tt.status, tt.body, &got))
+				err := route.call(t.Context(), credentialClient(t, tt.status, tt.body, &got))
 				if err == nil {
 					t.Fatal("error = nil, want GitLab's refusal")
 				}
@@ -177,11 +186,24 @@ func TestGroupCredentials_Refusals_NameTheLicenseAndRoleOnlyForAPermissionRefusa
 				if !tt.wantRole && (strings.Contains(msg, "Ultimate") || strings.Contains(msg, "Owner")) {
 					t.Errorf("error = %q names a license or a role on an answer that is not a permission refusal", msg)
 				}
+				assertTokenOwnerHint(t, msg, route.ownerHint, tt.wantOwner && route.ownerHint != "")
 				if named := strings.Contains(msg, "GitLab.com only"); named != tt.wantDotCom {
 					t.Errorf("error = %q, names GitLab.com: %v, want %v", msg, named, tt.wantDotCom)
 				}
 			})
 		}
+	}
+}
+
+// assertTokenOwnerHint holds msg to naming the token's user (ownerHint, in
+// full) exactly when want says it should.
+func assertTokenOwnerHint(t *testing.T, msg, ownerHint string, want bool) {
+	t.Helper()
+	if named := strings.Contains(msg, "enterprise user nor a service account"); named != want {
+		t.Errorf("error = %q, names the token's user: %v, want %v", msg, named, want)
+	}
+	if want && !strings.Contains(msg, ownerHint) {
+		t.Errorf("error = %q, want the hint %q", msg, ownerHint)
 	}
 }
 

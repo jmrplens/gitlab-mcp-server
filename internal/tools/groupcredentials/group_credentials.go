@@ -18,7 +18,9 @@ import (
 // a self-managed instance, so a 404 a session sees comes from GitLab.com and
 // means the group, token or key is not there. The license and the role are
 // added by wrapInventoryErr only where GitLab's answer leaves a missing
-// permission open, as for the resource token actions.
+// permission open, as for the resource token actions, and the revocation of
+// a token names first, through wrapTokenErr, the token GitLab refuses to
+// touch even for the group's owner.
 const (
 	groupCredentialInventoryHint = "verify group_id with group.get; GitLab serves the group credential inventory (/groups/:id/manage) on GitLab.com only, for an enterprise group"
 	groupCredentialTokenHint     = "verify token_id with group.credential_list_pats; GitLab serves the group credential inventory on GitLab.com only"
@@ -237,7 +239,7 @@ func RevokePAT(ctx context.Context, client *gitlabclient.Client, in RevokePATInp
 	}
 	_, err := client.GL().GroupCredentials.RevokeGroupPersonalAccessToken(in.GroupID.String(), in.TokenID, gl.WithContext(ctx))
 	if err != nil {
-		return wrapInventoryErr("revoke group PAT", err, groupCredentialTokenHint)
+		return wrapTokenErr("revoke group PAT", err, groupCredentialTokenHint, personalTokenOwnerHint)
 	}
 	return nil
 }

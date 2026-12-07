@@ -10,13 +10,18 @@
 // available), so the catalog withholds the eight actions from a self-managed
 // instance whatever its tier (issue 2002).
 //
+// It sits in the common package so both complete runs ask it: the Ultimate
+// one, where the catalog alone withholds the inventory, and the Free one,
+// where the tier would withhold it too and execute used to answer it as an
+// action that needs Ultimate rather than one the catalog does not have.
+//
 // The actions are named by literal rather than by typed action IDs on
-// purpose, as orbit_test.go names the Orbit group: they are absent from the
-// catalog a self-managed instance builds, and a constant naming one would be
-// refused by the static gate as not a catalog action, which is the very fact
-// under test.
+// purpose, as the Orbit scenario of the ee package names the Orbit group:
+// they are absent from the catalog a self-managed instance builds, and a
+// constant naming one would be refused by the static gate as not a catalog
+// action, which is the very fact under test.
 
-package ee
+package common
 
 import (
 	"encoding/json"
@@ -66,10 +71,14 @@ var credentialRoutes = []string{
 	"rotate_pat",
 }
 
-// groupGetAction is an action every tier serves on gitlab_group, the
-// positive control that keeps the dynamic listing check from passing on a
-// listing that holds nothing.
-const groupGetAction = "group.get"
+// groupGetAction is an action every tier serves on gitlab_group, and
+// groupGetTool the tool the individual surface registers for it: the positive
+// controls that keep the dynamic and individual listing checks from passing
+// on a listing that holds nothing.
+const (
+	groupGetAction = "group.get"
+	groupGetTool   = "gitlab_group_get"
+)
 
 // TestGroupCredentials_SelfManaged_ServesNoInventoryAction asks the binary
 // on every surface whether it serves the credentials inventory, and checks
@@ -99,12 +108,16 @@ func TestGroupCredentials_SelfManaged_ServesNoInventoryAction(t *testing.T) {
 }
 
 // assertNoCredentialTool checks the individual surface's listing for the
-// inventory's tools.
+// inventory's tools, held first to listing gitlab_group_get, which every tier
+// serves, so a listing that holds nothing proves nothing.
 func assertNoCredentialTool(e *harness.Env, s *harness.Session) {
 	e.T.Helper()
 	served := map[string]bool{}
 	for _, tool := range s.Tools() {
 		served[tool] = true
+	}
+	if !served[groupGetTool] {
+		e.T.Fatalf("the individual session does not serve %s, so the absence of the inventory's tools says nothing", groupGetTool)
 	}
 	for _, tool := range credentialIndividualTools {
 		if served[tool] {
@@ -201,6 +214,11 @@ func assertCredentialActionUnknown(e *harness.Env, s *harness.Session) {
 		text := credentialResultText(executed)
 		if !strings.Contains(text, "unknown action") {
 			e.T.Errorf("executing %s answered %q, want the answer an action the catalog does not have gets", action, firstLine(text))
+		}
+		// The answer of an action the tier withholds names a tier to pin,
+		// which no tier of a self-managed instance would serve.
+		if strings.Contains(text, "is not available") {
+			e.T.Errorf("executing %s answered %q, which names the action as withheld rather than absent", action, firstLine(text))
 		}
 	}
 }

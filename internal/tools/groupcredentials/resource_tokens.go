@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/hashicorp/go-retryablehttp"
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
@@ -49,6 +50,19 @@ const (
 	inventoryPermissionHint    = "the inventory requires Ultimate and the Owner role in the top-level group"
 )
 
+// The second meaning a 403 has on a route that names a token. Past the
+// permission check every inventory route makes, ee/lib/api/manage/groups.rb
+// answers a plain 403 to the group's owner as well when the token is not one
+// the inventory holds: a personal access token whose user is neither an
+// enterprise user nor a service account of the group, or a resource access
+// token that is not a bot's of a group or project in the group's hierarchy.
+// That cause is named first, since the license and the role are what the
+// caller most likely has already.
+const (
+	personalTokenOwnerHint = "GitLab answers 403 even to the group's owner when the token's user is neither an enterprise user nor a service account of the group; otherwise " + inventoryPermissionHint
+	resourceTokenOwnerHint = "GitLab answers 403 even to the group's owner when the token is not a bot's token of a group or project in the group's hierarchy; otherwise " + inventoryPermissionHint
+)
+
 // wrapInventoryErr wraps a refused inventory request: the availability hint
 // on a 404, that hint with the license and role on an answer that leaves a
 // missing permission open, and GitLab's message alone otherwise.
@@ -61,6 +75,27 @@ func wrapInventoryErr(op string, err error, hint string) error {
 	default:
 		return toolutil.WrapErrWithMessage(op, err)
 	}
+}
+
+// wrapTokenErr is wrapInventoryErr for a route that names a token, whose 403
+// does not only mean a missing permission: there the hint names the token
+// GitLab refuses to touch before the license and the role (ownerHint). The
+// status is checked beside IsPermissionRefusal, so a fine-grained grant
+// refusal and a refused account keep wrapInventoryErr's answer.
+func wrapTokenErr(op string, err error, hint, ownerHint string) error {
+	if toolutil.IsHTTPStatus(err, http.StatusForbidden) && toolutil.IsPermissionRefusal(err) {
+		return toolutil.WrapErrWithHint(op, err, hint+"; "+ownerHint)
+	}
+	return wrapInventoryErr(op, err, hint)
+}
+
+// newInventoryRequest builds an inventory request bound to the caller's
+// context. It is a package variable so a test can reach the construction
+// failure, which no input reaches: every path escapes the group it
+// interpolates, so it always unescapes, the query and the body always
+// encode, and the one option passed never fails.
+var newInventoryRequest = func(ctx context.Context, client *gitlabclient.Client, method, path string, opt any) (*retryablehttp.Request, error) {
+	return client.GL().NewRequest(method, path, opt, []gl.RequestOptionFunc{gl.WithContext(ctx)})
 }
 
 // ListResourceTokensInput filters the group and project access tokens under
@@ -188,7 +223,7 @@ func ListResourceTokens(ctx context.Context, client *gitlabclient.Client, in Lis
 		return ResourceTokenListOutput{}, err
 	}
 	path := fmt.Sprintf(resourceTokensPath, gl.PathEscape(in.GroupID.String()))
-	req, err := client.GL().NewRequest(http.MethodGet, path, &query, []gl.RequestOptionFunc{gl.WithContext(ctx)})
+	req, err := newInventoryRequest(ctx, client, http.MethodGet, path, &query)
 	if err != nil {
 		return ResourceTokenListOutput{}, toolutil.WrapErr(opListResourceTokens, err)
 	}
@@ -239,12 +274,12 @@ func RevokeResourceToken(ctx context.Context, client *gitlabclient.Client, in Re
 		return err
 	}
 	path := fmt.Sprintf(resourceTokenPath, gl.PathEscape(in.GroupID.String()), in.TokenID)
-	req, err := client.GL().NewRequest(http.MethodDelete, path, nil, []gl.RequestOptionFunc{gl.WithContext(ctx)})
+	req, err := newInventoryRequest(ctx, client, http.MethodDelete, path, nil)
 	if err != nil {
 		return toolutil.WrapErrWithMessage(opRevokeResourceToken, err)
 	}
 	if _, err = client.GL().Do(req, nil); err != nil {
-		return wrapInventoryErr(opRevokeResourceToken, err, resourceTokenHint)
+		return wrapTokenErr(opRevokeResourceToken, err, resourceTokenHint, resourceTokenOwnerHint)
 	}
 	return nil
 }
@@ -257,7 +292,7 @@ func RotateResourceToken(ctx context.Context, client *gitlabclient.Client, in Ro
 		return ResourceTokenOutput{}, err
 	}
 	path := fmt.Sprintf(resourceTokenRotatePath, gl.PathEscape(in.GroupID.String()), in.TokenID)
-	return rotate(ctx, client, opRotateResourceToken, path, in.ExpiresAt, resourceTokenHint)
+	return rotate(ctx, client, opRotateResourceToken, path, in.ExpiresAt, resourceTokenHint, resourceTokenOwnerHint)
 }
 
 // RotatePersonalToken rotates an enterprise user's personal access token,
@@ -268,7 +303,7 @@ func RotatePersonalToken(ctx context.Context, client *gitlabclient.Client, in Ro
 		return ResourceTokenOutput{}, err
 	}
 	path := fmt.Sprintf(personalTokenRotatePath, gl.PathEscape(in.GroupID.String()), in.TokenID)
-	out, err := rotate(ctx, client, opRotatePAT, path, in.ExpiresAt, personalTokenRotateHint)
+	out, err := rotate(ctx, client, opRotatePAT, path, in.ExpiresAt, personalTokenRotateHint, personalTokenOwnerHint)
 	out.Personal = err == nil
 	return out, err
 }
@@ -276,18 +311,18 @@ func RotatePersonalToken(ctx context.Context, client *gitlabclient.Client, in Ro
 // rotate sends a rotation with the expiry given and decodes the new token.
 // The token reaches the output and nothing else: an error carries GitLab's
 // refusal, which never holds one.
-func rotate(ctx context.Context, client *gitlabclient.Client, op, path, expiresAt, hint string) (ResourceTokenOutput, error) {
+func rotate(ctx context.Context, client *gitlabclient.Client, op, path, expiresAt, hint, ownerHint string) (ResourceTokenOutput, error) {
 	body := rotateBody{}
 	if err := toolutil.ParseDateInputs(toolutil.DateInput{Field: "expires_at", Value: expiresAt, Dest: &body.ExpiresAt}); err != nil {
 		return ResourceTokenOutput{}, fmt.Errorf("%s: %w", op, err)
 	}
-	req, err := client.GL().NewRequest(http.MethodPost, path, &body, []gl.RequestOptionFunc{gl.WithContext(ctx)})
+	req, err := newInventoryRequest(ctx, client, http.MethodPost, path, &body)
 	if err != nil {
 		return ResourceTokenOutput{}, toolutil.WrapErrWithMessage(op, err)
 	}
 	var rotated tokenResponse
 	if _, err = client.GL().Do(req, &rotated); err != nil {
-		return ResourceTokenOutput{}, wrapInventoryErr(op, err, hint)
+		return ResourceTokenOutput{}, wrapTokenErr(op, err, hint, ownerHint)
 	}
 	out := toResourceTokenOutput(rotated)
 	out.Token = rotated.Token
