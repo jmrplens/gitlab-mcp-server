@@ -34,7 +34,17 @@ const (
 	// then the system-out and the system-err, so the head is the part that
 	// says why the case failed. With [maxReportTestCases] it bounds the
 	// output of the cases to about the megabyte one artifact read returns.
+	// A stack_trace is cut to the same head, should a parser ever fill it.
 	maxTestCaseOutputBytes = 4 << 10
+	// maxTestCaseFieldBytes is the head of a case's name, classname and
+	// file that is published, 512 bytes, and the longest attachment_url:
+	// GitLab's JUnit parser copies each from the uploaded file without a
+	// limit, and a self-managed instance accepts a JUnit artifact of any
+	// size by default. An attachment_url over it is left out, since the
+	// head of an address leads somewhere else. With the two bounds above,
+	// one case publishes at most about 10 KiB of GitLab's text and the
+	// report about 2.5 MiB, the stack traces' share of it null today.
+	maxTestCaseFieldBytes = 512
 )
 
 // The statuses GitLab gives a test case (Gitlab::Ci::Reports::TestCase) that
@@ -59,6 +69,7 @@ type TestCaseOutput struct {
 	StackTrace            *string               `json:"stack_trace"`
 	RecentFailures        *RecentFailuresOutput `json:"recent_failures"`
 	AttachmentURL         string                `json:"attachment_url,omitempty"`
+	FieldsTruncated       bool                  `json:"fields_truncated,omitempty" jsonschema:"Set when name, classname, file or stack_trace is only the head of what GitLab sent, or attachment_url was too long to publish and is left out"`
 }
 
 // RecentFailuresOutput mirrors gl.RecentFailures: how often the case failed
@@ -208,7 +219,8 @@ func failingPrefix(cases []*gl.PipelineTestCases) int {
 }
 
 // testCaseOutputs converts the cases a suite publishes, each system_output
-// bounded to [maxTestCaseOutputBytes].
+// and stack_trace bounded to [maxTestCaseOutputBytes] and each name,
+// classname, file and attachment_url to [maxTestCaseFieldBytes].
 func testCaseOutputs(cases []*gl.PipelineTestCases) []TestCaseOutput {
 	out := make([]TestCaseOutput, 0, len(cases))
 	for _, c := range cases {
@@ -218,19 +230,24 @@ func testCaseOutputs(cases []*gl.PipelineTestCases) []TestCaseOutput {
 		output, truncated := boundedSystemOutput(c.SystemOutput)
 		tc := TestCaseOutput{
 			Status:                c.Status,
-			Name:                  c.Name,
-			Classname:             c.Classname,
-			File:                  c.File,
+			Name:                  textHead(c.Name, maxTestCaseFieldBytes),
+			Classname:             textHead(c.Classname, maxTestCaseFieldBytes),
+			File:                  textHead(c.File, maxTestCaseFieldBytes),
 			ExecutionTime:         c.ExecutionTime,
 			SystemOutput:          output,
 			SystemOutputTruncated: truncated,
-			AttachmentURL:         c.AttachmentURL,
+		}
+		if len(c.AttachmentURL) <= maxTestCaseFieldBytes {
+			tc.AttachmentURL = c.AttachmentURL
 		}
 		// GitLab sends null where no parser set a stack trace, which is
 		// every case today; client-go reads it as "".
 		if c.StackTrace != "" {
-			tc.StackTrace = new(c.StackTrace)
+			tc.StackTrace = new(textHead(c.StackTrace, maxTestCaseOutputBytes))
 		}
+		tc.FieldsTruncated = len(tc.Name) < len(c.Name) || len(tc.Classname) < len(c.Classname) ||
+			len(tc.File) < len(c.File) || len(tc.AttachmentURL) < len(c.AttachmentURL) ||
+			len(c.StackTrace) > maxTestCaseOutputBytes
 		if c.RecentFailures != nil {
 			tc.RecentFailures = &RecentFailuresOutput{Count: c.RecentFailures.Count, BaseBranch: c.RecentFailures.BaseBranch}
 		}

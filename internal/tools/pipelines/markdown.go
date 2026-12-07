@@ -213,7 +213,9 @@ func FormatVariablesMarkdown(out VariablesOutput) string {
 // What the Markdown of one test report shows of its cases: the failed and
 // errored ones only, since the passed and skipped ones are in the structured
 // test_cases and a model reading the text wants to know what broke. The two
-// bound the failure output to the 100 KiB one job trace read returns.
+// bound the failure output to the 100 KiB one job trace read returns; the
+// name, classname and file each case adds, the name twice, are already cut
+// to [maxTestCaseFieldBytes], so the whole list stays within about 200 KiB.
 const (
 	// maxMarkdownFailingCases is the most failed or errored cases the
 	// Markdown lists.

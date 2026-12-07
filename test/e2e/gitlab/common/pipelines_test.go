@@ -95,8 +95,8 @@ const (
 // the cases in GitLab's order, errored and failed first whatever order the
 // file wrote them in, with the failure text and the skipped case's parsed
 // element, and names the suite it could not parse with its reason and no
-// case; the summary publishes total as GitLab sends it and the same
-// suite_error. GitLab writes the summary's rows when each job finishes, in a
+// case; the summary publishes total as GitLab sends it, the suite's
+// suite_error on the total as on the suite. GitLab writes the summary's rows when each job finishes, in a
 // background job, so it is polled.
 func TestPipeline_TestReport_PublishesCasesAndSuiteErrors(t *testing.T) {
 	e := harness.New(t, harness.Needs(harness.NeedRunner), harness.Locks(harness.LockRunner))
@@ -123,6 +123,9 @@ func TestPipeline_TestReport_PublishesCasesAndSuiteErrors(t *testing.T) {
 			func(out pipelines.TestReportSummaryOutput) bool { return len(out.TestSuites) == 2 })
 		if summary.Total.Count != 4 || summary.Total.Failed != 1 || summary.Total.Error != 1 {
 			e.T.Errorf("the summary's total = %+v, want 4 cases with one failed and one errored", summary.Total)
+		}
+		if summary.Total.SuiteError == nil || *summary.Total.SuiteError == "" {
+			e.T.Errorf("the summary's total has suite_error %v, want the reason %s did not parse", summary.Total.SuiteError, junitBrokenSuite)
 		}
 		for _, suite := range summary.TestSuites {
 			if (suite.Name == junitBrokenSuite) != (suite.SuiteError != nil) {

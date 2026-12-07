@@ -322,6 +322,12 @@ func TestKeptTestCases_ReportBudget_GoesToFailuresFirst(t *testing.T) {
 			[]int{100, 70, 80},
 		},
 		{"a suite over its own bound", [][]string{failing(150)}, []int{100}},
+		{"failures alone over the report's budget", [][]string{failing(100), failing(100), failing(100)}, []int{100, 100, 50}},
+		{
+			"a passing case gets nothing once failures used the budget",
+			[][]string{failing(100), failing(100), append(failing(60), passing(10)...)},
+			[]int{100, 100, 50},
+		},
 		{"no suites", nil, []int{}},
 	}
 	for _, tt := range tests {
@@ -391,6 +397,90 @@ func TestTestCaseOutputs_StackTrace_PublishesWhatGitLabSent(t *testing.T) {
 	got := testCaseOutputs([]*gl.PipelineTestCases{{Status: testCaseStatusFailed, StackTrace: "at spec.rb:3"}})
 	if len(got) != 1 || got[0].StackTrace == nil || *got[0].StackTrace != "at spec.rb:3" {
 		t.Errorf("testCaseOutputs() = %#v, want the stack trace", got)
+	}
+}
+
+// TestTestCaseOutputs_CopiedFields_AreCutToTheirHead holds the strings a case
+// copies from the uploaded JUnit file, which GitLab does not cut: a name,
+// classname or file over [maxTestCaseFieldBytes] keeps its head on a whole
+// rune, a stack trace over [maxTestCaseOutputBytes] keeps its head, an
+// attachment_url over the field bound is left out, and fields_truncated says
+// so; a field at its bound is published whole and sets nothing.
+func TestTestCaseOutputs_CopiedFields_AreCutToTheirHead(t *testing.T) {
+	atBound := strings.Repeat("n", maxTestCaseFieldBytes)
+	straddling := strings.Repeat("n", maxTestCaseFieldBytes-1) + "é"
+	overBound := strings.Repeat("n", 4<<20)
+	traceAtBound := strings.Repeat("s", maxTestCaseOutputBytes)
+	url := "https://gitlab.example.com/a/b/-/jobs/1/artifacts/file/" + atBound
+	tests := []struct {
+		name          string
+		in            gl.PipelineTestCases
+		want          TestCaseOutput
+		wantTruncated bool
+	}{
+		{
+			"every field at its bound",
+			gl.PipelineTestCases{Name: atBound, Classname: atBound, File: atBound, AttachmentURL: atBound, StackTrace: traceAtBound},
+			TestCaseOutput{Name: atBound, Classname: atBound, File: atBound, AttachmentURL: atBound, StackTrace: new(traceAtBound)},
+			false,
+		},
+		{"a name of megabytes", gl.PipelineTestCases{Name: overBound}, TestCaseOutput{Name: atBound}, true},
+		{"a name with a rune across the bound", gl.PipelineTestCases{Name: straddling}, TestCaseOutput{Name: atBound[:maxTestCaseFieldBytes-1]}, true},
+		{"a classname over the bound", gl.PipelineTestCases{Classname: overBound}, TestCaseOutput{Classname: atBound}, true},
+		{"a file over the bound", gl.PipelineTestCases{File: overBound}, TestCaseOutput{File: atBound}, true},
+		{"an attachment_url over the bound", gl.PipelineTestCases{AttachmentURL: url}, TestCaseOutput{}, true},
+		{
+			"a stack trace over its bound",
+			gl.PipelineTestCases{StackTrace: traceAtBound + "s"},
+			TestCaseOutput{StackTrace: new(traceAtBound)},
+			true,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			in := tt.in
+			got := testCaseOutputs([]*gl.PipelineTestCases{&in})
+			if len(got) != 1 {
+				t.Fatalf("testCaseOutputs() published %d cases, want 1", len(got))
+			}
+			c := got[0]
+			if c.Name != tt.want.Name || c.Classname != tt.want.Classname || c.File != tt.want.File || c.AttachmentURL != tt.want.AttachmentURL {
+				t.Errorf("fields are %d, %d, %d and %d bytes (name, classname, file, attachment_url), want %d, %d, %d and %d",
+					len(c.Name), len(c.Classname), len(c.File), len(c.AttachmentURL),
+					len(tt.want.Name), len(tt.want.Classname), len(tt.want.File), len(tt.want.AttachmentURL))
+			}
+			if (c.StackTrace == nil) != (tt.want.StackTrace == nil) || (c.StackTrace != nil && *c.StackTrace != *tt.want.StackTrace) {
+				t.Errorf("stack_trace is not the head of what GitLab sent")
+			}
+			if c.FieldsTruncated != tt.wantTruncated {
+				t.Errorf("fields_truncated = %v, want %v", c.FieldsTruncated, tt.wantTruncated)
+			}
+		})
+	}
+}
+
+// TestFormatTestReportMarkdown_OversizedName_IsCutInTheTableAndHeading reads
+// a report whose failing case has a name of megabytes: the structured case
+// and the Markdown's table row and fence heading each carry the name's head
+// and nothing past it, so the text stays within the field bound.
+func TestFormatTestReportMarkdown_OversizedName_IsCutInTheTableAndHeading(t *testing.T) {
+	body := `{"test_suites":[{"name":"unit","failed_count":1,"total_count":1,"test_cases":[{"status":"failed","name":"` +
+		strings.Repeat("n", 4<<20) + `","system_output":"boom"}]}]}`
+	client := testutil.NewTestClient(t, respondOn(t, pathPipeline10+"/test_report", body))
+	out, err := GetTestReport(context.Background(), client, GetInput{ProjectID: "42", PipelineID: 10})
+	if err != nil {
+		t.Fatalf("GetTestReport() error = %v", err)
+	}
+	if c := out.TestSuites[0].TestCases[0]; len(c.Name) != maxTestCaseFieldBytes || !c.FieldsTruncated {
+		t.Errorf("published name is %d bytes with fields_truncated %v, want %d and true", len(c.Name), c.FieldsTruncated, maxTestCaseFieldBytes)
+	}
+	md := FormatTestReportMarkdown(out)
+	head := strings.Repeat("n", maxTestCaseFieldBytes)
+	if got := strings.Count(md, head); got != 2 {
+		t.Errorf("the name's head appears %d times in the Markdown, want 2 (table row and heading)", got)
+	}
+	if strings.Contains(md, head+"n") {
+		t.Error("the Markdown carries the name past its head")
 	}
 }
 
