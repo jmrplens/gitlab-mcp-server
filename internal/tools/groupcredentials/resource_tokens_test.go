@@ -228,8 +228,10 @@ func TestResourceTokens_SelfManaged_RefusalNamesGitLabCom(t *testing.T) {
 
 // TestResourceTokens_Refusals_NameTheLicenseAndRoleOnlyForAPermissionRefusal
 // holds the license and role clause to an answer that leaves a missing
-// permission open: a 403 carries it, while a 404, a 401 GitLab said was
-// about the token and a conflict do not.
+// permission open: a 403 and a 401 that carries no RFC 6750 error code carry
+// it, since GitLab refuses a missing permission with 401 at a family of REST
+// routes, while a 404, a 401 GitLab said was about the token and a conflict
+// do not.
 func TestResourceTokens_Refusals_NameTheLicenseAndRoleOnlyForAPermissionRefusal(t *testing.T) {
 	tests := []struct {
 		name      string
@@ -238,6 +240,7 @@ func TestResourceTokens_Refusals_NameTheLicenseAndRoleOnlyForAPermissionRefusal(
 		wantOwner bool
 	}{
 		{name: "forbidden", status: http.StatusForbidden, body: `{"message":"403 Forbidden"}`, wantOwner: true},
+		{name: "unauthorized without a token error", status: http.StatusUnauthorized, body: `{"message":"401 Unauthorized"}`, wantOwner: true},
 		{name: "not found", status: http.StatusNotFound, body: `{"error":"404 Not Found"}`},
 		{name: "rejected token", status: http.StatusUnauthorized, body: `{"error":"invalid_token","error_description":"Token is expired."}`},
 		{name: "conflict", status: http.StatusConflict, body: `{"message":"409 Conflict"}`},

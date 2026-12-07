@@ -15,7 +15,11 @@ package modelcorpus
 // is the feature around them rather than the call: a project service account
 // is a Free action on an instance whose license lets a project have one. The
 // tier a case declares is the tier its steps need and nothing else, which is
-// why some cases in this file declare none.
+// why some cases in this file declare none. MT-134 is Free for another
+// reason: it revoked through the credentials inventory, an Ultimate surface,
+// until the catalog withheld that from every self-managed instance (issue
+// 2002), and now revokes through the group's own token routes, as its reading
+// twin MT-133 in licensed_read.go does.
 //
 // Two texts changed after the port, and both change what the model is asked:
 //

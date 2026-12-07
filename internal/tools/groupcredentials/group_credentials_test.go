@@ -127,8 +127,10 @@ func TestGroupCredential404Hints(t *testing.T) {
 // TestGroupCredentials_Refusals_NameTheLicenseAndRoleOnlyForAPermissionRefusal
 // holds the token and SSH key handlers to the rule the resource token ones
 // follow: the license and the role are named only on an answer that leaves a
-// missing permission open (toolutil.IsPermissionRefusal), a 403 here, while a
-// 404, a 401 GitLab said was about the token and a conflict do not name them.
+// missing permission open (toolutil.IsPermissionRefusal), a 403 or a 401 that
+// carries no RFC 6750 error code here, since GitLab refuses a missing
+// permission with 401 at a family of REST routes, while a 404, a 401 GitLab
+// said was about the token and a conflict do not name them.
 // A 404 keeps the hint that says where GitLab serves the inventory.
 func TestGroupCredentials_Refusals_NameTheLicenseAndRoleOnlyForAPermissionRefusal(t *testing.T) {
 	tests := []struct {
@@ -139,6 +141,7 @@ func TestGroupCredentials_Refusals_NameTheLicenseAndRoleOnlyForAPermissionRefusa
 		wantDotCom bool
 	}{
 		{name: "forbidden", status: http.StatusForbidden, body: `{"message":"403 Forbidden"}`, wantRole: true, wantDotCom: true},
+		{name: "unauthorized without a token error", status: http.StatusUnauthorized, body: `{"message":"401 Unauthorized"}`, wantRole: true, wantDotCom: true},
 		{name: "not found", status: http.StatusNotFound, body: `{"message":"404 Not Found"}`, wantDotCom: true},
 		{name: "rejected token", status: http.StatusUnauthorized, body: `{"error":"invalid_token","error_description":"Token is expired."}`},
 		{name: "conflict", status: http.StatusConflict, body: `{"message":"409 Conflict"}`},

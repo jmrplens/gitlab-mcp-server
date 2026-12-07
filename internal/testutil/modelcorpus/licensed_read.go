@@ -11,7 +11,12 @@ package modelcorpus
 // whether a step is a read is the catalog. A couple of cases here therefore
 // change something (dismissing a vulnerability, scheduling a storage move):
 // they sit beside the reads because that is the surface they exercise, and the
-// report groups them by what the catalog says rather than by this file.
+// report groups them by what the catalog says rather than by this file. For
+// the same reason a case can stay here after its steps became Free: MT-133
+// read the credentials inventory, an Ultimate surface, until the catalog
+// withheld it from every self-managed instance (issue 2002), and now reads the
+// group's own access tokens, so it declares the Free tier, as its revoking
+// twin MT-134 does in licensed_destructive.go.
 //
 // A case that reads a collection runs in the shared world, because an empty
 // collection is a perfectly good answer to "list the Geo sites" and the

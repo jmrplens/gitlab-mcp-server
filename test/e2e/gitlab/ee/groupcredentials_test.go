@@ -51,12 +51,32 @@ var credentialIndividualTools = []string{
 	"gitlab_group_credential_rotate_pat",
 }
 
+// credentialRoutes are the eight actions of the inventory as GitLab.com is
+// served them, without the prefix of the surface that names them: a route of
+// gitlab_group on the meta surface after credentialRoutePrefix, an action ID
+// on the dynamic one after credentialActionPrefix.
+var credentialRoutes = []string{
+	"list_pats",
+	"list_ssh_keys",
+	"revoke_pat",
+	"delete_ssh_key",
+	"list_resource_tokens",
+	"revoke_resource_token",
+	"rotate_resource_token",
+	"rotate_pat",
+}
+
+// groupGetAction is an action every tier serves on gitlab_group, the
+// positive control that keeps the dynamic listing check from passing on a
+// listing that holds nothing.
+const groupGetAction = "group.get"
+
 // TestGroupCredentials_SelfManaged_ServesNoInventoryAction asks the binary
 // on every surface whether it serves the credentials inventory, and checks
 // that it does not: the individual surface registers none of its eight
 // tools, the meta surface's gitlab_group carries none of its routes, and on
-// the dynamic surface find lists none of its actions and execute answers one
-// as an action the catalog does not have.
+// the dynamic surface the listing holds none of its actions, find lists none
+// of them and execute answers each as an action the catalog does not have.
 //
 // Replaces: TestEE_MetaGroupEnterpriseOperations
 func TestGroupCredentials_SelfManaged_ServesNoInventoryAction(t *testing.T) {
@@ -97,7 +117,6 @@ func assertNoCredentialTool(e *harness.Env, s *harness.Session) {
 // its description and its input schema, for a route of the inventory.
 func assertNoCredentialRoute(e *harness.Env, s *harness.Session) {
 	e.T.Helper()
-	routes := []string{"list_pats", "list_ssh_keys", "revoke_pat", "delete_ssh_key", "list_resource_tokens", "revoke_resource_token", "rotate_resource_token", "rotate_pat"}
 	for _, tool := range s.ToolDefinitions() {
 		if tool.Name != metaGroupTool {
 			continue
@@ -107,7 +126,7 @@ func assertNoCredentialRoute(e *harness.Env, s *harness.Session) {
 			e.T.Fatalf("encoding the %s input schema: %v", metaGroupTool, err)
 		}
 		for _, text := range []string{tool.Description, string(schema)} {
-			for _, route := range routes {
+			for _, route := range credentialRoutes {
 				if strings.Contains(text, credentialRoutePrefix+route) {
 					e.T.Errorf("the meta session's %s offers the route %s on a self-managed instance", metaGroupTool, credentialRoutePrefix+route)
 				}
@@ -118,12 +137,29 @@ func assertNoCredentialRoute(e *harness.Env, s *harness.Session) {
 	e.T.Errorf("the meta session does not serve %s, so the absence of the inventory's routes says nothing", metaGroupTool)
 }
 
-// assertCredentialActionUnknown asks find for the inventory and execute for
-// one of its actions on the dynamic surface. Both go through Raw: find is
-// discovery, and the execute names an action the catalog does not have, so
-// neither is a call the coverage report credits.
+// assertCredentialActionUnknown checks the dynamic surface three ways: the
+// session's action listing holds none of the inventory's actions, which does
+// not depend on how find ranks a query and is held to group.get as a positive
+// control; find, asked for the inventory, lists none of them; and execute
+// answers every one of the eight as an action the catalog does not have.
+// Find and execute go through Raw: find is discovery, and each execute names
+// an action the catalog does not have, so neither is a call the coverage
+// report credits.
 func assertCredentialActionUnknown(e *harness.Env, s *harness.Session) {
 	e.T.Helper()
+
+	listsGroupGet := false
+	for _, action := range s.Actions() {
+		if string(action) == groupGetAction {
+			listsGroupGet = true
+		}
+		if strings.HasPrefix(string(action), credentialActionPrefix) {
+			e.T.Errorf("the dynamic session serves the action %s on a self-managed instance, which answers its route with 404", action)
+		}
+	}
+	if !listsGroupGet {
+		e.T.Errorf("the dynamic session does not serve %s, so the absence of the inventory's actions says nothing", groupGetAction)
+	}
 
 	found, err := s.Raw(&mcp.CallToolParams{
 		Name:      dynamictools.FindActionToolName,
@@ -149,20 +185,23 @@ func assertCredentialActionUnknown(e *harness.Env, s *harness.Session) {
 		}
 	}
 
-	action := credentialActionPrefix + "list_pats"
-	executed, err := s.Raw(&mcp.CallToolParams{
-		Name:      dynamictools.ExecuteActionToolName,
-		Arguments: map[string]any{"action": action, "params": map[string]any{"group_id": "1"}},
-	})
-	if err != nil {
-		e.T.Fatalf("executing %s: %v", action, err)
-	}
-	if executed == nil || !executed.IsError {
-		e.T.Fatalf("executing %s answered %+v, want a refusal", action, executed)
-	}
-	text := credentialResultText(executed)
-	if !strings.Contains(text, "unknown action") {
-		e.T.Errorf("executing %s answered %q, want the answer an action the catalog does not have gets", action, firstLine(text))
+	for _, route := range credentialRoutes {
+		action := credentialActionPrefix + route
+		executed, execErr := s.Raw(&mcp.CallToolParams{
+			Name:      dynamictools.ExecuteActionToolName,
+			Arguments: map[string]any{"action": action, "params": map[string]any{"group_id": "1"}},
+		})
+		if execErr != nil {
+			e.T.Fatalf("executing %s: %v", action, execErr)
+		}
+		if executed == nil || !executed.IsError {
+			e.T.Errorf("executing %s answered %+v, want a refusal", action, executed)
+			continue
+		}
+		text := credentialResultText(executed)
+		if !strings.Contains(text, "unknown action") {
+			e.T.Errorf("executing %s answered %q, want the answer an action the catalog does not have gets", action, firstLine(text))
+		}
 	}
 }
 
