@@ -600,8 +600,8 @@ type secretShallowHides struct {
 	secretHiddenName
 }
 
-// secretTwinA and secretTwinB promote the same name at the same depth, which
-// is the case under test and the one govet's structtag check reports.
+// secretTwinA and secretTwinB promote the same name at the same depth when
+// embedSideBySide embeds both, which is the case under test.
 type (
 	secretTwinA struct {
 		Key string `json:"key" secret:"true"`
@@ -609,12 +609,19 @@ type (
 	secretTwinB struct {
 		Key string `json:"key"`
 	}
-	//nolint:govet // two embeds promoting one JSON name at one depth is the ambiguity the test pins.
-	secretTwins struct {
-		secretTwinA
-		secretTwinB
-	}
 )
+
+// embedSideBySide builds, at run time, a struct that embeds first and second
+// at the same depth. A struct declared that way in the source is the
+// ambiguity the tests pin, and also what the structtag check of go vet
+// reports as a repeated JSON tag, which the plain `go vet ./...` of CI does
+// not let a nolint comment excuse.
+func embedSideBySide(first, second reflect.Type) reflect.Type {
+	return reflect.StructOf([]reflect.StructField{
+		{Name: "First", Type: first, Anonymous: true},
+		{Name: "Second", Type: second, Anonymous: true},
+	})
+}
 
 // TestRedactSecretParams_PromotedNames_FollowDominance verifies a JSON name
 // is redacted as the field encoding/json decodes it into: the shallowest one,
@@ -643,7 +650,7 @@ func TestRedactSecretParams_PromotedNames_FollowDominance(t *testing.T) {
 		},
 		{
 			name:   "two embeds at the same depth",
-			rt:     reflect.TypeFor[secretTwins](),
+			rt:     embedSideBySide(reflect.TypeFor[secretTwinA](), reflect.TypeFor[secretTwinB]()),
 			params: map[string]any{"key": "k"},
 			want:   map[string]any{"key": RedactedSecretValue},
 		},
@@ -697,8 +704,8 @@ func TestIsSecretField_ReadsEveryMode(t *testing.T) {
 
 // secretUndeclaredInput holds objects whose structs declare no secret: one
 // directly, a list of them, and through two embeds that promote one JSON
-// name at the same depth, one of which holds a secret and one of which does
-// not.
+// name at the same depth once embedSideBySide embeds them, one of which holds
+// a secret and one of which does not.
 type (
 	secretTwinPlain struct {
 		Inner secretPlainNested `json:"inner"`
@@ -708,16 +715,6 @@ type (
 	}
 	secretTwinPlainToo struct {
 		Inner secretPlainNested `json:"inner"`
-	}
-	//nolint:govet // two embeds promoting one JSON name at one depth is the ambiguity the test pins.
-	secretStructTwins struct {
-		secretTwinPlain
-		secretTwinSecret
-	}
-	//nolint:govet // two embeds promoting one JSON name at one depth is the ambiguity the test pins.
-	secretPlainTwins struct {
-		secretTwinPlain
-		secretTwinPlainToo
 	}
 	secretUndeclaredInput struct {
 		Name  string              `json:"name"`
@@ -767,13 +764,13 @@ func TestRedactSecretParams_UndeclaredMembers_ReadAsFreeForm(t *testing.T) {
 		},
 		{
 			name:   "embeds sharing a name, one holding a secret",
-			rt:     reflect.TypeFor[secretStructTwins](),
+			rt:     embedSideBySide(reflect.TypeFor[secretTwinPlain](), reflect.TypeFor[secretTwinSecret]()),
 			params: map[string]any{"inner": map[string]any{"secret_access_key": "w", "label": "a"}},
 			want:   map[string]any{"inner": map[string]any{"secret_access_key": RedactedSecretValue, "label": "a"}},
 		},
 		{
 			name:   "embeds sharing a name, neither holding a secret",
-			rt:     reflect.TypeFor[secretPlainTwins](),
+			rt:     embedSideBySide(reflect.TypeFor[secretTwinPlain](), reflect.TypeFor[secretTwinPlainToo]()),
 			params: map[string]any{"inner": map[string]any{"label": "a", "token": "t"}},
 			want:   map[string]any{"inner": map[string]any{"label": "a", "token": RedactedSecretValue}},
 		},
