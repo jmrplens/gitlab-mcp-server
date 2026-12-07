@@ -7,8 +7,10 @@ package epics
 import (
 	"context"
 	"io"
+	"maps"
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -202,6 +204,46 @@ func TestCatalogSurface_UpdateRemovals_PassTheServedSchema(t *testing.T) {
 			}
 			if value, present := widget[leaf.field]; !present || value != nil {
 				t.Errorf("%s.%s = %#v (present %v), want null", leaf.widget, leaf.field, value, present)
+			}
+		})
+	}
+}
+
+// TestCatalogSurface_UpdateHealthStatusMisuse_IsRefusedBeforeAnyRequest calls
+// the epic update's catalog route, which every surface dispatches to, with
+// the two ways of asking to remove the health status that it refuses: an
+// empty health_status, which nothing before the handler refuses on the
+// dynamic surface since the served enum lists non-empty strings only, and
+// clear_health_status beside a health_status. Each is refused with an error
+// naming clear_health_status before any request reaches GitLab (issue 1508).
+func TestCatalogSurface_UpdateHealthStatusMisuse_IsRefusedBeforeAnyRequest(t *testing.T) {
+	var requests atomic.Int64
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		requests.Add(1)
+		testutil.RespondJSON(w, http.StatusInternalServerError, `{"message":"unexpected request"}`)
+	}))
+	route := epicSpecsByTool(t, ActionSpecs(client))["gitlab_epic_update"].Route
+	for _, tc := range []struct {
+		name   string
+		params map[string]any
+		want   string
+	}{
+		{"an empty health status", map[string]any{"health_status": ""}, `health_status "" is not a health status`},
+		{"the flag beside a health status", map[string]any{"health_status": "onTrack", "clear_health_status": true}, "cannot be sent together"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			requests.Store(0)
+			params := map[string]any{"full_path": testFullPath, "epic_iid": 1}
+			maps.Copy(params, tc.params)
+			_, err := route.Handler(context.Background(), params)
+			if err == nil {
+				t.Fatalf("Handler(%v) error = nil, want a refusal", params)
+			}
+			if !strings.Contains(err.Error(), tc.want) || !strings.Contains(err.Error(), "clear_health_status") {
+				t.Errorf("Handler(%v) error = %q, want one saying %q and naming clear_health_status", params, err, tc.want)
+			}
+			if got := requests.Load(); got != 0 {
+				t.Errorf("Handler(%v) sent %d request(s) before refusing, want none", params, got)
 			}
 		})
 	}

@@ -84,10 +84,8 @@ func (rule *enumRule) refuse(path string, value any) error {
 	}
 	if rule.properties != nil {
 		if object, ok := value.(map[string]any); ok {
-			for _, name := range slices.Sorted(maps.Keys(rule.properties)) {
-				if err := rule.properties[name].refuse(joinParamPath(path, name), object[name]); err != nil {
-					return err
-				}
+			if err := rule.refuseProperties(path, object); err != nil {
+				return err
 			}
 		}
 	}
@@ -97,6 +95,26 @@ func (rule *enumRule) refuse(path string, value any) error {
 				if err := rule.items.refuse(path+"["+strconv.Itoa(i)+"]", item); err != nil {
 					return err
 				}
+			}
+		}
+	}
+	return nil
+}
+
+// refuseProperties judges each key of object that names a property with a
+// rule, named in the refusal as the call spelled it. A key is matched to its
+// property without regard to case, because that is how encoding/json fills
+// the handler's input: a key such as ACCESS_LEVEL decodes into access_level
+// and reaches GitLab, and DisallowUnknownFields does not refuse it, so a
+// guard reading the exact name alone would let any other spelling through.
+func (rule *enumRule) refuseProperties(path string, object map[string]any) error {
+	for _, key := range slices.Sorted(maps.Keys(object)) {
+		for _, name := range slices.Sorted(maps.Keys(rule.properties)) {
+			if !strings.EqualFold(key, name) {
+				continue
+			}
+			if err := rule.properties[name].refuse(joinParamPath(path, key), object[key]); err != nil {
+				return err
 			}
 		}
 	}
@@ -146,26 +164,28 @@ func enumAccepts(values []any, value any) bool {
 	return false
 }
 
-// enumNumber returns value as a number, for a number of any Go type and for
-// a string that spells one, and false for anything else.
+// enumNumber returns value as a number, for a number of any Go kind, signed,
+// unsigned or floating (the decoder turns a string sent to an unsigned field
+// into a uint64), and for a string that spells one, and false for anything
+// else.
 func enumNumber(value any) (float64, bool) {
 	switch typed := value.(type) {
-	case float64:
-		return typed, true
-	case float32:
-		return float64(typed), true
-	case int:
-		return float64(typed), true
-	case int64:
-		return float64(typed), true
-	case int32:
-		return float64(typed), true
 	case json.Number:
 		number, err := typed.Float64()
 		return number, err == nil
 	case string:
 		number, err := strconv.ParseFloat(strings.TrimSpace(typed), 64)
 		return number, err == nil
+	}
+	// A nil value reflects as the zero Value, which is none of the three.
+	rv := reflect.ValueOf(value)
+	switch {
+	case rv.CanInt():
+		return float64(rv.Int()), true
+	case rv.CanUint():
+		return float64(rv.Uint()), true
+	case rv.CanFloat():
+		return rv.Float(), true
 	}
 	return 0, false
 }

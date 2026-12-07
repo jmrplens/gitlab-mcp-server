@@ -1626,8 +1626,12 @@ var graphQLMutation = regexp.MustCompile(`\bmutation\b`)
 // non-empty strings only, so neither "" nor null can stand there for removing
 // it. The flag is refused beside health_status, and an empty health_status is
 // refused with a pointer to it. The probe fills no field with an enum and no
-// boolean, so neither half reaches this test; both are held by the tests of
-// toolutil.ApplyWorkItemWidgets and of the two updates.
+// boolean, so neither half reaches this test. Both refusals are held by
+// TestApplyWorkItemWidgets_HealthStatusRemoval_TakesTheFlagAlone in toolutil
+// and, through each update's catalog
+// route, by TestCatalogSurface_UpdateHealthStatusMisuse_IsRefusedBeforeAnyRequest
+// in the epics and workitems packages; the removal by the flag is held by
+// each package's wire tests.
 //
 // The stand-in answers with one generic object or list per request, so the
 // probe sees the first write each handler makes and nothing about GitLab's

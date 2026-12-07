@@ -5,6 +5,7 @@ package tools
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"net/http"
@@ -2783,8 +2784,9 @@ func assertAlternativesRefused(t *testing.T, action actioncatalog.Action, call s
 // TestEveryUnservableEnum_IsRefusedByTheHandlerBeforeAnyRequest drives every
 // enum of the catalog that no served schema carries (an enum that is not a
 // list of non-empty strings, toolutil.ServableEnum) with a value outside it,
-// through the action's catalog handler, and requires a refusal that names
-// the parameter, made before any request reaches GitLab. The actions are the
+// through the action's catalog handler, and requires the enum guard's own
+// refusal, which names the parameter, made before any request reaches
+// GitLab. The actions are the
 // self-managed catalog's and those only GitLab.com's catalog holds.
 //
 // The individual tool and the meta definitions state such an enum's values
@@ -2836,15 +2838,29 @@ func TestEveryUnservableEnum_IsRefusedByTheHandlerBeforeAnyRequest(t *testing.T)
 	}
 }
 
+// enumGuardRefusal is the wording of the refusal toolutil's enum guard makes,
+// which no decoder error and no domain check shares. Requiring it is what
+// makes the drive below about the guard: a protected environment's level
+// outside its set is also refused by toolutil.CheckEnvironmentProtect, and a
+// word sent for an integer by the decoder, both naming the parameter before
+// any request, so a refusal that merely names it would pass with the guard
+// removed.
+const enumGuardRefusal = "which is not one of the values it takes"
+
 // assertEnumValueRefused calls action's catalog handler with base and, at
-// path, a value outside the enum the schema states there, and requires a
-// refusal naming the parameter the path starts at, made before any request
-// reaches GitLab (counted by requests).
+// path, a value outside the enum the schema states there, and requires the
+// enum guard's refusal (a toolutil.ParamValidationError in its wording)
+// naming the parameter the path starts at, made before any request reaches
+// GitLab (counted by requests).
 func assertEnumValueRefused(t *testing.T, action actioncatalog.Action, base map[string]any, path string, requests *atomic.Int64) {
 	t.Helper()
 	segments := strings.Split(path, "/")
 	node := schemaNodeAt(action.Route.InputSchema, segments)
-	enum, _ := node["enum"].([]any)
+	enum, ok := enumMembers(node["enum"])
+	if !ok || len(enum) == 0 {
+		t.Errorf("%s states an enum at %s as %#v, which this drive cannot read as a list of members", action.ID, path, node["enum"])
+		return
+	}
 	outside := valueOutsideEnum(enum)
 	reach, ok := paramReaching(segments, outside)
 	if !ok {
@@ -2858,6 +2874,9 @@ func assertEnumValueRefused(t *testing.T, action actioncatalog.Action, base map[
 	if err == nil {
 		t.Errorf("%s with %s %v answered %v with no error, want a refusal", action.ID, path, outside, result)
 		return
+	}
+	if _, validation := errors.AsType[*toolutil.ParamValidationError](err); !validation || !strings.Contains(err.Error(), enumGuardRefusal) {
+		t.Errorf("%s with %s %v error = %q (%T), want the enum guard's ParamValidationError saying %q", action.ID, path, outside, err, err, enumGuardRefusal)
 	}
 	if name := segments[1]; !strings.Contains(err.Error(), name) {
 		t.Errorf("%s with %s %v error = %q, want one naming %s", action.ID, path, outside, err, name)
@@ -2882,20 +2901,40 @@ func schemaNodeAt(schema map[string]any, segments []string) map[string]any {
 	return node
 }
 
+// enumMembers returns the members of enum, the value of an enum keyword, in
+// whatever slice type the schema holds it: the reflector writes []any, and an
+// override stores the value it is given ([]int, []int64, []string), which the
+// guard reads alike. It returns false for a value that is no list.
+func enumMembers(enum any) ([]any, bool) {
+	rv := reflect.ValueOf(enum)
+	if rv.Kind() != reflect.Slice && rv.Kind() != reflect.Array {
+		return nil, false
+	}
+	members := make([]any, rv.Len())
+	for i := range members {
+		members[i] = rv.Index(i).Interface()
+	}
+	return members, true
+}
+
 // valueOutsideEnum returns a value enum does not hold, of the kind its
-// members are: one above the largest number for an enum of numbers, a word
-// for any other.
+// members are: one above the largest number for an enum of numbers, of any
+// Go numeric kind, and a word for any other. The members are compared as
+// floats, which holds every level the catalog states exactly.
 func valueOutsideEnum(enum []any) any {
-	largest, numeric := 0, false
+	largest, numeric := 0.0, false
 	for _, member := range enum {
-		switch value := member.(type) {
-		case int:
-			largest, numeric = max(largest, value), true
-		case int64:
-			largest, numeric = max(largest, int(value)), true
-		case float64:
-			largest, numeric = max(largest, int(value)), true
-		case nil:
+		if member == nil {
+			continue
+		}
+		rv := reflect.ValueOf(member)
+		switch {
+		case rv.CanInt():
+			largest, numeric = max(largest, float64(rv.Int())), true
+		case rv.CanUint():
+			largest, numeric = max(largest, float64(rv.Uint())), true
+		case rv.CanFloat():
+			largest, numeric = max(largest, rv.Float()), true
 		default:
 			return "not-one-of-them"
 		}
@@ -2903,7 +2942,7 @@ func valueOutsideEnum(enum []any) any {
 	if !numeric {
 		return "not-one-of-them"
 	}
-	return largest + 1
+	return int(largest) + 1
 }
 
 // paramReaching returns the params that put value where segments lead, a

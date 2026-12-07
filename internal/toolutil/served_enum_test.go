@@ -131,6 +131,11 @@ func TestDropUnservableEnums_StatesTheValuesInTheDescription(t *testing.T) {
 			want: map[string]any{"description": "Status onTrack. One of: \"onTrack\", \"\", null."},
 		},
 		{
+			name: "a null is never named by prose, even after a named number",
+			node: map[string]any{"description": "Level 1", "enum": []any{1, nil}},
+			want: map[string]any{"description": "Level 1. One of: 1, null."},
+		},
+		{
 			name: "a servable enum stays",
 			node: map[string]any{"description": "Sort", "enum": []any{"asc", "desc"}},
 			want: map[string]any{"description": "Sort", "enum": []any{"asc", "desc"}},
@@ -161,6 +166,16 @@ func TestWithoutUnservableEnums_LeavesTheSourceAsItWas(t *testing.T) {
 	clean := map[string]any{"properties": map[string]any{"sort": map[string]any{"enum": []any{"asc"}}}}
 	if got := withoutUnservableEnums(clean); reflect.ValueOf(got).Pointer() != reflect.ValueOf(clean).Pointer() {
 		t.Error("a schema with nothing to drop was copied")
+	}
+}
+
+// TestEnumValuesText_ValueWithNoJSONForm_FallsBackToItsGoForm verifies a
+// member json.Marshal refuses, which an override can hold since it stores
+// what it is given, is still named, in its Go form, rather than dropped or
+// left as an empty slot between commas.
+func TestEnumValuesText_ValueWithNoJSONForm_FallsBackToItsGoForm(t *testing.T) {
+	if got, want := EnumValuesText([]any{1, complex(1, 2), "a"}), `1, (1+2i), "a"`; got != want {
+		t.Errorf("EnumValuesText() = %q, want %q", got, want)
 	}
 }
 

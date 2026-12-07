@@ -51,7 +51,9 @@ func enumGuardRoute(calls *atomic.Int64) ActionRoute {
 // parameter, the value and the set, offering to leave out a parameter its
 // object does not require. A value in the set, a null, the decoder's spelling
 // of a number and a servable enum it leaves to the schema all reach the
-// handler (issue 1508).
+// handler (issue 1508). A key that differs from the property's name only in
+// case, which encoding/json decodes into the field, is judged as that
+// property, at the top and below it.
 func TestGuardUnservableEnums_RefusesAValueOutsideTheSet(t *testing.T) {
 	var calls atomic.Int64
 	spec := NewActionSpec("guarded", enumGuardRoute(&calls), ActionSpecOptions{})
@@ -71,6 +73,13 @@ func TestGuardUnservableEnums_RefusesAValueOutsideTheSet(t *testing.T) {
 		{"a required level outside the set", map[string]any{"required_level": 15}, "required_level is 15, which is not one of the values it takes. Send one of 10, 20"},
 		{"a list item outside the set", map[string]any{"required_level": 10, "levels": []any{10, 50}}, "levels[1] is 50, which is not one of the values it takes. Send one of 10, 20"},
 		{"a rule's level outside the set", map[string]any{"required_level": 10, "rules": []any{map[string]any{"level": 40}, map[string]any{"level": 30}}}, "rules[1].level is 30, which is not one of the values it takes. Send one of 20, 40, or omit rules[1].level"},
+		// encoding/json fills a field from a key in any case, so a key in
+		// another case is judged as the property it decodes into.
+		{"a level in another case in the set", map[string]any{"required_level": 10, "LEVEL": 20}, ""},
+		{"a level in another case outside the set", map[string]any{"required_level": 10, "LEVEL": 35}, "LEVEL is 35, which is not one of the values it takes. Send one of 10, 20, 30, or omit LEVEL"},
+		{"a required level in another case outside the set", map[string]any{"Required_Level": 15}, "Required_Level is 15, which is not one of the values it takes. Send one of 10, 20"},
+		{"a rule's level in another case outside the set", map[string]any{"required_level": 10, "rules": []any{map[string]any{"Level": 30}}}, "rules[0].Level is 30, which is not one of the values it takes. Send one of 20, 40, or omit rules[0].Level"},
+		{"a level beside the same key in another case", map[string]any{"required_level": 10, "level": 20, "Level": 35}, "Level is 35, which is not one of the values it takes. Send one of 10, 20, 30, or omit Level"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			calls.Store(0)
@@ -134,13 +143,31 @@ func TestGuardUnservableEnums_UntypedRoute_JudgesTheParamsAsSent(t *testing.T) {
 		calls.Add(1)
 		return "ok", nil
 	})
-	untyped.InputSchema = map[string]any{"properties": map[string]any{"level": map[string]any{"enum": []any{1, 2}}}}
+	// A property whose schema is not an object (x, the boolean schema true)
+	// carries no rule and does not stop the rules of the others being built.
+	untyped.InputSchema = map[string]any{"properties": map[string]any{
+		"x":      true,
+		"level":  map[string]any{"enum": []any{1, 2}},
+		"levels": map[string]any{"type": "array", "items": map[string]any{"enum": []any{10, 20}}},
+	}}
 	route := guardUnservableEnums(untyped)
+	if !route.enumGuarded {
+		t.Fatal("an untyped route with an integer enum beside a boolean schema was not guarded")
+	}
 	if _, err := route.Handler(context.Background(), map[string]any{"level": 3, "confirm": true}); err == nil {
 		t.Error("an untyped route took a level outside its set")
 	}
 	if _, err := route.Handler(context.Background(), map[string]any{"level": 2, "confirm": true}); err != nil || calls.Load() != 1 {
 		t.Errorf("an untyped route refused a level in its set: %v, %d calls", err, calls.Load())
+	}
+	// No decoder turns a string into a list on an untyped route, so a string
+	// where a list of levels belongs is the handler's to read, never judged
+	// character by character as if it were the list.
+	if _, err := route.Handler(context.Background(), map[string]any{"levels": "10"}); err != nil || calls.Load() != 2 {
+		t.Errorf("an untyped route judged a string sent for a list: %v, %d calls", err, calls.Load())
+	}
+	if _, err := route.Handler(context.Background(), map[string]any{"levels": []any{10, 30}}); err == nil {
+		t.Error("an untyped route took a list item outside its set")
 	}
 
 	typed := guardUnservableEnums(enumGuardRoute(&calls))
@@ -165,6 +192,11 @@ func TestEnumAccepts_ComparesNumbersAsNumbers(t *testing.T) {
 		{"int against int64", []any{int64(30)}, 30, true},
 		{"float32 against int", []any{30}, float32(30), true},
 		{"int32 against int", []any{30}, int32(30), true},
+		// The decoder turns a string sent to an unsigned field into a uint64.
+		{"uint64 against int", []any{30}, uint64(30), true},
+		{"a different uint64", []any{30}, uint64(31), false},
+		{"int8 against uint", []any{uint(30)}, int8(30), true},
+		{"int16 against float64", []any{float64(30)}, int16(30), true},
 		{"a spelled number", []any{30}, " 30 ", true},
 		{"a different number", []any{30}, 31, false},
 		{"a string member", []any{"onTrack"}, "onTrack", true},
