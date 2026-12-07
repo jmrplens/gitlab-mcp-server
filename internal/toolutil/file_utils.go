@@ -449,13 +449,18 @@ func OpenImportArchive(path string) (*os.File, error) {
 }
 
 // checkOpenedArchive holds the descriptor [OpenImportArchive] opened to the
-// file its path checks read. The same file is the same kind of file, so the
-// regular-file check holds for it without being repeated; its size and its
-// mode can have changed since, so those are read again.
+// file its path checks read. The regular-file check is repeated on the
+// descriptor rather than inferred from os.SameFile: a file system may hand a
+// FIFO made in the archive's place the inode number the removed archive had,
+// which os.SameFile then reports as the same file. Its size and its mode can
+// have changed since, so those are read again too.
 func checkOpenedArchive(f *os.File, canonicalPath string, checked os.FileInfo) error {
 	opened, err := f.Stat()
 	if err != nil {
 		return fmt.Errorf("stat archive %s: %w", canonicalPath, err)
+	}
+	if !opened.Mode().IsRegular() {
+		return fmt.Errorf("archive %s was replaced after it was checked: it is no longer a regular file", canonicalPath)
 	}
 	if !os.SameFile(checked, opened) {
 		return fmt.Errorf("archive %s was replaced after it was checked", canonicalPath)

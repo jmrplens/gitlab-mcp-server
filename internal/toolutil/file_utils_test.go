@@ -331,6 +331,7 @@ func TestCapArchive_ReadsUnderTheCeiling(t *testing.T) {
 		{name: "no ceiling", r: strings.NewReader("123456"), max: 0, want: "123456"},
 		{name: "at the ceiling", r: strings.NewReader("1234"), max: 4, want: "1234"},
 		{name: "at the ceiling, one byte per read", r: iotest.OneByteReader(strings.NewReader("1234")), max: 4, want: "1234"},
+		{name: "under a ceiling larger than a read", r: strings.NewReader("123456"), max: 1 << 20, want: "123456"},
 		{name: "over the ceiling", r: strings.NewReader("12345"), max: 4, wantErr: overErr},
 		{name: "over the ceiling, one byte per read", r: iotest.OneByteReader(strings.NewReader("12345")), max: 4, wantErr: overErr},
 		{name: "a failing source under a ceiling", r: iotest.ErrReader(errors.New("disk gone")), max: 4, wantErr: "disk gone"},
@@ -2153,6 +2154,7 @@ func TestOpenImportArchive_TheFileChangesAfterItWasChecked(t *testing.T) {
 	}{
 		{name: "a descriptor whose stat fails", opened: func(string) (*os.File, error) { return closed, nil }, want: "stat archive "},
 		{name: "another file in its place", opened: func(string) (*os.File, error) { return os.Open(other) }, want: "was replaced after it was checked"},
+		{name: "something not a regular file in its place", opened: func(string) (*os.File, error) { return os.Open(dir) }, want: "it is no longer a regular file"},
 		{
 			name: "the file grown past the ceiling",
 			opened: func(name string) (*os.File, error) {
