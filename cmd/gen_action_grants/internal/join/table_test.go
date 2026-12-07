@@ -786,6 +786,56 @@ func TestJoin_NoAnonymousPolicy_IsUnknown(t *testing.T) {
 	}
 }
 
+// TestJoin_ARouteThatAuthenticates_MarksItsOperation verifies issue 1891's
+// half of the join: of two public reads, the issue list whose code the record
+// says refuses an anonymous request, as the issue links' class does at 19.6.1,
+// comes out marked, so the call guard never serves it on the public question,
+// and the epic list, which carries no authentication, comes out unmarked and
+// keeps being served there. The public sets themselves are unchanged, since
+// they are the anonymous policy, which no route alters.
+func TestJoin_ARouteThatAuthenticates_MarksItsOperation(t *testing.T) {
+	record := fixtureRecord()
+	record.Routes[0].Authentication = &apilive.Authentication{
+		At: apilive.AuthenticatedBefore, Calls: []string{apilive.HelperAuthenticate},
+		File: "lib/api/issues.rb", Line: 7, Text: "before { authenticate! }",
+	}
+	plain := Join(fixtureRecord(), fixtureSchema(t), fixtureActions(), fixtureDeclarations()).Table
+	table := Join(record, fixtureSchema(t), fixtureActions(), fixtureDeclarations()).Table
+
+	for name, want := range map[string]bool{
+		"GET /projects/:id/issues":  true,
+		"GET /groups/:id(/-)/epics": false,
+		"POST /projects/:id/things": false,
+		"GET /projects/:id/skipped": false,
+		"GET /projects/:id/later":   false,
+		"GET /projects/:id/nothing": false,
+		"GET /projects/:id/unknown": false,
+	} {
+		t.Run(name, func(t *testing.T) {
+			at := slices.IndexFunc(table.Operations, func(op finegrained.Operation) bool { return op.Name == name })
+			if at < 0 {
+				t.Fatalf("the table holds no operation %s", name)
+			}
+			if got := table.Operations[at].Authenticates; got != want {
+				t.Errorf("%s authenticates = %t, want %t", name, got, want)
+			}
+		})
+	}
+	t.Run("the public sets do not move", func(t *testing.T) {
+		if !slices.Equal(table.PublicAnonymous[finegrained.PublicProject], plain.PublicAnonymous[finegrained.PublicProject]) ||
+			!slices.Equal(table.PublicAnonymous[finegrained.PublicGroup], plain.PublicAnonymous[finegrained.PublicGroup]) {
+			t.Errorf("the public sets moved: %v, want %v", table.PublicAnonymous, plain.PublicAnonymous)
+		}
+	})
+	t.Run("without the record's authentication nothing is marked", func(t *testing.T) {
+		for _, op := range plain.Operations {
+			if op.Authenticates {
+				t.Errorf("%s authenticates in a record that marks no route", op.Name)
+			}
+		}
+	})
+}
+
 // classicSDL is the schema the classic fixture's documents validate against:
 // a read, a write, and the two fields GitLab answers only to api.
 const classicSDL = `

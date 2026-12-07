@@ -197,6 +197,85 @@ func TestEvaluate_NoPublicSetRecorded_LetsGitLabJudgeARESTCall(t *testing.T) {
 	}
 }
 
+// TestEvaluate_ARouteThatAuthenticates_IsServedOnTheGrantAlone verifies issue
+// 1891: from GitLab 19.6 a call the public access rule alone admits is served
+// as an anonymous one, so a route whose code refuses an anonymous request, the
+// issue links among them, refuses it. Such a route passes the call guard only
+// when the grant covers it, whatever the public set holds and whether the
+// table carries one, and the refusal names the group the grant lacks; a route
+// that does not authenticate is still served on the public question.
+func TestEvaluate_ARouteThatAuthenticates_IsServedOnTheGrantAlone(t *testing.T) {
+	type verdict struct{ listed, callable bool }
+	authenticating := func(publicKnown bool) *Table {
+		table := phaseBTable()
+		table.Operations[2].Authenticates = true
+		if !publicKnown {
+			table.PublicKnown = false
+			table.PublicAnonymous = [2][]uint64{}
+		}
+		return table
+	}
+	for _, tc := range []struct {
+		name  string
+		table *Table
+		grant Grant
+		want  map[string]verdict
+	}{
+		{
+			name:  "nothing granted: the public set no longer serves the links",
+			table: authenticating(true),
+			want: map[string]verdict{
+				"issue_link.list": {false, false},
+				"project.mixed":   {false, false},
+			},
+		},
+		{
+			name:  "nothing granted and no public set recorded: the links are still not served",
+			table: authenticating(false),
+			want: map[string]verdict{
+				"issue_link.list":       {false, false},
+				"merge_request.approve": {false, true},
+			},
+		},
+		{
+			name:  "the grant covers the links: listed and served",
+			table: authenticating(true),
+			grant: Grant{Scopes: []Scope{scope(AccessSelectedMemberships, NamespaceProject, "issue_link_read")}},
+			want: map[string]verdict{
+				"issue_link.list":               {true, true},
+				"merge_request.approve_or_read": {false, false},
+			},
+		},
+		{
+			name:  "a project read granted: the mixed route, which does not authenticate, is still served publicly",
+			table: authenticating(true),
+			grant: Grant{Scopes: []Scope{scope(AccessSelectedMemberships, NamespaceProject, "project_read")}},
+			want: map[string]verdict{
+				"issue_link.list":               {false, false},
+				"project.mixed":                 {false, true},
+				"merge_request.approve_or_read": {true, true},
+			},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			authority := Evaluate(tc.table, tc.grant)
+			for id, want := range tc.want {
+				got := authority.Decide(id)
+				if got.Listed != want.listed || got.Callable != want.callable {
+					t.Errorf("%s: listed %v callable %v, want %v %v", id, got.Listed, got.Callable, want.listed, want.callable)
+				}
+			}
+		})
+	}
+
+	t.Run("the refusal names the group the grant lacks", func(t *testing.T) {
+		got := Evaluate(authenticating(true), Grant{}).Decide("issue_link.list")
+		if got.Cause != CauseNotGranted || !slices.Equal(got.Missing, []uint32{2}) {
+			t.Errorf("cause %v missing %v, want %v naming group 2 (Issue Link: Read)", got.Cause, got.Missing, CauseNotGranted)
+		}
+	})
+}
+
 // TestAuthority_Decide_PhaseB_NamesWhatIsMissingAndWhatIsServedEmpty verifies
 // a decision on an action the grant does not reach names the groups it fails
 // on the path it comes closest to passing, and a decision on a served action
@@ -741,11 +820,12 @@ func fuzzTable(f *fuzzBytes) *Table {
 }
 
 // fuzzOperation builds one operation: a REST route with one or two groups,
-// sometimes opting out of the check, or a GraphQL one with a group of its own
-// and positions on and off its spine.
+// sometimes opting out of the check and sometimes refusing an anonymous
+// request, or a GraphQL one with a group of its own and positions on and off
+// its spine.
 func fuzzOperation(f *fuzzBytes, t *Table) Operation {
 	if len(t.Elements) == 0 || f.pick(2) == 0 {
-		op := Operation{Name: "GET /x", Groups: []uint32{f.index(len(t.Groups))}, Skip: f.pick(8) == 0}
+		op := Operation{Name: "GET /x", Groups: []uint32{f.index(len(t.Groups))}, Skip: f.pick(8) == 0, Authenticates: f.pick(3) == 0}
 		if f.pick(2) == 1 {
 			op.Groups = append(op.Groups, f.index(len(t.Groups)))
 		}

@@ -52,6 +52,9 @@ func wholeEnough() dumped {
 		if i <= minKeysetRoutes {
 			route.Keyset = []apilive.KeysetSite{keysetSite(i)}
 		}
+		if i <= minAuthenticatingRoutes {
+			route.Authentication = authenticationSite(i)
+		}
 		payload.Routes = append(payload.Routes, route)
 	}
 	for i := range minFeatures + 1 {
@@ -169,6 +172,7 @@ func writeRecordEdited(t *testing.T, dir string, payload dumped, retrievedAt str
 	doc.Source.Fields = doc.FieldCount()
 	doc.Source.AuthorizationCounts = doc.CountAuthorization()
 	doc.Source.KeysetRoutes = doc.KeysetRoutes()
+	doc.Source.AuthenticatingRoutes = doc.AuthenticatingRoutes()
 	edit(&doc.Source)
 	if err := apilive.Write(dir, doc); err != nil {
 		t.Fatalf("write the fixture: %v", err)
@@ -654,8 +658,8 @@ func TestRunGenerate_AFineGrainedShapeNothingReads_IsRefusedAfterTheConditions(t
 	}
 }
 
-// TestReport_ARecordWithNoPublicSet_SaysWhyOnALineOfItsOwn verifies the fourth
-// line a regeneration or a gate prints, after the three figures lines, and
+// TestReport_ARecordWithNoPublicSet_SaysWhyOnALineOfItsOwn verifies the fifth
+// line a regeneration or a gate prints, after the four figures lines, and
 // that it is printed only when the public set is missing.
 //
 // A record without one is legitimate, so nothing refuses it; the line is the
@@ -669,9 +673,12 @@ func TestReport_ARecordWithNoPublicSet_SaysWhyOnALineOfItsOwn(t *testing.T) {
 	}
 	doc.Source.AuthorizationCounts = apilive.AuthorizationCounts{AuthorizedRoutes: 2, SkippedRoutes: 1}
 	doc.Source.KeysetRoutes = 1
+	doc.Source.AuthenticatingRoutes = 2
 	figures := "gen_api_live: " + doc.Source.String() + "\n" +
 		"gen_api_live: " + doc.Source.AuthorizationCounts.String() + "\n" +
-		"gen_api_live: 1 routes reach a keyset paginator, 0 of them only behind a feature flag GitLab ships off\n"
+		"gen_api_live: 1 routes reach a keyset paginator, 0 of them only behind a feature flag GitLab ships off\n" +
+		"gen_api_live: 2 routes refuse an anonymous request before they serve, and no public project or group serves " +
+		"them to a fine-grained token its grant does not cover\n"
 
 	for _, testCase := range []struct {
 		name   string
@@ -824,6 +831,7 @@ func TestRunCheck_ASourceBlockThatDisagreesWithWhatTheRecordHolds_IsRefused(t *t
 	routes, features := len(payload.Routes), len(payload.Features)
 	authorization := counted.CountAuthorization()
 	keysetRoutes := counted.KeysetRoutes()
+	authenticatingRoutes := counted.AuthenticatingRoutes()
 	refusal := func(differing string) string {
 		return "the live API record cannot be rested on:\n  its source block disagrees with what it holds (" + differing +
 			"): the figures this gate reports would not be the record's, and only a regeneration writes them (make gen-api-live)"
@@ -865,16 +873,21 @@ func TestRunCheck_ASourceBlockThatDisagreesWithWhatTheRecordHolds_IsRefused(t *t
 			want: refusal(fmt.Sprintf("keyset_routes says %d and it holds %d", keysetRoutes+1, keysetRoutes)),
 		},
 		{
+			name: "the routes refusing an anonymous request", edit: func(s *apilive.Source) { s.AuthenticatingRoutes++ },
+			want: refusal(fmt.Sprintf("authenticating_routes says %d and it holds %d", authenticatingRoutes+1, authenticatingRoutes)),
+		},
+		{
 			name: "every figure that differs is named, in the source block's order",
 			edit: func(s *apilive.Source) {
+				s.AuthenticatingRoutes--
 				s.KeysetRoutes--
 				s.GraphQLUndeclaredTypes += 2
 				s.Routes--
 			},
 			want: refusal(fmt.Sprintf("routes says %d and it holds %d; graphql_undeclared_types says %d and it holds %d; "+
-				"keyset_routes says %d and it holds %d",
+				"keyset_routes says %d and it holds %d; authenticating_routes says %d and it holds %d",
 				routes-1, routes, authorization.GraphQLUndeclaredTypes+2, authorization.GraphQLUndeclaredTypes,
-				keysetRoutes-1, keysetRoutes)),
+				keysetRoutes-1, keysetRoutes, authenticatingRoutes-1, authenticatingRoutes)),
 		},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
@@ -2301,7 +2314,8 @@ func TestRunMain_DispatchesOnItsFlagsAndReturnsTheExitCode(t *testing.T) {
 				}
 				wantStdout = "gen_api_live: " + doc.Source.String() + "\n" +
 					"gen_api_live: " + doc.Source.AuthorizationCounts.String() + "\n" +
-					"gen_api_live: " + keysetSummary(doc) + "\n"
+					"gen_api_live: " + keysetSummary(doc) + "\n" +
+					"gen_api_live: " + authenticationSummary(doc) + "\n"
 			}
 			if said := stdout(); said != wantStdout {
 				t.Errorf("stdout = %q, want %q", said, wantStdout)

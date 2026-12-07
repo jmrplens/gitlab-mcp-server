@@ -383,7 +383,13 @@ func (j *joiner) restRequest(request *Request, actionID string) {
 	}
 	groups, skip, denied := restRequirements(route)
 	classic, decided := j.restClassic(route, request.Name)
-	op := finegrained.Operation{Name: request.Name, Classic: classic, Groups: j.groupsOf(groups, request.Name), Skip: skip}
+	// A route whose code refuses an anonymous request is never served on the
+	// public question from GitLab 19.6 on (issue 1891), which the call guard
+	// reads off the operation.
+	op := finegrained.Operation{
+		Name: request.Name, Classic: classic, Groups: j.groupsOf(groups, request.Name), Skip: skip,
+		Authenticates: route.Authenticates(),
+	}
 	index := j.addOp(key, op)
 	if denied != "" {
 		j.opDenial[index] = &finegrained.Denial{Cause: denied, Element: request.Name, Effect: finegrained.EffectRefused}

@@ -177,6 +177,20 @@ func TestInconsistencies_EachDisagreement_IsNamedWithTheWayOut(t *testing.T) {
 			wants: []string{"the table says GET /topics demands a skip that leaves the route to GitLab and the live record says read_issue at project; run `make gen-action-grants`"},
 		},
 		{
+			name: "authentication_on_one_side_only",
+			bend: func(table *finegrained.Table, _ *actionrequests.Record, live *apilive.Document) {
+				liveRoute(live, "GET /namespaces").Authentication = &apilive.Authentication{
+					At: apilive.AuthenticatedBefore, Calls: []string{apilive.HelperAuthenticate}, File: "lib/api/namespaces.rb", Line: 7,
+				}
+				at := slices.IndexFunc(table.Operations, func(op finegrained.Operation) bool { return op.Name == "POST /projects/:id/things" })
+				table.Operations[at].Authenticates = true
+			},
+			wants: []string{
+				"the table says GET /namespaces refuses an anonymous request (false) and the live record says true; run `make gen-action-grants`",
+				"the table says POST /projects/:id/things refuses an anonymous request (true) and the live record says false; run `make gen-action-grants`",
+			},
+		},
+		{
 			name: "an_action_on_one_side",
 			bend: func(table *finegrained.Table, record *actionrequests.Record, _ *apilive.Document) {
 				table.Actions = table.Actions[1:]

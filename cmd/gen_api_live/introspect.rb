@@ -84,7 +84,14 @@ require "set"
 # #parent_authorizes_check), while in version 5 a type skipped with that reason
 # required nothing; a reader taking one for the other would judge those fields
 # as checking nothing.
-SCHEMA_VERSION = 6
+#
+# Version 7 records a route's `authentication`: where its code refuses an
+# anonymous request before it serves. In version 7 a route without one serves
+# an anonymous request as far as its code says, so GitLab's public bypass can
+# serve it to a fine-grained token, while in version 6 the same absence meant
+# "not recorded"; a reader taking one for the other would count every route
+# that authenticates as a public read again.
+SCHEMA_VERSION = 7
 
 # ---------------------------------------------------------------------------
 # Entities
@@ -510,6 +517,8 @@ def routes_document(paginators)
     entry["authorization"] = authorization if authorization
     keyset = keyset_of(route, paginators)
     entry["keyset"] = keyset if keyset
+    authentication = authentication_of(route)
+    entry["authentication"] = authentication if authentication
     entry
   end
 end
@@ -939,6 +948,220 @@ def keyset_of(route, paginators)
   walk = KeysetWalk.new(endpoint.send(:build_helpers) || Module.new, paginators)
   walk.walk(source, [], [])
   walk.sites.empty? ? nil : walk.sites.uniq
+end
+
+# ---------------------------------------------------------------------------
+# Authentication
+# ---------------------------------------------------------------------------
+
+# From GitLab 19.6 a request that the public access rule alone admits is served
+# as an anonymous one (API::Helpers#current_user answers nil for it), so a
+# route that refuses an anonymous request refuses that one too, with the
+# fine-grained permission the grant lacks, where a public project would serve
+# anybody else. The public set (public_anonymous_document below) says what
+# GitLab's anonymous policy allows on a public project and cannot say which
+# routes ask for a signed-in user before any policy is consulted, so a reader
+# holding it alone counts as public a read GitLab refuses: the issue links of
+# a public project, whose class opens with `before { authenticate! }`, among
+# them (issue 1891).
+#
+# This section asks each route's code, the way the keyset walk does: where, in
+# the filters Grape runs before the route's block (before, before_validation
+# and after_validation, in the order Grape::Endpoint#run runs them) or in the
+# block itself, the code calls authenticate! on every request, directly or
+# through a helper on the endpoint that does. The first such call is recorded,
+# with the filter it is in, its line, and the chain of calls from the one the
+# filter or the block makes down to authenticate!.
+#
+# Two limits keep it to what the code does on every request, and both err
+# toward recording nothing, which leaves the read to GitLab as a reader did
+# before this was recorded:
+#
+#   - a call is recorded only where nothing ahead of it in its sequence can
+#     skip it: no branch or jump over it, and no return before it. A route
+#     that authenticates on some requests only (`authenticate! unless
+#     params[:scope] == 'all'` on the issue list) is not recorded, and neither
+#     is a call inside a block handed to another call, which may never run.
+#   - authenticate_non_get! (lib/api/helpers.rb) refuses an anonymous request
+#     unless its method is GET or HEAD. That is a branch on the method, which
+#     the route fixes, so it is read as the rule it is: an authentication of
+#     every route mounted for another method, and of no GET or HEAD.
+
+# AUTHENTICATE is the helper every other refuses an anonymous request through.
+AUTHENTICATE = :authenticate!
+
+# AUTHENTICATE_NON_GET authenticates a request unless its method only reads.
+AUTHENTICATE_NON_GET = :authenticate_non_get!
+
+# ANONYMOUS_METHODS are the methods authenticate_non_get! lets through.
+ANONYMOUS_METHODS = %w[GET HEAD].freeze
+
+# AUTHENTICATION_FILTERS are the filters Grape runs before a route's block, in
+# its order, each with the name the record gives it.
+AUTHENTICATION_FILTERS = {
+  befores: "before",
+  before_validations: "before_validation",
+  after_validations: "after_validation",
+}.freeze
+
+# ROUTE_BLOCK is the name the record gives the route's own block.
+ROUTE_BLOCK = "endpoint"
+
+# JUMP_LABEL is how a label reads in an instruction sequence's array form: the
+# place it marks, and the operand of a branch or a jump to it.
+JUMP_LABEL = /\Alabel_\d+\z/
+
+# EXIT_INSTRUCTIONS leave a sequence, so whatever follows one runs only on a
+# path some branch took around it.
+EXIT_INSTRUCTIONS = %i[leave throw].freeze
+
+# AuthenticationWalk finds where one route's code authenticates every request.
+class AuthenticationWalk
+  def initialize(helpers, request_method)
+    @helpers = helpers
+    @request_method = request_method
+    @chains = {}
+  end
+
+  # site is where a filter or the route's block authenticates every request,
+  # as the record spells it, or nil when it does not.
+  def site(callable, at)
+    form = form_of(callable)
+    return nil unless form
+
+    unconditional_calls(form).each do |operation, calldata, line|
+      chain = chain_of(operation, calldata, callable)
+      next unless chain
+
+      entry = { "at" => at, "calls" => chain, "file" => repo_relative(form[7]), "line" => line }
+      text = squeeze(line_text(form[7], line))
+      entry["text"] = text unless text.empty?
+      return entry
+    end
+    nil
+  end
+
+  private
+
+  # form_of is the array form of a method's or a block's instruction
+  # sequence, or nil when it has none, as a method written in C does not.
+  def form_of(callable)
+    RubyVM::InstructionSequence.of(callable)&.to_a
+  end
+
+  # unconditional_calls lists, in order, every call of a sequence that runs on
+  # each path through it, as [operation, calldata, line]: those no branch or
+  # jump ahead of them skips, up to the first instruction that leaves it.
+  def unconditional_calls(form)
+    body = form[13]
+    labels = {}
+    body.each_with_index { |item, index| labels[item] = index if label?(item) }
+    skipped = Array.new(body.size, false)
+    line = form[8]
+    calls = []
+    body.each_with_index do |item, index|
+      line = item if item.is_a?(Integer)
+      next unless item.is_a?(Array)
+
+      operation, calldata = item
+      calls << [operation, calldata, line] if calldata.is_a?(Hash) && calldata[:mid] && !skipped[index]
+      jump_targets(item).each do |label|
+        target = labels[label]
+        (index + 1...target).each { |at| skipped[at] = true } if target && target > index
+      end
+      break if EXIT_INSTRUCTIONS.include?(operation)
+    end
+    calls
+  end
+
+  def label?(item)
+    item.is_a?(Symbol) && item.to_s.match?(JUMP_LABEL)
+  end
+
+  # jump_targets are the labels an instruction may continue at: a branch's or
+  # a jump's operand, and every label of a case dispatch's table, never one
+  # inside a block an operand carries.
+  def jump_targets(instruction)
+    instruction.drop(1).flat_map do |operand|
+      if label?(operand)
+        [operand]
+      elsif operand.is_a?(Array) && !iseq_array?(operand)
+        operand.flatten.select { |value| label?(value) }
+      else
+        []
+      end
+    end
+  end
+
+  # chain_of is the chain of calls from this one down to authenticate!, or nil
+  # when it does not authenticate every request: authenticate! itself,
+  # authenticate_non_get! on a route mounted for a method other than GET or
+  # HEAD, or a helper on the endpoint, or the parent's method a call to super
+  # reaches, that authenticates every request in turn.
+  def chain_of(operation, calldata, owner)
+    called = calldata[:mid]
+    if operation == :invokesuper
+      parent = owner.respond_to?(:super_method) ? owner.super_method : nil
+      below = parent && gitlab_method?(parent) ? chain_below(parent) : nil
+      return below && [called.to_s] + below
+    end
+    return nil if (calldata[:flag].to_i & VM_CALL_FCALL).zero?
+    return [called.to_s] if called == AUTHENTICATE
+    return ANONYMOUS_METHODS.include?(@request_method) ? nil : [called.to_s] if called == AUTHENTICATE_NON_GET
+
+    callee = helper(called)
+    below = callee && gitlab_method?(callee) ? chain_below(callee) : nil
+    below && [called.to_s] + below
+  end
+
+  # chain_below is the chain below a method that authenticates every request,
+  # or nil. A method met again while it is being walked authenticates nothing
+  # on that path, which ends a recursion.
+  def chain_below(method)
+    key = [method.owner, method.name, method.source_location]
+    return @chains[key] if @chains.key?(key)
+
+    @chains[key] = nil
+    form = form_of(method)
+    return nil unless form
+
+    unconditional_calls(form).each do |operation, calldata, _line|
+      chain = chain_of(operation, calldata, method)
+      return @chains[key] = chain if chain
+    end
+    nil
+  end
+
+  # helper is the method a call on the endpoint resolves to through the
+  # helpers the route is served with, or nil when they define none of that
+  # name.
+  def helper(name)
+    return nil unless @helpers.method_defined?(name) || @helpers.private_method_defined?(name)
+
+    @helpers.instance_method(name)
+  end
+end
+
+# authentication_of is where a route's code authenticates every request, or
+# nil when it does not: the first of its filters, in the order Grape runs
+# them, then its block, that does.
+#
+# The helpers are built the way keyset_of builds them, and the filters are the
+# endpoint's own and every enclosing namespace's and class's, which is what
+# Grape's namespace_stackable answers for the endpoint.
+def authentication_of(route)
+  endpoint = route.app
+  return nil unless endpoint.is_a?(Grape::Endpoint)
+
+  walk = AuthenticationWalk.new(endpoint.send(:build_helpers) || Module.new, route.request_method.to_s)
+  AUTHENTICATION_FILTERS.each do |filters, at|
+    Array(endpoint.send(filters)).each do |filter|
+      site = walk.site(filter, at)
+      return site if site
+    end
+  end
+  source = endpoint.respond_to?(:source) ? endpoint.source : nil
+  source && walk.site(source, ROUTE_BLOCK)
 end
 
 # ---------------------------------------------------------------------------

@@ -248,7 +248,10 @@ func (t *Table) assignableIndex() map[string]int {
 // evaluated public set, a REST group held at a project or a group passes the
 // call guard whatever the grant, so this server never refuses on the public
 // question with a set it knows nothing about and GitLab judges the call. A
-// denied action is neither listed nor callable.
+// route that refuses an anonymous request ([Operation.Authenticates]) is never
+// served that way, from GitLab 19.6 on, so its groups pass the call guard only
+// when the grant covers them, whatever the public set says or whether the
+// table carries one. A denied action is neither listed nor callable.
 //
 // It is pure, keeps nothing of the grant, and allocates only the sets it
 // returns and the transient index of assignable names.
@@ -326,10 +329,15 @@ func (a *Authority) pathPasses(path []uint32, pass groupPass) bool {
 
 // operationPasses reports whether one operation passes under pass: it opts out
 // of the check, or every group of its own and of every position on its spine
-// passes.
+// passes. An operation whose route authenticates is judged by the grant alone
+// whatever pass is, since GitLab serves a call its public bypass admits as an
+// anonymous one, and the route refuses that (issue 1891).
 func (a *Authority) operationPasses(op *Operation, pass groupPass) bool {
 	if op.Skip {
 		return true
+	}
+	if op.Authenticates {
+		pass = a.groupListed
 	}
 	rest := !op.graphQL()
 	for _, group := range op.Groups {

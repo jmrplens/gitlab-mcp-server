@@ -41,6 +41,7 @@ func TestRenderTable_KeyedLiteralsOfEveryField(t *testing.T) {
 		Operations: []finegrained.Operation{
 			{Name: "GET /a", Classic: finegrained.ClassicReadAPI, Groups: []uint32{0}},
 			{Name: "mutation m (x.Y)", Classic: finegrained.ClassicAPI, Skip: true, Spine: []uint32{0}, OffSpine: []uint32{1}},
+			{Name: "GET /b", Classic: finegrained.ClassicReadAPI, Groups: []uint32{0}, OAuthRefused: true, Authenticates: true},
 		},
 		Elements: []finegrained.Element{
 			{Path: "m.thing", Type: "Thing", Groups: []uint32{0}, Effect: finegrained.EffectNull},
@@ -86,6 +87,7 @@ func TestRenderTable_KeyedLiteralsOfEveryField(t *testing.T) {
 	Operations: []finegrained.Operation{
 		{Name: "GET /a", Classic: finegrained.ClassicReadAPI, Groups: []uint32{0}},
 		{Name: "mutation m (x.Y)", Classic: finegrained.ClassicAPI, Skip: true, Spine: []uint32{0}, OffSpine: []uint32{1}},
+		{Name: "GET /b", Classic: finegrained.ClassicReadAPI, Groups: []uint32{0}, OAuthRefused: true, Authenticates: true},
 	},
 	Elements: []finegrained.Element{
 		{Path: "m.thing", Type: "Thing", Groups: []uint32{0}, Effect: finegrained.EffectNull},

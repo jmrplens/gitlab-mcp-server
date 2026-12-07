@@ -174,15 +174,17 @@ func TestRequestName_NamesEachKindByWhatALookupUses(t *testing.T) {
 // whose additional scope is public at another boundary than its primary
 // requirement. A skipped route, its groups public or not, a GraphQL
 // operation, with groups public or none, a route whose primary requirement is
-// not public, one whose additional scope is not, and one holding a public
-// permission beside a private one are left out; a table carrying no evaluated
-// set lists nothing.
+// not public, one whose additional scope is not, one holding a public
+// permission beside a private one, and one whose route refuses an anonymous
+// request, its group public at the project (issue 1891), are left out; a
+// table carrying no evaluated set lists nothing.
 func TestPublicOperations_ListsWhatAPublicResourceServesWithNoGrant(t *testing.T) {
 	table := fixtureTable()
 	table.Operations = append(table.Operations,
 		finegrained.Operation{Name: "POST /projects/:id/other", Groups: []uint32{0, 1}},
 		finegrained.Operation{Name: "GET /projects/:id/skipped", Groups: []uint32{0}, Skip: true},
 		finegrained.Operation{Name: "mutation grouped (m)", Groups: []uint32{0}},
+		finegrained.Operation{Name: "GET /projects/:id/issues/:issue_iid/links", Groups: []uint32{0}, Authenticates: true},
 	)
 	// z.other reaches the public listing twice, through two of its ways, and
 	// is named once.

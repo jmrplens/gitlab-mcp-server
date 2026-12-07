@@ -2896,8 +2896,10 @@ gen-api-live:
 ## authorization) that is missing, too small or holds a shape a reader would
 ## misread, has a keyset half (where each route serves a keyset page, by which
 ## parameter, and the probe of GitLab's paginators) that is missing, too small,
-## unreadable or silent on a route declaring a cursor, or is past the shared
-## staleness window (cmd/internal/provenance).
+## unreadable or silent on a route declaring a cursor, has an authentication
+## half (where each route's code refuses an anonymous request) that is too small,
+## covers every route or holds a site a reader would misread, or is past the
+## shared staleness window (cmd/internal/provenance).
 ## No Docker and no network, so it is a gate.
 check-api-live:
 	go run ./cmd/gen_api_live/ -check
