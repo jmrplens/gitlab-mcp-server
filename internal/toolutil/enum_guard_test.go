@@ -426,3 +426,38 @@ func TestMakeMetaHandler_UnservableEnum_RefusedBeforePreviewAndConfirmation(t *t
 		})
 	}
 }
+
+// TestEnumGuard_EdgeInputs_AreJudgedAsDocumented verifies the guard's parts
+// on the inputs no catalog route sends them: an array named as a list, a
+// value where an object's rule expects an object, a null element of a list
+// whose items carry no values of their own, a null left out of the values a
+// refusal names, and a route with no schema, which is left unguarded.
+func TestEnumGuard_EdgeInputs_AreJudgedAsDocumented(t *testing.T) {
+	t.Run("an array is a list", func(t *testing.T) {
+		if got := refusedValueText([2]int{1, 2}); got != "a list" {
+			t.Errorf("refusedValueText([2]int) = %q, want %q", got, "a list")
+		}
+	})
+	objectRule := &enumRule{properties: map[string]*enumRule{"level": {values: []any{10, 20}}}}
+	t.Run("not an object where the rule reads one", func(t *testing.T) {
+		if err := objectRule.refuse("rule", "text"); err != nil {
+			t.Errorf("refuse(text) = %v, want nil", err)
+		}
+	})
+	t.Run("a null element of a list of objects", func(t *testing.T) {
+		if err := objectRule.refuseItem("rules[0]", nil); err != nil {
+			t.Errorf("refuseItem(nil) = %v, want nil", err)
+		}
+	})
+	t.Run("null leaves the values named", func(t *testing.T) {
+		if got := withoutNull([]any{nil, 10}); len(got) != 1 || got[0] != 10 {
+			t.Errorf("withoutNull([nil 10]) = %v, want [10]", got)
+		}
+	})
+	t.Run("a route with no schema", func(t *testing.T) {
+		route := ActionRoute{Handler: func(context.Context, map[string]any) (any, error) { return map[string]any{}, nil }}
+		if got := guardUnservableEnums(route); got.enumGuarded {
+			t.Error("guardUnservableEnums(no schema) guarded the route, want it left as it was")
+		}
+	})
+}

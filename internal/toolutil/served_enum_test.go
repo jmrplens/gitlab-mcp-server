@@ -200,3 +200,32 @@ func TestCompactParamsSchema_UnservableEnum_BecomesADescription(t *testing.T) {
 		t.Errorf("compact properties = %#v, want %#v", props, want)
 	}
 }
+
+// TestServedEnum_EdgeInputs_AreReadAsDocumented verifies the parts of the
+// served projection no catalog schema reaches: an enum held in an array, a
+// member of a properties map or of an anyOf list that is not a schema, which
+// the walk passes over, and a description that names some of the values but
+// not all of them.
+func TestServedEnum_EdgeInputs_AreReadAsDocumented(t *testing.T) {
+	t.Run("an enum held in an array", func(t *testing.T) {
+		got, ok := enumValues([2]int{1, 2})
+		if !ok || !reflect.DeepEqual(got, []any{1, 2}) {
+			t.Errorf("enumValues([2]int) = %v, %v; want [1 2], true", got, ok)
+		}
+	})
+	t.Run("members that are not schemas", func(t *testing.T) {
+		schema := map[string]any{
+			"properties": map[string]any{"open": true, "level": map[string]any{"enum": []any{1}}},
+			"anyOf":      []any{true, map[string]any{"enum": []any{2}}},
+		}
+		got := UnservableEnums(schema)
+		if len(got) != 2 {
+			t.Errorf("UnservableEnums() = %v, want the two enums and nothing for the boolean members", got)
+		}
+	})
+	t.Run("a description that names some values", func(t *testing.T) {
+		if describesEveryValue("Either asc or something else", []any{"asc", "desc"}) {
+			t.Error("describesEveryValue(asc only) = true, want false")
+		}
+	})
+}
