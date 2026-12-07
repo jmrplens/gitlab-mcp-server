@@ -1,0 +1,27 @@
+{
+  "env": {
+    "ORBIT_FIXTURES_NAMESPACE": "66402411",
+    "ORBIT_FIXTURES_VISIBILITY": "internal"
+  },
+  "flag": "--skip-mirror",
+  "git": [],
+  "requests": [
+    {
+      "body": "",
+      "method": "GET",
+      "path": "/api/v4/groups/66402411",
+      "query": ""
+    }
+  ],
+  "routes": {
+    "GET /api/v4/groups/66402411": {
+      "body": {
+        "full_path": "gitlab-community/community-projects",
+        "id": 66402411
+      },
+      "status": 200
+    }
+  },
+  "scenario": "refuses-private-for-a-group-id-under-gitlab-community",
+  "status": 2
+}

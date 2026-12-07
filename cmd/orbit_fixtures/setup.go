@@ -156,15 +156,30 @@ type provisioner struct {
 	kgID         int64
 }
 
-// refuseNonPublic refuses a visibility other than public under jmrp-oss
-// (issue 1533): that group allows one private project and these fixtures are
-// public, and a run sets the visibility of projects it did not create, so a
-// typo would flip both. GitLab resolves paths whatever their case, so the
-// comparison is too.
+// publicOnlyRoots are the top-level groups the fixtures may live under that
+// hold them public, each with the reason a refusal gives: jmrp-oss, in the
+// GitLab for Open Source program, allows one private project (issue 1533),
+// and gitlab-community, which serves the fixture account Orbit since
+// 2026-12-07, is the community's shared group, where the fixtures live as
+// public projects anyone can read.
+var publicOnlyRoots = []struct{ root, reason string }{
+	{root: "jmrp-oss", reason: "jmrp-oss allows one private project, and these fixtures must be public"},
+	{root: "gitlab-community", reason: "gitlab-community is the community's shared group, and these fixtures live there as public projects"},
+}
+
+// refuseNonPublic refuses a visibility other than public under any of
+// [publicOnlyRoots]: a run sets the visibility of projects it did not create,
+// so a typo would flip both fixtures. GitLab resolves paths whatever their
+// case, so the comparison is too.
 func (p *provisioner) refuseNonPublic(groupPath string) error {
+	if p.visibility == "public" {
+		return nil
+	}
 	lower := strings.ToLower(groupPath)
-	if (lower == "jmrp-oss" || strings.HasPrefix(lower, "jmrp-oss/")) && p.visibility != "public" {
-		return fmt.Errorf("error: ORBIT_FIXTURES_VISIBILITY=%s is not allowed under %s:\n       jmrp-oss allows one private project, and these fixtures must be public: %w", p.visibility, groupPath, errRefused)
+	for _, guarded := range publicOnlyRoots {
+		if lower == guarded.root || strings.HasPrefix(lower, guarded.root+"/") {
+			return fmt.Errorf("error: ORBIT_FIXTURES_VISIBILITY=%s is not allowed under %s:\n       %s: %w", p.visibility, groupPath, guarded.reason, errRefused)
+		}
 	}
 	return nil
 }
@@ -173,7 +188,8 @@ func (p *provisioner) refuseNonPublic(groupPath string) error {
 func (p *provisioner) provision(ctx context.Context) error {
 	// Up front, on the namespace as written, so that a refusal sends nothing.
 	// The group GitLab resolves it to is checked again before anything is
-	// written, since a numeric group id names jmrp-oss without spelling it.
+	// written, since a numeric group id names a public-only group without
+	// spelling it.
 	if err := p.refuseNonPublic(p.namespace); err != nil {
 		return err
 	}
@@ -225,9 +241,9 @@ func (p *provisioner) provision(ctx context.Context) error {
 }
 
 // resolveNamespace finds the group the namespace names and checks the full
-// path GitLab answers with against jmrp-oss again. An answer without an id or
-// a full path stops the run: the second check must never be skipped because
-// the path was not there to read.
+// path GitLab answers with against the public-only groups again. An answer
+// without an id or a full path stops the run: the second check must never be
+// skipped because the path was not there to read.
 func (p *provisioner) resolveNamespace(ctx context.Context) error {
 	fmt.Fprintf(p.out, ">>> resolving namespace '%s' on %s\n", p.namespace, p.gitlabURL)
 	p.namespaceEnc = url.PathEscape(p.namespace)

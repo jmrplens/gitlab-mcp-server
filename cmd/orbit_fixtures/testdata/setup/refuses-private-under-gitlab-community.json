@@ -1,0 +1,20 @@
+{
+  "env": {
+    "ORBIT_FIXTURES_NAMESPACE": "gitlab-community/community-projects/gitlab-mcp-server-orbit-fixtures",
+    "ORBIT_FIXTURES_VISIBILITY": "private"
+  },
+  "flag": "--skip-mirror",
+  "git": [],
+  "requests": [],
+  "routes": {
+    "GET /api/v4/groups/gitlab-community%2Fcommunity-projects%2Fgitlab-mcp-server-orbit-fixtures": {
+      "body": {
+        "full_path": "gitlab-community/community-projects/gitlab-mcp-server-orbit-fixtures",
+        "id": 1
+      },
+      "status": 200
+    }
+  },
+  "scenario": "refuses-private-under-gitlab-community",
+  "status": 2
+}

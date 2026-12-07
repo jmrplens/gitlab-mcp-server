@@ -19,9 +19,10 @@
 // checked it, a closed one is reopened while its branch is there and opened
 // again when it is gone, with none at all one is opened from the branch, a
 // branch a failed run left being opened as it is, and a merge GitLab refuses
-// or answers unmerged stops the run (issue 1428). A non-public visibility is refused under jmrp-oss,
-// whose projects must all be public, before anything is sent and again on the
-// group GitLab resolves the namespace to.
+// or answers unmerged stops the run (issue 1428). A non-public visibility is
+// refused under jmrp-oss and under gitlab-community, where the fixtures live
+// public, before anything is sent and again on the group GitLab resolves the
+// namespace to.
 //
 // wait-indexer reads the Orbit indexing state of the fixture namespace through
 // GitLab's GraphQL API every 15 seconds until it is READY with no project left

@@ -68,8 +68,8 @@ func gitVerb(args []string) string {
 }
 
 // trackedFiles lists the files HEAD holds under dir, relative to it, sorted
-// with the LICENSE first: jmrp-oss requires an OSI license on every project,
-// and a commit that adds the fixture lists it first. The list is HEAD's and
+// with the LICENSE first: every fixture project carries this repository's MIT
+// LICENSE, and a commit that adds the fixture lists it first. The list is HEAD's and
 // not the index's, so a file staged and not committed is left out, as its
 // content is by [committedBytes].
 func trackedFiles(ctx context.Context, git gitFunc, dir string) ([]string, error) {
