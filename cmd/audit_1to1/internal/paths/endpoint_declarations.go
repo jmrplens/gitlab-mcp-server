@@ -364,6 +364,119 @@ var declaredUndocumentedEndpoints = []endpointDeclaration{
 			"unlike track_event beside it, which it spells out.",
 	},
 	{
+		Shape:    "/usage_data/*",
+		Methods:  []string{"POST"},
+		Category: categoryDocumentedElsewhere,
+		Reason: "usage_data.md spells out track_event and the reads, and not increment_counter and increment_unique_users, " +
+			"which lib/api/usage_data.rb mounts beside them for GitLab's own frontend and which only the generated OpenAPI " +
+			"documents under doc/api/openapi describe; the live record holds both, and admin.usage_data_increment_counter " +
+			"and admin.usage_data_increment_unique_users send them.",
+	},
+	{
+		Shape:    "/namespaces/*",
+		Methods:  []string{"PUT"},
+		Category: categoryDeprecatedRoute,
+		Reason: "namespaces.md documents GET /namespaces/:id and not the PUT ee/lib/ee/api/namespaces.rb mounts beside it for " +
+			"administrators, which sets a namespace's compute minutes, purchased storage and subscription for GitLab's " +
+			"subscription portal. GitLab deprecated it in 17.8 ('Deprecated in 17.8' in its desc), and " +
+			"doc/development/internal_api/gitlab_subscriptions.md documents only its successor, PUT " +
+			"/internal/gitlab_subscriptions/namespaces/:id, which R-ROUTE skips as internal. The live record holds it, " +
+			"and admin.namespace_update sends it.",
+	},
+	{
+		Shape:    "/namespaces/*/gitlab_subscription",
+		Methods:  []string{"GET", "POST", "PUT"},
+		Category: categoryDocumentedElsewhere,
+		Reason: "a namespace's GitLab subscription is documented in the 'Deprecated Endpoints' section of " +
+			"doc/development/internal_api/gitlab_subscriptions.md, not under doc/api, beside its successors under " +
+			"/internal/gitlab_subscriptions/namespaces/:id/gitlab_subscription. ee/lib/api/gitlab_subscriptions/subscriptions.rb " +
+			"mounts the creation and update with `deprecated true` ('Deprecated in GitLab 17.7'); " +
+			"ee/lib/ee/api/namespaces.rb mounts the read without marking it deprecated, though the page lists it as " +
+			"'Fetch a subscription (deprecated)'. The live record holds the three, and admin.namespace_subscription_get, " +
+			"_create and _update send them.",
+	},
+	{
+		Shape:    "/namespaces/*/minutes",
+		Methods:  []string{"POST"},
+		Category: categoryDocumentedElsewhere,
+		Reason: "the record of a namespace's purchased compute minute packs is documented in the 'Deprecated Endpoints' " +
+			"section of doc/development/internal_api/gitlab_subscriptions.md, not under doc/api, beside its successor POST " +
+			"/internal/gitlab_subscriptions/namespaces/:id/minutes. ee/lib/api/ci/minutes.rb mounts it with `deprecated " +
+			"true` ('Deprecated in GitLab 17.7'), the live record holds it, and admin.namespace_compute_minutes_create " +
+			"sends it.",
+	},
+	{
+		Shape:    "/namespaces/*/minutes/move/*",
+		Methods:  []string{"PATCH"},
+		Category: categoryDocumentedElsewhere,
+		Reason: "the move of a namespace's compute minute packs to another is documented in the 'Deprecated Endpoints' " +
+			"section of doc/development/internal_api/gitlab_subscriptions.md, not under doc/api, beside its successor PATCH " +
+			"/internal/gitlab_subscriptions/namespaces/:id/minutes/move/:target_id. ee/lib/api/ci/minutes.rb mounts it " +
+			"with `deprecated true` ('Deprecated in GitLab 17.7'), the live record holds it, and " +
+			"admin.namespace_compute_minutes_move sends it.",
+	},
+	{
+		Shape:    "/namespaces/*/subscription_add_on_purchase/*",
+		Methods:  []string{"GET", "POST", "PUT"},
+		Category: categoryDocumentedElsewhere,
+		Reason: "a namespace's add-on purchase is documented in the 'Deprecated Endpoints' section of " +
+			"doc/development/internal_api/gitlab_subscriptions.md, not under doc/api, beside its successors under " +
+			"/internal/gitlab_subscriptions/namespaces/:id. ee/lib/api/gitlab_subscriptions/add_on_purchases.rb mounts the " +
+			"read, creation and update with `deprecated true` ('Deprecated in GitLab 17.7'), the live record holds the " +
+			"three, and admin.namespace_add_on_purchase_get, _create and _update send them.",
+	},
+	{
+		Shape:    "/namespaces/storage/limit_exclusions",
+		Methods:  []string{"GET"},
+		Category: categoryDocumentedElsewhere,
+		Reason: "the storage limit exclusions, which GitLab serves on GitLab.com only, are documented in " +
+			"doc/development/internal_api/_index.md, not under doc/api; the live record holds the list, and " +
+			"admin.storage_limit_exclusion_list sends it.",
+	},
+	{
+		Shape:    "/namespaces/*/storage/limit_exclusion",
+		Methods:  []string{"POST", "DELETE"},
+		Category: categoryDocumentedElsewhere,
+		Reason: "a namespace's storage limit exclusion is documented in doc/development/internal_api/_index.md, not under " +
+			"doc/api; the live record holds its creation and removal, and admin.storage_limit_exclusion_create and " +
+			"_delete send them.",
+	},
+	{
+		Shape:    "/user/*/credit_card_validation",
+		Methods:  []string{"PUT"},
+		Category: categoryDeprecatedRoute,
+		Reason: "lib/api/users.rb mounts the record of a user's credit card validation for GitLab's subscription portal " +
+			"with `deprecated true` ('Deprecated in 17.7'), and no page spells it out: " +
+			"doc/development/internal_api/gitlab_subscriptions.md documents only its successor, PUT " +
+			"/internal/gitlab_subscriptions/users/:user_id/credit_card_validation, which R-ROUTE skips as internal. The " +
+			"live record holds it, and admin.credit_card_validation_update sends it.",
+	},
+	{
+		Shape:    "/offline_exports/...",
+		Methods:  []string{"GET", "POST"},
+		Category: categoryDocumentedElsewhere,
+		Reason: "offline transfer exports are described only by the generated OpenAPI documents under doc/api/openapi, " +
+			"which doc/user/import/gitlab_instances/offline-transfer-migrations.md links to, and no page under doc/api " +
+			"spells them as a line. lib/api/offline_transfers.rb mounts the list, the read and the creation, the live " +
+			"record holds them, and admin.offline_export_list, _get and _create send them.",
+	},
+	{
+		Shape:    "/offline_imports",
+		Methods:  []string{"POST"},
+		Category: categoryDocumentedElsewhere,
+		Reason: "an offline transfer import is described only by the generated OpenAPI documents under doc/api/openapi, " +
+			"which doc/user/import/gitlab_instances/offline-transfer-migrations.md links to; the live record holds it, and " +
+			"admin.offline_import_create sends it.",
+	},
+	{
+		Shape:    "/hooks/*/custom_headers/*",
+		Methods:  []string{"PUT", "DELETE"},
+		Category: categoryUndocumentedAPI,
+		Reason: "lib/api/system_hooks.rb mounts API::Hooks::CustomHeaders for system hooks as the project and group " +
+			"webhooks do, and system_hooks.md spells out only the URL variables beside them; the live record holds both " +
+			"routes, and admin.system_hook_set_custom_header and admin.system_hook_delete_custom_header send them.",
+	},
+	{
 		Shape:    "/orbit/...",
 		Category: categoryUndocumentedAPI,
 		Reason: "the Knowledge Graph API is beta and GitLab.com only. doc/api/orbit.md at the release the documentation " +

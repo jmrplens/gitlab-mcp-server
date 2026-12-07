@@ -1244,6 +1244,15 @@ var upstreamWaits = []Entry{
 		Reason: "client-go's Settings and UpdateSettingsOptions do not model policy_store_experiment_enabled, the application setting that turns the policy store experiment on, and client-go has no method for the delete of an organization's policy, so the policy store scenario reads and writes the setting and deletes the policy it created through NewRequest",
 	},
 	{
+		Category: CategoryUpstream,
+		Sites:    []string{"common.pinOfflineExportsSetting"},
+		Predicates: []Predicate{
+			LacksKey{Type: "Settings", Key: "offline_transfer_exports_enabled"},
+			LacksKey{Type: "UpdateSettingsOptions", Key: "offline_transfer_exports_enabled"},
+		},
+		Reason: "client-go's Settings and UpdateSettingsOptions do not model offline_transfer_exports_enabled, the application setting GitLab serves the offline transfer exports behind, so the offline export scenario reads and writes it through NewRequest",
+	},
+	{
 		Category:   CategoryUpstream,
 		Sites:      []string{"toolutil.PaginationRequestOption"},
 		Predicates: takesNoOptions(pagedWithoutOptions...),
@@ -1342,6 +1351,110 @@ var upstreamWaits = []Entry{
 			LacksKey{Type: "ListOptions", Key: "Identifiers"},
 		},
 		Reason: "client-go models none of the data management API (ee/lib/api/admin/data_management.rb), so the admin.data_management_* actions send each route through NewRequest, the list with identifiers and checksum_state beside client-go's ListOptions, and decode the model record into a type of its own",
+	},
+	{
+		Category:   CategoryUpstream,
+		Sites:      []string{"aicatalog.SeedExternalAgents"},
+		Predicates: []Predicate{NoMethodFor{Route: "POST /admin/ai_catalog/seed_external_agents"}},
+		Reason:     "client-go models none of the AI catalog administration API (ee/lib/api/admin/ai/catalog.rb), so admin.ai_catalog_seed_external_agents sends the seed through NewRequest",
+	},
+	{
+		Category: CategoryUpstream,
+		Sites:    []string{"instancesshcerts.List", "instancesshcerts.Create", "instancesshcerts.Delete"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "GET /admin/ssh_certificates"},
+			NoMethodFor{Route: "POST /admin/ssh_certificates"},
+			NoMethodFor{Route: "DELETE /admin/ssh_certificates/:"},
+		},
+		Reason: "client-go's GroupSSHCertificatesService models a group's SSH certificates and nothing of the instance's (lib/api/admin/ssh_certificates.rb), so the admin.ssh_cert_* actions send each route through NewRequest",
+	},
+	{
+		Category: CategoryUpstream,
+		Sites:    []string{"admintokens.Identify", "admintokens.Revoke"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "POST /admin/token"},
+			NoMethodFor{Route: "DELETE /admin/token"},
+		},
+		Reason: "client-go models neither route of the token information API (lib/api/admin/token.rb), so admin.token_identify and admin.token_revoke send them through NewRequest, the revocation with the token in a JSON body rather than the query client-go encodes a DELETE's options into",
+	},
+	{
+		Category: CategoryUpstream,
+		Sites:    []string{"systemhooks.SetCustomHeader", "systemhooks.DeleteCustomHeader"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "PUT /hooks/:/custom_headers/:"},
+			NoMethodFor{Route: "DELETE /hooks/:/custom_headers/:"},
+		},
+		Reason: "client-go models the custom headers of a project's and a group's webhooks and not those of a system hook, so admin.system_hook_set_custom_header and admin.system_hook_delete_custom_header send each route through NewRequest",
+	},
+	{
+		Category:   CategoryUpstream,
+		Sites:      []string{"topics.Merge"},
+		Predicates: []Predicate{NoMethodFor{Route: "POST /topics/merge"}},
+		Reason:     "client-go's TopicsService creates, reads, updates and deletes topics and does not merge them, so admin.topic_merge sends the merge through NewRequest and decodes the target into client-go's Topic",
+	},
+	{
+		Category: CategoryUpstream,
+		Sites:    []string{"usagedata.increment"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "POST /usage_data/increment_counter"},
+			NoMethodFor{Route: "POST /usage_data/increment_unique_users"},
+		},
+		Reason: "client-go's UsageDataService tracks internal events and models neither increment route, so the admin.usage_data_increment_* actions send them through NewRequest",
+	},
+	{
+		Category: CategoryUpstream,
+		Sites:    []string{"experiments.send"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "GET /experiments"},
+			NoMethodFor{Route: "GET /experiments/:/assignments"},
+			NoMethodFor{Route: "POST /experiments/:/assignments"},
+			NoMethodFor{Route: "DELETE /experiments/:/assignments"},
+			NoMethodFor{Route: "DELETE /experiments/:/cache"},
+		},
+		Reason: "client-go models none of the experiments API (ee/lib/api/experiments.rb), so the admin.experiment_* actions send each route through NewRequest",
+	},
+	{
+		Category: CategoryUpstream,
+		Sites:    []string{"bulkimports.OfflineExportList", "bulkimports.sendOffline"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "GET /offline_exports"},
+			NoMethodFor{Route: "GET /offline_exports/:"},
+			NoMethodFor{Route: "POST /offline_exports"},
+			NoMethodFor{Route: "POST /offline_imports"},
+			LacksKey{Type: "ListOptions", Key: "Status"},
+		},
+		Reason: "client-go's BulkImportsService drives the direct transfer and models none of the offline transfer (lib/api/offline_transfers.rb), so the admin.offline_export_* and admin.offline_import_create actions send each route through NewRequest, the list with status beside client-go's ListOptions",
+	},
+	{
+		Category: CategoryUpstream,
+		Sites:    []string{"license.send", "license.UsageExport"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "GET /licenses"},
+			NoMethodFor{Route: "GET /license/:"},
+			NoMethodFor{Route: "GET /license/usage_export"},
+			NoMethodFor{Route: "PUT /license/:/refresh_billable_users"},
+		},
+		Reason: "client-go's LicenseService reads the current license, adds one and deletes one, and models neither the list, the read by ID, the usage export nor the billable users refresh, so admin.license_list, admin.license_get_by_id, admin.license_usage_export and admin.license_refresh_billable_users send them through NewRequest and decode the licenses into client-go's License",
+	},
+	{
+		Category: CategoryUpstream,
+		Sites:    []string{"billingadmin.send", "billingadmin.ExclusionList", "billingadmin.CreditCardUpdate"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "GET /namespaces/:/gitlab_subscription"},
+			NoMethodFor{Route: "POST /namespaces/:/gitlab_subscription"},
+			NoMethodFor{Route: "PUT /namespaces/:/gitlab_subscription"},
+			NoMethodFor{Route: "PUT /namespaces/:"},
+			NoMethodFor{Route: "POST /namespaces/:/minutes"},
+			NoMethodFor{Route: "PATCH /namespaces/:/minutes/move/:"},
+			NoMethodFor{Route: "GET /namespaces/storage/limit_exclusions"},
+			NoMethodFor{Route: "POST /namespaces/:/storage/limit_exclusion"},
+			NoMethodFor{Route: "DELETE /namespaces/:/storage/limit_exclusion"},
+			NoMethodFor{Route: "GET /namespaces/:/subscription_add_on_purchase/:"},
+			NoMethodFor{Route: "POST /namespaces/:/subscription_add_on_purchase/:"},
+			NoMethodFor{Route: "PUT /namespaces/:/subscription_add_on_purchase/:"},
+			NoMethodFor{Route: "PUT /user/:/credit_card_validation"},
+		},
+		Reason: "client-go's NamespacesService reads namespaces and models none of the billing routes GitLab's subscription portal drives, nor the credit card validation of a user, so the admin.namespace_*, admin.storage_limit_exclusion_* and admin.credit_card_validation_update actions send each route through NewRequest",
 	},
 }
 

@@ -87,10 +87,13 @@ const (
 // than by action because that is the grain the tags were written at, and it
 // leaves an action free to append its own on top.
 var adminOwnerTags = map[string][]string{
+	ownerAdminTokens:       {"token"},
+	ownerAICatalog:         {"ai-catalog", "duo"},
 	ownerAlertManagement:   {"alert", "metric-image"},
 	ownerAppStatistics:     {"statistics", "instance"},
 	ownerAppearance:        {tagAppearance, "branding"},
 	ownerApplications:      {"application"},
+	ownerBillingAdmin:      {"billing", "subscription"},
 	ownerBroadcastMessages: {"broadcast"},
 	ownerBulkImports:       {"import"},
 	ownerClusterAgents:     {"cluster-agent"},
@@ -99,8 +102,10 @@ var adminOwnerTags = map[string][]string{
 	ownerDBMigrations:      {"database"},
 	ownerDependencyProxy:   {"dependency-proxy"},
 	ownerErrorTracking:     {"error-tracking"},
+	ownerExperiments:       {"experiment"},
 	ownerFeatures:          {"feature"},
 	ownerImportService:     {"import"},
+	ownerInstanceSSHCerts:  {"ssh-certificate"},
 	ownerLicense:           {"license"},
 	ownerMetadata:          {"metadata", "version"},
 	ownerPlanLimits:        {"plan-limit"},
@@ -317,7 +322,7 @@ func adminCreateSpec(name, owner string, route toolutil.ActionRoute, individualT
 
 // adminConfirmedCreateSpec is a create that asks for confirmation. Only the
 // destructive bit is added: the constructor stays the create's, since
-// repeating either call creates another object. Two actions take it:
+// repeating any of these calls creates another object. Three actions take it:
 //
 //   - application_renew_secret: renewing an OAuth application's secret
 //     invalidates the previous one at once and no call brings it back, so
@@ -331,6 +336,10 @@ func adminCreateSpec(name, owner string, route toolutil.ActionRoute, individualT
 //     text the user never read. That is what project.hook_add and
 //     project.mirror_add are destructive for, at the widest scope, and
 //     system_hook_delete stops the delivery without recalling what was sent.
+//   - ssh_cert_create: whoever holds the private key of the certificate
+//     authority it adds can sign in over SSH as any user of the instance from
+//     then on, which is what group.ssh_cert_create is destructive for at the
+//     scope of one group. See governanceSpecs in governance.go.
 func adminConfirmedCreateSpec(name, owner string, route toolutil.ActionRoute, individualTool string) toolutil.ActionSpec {
 	options := adminOptions(owner, individualTool)
 	options.Destructive = true
@@ -520,6 +529,20 @@ func adminInputSchemaOverrides(individualTool string) []toolutil.InputSchemaOver
 		return []toolutil.InputSchemaOverride{
 			toolutil.SchemaEnumOverride("entities.source_type", "group_entity", "project_entity"),
 			toolutil.SchemaFormatOverride("configuration.url", "uri"),
+		}
+	case toolCreditCardValidation:
+		// API: lib/api/users.rb requires credit_card_validated_at as a
+		// DateTime, and the handler refuses any other value before the
+		// request.
+		return []toolutil.InputSchemaOverride{
+			toolutil.SchemaFormatOverride("credit_card_validated_at", "date-time"),
+		}
+	case toolMinutesCreate:
+		// API: ee/lib/api/ci/minutes.rb requires each pack's expires_at as a
+		// Date; the central date format reaches top-level parameters only,
+		// so a pack's is published here.
+		return []toolutil.InputSchemaOverride{
+			toolutil.SchemaFormatOverride("packs.expires_at", "date"),
 		}
 	case "gitlab_import_from_bitbucket_cloud":
 		// API: lib/api/import_bitbucket.rb sends bitbucket_email to Bitbucket

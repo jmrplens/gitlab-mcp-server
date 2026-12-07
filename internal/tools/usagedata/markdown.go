@@ -185,4 +185,16 @@ func init() {
 	toolutil.RegisterMarkdown(FormatMetricDefinitionsMarkdown)
 	toolutil.RegisterMarkdown(FormatTrackEventMarkdown)
 	toolutil.RegisterMarkdown(FormatTrackEventsMarkdown)
+	toolutil.RegisterMarkdown(FormatIncrementMarkdown)
+}
+
+// FormatIncrementMarkdown renders GitLab's acceptance of an increment as a
+// card.
+func FormatIncrementMarkdown(out IncrementOutput) string {
+	var b strings.Builder
+	c := toolutil.NewCard(&b, "Usage Data Increment")
+	c.Code("Event", out.Event)
+	c.Field("Status", out.Status)
+	c.End(toolutil.HintAction(actionServicePing, "read the Service Ping report the counters feed"))
+	return b.String()
 }

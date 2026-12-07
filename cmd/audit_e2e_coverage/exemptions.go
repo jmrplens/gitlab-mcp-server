@@ -40,6 +40,18 @@ const (
 	categoryNotYetWritten = "not-yet-written"
 )
 
+// offlineTransferExemption is why no scenario reads, starts or imports an
+// offline transfer export: each needs an object storage bucket GitLab can
+// reach. The list has a scenario with the flag and setting turned on.
+var offlineTransferExemption = actionExemption{
+	Category: categoryNoFixture,
+	Reason: "an offline transfer export is written to, and an import read from, an object storage bucket GitLab reaches " +
+		"with the credentials the call gives (lib/api/offline_transfers.rb): no Docker instance has one; with the flags " +
+		"and settings on, a Community Edition instance answers the export with 422 Unable to access object storage bucket " +
+		"after dialing out and an Enterprise Edition one with 404, and with no export there is no ID " +
+		"the read could name other than one GitLab answers with the generic 404. admin.offline_export_list has a scenario.",
+}
+
 // exemptedActions holds every catalog action without a scenario, each with a
 // category and a reason.
 //
@@ -54,6 +66,9 @@ const (
 // like every other, and the category went with them: an action a scenario
 // drives is one this gate can see.
 var exemptedActions = map[string]actionExemption{
+	"admin.offline_export_get":    offlineTransferExemption,
+	"admin.offline_export_create": offlineTransferExemption,
+	"admin.offline_import_create": offlineTransferExemption,
 	"vulnerability.sast_scan": {
 		Category: categoryNoFixture,
 		Reason: "POST /projects/:id/security_scans/sast/:sast_endpoint relays the file to GitLab.com's SAST scanner service " +

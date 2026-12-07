@@ -1346,7 +1346,25 @@ var clearingCompanions = map[string]map[string]any{
 	// which the probe sends beside it.
 	"project.update.mirror_branch_regex":                {"description": "probe", "mirror_overwrites_diverged_branches": false},
 	"project.pull_mirror_configure.mirror_branch_regex": {"mirror_overwrites_diverged_branches": false},
+	// GitLab requires both dates on every update of an add-on purchase, and
+	// the handler refuses a value that is not a date before any request, so
+	// the probe's fill of "1" never reaches the write: the dates go beside the
+	// field probed. The card validation's timestamp is the same, and so is
+	// its mask number, which the handler holds to exactly four digits.
+	"admin.namespace_add_on_purchase_update.purchase_xid":           companionAddOnDates,
+	"admin.namespace_add_on_purchase_update.quantity":               companionAddOnDates,
+	"admin.credit_card_validation_update.stripe_card_fingerprint":   companionCardValidatedAt,
+	"admin.credit_card_validation_update.stripe_payment_method_xid": companionCardValidatedAt,
+	"admin.credit_card_validation_update.stripe_setup_intent_xid":   companionCardValidatedAt,
+	"admin.credit_card_validation_update.zuora_payment_method_xid":  companionCardValidatedAt,
 }
+
+// The companions of the billing updates' optional fields: the dates the
+// handler reads before it sends anything.
+var (
+	companionAddOnDates      = map[string]any{"started_on": "2026-12-01", "expires_on": "2027-12-01"}
+	companionCardValidatedAt = map[string]any{"credit_card_validated_at": "2026-12-04T10:00:00Z", "credit_card_mask_number": "4242"}
+)
 
 // clearingDeclarations answers, by "action.field", every optional update field
 // whose empty value does not reach GitLab. A field that starts reaching GitLab

@@ -861,7 +861,16 @@ func assertCatalogMissingAction(t *testing.T, catalog *actioncatalog.Catalog, ac
 
 const (
 	// expectedBaseDynamicCatalogActions identifies the expected base (Free tier)
-	// dynamic catalog actions. 1128 = 1104 + the twenty-four Free admin
+	// dynamic catalog actions. 1147 = 1128 + the nineteen Free actions of
+	// R-ROUTE layer S7: admin.ssh_cert_list, ssh_cert_create, ssh_cert_delete,
+	// token_identify, token_revoke, system_hook_set_custom_header,
+	// system_hook_delete_custom_header, topic_merge,
+	// usage_data_increment_counter, usage_data_increment_unique_users and the
+	// four admin.offline_export_list, offline_export_get,
+	// offline_export_create and offline_import_create (issue 1952), and
+	// admin.license_list, license_get_by_id, license_usage_export,
+	// license_refresh_billable_users and credit_card_validation_update
+	// (issue 1950). The 1128 was 1104 + the twenty-four Free admin
 	// actions of R-ROUTE layer S6: nine of a project's infrastructure (issue
 	// 1954), admin.terraform_state_download,
 	// admin.terraform_state_version_download, admin.terraform_state_write,
@@ -960,9 +969,16 @@ const (
 	// 858 was 872 −11 group webhooks −3 MR dependencies gated to Premium
 	// (group_webhooks.md and merge request dependencies are
 	// Premium/Ultimate). See cmd/audit_edition_tier.
-	expectedBaseDynamicCatalogActions = 1128
+	expectedBaseDynamicCatalogActions = 1147
 	// expectedEnterpriseDynamicCatalogActions identifies the expected enterprise dynamic catalog actions constant used by this package.
-	// 1562 = 1530 + the thirty-two admin actions of R-ROUTE layer S6: its
+	// 1599 = 1562 + the thirty-seven actions of R-ROUTE layer S7: its
+	// nineteen Free ones (see the base count) and the eighteen only GitLab's
+	// Enterprise Edition codebase mounts, served from Premium:
+	// admin.ai_catalog_seed_external_agents and the five admin.experiment_*
+	// actions (issue 1952), and the twelve admin.namespace_subscription_*,
+	// namespace_update, namespace_compute_minutes_*,
+	// storage_limit_exclusion_* and namespace_add_on_purchase_* actions
+	// (issue 1950). The 1562 was 1530 + the thirty-two admin actions of R-ROUTE layer S6: its
 	// twenty-four Free ones (see the base count), the four Ultimate
 	// admin.cluster_agent_url_config_* actions of an agent's URL
 	// configurations (issue 1954), and the four Premium
@@ -1056,9 +1072,11 @@ const (
 	// 1069 + 7 work item saved view actions (get/list/create/update/
 	// delete/subscribe/unsubscribe, Free, client-go v2.62.0)
 	// + 1 Dependency Firewall package evaluation (Premium).
-	expectedEnterpriseDynamicCatalogActions = 1562
+	expectedEnterpriseDynamicCatalogActions = 1599
 	// expectedGitLabComEnterpriseCatalogActions identifies the expected GitLab com enterprise catalog actions constant used by this package.
-	// 1583 = 1551 + the thirty-two admin actions of R-ROUTE layer S6 (see the
+	// 1620 = 1583 + the thirty-seven actions of R-ROUTE layer S7 (see the
+	// self-managed enterprise count). The 1583 was 1551 + the thirty-two
+	// admin actions of R-ROUTE layer S6 (see the
 	// self-managed enterprise count). The 1551 was 1520 + the thirty-one
 	// actions of R-ROUTE layer S5 (see the
 	// self-managed enterprise count). The 1520 was 1491 + the twenty-nine
@@ -1104,7 +1122,7 @@ const (
 	// + 12 achievement actions (Free, client-go v2.64.0), and the 1083 was
 	// 1075 + 7 work item saved view actions (Free, client-go v2.62.0)
 	// + 1 Dependency Firewall package evaluation (Premium).
-	expectedGitLabComEnterpriseCatalogActions = 1583
+	expectedGitLabComEnterpriseCatalogActions = 1620
 )
 
 // TestActionCatalog_BaselineCountsDoNotRegress covers ActionCatalog with table-driven subtests for baseline counts do not regress.
