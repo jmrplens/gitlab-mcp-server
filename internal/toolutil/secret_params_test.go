@@ -927,3 +927,108 @@ func TestInputSchemaForType_TagModes_MarkWhatIsWholelySecret(t *testing.T) {
 		})
 	}
 }
+
+// secretLabel is a named string promoted by embedding, which encoding/json
+// reads as a field named after the type rather than as members to promote.
+type secretLabel string //nolint:unused // read only through reflection, as the walk under test reads it.
+
+// secretEmbedCycle embeds a pointer to itself, the embed cycle Go allows and
+// the member walk has to end, and a named string, which promotes nothing.
+// Both embeds are read only through reflection, as the walk under test reads
+// them.
+type secretEmbedCycle struct {
+	*secretEmbedCycle //nolint:unused // see the type comment.
+	secretLabel       //nolint:unused // see the type comment.
+
+	Token string `json:"token" secret:"true"`
+}
+
+// secretContainers holds secrets in the containers a struct can declare
+// besides slices: a fixed-size array and a map of structs, an array tagged
+// values, and a list of strings, whose elements no tree describes.
+type secretContainers struct {
+	Fixed  [2]secretCredentials         `json:"fixed"`
+	ByKey  map[string]secretCredentials `json:"by_key"`
+	Values [2]string                    `json:"values" secret:"values"`
+	Tags   []string                     `json:"tags"`
+}
+
+// TestSecretTree_EveryContainerAndEmbed_IsWalked verifies the walk reads an
+// array and a map of structs as it reads a slice, that values on an array
+// redacts each element, that a list of plain strings carries no tree, and
+// that an embed cycle and an embedded non-struct end the member walk rather
+// than recursing or promoting anything.
+func TestSecretTree_EveryContainerAndEmbed_IsWalked(t *testing.T) {
+	containers := reflect.TypeFor[secretContainers]()
+	t.Run("array and map of structs", func(t *testing.T) {
+		got := RedactSecretParams(containers, map[string]any{
+			"fixed":  []any{map[string]any{"access_key_id": "a", "secret_access_key": "s"}},
+			"by_key": map[string]any{"k": map[string]any{"access_key_id": "a", "secret_access_key": "s"}},
+			"values": []any{"v1", "v2"},
+			"tags":   []any{"t1"},
+		})
+		want := map[string]any{
+			"fixed":  []any{map[string]any{"access_key_id": "a", "secret_access_key": RedactedSecretValue}},
+			"by_key": map[string]any{"k": map[string]any{"access_key_id": "a", "secret_access_key": RedactedSecretValue}},
+			"values": []any{RedactedSecretValue, RedactedSecretValue},
+			"tags":   []any{"t1"},
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("RedactSecretParams() = %#v, want %#v", got, want)
+		}
+	})
+	t.Run("the struct holds a secret through each container", func(t *testing.T) {
+		for _, field := range []string{"Fixed", "ByKey"} {
+			sf, _ := containers.FieldByName(field)
+			if !typeHoldsSecret(sf.Type, map[reflect.Type]bool{}) {
+				t.Errorf("typeHoldsSecret(%s) = false, want true", sf.Type)
+			}
+		}
+		if typeHoldsSecret(reflect.TypeFor[[]string](), map[reflect.Type]bool{}) {
+			t.Error("typeHoldsSecret([]string) = true, want false")
+		}
+	})
+	t.Run("embed cycle and embedded non-struct", func(t *testing.T) {
+		got := RedactSecretParams(reflect.TypeFor[secretEmbedCycle](), map[string]any{"token": "t", "label": "l"})
+		want := map[string]any{"token": RedactedSecretValue, "label": "l"}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("RedactSecretParams() = %#v, want %#v", got, want)
+		}
+	})
+}
+
+// TestSecretHelpers_EdgeInputs_AreReadAsDocumented verifies the word reading
+// of a name with a space and with a digit before a capital, a number under a
+// name that ends in a multi-word credential spelling, a credential carried as
+// an object or a list, raw arguments whose first value is null, and a schema
+// that is missing.
+func TestSecretHelpers_EdgeInputs_AreReadAsDocumented(t *testing.T) {
+	t.Run("names", func(t *testing.T) {
+		if got := credentialNameWordsOf("api key"); got != "api_key" {
+			t.Errorf(`credentialNameWordsOf("api key") = %q, want "api_key"`, got)
+		}
+		if got := credentialNameWordsOf("oauth2Token"); got != "oauth2_token" {
+			t.Errorf(`credentialNameWordsOf("oauth2Token") = %q, want "oauth2_token"`, got)
+		}
+		if !credentialNameEndsInCredential("pushover_user_key") {
+			t.Error(`credentialNameEndsInCredential("pushover_user_key") = false, want true`)
+		}
+	})
+	t.Run("carriers", func(t *testing.T) {
+		if !credentialCarrierValue("settings", map[string]any{"a": "b"}) {
+			t.Error("credentialCarrierValue(object) = false, want true")
+		}
+		if !credentialCarrierValue("settings", []any{"a"}) {
+			t.Error("credentialCarrierValue(list) = false, want true")
+		}
+	})
+	t.Run("raw arguments whose first value is null", func(t *testing.T) {
+		if got := RedactSecretArguments(reflect.TypeFor[secretParamsInput](), json.RawMessage(`null 1`)); string(got) != "null" {
+			t.Errorf("RedactSecretArguments(null 1) = %s, want null", got)
+		}
+	})
+	t.Run("no schema", func(t *testing.T) {
+		// Nothing to mark and nothing to panic on.
+		markWriteOnlySecretNode(nil, &secretNode{leaf: true, holds: true})
+	})
+}
