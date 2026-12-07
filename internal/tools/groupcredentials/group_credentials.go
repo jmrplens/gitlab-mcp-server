@@ -22,7 +22,7 @@ import (
 // a token names first, through wrapTokenErr, the token GitLab refuses to
 // touch even for the group's owner.
 const (
-	groupCredentialInventoryHint = "verify group_id with group.get; GitLab serves the group credential inventory (/groups/:id/manage) on GitLab.com only, for an enterprise group"
+	groupCredentialInventoryHint = "verify group_id with group.get; GitLab serves the group credential inventory (/groups/:id/manage) on GitLab.com only; it lists the credentials of the group's enterprise users and service accounts"
 	groupCredentialTokenHint     = "verify token_id with group.credential_list_pats; GitLab serves the group credential inventory on GitLab.com only"
 	//nolint:gosec // Error hint text only; no secret material.
 	groupCredentialSSHKeyHint = "verify key_id with group.credential_list_ssh_keys; GitLab serves the group credential inventory on GitLab.com only"

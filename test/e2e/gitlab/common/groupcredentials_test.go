@@ -71,13 +71,15 @@ var credentialRoutes = []string{
 	"rotate_pat",
 }
 
-// groupGetAction is an action every tier serves on gitlab_group, and
-// groupGetTool the tool the individual surface registers for it: the positive
-// controls that keep the dynamic and individual listing checks from passing
-// on a listing that holds nothing.
+// groupGetAction is an action every tier serves on gitlab_group,
+// groupGetTool the tool the individual surface registers for it, and
+// groupControlRoute a route of gitlab_group every tier serves on the meta
+// surface: the positive controls that keep the listing and definition checks
+// from passing on one that holds nothing.
 const (
-	groupGetAction = "group.get"
-	groupGetTool   = "gitlab_group_get"
+	groupGetAction    = "group.get"
+	groupGetTool      = "gitlab_group_get"
+	groupControlRoute = "transfer_locations"
 )
 
 // TestGroupCredentials_SelfManaged_ServesNoInventoryAction asks the binary
@@ -127,7 +129,11 @@ func assertNoCredentialTool(e *harness.Env, s *harness.Session) {
 }
 
 // assertNoCredentialRoute checks the definition gitlab_group is listed with,
-// its description and its input schema, for a route of the inventory.
+// its description and its input schema, for a route of the inventory. Each
+// of the two is held first to naming transfer_locations, a route every tier
+// serves, so a description or schema that names no route at all (a schema
+// mode that drops the action enum, or a nil schema encoded as null)
+// proves nothing rather than passing.
 func assertNoCredentialRoute(e *harness.Env, s *harness.Session) {
 	e.T.Helper()
 	for _, tool := range s.ToolDefinitions() {
@@ -137,6 +143,12 @@ func assertNoCredentialRoute(e *harness.Env, s *harness.Session) {
 		schema, err := json.Marshal(tool.InputSchema)
 		if err != nil {
 			e.T.Fatalf("encoding the %s input schema: %v", metaGroupTool, err)
+		}
+		if !strings.Contains(tool.Description, groupControlRoute) {
+			e.T.Errorf("the meta session's %s description does not name the route %s, so the absence of the inventory's routes there says nothing", metaGroupTool, groupControlRoute)
+		}
+		if !strings.Contains(string(schema), groupControlRoute) {
+			e.T.Errorf("the meta session's %s input schema does not name the route %s, so the absence of the inventory's routes there says nothing", metaGroupTool, groupControlRoute)
 		}
 		for _, text := range []string{tool.Description, string(schema)} {
 			for _, route := range credentialRoutes {

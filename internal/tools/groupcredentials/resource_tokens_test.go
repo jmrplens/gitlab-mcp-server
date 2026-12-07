@@ -20,6 +20,7 @@ import (
 	"testing"
 
 	"github.com/hashicorp/go-retryablehttp"
+	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
@@ -226,31 +227,48 @@ func TestResourceTokens_InvalidInput_IsRefusedBeforeAnyRequest(t *testing.T) {
 	}
 }
 
-// TestResourceTokens_SelfManaged_RefusalNamesGitLabCom holds the 404 a
-// self-managed instance answers to the hint naming GitLab.com.
-func TestResourceTokens_SelfManaged_RefusalNamesGitLabCom(t *testing.T) {
+// TestResourceTokens_GitLabComNotFound_NamesWhatToVerify holds the 404 a
+// session sees, which comes from GitLab.com since the catalog withholds these
+// actions from a self-managed instance, to a hint that sends the caller to
+// verify the group or token it named, and still says the inventory is
+// GitLab.com's alone.
+func TestResourceTokens_GitLabComNotFound_NamesWhatToVerify(t *testing.T) {
 	tests := []struct {
-		name string
-		call func(context.Context, *gitlab.Client) error
+		name   string
+		call   func(context.Context, *gitlab.Client) error
+		verify string
 	}{
 		{name: "list", call: func(ctx context.Context, c *gitlab.Client) error {
 			_, err := ListResourceTokens(ctx, c, ListResourceTokensInput{GroupID: "acme"})
 			return err
-		}},
+		}, verify: "verify group_id with group.get"},
 		{name: "revoke", call: func(ctx context.Context, c *gitlab.Client) error {
 			return RevokeResourceToken(ctx, c, ResourceTokenInput{GroupID: "acme", TokenID: 1})
-		}},
+		}, verify: "verify token_id with group.credential_list_resource_tokens"},
+		{name: "rotate a resource token", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := RotateResourceToken(ctx, c, RotateTokenInput{GroupID: "acme", TokenID: 1})
+			return err
+		}, verify: "verify token_id with group.credential_list_resource_tokens"},
 		{name: "rotate a personal token", call: func(ctx context.Context, c *gitlab.Client) error {
 			_, err := RotatePersonalToken(ctx, c, RotateTokenInput{GroupID: "acme", TokenID: 1})
 			return err
-		}},
+		}, verify: "verify token_id with group.credential_list_pats"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var got atomic.Value
-			err := tt.call(t.Context(), credentialClient(t, http.StatusNotFound, `{"error":"404 Not Found"}`, &got))
-			if err == nil || !strings.Contains(err.Error(), "GitLab.com only") {
-				t.Errorf("error = %v, want the GitLab.com hint", err)
+			err := tt.call(t.Context(), credentialClient(t, http.StatusNotFound, `{"message":"404 Group Not Found"}`, &got))
+			if err == nil {
+				t.Fatal("a 404 was answered without an error")
+			}
+			msg := err.Error()
+			for _, want := range []string{tt.verify, "GitLab.com only"} {
+				if !strings.Contains(msg, want) {
+					t.Errorf("error = %v, want it to name %q", err, want)
+				}
+			}
+			if strings.Contains(msg, "self-managed") {
+				t.Errorf("error = %v, names a self-managed instance no session of these actions talks to", err)
 			}
 		})
 	}
@@ -332,7 +350,7 @@ func TestResourceTokens_Refusals_NameTheLicenseAndRoleOnlyForAPermissionRefusal(
 // the construction is replaced for the test, which therefore runs alone.
 func TestResourceTokens_RequestCannotBeBuilt_IsRefusedBeforeGitLabIsAsked(t *testing.T) {
 	original := newInventoryRequest
-	newInventoryRequest = func(context.Context, *gitlab.Client, string, string, any) (*retryablehttp.Request, error) {
+	newInventoryRequest = func(*gl.Client, string, string, any, []gl.RequestOptionFunc) (*retryablehttp.Request, error) {
 		return nil, errors.New("malformed request path")
 	}
 	t.Cleanup(func() { newInventoryRequest = original })

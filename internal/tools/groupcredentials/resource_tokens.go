@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/hashicorp/go-retryablehttp"
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
@@ -37,16 +36,18 @@ const (
 	paramTokenID          = "token_id"
 )
 
-// The hints a refusal carries. GitLab mounts the inventory routes on
-// GitLab.com alone (assignable_when saas), so a self-managed instance
-// answers them with 404, and on GitLab.com they need the enterprise group's
-// owner. The license and the role are named only where GitLab's answer
-// leaves a missing permission open (credentialHint), so a 404 or a token
-// GitLab rejected is not sent to look for either.
+// The hints a refusal carries. GitLab serves the inventory routes on
+// GitLab.com only (ee/lib/api/manage/groups.rb), and the catalog withholds
+// these actions from a self-managed instance, so a 404 a session sees comes
+// from GitLab.com and means the group or token is not there, as for the
+// four actions of group_credentials.go. The license and the role are named
+// only where GitLab's answer leaves a missing permission open
+// (wrapInventoryErr), so a 404 or a token GitLab rejected is not sent to
+// look for either.
 const (
-	resourceTokenInventoryHint = "the group credentials inventory is served on GitLab.com only (a self-managed instance answers 404), for a top-level enterprise group; verify group_id with group.get"
-	resourceTokenHint          = "verify token_id with group.credential_list_resource_tokens; the group credentials inventory is served on GitLab.com only (a self-managed instance answers 404)"
-	personalTokenRotateHint    = "verify token_id with group.credential_list_pats; GitLab rotates only an enterprise user's token, and serves the inventory on GitLab.com only (a self-managed instance answers 404)"
+	resourceTokenInventoryHint = "verify group_id with group.get; GitLab serves the group credential inventory (/groups/:id/manage) on GitLab.com only"
+	resourceTokenHint          = "verify token_id with group.credential_list_resource_tokens; GitLab serves the group credential inventory on GitLab.com only"
+	personalTokenRotateHint    = "verify token_id with group.credential_list_pats; GitLab rotates only the token of an enterprise user or service account of the group, and serves the group credential inventory on GitLab.com only"
 	inventoryPermissionHint    = "the inventory requires Ultimate and the Owner role in the top-level group"
 )
 
@@ -89,14 +90,13 @@ func wrapTokenErr(op string, err error, hint, ownerHint string) error {
 	return wrapInventoryErr(op, err, hint)
 }
 
-// newInventoryRequest builds an inventory request bound to the caller's
-// context. It is a package variable so a test can reach the construction
-// failure, which no input reaches: every path escapes the group it
-// interpolates, so it always unescapes, the query and the body always
-// encode, and the one option passed never fails.
-var newInventoryRequest = func(ctx context.Context, client *gitlabclient.Client, method, path string, opt any) (*retryablehttp.Request, error) {
-	return client.GL().NewRequest(method, path, opt, []gl.RequestOptionFunc{gl.WithContext(ctx)})
-}
+// newInventoryRequest builds an inventory request. It is a test seam, and a
+// method expression so each handler's call stays a raw request the 1:1
+// audit's walk finds at the handler's own site. No input reaches the
+// construction failure: every path escapes the group it interpolates, so it
+// always unescapes, the query and the body always encode, and the one
+// option passed never fails.
+var newInventoryRequest = (*gl.Client).NewRequest
 
 // ListResourceTokensInput filters the group and project access tokens under
 // a group.
@@ -223,7 +223,7 @@ func ListResourceTokens(ctx context.Context, client *gitlabclient.Client, in Lis
 		return ResourceTokenListOutput{}, err
 	}
 	path := fmt.Sprintf(resourceTokensPath, gl.PathEscape(in.GroupID.String()))
-	req, err := newInventoryRequest(ctx, client, http.MethodGet, path, &query)
+	req, err := newInventoryRequest(client.GL(), http.MethodGet, path, &query, []gl.RequestOptionFunc{gl.WithContext(ctx)})
 	if err != nil {
 		return ResourceTokenListOutput{}, toolutil.WrapErr(opListResourceTokens, err)
 	}
@@ -274,7 +274,7 @@ func RevokeResourceToken(ctx context.Context, client *gitlabclient.Client, in Re
 		return err
 	}
 	path := fmt.Sprintf(resourceTokenPath, gl.PathEscape(in.GroupID.String()), in.TokenID)
-	req, err := newInventoryRequest(ctx, client, http.MethodDelete, path, nil)
+	req, err := newInventoryRequest(client.GL(), http.MethodDelete, path, nil, []gl.RequestOptionFunc{gl.WithContext(ctx)})
 	if err != nil {
 		return toolutil.WrapErrWithMessage(opRevokeResourceToken, err)
 	}
@@ -316,7 +316,7 @@ func rotate(ctx context.Context, client *gitlabclient.Client, op, path, expiresA
 	if err := toolutil.ParseDateInputs(toolutil.DateInput{Field: "expires_at", Value: expiresAt, Dest: &body.ExpiresAt}); err != nil {
 		return ResourceTokenOutput{}, fmt.Errorf("%s: %w", op, err)
 	}
-	req, err := newInventoryRequest(ctx, client, http.MethodPost, path, &body)
+	req, err := newInventoryRequest(client.GL(), http.MethodPost, path, &body, []gl.RequestOptionFunc{gl.WithContext(ctx)})
 	if err != nil {
 		return ResourceTokenOutput{}, toolutil.WrapErrWithMessage(op, err)
 	}
