@@ -10,6 +10,7 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
@@ -82,7 +83,7 @@ func TestGroupCredential404Hints(t *testing.T) {
 				_, err := ListPATs(context.Background(), client, ListPATsInput{GroupID: toolutil.StringOrInt("mygroup")})
 				return err
 			},
-			want: []string{"group credential inventory", "/groups/:id/manage", "GitLab.com only", "Ultimate", "Owner or admin"},
+			want: []string{"group credential inventory", "/groups/:id/manage", "GitLab.com only"},
 		},
 		{
 			name: "list SSH keys",
@@ -90,21 +91,21 @@ func TestGroupCredential404Hints(t *testing.T) {
 				_, err := ListSSHKeys(context.Background(), client, ListSSHKeysInput{GroupID: toolutil.StringOrInt("mygroup")})
 				return err
 			},
-			want: []string{"group credential inventory", "/groups/:id/manage", "GitLab.com only", "Ultimate", "Owner or admin"},
+			want: []string{"group credential inventory", "/groups/:id/manage", "GitLab.com only"},
 		},
 		{
 			name: "revoke PAT",
 			run: func() error {
 				return RevokePAT(context.Background(), client, RevokePATInput{GroupID: toolutil.StringOrInt("mygroup"), TokenID: 99})
 			},
-			want: []string{"group.credential_list_pats", "group credential inventory", "GitLab.com only", "Ultimate", "Owner or admin"},
+			want: []string{"group.credential_list_pats", "group credential inventory", "GitLab.com only"},
 		},
 		{
 			name: "delete SSH key",
 			run: func() error {
 				return DeleteSSHKey(context.Background(), client, DeleteSSHKeyInput{GroupID: toolutil.StringOrInt("mygroup"), KeyID: 5})
 			},
-			want: []string{"group.credential_list_ssh_keys", "group credential inventory", "GitLab.com only", "Ultimate", "Owner or admin"},
+			want: []string{"group.credential_list_ssh_keys", "group credential inventory", "GitLab.com only"},
 		},
 	}
 
@@ -120,6 +121,64 @@ func TestGroupCredential404Hints(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestGroupCredentials_Refusals_NameTheLicenseAndRoleOnlyForAPermissionRefusal
+// holds the token and SSH key handlers to the rule the resource token ones
+// follow: the license and the role are named only on an answer that leaves a
+// missing permission open (toolutil.IsPermissionRefusal), a 403 here, while a
+// 404, a 401 GitLab said was about the token and a conflict do not name them.
+// A 404 keeps the hint that says where GitLab serves the inventory.
+func TestGroupCredentials_Refusals_NameTheLicenseAndRoleOnlyForAPermissionRefusal(t *testing.T) {
+	tests := []struct {
+		name       string
+		status     int
+		body       string
+		wantRole   bool
+		wantDotCom bool
+	}{
+		{name: "forbidden", status: http.StatusForbidden, body: `{"message":"403 Forbidden"}`, wantRole: true, wantDotCom: true},
+		{name: "not found", status: http.StatusNotFound, body: `{"message":"404 Not Found"}`, wantDotCom: true},
+		{name: "rejected token", status: http.StatusUnauthorized, body: `{"error":"invalid_token","error_description":"Token is expired."}`},
+		{name: "conflict", status: http.StatusConflict, body: `{"message":"409 Conflict"}`},
+	}
+	calls := map[string]func(context.Context, *gitlabclient.Client) error{
+		"list PATs": func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ListPATs(ctx, c, ListPATsInput{GroupID: "acme"})
+			return err
+		},
+		"list SSH keys": func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ListSSHKeys(ctx, c, ListSSHKeysInput{GroupID: "acme"})
+			return err
+		},
+		"revoke PAT": func(ctx context.Context, c *gitlabclient.Client) error {
+			return RevokePAT(ctx, c, RevokePATInput{GroupID: "acme", TokenID: 1})
+		},
+		"delete SSH key": func(ctx context.Context, c *gitlabclient.Client) error {
+			return DeleteSSHKey(ctx, c, DeleteSSHKeyInput{GroupID: "acme", KeyID: 1})
+		},
+	}
+	for _, tt := range tests {
+		for action, call := range calls {
+			t.Run(tt.name+"/"+action, func(t *testing.T) {
+				var got atomic.Value
+				err := call(t.Context(), credentialClient(t, tt.status, tt.body, &got))
+				if err == nil {
+					t.Fatal("error = nil, want GitLab's refusal")
+				}
+				msg := err.Error()
+				if named := strings.Contains(msg, inventoryPermissionHint); named != tt.wantRole {
+					t.Errorf("error = %q, names the license and role: %v, want %v", msg, named, tt.wantRole)
+				}
+				if !tt.wantRole && (strings.Contains(msg, "Ultimate") || strings.Contains(msg, "Owner")) {
+					t.Errorf("error = %q names a license or a role on an answer that is not a permission refusal", msg)
+				}
+				if named := strings.Contains(msg, "GitLab.com only"); named != tt.wantDotCom {
+					t.Errorf("error = %q, names GitLab.com: %v, want %v", msg, named, tt.wantDotCom)
+				}
+			})
+		}
 	}
 }
 
