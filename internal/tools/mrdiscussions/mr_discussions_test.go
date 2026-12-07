@@ -2648,3 +2648,37 @@ func TestWrites_TextWithAQuickActionThatAsks_IsRefusedBeforeAnyRequest(t *testin
 		})
 	}
 }
+
+// TestWrites_CommandsOnlyBody_PublishTheCommandsAndNoNote verifies that a
+// thread create, a reply and an edit GitLab answers with its commands-only
+// 202, a body of quick actions alone that it ran and kept as no note,
+// publish what the commands did rather than a thread or note with no ID.
+func TestWrites_CommandsOnlyBody_PublishTheCommandsAndNoNote(t *testing.T) {
+	client := testutil.NewTestClient(t, testutil.NoteCommandsOnlyHandler())
+	writes := []struct {
+		name  string
+		write func() (any, string, error)
+	}{
+		{name: "create", write: func() (any, string, error) {
+			out, err := Create(t.Context(), client, CreateInput{ProjectID: testProjectID, MRIID: 1, Body: "/label ~bug"})
+			return out, FormatOutputMarkdown(out), err
+		}},
+		{name: "reply", write: func() (any, string, error) {
+			out, err := Reply(t.Context(), client, ReplyInput{ProjectID: testProjectID, MRIID: 1, DiscussionID: "d1", Body: "/label ~bug"})
+			return out, FormatNoteMarkdown(out), err
+		}},
+		{name: "update", write: func() (any, string, error) {
+			out, err := UpdateNote(t.Context(), client, UpdateNoteInput{ProjectID: testProjectID, MRIID: 1, DiscussionID: "d1", NoteID: 1, Body: "/label ~bug"})
+			return out, FormatNoteMarkdown(out), err
+		}},
+	}
+	for _, tc := range writes {
+		t.Run(tc.name, func(t *testing.T) {
+			out, md, err := tc.write()
+			if err != nil {
+				t.Fatalf("%s() error = %v", tc.name, err)
+			}
+			testutil.AssertNoteCommandsOnly(t, out, md)
+		})
+	}
+}

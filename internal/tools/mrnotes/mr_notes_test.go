@@ -1037,3 +1037,31 @@ func TestWrites_TextWithAQuickActionThatAsks_IsRefusedBeforeAnyRequest(t *testin
 		})
 	}
 }
+
+// TestWrites_CommandsOnlyBody_PublishTheCommandsAndNoNote verifies that a
+// create and an edit GitLab answers with its commands-only 202, a body of
+// quick actions alone that it ran and kept as no note, publish what the
+// commands did rather than a note with ID 0 and a zero author.
+func TestWrites_CommandsOnlyBody_PublishTheCommandsAndNoNote(t *testing.T) {
+	client := testutil.NewTestClient(t, testutil.NoteCommandsOnlyHandler())
+	writes := []struct {
+		name  string
+		write func() (Output, error)
+	}{
+		{name: "create", write: func() (Output, error) {
+			return Create(t.Context(), client, CreateInput{ProjectID: testProjectID, MRIID: 1, Body: "/label ~bug"})
+		}},
+		{name: "update", write: func() (Output, error) {
+			return Update(t.Context(), client, UpdateInput{ProjectID: testProjectID, MRIID: 1, NoteID: 9, Body: "/label ~bug"})
+		}},
+	}
+	for _, tc := range writes {
+		t.Run(tc.name, func(t *testing.T) {
+			out, err := tc.write()
+			if err != nil {
+				t.Fatalf("%s() error = %v", tc.name, err)
+			}
+			testutil.AssertNoteCommandsOnly(t, out, FormatOutputMarkdown(out))
+		})
+	}
+}

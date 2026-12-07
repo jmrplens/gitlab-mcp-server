@@ -5,6 +5,8 @@ package toolutil
 
 import (
 	"errors"
+	"net/http"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -150,5 +152,114 @@ func TestCapturedDiscussions_ReadTheThreadAndItsNotes(t *testing.T) {
 	_, err = CapturedDiscussion(gitlabclient.CapturedBody([]byte(`[]`)))
 	if err == nil {
 		t.Error("CapturedDiscussion() on a list = nil error, want a decode error")
+	}
+}
+
+// commandsOnlyBody is GitLab's NoteCommands entity, the body of its 202
+// answer to a note write whose body held only quick actions.
+const commandsOnlyBody = `{"commands_changes":{"add_label_ids":[1]},"summary":["Added ~bug label."]}`
+
+// commandsOnlyStatus is the status [commandsOnlyBody] reads as.
+func commandsOnlyStatus() QuickActionsStatusOutput {
+	return QuickActionsStatusOutput{CommandsOnly: true, Messages: []string{"Added ~bug label."}}
+}
+
+// TestCapturedNoteWrite_CommandsOnlyAnswer_ConvertsToTheCommandsAlone
+// verifies that the 202 of a note write whose body held only quick actions
+// reads as its changes and a commands-only status carrying GitLab's summary,
+// and that both note converters publish those alone, with no ID, author or
+// time a zero note would carry.
+func TestCapturedNoteWrite_CommandsOnlyAnswer_ConvertsToTheCommandsAlone(t *testing.T) {
+	extra, err := CapturedNoteWrite(answeredWith(http.StatusAccepted), gitlabclient.CapturedBody([]byte(commandsOnlyBody)))
+	if err != nil {
+		t.Fatalf("CapturedNoteWrite() error = %v", err)
+	}
+	if extra.QuickActions == nil || !reflect.DeepEqual(*extra.QuickActions, commandsOnlyStatus()) || extra.CommandsChanges["add_label_ids"] == nil {
+		t.Fatalf("CapturedNoteWrite() = %+v, want the commands and their status", extra)
+	}
+	out := NoteOutputFromGitLab(&gl.Note{}, extra)
+	if out.QuickActionsStatus != extra.QuickActions || out.ID != 0 || out.Author != nil || out.CreatedAt != "" {
+		t.Errorf("NoteOutputFromGitLab() = %+v, want the commands alone", out)
+	}
+	threadNote := DiscussionThreadNoteOutputFromGitLab(nil, extra)
+	if threadNote.QuickActionsStatus != extra.QuickActions || threadNote.CommandsChanges == nil {
+		t.Errorf("DiscussionThreadNoteOutputFromGitLab() = %+v, want the commands alone", threadNote)
+	}
+}
+
+// TestCapturedThreadWrites_CommandsOnlyAnswer_PublishNoThreadOrNote verifies
+// the two combinators a discussion write ends with: a thread create GitLab
+// answered with its commands-only 202 converts to the commands and an empty
+// note list with no thread ID, and a reply or an edit to the commands alone.
+func TestCapturedThreadWrites_CommandsOnlyAnswer_PublishNoThreadOrNote(t *testing.T) {
+	accepted := answeredWith(http.StatusAccepted)
+	thread, err := CapturedThreadWrite[packageThread]("op", &gl.Discussion{}, accepted, gitlabclient.CapturedBody([]byte(commandsOnlyBody)))
+	if err != nil {
+		t.Fatalf("CapturedThreadWrite() error = %v", err)
+	}
+	if thread.QuickActionsStatus == nil || !reflect.DeepEqual(*thread.QuickActionsStatus, commandsOnlyStatus()) ||
+		thread.CommandsChanges == nil || thread.ID != "" || thread.Notes == nil || len(thread.Notes) != 0 {
+		t.Errorf("CapturedThreadWrite() = %+v, want the commands, an empty note list and no thread", thread)
+	}
+	note, err := CapturedThreadNoteWrite[packageThreadNote]("op", &gl.Note{}, accepted, gitlabclient.CapturedBody([]byte(commandsOnlyBody)))
+	if err != nil || note.QuickActionsStatus == nil || !note.QuickActionsStatus.CommandsOnly {
+		t.Errorf("CapturedThreadNoteWrite() = %+v, %v; want the commands", note, err)
+	}
+	if _, err = CapturedThreadWrite[packageThread]("op", &gl.Discussion{}, accepted, gitlabclient.CapturedBody([]byte(`{"summary":7}`))); err == nil || !strings.Contains(err.Error(), "op") {
+		t.Errorf("CapturedThreadWrite() on a malformed 202 = %v, want an error naming the operation", err)
+	}
+}
+
+// TestCapturedWrites_OtherAnswers_ReadTheObject verifies that an answer other
+// than the commands-only 202 (a 201, or no response at all) reads the object
+// as before, and that the reader for a write that is not a note returns
+// nothing for it.
+func TestCapturedWrites_OtherAnswers_ReadTheObject(t *testing.T) {
+	extra, err := CapturedNoteWrite(answeredWith(http.StatusCreated), gitlabclient.CapturedBody([]byte(`{"id":1,"imported":true}`)))
+	if err != nil || extra.QuickActions != nil || !extra.Imported {
+		t.Errorf("CapturedNoteWrite() on a 201 = %+v, %v; want the note's extra", extra, err)
+	}
+	thread, err := CapturedDiscussionWrite(nil, gitlabclient.CapturedBody([]byte(`{"id":"d1","resolvable":true,"notes":[]}`)))
+	if err != nil || thread.QuickActions != nil || !thread.Resolvable {
+		t.Errorf("CapturedDiscussionWrite() with no response = %+v, %v; want the thread's extra", thread, err)
+	}
+	changes, status, err := CapturedCommandsOnly(answeredWith(http.StatusCreated), gitlabclient.CapturedBody([]byte(`{"note":"hi"}`)))
+	if err != nil || status != nil || changes != nil {
+		t.Errorf("CapturedCommandsOnly() on a 201 = %v, %+v, %v; want nothing", changes, status, err)
+	}
+	changes, status, err = CapturedCommandsOnly(answeredWith(http.StatusAccepted), gitlabclient.CapturedBody([]byte(commandsOnlyBody)))
+	if err != nil || status == nil || !reflect.DeepEqual(*status, commandsOnlyStatus()) || changes["add_label_ids"] == nil {
+		t.Errorf("CapturedCommandsOnly() on the 202 = %v, %+v, %v; want the commands and their status", changes, status, err)
+	}
+}
+
+// TestCapturedWrites_MalformedCommandsOnlyAnswer_IsADecodeError verifies that
+// a 202 whose body is not GitLab's NoteCommands entity is reported by every
+// write reader rather than read as a silent zero note.
+func TestCapturedWrites_MalformedCommandsOnlyAnswer_IsADecodeError(t *testing.T) {
+	accepted := answeredWith(http.StatusAccepted)
+	readers := []struct {
+		name string
+		read func(*gitlabclient.ResponseCapture) error
+	}{
+		{name: "note", read: func(c *gitlabclient.ResponseCapture) error {
+			_, err := CapturedNoteWrite(accepted, c)
+			return err
+		}},
+		{name: "thread", read: func(c *gitlabclient.ResponseCapture) error {
+			_, err := CapturedDiscussionWrite(accepted, c)
+			return err
+		}},
+		{name: "not a note", read: func(c *gitlabclient.ResponseCapture) error {
+			_, _, err := CapturedCommandsOnly(accepted, c)
+			return err
+		}},
+	}
+	for _, tc := range readers {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := tc.read(gitlabclient.CapturedBody([]byte(`{"summary":7}`))); err == nil {
+				t.Error("error = nil, want a decode error")
+			}
+		})
 	}
 }

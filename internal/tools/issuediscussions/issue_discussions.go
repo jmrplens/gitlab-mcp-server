@@ -171,12 +171,12 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 		CreatedAt: createdAt,
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	d, _, err := client.GL().Discussions.CreateIssueDiscussion(string(input.ProjectID), input.IssueIID, opts, gl.WithContext(ctx))
+	d, resp, err := client.GL().Discussions.CreateIssueDiscussion(string(input.ProjectID), input.IssueIID, opts, gl.WithContext(ctx))
 	if err != nil {
 		return Output{}, toolutil.WrapErrWithStatusHint("issue_discussion_create", err, http.StatusNotFound,
 			"verify project_id and issue_iid with issue.get; creating discussions requires Reporter role or higher")
 	}
-	return capturedThread("issue_discussion_create", d, captured)
+	return capturedThreadWrite("issue_discussion_create", d, resp, captured)
 }
 
 // AddNote adds a note to an existing issue discussion.
@@ -199,12 +199,12 @@ func AddNote(ctx context.Context, client *gitlabclient.Client, input AddNoteInpu
 		CreatedAt: createdAt,
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	note, _, err := client.GL().Discussions.AddIssueDiscussionNote(string(input.ProjectID), input.IssueIID, input.DiscussionID, opts, gl.WithContext(ctx))
+	note, resp, err := client.GL().Discussions.AddIssueDiscussionNote(string(input.ProjectID), input.IssueIID, input.DiscussionID, opts, gl.WithContext(ctx))
 	if err != nil {
 		return NoteOutput{}, toolutil.WrapErrWithStatusHint("issue_discussion_add_note", err, http.StatusNotFound,
 			"verify discussion_id with issue.discussion_list")
 	}
-	return capturedThreadNote("issue_discussion_add_note", note, captured)
+	return capturedThreadNoteWrite("issue_discussion_add_note", note, resp, captured)
 }
 
 // UpdateNote updates an existing issue discussion note.
@@ -230,12 +230,12 @@ func UpdateNote(ctx context.Context, client *gitlabclient.Client, input UpdateNo
 		CreatedAt: createdAt,
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	note, _, err := client.GL().Discussions.UpdateIssueDiscussionNote(string(input.ProjectID), input.IssueIID, input.DiscussionID, input.NoteID, opts, gl.WithContext(ctx))
+	note, resp, err := client.GL().Discussions.UpdateIssueDiscussionNote(string(input.ProjectID), input.IssueIID, input.DiscussionID, input.NoteID, opts, gl.WithContext(ctx))
 	if err != nil {
 		return NoteOutput{}, toolutil.WrapErrWithStatusHint("issue_discussion_update_note", err, http.StatusForbidden,
 			"only the note author can edit a discussion note")
 	}
-	return capturedThreadNote("issue_discussion_update_note", note, captured)
+	return capturedThreadNoteWrite("issue_discussion_update_note", note, resp, captured)
 }
 
 // DeleteNote deletes an issue discussion note.
@@ -260,11 +260,16 @@ func DeleteNote(ctx context.Context, client *gitlabclient.Client, input DeleteNo
 // Converters.
 
 // capturedThread, capturedThreads and capturedThreadNote are the shared
-// conversions of a captured answer, answering in this package's own types.
+// conversions of a captured answer, answering in this package's own types;
+// the two Write forms are those of a create, a reply and an edit, which
+// GitLab answers with its commands-only 202 when the body held only quick
+// actions.
 var (
-	capturedThread     = toolutil.CapturedThread[Output]
-	capturedThreads    = toolutil.CapturedThreads[Output]
-	capturedThreadNote = toolutil.CapturedThreadNote[NoteOutput]
+	capturedThread          = toolutil.CapturedThread[Output]
+	capturedThreads         = toolutil.CapturedThreads[Output]
+	capturedThreadNote      = toolutil.CapturedThreadNote[NoteOutput]
+	capturedThreadWrite     = toolutil.CapturedThreadWrite[Output]
+	capturedThreadNoteWrite = toolutil.CapturedThreadNoteWrite[NoteOutput]
 )
 
 // Formatters.

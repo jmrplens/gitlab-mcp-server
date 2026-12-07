@@ -189,12 +189,12 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 		opts.Position = buildNotePosition(input.Position)
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	d, _, err := client.GL().Discussions.CreateCommitDiscussion(string(input.ProjectID), input.CommitSHA, opts, gl.WithContext(ctx))
+	d, resp, err := client.GL().Discussions.CreateCommitDiscussion(string(input.ProjectID), input.CommitSHA, opts, gl.WithContext(ctx))
 	if err != nil {
 		return Output{}, toolutil.WrapErrWithStatusHint("commit_discussion_create", err, http.StatusBadRequest,
 			"for inline diff comments, position requires base_sha, start_sha and head_sha and the file's path (send old_path and new_path), and by position_type: text a line of the commit's diff (new_line for an added line, old_line for a removed one, both for an unchanged one) and both paths on a renamed file, file both paths; verify the commit_sha exists in the project")
 	}
-	extra, err := toolutil.CapturedDiscussion(captured)
+	extra, err := toolutil.CapturedDiscussionWrite(resp, captured)
 	if err != nil {
 		return Output{}, toolutil.WrapErr("commit_discussion_create", err)
 	}
@@ -215,12 +215,12 @@ func AddNote(ctx context.Context, client *gitlabclient.Client, input AddNoteInpu
 		CreatedAt: createdAt,
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	note, _, err := client.GL().Discussions.AddCommitDiscussionNote(string(input.ProjectID), input.CommitSHA, input.DiscussionID, opts, gl.WithContext(ctx))
+	note, resp, err := client.GL().Discussions.AddCommitDiscussionNote(string(input.ProjectID), input.CommitSHA, input.DiscussionID, opts, gl.WithContext(ctx))
 	if err != nil {
 		return NoteOutput{}, toolutil.WrapErrWithStatusHint("commit_discussion_add_note", err, http.StatusNotFound,
 			"verify discussion_id with repository.commit_discussion_list")
 	}
-	extra, err := toolutil.CapturedNote(captured)
+	extra, err := toolutil.CapturedNoteWrite(resp, captured)
 	if err != nil {
 		return NoteOutput{}, toolutil.WrapErr("commit_discussion_add_note", err)
 	}
@@ -244,12 +244,12 @@ func UpdateNote(ctx context.Context, client *gitlabclient.Client, input UpdateNo
 		CreatedAt: createdAt,
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	note, _, err := client.GL().Discussions.UpdateCommitDiscussionNote(string(input.ProjectID), input.CommitSHA, input.DiscussionID, input.NoteID, opts, gl.WithContext(ctx))
+	note, resp, err := client.GL().Discussions.UpdateCommitDiscussionNote(string(input.ProjectID), input.CommitSHA, input.DiscussionID, input.NoteID, opts, gl.WithContext(ctx))
 	if err != nil {
 		return NoteOutput{}, toolutil.WrapErrWithStatusHint("commit_discussion_update_note", err, http.StatusForbidden,
 			"only the note author can edit a discussion note")
 	}
-	extra, err := toolutil.CapturedNote(captured)
+	extra, err := toolutil.CapturedNoteWrite(resp, captured)
 	if err != nil {
 		return NoteOutput{}, toolutil.WrapErr("commit_discussion_update_note", err)
 	}

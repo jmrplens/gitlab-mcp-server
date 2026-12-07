@@ -5,6 +5,7 @@ package toolutil
 
 import (
 	"fmt"
+	"net/http"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
@@ -15,6 +16,85 @@ import (
 // note, what GitLab sends that client-go's Note does not model.
 func CapturedNote(capture *gitlabclient.ResponseCapture) (NoteExtra, error) {
 	return capturedOne[NoteExtra](capture)
+}
+
+// noteCommands is GitLab's NoteCommands entity, what a note create, a
+// discussion create or reply, a commit comment or a note edit answers with
+// 202 Accepted when its body held only quick actions and every one of them
+// applied (API::Helpers::NotesHelpers#process_note_creation_result). GitLab
+// keeps no note then, and an edit deletes the note it was given, so client-go
+// decodes the answer into a zero note or discussion. `summary` is the quick
+// actions status's messages, which is why it is published as those.
+//
+// GitLab runs quick actions on notes of an issue, a merge request, a commit,
+// a work item and an epic only (Notes::QuickActionsService), so the snippet,
+// wiki page and vulnerability note writes never receive this answer and read
+// their notes with [CapturedNote].
+type noteCommands struct {
+	CommandsChanges map[string]any `json:"commands_changes"`
+	Summary         []string       `json:"summary"`
+}
+
+// capturedNoteCommands reads GitLab's commands-only answer when resp is one,
+// reporting false for any other answer.
+func capturedNoteCommands(resp *gl.Response, capture *gitlabclient.ResponseCapture) (noteCommands, bool, error) {
+	if resp == nil || resp.StatusCode != http.StatusAccepted {
+		return noteCommands{}, false, nil
+	}
+	answer, err := capturedOne[noteCommands](capture)
+	if err != nil {
+		return noteCommands{}, false, err
+	}
+	return answer, true, nil
+}
+
+// status is the commands-only answer as the quick actions status every note
+// mutation publishes.
+func (c noteCommands) status() *QuickActionsStatusOutput {
+	return &QuickActionsStatusOutput{CommandsOnly: true, Messages: c.Summary}
+}
+
+// CapturedCommandsOnly reads GitLab's commands-only 202 (see noteCommands)
+// for a write whose output is not a note, such as a commit comment: for that
+// answer it returns the commands' changes and status, and for any other a
+// nil status, so the caller reads its object as before.
+func CapturedCommandsOnly(resp *gl.Response, capture *gitlabclient.ResponseCapture) (map[string]any, *QuickActionsStatusOutput, error) {
+	answer, commandsOnly, err := capturedNoteCommands(resp, capture)
+	if err != nil || !commandsOnly {
+		return nil, nil, err
+	}
+	return answer.CommandsChanges, answer.status(), nil
+}
+
+// CapturedNoteWrite is [CapturedNote] for a write that can be answered with
+// GitLab's commands-only 202 (see noteCommands): for that answer it returns
+// the commands' changes and status, which [NoteOutputFromGitLab] and
+// [DiscussionThreadNoteOutputFromGitLab] publish in place of a note, and for
+// any other the note's extra.
+func CapturedNoteWrite(resp *gl.Response, capture *gitlabclient.ResponseCapture) (NoteExtra, error) {
+	answer, commandsOnly, err := capturedNoteCommands(resp, capture)
+	if err != nil {
+		return NoteExtra{}, err
+	}
+	if !commandsOnly {
+		return CapturedNote(capture)
+	}
+	return NoteExtra{CommandsChanges: answer.CommandsChanges, QuickActions: answer.status()}, nil
+}
+
+// CapturedDiscussionWrite is [CapturedDiscussion] for a thread create, which
+// GitLab answers with its commands-only 202 when the first note held only
+// quick actions: no thread is opened then, and the extra carries the
+// commands' changes and status for [DiscussionThreadOutputFromGitLab].
+func CapturedDiscussionWrite(resp *gl.Response, capture *gitlabclient.ResponseCapture) (DiscussionExtra, error) {
+	answer, commandsOnly, err := capturedNoteCommands(resp, capture)
+	if err != nil {
+		return DiscussionExtra{}, err
+	}
+	if !commandsOnly {
+		return CapturedDiscussion(capture)
+	}
+	return DiscussionExtra{CommandsChanges: answer.CommandsChanges, QuickActions: answer.status()}, nil
 }
 
 // CapturedNotes reads the same from the captured answer of a call that
@@ -46,7 +126,14 @@ func CapturedDiscussions(capture *gitlabclient.ResponseCapture, decoded int) ([]
 // [DiscussionThreadOutput] so the Markdown registry finds that package's
 // formatter (see convertShape for what T must be).
 func CapturedThread[T any](op string, d *gl.Discussion, capture *gitlabclient.ResponseCapture) (T, error) {
-	extra, err := CapturedDiscussion(capture)
+	return CapturedThreadWrite[T](op, d, nil, capture)
+}
+
+// CapturedThreadWrite is [CapturedThread] for a thread create, given the
+// response GitLab answered it with, so the commands-only 202 is published as
+// the commands it ran (see [CapturedDiscussionWrite]).
+func CapturedThreadWrite[T any](op string, d *gl.Discussion, resp *gl.Response, capture *gitlabclient.ResponseCapture) (T, error) {
+	extra, err := CapturedDiscussionWrite(resp, capture)
 	if err != nil {
 		var zero T
 		return zero, WrapErr(op, err)
@@ -68,7 +155,14 @@ func CapturedThreads[T any](op string, ds []*gl.Discussion, capture *gitlabclien
 // T, the note type the handler's package declares over
 // [DiscussionThreadNoteOutput].
 func CapturedThreadNote[T any](op string, n *gl.Note, capture *gitlabclient.ResponseCapture) (T, error) {
-	extra, err := CapturedNote(capture)
+	return CapturedThreadNoteWrite[T](op, n, nil, capture)
+}
+
+// CapturedThreadNoteWrite is [CapturedThreadNote] for a reply or an edit,
+// given the response GitLab answered it with, so the commands-only 202 is
+// published as the commands it ran (see [CapturedNoteWrite]).
+func CapturedThreadNoteWrite[T any](op string, n *gl.Note, resp *gl.Response, capture *gitlabclient.ResponseCapture) (T, error) {
+	extra, err := CapturedNoteWrite(resp, capture)
 	if err != nil {
 		var zero T
 		return zero, WrapErr(op, err)

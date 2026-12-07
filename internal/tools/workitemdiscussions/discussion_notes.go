@@ -199,7 +199,9 @@ func listThreadNotes(ctx context.Context, client *gitlabclient.Client, path stri
 }
 
 // doThreadNote sends a request answered with one note and decodes it with
-// what the captured answer adds.
+// what the captured answer adds. A reply or an edit whose body held only
+// quick actions is answered with GitLab's commands-only 202 rather than a
+// note, and decodes to the commands it ran ([toolutil.CapturedNoteWrite]).
 func doThreadNote(ctx context.Context, client *gitlabclient.Client, method, path string, body any) (toolutil.DiscussionThreadNoteOutput, error) {
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	req, err := client.GL().NewRequest(method, path, body, []gl.RequestOptionFunc{gl.WithContext(ctx)})
@@ -207,10 +209,11 @@ func doThreadNote(ctx context.Context, client *gitlabclient.Client, method, path
 		return toolutil.DiscussionThreadNoteOutput{}, err
 	}
 	note := new(gl.Note)
-	if _, err = client.GL().Do(req, note); err != nil {
+	resp, err := client.GL().Do(req, note)
+	if err != nil {
 		return toolutil.DiscussionThreadNoteOutput{}, err
 	}
-	extra, err := toolutil.CapturedNote(captured)
+	extra, err := toolutil.CapturedNoteWrite(resp, captured)
 	if err != nil {
 		return toolutil.DiscussionThreadNoteOutput{}, err
 	}

@@ -5,8 +5,16 @@ package issuenotes
 
 import "github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 
-// FormatOutputMarkdown renders a single issue note as a Markdown summary.
+// FormatOutputMarkdown renders a single issue note as a Markdown summary, or,
+// for a create or edit whose body held only quick actions, what the commands
+// did, since GitLab kept no note to show.
 func FormatOutputMarkdown(n Output) string {
+	if toolutil.QuickActionsOnly(n.QuickActionsStatus) {
+		return toolutil.FormatQuickActionsOnlyMarkdown("Issue Note", *n.QuickActionsStatus,
+			toolutil.HintAction("issue.get", "see what the quick actions changed on the issue"),
+			toolutil.HintAction("issue.note_list", "read the issue's notes"),
+		)
+	}
 	return toolutil.FormatNoteMarkdown(toNoteMarkdown(n), toolutil.NoteMarkdownOptions{
 		Title:             "Issue Note",
 		IncludeInternal:   true,

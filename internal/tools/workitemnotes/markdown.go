@@ -12,12 +12,13 @@ const (
 	hintStepRemove = "remove this note, given its note_id"
 	hintStepRead   = "read one note, given its note_id"
 	hintStepAdd    = "add a note to this work item"
+	hintStepNotes  = "read the work item's notes"
 )
 
 // FormatNoteMarkdown renders a note of a project's work item as the shared
 // note card.
 func FormatNoteMarkdown(n NoteOutput) string {
-	return formatNote(toolutil.NoteOutput(n),
+	return formatNote(toolutil.NoteOutput(n), toolutil.HintAction(actionNoteList, hintStepNotes),
 		toolutil.HintAction(actionNoteUpdate, hintStepEdit),
 		toolutil.HintAction(actionNoteDelete, hintStepRemove),
 	)
@@ -25,7 +26,7 @@ func FormatNoteMarkdown(n NoteOutput) string {
 
 // FormatNamespaceNoteMarkdown renders a note of a namespace's work item.
 func FormatNamespaceNoteMarkdown(n NamespaceNoteOutput) string {
-	return formatNote(toolutil.NoteOutput(n),
+	return formatNote(toolutil.NoteOutput(n), toolutil.HintAction(actionNamespaceNoteList, hintStepNotes),
 		toolutil.HintAction(actionNamespaceNoteUpdate, hintStepEdit),
 		toolutil.HintAction(actionNamespaceNoteDelete, hintStepRemove),
 	)
@@ -48,8 +49,17 @@ func FormatNamespaceListMarkdown(out NamespaceListOutput) string {
 	)
 }
 
-// formatNote renders one note with the next steps given.
-func formatNote(n toolutil.NoteOutput, hints ...string) string {
+// formatNote renders one note with the next steps given. A create or an edit
+// whose body held only quick actions renders what the commands did instead,
+// since GitLab kept no note to show, with next steps toward the work item
+// and listHint, the step toward its scope's note list.
+func formatNote(n toolutil.NoteOutput, listHint string, hints ...string) string {
+	if toolutil.QuickActionsOnly(n.QuickActionsStatus) {
+		return toolutil.FormatQuickActionsOnlyMarkdown("Work Item Note", *n.QuickActionsStatus,
+			toolutil.HintAction(actionWorkItemGet, "see what the quick actions changed on the work item"),
+			listHint,
+		)
+	}
 	return toolutil.FormatNoteMarkdown(toNoteMarkdown(n), toolutil.NoteMarkdownOptions{
 		Title:             "Work Item Note",
 		IncludeInternal:   true,

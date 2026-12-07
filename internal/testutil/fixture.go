@@ -154,8 +154,16 @@ func (f *filler) fill(v reflect.Value, path string, depth int) {
 }
 
 // fillStruct fills the exported fields of a struct, with the shared shapes
-// the renderers read: the pagination outputs by state, and the hints holder
-// left empty, since the dispatcher fills it after the render.
+// the renderers read: the pagination outputs by state, the hints holder
+// left empty, since the dispatcher fills it after the render, and the quick
+// actions status filled as one beside a kept note.
+//
+// A status whose CommandsOnly is true is the whole answer to a note write
+// whose body held only quick actions, and a formatter renders it in place of
+// the note or thread it is attached to. Filled that way, every such output
+// would render the commands card and never its own object, which would hide
+// the object's rendering from every rule that reads a fixture; filled with
+// CommandsOnly false, the object renders and the status is its section.
 func (f *filler) fillStruct(v reflect.Value, path string, depth int) {
 	t := v.Type()
 	switch {
@@ -168,7 +176,17 @@ func (f *filler) fillStruct(v reflect.Value, path string, depth int) {
 		return
 	case isHintsShape(t):
 		return
+	case isQuickActionsStatusShape(t):
+		f.fillFields(v, path, depth)
+		setBool(v, "CommandsOnly", false)
+		return
 	}
+	f.fillFields(v, path, depth)
+}
+
+// fillFields fills every exported field of a struct.
+func (f *filler) fillFields(v reflect.Value, path string, depth int) {
+	t := v.Type()
 	for i := range t.NumField() {
 		field := t.Field(i)
 		if !field.IsExported() {
@@ -220,6 +238,13 @@ func isCursorPaginationShape(t reflect.Type) bool {
 
 func isHintsShape(t reflect.Type) bool {
 	return isShape(t, "HintableOutput", "NextSteps")
+}
+
+// isQuickActionsStatusShape recognizes the quick actions status a note
+// mutation publishes, the same way and for the same reason as the three
+// shapes above.
+func isQuickActionsStatusShape(t reflect.Type) bool {
+	return isShape(t, "QuickActionsStatusOutput", "CommandsOnly", "Messages")
 }
 
 // isShape reports whether t is a struct with the given name carrying every

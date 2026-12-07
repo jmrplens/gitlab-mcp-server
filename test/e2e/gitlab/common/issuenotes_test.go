@@ -10,7 +10,10 @@
 package common
 
 import (
+	"slices"
 	"testing"
+
+	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/issuenotes"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/mrnotes"
@@ -104,6 +107,43 @@ func TestIssueNotes_Lifecycle_CreateListGetUpdateDelete(t *testing.T) {
 		remaining := harness.Do[issuenotes.ListOutput](s, actionIssueNoteList, params)
 		if containsID(noteIDs(remaining.Notes), created.ID) {
 			e.T.Errorf("note %d is still listed after its delete", created.ID)
+		}
+	})
+}
+
+// TestIssueNotes_CommandsOnlyBody_PublishesTheCommandsAndNoNote writes, on
+// every surface, a note whose body is a /label quick action and nothing
+// else. GitLab runs it, keeps no note and answers 202 with what the command
+// did (issue 1999): the server used to read that as a created note with ID
+// 0. The answer must carry the commands-only status with GitLab's summary
+// and no note ID, the label must be on the issue, and no note may hold the
+// command's text.
+func TestIssueNotes_CommandsOnlyBody_PublishesTheCommandsAndNoNote(t *testing.T) {
+	e := harness.New(t)
+
+	harness.SurfacesWith(e, func(e *harness.Env) issueFixture {
+		return newIssueFixture(e, "issuenotecommands")
+	}, func(e *harness.Env, surface harness.Surface, f issueFixture) {
+		s := e.On(surface)
+		label := fixture.NewLabel(e, f.project, "commands-"+string(surface))
+		body := `/label ~"` + label.Name + `"`
+
+		answer := harness.Do[issuenotes.Output](s, actionIssueNoteCreate, withParams(f.params(), map[string]any{"body": body}))
+		status := answer.QuickActionsStatus
+		if status == nil || !status.CommandsOnly || len(status.Messages) == 0 || answer.ID != 0 {
+			e.T.Fatalf("note_create of a body of quick actions alone answered %+v, want the commands-only status with GitLab's summary and no note", answer)
+		}
+
+		issue, _, err := e.Client().GL().Issues.GetIssue(f.project.ID, f.issue.IID, gl.WithContext(e.Ctx))
+		if err != nil {
+			e.T.Fatalf("reading issue %d back: %v", f.issue.IID, err)
+		}
+		if !slices.Contains(issue.Labels, label.Name) {
+			e.T.Errorf("issue %d carries labels %v, want %q the quick action added", f.issue.IID, issue.Labels, label.Name)
+		}
+		listed := harness.Do[issuenotes.ListOutput](s, actionIssueNoteList, f.params())
+		if slices.Contains(noteBodies(listed.Notes), body) {
+			e.T.Errorf("the issue's notes hold the command's text %q, want no note kept for it", body)
 		}
 	})
 }

@@ -1450,6 +1450,29 @@ func TestFormatQuickActionsOnlyMarkdown_SaysNoNoteWasKept(t *testing.T) {
 	}
 }
 
+// TestQuickActionsOnly_TrueOnlyForACommandsOnlyStatus verifies the test a
+// note formatter makes before rendering a note: only a status that says the
+// body held commands alone stands in for the note, and neither no status nor
+// one beside a kept note does.
+func TestQuickActionsOnly_TrueOnlyForACommandsOnlyStatus(t *testing.T) {
+	cases := []struct {
+		name   string
+		status *QuickActionsStatusOutput
+		want   bool
+	}{
+		{name: "no status", status: nil, want: false},
+		{name: "commands beside a kept note", status: &QuickActionsStatusOutput{Messages: []string{"Added ~bug label."}}, want: false},
+		{name: "commands only", status: &QuickActionsStatusOutput{CommandsOnly: true}, want: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := QuickActionsOnly(tc.status); got != tc.want {
+				t.Errorf("QuickActionsOnly() = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
 // TestFormatDiscussionMarkdown_QuickActions_SectionAfterTheNotes verifies
 // the thread card of a discussion whose opening note carried quick actions:
 // the notes, then the section, then the hints; and a thread with none writes

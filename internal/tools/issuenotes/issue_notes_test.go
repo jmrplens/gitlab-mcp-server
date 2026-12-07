@@ -1245,3 +1245,38 @@ func TestWrites_TextWithAQuickActionThatAsks_IsRefusedBeforeAnyRequest(t *testin
 		})
 	}
 }
+
+// TestWrites_CommandsOnlyBody_PublishTheCommandsAndNoNote verifies that a
+// create and an edit GitLab answers with 202, a body of quick actions alone
+// that it ran and kept as no note, publish what the commands did, and neither
+// a note with ID 0 nor its zero author. A 201 still publishes the note,
+// which TestIssueNoteCreate_Success holds.
+func TestWrites_CommandsOnlyBody_PublishTheCommandsAndNoNote(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if (r.Method == http.MethodPost && r.URL.Path == pathIssueNotes) || (r.Method == http.MethodPut && r.URL.Path == pathIssueNote100) {
+			testutil.RespondJSON(w, http.StatusAccepted, testutil.NoteCommandsOnlyBody)
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	writes := []struct {
+		name  string
+		write func() (Output, error)
+	}{
+		{name: "create", write: func() (Output, error) {
+			return Create(t.Context(), client, CreateInput{ProjectID: testProjectID, IssueIID: 10, Body: "/label ~bug"})
+		}},
+		{name: "update", write: func() (Output, error) {
+			return Update(t.Context(), client, UpdateInput{ProjectID: testProjectID, IssueIID: 10, NoteID: 100, Body: "/label ~bug"})
+		}},
+	}
+	for _, tc := range writes {
+		t.Run(tc.name, func(t *testing.T) {
+			out, err := tc.write()
+			if err != nil {
+				t.Fatalf("%s() error = %v", tc.name, err)
+			}
+			testutil.AssertNoteCommandsOnly(t, out, FormatOutputMarkdown(out))
+		})
+	}
+}

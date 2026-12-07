@@ -406,3 +406,42 @@ func TestNotes_Requests_CarryTheCallersContext(t *testing.T) {
 		})
 	}
 }
+
+// TestWrites_CommandsOnlyBody_PublishTheCommandsAndNoNote verifies that a
+// create and an edit, at project and at namespace scope, that GitLab answers
+// with its commands-only 202, a body of quick actions alone that it ran and
+// kept as no note, publish what the commands did rather than a note with ID
+// 0 and a zero author.
+func TestWrites_CommandsOnlyBody_PublishTheCommandsAndNoNote(t *testing.T) {
+	client := testutil.NewTestClient(t, testutil.NoteCommandsOnlyHandler())
+	writes := []struct {
+		name  string
+		write func() (any, string, error)
+	}{
+		{name: "create", write: func() (any, string, error) {
+			out, err := CreateProject(t.Context(), client, CreateInput{ProjectID: "1", WorkItemIID: 1, Body: "/label ~bug"})
+			return out, FormatNoteMarkdown(out), err
+		}},
+		{name: "namespace create", write: func() (any, string, error) {
+			out, err := CreateNamespace(t.Context(), client, NamespaceCreateInput{NamespaceID: "1", WorkItemIID: 1, Body: "/label ~bug"})
+			return out, FormatNamespaceNoteMarkdown(out), err
+		}},
+		{name: "update", write: func() (any, string, error) {
+			out, err := UpdateProject(t.Context(), client, UpdateInput{ProjectID: "1", WorkItemIID: 1, NoteID: 1, Body: "/label ~bug"})
+			return out, FormatNoteMarkdown(out), err
+		}},
+		{name: "namespace update", write: func() (any, string, error) {
+			out, err := UpdateNamespace(t.Context(), client, NamespaceUpdateInput{NamespaceID: "1", WorkItemIID: 1, NoteID: 1, Body: "/label ~bug"})
+			return out, FormatNamespaceNoteMarkdown(out), err
+		}},
+	}
+	for _, tc := range writes {
+		t.Run(tc.name, func(t *testing.T) {
+			out, md, err := tc.write()
+			if err != nil {
+				t.Fatalf("%s() error = %v", tc.name, err)
+			}
+			testutil.AssertNoteCommandsOnly(t, out, md)
+		})
+	}
+}

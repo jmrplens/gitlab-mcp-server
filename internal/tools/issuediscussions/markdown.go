@@ -19,8 +19,13 @@ func FormatListMarkdownString(out ListOutput) string {
 	)
 }
 
-// FormatMarkdownString renders a discussion as Markdown.
+// FormatMarkdownString renders a discussion as Markdown, or, for a create
+// whose body held only quick actions, what the commands did, since GitLab
+// opened no thread.
 func FormatMarkdownString(out Output) string {
+	if toolutil.QuickActionsOnly(out.QuickActionsStatus) {
+		return toolutil.FormatQuickActionsOnlyMarkdown("Issue Discussion", *out.QuickActionsStatus, quickActionsOnlyHints...)
+	}
 	return toolutil.FormatDiscussionMarkdown(
 		toMarkdownDiscussion(out),
 		toolutil.HintAction(actionDiscussionAddNote, "reply to this discussion"),
@@ -28,8 +33,13 @@ func FormatMarkdownString(out Output) string {
 	)
 }
 
-// FormatNoteMarkdownString renders a note as the shared note card.
+// FormatNoteMarkdownString renders a note as the shared note card, or, for a
+// reply or an edit whose body held only quick actions, what the commands
+// did, since GitLab kept no note to show.
 func FormatNoteMarkdownString(out NoteOutput) string {
+	if toolutil.QuickActionsOnly(out.QuickActionsStatus) {
+		return toolutil.FormatQuickActionsOnlyMarkdown("Discussion Note", *out.QuickActionsStatus, quickActionsOnlyHints...)
+	}
 	return toolutil.FormatNoteMarkdown(toMarkdownNote(out), toolutil.NoteMarkdownOptions{
 		Title:             "Discussion Note",
 		IncludeResolvable: true,
@@ -56,6 +66,14 @@ func FormatNoteListMarkdownString(out NoteListOutput) string {
 			toolutil.HintAction(actionDiscussionResolve, "resolve or reopen this discussion"),
 		},
 	})
+}
+
+// quickActionsOnlyHints are the next steps of a write whose body held only
+// quick actions: there is no thread or note to act on, only the issue the
+// commands changed.
+var quickActionsOnlyHints = []string{
+	toolutil.HintAction(actionIssueGet, "see what the quick actions changed on the issue"),
+	toolutil.HintAction(actionDiscussionList, "read the issue's discussions"),
 }
 
 func toMarkdownDiscussion(out Output) toolutil.DiscussionMarkdown {

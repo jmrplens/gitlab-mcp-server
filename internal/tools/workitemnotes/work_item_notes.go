@@ -215,7 +215,9 @@ func listNotes(ctx context.Context, client *gitlabclient.Client, path string, qu
 }
 
 // doNote sends a request answered with one note and decodes it with what the
-// captured answer adds.
+// captured answer adds. A create or an edit whose body held only quick
+// actions is answered with GitLab's commands-only 202 rather than a note,
+// and decodes to the commands it ran ([toolutil.CapturedNoteWrite]).
 func doNote(ctx context.Context, client *gitlabclient.Client, method, path string, body any) (toolutil.NoteOutput, error) {
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	req, err := client.GL().NewRequest(method, path, body, []gl.RequestOptionFunc{gl.WithContext(ctx)})
@@ -223,10 +225,11 @@ func doNote(ctx context.Context, client *gitlabclient.Client, method, path strin
 		return toolutil.NoteOutput{}, err
 	}
 	note := new(gl.Note)
-	if _, err = client.GL().Do(req, note); err != nil {
+	resp, err := client.GL().Do(req, note)
+	if err != nil {
 		return toolutil.NoteOutput{}, err
 	}
-	extra, err := toolutil.CapturedNote(captured)
+	extra, err := toolutil.CapturedNoteWrite(resp, captured)
 	if err != nil {
 		return toolutil.NoteOutput{}, err
 	}

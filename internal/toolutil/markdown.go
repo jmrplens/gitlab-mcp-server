@@ -1215,6 +1215,14 @@ func FormatQuickActionsOnlyMarkdown(title string, status QuickActionsStatusOutpu
 	return b.String()
 }
 
+// QuickActionsOnly reports whether status is the answer to a REST note write
+// whose body held only quick actions, which GitLab answers with 202 and keeps
+// as no note (see [CapturedNoteWrite]), so a formatter renders it with
+// [FormatQuickActionsOnlyMarkdown] rather than as a note with ID 0.
+func QuickActionsOnly(status *QuickActionsStatusOutput) bool {
+	return status != nil && status.CommandsOnly
+}
+
 // writeQuickActionsSection writes the quick actions a mutation reported as a
 // section of the card, after the object's own rows, or nothing when it
 // reported none.

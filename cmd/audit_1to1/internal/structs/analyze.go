@@ -886,7 +886,46 @@ var acceptedExtraOutputs = &declarationTable{name: "acceptedExtraOutputs", entri
 	// mutations address the view by, so the model needs it even though the
 	// field diff has nothing to pair it with.
 	"workitemsavedviews.Item.gid": "GraphQL global ID from gl.WorkItemSavedView.GID(); the SDK exposes it as a method, so there is no field to pair with",
+
+	// GitLab's commands-only answer (issue 1999): a note create, a thread
+	// create or reply, a commit comment or a note edit whose body held only
+	// quick actions is answered with 202 and lib/api/entities/note.rb's
+	// NoteCommands entity, {commands_changes, summary}, rather than a note or
+	// a thread (API::Helpers::NotesHelpers#process_note_creation_result).
+	// client-go decodes that into a zero gl.Note, gl.Discussion or
+	// gl.CommitComment, so the status and the changes are read from the
+	// captured answer (toolutil.CapturedNoteWrite and its siblings) and set
+	// only on that answer. The note and thread types are shared, so the
+	// snippet and wiki packages, whose noteables GitLab runs no quick action
+	// on, carry the field and never set it.
+	"toolutil.NoteOutput.quick_actions_status":                 noteCommandsReason,
+	"toolutil.DiscussionThreadNoteOutput.quick_actions_status": noteCommandsReason,
+	"toolutil.DiscussionThreadOutput.quick_actions_status":     noteCommandsReason,
+	"toolutil.DiscussionThreadOutput.commands_changes":         noteCommandsReason,
+	"issuenotes.Output.quick_actions_status":                   noteCommandsReason,
+	"mrnotes.Output.quick_actions_status":                      noteCommandsReason,
+	"snippetnotes.Output.quick_actions_status":                 noteCommandsReason,
+	"wikis.NoteOutput.quick_actions_status":                    noteCommandsReason,
+	"groupwikis.NoteOutput.quick_actions_status":               noteCommandsReason,
+	"commitdiscussions.NoteOutput.quick_actions_status":        noteCommandsReason,
+	"commitdiscussions.Output.quick_actions_status":            noteCommandsReason,
+	"commitdiscussions.Output.commands_changes":                noteCommandsReason,
+	"issuediscussions.NoteOutput.quick_actions_status":         noteCommandsReason,
+	"issuediscussions.Output.quick_actions_status":             noteCommandsReason,
+	"issuediscussions.Output.commands_changes":                 noteCommandsReason,
+	"mrdiscussions.NoteOutput.quick_actions_status":            noteCommandsReason,
+	"mrdiscussions.Output.quick_actions_status":                noteCommandsReason,
+	"mrdiscussions.Output.commands_changes":                    noteCommandsReason,
+	"snippetdiscussions.NoteOutput.quick_actions_status":       noteCommandsReason,
+	"snippetdiscussions.Output.quick_actions_status":           noteCommandsReason,
+	"snippetdiscussions.Output.commands_changes":               noteCommandsReason,
+	"commits.CommentOutput.quick_actions_status":               noteCommandsReason,
+	"commits.CommentOutput.commands_changes":                   noteCommandsReason,
 }}
+
+// noteCommandsReason is why a note, thread or commit comment output carries
+// the quick actions status and changes of GitLab's commands-only answer.
+const noteCommandsReason = "set only from GitLab's 202 NoteCommands answer to a write whose body held only quick actions, read from the captured response because client-go decodes it into a zero object; not a field of the note, discussion or commit note entity"
 
 // isAcceptedExtraOutput reports whether an extra MCP output field/type is an
 // adjudicated legitimate extra (GraphQL-sourced, server-derived, or SDK-untagged),

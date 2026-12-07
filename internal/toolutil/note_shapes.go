@@ -149,6 +149,10 @@ type NoteExtra struct {
 	Suggestions     []SuggestionOutput `json:"suggestions"`
 	Author          NoteUserExtra      `json:"author"`
 	ResolvedBy      NoteUserExtra      `json:"resolved_by"`
+	// QuickActions is set only by [CapturedNoteWrite], from GitLab's 202
+	// answer to a write whose body held only quick actions: that answer is
+	// no note at all, and the converters publish the commands alone.
+	QuickActions *QuickActionsStatusOutput `json:"-"`
 }
 
 // NoteOutput mirrors every field of GitLab's Note entity as the REST Notes
@@ -161,6 +165,13 @@ type NoteExtra struct {
 // `attachment`, `title`, `file_name` and `expires_at`, which client-go's
 // Note still carries, are not here: GitLab's entity does not expose them,
 // and the R-PATH type grain reported them as fields no operation sends.
+//
+// `quick_actions_status` is not a field of the Note entity. It is how a
+// create or edit whose body held only quick actions is published: GitLab
+// answers that one with 202 and its NoteCommands entity rather than a note
+// (see [CapturedNoteWrite]), and the output then carries `commands_changes`
+// and the status alone, `commands_only` true and GitLab's `summary` as its
+// `messages`, which is what the summary is in GitLab's own code.
 type NoteOutput struct {
 	HintableOutput
 	ID              int64               `json:"id"`
@@ -186,6 +197,9 @@ type NoteOutput struct {
 	ImportedFrom    string              `json:"imported_from,omitempty"`
 	CommandsChanges map[string]any      `json:"commands_changes,omitempty"`
 	Suggestions     []SuggestionOutput  `json:"suggestions,omitempty"`
+	// QuickActionsStatus is set only on the answer to a write whose body
+	// held only quick actions, which GitLab keeps as no note.
+	QuickActionsStatus *QuickActionsStatusOutput `json:"quick_actions_status,omitempty"`
 }
 
 // AuthorUsername returns the author's username, or "" when the note carries
@@ -209,7 +223,14 @@ func (n NoteOutput) ResolvedByUsername() string {
 // NoteOutputFromGitLab converts a [gl.Note] and what the captured response
 // adds to it into the canonical [NoteOutput] shape used by standalone note
 // tools (mrnotes, issuenotes). Timestamps are formatted as RFC 3339 strings.
+//
+// An extra that carries a commands-only status converts to the commands
+// alone: the note client-go decoded from that answer is a zero value, and
+// publishing its zero author and empty times would read as a note.
 func NoteOutputFromGitLab(n *gl.Note, extra NoteExtra) NoteOutput {
+	if extra.QuickActions != nil {
+		return NoteOutput{CommandsChanges: extra.CommandsChanges, QuickActionsStatus: extra.QuickActions}
+	}
 	out := NoteOutput{
 		ID:              n.ID,
 		Body:            n.Body,
@@ -270,13 +291,21 @@ type DiscussionThreadNoteOutput struct {
 	ImportedFrom    string              `json:"imported_from,omitempty"`
 	CommandsChanges map[string]any      `json:"commands_changes,omitempty"`
 	Suggestions     []SuggestionOutput  `json:"suggestions,omitempty"`
+	// QuickActionsStatus is set only on the answer to a reply or an edit
+	// whose body held only quick actions, as on [NoteOutput].
+	QuickActionsStatus *QuickActionsStatusOutput `json:"quick_actions_status,omitempty"`
 }
 
 // DiscussionThreadNoteOutputFromGitLab converts a [gl.Note] within a
 // discussion thread, and what the captured response adds to it, into the
 // thread note shape. A nil note converts to the zero value, since the SDK
-// returns []*gl.Note and an element may be nil.
+// returns []*gl.Note and an element may be nil, and an extra that carries a
+// commands-only status converts to the commands alone, as
+// [NoteOutputFromGitLab] does.
 func DiscussionThreadNoteOutputFromGitLab(n *gl.Note, extra NoteExtra) DiscussionThreadNoteOutput {
+	if extra.QuickActions != nil {
+		return DiscussionThreadNoteOutput{CommandsChanges: extra.CommandsChanges, QuickActionsStatus: extra.QuickActions}
+	}
 	if n == nil {
 		return DiscussionThreadNoteOutput{}
 	}
@@ -341,6 +370,11 @@ type DiscussionExtra struct {
 	Resolvable bool        `json:"resolvable"`
 	Resolved   bool        `json:"resolved"`
 	Notes      []NoteExtra `json:"notes"`
+	// CommandsChanges and QuickActions are set only by
+	// [CapturedDiscussionWrite], from GitLab's 202 answer to a thread whose
+	// first note held only quick actions, which opens no thread.
+	CommandsChanges map[string]any            `json:"-"`
+	QuickActions    *QuickActionsStatusOutput `json:"-"`
 }
 
 // DiscussionThreadOutput mirrors GitLab's Discussion entity with its full note
@@ -348,21 +382,36 @@ type DiscussionExtra struct {
 // because the SDK returns []*gl.Note and individual notes may be nil in edge
 // cases. `resolvable` and `resolved` are the thread's own, which client-go
 // does not model; `resolved` is sent only for a resolvable thread.
+//
+// `commands_changes` and `quick_actions_status` are not fields of the
+// Discussion entity: they are set only on the answer to a create whose body
+// held only quick actions, which GitLab runs and answers with 202 and its
+// NoteCommands entity rather than a thread (see [CapturedDiscussionWrite]).
 type DiscussionThreadOutput struct {
 	HintableOutput
-	ID             string                        `json:"id"`
-	IndividualNote bool                          `json:"individual_note"`
-	Resolvable     bool                          `json:"resolvable"`
-	Resolved       bool                          `json:"resolved,omitempty"`
-	Notes          []*DiscussionThreadNoteOutput `json:"notes"`
+	ID                 string                        `json:"id"`
+	IndividualNote     bool                          `json:"individual_note"`
+	Resolvable         bool                          `json:"resolvable"`
+	Resolved           bool                          `json:"resolved,omitempty"`
+	Notes              []*DiscussionThreadNoteOutput `json:"notes"`
+	CommandsChanges    map[string]any                `json:"commands_changes,omitempty"`
+	QuickActionsStatus *QuickActionsStatusOutput     `json:"quick_actions_status,omitempty"`
 }
 
 // DiscussionThreadOutputFromGitLab converts a [gl.Discussion] and what the
 // captured response adds to it into the thread shape, every note included.
 // A note the capture holds no extra for, which cannot happen for an answer
 // the SDK decoded, converts with none; a nil discussion converts to the zero
-// value.
+// value, and an extra that carries a commands-only status converts to the
+// commands alone, with no note.
 func DiscussionThreadOutputFromGitLab(d *gl.Discussion, extra DiscussionExtra) DiscussionThreadOutput {
+	if extra.QuickActions != nil {
+		return DiscussionThreadOutput{
+			Notes:              []*DiscussionThreadNoteOutput{},
+			CommandsChanges:    extra.CommandsChanges,
+			QuickActionsStatus: extra.QuickActions,
+		}
+	}
 	if d == nil {
 		return DiscussionThreadOutput{}
 	}

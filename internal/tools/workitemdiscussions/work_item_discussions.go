@@ -199,7 +199,9 @@ func listThreads(ctx context.Context, client *gitlabclient.Client, op, path stri
 }
 
 // doThread sends a request answered with one thread and decodes it, in T,
-// with what the captured answer adds.
+// with what the captured answer adds. A create whose body held only quick
+// actions is answered with GitLab's commands-only 202 rather than a thread,
+// and decodes to the commands it ran ([toolutil.CapturedThreadWrite]).
 func doThread[T any](ctx context.Context, client *gitlabclient.Client, op, method, path string, body any) (T, error) {
 	var zero T
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
@@ -208,10 +210,11 @@ func doThread[T any](ctx context.Context, client *gitlabclient.Client, op, metho
 		return zero, err
 	}
 	d := new(gl.Discussion)
-	if _, err = client.GL().Do(req, d); err != nil {
+	resp, err := client.GL().Do(req, d)
+	if err != nil {
 		return zero, err
 	}
-	return toolutil.CapturedThread[T](op, d, captured)
+	return toolutil.CapturedThreadWrite[T](op, d, resp, captured)
 }
 
 // threadCreateBody validates a new thread's fields under op, asks for the
