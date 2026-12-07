@@ -352,7 +352,7 @@ func TestGuardUnservableEnums_LargeValue_IsNamedByItsKindNotEchoed(t *testing.T)
 func TestUnservableEnumRefusal_AnswersAsTheHandlerGuardDoes(t *testing.T) {
 	var calls atomic.Int64
 	guarded := NewActionSpec("guarded", enumGuardRoute(&calls), ActionSpecOptions{}).Route
-	previewed := guarded.WithBoundHandler(nil, func(*gitlabclient.Client) ActionFunc { return SafeModeActionFunc("guarded") })
+	previewed := guarded.WithBoundHandler(nil, func(*gitlabclient.Client) ActionFunc { return SafeModeActionFunc("guarded", guarded.InputType) })
 	outside := map[string]any{"required_level": 15, "confirm": true}
 
 	_, handlerErr := guarded.Handler(context.Background(), outside)
@@ -391,7 +391,7 @@ func TestMakeMetaHandler_UnservableEnum_RefusedBeforePreviewAndConfirmation(t *t
 	t.Setenv("GITLAB_MCP_YOLO_MODE", "false")
 	var calls atomic.Int64
 	guarded := NewActionSpec("guarded", enumGuardRoute(&calls), ActionSpecOptions{}).Route
-	previewed := guarded.WithBoundHandler(nil, func(*gitlabclient.Client) ActionFunc { return SafeModeActionFunc("demo.previewed") })
+	previewed := guarded.WithBoundHandler(nil, func(*gitlabclient.Client) ActionFunc { return SafeModeActionFunc("demo.previewed", guarded.InputType) })
 	destructive := guarded
 	destructive.Destructive = true
 	handler := MakeMetaHandler("gitlab_demo", ActionMap{"previewed": previewed, "destructive": destructive}, nil)
