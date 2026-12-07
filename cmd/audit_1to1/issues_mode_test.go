@@ -322,7 +322,7 @@ func TestGitHubToken_TheWorkflowsTokenFirst(t *testing.T) {
 // the repository's own routes and sdk reports against a stand-in GitHub that
 // answers every issue open, and holds it to asking about each issue the
 // tracked rows name, once: the domain issues of R-ROUTE's family rows
-// (#1209, and #1605 to #1617 but #1608 to #1613 and #1616). The identifier issue of
+// (#1605, #1607 and #1614). The identifier issue of
 // the sdk scope (#1602) left the list when the three user inputs it tracked
 // were widened, which retired the last of its rows. R-ROUTE's waves retired
 // the domain issues as their last routes were reached: wave 1 the feature
@@ -333,8 +333,9 @@ func TestGitHubToken_TheWorkflowsTokenFirst(t *testing.T) {
 // repository (#1610), branch (#1611), user (#1612), access (#1613), job
 // (#1620) and runner (#1621) issues, and wave 4 the pipeline (#1604), merge
 // request (#1608), merge request review (#1609) and security policy (#1618)
-// issues, and wave 5 the virtual registry (#1616) and GitLab Duo (#1619)
-// issues.
+// issues, wave 5 the virtual registry (#1616) and GitLab Duo (#1619)
+// issues, and the first layer of the stack after it the project (#1606),
+// package (#1615), vulnerability (#1617) and Orbit (#1209) issues.
 // A report field the check reads under another name would leave those rows
 // unasked, which is what this catches. A change that tracks a row under a
 // new issue, or retires the last row of one, changes the list here.
@@ -348,13 +349,7 @@ func TestCheckTrackedIssues_TheTree_AsksAboutEveryTrackedIssue(t *testing.T) {
 	if err := checkTrackedIssues(context.Background(), output); err != nil {
 		t.Fatalf("checkTrackedIssues on the tree: %v", err)
 	}
-	want := []int{1209}
-	for number := 1605; number <= 1617; number++ {
-		if (number >= 1608 && number <= 1613) || number == 1616 {
-			continue
-		}
-		want = append(want, number)
-	}
+	want := []int{1605, 1607, 1614}
 	asked, _ := github.requests()
 	slices.Sort(asked)
 	if !reflect.DeepEqual(asked, want) {

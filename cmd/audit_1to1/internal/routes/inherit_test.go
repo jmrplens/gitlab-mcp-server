@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/audit_1to1/internal/actions"
 	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/audit_1to1/internal/sdk"
 	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/audit_1to1/internal/waits"
 	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/internal/actionrequests"
@@ -174,5 +175,30 @@ func TestCarryingAdjudications_OnlyWhatHoldsWithoutARequest_Carries(t *testing.T
 	}
 	if contradicting := sortedKeys(contradictingAdjudications); !slices.Equal(contradicting, []string{adjudicationRaw, adjudicationVariant}) {
 		t.Errorf("contradicting = %v, want COVERED_RAW and COVERED_VARIANT", contradicting)
+	}
+}
+
+// TestMethodDecisions_ReadsTheDerivedGraphQLDecisions holds the method
+// decisions this scope reads to both tables R-ACTION reads: every entry of
+// acceptedMissingMethods as it is written, and every method a KEEP decision
+// of the sdk scope reads in place of as COVERED_GRAPHQL, the list of a
+// project's vulnerabilities among them, which no service declaration
+// answers once an action calls the service's creation.
+func TestMethodDecisions_ReadsTheDerivedGraphQLDecisions(t *testing.T) {
+	decisions := methodDecisions()
+	for key, want := range actions.AcceptedMissingMethods() {
+		if decisions[key] != want {
+			t.Errorf("decision of %s = %q, want acceptedMissingMethods' %q", key, decisions[key], want)
+		}
+	}
+	derived := sdk.CoveredGraphQLMethods()
+	if _, listed := derived["ProjectVulnerabilities.ListProjectVulnerabilities"]; !listed {
+		t.Fatal("no KEEP decision reads in place of ProjectVulnerabilities.ListProjectVulnerabilities")
+	}
+	for key := range derived {
+		category, _, _ := strings.Cut(decisions[key], ". ")
+		if category != adjudicationGraphQL {
+			t.Errorf("decision of %s = %q, want it %s", key, decisions[key], adjudicationGraphQL)
+		}
 	}
 }

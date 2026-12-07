@@ -6,3 +6,8 @@
 # take goes in pnpm-workspace.yaml as an override instead, and an entry here
 # turns into a failure the day the lockfile moves past the advisory, which is
 # what removes it.
+
+[[IgnoredVulns]]
+id = "GHSA-c6wh-w8c3-cv3g"
+ignoreUntil = 2027-06-05
+reason = "vulnerable_code_not_in_execute_path: the advisory is glob silently bypassing an absolute ignore pattern when the root or cwd path contains braces, and every release before 14.0.6 is listed. The lockfile's 14.x copy is the fixed 14.0.6; the one 7.x copy, 7.2.3, is reached only through globby 7.1.1, which pa11y-ci 5.0.0, the newest release, asks for. pa11y-ci calls globby.sync on its command line arguments alone, and the site's pa11y script runs it with none, so globby never calls glob, and globby passes glob an ignore list only for negated patterns. pa11y-ci is a development tool run against a local preview, and the published site is static files that carry no glob. glob 14 cannot be forced onto globby 7: it drops the nonull option pa11y-ci passes, so a URL given on its command line would be dropped."

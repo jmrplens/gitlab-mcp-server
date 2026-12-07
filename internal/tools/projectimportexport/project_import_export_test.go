@@ -1066,8 +1066,10 @@ func TestActionSpecs_Metadata(t *testing.T) {
 	}))
 	byTool := projectImportExportSpecsByTool(t, ActionSpecs(client))
 
-	if len(byTool) != 5 {
-		t.Fatalf("len(ActionSpecs) = %d, want 5", len(byTool))
+	// The five exports and imports, and the eight relations exports,
+	// relation imports and imports GitLab fetches itself.
+	if len(byTool) != 13 {
+		t.Fatalf("len(ActionSpecs) = %d, want 13", len(byTool))
 	}
 	for _, spec := range byTool {
 		if spec.OwnerPackage != "projectimportexport" {
@@ -1084,6 +1086,9 @@ func TestActionSpecs_Metadata(t *testing.T) {
 		"gitlab_get_project_export_status",
 		"gitlab_download_project_export",
 		"gitlab_get_project_import_status",
+		toolRelationsExportStatus,
+		toolRelationsExportDownload,
+		toolRelationImportStatus,
 	} {
 		t.Run(name, func(t *testing.T) {
 			if !byTool[name].ReadOnly || !byTool[name].Idempotent {

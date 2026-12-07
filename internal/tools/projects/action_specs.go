@@ -14,6 +14,10 @@ import (
 
 const (
 	actionProjectGet              = "project.get"
+	actionProjectTransfer         = "project.transfer"
+	actionProjectShareWithGroup   = "project.share_with_group"
+	actionProjectApprovalRuleAdd  = "project.approval_rule_create"
+	actionProjectApprovalRuleDel  = "project.approval_rule_delete"
 	actionProjectList             = "project.list"
 	actionProjectUpdate           = "project.update"
 	actionProjectDelete           = "project.delete"
@@ -51,6 +55,17 @@ const (
 	toolProjectList               = "gitlab_project_list"
 	toolProjectEditPushRule       = "gitlab_project_edit_push_rule"
 	toolProjectAddPushRule        = "gitlab_project_add_push_rule"
+
+	toolApprovalSettingGet        = "gitlab_project_approval_setting_get"
+	toolApprovalSettingRuleCreate = "gitlab_project_approval_setting_rule_create"
+	toolApprovalSettingRuleUpdate = "gitlab_project_approval_setting_rule_update"
+	toolApprovalSettingRuleDelete = "gitlab_project_approval_setting_rule_delete"
+	toolHookEventList             = "gitlab_project_hook_event_list"
+	toolHookEventResend           = "gitlab_project_hook_event_resend"
+	toolShareLocationList         = "gitlab_project_share_location_list"
+	toolTransferLocationList      = "gitlab_project_transfer_location_list"
+	toolMemberImport              = "gitlab_project_member_import"
+	toolRepositorySizeRecalculate = "gitlab_project_repository_size_recalculate"
 )
 
 // ActionSpecs returns canonical specs for project lifecycle and settings actions.
@@ -108,6 +123,21 @@ func ActionSpecs(client *gitlabclient.Client, enterprise bool) []toolutil.Action
 		projectAdditiveSpec("clear_runner_cache", toolutil.RouteAction(client, ClearRunnerCacheOutput), "gitlab_project_clear_runner_cache"),
 		projectReadSpec("repository_storage_get", toolutil.RouteAction(client, GetRepositoryStorage), "gitlab_project_repository_storage_get"),
 		projectCreateSpec("create_for_user", toolutil.RouteAction(client, CreateForUser), "gitlab_project_create_for_user", "admin"),
+
+		// The routes of issue 1606 the projects package reaches: the approval
+		// settings API, a webhook's delivered events, where the project can be
+		// shared and transferred, a member import and a repository size
+		// recalculation.
+		projectPremiumSpec(projectReadSpec("approval_setting_get", toolutil.RouteAction(client, GetApprovalSettings), toolApprovalSettingGet, tagApproval)),
+		projectPremiumSpec(projectCreateSpec("approval_setting_rule_create", toolutil.RouteAction(client, CreateApprovalSettingRule), toolApprovalSettingRuleCreate, tagApproval)),
+		projectPremiumSpec(projectMutationSpec("approval_setting_rule_update", toolutil.RouteAction(client, UpdateApprovalSettingRule), toolApprovalSettingRuleUpdate, tagApproval)),
+		projectPremiumSpec(projectDestructiveUpdateSpec("approval_setting_rule_delete", toolutil.RouteAction(client, DeleteApprovalSettingRule), toolApprovalSettingRuleDelete, tagApproval)),
+		projectReadSpec("hook_event_list", toolutil.RouteAction(client, ListHookEvents), toolHookEventList, tagWebhook),
+		projectAdditiveSpec("hook_event_resend", toolutil.RouteAction(client, ResendHookEvent), toolHookEventResend, tagWebhook),
+		projectReadSpec("share_location_list", toolutil.RouteAction(client, ListShareLocations), toolShareLocationList, tagGroup),
+		projectReadSpec("transfer_location_list", toolutil.RouteAction(client, ListTransferLocations), toolTransferLocationList),
+		projectCreateSpec("member_import", toolutil.RouteAction(client, ImportMembers), toolMemberImport, tagUser),
+		projectMutationSpec("repository_size_recalculate", toolutil.RouteAction(client, RecalculateRepositorySize), toolRepositorySizeRecalculate),
 	}
 	if enterprise {
 		specs = append(
@@ -426,13 +456,13 @@ var projectActionMeta = map[string]projectActionMetaEntry{
 	"gitlab_project_create_for_user": {
 		usage:       "Create a project owned by a specific user (admin only). Provide user_id and name. The project is created in that user's personal namespace.",
 		aliases:     []string{"create project for user", "create project as admin", "provision user project", "admin create project"},
-		related:     []string{"project.create", actionProjectGet, "project.transfer"},
+		related:     []string{"project.create", actionProjectGet, actionProjectTransfer},
 		description: "Create a project on behalf of a user (admin). Returns: the created project with id, owner namespace, visibility, and web URL. See also: gitlab_project_create, gitlab_project_get.",
 	},
 	"gitlab_project_update": {
 		usage:       "Update settings on an existing project such as name, description, visibility, default_branch, merge_method, feature access levels, or CI/CD options. Send project_id plus only the fields to change. For mirror settings, use project.pull_mirror_configure: GitLab deprecated this route's mirror params (all but import_url) and plans to remove them in v5 of its API. Only mirror_user_id, which runs the mirror as another user, has no counterpart there. An update that sets mirror_overwrites_diverged_branches true, enables a mirror that has it, points such a mirror at another import_url, or lets it pull branches it skipped by changing only_mirror_protected_branches or mirror_branch_regex discards this project's own commits on each diverged branch the mirror pulls, so it needs confirm=true (or an approved elicitation prompt), as project.pull_mirror_configure does: pass it only after the user approves discarding those commits, knowing the source and which branches the mirror pulls. Setting the flag while turning the mirror off needs it too: GitLab keeps a flag stored on a mirror that is off, by this call or by another client, and hides it until the mirror is turned back on, so that later call is not asked.",
 		aliases:     []string{"update project", "edit project settings", "change project configuration", "modify project settings"},
-		related:     []string{actionProjectGet, actionProjectArchive, "project.transfer", actionProjectPullMirrorConfig},
+		related:     []string{actionProjectGet, actionProjectArchive, actionProjectTransfer, actionProjectPullMirrorConfig},
 		description: "Update a project's settings. Returns: the updated project with its current configuration and web URL. See also: gitlab_project_get, gitlab_project_archive, gitlab_project_transfer, gitlab_project_pull_mirror_configure.",
 	},
 	"gitlab_project_restore": {
@@ -522,13 +552,13 @@ var projectActionMeta = map[string]projectActionMetaEntry{
 	"gitlab_project_delete_shared_group": {
 		usage:       "Remove a group's share link from a project, revoking that group's inherited access. Send project_id and group_id.",
 		aliases:     []string{"unshare project from group", "remove group from project", "revoke group project access"},
-		related:     []string{"project.share_with_group", actionProjectListInvGroups},
+		related:     []string{actionProjectShareWithGroup, actionProjectListInvGroups},
 		description: "Remove a group share from a project. Returns: a success confirmation naming the group and project. See also: gitlab_project_share_with_group, gitlab_project_list_invited_groups.",
 	},
 	"gitlab_project_list_invited_groups": {
 		usage:       "List the groups invited to (shared with) a project. Send project_id. Optionally filter by search, relation, or minimum access level.",
 		aliases:     []string{"list invited groups", "groups shared with project", "project group invitations"},
-		related:     []string{"project.share_with_group", "project.delete_shared_group", "project.list_groups"},
+		related:     []string{actionProjectShareWithGroup, "project.delete_shared_group", "project.list_groups"},
 		description: "List groups invited to a project. Returns: invited groups with id, full_path, and full_name, plus pagination metadata. See also: gitlab_project_share_with_group, gitlab_project_list_groups.",
 	},
 	"gitlab_project_list_user_contributed": {
@@ -654,19 +684,19 @@ var projectActionMeta = map[string]projectActionMetaEntry{
 	"gitlab_project_approval_config_change": {
 		usage:       "Change a project's merge-request approval configuration (reset_approvals_on_push, author/committer approval, reauthentication). Send project_id plus the settings to change. Premium/Ultimate, Maintainer role.",
 		aliases:     []string{"change approval config", "update project approval settings", "configure merge approvals"},
-		related:     []string{actionProjectApprovalCfgGet, "project.approval_rule_create"},
+		related:     []string{actionProjectApprovalCfgGet, actionProjectApprovalRuleAdd},
 		description: "Change a project's approval configuration. Returns: the updated approval settings. See also: gitlab_project_approval_config_get, gitlab_project_approval_rule_create.",
 	},
 	"gitlab_project_approval_rule_list": {
 		usage:       "List a project's merge-request approval rules. Send project_id. Premium/Ultimate.",
 		aliases:     []string{"list approval rules", "project approval rules", "show merge approval rules"},
-		related:     []string{actionProjectApprovalRuleGet, "project.approval_rule_create", actionProjectApprovalCfgGet},
+		related:     []string{actionProjectApprovalRuleGet, actionProjectApprovalRuleAdd, actionProjectApprovalCfgGet},
 		description: "List a project's approval rules. Returns: rules with name, approvals_required, eligible approvers, and groups, plus pagination metadata. See also: gitlab_project_approval_rule_get, gitlab_project_approval_rule_create.",
 	},
 	"gitlab_project_approval_rule_get": {
 		usage:       "Get one project approval rule by rule_id, including required approvals and eligible approvers. Send project_id and rule_id. Premium/Ultimate.",
 		aliases:     []string{"get approval rule", "show approval rule", "fetch approval rule", "view approval rule"},
-		related:     []string{actionProjectApprovalRuleList, "project.approval_rule_update", "project.approval_rule_delete"},
+		related:     []string{actionProjectApprovalRuleList, "project.approval_rule_update", actionProjectApprovalRuleDel},
 		description: "Get a single project approval rule. Returns: the rule with name, approvals_required, users, and groups. See also: gitlab_project_approval_rule_list, gitlab_project_approval_rule_update.",
 	},
 	"gitlab_project_approval_rule_create": {
@@ -678,7 +708,7 @@ var projectActionMeta = map[string]projectActionMetaEntry{
 	"gitlab_project_approval_rule_update": {
 		usage:       "Update a project approval rule by rule_id (name, approvals_required, approvers, protected branches). Send project_id and rule_id plus the fields to change. Premium/Ultimate, Maintainer role.",
 		aliases:     []string{"update approval rule", "edit merge approval rule", "change approval rule"},
-		related:     []string{actionProjectApprovalRuleGet, actionProjectApprovalRuleList, "project.approval_rule_delete"},
+		related:     []string{actionProjectApprovalRuleGet, actionProjectApprovalRuleList, actionProjectApprovalRuleDel},
 		description: "Update a project approval rule. Returns: the updated rule with name, approvals_required, users, and groups. See also: gitlab_project_approval_rule_get, gitlab_project_approval_rule_delete.",
 	},
 	"gitlab_project_approval_rule_delete": {
@@ -747,6 +777,66 @@ var projectActionMeta = map[string]projectActionMetaEntry{
 		aliases:     []string{"delete target branch rule", "remove target branch rule", "drop merge request target branch rule"},
 		related:     []string{"project.target_branch_rule_list", "project.target_branch_rule_create"},
 		description: "Delete a target branch rule. Returns: a success confirmation naming the rule. See also: gitlab_project_list_target_branch_rules, gitlab_project_create_target_branch_rule.",
+	},
+	toolApprovalSettingGet: {
+		usage:       "Read a project's approval settings: every approval rule as the merge request approvals settings page shows it, security report rules with their scanners and severity levels included, and the approvals a merge request needs when no rule applies. Optionally scoped to the rules of one target_branch. Premium/Ultimate.",
+		aliases:     []string{"approval settings", "project approval settings rules", "merge request approval settings page"},
+		related:     []string{"project.approval_setting_rule_create", "project.approval_setting_rule_update", actionProjectApprovalRuleList},
+		description: "Read a project's approval settings. Returns: each rule with its approvers, groups, branches and report settings, and the fallback approvals. See also: gitlab_project_approval_setting_rule_create, gitlab_project_approval_rule_list.",
+	},
+	toolApprovalSettingRuleCreate: {
+		usage:       "Create an approval rule through the approval settings API, which also takes a report rule's scanners, severity levels, vulnerability states and allowance, and a code coverage rule's minimum threshold. Premium/Ultimate, Maintainer role.",
+		aliases:     []string{"create approval setting rule", "add security approval rule", "add coverage approval rule"},
+		related:     []string{actionApprovalSettingGet, "project.approval_setting_rule_update", actionProjectApprovalRuleAdd},
+		description: "Create an approval rule through the approval settings API. Returns: the rule. See also: gitlab_project_approval_setting_get, gitlab_project_approval_rule_create.",
+	},
+	toolApprovalSettingRuleUpdate: {
+		usage:       "Update an approval rule through the approval settings API by its approval_rule_id. Only the fields given change, and remove_hidden_groups drops the groups the caller cannot see. Premium/Ultimate, Maintainer role.",
+		aliases:     []string{"update approval setting rule", "edit security approval rule", "change approval rule settings"},
+		related:     []string{actionApprovalSettingGet, "project.approval_setting_rule_delete"},
+		description: "Update an approval rule through the approval settings API. Returns: the rule. See also: gitlab_project_approval_setting_get.",
+	},
+	toolApprovalSettingRuleDelete: {
+		usage:       "Delete an approval rule through the approval settings API by its approval_rule_id. Premium/Ultimate, Maintainer role.",
+		aliases:     []string{"delete approval setting rule", "remove approval rule from settings"},
+		related:     []string{actionApprovalSettingGet, actionProjectApprovalRuleDel},
+		description: "Delete an approval rule through the approval settings API. Returns: a success confirmation. See also: gitlab_project_approval_setting_get.",
+	},
+	toolHookEventList: {
+		usage:       "List the events a project webhook delivered in the last seven days, each with its trigger, the request GitLab sent, the response and its status, optionally filtered by status codes or the categories successful, client_failure and server_failure. Needs the Maintainer role.",
+		aliases:     []string{"webhook events", "webhook delivery log", "recent hook deliveries", "failed webhook events"},
+		related:     []string{actionProjectHookGet, actionHookEventResend, actionProjectHookList},
+		description: "List a project webhook's delivered events. Returns: each event's trigger, request, response, status and duration, with pagination. See also: gitlab_project_hook_event_resend, gitlab_project_hook_get.",
+	},
+	toolHookEventResend: {
+		usage:       "Deliver a logged webhook event again: GitLab posts the logged payload to the webhook's URL once more and answers the status the receiver gave. GitLab allows five resends a minute per user and project. Needs the Maintainer role.",
+		aliases:     []string{"resend webhook event", "redeliver webhook", "retry hook delivery"},
+		related:     []string{actionHookEventList, actionProjectHookGet},
+		description: "Resend a delivered webhook event. Returns: the status the receiver answered. See also: gitlab_project_hook_event_list.",
+	},
+	toolShareLocationList: {
+		usage:       "List the groups a project can be shared with, optionally matching a search, before project.share_with_group. GitLab's route takes the project's numeric ID alone, and lists no group, rather than refusing, unless the caller has the Maintainer role and the project's top-level group does not lock sharing with groups.",
+		aliases:     []string{"share locations", "groups to share project with", "where can project be shared"},
+		related:     []string{actionProjectShareWithGroup, actionProjectListInvGroups},
+		description: "List the groups a project can be shared with. Returns: each group's ID, name and path. See also: gitlab_project_share_with_group.",
+	},
+	toolTransferLocationList: {
+		usage:       "List the namespaces a project can be transferred to, optionally matching a search, before project.transfer. Needs the Owner role.",
+		aliases:     []string{"project transfer locations", "where can project be transferred", "namespaces to move project to"},
+		related:     []string{actionProjectTransfer, actionProjectGet},
+		description: "List the namespaces a project can be transferred to. Returns: each group's ID, name and path, with pagination. See also: gitlab_project_transfer.",
+	},
+	toolMemberImport: {
+		usage:       "Import every member of another project into a project, each with the access level it holds there. Needs the Maintainer role on both projects. The source is named by its numeric ID.",
+		aliases:     []string{"import project members", "copy members from project", "bring members from another project"},
+		related:     []string{actionProjectMembers, "project.member_direct_list"},
+		description: "Import the members of another project. Returns: the import's status and, when some failed, the reason for each by username. See also: gitlab_project_members_list.",
+	},
+	toolRepositorySizeRecalculate: {
+		usage:       "Start a recalculation of a project's repository and LFS sizes when the storage statistics look stale, and project.get with statistics reads the result. Needs the Maintainer role.",
+		aliases:     []string{"recalculate repository size", "refresh repository statistics", "recount project storage"},
+		related:     []string{actionProjectGet, "project.repository_storage_get"},
+		description: "Recalculate a project's repository size. Returns: a confirmation. See also: gitlab_project_get.",
 	},
 }
 

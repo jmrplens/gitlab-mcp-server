@@ -135,6 +135,10 @@ func staleReason(d paramDeclaration, used bool) string {
 	return ""
 }
 
+// projectImportRoutes are the imports of a project export archive that take
+// override_params: from an uploaded file, from a URL and from an S3 bucket.
+var projectImportRoutes = []string{"POST /projects/import", "POST /projects/remote-import", "POST /projects/remote-import-s3"}
+
 // paramDeclarations is every finding this server answers rather than sends,
 // in the order a finding is matched against them. A declaration that answers
 // nothing fails the gate, so the table cannot outlive what it answers.
@@ -215,16 +219,22 @@ func paramDeclarations() []paramDeclaration {
 		"resource_group_default_process_mode", "show_default_award_emojis", "show_diff_preview_in_email",
 		"spp_repository_pipeline_access", "tag_list", "warn_about_potentially_unwanted_characters",
 	} {
-		declared = append(declared, paramDeclaration{
-			Route: "POST /projects/import", Param: "override_params[" + key + "]",
-			Category: categoryDeclaredNotApplied, Reason: reasonImportNotRestored,
-		})
+		// The three imports of an export archive, from a file, from a URL and
+		// from an S3 bucket, hand override_params to the same tree restorer.
+		for _, route := range projectImportRoutes {
+			declared = append(declared, paramDeclaration{
+				Route: route, Param: "override_params[" + key + "]",
+				Category: categoryDeclaredNotApplied, Reason: reasonImportNotRestored,
+			})
+		}
 	}
 	for _, key := range []string{"jobs_enabled", "topics"} {
-		declared = append(declared, paramDeclaration{
-			Route: "POST /projects/import", Param: "override_params[" + key + "]",
-			Category: categoryDeclaredNotApplied, Reason: reasonImportNotAssignable,
-		})
+		for _, route := range projectImportRoutes {
+			declared = append(declared, paramDeclaration{
+				Route: route, Param: "override_params[" + key + "]",
+				Category: categoryDeclaredNotApplied, Reason: reasonImportNotAssignable,
+			})
+		}
 	}
 	for _, route := range []string{
 		"POST /groups/:id/-/virtual_registries/container/upstreams/test",

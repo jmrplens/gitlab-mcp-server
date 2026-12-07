@@ -473,13 +473,11 @@ const graphQLRefused = "GitLab refused the GraphQL request; its errors say why"
 // answers with a top-level error, and the payload's own errors list of a write
 // it ran and refused to keep.
 //
-// The create and the update send their mutations through client-go's
-// SecurityCategories service (issue 1784), whose errors read differently from
-// the ones the handlers built when they sent documents of their own, and
-// client-go hands their refusal over as one that also matches its not-found
-// sentinel, which must not read as a 404. The delete keeps its own document
-// until client-go's DestroySecurityCategory selects deletedAttributesGid, and
-// its texts are pinned so that move shows what it changes.
+// The three send their mutations through client-go's SecurityCategories
+// service (issue 1784, the delete since client-go v3.61.0), whose errors read
+// differently from the ones the handlers built when they sent documents of
+// their own, and client-go hands their refusal over as one that also matches
+// its not-found sentinel, which must not read as a 404.
 func TestHandlers_Refusals_ReadAsTheTextEachHandlerReturns(t *testing.T) {
 	create := func(client *gitlabclient.Client) error {
 		_, err := Create(context.Background(), client, CreateInput{NamespaceID: 101, Name: "Business impact"})
@@ -524,12 +522,12 @@ func TestHandlers_Refusals_ReadAsTheTextEachHandlerReturns(t *testing.T) {
 		{
 			name: "delete, refused", queryKey: "securityCategoryDestroy", call: remove,
 			body: `{"data":{"securityCategoryDestroy":null},"errors":[{"message":"` + gitLabRefusal + `"}]}`,
-			want: "delete security category: unexpected error. Suggestion: " + deleteHint + ": securityCategoryDestroy GraphQL errors: " + gitLabRefusal,
+			want: "delete security category: " + graphQLRefused + ". Suggestion: " + deleteHint + ": mutation.securityCategoryDestroy failed (GraphQL errors: " + gitLabRefusal + ")",
 		},
 		{
 			name: "delete, the payload's errors", queryKey: "securityCategoryDestroy", call: remove,
-			body: `{"data":{"securityCategoryDestroy":{"deletedAttributesGid":null,"errors":["Cannot delete a locked category"]}}}`,
-			want: "delete security category: unexpected error. Suggestion: " + deleteHint + ": securityCategoryDestroy mutation errors: Cannot delete a locked category",
+			body: `{"data":{"securityCategoryDestroy":{"deletedCategoryGid":null,"deletedAttributesGid":null,"errors":["Cannot delete a locked category"]}}}`,
+			want: "delete security category: unexpected error. Suggestion: " + deleteHint + ": securityCategoryDestroy mutation errors: [Cannot delete a locked category]",
 		},
 	}
 	for _, tc := range cases {
@@ -835,7 +833,7 @@ func TestDelete_Success(t *testing.T) {
 			if input, ok := vars["input"].(map[string]any); ok {
 				sentID = input["id"]
 			}
-			testutil.RespondGraphQL(w, http.StatusOK, `{"securityCategoryDestroy":{
+			testutil.RespondGraphQL(w, http.StatusOK, `{"securityCategoryDestroy":{"deletedCategoryGid":"gid://gitlab/Security::Category/7",
 				"deletedAttributesGid":["gid://gitlab/Security::Attribute/11","gid://gitlab/Security::Attribute/12"],"errors":[]}}`)
 		},
 	})
@@ -865,7 +863,7 @@ func TestDelete_NoAttributesDeleted_ReportsAnEmptyList(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			handler := categoryGraphQLMux(map[string]http.HandlerFunc{
 				"securityCategoryDestroy": func(w http.ResponseWriter, _ *http.Request) {
-					testutil.RespondGraphQL(w, http.StatusOK, `{"securityCategoryDestroy":{"deletedAttributesGid":`+deleted+`,"errors":[]}}`)
+					testutil.RespondGraphQL(w, http.StatusOK, `{"securityCategoryDestroy":{"deletedCategoryGid":"gid://gitlab/Security::Category/7","deletedAttributesGid":`+deleted+`,"errors":[]}}`)
 				},
 			})
 			out, err := Delete(context.Background(), testutil.NewTestClient(t, handler), DeleteInput{CategoryID: 7})
@@ -879,18 +877,19 @@ func TestDelete_NoAttributesDeleted_ReportsAnEmptyList(t *testing.T) {
 	}
 }
 
-// TestDelete_MalformedDeletedAttributeGID_ReturnsAParseError verifies that a
+// TestDelete_MalformedDeletedAttributeGID_ReturnsAnError verifies that a
 // deleted attribute GitLab names by something other than a global ID is
-// reported rather than published as a zero ID.
-func TestDelete_MalformedDeletedAttributeGID_ReturnsAParseError(t *testing.T) {
+// reported rather than published as a zero ID. client-go decodes the global
+// ids, so the refusal is its decoding error.
+func TestDelete_MalformedDeletedAttributeGID_ReturnsAnError(t *testing.T) {
 	handler := categoryGraphQLMux(map[string]http.HandlerFunc{
 		"securityCategoryDestroy": func(w http.ResponseWriter, _ *http.Request) {
-			testutil.RespondGraphQL(w, http.StatusOK, `{"securityCategoryDestroy":{"deletedAttributesGid":["not-a-gid"],"errors":[]}}`)
+			testutil.RespondGraphQL(w, http.StatusOK, `{"securityCategoryDestroy":{"deletedCategoryGid":"gid://gitlab/Security::Category/7","deletedAttributesGid":["not-a-gid"],"errors":[]}}`)
 		},
 	})
-	_, err := Delete(context.Background(), testutil.NewTestClient(t, handler), DeleteInput{CategoryID: 7})
-	if err == nil || !strings.Contains(err.Error(), "parse deleted security attribute id") {
-		t.Fatalf("Delete() error = %v, want a parse error naming the deleted attribute id", err)
+	out, err := Delete(context.Background(), testutil.NewTestClient(t, handler), DeleteInput{CategoryID: 7})
+	if err == nil || !strings.HasPrefix(err.Error(), "delete security category: ") {
+		t.Fatalf("Delete() = %+v, %v, want the delete's error for an attribute id that is not a global ID", out, err)
 	}
 }
 

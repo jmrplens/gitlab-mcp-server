@@ -126,4 +126,5 @@ func init() {
 	toolutil.RegisterMarkdown(FormatDomainMarkdown)
 	toolutil.RegisterMarkdown(FormatDomainListMarkdown)
 	toolutil.RegisterMarkdown(FormatAllDomainsMarkdown)
+	toolutil.RegisterMarkdown(FormatAccessMarkdown)
 }

@@ -23,8 +23,8 @@ func TestActionSpecs_Metadata(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	}))
 	specs := ActionSpecs(client)
-	if len(specs) != 2 {
-		t.Fatalf("len(ActionSpecs) = %d, want 2", len(specs))
+	if len(specs) != 3 {
+		t.Fatalf("len(ActionSpecs) = %d, want 3", len(specs))
 	}
 	for _, spec := range specs {
 		if !spec.ReadOnly || !spec.Idempotent || spec.OwnerPackage != "attestations" {

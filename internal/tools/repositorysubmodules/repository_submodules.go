@@ -88,7 +88,7 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 		ProjectID:        commit.ProjectID,
 		WebURL:           commit.WebURL,
 		Trailers:         commit.Trailers,
-		ExtendedTrailers: commit.ExtendedTrailerValues,
+		ExtendedTrailers: commit.ExtendedTrailers,
 		LastPipeline:     toolutil.NewLastPipelineOutput(commit.LastPipeline),
 	}
 	if commit.Status != nil {

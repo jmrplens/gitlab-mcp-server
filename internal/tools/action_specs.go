@@ -136,6 +136,7 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/resourcegroups"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/runners"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/search"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/secretsmanager"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/securityattributes"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/securitycategories"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/securityfindings"
@@ -535,6 +536,7 @@ func buildProjectActionSpecs(client *gitlabclient.Client) []ActionSpecGroup {
 	// push-rule and target-branch-rule specs, which it leaves out otherwise.
 	specs = append(specs, editionTaggedSpecs(securitysettings.ProjectActionSpecs(client), editionUltimate)...)
 	specs = append(specs, editionTaggedSpecs(dependencyfirewall.ActionSpecs(client), editionPremium)...)
+	specs = append(specs, editionTaggedSpecs(secretsmanager.ActionSpecs(client), editionPremium)...)
 	specs = append(specs, projects.ActionSpecs(client, true)...)
 	return actionSpecGroup("gitlab_project", specs)
 }

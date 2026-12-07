@@ -20,6 +20,10 @@ const ActionEvaluate = "project.dependency_firewall_evaluate"
 // of truth for it).
 const individualToolName = "gitlab_project_dependency_firewall_evaluate"
 
+// enablementToolName is the individual-surface tool name of the enablement
+// read.
+const enablementToolName = "gitlab_project_dependency_firewall_enablement"
+
 // ActionSpecs returns the canonical spec for the Dependency Firewall package
 // evaluation action.
 //
@@ -82,6 +86,32 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 				Name:        individualToolName,
 				Title:       toolutil.TitleFromName(individualToolName),
 				Description: "Evaluate one package coordinate against a project's Dependency Firewall policies (Premium, experimental). Returns: the outcome (allowed, warned or blocked) and the policy that produced a warned or blocked verdict. See also: gitlab_project_get, gitlab_list_project_dependencies.",
+			},
+		}),
+		toolutil.NewReadActionSpec("dependency_firewall_enablement", toolutil.RouteAction(client, GetEnablement), toolutil.ActionSpecOptions{
+			Aliases: []string{
+				enablementToolName,
+				"is the dependency firewall on",
+				"dependency firewall status for a project",
+				"check dependency firewall enablement",
+			},
+			Tags:           []string{"project", "security", "dependency_firewall", "supply_chain"},
+			Usage:          "Read whether the Dependency Firewall is on for a project before evaluating packages against it. While the " + EnablementFeatureFlag + " feature flag is off, which it is by default, GitLab answers 404 for every project.",
+			RelatedActions: []string{ActionEvaluate, "project.get"},
+			ParameterGuidance: map[string]toolutil.ParameterGuidance{
+				"project_id": {
+					SemanticRole:   "scope_project",
+					ValueSource:    "Project ID or path whose Dependency Firewall status is read.",
+					ExampleBinding: `params.project_id:"group/project"`,
+				},
+			},
+			OpenWorld:    true,
+			Edition:      "premium",
+			OwnerPackage: "dependencyfirewall",
+			IndividualTool: toolutil.IndividualToolSpec{
+				Name:        enablementToolName,
+				Title:       toolutil.TitleFromName(enablementToolName),
+				Description: "Read whether the Dependency Firewall is on for a project (Premium, experimental). Returns: the project and whether the firewall is enabled. See also: gitlab_project_dependency_firewall_evaluate.",
 			},
 		}),
 	}

@@ -635,16 +635,17 @@ func standInSeams(t *testing.T) {
 		exceptions map[string]skipReason
 		graphql    map[string][]string
 		slugs      []slugRule
+		spellings  []deprecatedSpelling
 		families   []routeFamily
 	}{
 		readRecord, readLive, clientGoDir, readSDK, catalogActions, acceptedMethods, declaredServices, waitEntries, marshalIndent,
-		skipReasons, skipExceptions, graphqlActions, slugRules, routeFamilies,
+		skipReasons, skipExceptions, graphqlActions, slugRules, deprecatedSpellings, routeFamilies,
 	}
 	t.Cleanup(func() {
 		readRecord, readLive, clientGoDir, readSDK = originals.record, originals.live, originals.dir, originals.read
 		catalogActions, acceptedMethods, declaredServices, waitEntries = originals.catalog, originals.accepted, originals.services, originals.waits
 		marshalIndent, skipReasons, skipExceptions, graphqlActions = originals.marshal, originals.skips, originals.exceptions, originals.graphql
-		slugRules, routeFamilies = originals.slugs, originals.families
+		slugRules, deprecatedSpellings, routeFamilies = originals.slugs, originals.spellings, originals.families
 	})
 	in := standInInput(t)
 	readRecord = func(string) (actionrequests.Record, error) { return in.record, nil }
@@ -667,7 +668,7 @@ func standInSeams(t *testing.T) {
 	declaredServices = func() map[string]sdk.ServiceDeclaration { return in.services }
 	waitEntries = func() []waits.Entry { return nil }
 	skipReasons, skipExceptions, graphqlActions = in.skips, in.exceptions, in.graphql
-	slugRules, routeFamilies = in.slugs, []routeFamily{trackedFeed()}
+	slugRules, deprecatedSpellings, routeFamilies = in.slugs, in.spellings, []routeFamily{trackedFeed()}
 }
 
 // TestRun_TheStandInTree_WritesTheReportAndGapsOnlyKeepsTheFindings runs the
@@ -920,28 +921,32 @@ func TestRun_Repository_HoldsTheRoutesClientGoLaterModels(t *testing.T) {
 // TestRun_Repository_DeclaresTheRoutesADecisionDoesNotCarryOnto fixes the
 // routes no action reaches whose client-go method no decision carries onto
 // them: whatever decision there is stays on the route and does not carry,
-// and a tracked row answers the route. Five were decided COVERED_GENERIC,
+// and a tracked row answers the route. Four were decided COVERED_GENERIC,
 // which says another route covers the capability, the question this scope
-// asks: a group's and a project's direct members, a group's subgroups, the
-// delete of an LDAP link by its cn and the PUT of the error tracking
-// settings; a sixth, a merge request's changes, is no longer here since
-// merge_request.legacy_changes sends it. Nine were decided
-// INTENTIONAL_SKIP_*, all downloads (a group's avatar, its relations export,
-// the Markdown uploads of a group and of a project, a secure file and two
-// Terraform states); two more, the streamed repository archive and the
-// deprecated write of a merge request's approvals, are no longer here since
-// repository.archive_download and merge_request.legacy_approvals_required_set
-// send them. An action still to
-// implement is no method R-ACTION may settle, so those seventeen entries left
-// acceptedMissingMethods and their methods are decided by nothing, R-ACTION's
-// backlog. The creation of a vulnerability from a finding is decided
-// COVERED_GRAPHQL with its service, and no GraphQL action creates one, while
-// the list beside it is inherited from vulnerability.list. The five Orbit
-// routes GitLab.com removed were inherited SUPERSEDED_UPSTREAM, since GraphQL
-// and the Orbit MCP endpoint replaced them, until GitLab 19.6 stopped
-// mounting them; the record holds none of them now. The integrations
-// list no action sends is offered through its deprecated /services/
-// spelling, which its row's reason names.
+// asks: a group's direct members, a group's subgroups, the delete of an LDAP
+// link by its cn and the PUT of the error tracking settings; two more, a
+// merge request's changes and a project's direct members, are no longer
+// here since merge_request.legacy_changes and project.member_direct_list
+// send them. Seven were decided INTENTIONAL_SKIP_*, all downloads (a group's
+// avatar, its relations export, the Markdown uploads of a group, a secure
+// file and two Terraform states); four more, the streamed repository
+// archive, the deprecated write of a merge request's approvals and the two
+// Markdown upload downloads of a project, are no longer here since
+// repository.archive_download, merge_request.legacy_approvals_required_set,
+// project.upload_download and project.upload_download_by_secret send them.
+// An action still to implement is no method R-ACTION may settle, so those
+// entries left acceptedMissingMethods and their methods are decided by
+// nothing, R-ACTION's backlog. The list of a project's vulnerabilities is
+// inherited from vulnerability.list through the KEEP decision of
+// vulnerabilities.List, which reads in place of the method since an action
+// calls the service's creation and its declaration retired; the creation
+// beside it is no longer
+// here since vulnerability.create_from_finding sends it, nor is the
+// integrations list, which project.integration_list sends since it left the
+// deprecated /services/ spelling. The five Orbit routes GitLab.com removed
+// were inherited SUPERSEDED_UPSTREAM, since GraphQL and the Orbit MCP
+// endpoint replaced them, until GitLab 19.6 stopped mounting them; the
+// record holds none of them now.
 func TestRun_Repository_DeclaresTheRoutesADecisionDoesNotCarryOnto(t *testing.T) {
 	report := repositoryReport(t)
 	answered := map[string]Route{}
@@ -951,7 +956,6 @@ func TestRun_Repository_DeclaresTheRoutesADecisionDoesNotCarryOnto(t *testing.T)
 	none := func(method string) string { return method + " " + adjudicationNone }
 	cases := map[string]struct{ decisions, reason string }{
 		"GET /groups/:id/members":                                  {decisions: none("Groups.ListGroupMembers")},
-		"GET /projects/:id/members":                                {decisions: none("ProjectMembers.ListProjectMembers")},
 		"GET /groups/:id/subgroups":                                {decisions: none("Groups.ListSubGroups")},
 		"DELETE /groups/:id/ldap_group_links/:cn":                  {decisions: none("Groups.DeleteGroupLDAPLink")},
 		"PUT /projects/:id/error_tracking/settings":                {decisions: none("ErrorTracking.CreateErrorTrackingSettings")},
@@ -959,13 +963,9 @@ func TestRun_Repository_DeclaresTheRoutesADecisionDoesNotCarryOnto(t *testing.T)
 		"GET /groups/:id/export_relations/download":                {decisions: none("GroupRelationsExport.ExportDownload")},
 		"GET /groups/:id/uploads/:upload_id":                       {decisions: none("GroupMarkdownUploads.DownloadGroupMarkdownUploadByID")},
 		"GET /groups/:id/uploads/:secret/:filename":                {decisions: none("GroupMarkdownUploads.DownloadGroupMarkdownUploadBySecretAndFilename")},
-		"GET /projects/:id/uploads/:upload_id":                     {decisions: none("ProjectMarkdownUploads.DownloadProjectMarkdownUploadByID")},
-		"GET /projects/:id/uploads/:secret/:filename":              {decisions: none("ProjectMarkdownUploads.DownloadProjectMarkdownUploadBySecretAndFilename")},
 		"GET /projects/:id/secure_files/:secure_file_id/download":  {decisions: none("SecureFiles.DownloadSecureFile")},
 		"GET /projects/:id/terraform/state/:name":                  {decisions: none("TerraformStates.DownloadLatest")},
 		"GET /projects/:id/terraform/state/:name/versions/:serial": {decisions: none("TerraformStates.Download")},
-		"POST /projects/:id/vulnerabilities":                       {decisions: "ProjectVulnerabilities.CreateVulnerability COVERED_GRAPHQL"},
-		"GET /projects/:id/integrations":                           {reason: "GET /projects/:id/services"},
 	}
 	for name, want := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -1078,13 +1078,14 @@ func TestRun_Repository_HoldsTheDuoWorkflowRoutesToTheTokenThatCallsThem(t *test
 // the cache fill of the Maven virtual registry's downloads, the two
 // routes the GitLab Runner process sends with its own token, the Duo
 // Agent Platform's plumbing and the tokens GitLab Duo's clients mint, GitLab's
-// own MCP server and the Snowplow collector of Duo's billing events. Each is
-// the root of a client-protocol route, or it no longer describes the table.
+// own MCP server and Orbit's, and the Snowplow collector of Duo's billing
+// events. Each is the root of a client-protocol route, or it no longer
+// describes the table.
 var protocolRoots = []string{
 	"/packages/", "/group/:id/-/packages/", "/groups/:id/-/packages/", "/projects/:id/packages/", "/projects/:id/ml/mlflow/",
 	"/virtual_registries/packages/maven/:id/*path/upload",
 	"/jobs/request", "/runners/managers",
-	"/ai/duo_workflows/", "/code_suggestions/", "/ai/third_party_agents/", "/mcp", "/ai/billable_usage/",
+	"/ai/duo_workflows/", "/code_suggestions/", "/ai/third_party_agents/", "/mcp", "/orbit/mcp", "/ai/billable_usage/",
 }
 
 // conanReference is the path of a Conan v1 recipe reference on the
@@ -1107,7 +1108,6 @@ var protocolDownloads = map[string]string{
 	"GET /projects/:id" + conanReference + "/download_urls":                                   "the URLs of a recipe's files",
 	"GET /projects/:id" + conanReference + "/packages/:conan_package_reference/download_urls": "the URLs of a package's files",
 	"GET " + terraformModule + "/download":                                                    "the location of a module's latest version",
-	"GET " + terraformModule + "/*module_version/download":                                    "the location of a module version",
 	"GET /projects/:id/ml/mlflow/api/2.0/mlflow/model-versions/get-download-uri":              "the URI of a model version's artifacts",
 	"GET /projects/:id/packages/helm/:channel/index.yaml":                                     "a channel's chart index",
 	"GET /projects/:id/packages/rpm/repodata/*file_name":                                      "the repository's metadata files",
@@ -1263,7 +1263,7 @@ var protocolDownloads = map[string]string{
 // MLflow's, the GitLab Runner's, GitLab Duo's clients', an MCP client's or the
 // Snowplow collector's protocol is client-protocol, and the rest
 // is tracked by the issue of its domain, an administrator's, a GitLab.com
-// and a tier's route among them, under 7 issues, one for each of 7
+// and a tier's route among them, under 3 issues, one for each of 3
 // domains of the catalog. A download is tracked even where its protocol is
 // client-protocol: a client-protocol route serves an index, a metadata
 // document, the URL or the location of the content, or takes an upload, and
@@ -1294,9 +1294,9 @@ func TestRun_Repository_AdjudicatesEveryRouteNoActionReaches(t *testing.T) {
 			mislabeled = append(mislabeled, route.Route)
 		}
 	}
-	want := map[string]int{categoryTracked: 250, categoryClientProtocol: 176, categoryCoveredByGraphQL: 51}
-	if !reflect.DeepEqual(categories, want) || len(issues) != 7 {
-		t.Errorf("declared %v under %d issues; want %v under one issue for each of 7 catalog domains", categories, len(issues), want)
+	want := map[string]int{categoryTracked: 214, categoryClientProtocol: 176, categoryCoveredByGraphQL: 51}
+	if !reflect.DeepEqual(categories, want) || len(issues) != 3 {
+		t.Errorf("declared %v under %d issues; want %v under one issue for each of 3 catalog domains", categories, len(issues), want)
 	}
 	if len(public) != 0 || len(mislabeled) != 0 {
 		t.Errorf("%d public_endpoint routes tracked, want none; routes whose reason says they are public and they are not, or the reverse: %q", len(public), mislabeled)

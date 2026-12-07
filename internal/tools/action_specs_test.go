@@ -1469,6 +1469,7 @@ var clearingDeclarations = map[string]clearingDeclaration{
 	"pipeline.schedule_update.inputs":                      clearNotStored("each entry adds or changes one input, and one is removed by naming it with destroy: true, so an empty list changes nothing: [] and null both leave the inputs as they are (measured on 19.5.0-ee)"),
 	"pipeline.schedule_update.ref":                         clearRequired("a schedule runs on a ref"),
 	"project.approval_rule_update.name":                    clearRequired("an approval rule has a name"),
+	"project.approval_setting_rule_update.name":            clearRequired("an approval rule has a name"),
 	"project.badge_edit.image_url":                         clearRequired(reasonBadgeURL),
 	"project.badge_edit.link_url":                          clearRequired(reasonBadgeURL),
 	"project.board_update.name":                            clearRequired("a board has a name"),

@@ -345,12 +345,13 @@ func twinOf(method, path, from, to string) (string, bool) {
 
 // aliasAnswers decides a /services/ route whose /integrations/ twin of the
 // same verb is reached or answered: GitLab mounts both, the first as the
-// deprecated spelling of the second. It reports whether the route is
-// decided.
+// deprecated spelling of the second. A route with no services segment is
+// asked of the declared deprecated spellings instead. It reports whether the
+// route is decided.
 func (j *judge) aliasAnswers(method, path string, verdict *Route) bool {
 	twin, spelled := twinOf(method, path, servicesSegment, integrationsSegment)
 	if !spelled {
-		return false
+		return j.spellingAnswers(method, path, verdict)
 	}
 	if _, held := j.routes[twin]; !held {
 		return false
@@ -360,6 +361,78 @@ func (j *judge) aliasAnswers(method, path string, verdict *Route) bool {
 	}
 	verdict.Class, verdict.Twin = ClassDeprecatedAlias, twin
 	return true
+}
+
+// deprecatedSpelling declares a route GitLab marks deprecated whose twin, the
+// route of the same verb that serves the same operation under another
+// spelling, an action reaches. The live record carries no deprecated flag, so
+// the spelling is declared here, each with the twin it stands for, and the
+// twin is held to being reached: a spelling whose twin no action sends
+// answers nothing, and the route goes back to the findings.
+type deprecatedSpelling struct {
+	// Method and Path are the deprecated route, as the record spells it
+	// under the API prefix.
+	Method string
+	Path   string
+	// Twin is the path of the route of the same verb an action reaches in
+	// its place.
+	Twin string
+	// Reason says where GitLab deprecates the spelling and why no action
+	// sends it.
+	Reason string
+}
+
+// label names the declaration in a report.
+func (s deprecatedSpelling) label() string { return s.Method + " " + s.Path }
+
+// labelBodyReason is why the label routes that name the label in the body
+// have no action of their own.
+const labelBodyReason = "GitLab deprecated in 12.4 the spellings that name the label in the body (lib/api/labels.rb, deprecated true) " +
+	"for the ones that name it in the path, which project.label_update, label_delete and label_promote send; " +
+	"sending both would add nothing the path spelling lacks"
+
+// deprecatedSpellings are the deprecated routes whose twin an action reaches.
+var deprecatedSpellings = []deprecatedSpelling{
+	{Method: http.MethodPut, Path: "/projects/:id/labels", Twin: "/projects/:id/labels/:name", Reason: labelBodyReason},
+	{Method: http.MethodDelete, Path: "/projects/:id/labels", Twin: "/projects/:id/labels/:name", Reason: labelBodyReason},
+	{Method: http.MethodPut, Path: "/projects/:id/labels/promote", Twin: "/projects/:id/labels/:name/promote", Reason: labelBodyReason},
+}
+
+// spellingAnswers decides a route a deprecated spelling declares whose twin
+// an action reaches. It reports whether the route is decided.
+func (j *judge) spellingAnswers(method, path string, verdict *Route) bool {
+	for index, spelling := range j.in.spellings {
+		if spelling.Method != method || spelling.Path != path {
+			continue
+		}
+		twin := method + " " + spelling.Twin
+		if len(j.reached[twin]) == 0 {
+			return false
+		}
+		j.spellingRoutes[index] = true
+		verdict.Class, verdict.Twin, verdict.Reason = ClassDeprecatedAlias, twin, spelling.Reason
+		verdict.Family = spelling.label()
+		verdict.Actions = append([]string{}, j.reached[twin]...)
+		return true
+	}
+	return false
+}
+
+// spellingProblems lists what is wrong with the deprecated spellings: one
+// with no reason, and one that answers no route, because the record does not
+// mount it or no action reaches its twin.
+func spellingProblems(spellings []deprecatedSpelling, answered []bool) []string {
+	var out []string
+	for index, spelling := range spellings {
+		label := "deprecated spelling " + spelling.label()
+		if spelling.Reason == "" {
+			out = append(out, label+noReason)
+		}
+		if !answered[index] {
+			out = append(out, label+" answers no route: the record does not mount it, or no action reaches its twin "+spelling.Method+" "+spelling.Twin)
+		}
+	}
+	return out
 }
 
 // reachedAlias names the deprecated /services/ twin an action reaches in

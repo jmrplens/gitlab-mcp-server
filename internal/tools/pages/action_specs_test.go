@@ -22,8 +22,8 @@ const pagesActionDomainJSON = `{"domain":"example.com","auto_ssl_enabled":true,"
 // TestActionSpecs_Metadata verifies canonical metadata for Pages actions.
 func TestActionSpecs_Metadata(t *testing.T) {
 	byTool := pagesSpecsByTool(t, ActionSpecs(testutil.NewTestClient(t, pagesActionHandler())))
-	if len(byTool) != 9 {
-		t.Fatalf("unique individual tools = %d, want 9", len(byTool))
+	if len(byTool) != 11 {
+		t.Fatalf("unique individual tools = %d, want 11", len(byTool))
 	}
 	for toolName, spec := range byTool {
 		if spec.OwnerPackage != "pages" {

@@ -23,19 +23,6 @@ const (
 	unwrappedTracked = "UNWRAPPED_TRACKED"
 )
 
-// securityCategoryDestroySelection is why the security category delete still
-// sends a document of its own, the last of the eight security attribute and
-// category mutations to do so. The other seven moved onto client-go's
-// SecurityAttributes and SecurityCategories services once toolutil read a
-// GraphQL refusal before the not-found sentinel three of them also match
-// (issue 1784). DestroySecurityCategory selects only the payload's errors,
-// and the handler publishes deletedAttributesGid, the attributes GitLab
-// deleted with the category, which nothing else tells a caller. The
-// decision retires with the client-go release whose method selects and
-// returns them, tracked in
-// https://github.com/jmrplens/gitlab-mcp-server/issues/1784.
-const securityCategoryDestroySelection = "SecurityCategories.DestroySecurityCategory selects only the payload's errors, and the handler publishes deletedAttributesGid, the attributes GitLab deleted with the category, which nothing else tells a caller; the handler sends its own document until client-go's method selects and returns them (https://github.com/jmrplens/gitlab-mcp-server/issues/1784)"
-
 // certificateClusters is the shared reason behind the three cluster services.
 // GitLab deprecated the certificate-based Kubernetes integration for the agent
 // for Kubernetes and still mounts its three APIs, so the group, instance and
@@ -89,8 +76,7 @@ var declaredServices = map[string]declaration{
 	// from there.
 
 	// COVERED_GRAPHQL — see graphqlDecisions for the per-operation decision.
-	"EpicIssues":             {coveredGraphQL, "internal/tools/epicissues drives the work-item hierarchy widget over GraphQL. The interface itself is documented upstream as 'Will be removed in v5 of the API, use Work Items API instead'"},
-	"ProjectVulnerabilities": {coveredGraphQL, "internal/tools/vulnerabilities queries and mutates vulnerabilities over GraphQL, which is what the interface's own upstream doc comment directs to: 'Deprecated: use GraphQL Query.vulnerabilities instead'"},
+	"EpicIssues": {coveredGraphQL, "internal/tools/epicissues drives the work-item hierarchy widget over GraphQL. The interface itself is documented upstream as 'Will be removed in v5 of the API, use Work Items API instead'"},
 
 	// SUPERSEDED_UPSTREAM
 	"GeoNodes":         {supersededUpstream, "upstream marks it 'Deprecated: will be removed in v5 of the API, use Geo Sites API instead'; internal/tools/geo calls GeoSites for all eight operations"},
@@ -167,20 +153,15 @@ var graphqlDecisions = map[string]decision{
 	"epicissues.UpdateOrder":      {Decision: decisionKeep, Reason: "EpicIssues.UpdateEpicIssueAssignment drives the epic REST API being removed; child ordering is a work-item hierarchy mutation"},
 	"epicissues.checkChildOfEpic": {Decision: decisionKeep, Reason: "the guard Remove and UpdateOrder run before they write reads the item's parent from the work-item hierarchy widget; EpicIssues has no read of the epic one issue sits in, and its list is the REST API being removed"},
 
-	"vulnerabilities.List":                     {Decision: decisionKeep, Reason: "ProjectVulnerabilities is documented upstream as 'Deprecated: use GraphQL Query.vulnerabilities instead', which is precisely what this handler does"},
+	"vulnerabilities.List": {
+		Decision: decisionKeep,
+		Reason:   "ProjectVulnerabilities is documented upstream as 'Deprecated: use GraphQL Query.vulnerabilities instead', which is precisely what this handler does; vulnerability.create_from_finding calls the service's CreateVulnerability, which has no GraphQL twin",
+		Replaces: []string{"ProjectVulnerabilities.ListProjectVulnerabilities"},
+	},
 	"vulnerabilities.Get":                      {Decision: decisionKeep, Reason: "same deprecation; the wrapper has no single-vulnerability read at all, only ListProjectVulnerabilities and CreateVulnerability"},
 	"vulnerabilities.SeverityCount":            {Decision: decisionKeep, Reason: "severity counts are a GraphQL aggregate (vulnerabilitySeveritiesCount) with no REST or wrapper equivalent"},
 	"vulnerabilities.PipelineSecuritySummary":  {Decision: decisionKeep, Reason: "the pipeline security report summary is GraphQL-only; the wrapper exposes nothing pipeline-scoped"},
 	"vulnerabilities.runVulnerabilityMutation": {Decision: decisionKeep, Reason: "dismiss/confirm/resolve/revert are GraphQL mutations; the wrapper exposes only CreateVulnerability"},
-
-	// KEEP: the security category delete selects less through client-go than
-	// the handler reports. The other seven security attribute and category
-	// mutations call the wrappers (issue 1784).
-	"securitycategories.destroySecurityCategory": {
-		Decision: decisionKeep,
-		Reason:   securityCategoryDestroySelection,
-		Replaces: []string{"SecurityCategories.DestroySecurityCategory"},
-	},
 
 	// KEEP: the wrapper cannot page. TerraformStates.List sends a document that
 	// takes neither first nor after and selects neither count nor pageInfo, and

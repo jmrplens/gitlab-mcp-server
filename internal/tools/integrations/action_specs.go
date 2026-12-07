@@ -54,7 +54,31 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 			"Create or update the Datadog integration on a group. Requires Owner role and GitLab Premium/Ultimate (self-managed EE or GitLab.com). api_key is required on every call, use_inherited_settings=true included. api_url, datadog_env, datadog_service, datadog_site, datadog_tags, datadog_ci_visibility and archive_trace_events are optional. Requires confirmation.\n\nReturns: JSON with the updated Datadog integration details, whose configuration lives in the nested properties object.\n\nSee also: gitlab_get_group_datadog_integration, gitlab_delete_group_datadog_integration."),
 		groupDatadogDeleteSpec("integration_delete_group_datadog", toolutil.DestructiveAction(client, deleteGroupDatadogOutput), "gitlab_delete_group_datadog_integration",
 			"Remove the Datadog integration from a group. The stored api_key is cleared. Deletion is irreversible. Requires Owner role and GitLab Premium/Ultimate (self-managed EE or GitLab.com).\n\nReturns: confirmation message.\n\nSee also: gitlab_get_group_datadog_integration, gitlab_set_group_datadog_integration."),
+
+		// The GitLab for Jira Cloud subscription and the Google Cloud setup scripts.
+		toolutil.NewCreateActionSpec("jira_connect_subscribe", toolutil.RouteAction(client, SubscribeJiraConnect), integrationOptions(toolJiraConnectSubscribe,
+			"Subscribe a group or user namespace to a GitLab for Jira Cloud installation, with the JWT the Jira app issued for it.\n\nReturns: the namespace and whether GitLab subscribed it.\n\nSee also: gitlab_list_integrations, gitlab_set_jira_integration.")),
+		integrationPremiumSpec(integrationReadSpec("google_cloud_integration_script", toolutil.RouteAction(client, GetGoogleCloudIntegrationScript), toolGoogleCloudIntegrationScript,
+			"Download the shell script that sets up the Google Cloud IAM integration for a project, optionally with the Artifact Registry. GitLab.com only, Premium/Ultimate.\n\nReturns: the script and its size.\n\nSee also: gitlab_list_integrations.")),
+		integrationPremiumSpec(integrationReadSpec("google_cloud_runner_script", toolutil.RouteAction(client, GetGoogleCloudRunnerScript), toolGoogleCloudRunnerScript,
+			"Download the shell script that prepares a Google Cloud project for GitLab runner provisioning. GitLab.com only, Premium/Ultimate.\n\nReturns: the script and its size.\n\nSee also: gitlab_list_integrations.")),
 	}
+}
+
+// The individual tools of the Jira Cloud subscription and the Google Cloud
+// setup scripts.
+const (
+	toolJiraConnectSubscribe         = "gitlab_project_jira_connect_subscribe"
+	toolGoogleCloudIntegrationScript = "gitlab_project_google_cloud_integration_script"
+	toolGoogleCloudRunnerScript      = "gitlab_project_google_cloud_runner_script"
+)
+
+// integrationPremiumSpec marks an action GitLab serves on a Premium or
+// Ultimate license only: the Google Cloud scripts are mounted by
+// ee/lib/api/project_google_cloud_integration.rb.
+func integrationPremiumSpec(spec toolutil.ActionSpec) toolutil.ActionSpec {
+	spec.Edition = "premium"
+	return spec
 }
 
 func deleteOutput(ctx context.Context, client *gitlabclient.Client, input DeleteInput) (toolutil.DeleteOutput, error) {
@@ -206,6 +230,21 @@ var integrationActionMeta = map[string]struct {
 		usage:   "Remove a group's Datadog integration and clear its stored API key when forwarding is no longer wanted.",
 		aliases: []string{"disable group datadog", "remove group datadog integration", "delete group datadog config"},
 		related: []string{"project.integration_get_group_datadog", "project.integration_set_group_datadog"},
+	},
+	toolJiraConnectSubscribe: {
+		usage:   "Subscribe a namespace to a GitLab for Jira Cloud installation, the step the Jira app's configuration page takes, with the JWT the app issued. The JWT is sent to GitLab and never returned. Needs the Maintainer role on the namespace.",
+		aliases: []string{"subscribe namespace to jira cloud", "link group to jira cloud app", "jira connect subscription"},
+		related: []string{actionIntegrationList, actionIntegrationSetJira},
+	},
+	toolGoogleCloudIntegrationScript: {
+		usage:   "Download the script that sets up a project's Google Cloud IAM integration, and the Artifact Registry with enable_google_cloud_artifact_registry, which GitLab requires and is sent as false when left out. GitLab.com serves it, and a self-managed instance answers 404. Premium/Ultimate, Maintainer role.",
+		aliases: []string{"google cloud integration setup script", "gcp iam integration script", "google artifact registry setup"},
+		related: []string{actionIntegrationList, "project.google_cloud_runner_script"},
+	},
+	toolGoogleCloudRunnerScript: {
+		usage:   "Download the script that prepares a Google Cloud project for GitLab runner provisioning, given its google_cloud_project_id. GitLab.com serves it, and a self-managed instance answers 404. Premium/Ultimate, Maintainer role.",
+		aliases: []string{"google cloud runner setup script", "gcp runner provisioning script", "provision runners on google cloud"},
+		related: []string{actionIntegrationList, "project.google_cloud_integration_script"},
 	},
 }
 

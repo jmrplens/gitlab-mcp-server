@@ -751,6 +751,33 @@ func FormatSASTScanMarkdown(out SASTScanOutput) string {
 	return b.String()
 }
 
+// FormatCreateFromFindingMarkdown renders the vulnerability created from a
+// finding.
+func FormatCreateFromFindingMarkdown(out CreateFromFindingOutput) string {
+	var b strings.Builder
+	card := toolutil.NewCard(&b, "Vulnerability "+strconv.FormatInt(out.ID, 10)+" Created")
+	card.Link("Title", out.Title, out.WebURL)
+	card.Field("State", out.State)
+	card.Field("Severity", out.Severity)
+	card.Field("Confidence", out.Confidence)
+	card.Field(labelReportType, out.ReportType)
+	card.Field("Project", out.ProjectPath)
+	card.Field("Default branch", out.ProjectDefaultBranch)
+	card.Time("Created", out.CreatedAt)
+	card.Text("Description", out.Description)
+	if f := out.Finding; f != nil {
+		sub := card.Section("Finding")
+		sub.Int("ID", f.ID)
+		sub.Code("UUID", f.UUID)
+		sub.Field("Name", f.Name)
+		sub.Field(labelReportType, f.ReportType)
+	}
+	card.End(
+		toolutil.HintAction(actionVulnList, "list the project's vulnerabilities, this one among them"),
+	)
+	return b.String()
+}
+
 func init() {
 	toolutil.RegisterMarkdown(FormatListMarkdown)
 	toolutil.RegisterMarkdown(FormatGetMarkdown)
@@ -767,4 +794,5 @@ func init() {
 	toolutil.RegisterMarkdown(FormatExportDownloadMarkdown)
 	toolutil.RegisterMarkdown(FormatOccurrenceVulnerabilityListMarkdown)
 	toolutil.RegisterMarkdown(FormatSASTScanMarkdown)
+	toolutil.RegisterMarkdown(FormatCreateFromFindingMarkdown)
 }

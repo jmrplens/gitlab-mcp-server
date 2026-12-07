@@ -10,18 +10,10 @@ import "net/http"
 const (
 	// issueGroupRoutes tracks the group routes no action reaches.
 	issueGroupRoutes = 1605
-	// issueProjectRoutes tracks the project routes no action reaches.
-	issueProjectRoutes = 1606
 	// issueIssueRoutes tracks the issue and work item routes no action reaches.
 	issueIssueRoutes = 1607
 	// issueAdminRoutes tracks the administration routes no action reaches.
 	issueAdminRoutes = 1614
-	// issuePackageRoutes tracks the package routes no action reaches.
-	issuePackageRoutes = 1615
-	// issueVulnerabilityRoutes tracks the vulnerability routes no action reaches.
-	issueVulnerabilityRoutes = 1617
-	// issueOrbitRoutes tracks the Orbit routes no action reaches.
-	issueOrbitRoutes = 1209
 )
 
 // on lists the verbs a row answers, every verb when it lists none.
@@ -184,55 +176,9 @@ var routeFamilies = []routeFamily{
 		"lists the LDAP groups of every provider, which a group's LDAP link names (group.ldap_link_add)"),
 	tracked(issueGroupRoutes, 1, on(http.MethodGet), "/ldap/*/groups",
 		"lists the LDAP groups of one provider, which a group's LDAP link names (group.ldap_link_add)"),
-	// The project domain (issueProjectRoutes).
-	tracked(issueProjectRoutes, 1, on(http.MethodGet), "/projects/*/attestations/signing_certificates",
-		"lists the certificates a project's attestations are signed with, from 19.6; attestation.list lists the attestations themselves"),
-	tracked(issueProjectRoutes, 4, on(), "/projects/*/approval_settings/**",
-		"lists a project's approval rules through the approval settings API and creates, updates and deletes one; project.approval_rule_* manage them through the approval rules API"),
-	tracked(issueProjectRoutes, 1, on(http.MethodGet), "/projects/*/dependency_firewall/enablement",
-		"reads whether the Dependency Firewall is on for a project; project.dependency_firewall_evaluate evaluates a dependency against it"),
-	tracked(issueProjectRoutes, 3, on(), "/projects/*/export_relations/**",
-		"schedules a project's relations export, reads its status and downloads it; group.group_relations_schedule and group.group_relations_list_status do the first two for a group"),
-	tracked(issueProjectRoutes, 2, on(http.MethodGet), "/projects/*/google_cloud/setup/*",
-		"downloads GitLab.com's (assignable_when saas) setup scripts of the Google Cloud integration and of runner provisioning"),
-	tracked(issueProjectRoutes, 2, on(), "/projects/*/hooks/*/events/**",
-		"lists the events a project webhook delivered and resends one; project.hook_* manage the hook"),
-	tracked(issueProjectRoutes, 1, on(http.MethodPost), "/projects/*/import/git",
-		"imports a repository into an existing project from a Git URL"),
-	tracked(issueProjectRoutes, 1, on(http.MethodPost), "/projects/import-relation",
-		"imports one relation of an exported project, such as its issues or merge requests, into an existing project"),
-	tracked(issueProjectRoutes, 1, on(http.MethodGet), "/projects/*/relation-imports",
-		"reads the status of a project's relation import"),
-	tracked(issueProjectRoutes, 1, on(http.MethodPost), "/projects/*/import_project_members/*",
-		"imports the members of another project into a project"),
-	tracked(issueProjectRoutes, 1, on(http.MethodPost), "/projects/remote-import",
-		"imports a project from an export archive at a URL; project.import_from_file imports one from a local file"),
-	tracked(issueProjectRoutes, 1, on(http.MethodPost), "/projects/remote-import-s3",
-		"imports a project from an export archive in an AWS S3 bucket"),
-	tracked(issueProjectRoutes, 1, on(http.MethodGet), "/projects/*/integrations",
-		"lists a project's active integrations; project.integration_list sends the GET /projects/:id/services spelling GitLab deprecates, so the capability is offered and this route is not sent"),
-	tracked(issueProjectRoutes, 1, on(http.MethodPost), "/integrations/jira_connect/subscriptions",
-		"subscribes a namespace to a GitLab for Jira Cloud installation, with the JWT the Jira app issues"),
-	tracked(issueProjectRoutes, 2, on(http.MethodPut, http.MethodDelete), "/projects/*/labels",
-		"updates or deletes a project label named in the body, the spelling GitLab deprecated in 12.4; project.label_update and project.label_delete hand client-go the label as a string, so its nil check always sends the PUT and DELETE /projects/:id/labels/:name spelling, which names it in the path"),
-	tracked(issueProjectRoutes, 1, on(http.MethodPut), "/projects/*/labels/promote",
-		"promotes a project label named in the body to a group label; project.label_promote sends the PUT /projects/:id/labels/:name/promote spelling, which names it in the path"),
-	tracked(issueProjectRoutes, 1, on(http.MethodGet), "/projects/*/members",
-		"lists a project's direct members, through ProjectMembers.ListProjectMembers; project.members lists every member, inherited ones included (GET /projects/:id/members/all), another route"),
-	tracked(issueProjectRoutes, 1, on(http.MethodPut), "/projects/*/pages/domains/*/verify",
-		"verifies a Pages domain, which project.pages_domain_* create, read, update and delete"),
-	tracked(issueProjectRoutes, 1, on(http.MethodGet), "/projects/*/pages_access",
-		"checks whether the caller may read a project's Pages site"),
-	tracked(issueProjectRoutes, 1, on(http.MethodPost), "/projects/*/repository_size",
-		"starts a recalculation of a project's repository size"),
-	tracked(issueProjectRoutes, 1, on(http.MethodPost), "/projects/*/secrets_manager/access_token",
-		"creates an access token for a project's Secrets Manager"),
-	tracked(issueProjectRoutes, 1, on(http.MethodGet), "/projects/*/share_locations",
-		"lists the groups a project can be shared with, which project.share_with_group shares it with"),
-	tracked(issueProjectRoutes, 1, on(http.MethodGet), "/projects/*/transfer_locations",
-		"lists the namespaces a project can be transferred to; group.transfer_locations lists a group's and project.transfer transfers it"),
-	tracked(issueProjectRoutes, 2, on(http.MethodGet), "/projects/*/uploads/**",
-		"downloads a file uploaded to a project's Markdown by its ID or by its secret and name, through ProjectMarkdownUploads; project.upload_* upload, list and delete them, and a download is an action to implement, bounded by toolutil.MaxDownloadBytes"),
+	// The project domain tracks no route: issue 1606's are all reached, and
+	// the three deprecated label spellings it listed are answered by the
+	// deprecated-spelling rule (rules.go).
 	// The issue and work item domain (issueIssueRoutes). The classic issue
 	// REST routes issue 1940 tracked are reached: issue.metric_image_list,
 	// metric_image_upload, metric_image_update and metric_image_delete,
@@ -374,13 +320,16 @@ var routeFamilies = []routeFamily{
 		"downloads one version of a Terraform state, which admin.terraform_version_delete deletes, through TerraformStates.Download: a download is an action to implement, bounded by toolutil.MaxDownloadBytes"),
 	tracked(issueAdminRoutes, 1, on(http.MethodPut), "/projects/*/error_tracking/settings",
 		"creates a project's error tracking settings, through ErrorTracking.CreateErrorTrackingSettings; admin.error_tracking_update_settings sends the PATCH that updates them, another route"),
-	// The package domain (issuePackageRoutes). R-ROUTE's fifth wave reached
-	// every download a package manager's client sends, through the
-	// package.*_download actions of the packageformats package, the NuGet
-	// feed's service indexes, OData documents and symbol files (the
-	// package.nuget_* and package.group_nuget_* actions) and the two Conan
-	// pings, so no public_endpoint route of the domain is tracked any more.
-	// What stays tracked is the one download a token cannot authenticate.
+	// The package domain. R-ROUTE's fifth wave reached every download a
+	// package manager's client sends, through the package.*_download actions
+	// of the packageformats package, the NuGet feed's service indexes, OData
+	// documents and symbol files (the package.nuget_* and
+	// package.group_nuget_* actions) and the two Conan pings, and the
+	// stack after it the one download a token cannot authenticate alone, a
+	// module version's archive in a namespace of the Terraform module
+	// registry, which package.group_terraform_module_download reads with the
+	// token its location route mints. That retired the domain's issue (1615),
+	// and what is left is the protocol of the package managers' own clients.
 	protocol(debianRepository, 9, on(http.MethodGet), "/groups/*/-/packages/debian/dists/**",
 		"the index files of a group's Debian distribution (Release, InRelease and its signature, the Packages and Sources indexes and their by-hash copies)"),
 	protocol("npm", 3, on(), "/groups/*/-/packages/npm/-/package/*/dist-tags/**",
@@ -405,14 +354,6 @@ var routeFamilies = []routeFamily{
 		"the latest version of a module in the instance's module registry"),
 	protocol(terraformModuleRegistry, 3, on(http.MethodGet), "/packages/terraform/modules/v1/*/*/*/*",
 		"a module version's details, the versions of a module and the download location of its latest version, in the instance's module registry"),
-	protocol(terraformModuleRegistry, 1, on(http.MethodGet), "/packages/terraform/modules/v1/*/*/*/*/download",
-		"the download location of a module version, which the registry answers with an X-Terraform-Get header"),
-	download(issuePackageRoutes, 1, "/packages/terraform/modules/v1/*/*/*/*/file",
-		"downloads a module version's archive from the instance's Terraform module registry, which authenticates "+
-			"only the JWT the client-protocol download route above writes into its X-Terraform-Get header "+
-			"(token_param, lib/api/terraform/modules/v1/namespace_packages.rb), so no token an action holds reaches it "+
-			"alone: the action it needs reads that location first, and a project's own module downloads are "+
-			"package.terraform_module_download and package.terraform_module_version_download"),
 	protocol("Cargo", 2, on(http.MethodGet), "/projects/*/packages/cargo/*/*",
 		"the sparse index of a crate whose name has one or two characters"),
 	protocol("Cargo", 2, on(http.MethodGet), "/projects/*/packages/cargo/*/*/:package_name",
@@ -503,7 +444,21 @@ var routeFamilies = []routeFamily{
 	// route a token reaches (issue 1616), and the cache fill stays Workhorse's.
 	protocol("Maven", 1, on(http.MethodPost), "/virtual_registries/packages/maven/:id/*path/upload",
 		"the cache fill of a download through a Maven virtual registry, the file Workhorse fetched from the upstream, which only Workhorse may post (require_gitlab_workhorse!)"),
-	// The vulnerability domain (issueVulnerabilityRoutes).
+	// The vulnerability domain. The REST routes whose operation the GraphQL
+	// actions do are answered here; R-ROUTE's fifth wave reached the other
+	// nineteen routes issue 1617 tracked: a vulnerability's issue links
+	// (vulnerability.issue_link_list, issue_link_create and
+	// issue_link_delete), its AI detection flag
+	// (vulnerability.ai_detection_update), its notes (vulnerability.note_list,
+	// note_get, note_create, note_update and note_delete), the exports
+	// (vulnerability.export_project_create, export_group_create,
+	// export_instance_create, export_get and export_download) and archive
+	// exports (vulnerability.archive_export_create, archive_export_get and
+	// archive_export_download), a dependency occurrence's vulnerabilities
+	// (vulnerability.occurrence_list) and the SAST scan of one file
+	// (vulnerability.sast_scan). The stack after it reached the last, the
+	// creation of a vulnerability from a finding
+	// (vulnerability.create_from_finding), which retired the issue.
 	overGraphQL([]string{"vulnerability.confirm"}, 1, on(http.MethodPost), "/vulnerabilities/*/confirm",
 		"confirms a vulnerability, which vulnerability.confirm does over GraphQL"),
 	overGraphQL([]string{"vulnerability.dismiss"}, 1, on(http.MethodPost), "/vulnerabilities/*/dismiss",
@@ -516,25 +471,15 @@ var routeFamilies = []routeFamily{
 		"reads a vulnerability, which vulnerability.get does over GraphQL"),
 	overGraphQL([]string{"security_finding.list"}, 1, on(http.MethodGet), "/projects/*/vulnerability_findings",
 		"lists the vulnerability findings of a project's pipeline, which security_finding.list does over GraphQL"),
-	// R-ROUTE's fifth wave reached the other nineteen routes issue 1617
-	// tracked: a vulnerability's issue links (vulnerability.issue_link_list,
-	// issue_link_create and issue_link_delete), its AI detection flag
-	// (vulnerability.ai_detection_update), its notes (vulnerability.note_list,
-	// note_get, note_create, note_update and note_delete), the exports
-	// (vulnerability.export_project_create, export_group_create,
-	// export_instance_create, export_get and export_download) and archive
-	// exports (vulnerability.archive_export_create, archive_export_get and
-	// archive_export_download), a dependency occurrence's vulnerabilities
-	// (vulnerability.occurrence_list) and the SAST scan of one file
-	// (vulnerability.sast_scan).
-	tracked(issueVulnerabilityRoutes, 1, on(http.MethodPost), "/projects/*/vulnerabilities",
-		"creates a vulnerability from a finding by its numeric finding_id, which no action reads (security_finding.list answers a finding's uuid); ProjectVulnerabilities.CreateVulnerability is decided COVERED_GRAPHQL with its service, deprecated upstream for GraphQL, and no GraphQL action creates one"),
-	// The Orbit domain (issueOrbitRoutes). The status, schema, tool, query
-	// DSL and index routes the orbit.* actions sent until GitLab.com removed
-	// them inherit SUPERSEDED_UPSTREAM; the actions read GraphQL and the POST
-	// of the MCP endpoint instead.
-	tracked(issueOrbitRoutes, 1, on(http.MethodGet), "/orbit/mcp",
-		"the SSE listener of Orbit's MCP endpoint; orbit.tools, orbit.dsl, orbit.schema, orbit.command_list and orbit.response_format send its JSON-RPC POST through orbit.callMCP and read the one answer it gives"),
+	// The Orbit domain. The status, schema, tool, query DSL and index routes
+	// the orbit.* actions sent until GitLab.com removed them inherit
+	// SUPERSEDED_UPSTREAM; the actions read GraphQL and the POST of the MCP
+	// endpoint instead. The GET of that endpoint is the MCP client's, as
+	// GitLab's own GET /mcp is, which retired the domain's issue (1209).
+	protocol("MCP client", 1, on(http.MethodGet), "/orbit/mcp",
+		"the GET of Orbit's MCP endpoint, which GitLab answers 405 to every caller since the endpoint speaks POST only "+
+			"(ee/lib/api/orbit/mcp.rb); orbit.tools, orbit.dsl, orbit.schema, orbit.command_list and orbit.response_format "+
+			"send its JSON-RPC POST through orbit.callMCP"),
 	// The GitLab Duo domain. R-ROUTE's fifth wave retired its issue (1619):
 	// the duo.* actions reach the flows a caller starts, restarts, resumes
 	// and reads, Duo Chat, the Git command helper, Code Suggestions' two

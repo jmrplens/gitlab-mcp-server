@@ -52,6 +52,8 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		memberUpdateSpec("member_edit", toolutil.RouteAction(client, Edit), "gitlab_project_member_edit"),
 		// gitlab_project_member_delete — remove a member from a project (destructive).
 		memberDeleteSpec("member_delete", toolutil.DestructiveAction(client, deleteOutput), "gitlab_project_member_delete"),
+		// gitlab_project_member_direct_list: list the project's own members, without the inherited ones.
+		memberReadSpec("member_direct_list", toolutil.RouteAction(client, ListDirect), "gitlab_project_member_direct_list"),
 	}
 }
 
@@ -189,6 +191,12 @@ func memberOptions(individualTool string) toolutil.ActionSpecOptions {
 		opts.RelatedActions = []string{actionMembersList, actionMemberGet, actionMemberEdit}
 		opts.ParameterGuidance = map[string]toolutil.ParameterGuidance{paramProjectID: projectIDGuidance, paramUserID: userIDGuidance}
 		opts.IndividualTool.Description = "Remove a member from a project (destructive, requires confirmation). Requires Maintainer. The last Owner of a project cannot be removed. Returns: a success confirmation naming the removed member. See also: gitlab_project_member_edit, gitlab_project_members_list."
+	case "gitlab_project_member_direct_list":
+		opts.Usage = "List the members of a project itself, without the ones it inherits from parent groups, the list GitLab's project members page shows as direct. Filter with query, user_ids and show_seat_info. Use " + actionMembersList + " for every member, inherited ones included."
+		opts.Aliases = []string{individualTool, "direct project members", "project's own members", "members added to project directly"}
+		opts.RelatedActions = []string{actionMembersList, actionMemberGet, actionMemberAdd}
+		opts.ParameterGuidance = map[string]toolutil.ParameterGuidance{paramProjectID: projectIDGuidance}
+		opts.IndividualTool.Description = "List a project's direct members, without inherited ones. Returns: each member's id, username, name, state, access level, member role, created_by, seat usage, and web URL, with pagination. See also: gitlab_project_members_list, gitlab_project_member_get."
 	}
 
 	return opts

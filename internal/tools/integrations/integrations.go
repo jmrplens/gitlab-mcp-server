@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"reflect"
+	"strings"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
@@ -299,9 +300,27 @@ type ListOutput struct {
 	Integrations []IntegrationItem `json:"integrations"`
 }
 
-// List returns all integrations for a project.
+// projectIntegrationsPath is the project's integration listing. client-go
+// models only the GET /projects/:id/services spelling (Services.ListServices),
+// which GitLab keeps as a deprecated alias, and the group listing, so the
+// handler sends the route GitLab documents itself.
+const projectIntegrationsPath = "projects/%s/integrations"
+
+// List returns the active integrations of a project, through GET
+// /projects/:id/integrations.
 func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (ListOutput, error) {
-	services, _, err := client.GL().Services.ListServices(string(input.ProjectID), gl.WithContext(ctx))
+	if err := ctx.Err(); err != nil {
+		return ListOutput{}, err
+	}
+	if strings.TrimSpace(string(input.ProjectID)) == "" {
+		return ListOutput{}, toolutil.ErrRequiredString("list_integrations", "project_id")
+	}
+	var services []*gl.Integration
+	req, err := client.GL().NewRequest(http.MethodGet, fmt.Sprintf(projectIntegrationsPath, gl.PathEscape(string(input.ProjectID))), nil,
+		[]gl.RequestOptionFunc{gl.WithContext(ctx)})
+	if err == nil {
+		_, err = client.GL().Do(req, &services)
+	}
 	if err != nil {
 		return ListOutput{}, toolutil.WrapErrWithStatusHint("list_integrations", err, http.StatusForbidden,
 			"requires Maintainer role on the project; verify project_id with project.list; lists active integrations only")

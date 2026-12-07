@@ -129,6 +129,11 @@ const minRedactedSecret = 8
 // exporter goes further and hands otel.Handle the *entire* variable
 // ("invalid %s value %s"). So a typo in one non-credential pair prints every
 // credential beside it, with the credential itself perfectly well formed.
+// The exporters of OpenTelemetry Go v1.48.0 (v0.24.0 for logs) name the
+// variable and the position of the malformed entry instead, and print neither
+// the pair nor the variable's value; the redactor stays, because what the SDK
+// prints is not this server's to promise and a release that quotes a value
+// again would otherwise print the credential.
 //
 // # Why by value and not by message
 //

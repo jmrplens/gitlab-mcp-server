@@ -229,4 +229,6 @@ func init() {
 	toolutil.RegisterMarkdown(formatGetGroupIntegrationString)
 	toolutil.RegisterMarkdown(formatSetGroupIntegrationString)
 	toolutil.RegisterMarkdown(formatSetJiraMarkdownString)
+	toolutil.RegisterMarkdown(FormatJiraConnectSubscribeMarkdown)
+	toolutil.RegisterMarkdown(FormatGoogleCloudScriptMarkdown)
 }

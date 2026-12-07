@@ -7,6 +7,7 @@
 package integrations
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -15,6 +16,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -52,7 +54,9 @@ func matchIntegrationPath(path, suffix string) bool {
 // It asserts the returned output matches the expected fields.
 func TestList_Success(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasSuffix(r.URL.Path, "/services") && r.Method == http.MethodGet {
+		// The listing sends GitLab's /integrations spelling, never the
+		// deprecated /services alias Services.ListServices sends.
+		if r.URL.EscapedPath() == "/api/v4/projects/1/integrations" && r.Method == http.MethodGet {
 			testutil.RespondJSON(w, http.StatusOK, `[
 				{"id":1,"title":"Jira","slug":"jira","active":true},
 				{"id":2,"title":"Slack","slug":"slack","active":false}
@@ -110,6 +114,38 @@ func TestList_Error(t *testing.T) {
 	_, err := List(t.Context(), client, ListInput{ProjectID: "1"})
 	if err == nil {
 		t.Fatal(errExpectedNil)
+	}
+}
+
+// TestList_RefusesBeforeAnyRequest covers a missing project and a cancelled
+// context, each refused with no request sent.
+func TestList_RefusesBeforeAnyRequest(t *testing.T) {
+	var hits atomic.Int32
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		hits.Add(1)
+		testutil.RespondJSON(w, http.StatusOK, `[]`)
+	}))
+	if _, err := List(t.Context(), client, ListInput{ProjectID: " "}); err == nil {
+		t.Error("List() without project_id error = nil, want a refusal")
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := List(ctx, client, ListInput{ProjectID: "1"}); !errors.Is(err, context.Canceled) {
+		t.Errorf("List() with a cancelled context error = %v, want context.Canceled", err)
+	}
+	if hits.Load() != 0 {
+		t.Errorf("%d requests sent, want none", hits.Load())
+	}
+}
+
+// TestList_CarriesTheCallersContext holds the listing's request to the
+// handler's context.
+func TestList_CarriesTheCallersContext(t *testing.T) {
+	ctx, client := testutil.CancelOnArrival(t, func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, `[]`)
+	})
+	if _, err := List(ctx, client, ListInput{ProjectID: "1"}); !errors.Is(err, context.Canceled) {
+		t.Fatalf("List() error = %v, want context.Canceled", err)
 	}
 }
 

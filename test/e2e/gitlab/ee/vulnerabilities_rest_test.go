@@ -8,7 +8,9 @@
 // and its AI detection flag on the project the SAST report fixture fills, and
 // the exports of a project, a group and the instance Security Dashboard, the
 // archive export of a project and the refusal of a dependency occurrence that
-// does not exist, none of which needs a vulnerability to exist.
+// does not exist, none of which needs a vulnerability to exist; and the
+// creation of a vulnerability from a finding, held to the create service's
+// refusal of a finding the project does not hold.
 
 package ee
 
@@ -35,6 +37,43 @@ const (
 
 // missingOccurrenceID is a dependency occurrence ID no instance holds.
 const missingOccurrenceID = 999999999
+
+// actionVulnerabilityCreateFromFinding creates a vulnerability from a
+// finding of a project that has none.
+const actionVulnerabilityCreateFromFinding harness.ActionID = "vulnerability.create_from_finding"
+
+// missingFindingID is a vulnerability finding ID no instance holds.
+const missingFindingID = 999999999
+
+// findingNotAttachable is the refusal Vulnerabilities::CreateService adds
+// when the project holds no finding of that ID without a vulnerability
+// (ee/app/services/vulnerabilities/create_service.rb), which GitLab answers
+// 400 through the route's render_validation_error!. Only that service
+// writes it, so it proves the request reached the route.
+const findingNotAttachable = "finding is not found or is already attached to a vulnerability"
+
+// TestVulnerabilityCreateFromFinding_NoUnattachedFinding_RefusedByTheService
+// asks, on every surface, for a vulnerability from a finding a fresh project
+// of the surface's own does not hold. A current GitLab stores every finding
+// with its vulnerability, so no fixture can make one this route accepts; the
+// scenario holds GitLab's answer to the route's own parameter instead, a
+// 400 only the create service writes, which a route that is not mounted or
+// a refused credential never answers.
+func TestVulnerabilityCreateFromFinding_NoUnattachedFinding_RefusedByTheService(t *testing.T) {
+	e := harness.New(t, harness.Needs(harness.Tier(edition.Ultimate)))
+
+	harness.EachSurface(e, func(e *harness.Env, surface harness.Surface) {
+		s := e.On(surface)
+		project := fixture.NewProject(e, fixture.WithNamePrefix("vulncreate"))
+		_, err := harness.Try[vulnerabilities.CreateFromFindingOutput](s, actionVulnerabilityCreateFromFinding, map[string]any{
+			"project_id": project.IDParam(), "finding_id": missingFindingID,
+		})
+		if !harness.RefusedByGitLab(err) {
+			e.T.Fatalf("create_from_finding answered %v, want GitLab's refusal of the finding", err)
+		}
+		assertMentions(e, "the creation from a finding the project does not hold", err.Error(), findingNotAttachable)
+	})
+}
 
 // TestVulnerabilityREST_SASTReport_LinksNotesAndFlags builds the SAST report
 // once and, on every surface, takes the surface's own vulnerability through

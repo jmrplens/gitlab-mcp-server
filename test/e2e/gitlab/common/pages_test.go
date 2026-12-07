@@ -24,6 +24,12 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/harness"
 )
 
+// The Pages domain verification and the Pages access check.
+const (
+	actionProjectPagesDomainVerify harness.ActionID = "project.pages_domain_verify"
+	actionProjectPagesAccess       harness.ActionID = "project.pages_access"
+)
+
 // pagesCIYAML publishes a minimal Pages site: the reserved pages job
 // uploads a public directory as its artifact, which GitLab deploys.
 const pagesCIYAML = `pages:
@@ -128,6 +134,27 @@ func TestPages_SettingsAndDomains_ReadUpdateAndRoundTrip(t *testing.T) {
 		if changed.Domain != domain || changed.AutoSslEnabled {
 			e.T.Errorf("pages_domain_update answered %+v, want the domain %q with automatic SSL off", changed, domain)
 		}
+		// Nothing resolves the domain, so GitLab finds no verification
+		// record: VerifyPagesDomainService unverifies the domain and the
+		// route answers the service's "Couldn't verify <domain>", which
+		// only it writes. An instance with domain verification off verifies
+		// any domain instead, and answers it verified.
+		verified, err := harness.Try[pages.DomainOutput](s, actionProjectPagesDomainVerify, named)
+		switch {
+		case err == nil:
+			if verified.Domain != domain || !verified.Verified {
+				e.T.Errorf("pages_domain_verify answered %+v, want %q verified, as GitLab answers only with verification off", verified, domain)
+			}
+		case harness.RefusedByGitLab(err):
+			assertMentions(e, "the verification of a domain nothing resolves", err.Error(), "couldn't verify "+domain)
+		default:
+			e.T.Errorf("pages_domain_verify did not reach GitLab: %v", err)
+		}
+		access := harness.Do[pages.AccessOutput](s, actionProjectPagesAccess, params)
+		if !access.Allowed {
+			e.T.Errorf("pages_access answered %+v for the project's owner, want allowed", access)
+		}
+
 		listed := harness.Do[pages.ListDomainsOutput](s, actionProjectPagesDomainList, params)
 		if !containsKey(pagesDomainNames(listed.Domains), domain) {
 			e.T.Errorf("the project lists the domains %v, want %q among them", pagesDomainNames(listed.Domains), domain)

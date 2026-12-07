@@ -35,6 +35,7 @@ const (
 	nameGroupDebianFile      = "group_debian_file_download"
 	nameTerraformModule      = "terraform_module_download"
 	nameTerraformVersion     = "terraform_module_version_download"
+	nameGroupTerraform       = "group_terraform_module_download"
 	nameProxyMaven           = "dependency_proxy_maven_download"
 	nameProxyNpm             = "dependency_proxy_npm_download"
 	nameConanRecipe          = "conan_recipe_file_download"
@@ -78,6 +79,7 @@ const (
 	toolGroupDebianFile      = "gitlab_package_group_debian_file_download"
 	toolTerraformModule      = "gitlab_package_terraform_module_download"
 	toolTerraformVersion     = "gitlab_package_terraform_module_version_download"
+	toolGroupTerraform       = "gitlab_package_group_terraform_module_download"
 	toolProxyMaven           = "gitlab_package_dependency_proxy_maven_download"
 	toolProxyNpm             = "gitlab_package_dependency_proxy_npm_download"
 	toolConanRecipe          = "gitlab_package_conan_recipe_file_download"
@@ -145,6 +147,7 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		toolutil.NewReadActionSpec(nameGroupDebianFile, toolutil.RouteAction(client, GroupDebianFileDownload), options(nameGroupDebianFile, toolGroupDebianFile)),
 		toolutil.NewReadActionSpec(nameTerraformModule, toolutil.RouteAction(client, TerraformModuleDownload), options(nameTerraformModule, toolTerraformModule)),
 		toolutil.NewReadActionSpec(nameTerraformVersion, toolutil.RouteAction(client, TerraformModuleVersionDownload), options(nameTerraformVersion, toolTerraformVersion)),
+		toolutil.NewReadActionSpec(nameGroupTerraform, toolutil.RouteAction(client, GroupTerraformModuleDownload), options(nameGroupTerraform, toolGroupTerraform)),
 		premium(toolutil.NewReadActionSpec(nameProxyMaven, toolutil.RouteAction(client, ProxyMavenDownload), options(nameProxyMaven, toolProxyMaven))),
 		premium(toolutil.NewReadActionSpec(nameProxyNpm, toolutil.RouteAction(client, ProxyNpmDownload), options(nameProxyNpm, toolProxyNpm))),
 		toolutil.NewReadActionSpec(nameConanRecipe, toolutil.RouteAction(client, ConanRecipeFileDownload), options(nameConanRecipe, toolConanRecipe)),
@@ -339,6 +342,14 @@ var metadata = map[string]specMeta{
 		aliases:     []string{"download terraform module version", "terraform module version archive", "fetch terraform module release", "terraform version download"},
 		related:     []string{nameRef(nameTerraformModule), actionPackageList},
 		description: "Download one version of a project's Terraform module. Returns: the archive base64-encoded in content_base64 with its size, or the location GitLab names with terraform_get. See also: gitlab_package_terraform_module_download.",
+	},
+	nameGroupTerraform: {
+		usage: "Download one version of a module from the instance's Terraform module registry, which files the modules of every project under a top-level group in that group's namespace, as terraform init does: the action reads the archive's location, then sends the token GitLab minted for it, which it never returns." +
+			" The location route reads a personal access token as a Bearer alone, so an OAuth session is refused." + bytesNote,
+		aliases: []string{"download terraform module from namespace", "group terraform module archive", "terraform registry namespace download", "fetch module by namespace"},
+		related: []string{nameRef(nameTerraformVersion), nameRef(nameTerraformModule), actionPackageList},
+		description: "Download a module version from a top-level group's namespace of the Terraform module registry. " + downloadRet +
+			" See also: gitlab_package_terraform_module_version_download.",
 	},
 	nameProxyMaven: {
 		usage:       "Download a Maven package file through a project's dependency proxy for packages, which fetches it from the configured upstream and caches it in the project. Requires GitLab Premium." + bytesNote,

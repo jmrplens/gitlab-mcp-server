@@ -298,3 +298,83 @@ func TestReachedAlias_AnIntegrationsRoute_NamesOnlyAReachedServicesTwin(t *testi
 		})
 	}
 }
+
+// spellingInput is a tree with two deprecated label spellings declared: the
+// PUT, whose path-spelled twin an action reaches, and the DELETE, whose twin
+// no action reaches.
+func spellingInput() judgeInput {
+	prefix := apilive.EndpointPrefix
+	return judgeInput{
+		live: apilive.Document{Routes: []apilive.Route{
+			{Method: http.MethodPut, Path: prefix + "/projects/:id/labels"},
+			{Method: http.MethodPut, Path: prefix + "/projects/:id/labels/:name"},
+			{Method: http.MethodDelete, Path: prefix + "/projects/:id/labels"},
+			{Method: http.MethodDelete, Path: prefix + "/projects/:id/labels/:name"},
+		}},
+		record: actionrequests.Record{Actions: []actionrequests.RecordAction{{
+			ID: "label.update", Requests: []actionrequests.RecordRequest{{Kind: actionrequests.KindREST, Route: "PUT /projects/:id/labels/:name"}},
+		}}},
+		spellings: []deprecatedSpelling{
+			{Method: http.MethodPut, Path: "/projects/:id/labels", Twin: "/projects/:id/labels/:name", Reason: "deprecated"},
+			{Method: http.MethodDelete, Path: "/projects/:id/labels", Twin: "/projects/:id/labels/:name", Reason: "deprecated"},
+		},
+	}
+}
+
+// TestAliasAnswers_ADeclaredDeprecatedSpelling_IsAnAliasOnlyOfAReachedTwin
+// verifies the declared half of the deprecated alias rule: a declared
+// spelling whose twin an action reaches is an alias naming the twin and the
+// actions that send it, and one whose twin no action reaches, or a route no
+// spelling declares, is not.
+func TestAliasAnswers_ADeclaredDeprecatedSpelling_IsAnAliasOnlyOfAReachedTwin(t *testing.T) {
+	j := newJudge(spellingInput())
+	cases := []struct {
+		method, path, twin string
+	}{
+		{method: http.MethodPut, path: "/projects/:id/labels", twin: "PUT /projects/:id/labels/:name"},
+		{method: http.MethodDelete, path: "/projects/:id/labels"},
+		{method: http.MethodPost, path: "/projects/:id/labels"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.method+" "+tc.path, func(t *testing.T) {
+			verdict := &Route{Route: tc.method + " " + tc.path}
+			got := j.aliasAnswers(tc.method, tc.path, verdict)
+			if got != (tc.twin != "") || verdict.Twin != tc.twin {
+				t.Fatalf("aliasAnswers = %t (%+v), want twin %q", got, verdict, tc.twin)
+			}
+			if got && (verdict.Class != ClassDeprecatedAlias || !slices.Equal(verdict.Actions, []string{"label.update"}) || verdict.Reason != "deprecated") {
+				t.Errorf("verdict = %+v, want a deprecated alias naming label.update and the declared reason", verdict)
+			}
+		})
+	}
+}
+
+// TestJudgeAll_TheSpellingTree_LeavesASpellingThatAnswersNothingStale holds a
+// declared spelling whose twin no action reaches, and one with no reason, to
+// a problem each: a declaration that stops describing the tree fails the gate.
+func TestJudgeAll_TheSpellingTree_LeavesASpellingThatAnswersNothingStale(t *testing.T) {
+	in := spellingInput()
+	in.spellings[0].Reason = ""
+	report := judgeAll(in)
+	want := []string{
+		"deprecated spelling DELETE /projects/:id/labels answers no route: the record does not mount it, or no action reaches its twin DELETE /projects/:id/labels/:name",
+		"deprecated spelling PUT /projects/:id/labels" + noReason,
+	}
+	if !slices.Equal(report.Stale, want) || report.Summary.DeprecatedAlias != 1 {
+		t.Errorf("stale = %q and %d aliases, want %q and one", report.Stale, report.Summary.DeprecatedAlias, want)
+	}
+}
+
+// TestDeprecatedSpellings_EveryRow_NamesATwinAndAReason holds the repository's
+// table to its shape: each row a verb, a path under the API, a twin that is
+// another path, and a reason.
+func TestDeprecatedSpellings_EveryRow_NamesATwinAndAReason(t *testing.T) {
+	for _, spelling := range deprecatedSpellings {
+		t.Run(spelling.label(), func(t *testing.T) {
+			if spelling.Method == "" || !strings.HasPrefix(spelling.Path, "/") || !strings.HasPrefix(spelling.Twin, "/") ||
+				spelling.Twin == spelling.Path || spelling.Reason == "" {
+				t.Errorf("deprecated spelling %+v, want a verb, two paths and a reason", spelling)
+			}
+		})
+	}
+}

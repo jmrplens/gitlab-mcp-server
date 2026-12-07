@@ -369,8 +369,12 @@ jobs:
       # committed documentation oracle (make gen-api-doc-endpoints), so it
       # needs no suite run and no network, and it fails on a package the suite
       # never drives as loudly as on a document GitLab would refuse or an
-      # endpoint GitLab does not document.
+      # endpoint GitLab does not document. That inventory is refreshed once,
+      # at a stack's top, so a lower layer that adds a domain package would
+      # fail here on a package the stale inventory has never seen: it is
+      # deferred with R-GRANT, which reads the same kind of record.
       - name: Check the request every action issues
+        if: env.FRESHNESS == 'checked'
         run: make audit-1to1-paths
       - name: Check the one-click install buttons
         run: make check-install-buttons

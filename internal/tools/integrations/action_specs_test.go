@@ -224,7 +224,7 @@ func isGenericMetaUsage(usage string) bool {
 func integrationActionHandler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
-		case r.Method == http.MethodGet && r.URL.Path == "/api/v4/projects/1/services":
+		case r.Method == http.MethodGet && r.URL.Path == "/api/v4/projects/1/integrations":
 			testutil.RespondJSON(w, http.StatusOK, `[`+actionSpecIntegrationJSON+`]`)
 		case r.Method == http.MethodGet && r.URL.Path == "/api/v4/projects/1/integrations/jira":
 			testutil.RespondJSON(w, http.StatusOK, actionSpecIntegrationJSON)

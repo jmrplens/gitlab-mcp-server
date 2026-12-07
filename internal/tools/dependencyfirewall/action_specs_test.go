@@ -17,12 +17,13 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
-// newSpec returns the single Dependency Firewall spec built against handler.
+// newSpec returns the Dependency Firewall evaluation spec built against
+// handler, the first of the package's two.
 func newSpec(t *testing.T, handler http.Handler) toolutil.ActionSpec {
 	t.Helper()
 	specs := ActionSpecs(testutil.NewTestClient(t, handler))
-	if len(specs) != 1 {
-		t.Fatalf("len(ActionSpecs) = %d, want 1", len(specs))
+	if len(specs) != 2 {
+		t.Fatalf("len(ActionSpecs) = %d, want 2", len(specs))
 	}
 	return specs[0]
 }

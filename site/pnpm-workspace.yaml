@@ -93,8 +93,11 @@ overrides:
   # cross-spawn regular-expression denial of service (GHSA-ghv9-86vm-4v8m,
   # critical), fixed in 7.1.0 and in no earlier 7.0.x release. Reached through
   # eslint in the dev tooling; dev deps only. Pins the 7.x line, the only major
-  # present. 6.x is unaffected and keeps its own major.
-  "cross-spawn@>=7.0.0 <7.1.0": 7.1.0
+  # present. 6.x is unaffected and keeps its own major. 7.1.0 then became
+  # vulnerable itself: command injection on Windows when the command is not a
+  # plain program name or path (GHSA-w3gc-668g-rf8f, high), fixed in 7.1.1, so
+  # the pin moves to 7.1.1 and the range widens to catch 7.1.0.
+  "cross-spawn@>=7.0.0 <7.1.1": 7.1.1
 
 auditConfig:
   ignoreGhsas:
@@ -115,6 +118,19 @@ auditConfig:
     # this exception once http-cache-semantics publishes a fixed release or
     # astro stops using it.
     - GHSA-ch52-4w7c-c8xp
+    # glob silently bypasses an absolute ignore pattern when the root or cwd
+    # path contains braces (GHSA-c6wh-w8c3-cv3g). The advisory lists every
+    # release before 14.0.6, the version the override above already pins for
+    # 9.x and later. The one 7.x copy left, 7.2.3, is reached only through
+    # globby 7.1.1, which pa11y-ci 5.0.0, the newest, asks for. Forcing glob
+    # 14 onto globby 7 is not a fix it can take: glob 14 drops the nonull
+    # option pa11y-ci passes, so a URL given on its command line would match
+    # nothing and be dropped. pa11y-ci calls globby.sync only on its command
+    # line arguments, and `pnpm run pa11y` passes none, so glob is never
+    # called, and globby passes an ignore list only for negated patterns.
+    # Remove this exception once pa11y-ci moves past globby 7 or glob 7 leaves
+    # the lockfile.
+    - GHSA-c6wh-w8c3-cv3g
 
 peerDependencyRules:
   allowedVersions:

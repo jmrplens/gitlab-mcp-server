@@ -228,7 +228,11 @@ func TestSDKVerbosityHandler_ADerivedHandlerKeepsTheClamp(t *testing.T) {
 // parser logs the raw pair when one has no "=", logs the raw value when
 // percent-decoding fails, and the log exporter hands otel.Handle the entire
 // variable, so a typo in a non-credential pair prints a perfectly well-formed
-// credential sitting beside it.
+// credential sitting beside it. The exporters of OpenTelemetry Go v1.48.0
+// (v0.24.0 for logs) name the variable and the malformed entry's position
+// instead, so the redactor finds nothing to substitute there; a line that
+// does carry the credential must carry it substituted, which is what an SDK
+// release that quoted a value again would test.
 //
 // Three shapes, because each reaches a different branch, and the third is the
 // one the original finding missed: the credential itself is valid and only a
@@ -284,13 +288,35 @@ func TestSetDiagnosticSinks_AMalformedHeaderVariableIsNotPrinted(t *testing.T) {
 			// The absence above proves nothing on its own: an SDK that stopped
 			// logging these shapes, a level mapping that dropped them, or a
 			// sink that was never installed all leave it green. The variable
-			// name is kept in the line on purpose, so the pair below is the
-			// positive signal that the branch ran and the substitution with it.
+			// name is kept in the line on purpose, so naming it is the
+			// positive signal that the branch ran and reached the sinks.
 			if !strings.Contains(printed, "OTEL_EXPORTER_OTLP_HEADERS") {
 				t.Errorf("nothing named the malformed variable, so this row proves no redaction: %s", printed)
 			}
-			if !strings.Contains(printed, redactedPlaceholder) {
-				t.Errorf("nothing was substituted, so the credential was never in the line to begin with: %s", printed)
+		})
+	}
+}
+
+// TestSetDiagnosticSinks_ACredentialTheSDKPrintsIsSubstituted keeps the
+// substitution proved now that the exporters no longer quote the malformed
+// variable: a line handed to the sinks with the credential in it, as the SDK
+// printed it before OpenTelemetry Go v1.48.0, reaches the log with the
+// placeholder in its place and the variable's name intact.
+func TestSetDiagnosticSinks_ACredentialTheSDKPrintsIsSubstituted(t *testing.T) {
+	const secret = "SUPERSECRET-COLLECTOR-TOKEN-9f3a"
+	cases := map[string]string{
+		"the whole variable":    "api-key=" + secret + ",x tenant=acme",
+		"a pair with no equals": "Authorization: Bearer " + secret,
+	}
+	for name, value := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv("OTEL_EXPORTER_OTLP_HEADERS", value)
+			var buf bytes.Buffer
+			setDiagnosticSinks(slog.New(slog.NewJSONHandler(&buf, &slog.HandlerOptions{Level: slog.LevelInfo})))
+			otel.Handle(errors.New("invalid OTEL_EXPORTER_OTLP_HEADERS value " + value))
+			printed := buf.String()
+			if strings.Contains(printed, secret) || !strings.Contains(printed, redactedPlaceholder) || !strings.Contains(printed, "OTEL_EXPORTER_OTLP_HEADERS") {
+				t.Errorf("the line the SDK used to print reached the log as %s, want the credential substituted and the variable named", printed)
 			}
 		})
 	}

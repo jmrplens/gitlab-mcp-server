@@ -55,7 +55,10 @@
 //     derives a spelling that leaves the segment to the input (an
 //     integration's slug), and the route is one that spelling meets.
 //  6. deprecated-alias: a /services/ route whose /integrations/ twin is
-//     reached or answered.
+//     reached or answered, or a route a deprecatedSpellings row declares
+//     deprecated whose twin, the spelling GitLab serves the same operation
+//     under, an action reaches (the label routes that name the label in the
+//     body).
 //  7. inherited: every client-go method that sends the route is decided in
 //     a way that holds for a route no request sends: COVERED_GRAPHQL with
 //     the GraphQL actions graphqlActions names for the method, each in the
@@ -97,7 +100,8 @@
 // route, gives no reason or excludes nothing; a graphqlActions row that
 // answers no route, names no action, or names one the catalog does not hold
 // or that sends no GraphQL; a slugRules row that answers nothing or names an
-// action the catalog does not hold. It reads the committed request record,
+// action the catalog does not hold; a deprecatedSpellings row that gives no
+// reason or answers no route. It reads the committed request record,
 // so in CI it runs beside R-GRANT under the FRESHNESS deferral.
 //
 // # How the family rows are decided

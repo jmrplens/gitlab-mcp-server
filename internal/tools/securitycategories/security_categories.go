@@ -25,23 +25,6 @@ const (
 	objectCategory   = "security category"
 )
 
-const (
-	securityCategoryGIDType = "Security::Category"
-
-	// securityCategoryDestroyMutation asks for the attributes GitLab deleted
-	// with the category, which nothing else tells a caller. The category's
-	// own id is the one the caller sent, and is not asked back. It stays the
-	// handler's own document, and not client-go's DestroySecurityCategory,
-	// until that method selects deletedAttributesGid (issue 1784).
-	securityCategoryDestroyMutation = `
-		mutation DestroySecurityCategory($input: SecurityCategoryDestroyInput!) {
-			securityCategoryDestroy(input: $input) {
-				deletedAttributesGid
-				errors
-			}
-		}`
-)
-
 // CreateInput defines parameters for creating a security category.
 type CreateInput struct {
 	NamespaceID       int64   `json:"namespace_id"                  jsonschema:"Numeric namespace ID,required"`
@@ -92,24 +75,6 @@ type Output struct {
 	EditableState      string             `json:"editable_state,omitempty"`
 	TemplateType       string             `json:"template_type,omitempty"`
 	SecurityAttributes []AttributeSummary `json:"security_attributes,omitempty"`
-}
-
-type categoryMutationEnvelope struct {
-	Errors []toolutil.GraphQLError `json:"errors"`
-}
-
-type securityCategoryDestroyPayload struct {
-	DeletedAttributesGID []string `json:"deletedAttributesGid"`
-	Errors               []string `json:"errors"`
-}
-
-type securityCategoryDestroyData struct {
-	SecurityCategoryDestroy *securityCategoryDestroyPayload `json:"securityCategoryDestroy"`
-}
-
-type securityCategoryDestroyResponse struct {
-	Data securityCategoryDestroyData `json:"data"`
-	categoryMutationEnvelope
 }
 
 // categoryOutput converts the category client-go decoded, which has already
@@ -240,13 +205,9 @@ func Delete(ctx context.Context, client *gitlabclient.Client, input DeleteInput)
 	if err := validatePositiveID(input.CategoryID, "category_id"); err != nil {
 		return DeleteOutput{}, err
 	}
-	deleted, err := destroySecurityCategory(ctx, client, input.CategoryID)
+	attributeIDs, err := destroySecurityCategory(ctx, client, input.CategoryID)
 	if err != nil {
 		return DeleteOutput{}, toolutil.WrapErrWithHint("delete security category", err, "verify category_id; deleting a category also deletes its associated security attributes")
-	}
-	attributeIDs, err := attributeIDsFromGIDs(deleted)
-	if err != nil {
-		return DeleteOutput{}, err
 	}
 	return DeleteOutput{
 		Status:              "success",
@@ -255,23 +216,8 @@ func Delete(ctx context.Context, client *gitlabclient.Client, input DeleteInput)
 	}, nil
 }
 
-// attributeIDsFromGIDs reads the numeric ids out of the attribute global ids
-// GitLab reports deleted, as an empty list rather than nil when there are
-// none, so a category that held no attribute reads as having taken none along.
-func attributeIDsFromGIDs(gids []string) ([]int64, error) {
-	ids := make([]int64, 0, len(gids))
-	for _, gid := range gids {
-		_, id, err := toolutil.ParseGID(gid)
-		if err != nil {
-			return nil, fmt.Errorf("parse deleted security attribute id: %w", err)
-		}
-		ids = append(ids, id)
-	}
-	return ids, nil
-}
-
-// The create and the update are sent through client-go's SecurityCategories
-// service (issue 1784). It answers GitLab's refusal as a *gl.GraphQLResponseError
+// The create, the update and the delete are sent through client-go's
+// SecurityCategories service (issue 1784). It answers GitLab's refusal as a *gl.GraphQLResponseError
 // that also matches its not-found sentinel, which toolutil reads by its
 // messages rather than as a 404, the payload's own errors as an error of its
 // own, and a category answered null with no error as the sentinel itself.
@@ -298,27 +244,22 @@ func updateSecurityCategory(ctx context.Context, client *gitlabclient.Client, ca
 	return category, nil
 }
 
-// destroySecurityCategory deletes one category and returns the global ids of
-// the attributes GitLab deleted with it.
-func destroySecurityCategory(ctx context.Context, client *gitlabclient.Client, categoryID int64) ([]string, error) {
-	var result securityCategoryDestroyResponse
-	query := gl.GraphQLQuery{
-		Query:     securityCategoryDestroyMutation,
-		Variables: map[string]any{"input": map[string]any{"id": toolutil.FormatGID(securityCategoryGIDType, categoryID)}},
-	}
-	_, err := client.GL().GraphQL.Do(query, &result, gl.WithContext(ctx))
+// destroySecurityCategory deletes one category and returns the numeric ids of
+// the attributes GitLab deleted with it, as an empty list rather than nil when
+// there are none, so a category that held no attribute reads as having taken
+// none along. client-go answers a payload GitLab sent as null with no error as
+// a result naming no category, which is read as the category not found, as
+// before the delete moved onto client-go.
+func destroySecurityCategory(ctx context.Context, client *gitlabclient.Client, categoryID int64) ([]int64, error) {
+	result, _, err := client.GL().SecurityCategories.DestroySecurityCategoryWithResult(categoryID, gl.WithContext(ctx))
 	if err != nil {
 		return nil, err
 	}
-	if topLevelErr := toolutil.GraphQLTopLevelError("securityCategoryDestroy", result.Errors); topLevelErr != nil {
-		return nil, topLevelErr
-	}
-	payload := result.Data.SecurityCategoryDestroy
-	if payload == nil {
+	if result == nil || result.DeletedCategoryID == 0 {
 		return nil, gl.ErrNotFound
 	}
-	if mutationErr := toolutil.GraphQLMutationError("securityCategoryDestroy", payload.Errors); mutationErr != nil {
-		return nil, mutationErr
+	if result.DeletedAttributeIDs == nil {
+		return []int64{}, nil
 	}
-	return payload.DeletedAttributesGID, nil
+	return result.DeletedAttributeIDs, nil
 }

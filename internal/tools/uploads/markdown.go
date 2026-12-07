@@ -93,4 +93,5 @@ func uploadedByLabel(u *UploadedByOutput) string {
 func init() {
 	toolutil.RegisterMarkdownResult(UploadToolResult)
 	toolutil.RegisterMarkdown(FormatListMarkdown)
+	toolutil.RegisterMarkdown(FormatDownloadMarkdown)
 }

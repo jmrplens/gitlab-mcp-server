@@ -861,7 +861,15 @@ func assertCatalogMissingAction(t *testing.T, catalog *actioncatalog.Catalog, ac
 
 const (
 	// expectedBaseDynamicCatalogActions identifies the expected base (Free tier)
-	// dynamic catalog actions. 1010 = 959 + the fifty-one Free actions of
+	// dynamic catalog actions. 1031 = 1010 + the twenty-one Free actions of
+	// R-ROUTE layer S1: package.group_terraform_module_download (issue
+	// 1615); the eight project.relations_export_*, relation_import*,
+	// import_from_url, import_from_s3 and import_git actions,
+	// project.hook_event_list, hook_event_resend, share_location_list,
+	// transfer_location_list, member_import, repository_size_recalculate
+	// and member_direct_list, and project.jira_connect_subscribe,
+	// pages_domain_verify, pages_access, upload_download and
+	// upload_download_by_secret (issue 1606). The 1010 was 959 + the fifty-one Free actions of
 	// the package domain in R-ROUTE wave 5 (issue 1615): package.pipeline_list,
 	// package.file_download, the twelve package.debian_distribution_* and
 	// package.group_debian_distribution_* actions, and the thirty-seven Free
@@ -923,9 +931,16 @@ const (
 	// 858 was 872 −11 group webhooks −3 MR dependencies gated to Premium
 	// (group_webhooks.md and merge request dependencies are
 	// Premium/Ultimate). See cmd/audit_edition_tier.
-	expectedBaseDynamicCatalogActions = 1010
+	expectedBaseDynamicCatalogActions = 1031
 	// expectedEnterpriseDynamicCatalogActions identifies the expected enterprise dynamic catalog actions constant used by this package.
-	// 1367 = 1216 + the hundred and fifty-one actions of R-ROUTE wave 5:
+	// 1398 = 1367 + the thirty-one actions of R-ROUTE layer S1: its
+	// twenty-one Free ones (see the base count); the four Premium
+	// project.approval_setting_* actions, project.google_cloud_integration_script
+	// and google_cloud_runner_script (Premium), project.dependency_firewall_enablement
+	// and project.secrets_manager_token_create (Premium) and
+	// attestation.signing_certificate_list (Ultimate) of issue 1606; and
+	// vulnerability.create_from_finding (Ultimate, issue 1617). The 1367 was
+	// 1216 + the hundred and fifty-one actions of R-ROUTE wave 5:
 	// the sixty-one Premium virtual_registry.* actions, the
 	// gitlab_virtual_registry group the catalog did not hold (issue 1616):
 	// the container, Maven and npm virtual registries, their upstreams, the
@@ -989,9 +1004,10 @@ const (
 	// 1069 + 7 work item saved view actions (get/list/create/update/
 	// delete/subscribe/unsubscribe, Free, client-go v2.62.0)
 	// + 1 Dependency Firewall package evaluation (Premium).
-	expectedEnterpriseDynamicCatalogActions = 1367
+	expectedEnterpriseDynamicCatalogActions = 1398
 	// expectedGitLabComEnterpriseCatalogActions identifies the expected GitLab com enterprise catalog actions constant used by this package.
-	// 1388 = 1237 + the hundred and fifty-one actions of R-ROUTE wave 5
+	// 1419 = 1388 + the thirty-one actions of R-ROUTE layer S1 (see the
+	// self-managed enterprise count). The 1388 was 1237 + the hundred and fifty-one actions of R-ROUTE wave 5
 	// (see the self-managed enterprise count). The 1237 was 1199 + the
 	// thirty-eight actions of R-ROUTE wave 4 (see the
 	// self-managed enterprise count). The 1199 was 1198 +
@@ -1026,7 +1042,7 @@ const (
 	// + 12 achievement actions (Free, client-go v2.64.0), and the 1083 was
 	// 1075 + 7 work item saved view actions (Free, client-go v2.62.0)
 	// + 1 Dependency Firewall package evaluation (Premium).
-	expectedGitLabComEnterpriseCatalogActions = 1388
+	expectedGitLabComEnterpriseCatalogActions = 1419
 )
 
 // TestActionCatalog_BaselineCountsDoNotRegress covers ActionCatalog with table-driven subtests for baseline counts do not regress.

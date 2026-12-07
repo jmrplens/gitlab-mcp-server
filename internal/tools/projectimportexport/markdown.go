@@ -106,7 +106,81 @@ func FormatExportDownloadMarkdown(out ExportDownloadOutput) *mcp.CallToolResult 
 	return toolutil.ToolResultWithMarkdown(fmt.Sprintf("Export archive downloaded: %d bytes (base64-encoded in content_base64 field)", out.SizeBytes))
 }
 
+// FormatMessageMarkdown renders the message GitLab acknowledged an
+// asynchronous request with.
+func FormatMessageMarkdown(out MessageOutput) *mcp.CallToolResult {
+	if out.Message == "" {
+		return nil
+	}
+	var b strings.Builder
+	c := toolutil.NewCard(&b, "Relations Export")
+	c.Field("Message", out.Message)
+	c.End(toolutil.HintAction(actionRelationsExportStatus, "read each relation's export status until it is finished"))
+	return toolutil.ToolResultWithMarkdown(b.String())
+}
+
+// FormatRelationsExportStatusMarkdown renders the export status of each
+// relation as one table.
+func FormatRelationsExportStatusMarkdown(out RelationsExportStatusOutput) *mcp.CallToolResult {
+	var b strings.Builder
+	c := toolutil.NewCard(&b, "Relations Export Status")
+	if len(out.Relations) == 0 {
+		c.Note("No relation has been exported by the caller.")
+	} else {
+		t := c.Table("", "Relation", "Status", "Batches", "Objects", "Updated", "Error")
+		for _, r := range out.Relations {
+			t.Row(
+				toolutil.EscapeMdTableCell(r.Relation),
+				toolutil.EscapeMdTableCell(r.Status),
+				strconv.FormatInt(r.BatchesCount, 10),
+				strconv.FormatInt(r.TotalObjectsCount, 10),
+				toolutil.FormatTime(r.UpdatedAt),
+				toolutil.EscapeMdTableCell(r.Error),
+			)
+		}
+	}
+	c.End(toolutil.HintAction(actionRelationsExportDownload, "download a relation whose status is finished"))
+	return toolutil.ToolResultWithMarkdown(b.String())
+}
+
+// FormatRelationImportMarkdown renders the relation import a request
+// started.
+func FormatRelationImportMarkdown(out RelationImportOutput) *mcp.CallToolResult {
+	if out.ID == 0 {
+		return nil
+	}
+	var b strings.Builder
+	c := toolutil.NewCard(&b, "Relation Import "+strconv.FormatInt(out.ID, 10))
+	c.Field("Project", out.ProjectPath)
+	c.Field("Relation", out.Relation)
+	c.Field("Status", out.Status)
+	c.Time("Created", out.CreatedAt)
+	c.End(toolutil.HintAction(actionRelationImportStatus, "read the import's progress"))
+	return toolutil.ToolResultWithMarkdown(b.String())
+}
+
+// FormatRelationImportListMarkdown renders a project's relation imports as
+// one table.
+func FormatRelationImportListMarkdown(out RelationImportListOutput) *mcp.CallToolResult {
+	var b strings.Builder
+	c := toolutil.NewCard(&b, "Relation Imports")
+	if len(out.Imports) == 0 {
+		c.Note("The project has no relation import.")
+	} else {
+		t := c.Table("", "ID", "Relation", "Status", "Updated")
+		for _, i := range out.Imports {
+			t.Row(strconv.FormatInt(i.ID, 10), toolutil.EscapeMdTableCell(i.Relation), toolutil.EscapeMdTableCell(i.Status), toolutil.FormatTime(i.UpdatedAt))
+		}
+	}
+	c.End()
+	return toolutil.ToolResultWithMarkdown(b.String())
+}
+
 func init() {
+	toolutil.RegisterMarkdownResult(FormatMessageMarkdown)
+	toolutil.RegisterMarkdownResult(FormatRelationsExportStatusMarkdown)
+	toolutil.RegisterMarkdownResult(FormatRelationImportMarkdown)
+	toolutil.RegisterMarkdownResult(FormatRelationImportListMarkdown)
 	toolutil.RegisterMarkdownResult(FormatScheduleExportMarkdown)
 	toolutil.RegisterMarkdownResult(FormatExportStatusMarkdown)
 	toolutil.RegisterMarkdownResult(FormatExportDownloadMarkdown)
