@@ -979,10 +979,12 @@ func TestSecretTree_EveryContainerAndEmbed_IsWalked(t *testing.T) {
 	})
 	t.Run("the struct holds a secret through each container", func(t *testing.T) {
 		for _, field := range []string{"Fixed", "ByKey"} {
-			sf, _ := containers.FieldByName(field)
-			if !typeHoldsSecret(sf.Type, map[reflect.Type]bool{}) {
-				t.Errorf("typeHoldsSecret(%s) = false, want true", sf.Type)
-			}
+			t.Run(field, func(t *testing.T) {
+				sf, _ := containers.FieldByName(field)
+				if !typeHoldsSecret(sf.Type, map[reflect.Type]bool{}) {
+					t.Errorf("typeHoldsSecret(%s) = false, want true", sf.Type)
+				}
+			})
 		}
 		if typeHoldsSecret(reflect.TypeFor[[]string](), map[reflect.Type]bool{}) {
 			t.Error("typeHoldsSecret([]string) = true, want false")
