@@ -23,19 +23,34 @@ import (
 // weight.
 //
 // Each follows the clearing convention every update here follows (issue
-// 1303): nil leaves the value alone, 0 removes a reference, "" removes a date
-// or the health status, and anything else sets it. The weight is the one
-// whose zero is a value: 0 is a weight of its own, so it is removed by null
-// and an absent key leaves it alone (issue 1390).
+// 1303): nil leaves the value alone, 0 removes a reference, "" removes a date,
+// and anything else sets it. The weight is the one whose zero is a value: 0
+// is a weight of its own, so it is removed by null and an absent key leaves
+// it alone (issue 1390).
+//
+// The health status is the one exception issue 1306 admits to that
+// convention: it is removed by ClearHealthStatus, never by "". Its parameter
+// is served as an enum, and Gemini's function parameters take an enum of
+// non-empty strings only, so neither "" nor null can stand in it for the
+// removal (issue 1508).
 type WorkItemWidgetInputs struct {
-	MilestoneID  *int64
-	ParentID     *int64
-	IterationID  *int64
-	StartDate    *string
-	DueDate      *string
-	HealthStatus *string
-	Weight       Nullable[int64]
+	MilestoneID       *int64
+	ParentID          *int64
+	IterationID       *int64
+	StartDate         *string
+	DueDate           *string
+	HealthStatus      *string
+	ClearHealthStatus bool
+	Weight            Nullable[int64]
 }
+
+// errHealthStatusAndClear refuses a call that both sets and removes the
+// health status.
+var errHealthStatusAndClear = errors.New("health_status and clear_health_status cannot be sent together: send health_status to set it, or clear_health_status true to remove it")
+
+// errEmptyHealthStatus refuses the empty health status that used to remove
+// it, naming what removes it now.
+var errEmptyHealthStatus = errors.New(`health_status "" is not a health status: send clear_health_status true to remove it, or one of onTrack, needsAttention or atRisk to set it`)
 
 // workItemNull names one field of one widget of the workItemUpdate input that
 // the update sends as null.
@@ -109,12 +124,17 @@ func ApplyWorkItemWidgets(opts *gl.UpdateWorkItemOptions, in WorkItemWidgetInput
 		}
 		*date.dest = parsed
 	}
+	if in.ClearHealthStatus && in.HealthStatus != nil {
+		return nil, errHealthStatusAndClear
+	}
+	if in.ClearHealthStatus {
+		nulls = append(nulls, workItemNull{"healthStatusWidget", "healthStatus"})
+	}
 	if in.HealthStatus != nil {
 		if *in.HealthStatus == "" {
-			nulls = append(nulls, workItemNull{"healthStatusWidget", "healthStatus"})
-		} else {
-			opts.HealthStatus = in.HealthStatus
+			return nil, errEmptyHealthStatus
 		}
+		opts.HealthStatus = in.HealthStatus
 	}
 	// GitLab refuses a weight widget whose weight key is left out, which is
 	// what client-go's omitempty makes of a nil weight, so a removal is the

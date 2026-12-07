@@ -105,7 +105,9 @@ func IndividualToolFromActionSpec(spec ActionSpec, opts IndividualToolProjection
 // This is the projection of every individual and standalone tool, so it is
 // the one place the root keywords are dropped. The route keeps them: the
 // catalog, the meta and dynamic surfaces' gitlab://tools details and find
-// read the rule they state as data, and the handler enforces it.
+// read the rule they state as data, and the handler enforces it. Every enum
+// that is not a list of non-empty strings goes the same way, its values
+// stated in the description instead ([dropUnservableEnums], issue 1508).
 //
 // The required list is the route's and nothing else's, because the meta and
 // dynamic surfaces serve the route's schema too: one parameter has one answer
@@ -122,6 +124,7 @@ func individualInputSchema(route ActionRoute) map[string]any {
 	derived := DeriveSchema(route.InputSchema, transform, func() any {
 		schema := cloneSchemaMap(route.InputSchema)
 		dropRootCombinators(schema)
+		dropUnservableEnums(schema)
 		schema = enrichDestructiveSchema(schema, route.Destructive)
 		normalizeSchemaDescriptions(schema)
 		lockdownSchemaNode(schema)

@@ -255,9 +255,9 @@ func TestCatalogSurface_DeleteConfirmDeclined(t *testing.T) {
 // the schema the tool serves before the handler sees them, and asserts the
 // removals reach GitLab as null.
 //
-// The handler accepting "" is not enough: health_status serves an enum, and an
-// enum without "" would refuse the one value that removes it before the request
-// is built, leaving the removal reachable on no surface that validates.
+// The health status is removed by clear_health_status, a boolean the served
+// schema takes, since its enum lists non-empty strings only and so cannot
+// hold the "" that removed it before (issues 1303 and 1508).
 func TestCatalogSurface_UpdateRemovals_PassTheServedSchema(t *testing.T) {
 	var got graphQLRequest
 	client := testutil.NewTestClient(t, recordWorkItemUpdate(t, &got))
@@ -287,7 +287,7 @@ func TestCatalogSurface_UpdateRemovals_PassTheServedSchema(t *testing.T) {
 		Name: "gitlab_update_work_item",
 		Arguments: map[string]any{
 			"full_path": testProjectPath, "work_item_iid": 42,
-			"health_status": "", "due_date": "", "milestone_id": 0, "description": "",
+			"clear_health_status": true, "due_date": "", "milestone_id": 0, "description": "",
 		},
 	})
 	if err != nil {

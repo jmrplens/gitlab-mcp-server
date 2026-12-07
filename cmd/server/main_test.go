@@ -3139,6 +3139,49 @@ func TestCreateServer_MetaToolSurfaceIncludesStandaloneUtilities(t *testing.T) {
 // cannot pass on a listing made in another mode or for the other instance
 // class.
 func TestCreateServer_ServedInputSchemas_CarryNoRootCombinator(t *testing.T) {
+	forEachServedListing(t, assertServedInputSchemas)
+}
+
+// TestCreateServer_ServedInputSchemas_CarryOnlyStringEnums verifies that no
+// tool the server lists, over the same surfaces, tiers, modes and instance
+// classes as the root-combinator case, serves an enum anywhere in its input
+// schema that is not a list of non-empty strings.
+//
+// Gemini's function declarations take a schema mapped onto their own
+// OpenAPI-style parameters, whose enum holds strings only, and refuse the
+// whole request for an enum of integers ("only allowed for STRING type") or
+// an empty string in one ("cannot be empty"), so a client making that mapping
+// could make no call while one tool it listed carried such an enum. The
+// individual snapshot carried 56 of them on 42 tools, the meta full
+// definitions the same and the compact ones 38 (issue 1508). The values
+// stay in the property's description, which is held here for the access
+// levels of gitlab_branch_protect, the tool the issue opened with.
+func TestCreateServer_ServedInputSchemas_CarryOnlyStringEnums(t *testing.T) {
+	forEachServedListing(t, func(t *testing.T, cfg *config.ServerConfig, _ bool, listed []*mcp.Tool) {
+		t.Helper()
+		for _, tool := range listed {
+			if found := toolutil.UnservableEnums(tool.InputSchema); len(found) > 0 {
+				t.Errorf("%s serves an enum that is not a list of non-empty strings at %v", tool.Name, found)
+			}
+			if tool.Name != "gitlab_branch_protect" || cfg.ToolSurface != config.ToolSurfaceIndividual {
+				continue
+			}
+			schema, _ := tool.InputSchema.(map[string]any)
+			props, _ := schema["properties"].(map[string]any)
+			level, _ := props["push_access_level"].(map[string]any)
+			if description, _ := level["description"].(string); !strings.Contains(description, "30=Developer") {
+				t.Errorf("gitlab_branch_protect push_access_level description = %q, want the levels it takes", description)
+			}
+		}
+	})
+}
+
+// forEachServedListing lists the tools of a server built for every surface,
+// tier and meta parameter-schema mode, on a self-managed instance and on
+// GitLab.com, and with safe mode wrapping the individual tools, and hands each
+// listing to check under a subtest named for the configuration.
+func forEachServedListing(t *testing.T, check func(t *testing.T, cfg *config.ServerConfig, dotcom bool, listed []*mcp.Tool)) {
+	t.Helper()
 	client := newMockGitLabClient(t)
 	type surfaceCase struct {
 		name   string
@@ -3177,7 +3220,7 @@ func TestCreateServer_ServedInputSchemas_CarryNoRootCombinator(t *testing.T) {
 			if len(listed.Tools) == 0 {
 				t.Fatal("ListTools() listed no tool, so nothing was checked")
 			}
-			assertServedInputSchemas(t, &tc.cfg, tc.dotcom, listed.Tools)
+			check(t, &tc.cfg, tc.dotcom, listed.Tools)
 		})
 	}
 }

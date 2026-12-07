@@ -2780,6 +2780,156 @@ func assertAlternativesRefused(t *testing.T, action actioncatalog.Action, call s
 	}
 }
 
+// TestEveryUnservableEnum_IsRefusedByTheHandlerBeforeAnyRequest drives every
+// enum of the catalog that no served schema carries (an enum that is not a
+// list of non-empty strings, toolutil.ServableEnum) with a value outside it,
+// through the action's catalog handler, and requires a refusal that names
+// the parameter, made before any request reaches GitLab. The actions are the
+// self-managed catalog's and those only GitLab.com's catalog holds.
+//
+// The individual tool and the meta definitions state such an enum's values
+// in prose, since Gemini refuses the whole request for one (issue 1508), and
+// the dynamic surface validates nothing against a schema, so on every
+// surface the handler is the one thing that holds a call to the set. This
+// enumerates the catalog instead of listing the actions, so the next enum of
+// integers an override states is held the day it is published, and an enum
+// placed where the drive cannot reach fails here rather than going
+// unguarded.
+func TestEveryUnservableEnum_IsRefusedByTheHandlerBeforeAnyRequest(t *testing.T) {
+	var requests atomic.Int64
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		requests.Add(1)
+		testutil.RespondJSON(w, http.StatusNotFound, `{"message":"404 Not Found"}`)
+	}))
+	dotCom := newGitLabDotComClient(t)
+	dotCom.GL().HTTPClient().Transport = refusingTransport{requests: &requests}
+	actions := slices.Concat(
+		mustBuildActionCatalog(t, client, ActionCatalogOptions{Tier: edition.Ultimate}).Actions(),
+		mustBuildActionCatalog(t, dotCom, ActionCatalogOptions{Tier: edition.Ultimate}).Actions(),
+	)
+	driven := map[actioncatalog.ActionID]bool{}
+	for _, action := range actions {
+		paths := toolutil.UnservableEnums(action.Route.InputSchema)
+		if len(paths) == 0 || driven[action.ID] {
+			continue
+		}
+		driven[action.ID] = true
+		t.Run(string(action.ID), func(t *testing.T) {
+			props, _ := action.Route.InputSchema["properties"].(map[string]any)
+			base := map[string]any{}
+			for _, name := range requiredInputs(action.Route.InputSchema) {
+				prop, _ := props[name].(map[string]any)
+				base[name] = placeholderParam(name, prop)
+			}
+			for _, path := range paths {
+				t.Run(path, func(t *testing.T) {
+					assertEnumValueRefused(t, action, base, path, &requests)
+				})
+			}
+		})
+	}
+	// One action of each kind the issue named, so a catalog that was not
+	// read, or a drive that judged nothing, is a failure.
+	want := []actioncatalog.ActionID{"branch.protect", "project.member_add", "environment.protected_protect", "group.protected_env_update"}
+	if missing := slices.DeleteFunc(slices.Clone(want), func(id actioncatalog.ActionID) bool { return driven[id] }); len(missing) > 0 {
+		t.Errorf("drove %v, want %v among them", slices.Sorted(maps.Keys(driven)), missing)
+	}
+}
+
+// assertEnumValueRefused calls action's catalog handler with base and, at
+// path, a value outside the enum the schema states there, and requires a
+// refusal naming the parameter the path starts at, made before any request
+// reaches GitLab (counted by requests).
+func assertEnumValueRefused(t *testing.T, action actioncatalog.Action, base map[string]any, path string, requests *atomic.Int64) {
+	t.Helper()
+	segments := strings.Split(path, "/")
+	node := schemaNodeAt(action.Route.InputSchema, segments)
+	enum, _ := node["enum"].([]any)
+	outside := valueOutsideEnum(enum)
+	reach, ok := paramReaching(segments, outside)
+	if !ok {
+		t.Errorf("%s states an enum at %s, which this drive cannot reach and the handler's guard does not read", action.ID, path)
+		return
+	}
+	params := maps.Clone(base)
+	maps.Copy(params, reach)
+	requests.Store(0)
+	result, err := action.Route.Handler(context.Background(), params)
+	if err == nil {
+		t.Errorf("%s with %s %v answered %v with no error, want a refusal", action.ID, path, outside, result)
+		return
+	}
+	if name := segments[1]; !strings.Contains(err.Error(), name) {
+		t.Errorf("%s with %s %v error = %q, want one naming %s", action.ID, path, outside, err, name)
+	}
+	if got := requests.Load(); got != 0 {
+		t.Errorf("%s with %s %v sent %d request(s) before refusing, want none", action.ID, path, outside, got)
+	}
+}
+
+// schemaNodeAt returns the subschema of schema that segments, the parts of a
+// path toolutil.UnservableEnums reports, lead to, and nil when they lead to
+// none.
+func schemaNodeAt(schema map[string]any, segments []string) map[string]any {
+	node := schema
+	for _, segment := range segments {
+		next, ok := node[segment].(map[string]any)
+		if !ok {
+			return nil
+		}
+		node = next
+	}
+	return node
+}
+
+// valueOutsideEnum returns a value enum does not hold, of the kind its
+// members are: one above the largest number for an enum of numbers, a word
+// for any other.
+func valueOutsideEnum(enum []any) any {
+	largest, numeric := 0, false
+	for _, member := range enum {
+		switch value := member.(type) {
+		case int:
+			largest, numeric = max(largest, value), true
+		case int64:
+			largest, numeric = max(largest, int(value)), true
+		case float64:
+			largest, numeric = max(largest, int(value)), true
+		case nil:
+		default:
+			return "not-one-of-them"
+		}
+	}
+	if !numeric {
+		return "not-one-of-them"
+	}
+	return largest + 1
+}
+
+// paramReaching returns the params that put value where segments lead, a
+// property of an object or the item of a list at each step, and false for a
+// path through any other keyword.
+func paramReaching(segments []string, value any) (map[string]any, bool) {
+	built, ok := valueReaching(segments, value)
+	params, isObject := built.(map[string]any)
+	return params, ok && isObject
+}
+
+// valueReaching builds the value that puts value where segments lead.
+func valueReaching(segments []string, value any) (any, bool) {
+	switch {
+	case len(segments) == 0:
+		return value, true
+	case segments[0] == "properties" && len(segments) >= 2:
+		inner, ok := valueReaching(segments[2:], value)
+		return map[string]any{segments[1]: inner}, ok
+	case segments[0] == "items":
+		inner, ok := valueReaching(segments[1:], value)
+		return []any{inner}, ok
+	}
+	return nil, false
+}
+
 // membershipLevelLabels is the role GitLab's Gitlab::Access names for each
 // membership access level, read at v19.5.0-ee. Planner and Security Manager
 // are in Gitlab::Access.options on Community Edition too, so neither label

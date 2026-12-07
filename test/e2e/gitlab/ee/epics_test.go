@@ -91,11 +91,16 @@ func TestEpics_Lifecycle_CreateListGetUpdateDelete(t *testing.T) {
 // TestEpics_Update_RefusesAnImpossibleDateAndRemovesDatesAndHealthStatus
 // creates an epic with a start date, a due date and a health status on every
 // surface, asks the update for a date that does not exist and holds it to a
-// refusal naming the field, then removes all three in one update with empty
-// strings and holds the answer to none of them (issue 1302).
+// refusal naming the field, then removes all three in one update, the dates
+// with empty strings and the health status with clear_health_status, and
+// holds the answer to none of them (issue 1302). Asking for a health status
+// and its removal at once is refused before GitLab is asked, naming both
+// (issue 1508).
 //
 // Before the fix the impossible date was dropped and the unchanged epic came
-// back as a success, and "" sent nothing, so the values stayed.
+// back as a success, and "" sent nothing, so the values stayed. The health
+// status is removed by the flag since its enum may list no empty string,
+// which Gemini refuses with every request carrying the tool.
 func TestEpics_Update_RefusesAnImpossibleDateAndRemovesDatesAndHealthStatus(t *testing.T) {
 	e := harness.New(t)
 
@@ -116,8 +121,12 @@ func TestEpics_Update_RefusesAnImpossibleDateAndRemovesDatesAndHealthStatus(t *t
 		refused := harness.ExpectToolError(s, actionEpicUpdate, withParams(params, map[string]any{"due_date": "2026-02-30"}), "due_date")
 		e.T.Logf("the impossible due date was refused: %s", firstLine(refused))
 
+		both := harness.ExpectToolError(s, actionEpicUpdate,
+			withParams(params, map[string]any{"health_status": "atRisk", "clear_health_status": true}), "clear_health_status")
+		e.T.Logf("setting and removing the health status at once was refused: %s", firstLine(both))
+
 		cleared := harness.Do[epics.Output](s, actionEpicUpdate,
-			withParams(params, map[string]any{"start_date": "", "due_date": "", "health_status": ""}))
+			withParams(params, map[string]any{"start_date": "", "due_date": "", "clear_health_status": true}))
 		if cleared.StartDate != "" || cleared.DueDate != "" || cleared.HealthStatus != "" {
 			e.T.Errorf("epic_update answered start %q, due %q, health %q, want all three removed",
 				cleared.StartDate, cleared.DueDate, cleared.HealthStatus)

@@ -145,8 +145,9 @@ func TestActionSpecs_DeleteError(t *testing.T) {
 // against the schema the tool serves before the handler sees them, and asserts
 // the removals reach GitLab as null.
 //
-// health_status serves an enum, and an enum without "" would refuse the one
-// value that removes it before the request is built (issue 1302).
+// The health status is removed by clear_health_status, a boolean the served
+// schema takes, since its enum lists non-empty strings only and so cannot
+// hold the "" that removed it before (issues 1302 and 1508).
 func TestCatalogSurface_UpdateRemovals_PassTheServedSchema(t *testing.T) {
 	handler, sent := recordEpicUpdate(t)
 	byTool := epicSpecsByTool(t, ActionSpecs(testutil.NewTestClient(t, handler)))
@@ -175,7 +176,7 @@ func TestCatalogSurface_UpdateRemovals_PassTheServedSchema(t *testing.T) {
 		Name: "gitlab_epic_update",
 		Arguments: map[string]any{
 			"full_path": testFullPath, "epic_iid": 1,
-			"health_status": "", "start_date": "", "due_date": "",
+			"clear_health_status": true, "start_date": "", "due_date": "",
 		},
 	})
 	if err != nil {

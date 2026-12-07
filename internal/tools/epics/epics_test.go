@@ -2546,7 +2546,7 @@ func TestUpdate_Removals_ReachTheWire(t *testing.T) {
 	}{
 		{"start_date", UpdateInput{StartDate: &empty}, "startAndDueDateWidget", "startDate", nil},
 		{"due_date", UpdateInput{DueDate: &empty}, "startAndDueDateWidget", "dueDate", nil},
-		{"health_status", UpdateInput{HealthStatus: &empty}, "healthStatusWidget", "healthStatus", nil},
+		{"clear_health_status", UpdateInput{ClearHealthStatus: true}, "healthStatusWidget", "healthStatus", nil},
 		{"parent_id", UpdateInput{ParentID: &zero}, "hierarchyWidget", "parentId", nil},
 		{"milestone_id", UpdateInput{MilestoneID: &zero}, "milestoneWidget", "milestoneId", nil},
 		{"description", UpdateInput{Description: &empty}, "descriptionWidget", "description", ""},

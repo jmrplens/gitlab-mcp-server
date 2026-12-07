@@ -1246,6 +1246,8 @@ Two rules the same run answers were added with it:
 
 A later rule, **`input-schema-root`**, reports a tool whose served input schema carries `allOf`, `anyOf`, `oneOf`, `not`, `if`, `then` or `else` at its root, which the Anthropic Messages API refuses for a whole tool list. It reads more than the two listings the other rules read: the meta surface under the `compact` and `full` parameter-schema modes on a self-managed instance and on GitLab.com, the dynamic pair, and GitLab.com's individual and default meta surfaces. GitLab.com alone serves the Orbit tools, so its meta surface is read under every mode. Why the rule exists, and where each surface keeps the requirement a root combinator used to state, is in [Served Input Schemas](tool-surfaces-and-action-core.md#served-input-schemas).
 
+**`input-schema-enum`** reads the same listings and reports a tool whose served input schema carries, at any depth, an `enum` that is not a list of non-empty strings, which Gemini's function parameters refuse for a whole request. Where such an enum's values go instead, and what refuses a value outside them, is in [Served enums](tool-surfaces-and-action-core.md#served-enums).
+
 #### Usage
 
 ```bash

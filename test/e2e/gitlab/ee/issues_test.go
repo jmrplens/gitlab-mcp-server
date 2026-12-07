@@ -326,7 +326,11 @@ func TestIterations_GroupAndProject_ListAndRecordTheIssueEvent(t *testing.T) {
 // TestWorkItems_Update_RemovesIterationAndHealthStatus puts the fixture's
 // issue in the fixture's iteration and gives it a health status on every
 // surface, then removes both in one work item update, 0 for the iteration and
-// "" for the health status, and holds the answer to neither (issue 1303).
+// clear_health_status for the health status, and holds the answer to neither
+// (issue 1303). The health status "" that used to remove it is refused, by
+// the served enum where a surface validates one and by the handler, which
+// names the flag, where none does, since the enum may list no empty string
+// (issue 1508).
 // The issue is put back in the iteration at the start of each surface,
 // because the surface before it removed it and the fixture is built once.
 //
@@ -346,8 +350,12 @@ func TestWorkItems_Update_RemovesIterationAndHealthStatus(t *testing.T) {
 				rated.WorkItem.HealthStatus, rated.WorkItem.IterationID, f.iteration)
 		}
 
+		empty := harness.ExpectToolError(s, actionWorkItemUpdate,
+			withParams(item, map[string]any{"health_status": ""}), "health_status")
+		e.T.Logf("the empty health status was refused: %s", firstLine(empty))
+
 		cleared := harness.Do[workitems.GetOutput](s, actionWorkItemUpdate,
-			withParams(item, map[string]any{"iteration_id": 0, "health_status": ""}))
+			withParams(item, map[string]any{"iteration_id": 0, "clear_health_status": true}))
 		if cleared.WorkItem.IterationID != 0 {
 			e.T.Errorf("work_item_update answered the issue still in iteration %d, want none", cleared.WorkItem.IterationID)
 		}

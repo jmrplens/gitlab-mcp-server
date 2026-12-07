@@ -252,13 +252,16 @@ func requiredApprovalsRange() map[string]any {
 }
 
 // environmentValueOverrides states the values GitLab takes on both lists and
-// the deprecated count. Each enum holds null beside the values, because the
-// fields are nullable and a null is a field the request leaves out, which
-// GitLab accepts: an enum without it would refuse a call such as
-// {"user_id": 5, "access_level": null}.
+// the deprecated count. Neither enum lists null, though the fields are
+// nullable: a null is a field the request leaves out, which needs no value of
+// the set, and an enum of integers is served to no client anyway
+// ([ServableEnum]), so the handler refuses a value outside the set and lets a
+// null through, as a call such as {"user_id": 5, "access_level": null} needs
+// (issue 1508). The null each enum used to list was the one member Gemini
+// refuses even in an enum of strings.
 func environmentValueOverrides() []InputSchemaOverride {
-	levels := nullableEnum(environmentAccessLevels)
-	inheritance := nullableEnum(environmentInheritanceTypes)
+	levels := enumMembers(environmentAccessLevels)
+	inheritance := enumMembers(environmentInheritanceTypes)
 	return []InputSchemaOverride{
 		SchemaPropertyOverride("deploy_access_levels.access_level", map[string]any{"enum": levels}),
 		SchemaPropertyOverride("deploy_access_levels.group_inheritance_type", map[string]any{"enum": inheritance}),
@@ -268,14 +271,14 @@ func environmentValueOverrides() []InputSchemaOverride {
 	}
 }
 
-// nullableEnum returns values as the members of an enum, followed by null.
-// The slice is sized by append alone: a capacity worked out beforehand would
-// change nothing anyone can observe, and gremlins reported the arithmetic
-// that computed it as a mutant no test could kill.
-func nullableEnum[T int | int64](values []T) []any {
+// enumMembers returns values as the members of an enum. The slice is sized
+// by append alone: a capacity worked out beforehand would change nothing
+// anyone can observe, and gremlins reported the arithmetic that computed it
+// as a mutant no test could kill.
+func enumMembers[T int | int64](values []T) []any {
 	var enum []any
 	for _, value := range values {
 		enum = append(enum, value)
 	}
-	return append(enum, nil)
+	return enum
 }

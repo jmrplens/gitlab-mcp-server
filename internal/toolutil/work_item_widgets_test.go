@@ -123,10 +123,10 @@ func TestApplyWorkItemWidgets_Omitted_LeavesEverythingAlone(t *testing.T) {
 
 // TestApplyWorkItemWidgets_Removals_ReachGitLabAsNull drives each removal
 // through client-go's own UpdateWorkItem and reads the mutation the mock
-// received: 0 for a reference and "" for a date or the health status arrive
-// as null in the widget GitLab reads them from, which is how its schema says a
-// value is removed, and never as gid://gitlab/Milestone/0 or as nothing at all
-// (issue 1303).
+// received: 0 for a reference, "" for a date and clear_health_status for the
+// health status arrive as null in the widget GitLab reads them from, which is
+// how its schema says a value is removed, and never as gid://gitlab/Milestone/0
+// or as nothing at all (issues 1303 and 1508).
 func TestApplyWorkItemWidgets_Removals_ReachGitLabAsNull(t *testing.T) {
 	zero, empty := int64(0), ""
 	cases := []struct {
@@ -140,7 +140,7 @@ func TestApplyWorkItemWidgets_Removals_ReachGitLabAsNull(t *testing.T) {
 		{"iteration_id", WorkItemWidgetInputs{IterationID: &zero}, "iterationWidget", "iterationId"},
 		{"start_date", WorkItemWidgetInputs{StartDate: &empty}, "startAndDueDateWidget", "startDate"},
 		{"due_date", WorkItemWidgetInputs{DueDate: &empty}, "startAndDueDateWidget", "dueDate"},
-		{"health_status", WorkItemWidgetInputs{HealthStatus: &empty}, "healthStatusWidget", "healthStatus"},
+		{"clear_health_status", WorkItemWidgetInputs{ClearHealthStatus: true}, "healthStatusWidget", "healthStatus"},
 		{"weight", WorkItemWidgetInputs{Weight: NullableNull[int64]()}, "weightWidget", "weight"},
 	}
 	for _, tc := range cases {
@@ -237,6 +237,40 @@ func TestApplyWorkItemWidgets_NegativeWeight_IsRefused(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "weight") || !strings.Contains(err.Error(), "-1") {
 		t.Errorf("error %q does not name the weight and quote the value", err)
+	}
+}
+
+// TestApplyWorkItemWidgets_HealthStatusRemoval_TakesTheFlagAlone verifies the
+// health status is removed by clear_health_status and by nothing else: the
+// empty string that removed it before the flag (issue 1302) is refused naming
+// the flag, and the flag beside a health status is refused as a call that
+// both sets and removes it. Each refusal is made before any option is set
+// (issue 1508).
+func TestApplyWorkItemWidgets_HealthStatusRemoval_TakesTheFlagAlone(t *testing.T) {
+	empty, onTrack := "", "onTrack"
+	cases := []struct {
+		name string
+		in   WorkItemWidgetInputs
+		want error
+	}{
+		{"empty health status", WorkItemWidgetInputs{HealthStatus: &empty}, errEmptyHealthStatus},
+		{"flag beside a health status", WorkItemWidgetInputs{HealthStatus: &onTrack, ClearHealthStatus: true}, errHealthStatusAndClear},
+		{"flag beside an empty health status", WorkItemWidgetInputs{HealthStatus: &empty, ClearHealthStatus: true}, errHealthStatusAndClear},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var opts gl.UpdateWorkItemOptions
+			removals, err := ApplyWorkItemWidgets(&opts, tc.in)
+			if !errors.Is(err, tc.want) {
+				t.Fatalf("ApplyWorkItemWidgets() error = %v, want %v", err, tc.want)
+			}
+			if removals != nil || opts.HealthStatus != nil {
+				t.Errorf("ApplyWorkItemWidgets() = removal %t, health status %v, want neither", removals != nil, opts.HealthStatus)
+			}
+			if !strings.Contains(err.Error(), "clear_health_status") {
+				t.Errorf("error %q does not name clear_health_status", err)
+			}
+		})
 	}
 }
 
