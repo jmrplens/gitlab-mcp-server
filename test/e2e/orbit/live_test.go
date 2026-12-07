@@ -40,7 +40,10 @@
 // answers the skills, the named queries, the context and the search only to a
 // user with an Orbit-enabled namespace. The top-level group's Orbit access and
 // trial answer either way, since they are what says which, so
-// [testOrbitLiveAccess] always runs.
+// [testOrbitLiveAccess] always runs; GitLab answers them to the group's Owner
+// alone, so it skips, naming the token's role, when GitLab answers them null
+// to a token below Owner that it serves Orbit to through a subgroup, as
+// gitlab-community does the fixture account since 2026-12-07.
 //
 // # Build tag
 //
@@ -210,8 +213,9 @@ func newLiveClient(t *testing.T) *gitlabclient.Client {
 // summarize runs a single live check under a 60s timeout, logs a
 // short PASS/FAIL summary, and records the result as a subtest of t.
 // The fn is expected to return a JSON-marshalable value or an error. An
-// error wrapping [errNotServed], which only [skipUnlessServed] returns,
-// skips the subtest with GitLab's answer instead of failing it.
+// error wrapping [errNotServed], which only [skipUnlessServed] returns, or
+// [errNotOwner], which only [topLevelAccess] returns, skips the subtest with
+// GitLab's answer instead of failing it.
 //
 // The 60s budget is wide enough to absorb a slow /api/v4/orbit/query
 // response (a shortest path can scan a non-trivial slice of the graph
@@ -225,7 +229,7 @@ func summarize(t *testing.T, name string, fn func(context.Context) (any, error))
 		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 		defer cancel()
 		out, err := fn(ctx)
-		if errors.Is(err, errNotServed) {
+		if errors.Is(err, errNotServed) || errors.Is(err, errNotOwner) {
 			t.Skipf("SKIP %s: %v", name, err)
 		}
 		if err != nil {
@@ -677,34 +681,123 @@ func accessState(access *orbit.GraphStatusAccess) string {
 }
 
 // testOrbitLiveAccess exercises [GraphStatus] on the fixture namespace's
-// top-level group, the one namespace GitLab answers Orbit access and trial for.
-// It runs whether or not GitLab.com serves Orbit there, since the access is
-// the answer that says which: a group without access is answered with its
-// access and no index rather than refused. It needs the fixture account to
-// own the group, since GitLab answers the access to the Owner role alone. It
-// does not hold the index to the access state: GitLab decides the index from
-// the add-on and the trial it recorded, and the state partly from
-// CustomersDot, so an index can come under TRIAL_STATUS_UNAVAILABLE or a
-// trial that has just ended, and the summary reports both.
+// top-level group, the one namespace GitLab answers Orbit access and trial for,
+// through [topLevelAccess]. It runs whether or not GitLab.com serves Orbit
+// there, since the access is the answer that says which: a group without
+// access is answered with its access and no index rather than refused.
 func testOrbitLiveAccess(t *testing.T, client *gitlabclient.Client, namespace string) {
 	t.Helper()
 	topLevel, _, _ := strings.Cut(namespace, "/")
 	summarize(t, "GraphStatus_top_level_access", func(ctx context.Context) (any, error) {
-		out, err := orbit.GraphStatus(ctx, client, orbit.GraphStatusInput{FullPath: topLevel})
-		if err != nil {
-			return nil, err
-		}
-		if out.Access == nil {
-			return nil, fmt.Errorf("GitLab.com answered no Orbit access for the top-level group %s, which it reports to a token that can read the group's Orbit setting, the Owner role", topLevel)
-		}
-		indexed := out.HasIndex()
-		trial := "<nil>"
-		if out.Trial != nil {
-			trial = out.Trial.State
-		}
-		return fmt.Sprintf("group=%s access=%s turn_on_denial_reason=%s trial=%s indexed=%t",
-			topLevel, accessState(out.Access), out.Access.TurnOnDenialReason, trial, indexed), nil
+		return topLevelAccess(ctx, client, topLevel)
 	})
+}
+
+// topLevelAccess asks the graph status handler for the Orbit access and trial
+// of the top-level group topLevel and returns the summary the subtest logs. It
+// does not hold the index to the access state: GitLab decides the index from
+// the add-on and the trial it recorded, and the state partly from
+// CustomersDot, so an index can come under TRIAL_STATUS_UNAVAILABLE or a
+// trial that has just ended, and the summary reports both.
+//
+// GitLab answers the access and the trial to the group's Owner alone
+// (read_orbit_setting and read_orbit_trial), and the fixture account is not
+// the Owner of every top-level group it can run the suite under: since
+// 2026-12-07 the fixtures are read under gitlab-community, whose Orbit
+// enablement GitLab.com serves the account through a membership below Owner.
+// So an access the handler does not report, whether it reports an index
+// beside it or answers null ([orbit.ErrOrbitUnavailable]), is handed to
+// [accessWithheldBelowOwner], which asks GitLab for the token's role there and
+// skips only below Owner. Any other error is returned for the subtest to fail
+// on. TestTopLevelAccess_AnAccessTheHandlerDoesNotReport_SkipsOnlyBelowTheOwnerRole
+// holds it able to fail.
+func topLevelAccess(ctx context.Context, client *gitlabclient.Client, topLevel string) (any, error) {
+	out, err := orbit.GraphStatus(ctx, client, orbit.GraphStatusInput{FullPath: topLevel})
+	if err != nil && !errors.Is(err, orbit.ErrOrbitUnavailable) {
+		return nil, err
+	}
+	if err != nil || out.Access == nil {
+		return nil, accessWithheldBelowOwner(ctx, client, topLevel)
+	}
+	trial := "<nil>"
+	if out.Trial != nil {
+		trial = out.Trial.State
+	}
+	return fmt.Sprintf("group=%s access=%s turn_on_denial_reason=%s trial=%s indexed=%t",
+		topLevel, accessState(out.Access), out.Access.TurnOnDenialReason, trial, out.HasIndex()), nil
+}
+
+// errNotOwner is what [accessWithheldBelowOwner] wraps its answer in when
+// GitLab answered no Orbit access for a top-level group because the token is
+// below the Owner role there, which [summarize] skips on.
+var errNotOwner = errors.New("GitLab answers a top-level group's Orbit access and trial to its Owner alone")
+
+// ownerAccessLevel is the integer GitLab gives the Owner role in
+// AccessLevel.integerValue.
+const ownerAccessLevel = 50
+
+// topLevelRoleDocument asks GitLab for the token's role in a top-level group
+// and for the part of the group's Orbit setting GitLab answers a member below
+// the Owner role: whether Orbit is turned on, and the access, which it answers
+// null there.
+const topLevelRoleDocument = `query OrbitLiveTopLevelRole($fullPath: ID!) {
+  group(fullPath: $fullPath) { maxAccessLevel { integerValue stringValue } orbit { enabled access { state } } }
+}`
+
+// accessWithheldBelowOwner asks GitLab's GraphQL API, with
+// [topLevelRoleDocument] decoded into no handler's types, for the token's role
+// in topLevel and its Orbit setting, after the handler reported no access
+// there. It returns an error wrapping [errNotOwner] only when the role is below
+// Owner, GitLab answers the access null too, and Orbit is turned on, which is
+// what a member below Owner can see: the access is then withheld by GitLab's
+// own rule rather than lost by the handler. Every other answer is an error the
+// subtest fails on: no group or no role, no enabled, Orbit turned off, an
+// access GitLab answers where the handler reported none, an Owner answered no
+// access, or a failure to ask.
+func accessWithheldBelowOwner(ctx context.Context, client *gitlabclient.Client, topLevel string) error {
+	op := "asking GitLab for this token's role in " + topLevel
+	var answer struct {
+		Data struct {
+			Group *struct {
+				MaxAccessLevel *struct {
+					IntegerValue int    `json:"integerValue"`
+					StringValue  string `json:"stringValue"`
+				} `json:"maxAccessLevel"`
+				Orbit *struct {
+					Enabled *bool `json:"enabled"`
+					Access  *struct {
+						State string `json:"state"`
+					} `json:"access"`
+				} `json:"orbit"`
+			} `json:"group"`
+		} `json:"data"`
+		Errors []toolutil.GraphQLError `json:"errors"`
+	}
+	query := gl.GraphQLQuery{Query: topLevelRoleDocument, Variables: map[string]any{"fullPath": topLevel}}
+	if _, err := client.GL().GraphQL.Do(query, &answer, gl.WithContext(ctx)); err != nil {
+		return fmt.Errorf("%s: %w", op, err)
+	}
+	if err := toolutil.GraphQLTopLevelError(op, answer.Errors); err != nil {
+		return err
+	}
+	group := answer.Data.Group
+	if group == nil || group.MaxAccessLevel == nil {
+		return fmt.Errorf("%s: GitLab answered no group, or no role in it", op)
+	}
+	role := group.MaxAccessLevel.StringValue
+	if group.Orbit == nil || group.Orbit.Enabled == nil {
+		return fmt.Errorf("GitLab answered no Orbit enabled for the top-level group %s, which it answers to the role %s there", topLevel, role)
+	}
+	if !*group.Orbit.Enabled {
+		return fmt.Errorf("GitLab answers Orbit turned off for the top-level group %s, so nothing under it is served", topLevel)
+	}
+	if group.Orbit.Access != nil {
+		return fmt.Errorf("GitLab, asked again, answered the Orbit access %s for the top-level group %s where the handler reported none: the absent access is the handler's reading", group.Orbit.Access.State, topLevel)
+	}
+	if group.MaxAccessLevel.IntegerValue >= ownerAccessLevel {
+		return fmt.Errorf("GitLab.com answered no Orbit access for the top-level group %s to a token with the role %s there, which it reports the access to", topLevel, role)
+	}
+	return fmt.Errorf("%w: this token's role in %s is %s, and Orbit is turned on there", errNotOwner, topLevel, role)
 }
 
 // testOrbitLiveReadOnlyHandlers exercises [Status], [Schema], and
@@ -1552,13 +1645,100 @@ func TestFixtureNamespaceServed_AnIndexTheHandlerDoesNotReport_IsAskedOfGitLabAg
 	}
 }
 
+// TestTopLevelAccess_AnAccessTheHandlerDoesNotReport_SkipsOnlyBelowTheOwnerRole
+// holds the top-level access subtest able to fail: the graph status handler is
+// run against a stand-in that answers its document for the top-level group
+// with GitLab's answer to a member below Owner (Orbit turned on, the access,
+// the trial and the index null), with the index and no access beside it, with
+// an access, or with a refusal, and answers the subtest's own role document
+// ([topLevelRoleDocument]) with a role, Orbit's enabled and the access. Only a
+// role below Owner with Orbit turned on and the access null again skips, as
+// gitlab-community answered the fixture account on 2026-12-07 (NO_ACCESS at the
+// root, which a share from a subgroup does not count); an Owner answered no
+// access, an access GitLab answers where the handler reported none, no enabled,
+// Orbit turned off, no group, a server fault and a GraphQL error fail, and an
+// access the handler reports passes without a second ask. It needs no network
+// and no token.
+func TestTopLevelAccess_AnAccessTheHandlerDoesNotReport_SkipsOnlyBelowTheOwnerRole(t *testing.T) {
+	const (
+		belowOwner  = `{"data":{"group":{"orbit":{"enabled":true,"enabledAt":null,"access":null,"trial":null,"indexing":null,"itemCounts":null}},"project":null}}`
+		indexNoAcc  = `{"data":{"group":{"orbit":{"enabled":true,"enabledAt":null,"access":null,"trial":null,"indexing":{"state":"READY"},"itemCounts":null}},"project":null}}`
+		withAccess  = `{"data":{"group":{"orbit":{"enabled":false,"access":{"state":"TRIAL_NOT_ELIGIBLE","reason":null,"turn_on_denial_reason":"PURCHASE_REQUIRED"},"trial":null,"indexing":null,"itemCounts":null}},"project":null}}`
+		noAccess    = `{"data":{"group":{"maxAccessLevel":{"integerValue":0,"stringValue":"NO_ACCESS"},"orbit":{"enabled":true,"access":null}}}}`
+		developer   = `{"data":{"group":{"maxAccessLevel":{"integerValue":30,"stringValue":"DEVELOPER"},"orbit":{"enabled":true,"access":null}}}}`
+		owner       = `{"data":{"group":{"maxAccessLevel":{"integerValue":50,"stringValue":"OWNER"},"orbit":{"enabled":true,"access":null}}}}`
+		accessAgain = `{"data":{"group":{"maxAccessLevel":{"integerValue":30,"stringValue":"DEVELOPER"},"orbit":{"enabled":true,"access":{"state":"LICENSED"}}}}}`
+		noEnabled   = `{"data":{"group":{"maxAccessLevel":{"integerValue":30,"stringValue":"DEVELOPER"},"orbit":{"enabled":null,"access":null}}}}`
+		orbitNull   = `{"data":{"group":{"maxAccessLevel":{"integerValue":30,"stringValue":"DEVELOPER"},"orbit":null}}}`
+		turnedOff   = `{"data":{"group":{"maxAccessLevel":{"integerValue":30,"stringValue":"DEVELOPER"},"orbit":{"enabled":false,"access":null}}}}`
+	)
+	// What the subtest makes of an answer: it passes, skips or fails.
+	const (
+		pass = "pass"
+		skip = "skip"
+		fail = "fail"
+	)
+	tests := []struct {
+		name          string
+		handlerStatus int
+		handler       string
+		againStatus   int
+		again         string
+		want          string
+		wantAsked     bool
+	}{
+		{name: "a token with no role at the root, as gitlab-community answers", handler: belowOwner, again: noAccess, want: skip, wantAsked: true},
+		{name: "a Developer of the top-level group", handler: belowOwner, again: developer, want: skip, wantAsked: true},
+		{name: "an index the handler reports with no access beside it", handler: indexNoAcc, again: developer, want: skip, wantAsked: true},
+		{name: "an Owner answered no access", handler: belowOwner, again: owner, want: fail, wantAsked: true},
+		{name: "an access GitLab answers where the handler reported none", handler: belowOwner, again: accessAgain, want: fail, wantAsked: true},
+		{name: "no enabled", handler: belowOwner, again: noEnabled, want: fail, wantAsked: true},
+		{name: "no Orbit setting", handler: belowOwner, again: orbitNull, want: fail, wantAsked: true},
+		{name: "Orbit turned off", handler: belowOwner, again: turnedOff, want: fail, wantAsked: true},
+		{name: "no group", handler: belowOwner, again: `{"data":{"group":null}}`, want: fail, wantAsked: true},
+		{name: "asking GitLab again meets a server fault", handler: belowOwner, againStatus: http.StatusInternalServerError, again: `{"message":"500 Internal Server Error"}`, want: fail, wantAsked: true},
+		{name: "asking GitLab again meets a GraphQL error", handler: belowOwner, again: `{"data":null,"errors":[{"message":"Internal server error"}]}`, want: fail, wantAsked: true},
+		{name: "the access the handler reports to an Owner", handler: withAccess, want: pass},
+		{name: "the token refused", handlerStatus: http.StatusUnauthorized, handler: `{"message":"401 Unauthorized"}`, want: fail},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			handlerStatus, againStatus := http.StatusOK, http.StatusOK
+			if tt.handlerStatus != 0 {
+				handlerStatus = tt.handlerStatus
+			}
+			if tt.againStatus != 0 {
+				againStatus = tt.againStatus
+			}
+			var asked atomic.Int32
+			client := testutil.NewTestClient(t, askedAgainStandIn(t, handlerStatus, tt.handler, againStatus, tt.again, &asked))
+			_, err := topLevelAccess(context.Background(), client, "gitlab-community")
+			got := fail
+			switch {
+			case err == nil:
+				got = pass
+			case errors.Is(err, errNotOwner):
+				got = skip
+			}
+			if got != tt.want {
+				t.Errorf("topLevelAccess() error = %v, read as %s, want %s", err, got, tt.want)
+			}
+			if gotAsked := asked.Load() > 0; gotAsked != tt.wantAsked {
+				t.Errorf("GitLab asked again = %t, want %t", gotAsked, tt.wantAsked)
+			}
+		})
+	}
+}
+
 // askedAgainStandIn is the GitLab of
-// TestSkipUnlessServed_ANullTheHandlerReports_IsAskedOfGitLabAgain and
-// TestFixtureNamespaceServed_AnIndexTheHandlerDoesNotReport_IsAskedOfGitLabAgain:
+// TestSkipUnlessServed_ANullTheHandlerReports_IsAskedOfGitLabAgain,
+// TestFixtureNamespaceServed_AnIndexTheHandlerDoesNotReport_IsAskedOfGitLabAgain
+// and TestTopLevelAccess_AnAccessTheHandlerDoesNotReport_SkipsOnlyBelowTheOwnerRole:
 // it refuses the Orbit MCP endpoint as GitLab.com refuses an account it does
 // not serve, answers a handler's GraphQL document with handlerStatus and
-// handlerAnswer, and answers the gate's own document ([orbitField] and
-// [orbitIndexDocument]), counted in asked, with againStatus and again.
+// handlerAnswer, and answers the gate's own document ([orbitField],
+// [orbitIndexDocument] and [topLevelRoleDocument]), counted in asked, with
+// againStatus and again.
 func askedAgainStandIn(t *testing.T, handlerStatus int, handlerAnswer string, againStatus int, again string, asked *atomic.Int32) http.Handler {
 	t.Helper()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

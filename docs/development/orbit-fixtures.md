@@ -12,7 +12,7 @@ behind the `orbitlive` build tag and require `GITLAB_COM_TOKEN` in the
 environment. This document explains the data they expect and how to
 re-provision it.
 
-The file holds 19 tests and 131 subtests, and every query they send but one is written in GQL, the only query language GitLab.com has accepted since 2026-10-15 (issue 1414). One subtest checks that the query language GitLab.com describes is the GQL `orbit.query` teaches, and another sends the one exception, a query written in the JSON DSL GitLab.com removed on 2026-10-27, as text, and checks what the caller is told when GitLab.com refuses it. One test holds the licensing tier the server detects to at least the tier of the plan GitLab.com reports for the fixture namespace's top-level group (issue 1224), which Orbit access has no part in since GitLab.com grants it by add-on or trial whatever the plan; the member who does not administer a paid group, the case issue 1224 was found in, is held by `TestDetectTier_GitLabDotComMember_ResolvesTheTopLevelGroupsPlan` in `internal/gitlab`. One holds the release GitLab.com reports to the fine-grained action table's own release or the prerelease right after it (issue 1023), so GitLab.com moving past the table fails a run, and another holds that rule against a stand-in table with no network. One measures the query route against a token carrying `read_api` alone and runs only with `GITLAB_COM_READ_API_TOKEN`, and another holds that measurement's reading of GitLab's refusal against a stand-in, with no network. One runs the nine reads issues 1209, 1586 and 1587 added, and two hold against a stand-in, with no network, that its response format and command list subtests fail on an answer with no version, schema or command they read. Two hold against a stand-in, with no network, that a subtest reading what the fixture setup provisions fails on an answer with no row, and that the `SKIP` and `LIMIT` subtest passes only on the second project of the namespace by id (issue 1588). The last three hold against a stand-in, with no network, which answers make a subtest skip because GitLab.com does not serve Orbit to the token, that a null a handler reports makes it skip only when GitLab, asked again, answers null too, and that an index the graph status handler does not report skips a test that needs the fixture namespace only when GitLab, asked again, answers that index null too (see [Access since Orbit's general availability](#access-since-orbits-general-availability)).
+The file holds 20 tests and 144 subtests, and every query they send but one is written in GQL, the only query language GitLab.com has accepted since 2026-10-15 (issue 1414). One subtest checks that the query language GitLab.com describes is the GQL `orbit.query` teaches, and another sends the one exception, a query written in the JSON DSL GitLab.com removed on 2026-10-27, as text, and checks what the caller is told when GitLab.com refuses it. One test holds the licensing tier the server detects to at least the tier of the plan GitLab.com reports for the fixture namespace's top-level group (issue 1224), which Orbit access has no part in since GitLab.com grants it by add-on or trial whatever the plan; the member who does not administer a paid group, the case issue 1224 was found in, is held by `TestDetectTier_GitLabDotComMember_ResolvesTheTopLevelGroupsPlan` in `internal/gitlab`. One holds the release GitLab.com reports to the fine-grained action table's own release or the prerelease right after it (issue 1023), so GitLab.com moving past the table fails a run, and another holds that rule against a stand-in table with no network. One measures the query route against a token carrying `read_api` alone and runs only with `GITLAB_COM_READ_API_TOKEN`, and another holds that measurement's reading of GitLab's refusal against a stand-in, with no network. One runs the nine reads issues 1209, 1586 and 1587 added, and two hold against a stand-in, with no network, that its response format and command list subtests fail on an answer with no version, schema or command they read. Two hold against a stand-in, with no network, that a subtest reading what the fixture setup provisions fails on an answer with no row, and that the `SKIP` and `LIMIT` subtest passes only on the second project of the namespace by id (issue 1588). The last four hold against a stand-in, with no network, which answers make a subtest skip because GitLab.com does not serve Orbit to the token, that a null a handler reports makes it skip only when GitLab, asked again, answers null too, that an index the graph status handler does not report skips a test that needs the fixture namespace only when GitLab, asked again, answers that index null too, and that a top-level group's Orbit access the handler does not report skips its subtest only when the token is below the Owner role there and GitLab answers Orbit turned on (see [Access since Orbit's general availability](#access-since-orbits-general-availability)).
 
 ## The fixture namespace
 
@@ -177,12 +177,14 @@ while the script said it had merged it.
 The namespace may be a subgroup, as the default
 `jmrp-oss/orbit-fixtures` is: the setup looks each project up by its
 full path with every slash encoded. It creates the projects public, as
-`jmrp-oss` requires; set `ORBIT_FIXTURES_VISIBILITY=private` for a
-private group of your own, since GitLab refuses a public project in a
-private group: a non-public visibility is refused outright under
-`jmrp-oss`, which allows one private project, whether the namespace
-names it by its path, in any case, or by a numeric group id, since the
-group GitLab resolves is checked again before anything is written.
+`jmrp-oss` requires and as they are to live under `gitlab-community`;
+set `ORBIT_FIXTURES_VISIBILITY=private` for a private group of your own,
+since GitLab refuses a public project in a private group: a non-public
+visibility is refused outright under `jmrp-oss`, which allows one
+private project, and under `gitlab-community`, the community's shared
+group, whether the namespace names the group by its path, in any case,
+or by a numeric group id, since the group GitLab resolves is checked
+again before anything is written.
 `make orbit-setup-fixtures`
 and `make test-e2e-gitlab-com` hand this setting and the others on from
 their command line, else the environment, else `.env` (see the
@@ -268,6 +270,51 @@ token until about 09:32 UTC, and by 09:51 UTC `serviceStatus` answered
 maintainer's decision and has not been taken; the Orbit team was asked in
 gitlab-org/orbit/knowledge-graph#1425.
 
+#### Access through gitlab-community since 2026-12-07
+
+The Orbit team answered there on 2026-12-07: Orbit has been turned on
+for the `gitlab-community` group since 2026-11-25, and will not be for
+`jmrp-oss`. The fixture account is served Orbit through it, as a
+Developer of `gitlab-community/community-members` and, through that
+group's shares, of `community-projects` and `gitlab-org` below the same
+root. Read with `GITLAB_COM_TOKEN` that day:
+
+- the service status answered `HEALTHY` at Orbit 1.11.0, the schema
+  loaded, and the tools of the Orbit MCP endpoint answered;
+- Orbit's `enabled` is `true` on every `gitlab-community` group, and
+  the index is `READY` in `community-members` (6 projects indexed),
+  `community-projects` (1808) and `gitlab-org` (94);
+- a query bounded to `gitlab-community/` returns rows;
+- at the root, `graph_status` answers the access, the trial and the index
+  `null`, since GitLab answers the access and the trial to the group's
+  Owner alone and reports the account's role there as `NO_ACCESS` (the
+  role it reports, `maxAccessLevel`, counts only a membership of the
+  group itself, and the account holds none at the root).
+
+With `ORBIT_FIXTURES_NAMESPACE=gitlab-community/community-members` the
+`FixtureNamespace` group of `TestOrbitLiveGitLabCom` passes 10 of 10, and
+the subtests that read what the setup provisions fail, since no fixture
+project exists under `gitlab-community` yet. The fixtures move there
+once a `gitlab-community` Owner grants the account a subgroup it can
+create projects in: the account cannot create a project anywhere under
+`gitlab-community` today, since in every group its role is below the one
+the group's project creation level requires. GitLab counts a share for
+that, and the account is a Guest at the root through the share of
+`community-members` at Guest, where the level is `maintainer`; a direct
+Developer of `community-members`, where it is `owner`; and a Developer
+of `community-projects` and `gitlab-org` through the share of
+`community-members` at Developer, where it is `maintainer`. The one
+subgroup whose level is `developer`,
+`community-projects/2026-02-ai-hackathon`, is archived. The two
+projects of `jmrp-oss/orbit-fixtures` are then transferred into that
+subgroup, which keeps their merge request, issues, pipelines and
+detected vulnerabilities and runs no new pipeline, and a transfer moved the
+projects' nodes within about three minutes on 2026-10-26 (below). Until
+then the default namespace stays `jmrp-oss/orbit-fixtures`, the
+committed record keeps its recording of 2026-10-29, and a run against
+`gitlab-community` is made by hand with an `ORBIT_FIXTURES_NAMESPACE`
+override.
+
 The live suite skips a subtest when GitLab.com does not serve it Orbit,
 naming GitLab's answer, and fails it on any other error, since that says
 something about the handler. A subtest that needs the fixture namespace
@@ -311,7 +358,16 @@ recorded, which an hourly job ends after CustomersDot does, so an index can
 still come under `TRIAL_STATUS_UNAVAILABLE` or a trial that has just ended.
 The live suite asks it in `GraphStatus_top_level_access`, which runs with
 or without access and reports the state, the trial and whether an index
-came.
+came. When the handler reports no access there, the subtest asks GitLab
+again, with a document of its own, for the token's role in the group and
+for the group's Orbit `enabled` and `access`: it skips, naming the role,
+only when the role is below Owner, the access is `null` again and Orbit
+is turned on, which is what `gitlab-community` answers the fixture
+account. An Owner answered no access, an access GitLab answers where the
+handler reported none, no `enabled`, Orbit turned off, no group and a
+failure to ask still fail it, and
+`TestTopLevelAccess_AnAccessTheHandlerDoesNotReport_SkipsOnlyBelowTheOwnerRole`
+holds that reading against a stand-in.
 
 Renaming or moving the group does not reach the projects' nodes. When
 `plens1` became `gitlab-mcp-server-orbit-fixtures` on 2026-10-26, the
