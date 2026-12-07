@@ -322,7 +322,7 @@ func TestGitHubToken_TheWorkflowsTokenFirst(t *testing.T) {
 // the repository's own routes and sdk reports against a stand-in GitHub that
 // answers every issue open, and holds it to asking about each issue the
 // tracked rows name, once: the domain issues of R-ROUTE's family rows
-// (#1607 and #1614). The identifier issue of
+// (#1614). The identifier issue of
 // the sdk scope (#1602) left the list when the three user inputs it tracked
 // were widened, which retired the last of its rows. R-ROUTE's waves retired
 // the domain issues as their last routes were reached: wave 1 the feature
@@ -335,8 +335,10 @@ func TestGitHubToken_TheWorkflowsTokenFirst(t *testing.T) {
 // request (#1608), merge request review (#1609) and security policy (#1618)
 // issues, wave 5 the virtual registry (#1616) and GitLab Duo (#1619)
 // issues, and the first layer of the stack after it the project (#1606),
-// package (#1615), vulnerability (#1617) and Orbit (#1209) issues, and its
-// third layer the group (#1605) issue.
+// package (#1615), vulnerability (#1617) and Orbit (#1209) issues, its
+// third layer the group (#1605) issue, and its fifth layer, with the work
+// item REST actions (notes, discussions, relations and children), the
+// issue and work item (#1607) issue.
 // A report field the check reads under another name would leave those rows
 // unasked, which is what this catches. A change that tracks a row under a
 // new issue, or retires the last row of one, changes the list here.
@@ -350,7 +352,7 @@ func TestCheckTrackedIssues_TheTree_AsksAboutEveryTrackedIssue(t *testing.T) {
 	if err := checkTrackedIssues(context.Background(), output); err != nil {
 		t.Fatalf("checkTrackedIssues on the tree: %v", err)
 	}
-	want := []int{1607, 1614}
+	want := []int{1614}
 	asked, _ := github.requests()
 	slices.Sort(asked)
 	if !reflect.DeepEqual(asked, want) {

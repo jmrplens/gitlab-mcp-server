@@ -8,8 +8,6 @@ import "net/http"
 // The issues the tracked rows name, one per domain of the catalog. Each
 // tracks every route of its domain the table declares tracked.
 const (
-	// issueIssueRoutes tracks the issue and work item routes no action reaches.
-	issueIssueRoutes = 1607
 	// issueAdminRoutes tracks the administration routes no action reaches.
 	issueAdminRoutes = 1614
 )
@@ -128,7 +126,7 @@ var routeFamilies = []routeFamily{
 	// The project domain tracks no route: issue 1606's are all reached, and
 	// the three deprecated label spellings it listed are answered by the
 	// deprecated-spelling rule (rules.go).
-	// The issue and work item domain (issueIssueRoutes). The classic issue
+	// The issue and work item domain, which tracks no route. The classic issue
 	// REST routes issue 1940 tracked are reached: issue.metric_image_list,
 	// metric_image_upload, metric_image_update and metric_image_delete,
 	// issue.event_issue_weight_get, issue.user_agent_detail,
@@ -138,7 +136,12 @@ var routeFamilies = []routeFamily{
 	// discussion, issue 1941 tracked, are reached by issue.work_item_note_*,
 	// issue.namespace_work_item_note_*, issue.work_item_discussion_*,
 	// issue.namespace_work_item_discussion_* and
-	// issue.group_work_item_discussion_resolve.
+	// issue.group_work_item_discussion_resolve. The work item REST lists of
+	// issue 1942 are reached too: the children of a project's and a
+	// namespace's work item (issue.work_item_child_* and
+	// issue.namespace_work_item_child_*) and the nine relation lists at each
+	// of the three scopes (issue.work_item_*_list,
+	// issue.namespace_work_item_*_list and issue.group_work_item_*_list).
 	overGraphQL([]string{"issue.work_item_list"}, 3, on(http.MethodGet), "/*/*/-/work_items",
 		"lists the work items of a group, a project or a namespace through the REST API GitLab serves behind the work_item_rest_api flag, which issue.work_item_list does over GraphQL"),
 	overGraphQL([]string{"issue.work_item_create"}, 3, on(http.MethodPost), "/*/*/-/work_items",
@@ -167,28 +170,6 @@ var routeFamilies = []routeFamily{
 		"lists the children of a group's work item through the REST API GitLab serves behind the work_item_rest_api flag, which group.epic_issue_list does over GraphQL"),
 	overGraphQL([]string{"group.epic_issue_update"}, 1, on(http.MethodPut), "/groups/*/-/work_items/*/children/*",
 		"reorders a child of a group's work item through the REST API GitLab serves behind the work_item_rest_api flag, which group.epic_issue_update does over GraphQL"),
-	tracked(issueIssueRoutes, 2, on(http.MethodGet, http.MethodPut), "/projects/*/-/work_items/*/children/**",
-		"lists and reorders the children of a project's work item through the REST API GitLab serves behind the work_item_rest_api flag; issue.work_item_get publishes the first page of them, and no action lists or reorders them"),
-	tracked(issueIssueRoutes, 2, on(http.MethodGet, http.MethodPut), "/namespaces/*/-/work_items/*/children/**",
-		"lists and reorders the children of a work item of a namespace named by its ID through the REST API GitLab serves behind the work_item_rest_api flag; issue.work_item_get publishes the first page of them, and no action lists or reorders them through this API"),
-	tracked(issueIssueRoutes, 3, on(http.MethodGet), "/*/*/-/work_items/*/award_emoji",
-		"lists a work item's emoji reactions through the REST API GitLab serves behind the work_item_rest_api flag"),
-	tracked(issueIssueRoutes, 3, on(http.MethodGet), "/*/*/-/work_items/*/closing_merge_requests",
-		"lists the merge requests that close a work item through the REST API GitLab serves behind the work_item_rest_api flag"),
-	tracked(issueIssueRoutes, 3, on(http.MethodGet), "/*/*/-/work_items/*/current_user_todos",
-		"lists the caller's to-do items on a work item through the REST API GitLab serves behind the work_item_rest_api flag"),
-	tracked(issueIssueRoutes, 3, on(http.MethodGet), "/*/*/-/work_items/*/email_participants",
-		"lists a work item's email participants through the REST API GitLab serves behind the work_item_rest_api flag"),
-	tracked(issueIssueRoutes, 3, on(http.MethodGet), "/*/*/-/work_items/*/feature_flags",
-		"lists the feature flags linked to a work item through the REST API GitLab serves behind the work_item_rest_api flag"),
-	tracked(issueIssueRoutes, 3, on(http.MethodGet), "/*/*/-/work_items/*/linked_items",
-		"lists the items linked to a work item through the REST API GitLab serves behind the work_item_rest_api flag; issue.work_item_get publishes the first page of them, and no action lists them"),
-	tracked(issueIssueRoutes, 3, on(http.MethodGet), "/*/*/-/work_items/*/linked_resources",
-		"lists the resources linked to a work item through the REST API GitLab serves behind the work_item_rest_api flag"),
-	tracked(issueIssueRoutes, 3, on(http.MethodGet), "/*/*/-/work_items/*/related_branches",
-		"lists the branches related to a work item through the REST API GitLab serves behind the work_item_rest_api flag"),
-	tracked(issueIssueRoutes, 3, on(http.MethodGet), "/*/*/-/work_items/*/related_merge_requests",
-		"lists the merge requests related to a work item through the REST API GitLab serves behind the work_item_rest_api flag"),
 	// The administration domain (issueAdminRoutes).
 	tracked(issueAdminRoutes, 7, on(), "/admin/active_context/**",
 		"an administrator manages ActiveContext, the index of code embeddings GitLab Duo searches: lists its connections and activates or deactivates one, updates a collection's options and the namespaces it indexes, and clears or replays its dead queue"),

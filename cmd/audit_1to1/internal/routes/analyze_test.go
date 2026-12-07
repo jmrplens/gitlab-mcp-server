@@ -1254,7 +1254,7 @@ var protocolDownloads = map[string]string{
 // MLflow's, the GitLab Runner's, GitLab Duo's clients', an MCP client's or the
 // Snowplow collector's protocol is client-protocol, and the rest
 // is tracked by the issue of its domain, an administrator's, a GitLab.com
-// and a tier's route among them, under 3 issues, one for each of 3
+// and a tier's route among them, under 1 issue, one for each of 1
 // domains of the catalog. A download is tracked even where its protocol is
 // client-protocol: a client-protocol route serves an index, a metadata
 // document, the URL or the location of the content, or takes an upload, and
@@ -1285,9 +1285,9 @@ func TestRun_Repository_AdjudicatesEveryRouteNoActionReaches(t *testing.T) {
 			mislabeled = append(mislabeled, route.Route)
 		}
 	}
-	want := map[string]int{categoryTracked: 120, categoryClientProtocol: 176, categoryCoveredByGraphQL: 51}
-	if !reflect.DeepEqual(categories, want) || len(issues) != 2 {
-		t.Errorf("declared %v under %d issues; want %v under one issue for each of 2 catalog domains", categories, len(issues), want)
+	want := map[string]int{categoryTracked: 89, categoryClientProtocol: 176, categoryCoveredByGraphQL: 51}
+	if !reflect.DeepEqual(categories, want) || len(issues) != 1 {
+		t.Errorf("declared %v under %d issues; want %v under one issue for each of 1 catalog domain", categories, len(issues), want)
 	}
 	if len(public) != 0 || len(mislabeled) != 0 {
 		t.Errorf("%d public_endpoint routes tracked, want none; routes whose reason says they are public and they are not, or the reverse: %q", len(public), mislabeled)
@@ -1345,9 +1345,11 @@ func protocolProblems(report Report) (astray, unused []string) {
 // every scope. A group's work item's discussions, notes and children are
 // covered by the group.epic_* actions too, whose GraphQL reads any work item
 // of the group by its iid, whatever its type. The notes and discussions of a
-// project's and a namespace's work item, and the resolution of a group's
-// work item discussion, are reached by the work item REST actions, so they
-// are no longer answered here. The rest is tracked.
+// project's and a namespace's work item, the resolution of a group's work
+// item discussion (issue 1941), the relation lists of every scope and the
+// children of a project's and a namespace's work item (issue 1942) are
+// reached by the work item REST actions, so they are no longer answered
+// here, and no work item route is left tracked.
 func TestRun_Repository_HoldsTheWorkItemRoutesToTheActionsThatDoTheirOperation(t *testing.T) {
 	report := repositoryReport(t)
 	got := map[string]map[string]int{}
@@ -1369,9 +1371,9 @@ func TestRun_Repository_HoldsTheWorkItemRoutesToTheActionsThatDoTheirOperation(t
 		}
 	}
 	want := map[string]map[string]int{
-		"groups":     {categoryCoveredByGraphQL: 22, categoryTracked: 9},
-		"projects":   {categoryCoveredByGraphQL: 7, categoryTracked: 11},
-		"namespaces": {categoryCoveredByGraphQL: 7, categoryTracked: 11},
+		"groups":     {categoryCoveredByGraphQL: 22},
+		"projects":   {categoryCoveredByGraphQL: 7},
+		"namespaces": {categoryCoveredByGraphQL: 7},
 	}
 	if !reflect.DeepEqual(got, want) || len(astray) != 0 {
 		t.Errorf("work item routes by scope and category = %v, want %v; covered by an action of another domain: %q", got, want, astray)

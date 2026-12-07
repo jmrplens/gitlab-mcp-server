@@ -75,6 +75,14 @@ const (
 	categoryClientDefect = "client-defect"
 )
 
+// workItemRESTReason is why every route of the work item REST API that an
+// action sends is declared: GitLab mounts the whole API hidden, so no page
+// spells any of it out.
+const workItemRESTReason = "the work item REST API is hidden (every route of lib/api/work_items/ declares hidden true) and behind the " +
+	"work_item_rest_api feature flag, off by default, so no doc/api page spells it out; the live record holds the route, and the " +
+	"issue.work_item_*, issue.namespace_work_item_* and issue.group_work_item_* actions of workitemrelations and " +
+	"workitemchildren send it."
+
 // declaredUndocumentedEndpoints holds every recorded endpoint that GitLab's own
 // API documentation does not spell out, each with the reason it does not.
 //
@@ -679,6 +687,17 @@ var declaredUndocumentedEndpoints = []endpointDeclaration{
 			"settings context hash after settings_sync, and no page under doc/api spells it. The live record holds its " +
 			"manifest, resource and collection routes, and the user.vscode_settings_* actions send them.",
 	},
+	{Shape: "/*/*/-/work_items/*/children", Methods: []string{"GET"}, Category: categoryUndocumentedAPI, Reason: workItemRESTReason},
+	{Shape: "/*/*/-/work_items/*/children/*", Methods: []string{"PUT"}, Category: categoryUndocumentedAPI, Reason: workItemRESTReason},
+	{Shape: "/*/*/-/work_items/*/award_emoji", Methods: []string{"GET"}, Category: categoryUndocumentedAPI, Reason: workItemRESTReason},
+	{Shape: "/*/*/-/work_items/*/closing_merge_requests", Methods: []string{"GET"}, Category: categoryUndocumentedAPI, Reason: workItemRESTReason},
+	{Shape: "/*/*/-/work_items/*/current_user_todos", Methods: []string{"GET"}, Category: categoryUndocumentedAPI, Reason: workItemRESTReason},
+	{Shape: "/*/*/-/work_items/*/email_participants", Methods: []string{"GET"}, Category: categoryUndocumentedAPI, Reason: workItemRESTReason},
+	{Shape: "/*/*/-/work_items/*/feature_flags", Methods: []string{"GET"}, Category: categoryUndocumentedAPI, Reason: workItemRESTReason},
+	{Shape: "/*/*/-/work_items/*/linked_items", Methods: []string{"GET"}, Category: categoryUndocumentedAPI, Reason: workItemRESTReason},
+	{Shape: "/*/*/-/work_items/*/linked_resources", Methods: []string{"GET"}, Category: categoryUndocumentedAPI, Reason: workItemRESTReason},
+	{Shape: "/*/*/-/work_items/*/related_branches", Methods: []string{"GET"}, Category: categoryUndocumentedAPI, Reason: workItemRESTReason},
+	{Shape: "/*/*/-/work_items/*/related_merge_requests", Methods: []string{"GET"}, Category: categoryUndocumentedAPI, Reason: workItemRESTReason},
 	{
 		Shape:    "//sidekiq/...",
 		Category: categoryClientDefect,

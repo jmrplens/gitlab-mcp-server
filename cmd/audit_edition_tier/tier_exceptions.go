@@ -41,6 +41,9 @@ const (
 
 	docDependencyProxyPackagesPremium = "dependency proxy for packages: mounted only by ee/lib/api/dependency_proxy/packages (404 on CE) and gated on dependency_proxy_for_packages, a PREMIUM_FEATURES entry"
 
+	docGroupWorkItemPremium   = "the work item REST API is hidden and no doc/api page grades it: a group's work items are epics, a Premium feature, so every list of a group's work item is Premium" //#nosec G101 -- the rationale of a tier, not a credential
+	docWorkItemFeatureFlagsEE = "the work item feature flag lists are mounted only by ee/lib/api/work_items/feature_flags.rb (404 on CE), and linking a feature flag to an issue is Premium"
+
 	docDuoEERoute        = "a GitLab Duo route mounted only by GitLab's EE codebase (ee/lib/api/chat.rb, ee/lib/api/code_suggestions.rb, ee/lib/api/ai/llm/git_command.rb): 404 on CE, and GitLab Duo needs Premium or Ultimate"
 	docDuoExternalAgents = "the external agent routes are mounted only by ee/lib/api/ai/external_agents/ and declare route_setting :tier, :premium, behind the ai_catalog licensed feature: 404 on CE"
 )
@@ -156,6 +159,21 @@ var acceptedTierExceptions = map[string]tierException{
 	"issue.metric_image_upload": {tierPremium, docIncidentMetricImagesPremium},
 	"issue.metric_image_update": {tierPremium, docIncidentMetricImagesPremium},
 	"issue.metric_image_delete": {tierPremium, docIncidentMetricImagesPremium},
+
+	// The work item REST API (workitemrelations), hidden in GitLab's
+	// documentation: the lists of a group's work item and the feature flag
+	// lists at every scope are Premium, the rest Free.
+	"issue.group_work_item_award_emoji_list":       {tierPremium, docGroupWorkItemPremium},
+	"issue.group_work_item_closing_mr_list":        {tierPremium, docGroupWorkItemPremium},
+	"issue.group_work_item_todo_list":              {tierPremium, docGroupWorkItemPremium},
+	"issue.group_work_item_email_participant_list": {tierPremium, docGroupWorkItemPremium},
+	"issue.group_work_item_feature_flag_list":      {tierPremium, docWorkItemFeatureFlagsEE},
+	"issue.group_work_item_linked_item_list":       {tierPremium, docGroupWorkItemPremium},
+	"issue.group_work_item_linked_resource_list":   {tierPremium, docGroupWorkItemPremium},
+	"issue.group_work_item_related_branch_list":    {tierPremium, docGroupWorkItemPremium},
+	"issue.group_work_item_related_mr_list":        {tierPremium, docGroupWorkItemPremium},
+	"issue.work_item_feature_flag_list":            {tierPremium, docWorkItemFeatureFlagsEE},
+	"issue.namespace_work_item_feature_flag_list":  {tierPremium, docWorkItemFeatureFlagsEE},
 
 	// The two downloads of the dependency proxy for packages are owned by
 	// packageformats, which the packages page grades (packages.md = Free).

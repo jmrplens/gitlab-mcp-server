@@ -175,7 +175,26 @@ const (
 	// which never answers with the object, and the action that does answer
 	// with it is named in the reason.
 	categoryReadForItsOwnUse = "endpoint-the-package-reads-for-its-own-use"
+	// categoryMintedForViewer is a key GitLab mints for the token's own user
+	// rather than reads off the object, and that works as a credential: the
+	// address a user emails to comment as themselves, which carries their
+	// incoming email token. Like [categoryCompactRow] it answers a finding
+	// true of GitLab and is a decision about the surface: an output is copied
+	// into structured content other readers of a conversation may see, so the
+	// value is withheld whatever the caller's fields ask for. The GraphQL
+	// shape audit withholds the same value under its viewer category
+	// (cmd/audit_graphql_shapes).
+	categoryMintedForViewer = "value-minted-for-the-viewer-not-republished"
 )
+
+// reasonCreateNoteEmail answers create_note_email on the REST work item
+// entities, which the work item children and relation packages leave out.
+const reasonCreateNoteEmail = "lib/api/entities/work_items/conditional_exposure_helpers.rb exposes create_note_email " +
+	"whenever the request's fields names it (entity.requested?), and the value is the address GitLab mints for the " +
+	"token's own user to comment on the work item by email, carrying that user's incoming email token: whoever holds it " +
+	"can post notes as that user. It identifies nothing about the work item, and an output is copied into structured " +
+	"content other readers may see, so the package does not publish it, as the GraphQL work item documents leave " +
+	"WorkItem.createNoteEmail out."
 
 // The packages and entities the compact-row declarations name. The two
 // milestone packages share one reason per entity, since a project milestone and
@@ -1269,6 +1288,11 @@ var declaredUnsurfaced = slices.Concat([]sentDeclaration{ //nolint:gochecknoglob
 	{Package: searchPkg, Type: "BlobOutput", Entity: blobEntity, Field: "group_id", Category: categorySubclassCannotSatisfy, Reason: reasonCodeSearchGroupID},
 	{Package: searchPkg, Entity: userBasicEntity, Field: "avatar_path", Category: categoryOptionNeverPassed, Reason: reasonOnlyPathNeverPassed},
 	{Package: searchPkg, Entity: userBasicEntity, Field: "custom_attributes", Category: categoryOptionNeverPassed, Reason: reasonCustomAttributesNeverPassed},
+
+	// The address a work item's REST entities mint for the token's own user,
+	// which the child and linked item rows leave out as a credential.
+	{Package: toolsDir + "/workitemchildren", Entity: "API::Entities::WorkItemBasic", Field: "create_note_email", Category: categoryMintedForViewer, Reason: reasonCreateNoteEmail},
+	{Package: toolsDir + "/workitemrelations", Entity: "API::Entities::WorkItems::LinkedWorkItem", Field: "create_note_email", Category: categoryMintedForViewer, Reason: reasonCreateNoteEmail},
 }, declaredCompactRows(), declaredConfirmations())
 
 // reasonStatusCheckResponse answers the two objects the response to setting a
