@@ -260,6 +260,59 @@ func TestCanonicalImportArchivePath_RejectsInvalidInputs(t *testing.T) {
 	})
 }
 
+// TestCanonicalImportArchivePath_UploadCeiling_RefusesAnArchiveOverIt holds a
+// local import archive to the upload ceiling (issue 2001), which every
+// importer resolves its path through: one byte over it is refused naming
+// both sizes, an archive at it is accepted, and a ceiling of zero sets none.
+func TestCanonicalImportArchivePath_UploadCeiling_RefusesAnArchiveOverIt(t *testing.T) {
+	original := GetUploadConfig()
+	t.Cleanup(func() { SetUploadConfig(original.MaxFileSize) })
+	tests := []struct {
+		name    string
+		ceiling int64
+		content string
+		wantErr string
+	}{
+		{name: "one byte over", ceiling: 4, content: "12345", wantErr: "is 5 bytes, exceeds maximum allowed size of 4 bytes"},
+		{name: "at the ceiling", ceiling: 4, content: "1234"},
+		{name: "no ceiling", ceiling: 0, content: "123456789"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			SetUploadConfig(tt.ceiling)
+			path := filepath.Join(t.TempDir(), "project-export.tar.gz")
+			if err := os.WriteFile(path, []byte(tt.content), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			got, err := CanonicalImportArchivePath(path)
+			if tt.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+					t.Fatalf("error = %v, want one naming %q", err, tt.wantErr)
+				}
+				return
+			}
+			if err != nil || got == "" {
+				t.Fatalf("CanonicalImportArchivePath() = %q, %v; want the archive accepted", got, err)
+			}
+		})
+	}
+	t.Run("outside the roots, the roots are named and not the size", func(t *testing.T) {
+		SetUploadConfig(4)
+		allowed := t.TempDir()
+		outside := t.TempDir()
+		testutil.IsolateTempDir(t, allowed)
+		t.Chdir(allowed)
+		path := filepath.Join(outside, "project-export.tar.gz")
+		if err := os.WriteFile(path, []byte("12345"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		_, err := CanonicalImportArchivePath(path)
+		if err == nil || !strings.Contains(err.Error(), "outside allowed import directories") || strings.Contains(err.Error(), "bytes") {
+			t.Fatalf("error = %v, want the roots refusal alone", err)
+		}
+	})
+}
+
 // TestCanonicalImportArchivePath_RejectsUnsafePermissions verifies import
 // archives cannot be group- or world-writable on Unix-like systems.
 func TestCanonicalImportArchivePath_RejectsUnsafePermissions(t *testing.T) {

@@ -694,6 +694,24 @@ func TestRelationImport_FileArchiveOverTheCeiling_IsRefusedBeforeAnyRequest(t *t
 	}
 }
 
+// TestRelationImport_ArchiveThatGrowsAfterItsCheck_IsRefusedBeforeAnyRequest
+// holds a file that grows past the ceiling between the size check of its
+// path and its read to the ceiling: the read that crosses it fails the body
+// before it is built, and GitLab is sent nothing.
+func TestRelationImport_ArchiveThatGrowsAfterItsCheck_IsRefusedBeforeAnyRequest(t *testing.T) {
+	withUploadCeiling(t, 4)
+	growingArchive(t)
+	archive := filepath.Join(t.TempDir(), "relation.tar.gz")
+	if err := os.WriteFile(archive, []byte("1234"), 0o600); err != nil {
+		t.Fatalf("write archive: %v", err)
+	}
+	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+	_, err := RelationImport(t.Context(), client, RelationImportInput{Path: "a/b", Relation: "issues", FilePath: archive})
+	if err == nil || !strings.Contains(err.Error(), "project_relation_import: file exceeds maximum allowed size of 4 bytes") {
+		t.Fatalf("error = %v, want the read past the ceiling refused", err)
+	}
+}
+
 // TestCappedArchive_ReadsUnderTheCeiling holds the capped archive to the
 // whole content when no ceiling is set or the content fits, to a refusal past
 // one however small the reads, and to the read error of a source that fails.

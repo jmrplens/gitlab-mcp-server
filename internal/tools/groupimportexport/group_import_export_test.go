@@ -164,6 +164,50 @@ func TestImportFile_APIError(t *testing.T) {
 	}
 }
 
+// TestImportFile_UploadCeiling_RefusesAnArchiveOverItBeforeAnyRequest holds a
+// group import to the configured upload ceiling (issue 2001), which client-go
+// cannot be handed a capped reader for since it opens the path itself: an
+// archive one byte over it is refused by its size before anything is sent,
+// and one at the ceiling is sent.
+func TestImportFile_UploadCeiling_RefusesAnArchiveOverItBeforeAnyRequest(t *testing.T) {
+	original := toolutil.GetUploadConfig()
+	toolutil.SetUploadConfig(4)
+	t.Cleanup(func() { toolutil.SetUploadConfig(original.MaxFileSize) })
+	tests := []struct {
+		name     string
+		content  string
+		wantErr  string
+		wantSent bool
+	}{
+		{name: "one byte over", content: "12345", wantErr: "import_group_file: "},
+		{name: "at the ceiling", content: "1234", wantSent: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var hits atomic.Int64
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				hits.Add(1)
+				w.WriteHeader(http.StatusAccepted)
+			}))
+			archive := filepath.Join(t.TempDir(), "export.tar.gz")
+			if err := os.WriteFile(archive, []byte(tt.content), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			_, err := ImportFile(t.Context(), client, ImportFileInput{Name: "g", Path: "g", File: archive})
+			if tt.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tt.wantErr) || !strings.Contains(err.Error(), "is 5 bytes, exceeds maximum allowed size of 4 bytes") {
+					t.Fatalf("error = %v, want the archive refused by its size", err)
+				}
+			} else if err != nil {
+				t.Fatalf("ImportFile() error: %v", err)
+			}
+			if sent := hits.Load() > 0; sent != tt.wantSent {
+				t.Errorf("archive sent = %v, want %v", sent, tt.wantSent)
+			}
+		})
+	}
+}
+
 // The Markdown formatters are covered whole-output in markdown_test.go,
 // beside the confirmations they now write.
 

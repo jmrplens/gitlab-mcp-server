@@ -404,8 +404,14 @@ func outsideAllowedDirsError(kind, canonicalPath, envName string) error {
 // CanonicalImportArchivePath validates a local GitLab export archive path and
 // returns the canonical path resolved through symlinks. Archives must be regular
 // .tar.gz files under the current working directory, the OS temporary directory,
-// or a directory listed in GITLAB_MCP_ALLOWED_IMPORT_DIRS, and on Unix neither
-// their group nor the world may write them.
+// or a directory listed in GITLAB_MCP_ALLOWED_IMPORT_DIRS, no larger than the
+// upload ceiling ([UploadConfig.MaxFileSize], GITLAB_MCP_UPLOAD_MAX_FILE_SIZE),
+// and on Unix neither their group nor the world may write them.
+//
+// The size is the one the file system reports when the path is checked, which
+// cannot hold a file that grows afterwards: an importer that holds the reader
+// itself caps the read as well, and one that hands client-go the path, as the
+// group import does, has this check alone.
 func CanonicalImportArchivePath(path string) (string, error) {
 	if path == "" {
 		return "", errors.New("archive path is required")
@@ -438,6 +444,12 @@ func CanonicalImportArchivePath(path string) (string, error) {
 
 	if !pathWithinAllowedImportDirs(canonicalPath) {
 		return "", fmt.Errorf("archive %s is outside allowed import directories; use the current working directory, the OS temp directory, or set %s", canonicalPath, ImportArchiveAllowlistEnv)
+	}
+	// After the roots, so an archive outside them is refused without a word
+	// about its size (issue 2001).
+	if maxSize := GetUploadConfig().MaxFileSize; maxSize > 0 && info.Size() > maxSize {
+		return "", fmt.Errorf("archive %s is %d bytes, exceeds maximum allowed size of %d bytes",
+			canonicalPath, info.Size(), maxSize)
 	}
 	// Last, so an archive outside the roots is refused without a word about
 	// its permissions, and in the platform halves, because only a Unix mode
