@@ -719,7 +719,7 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1636 tools, one per operation
 - gitlab_delete_group_member_role: Delete a group-level custom member role.
 - gitlab_delete_group_scim_identity: Delete a SCIM identity from a top-level group by its SCIM external UID.
 - gitlab_delete_group_ssh_certificate: Revoke an SSH CA certificate from a group by certificate id.
-- gitlab_delete_group_ssh_key: Delete an enterprise SSH key in a group.
+- gitlab_delete_group_ssh_key: Delete an enterprise SSH key under a GitLab.com group's credentials inventory (Ultimate).
 - gitlab_delete_instance_member_role: Delete an instance-level custom member role.
 - gitlab_delete_integration: Delete (disable) a project integration by slug.
 - gitlab_delete_issue_discussion_note: Delete a note from an issue discussion thread (destructive).
@@ -1333,11 +1333,11 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1636 tools, one per operation
 - gitlab_list_group_markdown_uploads: List all Markdown uploads in a group.
 - gitlab_list_group_member_roles: List group-level custom member roles.
 - gitlab_list_group_packages: List packages across a group and its descendant projects with optional filters and ordering.
-- gitlab_list_group_personal_access_tokens: List a group's enterprise personal access tokens.
+- gitlab_list_group_personal_access_tokens: List the enterprise personal access tokens under a GitLab.com group's credentials inventory (Ultimate).
 - gitlab_list_group_relations_export_status: List the status of a group's relations export, optionally filtered by relation.
 - gitlab_list_group_scim_identities: List a top-level group's SCIM identities provisioned through SAML SSO SCIM.
 - gitlab_list_group_ssh_certificates: List the SSH CA certificates registered on a group.
-- gitlab_list_group_ssh_keys: List a group's enterprise SSH keys.
+- gitlab_list_group_ssh_keys: List the enterprise SSH keys under a GitLab.com group's credentials inventory (Ultimate).
 - gitlab_list_impersonation_tokens: List the impersonation tokens of a user.
 - gitlab_list_instance_audit_events: List instance-level audit events (administrator only).
 - gitlab_list_instance_member_roles: List instance-level custom member roles.
@@ -1828,7 +1828,7 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1636 tools, one per operation
 - gitlab_retry_failed_external_status_check_for_project_mr: Retry a failed external status check for a merge request. Returns: a success confirmation.
 - gitlab_revert_vulnerability: Revert a vulnerability back to the detected state.
 - gitlab_revoke_cluster_agent_token: Revoke a cluster agent token.
-- gitlab_revoke_group_personal_access_token: Revoke an enterprise personal access token in a group.
+- gitlab_revoke_group_personal_access_token: Revoke an enterprise personal access token under a GitLab.com group's credentials inventory (Ultimate).
 - gitlab_revoke_impersonation_token: Revoke an impersonation token for a user by token id.
 - gitlab_runner_controller_create: Register a new runner controller (admin-only, experimental API) with optional description and state (enabled/disabled/dry_run).
 - gitlab_runner_controller_delete: Delete a runner controller by controller_id (destructive, admin-only, experimental API).

@@ -545,7 +545,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 
 ### `pipeline.test_report`
 
-> Get a pipeline's full test report. Returns: total/passed/failed/skipped counts and per-suite breakdown. See also: [`pipeline.test_report_summary`](#pipelinetest_report_summary), [`pipeline.get`](#pipelineget), [`job.list_project`](/gitlab-mcp-server/es/reference/tools/job/#joblist_project).
+> Get a pipeline's full test report. Returns: total/passed/failed/skipped counts, a per-suite breakdown with each suite's parse error, and each suite's test cases, errored and failed first with their output. See also: [`pipeline.test_report_summary`](#pipelinetest_report_summary), [`pipeline.get`](#pipelineget), [`job.list_project`](/gitlab-mcp-server/es/reference/tools/job/#joblist_project).
 
 - **Meta-herramienta**: `gitlab_pipeline`, acción `test_report`
 - **Herramienta individual**: `gitlab_pipeline_test_report`
@@ -561,7 +561,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 
 ### `pipeline.test_report_summary`
 
-> Get a pipeline's test report summary. Returns: aggregate test totals and per-suite summaries with build IDs. See also: [`pipeline.test_report`](#pipelinetest_report), [`pipeline.get`](#pipelineget), [`job.list_project`](/gitlab-mcp-server/es/reference/tools/job/#joblist_project).
+> Get a pipeline's test report summary. Returns: aggregate test totals and per-suite summaries with build IDs and parse errors. See also: [`pipeline.test_report`](#pipelinetest_report), [`pipeline.get`](#pipelineget), [`job.list_project`](/gitlab-mcp-server/es/reference/tools/job/#joblist_project).
 
 - **Meta-herramienta**: `gitlab_pipeline`, acción `test_report_summary`
 - **Herramienta individual**: `gitlab_pipeline_test_report_summary`

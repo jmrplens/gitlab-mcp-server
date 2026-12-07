@@ -4,7 +4,7 @@
 
 ## Individual Tools
 
-When `GITLAB_MCP_TOOL_SURFACE=individual`, up to 1636 individual tools are registered on GitLab.com Enterprise/Premium; self-managed Enterprise/Premium registers 1613.
+When `GITLAB_MCP_TOOL_SURFACE=individual`, up to 1636 individual tools are registered on GitLab.com Enterprise/Premium; self-managed Enterprise/Premium registers 1605.
 Grouped by domain:
 
 ### access (8 tools)
@@ -3402,7 +3402,7 @@ Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
 
 #### gitlab_delete_group_ssh_key
 
-Delete an enterprise SSH key in a group. Returns: a success confirmation naming the key and group. See also: gitlab_list_group_ssh_keys, gitlab_group_get.
+Delete an enterprise SSH key under a GitLab.com group's credentials inventory (Ultimate). Returns: a success confirmation naming the key and group. See also: gitlab_list_group_ssh_keys, gitlab_group_get.
 
 **Parameters:**
 
@@ -5104,13 +5104,14 @@ Update an existing epic. Supports close/reopen via state_event. Returns: the upd
 
 - `add_label_ids` (array of integers): Global IDs of labels to add
 - `assignee_ids` (array of integers): Global IDs of assignees (empty array to remove all). An ID of 0 or below is refused
+- `clear_health_status` (boolean): Set true to remove the health status. Refused beside health_status
 - `color` (string): Epic color (hex format)
 - `confirm` (boolean): Confirms taking the epic out of its parent epic when parent_id is 0, and removing every current assignee when assignee_ids is []. Also confirms running the quick actions the description carries. Pass true only after the user approves that. Required when one of those fields removes something, or when a line of the description begins with /move, /merge, /promote, /convert_to_ticket, /add_email, /publish, /unapprove, /unlink, /remove_epic, /remove_parent, /remove_parent_epic, /remove_child, /remove_child_epic, /remove_contacts, /unassign or a /reassign that names nobody, which GitLab runs when it saves the text. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked
 - `description` (string): Updated description (Markdown supported). Pass an empty string to remove the description. Omit the field to leave it untouched
 - `due_date` (string): Due date (YYYY-MM-DD). Pass an empty string to remove the due date. Omit the field to leave it untouched
 - `epic_iid` (integer) (required): Epic IID within the group
 - `full_path` (string) (required): Full path of the group (e.g. my-group)
-- `health_status` (string): Health status (onTrack/needsAttention/atRisk). Pass an empty string to remove the health status. Omit the field to leave it untouched
+- `health_status` (string): Health status: onTrack, needsAttention or atRisk. Omit the field to leave it untouched, and send clear_health_status true to remove it
 - `milestone_id` (integer): Global ID of the milestone to assign to the epic. Pass 0 to remove the epic from its milestone. Omit the field to leave it untouched
 - `parent_id` (integer): Global ID of the parent epic work item. Pass 0 to remove the parent. Omit the field to leave it untouched
 - `remove_label_ids` (array of integers): Global IDs of labels to remove
@@ -9051,6 +9052,7 @@ Import a group from a local export archive. Returns: a confirmation that the imp
 
 - `file` (string) (required): Canonical path to a local export archive (.tar.gz) under the current working directory, OS temp directory, or GITLAB_MCP_ALLOWED_IMPORT_DIRS. Symlinks are resolved and escapes are rejected
 - `name` (string) (required): Name for the imported group
+- `organization_id` (integer): ID of the organization the group becomes part of. Defaults to the parent group's organization when parent_id is given, otherwise the current organization
 - `parent_id` (integer): ID of the parent group to import into
 - `path` (string) (required): URL path for the imported group
 
@@ -10010,7 +10012,7 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_issue_namespace_work_item_discussion_note_update
 
-Edit the text of a note of a namespace work item's thread, or resolve or reopen it. Returns: the updated note. Experimental, behind the work_item_rest_api flag. See also: gitlab_issue_namespace_work_item_discussion_note_get, gitlab_issue_namespace_work_item_discussion_resolve.
+Edit the text of a note of a namespace work item's thread, or resolve or reopen it. Returns: the updated note. A new text of quick actions alone makes GitLab run them and delete the note, and the answer is then the commands with deleted_note_id. Experimental, behind the work_item_rest_api flag. See also: gitlab_issue_namespace_work_item_discussion_note_get, gitlab_issue_namespace_work_item_discussion_resolve.
 
 **Parameters:**
 
@@ -10152,7 +10154,7 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_issue_namespace_work_item_note_update
 
-Update the body of a note of a namespace's work item. Returns: the updated note. Experimental, behind the work_item_rest_api flag. See also: gitlab_issue_namespace_work_item_note_get, gitlab_issue_namespace_work_item_note_delete.
+Update the body of a note of a namespace's work item. Returns: the updated note. A new body of quick actions alone makes GitLab run them and delete the note, and the answer is then the commands with deleted_note_id. Experimental, behind the work_item_rest_api flag. See also: gitlab_issue_namespace_work_item_note_get, gitlab_issue_namespace_work_item_note_delete.
 
 **Parameters:**
 
@@ -10317,7 +10319,7 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_issue_note_update
 
-Update an issue note's body. Returns: the updated note with new body and updated_at timestamp. See also: gitlab_issue_note_get, gitlab_issue_note_list, gitlab_issue_note_delete.
+Update an issue note's body. Returns: the updated note with new body and updated_at timestamp. A new body of quick actions alone makes GitLab run them and delete the note, and the answer is then the commands with deleted_note_id. See also: gitlab_issue_note_get, gitlab_issue_note_list, gitlab_issue_note_delete.
 
 **Parameters:**
 
@@ -10687,7 +10689,7 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_issue_work_item_discussion_note_update
 
-Edit the text of a note of a project work item's thread, or resolve or reopen it. Returns: the updated note. Experimental, behind the work_item_rest_api flag. See also: gitlab_issue_work_item_discussion_note_get, gitlab_issue_work_item_discussion_resolve.
+Edit the text of a note of a project work item's thread, or resolve or reopen it. Returns: the updated note. A new text of quick actions alone makes GitLab run them and delete the note, and the answer is then the commands with deleted_note_id. Experimental, behind the work_item_rest_api flag. See also: gitlab_issue_work_item_discussion_note_get, gitlab_issue_work_item_discussion_resolve.
 
 **Parameters:**
 
@@ -10829,7 +10831,7 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_issue_work_item_note_update
 
-Update the body of a note of a project's work item. Returns: the updated note. Experimental, behind the work_item_rest_api flag. See also: gitlab_issue_work_item_note_get, gitlab_issue_work_item_note_delete.
+Update the body of a note of a project's work item. Returns: the updated note. A new body of quick actions alone makes GitLab run them and delete the note, and the answer is then the commands with deleted_note_id. Experimental, behind the work_item_rest_api flag. See also: gitlab_issue_work_item_note_get, gitlab_issue_work_item_note_delete.
 
 **Parameters:**
 
@@ -11792,7 +11794,7 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_list_group_personal_access_tokens
 
-List a group's enterprise personal access tokens. Returns: tokens with name, scopes, owner user ID, active/revoked flags, created and last-used dates, expiry, and pagination metadata. See also: gitlab_revoke_group_personal_access_token, gitlab_list_group_ssh_keys, gitlab_group_get.
+List the enterprise personal access tokens under a GitLab.com group's credentials inventory (Ultimate). Returns: tokens with name, scopes, owner user ID, active/revoked flags, created and last-used dates, expiry, and pagination metadata. See also: gitlab_revoke_group_personal_access_token, gitlab_list_group_ssh_keys, gitlab_group_get.
 
 **Parameters:**
 
@@ -11850,7 +11852,7 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_list_group_ssh_keys
 
-List a group's enterprise SSH keys. Returns: keys with title, owner user ID, usage type, created/expiry/last-used dates, and pagination metadata. See also: gitlab_delete_group_ssh_key, gitlab_list_group_personal_access_tokens, gitlab_group_get.
+List the enterprise SSH keys under a GitLab.com group's credentials inventory (Ultimate). Returns: keys with title, owner user ID, usage type, created/expiry/last-used dates, and pagination metadata. See also: gitlab_delete_group_ssh_key, gitlab_list_group_personal_access_tokens, gitlab_group_get.
 
 **Parameters:**
 
@@ -13206,7 +13208,7 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_mr_discussion_note_update
 
-Update the body or resolved state of a note in a merge request discussion thread. Returns: the updated note. See also: gitlab_mr_discussion_reply, gitlab_mr_discussion_note_delete, gitlab_mr_discussion_get.
+Update the body or resolved state of a note in a merge request discussion thread. Returns: the updated note. A new body of quick actions alone makes GitLab run them and delete the note, and the answer is then the commands with deleted_note_id. See also: gitlab_mr_discussion_reply, gitlab_mr_discussion_note_delete, gitlab_mr_discussion_get.
 
 **Parameters:**
 
@@ -13812,7 +13814,7 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_mr_note_update
 
-Update a merge request note's body. Returns: the updated note with new body and updated_at timestamp. See also: gitlab_mr_note_get, gitlab_mr_notes_list, gitlab_mr_note_delete.
+Update a merge request note's body. Returns: the updated note with new body and updated_at timestamp. A new body of quick actions alone makes GitLab run them and delete the note, and the answer is then the commands with deleted_note_id. See also: gitlab_mr_note_get, gitlab_mr_notes_list, gitlab_mr_note_delete.
 
 **Parameters:**
 
@@ -15869,7 +15871,7 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_pipeline_test_report
 
-Get a pipeline's full test report. Returns: total/passed/failed/skipped counts and per-suite breakdown. See also: gitlab_pipeline_test_report_summary, gitlab_pipeline_get, gitlab_job_list_project.
+Get a pipeline's full test report. Returns: total/passed/failed/skipped counts, a per-suite breakdown with each suite's parse error, and each suite's test cases, errored and failed first with their output. See also: gitlab_pipeline_test_report_summary, gitlab_pipeline_get, gitlab_job_list_project.
 
 **Parameters:**
 
@@ -15880,7 +15882,7 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_pipeline_test_report_summary
 
-Get a pipeline's test report summary. Returns: aggregate test totals and per-suite summaries with build IDs. See also: gitlab_pipeline_test_report, gitlab_pipeline_get, gitlab_job_list_project.
+Get a pipeline's test report summary. Returns: aggregate test totals and per-suite summaries with build IDs and parse errors. See also: gitlab_pipeline_test_report, gitlab_pipeline_get, gitlab_job_list_project.
 
 **Parameters:**
 
@@ -19164,7 +19166,7 @@ Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
 
 #### gitlab_revoke_group_personal_access_token
 
-Revoke an enterprise personal access token in a group. Returns: a success confirmation naming the token and group. See also: gitlab_list_group_personal_access_tokens, gitlab_group_get.
+Revoke an enterprise personal access token under a GitLab.com group's credentials inventory (Ultimate). Returns: a success confirmation naming the token and group. See also: gitlab_list_group_personal_access_tokens, gitlab_group_get.
 
 **Parameters:**
 
@@ -20798,7 +20800,7 @@ Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_update_commit_discussion_note
 
-Update the body of a note in a commit discussion thread. Returns: the updated note (author, body, timestamps). See also: gitlab_add_commit_discussion_note, gitlab_delete_commit_discussion_note, gitlab_get_commit_discussion.
+Update the body of a note in a commit discussion thread. Returns: the updated note (author, body, timestamps). A new body of quick actions alone makes GitLab run them and delete the note, and the answer is then the commands with deleted_note_id. See also: gitlab_add_commit_discussion_note, gitlab_delete_commit_discussion_note, gitlab_get_commit_discussion.
 
 **Parameters:**
 
@@ -20904,7 +20906,7 @@ Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_update_issue_discussion_note
 
-Update the body of a note in an issue discussion thread. Returns: the updated note. See also: gitlab_add_issue_discussion_note, gitlab_delete_issue_discussion_note, gitlab_get_issue_discussion.
+Update the body of a note in an issue discussion thread. Returns: the updated note. A new body of quick actions alone makes GitLab run them and delete the note, and the answer is then the commands with deleted_note_id. See also: gitlab_add_issue_discussion_note, gitlab_delete_issue_discussion_note, gitlab_get_issue_discussion.
 
 **Parameters:**
 
@@ -21077,13 +21079,14 @@ Update an existing work item by namespace path and IID. Returns: the updated wor
 
 - `add_label_ids` (array of integers): Global IDs of labels to add
 - `assignee_ids` (array of integers): Global IDs of assignees. Replaces the current assignees. Pass an empty array [] to remove every assignee. An ID of 0 or below is refused. Omit the field to leave assignees untouched
+- `clear_health_status` (boolean): Set true to remove the health status. Refused beside health_status
 - `color` (string): Color hex code (e.g. #fefefe)
 - `confirm` (boolean): Confirms removing existing assignees or CRM contacts when assignee_ids or crm_contact_ids is an empty array, required only when entries would actually be deleted, and taking the work item out of its parent when parent_id is 0. Also confirms running the quick actions the description carries, required when a line of it begins with /move, /merge, /promote, /convert_to_ticket, /add_email, /publish, /unapprove, /unlink, /remove_epic, /remove_parent, /remove_parent_epic, /remove_child, /remove_child_epic, /remove_contacts, /unassign or a /reassign that names nobody, which GitLab runs when it saves the text. Pass true only after the user approves
 - `crm_contact_ids` (array of integers): CRM contact IDs. Replaces the current contacts. Pass an empty array [] to remove every contact. An ID of 0 or below is refused. Omit the field to leave contacts untouched
 - `description` (string): New description. Pass an empty string to remove the description. Omit the field to leave it untouched
 - `due_date` (string): Due date (YYYY-MM-DD). Pass an empty string to remove the due date. Omit the field to leave it untouched
 - `full_path` (string) (required): Full path of the project or group (e.g. my-group/my-project)
-- `health_status` (string): Health status (onTrack/needsAttention/atRisk). Pass an empty string to remove the health status. Omit the field to leave it untouched
+- `health_status` (string): Health status: onTrack, needsAttention or atRisk. Omit the field to leave it untouched, and send clear_health_status true to remove it
 - `iteration_id` (integer): Global ID of the iteration. Pass 0 to remove the work item from its iteration. Omit the field to leave it untouched
 - `milestone_id` (integer): Global ID of the milestone. Pass 0 to remove the work item from its milestone. Omit the field to leave it untouched
 - `parent_id` (integer): Global ID of the parent work item. Pass 0 to remove the parent. Omit the field to leave it untouched

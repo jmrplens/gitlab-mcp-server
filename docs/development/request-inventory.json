@@ -9584,6 +9584,21 @@
     {
       "package": "internal/tools/groupcredentials",
       "kind": "rest",
+      "method": "GET",
+      "path": "/groups/acme/manage/personal_access_tokens"
+    },
+    {
+      "package": "internal/tools/groupcredentials",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/groups/acme/manage/personal_access_tokens/:personal_access_token_id",
+      "identifiers": {
+        ":personal_access_token_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/groupcredentials",
+      "kind": "rest",
       "method": "POST",
       "path": "/groups/acme/manage/personal_access_tokens/:personal_access_token_id/rotate",
       "identifiers": {
@@ -9623,6 +9638,21 @@
       ],
       "identifiers": {
         ":resource_access_token_id": 3
+      }
+    },
+    {
+      "package": "internal/tools/groupcredentials",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/acme/manage/ssh_keys"
+    },
+    {
+      "package": "internal/tools/groupcredentials",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/groups/acme/manage/ssh_keys/:ssh_key_id",
+      "identifiers": {
+        ":ssh_key_id": 1
       }
     },
     {
@@ -9784,6 +9814,7 @@
       "body": [
         "file",
         "name",
+        "organization_id",
         "parent_id",
         "path"
       ]
@@ -17508,7 +17539,7 @@
       ],
       "identifiers": {
         ":merge_request_id": 1,
-        ":note_id": 2,
+        ":note_id": 3,
         ":project_id": 1
       }
     },
@@ -27450,7 +27481,8 @@
       "method": "PUT",
       "path": "/projects/:project_id/-/work_items/:work_item_id/discussions/:discussion_id/notes/:note_id",
       "body": [
-        "body"
+        "body",
+        "resolved"
       ],
       "identifiers": {
         ":discussion_id": 1,
@@ -27517,7 +27549,7 @@
       ],
       "identifiers": {
         ":namespace_id": 2,
-        ":note_id": 2,
+        ":note_id": 3,
         ":work_item_id": 2
       }
     },
@@ -27584,7 +27616,7 @@
         "body"
       ],
       "identifiers": {
-        ":note_id": 2,
+        ":note_id": 3,
         ":project_id": 2,
         ":work_item_id": 2
       }

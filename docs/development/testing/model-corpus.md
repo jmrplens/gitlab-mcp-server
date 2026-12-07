@@ -25,7 +25,7 @@ which is the ground the boundary test sanctions it on.
 | ---------------------- | ----------: |
 | Cases                  |         258 |
 | Steps declared         |         464 |
-| Catalog actions named  | 313 of 1612 |
+| Catalog actions named  | 313 of 1604 |
 | Catalog domains named  |    42 of 48 |
 | Standalone tools named |           5 |
 | Worlds asked for       |    74 of 74 |
@@ -34,7 +34,7 @@ which is the ground the boundary test sanctions it on.
 
 | Domain                | Actions named | Actions in the catalog |
 | --------------------- | ------------: | ---------------------: |
-| access                |            11 |                     54 |
+| access                |            13 |                     54 |
 | admin                 |             5 |                    183 |
 | attestation           |             2 |                      3 |
 | audit_event           |             3 |                      6 |
@@ -50,7 +50,7 @@ which is the ground the boundary test sanctions it on.
 | external_status_check |             4 |                      8 |
 | feature_flags         |            10 |                     12 |
 | geo                   |             4 |                      9 |
-| group                 |            61 |                    230 |
+| group                 |            59 |                    222 |
 | group_scim            |             3 |                      4 |
 | issue                 |            19 |                    141 |
 | job                   |             8 |                     26 |
@@ -90,6 +90,8 @@ which is the ground the boundary test sanctions it on.
 | `access.deploy_token_delete_project`          | free     | MS-030, MT-112                                       |
 | `access.deploy_token_get_project`             | free     | MS-030                                               |
 | `access.deploy_token_list_project`            | free     | MS-030, MS-037                                       |
+| `access.token_group_list`                     | free     | MT-133                                               |
+| `access.token_group_revoke`                   | free     | MT-134                                               |
 | `access.token_project_create`                 | free     | MT-041                                               |
 | `access.token_project_revoke`                 | free     | MT-042                                               |
 | `admin.broadcast_message_create`              | free     | MS-009, MT-053                                       |
@@ -162,8 +164,6 @@ which is the ground the boundary test sanctions it on.
 | `geo.list`                                    | premium  | MS-ENT-DYN-8, MT-078                                 |
 | `group.analytics_issues_count`                | premium  | MT-132                                               |
 | `group.create`                                | free     | MS-052, MT-007                                       |
-| `group.credential_list_pats`                  | ultimate | MT-133                                               |
-| `group.credential_revoke_pat`                 | ultimate | MT-134                                               |
 | `group.delete`                                | free     | MS-052, MT-008                                       |
 | `group.epic_board_list`                       | premium  | MS-044, MT-135                                       |
 | `group.epic_create`                           | premium  | MS-047, MS-048, MS-049, MS-050, MT-137               |
@@ -490,6 +490,6 @@ which is the ground the boundary test sanctions it on.
 | ---------------------- | ----: |
 | a CI runner            |    12 |
 | an administrator token |    33 |
-| tier free              |   162 |
+| tier free              |   164 |
 | tier premium           |    63 |
-| tier ultimate          |    33 |
+| tier ultimate          |    31 |
