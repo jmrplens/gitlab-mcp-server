@@ -11,6 +11,7 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
+	"reflect"
 	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -19,8 +20,8 @@ import (
 // SafeModePreview is the structured response returned when a mutating
 // operation is intercepted by Safe Mode. Status is always "blocked", Mode is
 // "safe", Tool names the intercepted tool or canonical action, Params mirrors
-// the would-be call arguments, and Hint tells the operator how to disable safe
-// mode.
+// the would-be call arguments with every secret field redacted, and Hint
+// tells the operator how to disable safe mode.
 type SafeModePreview struct {
 	Status string          `json:"status"`
 	Mode   string          `json:"mode"`
@@ -63,7 +64,13 @@ func NewSafeModePreview(name string, params any) SafeModePreview {
 // catalog actions at registration time, so dispatcher surfaces (meta-tools and
 // the dynamic execute tool) preview each mutating action individually while
 // their read-only actions keep executing.
-func SafeModeActionFunc(name string) ActionFunc {
+//
+// inputType is the action's input type, whose `secret:"true"` fields the
+// preview echoes as [RedactedSecretValue] ([RedactSecretParams]). The preview
+// is a tool result, so it reaches the model, the client's transcript and any
+// log that records results: a token, a password or a CI/CD variable's value
+// written into a blocked call must not come back out of it.
+func SafeModeActionFunc(name string, inputType reflect.Type) ActionFunc {
 	return func(ctx context.Context, params map[string]any) (any, error) {
 		// The context was discarded here, and with it the only evidence that
 		// safe mode did anything. A preview is a successful result, so the span
@@ -72,7 +79,7 @@ func SafeModeActionFunc(name string) ActionFunc {
 		// work, nor count how often it intercepted, which is the first question
 		// anybody asks after turning it on.
 		LogToolRefusal(ctx, nil, name, RefusalSafeMode)
-		return NewSafeModePreview(name, params), nil
+		return NewSafeModePreview(name, RedactSecretParams(inputType, params)), nil
 	}
 }
 

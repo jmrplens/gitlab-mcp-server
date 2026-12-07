@@ -46,10 +46,10 @@ type CreditCardInput struct {
 	CreditCardValidatedAt  string               `json:"credit_card_validated_at"            jsonschema:"Moment the card was validated, an ISO 8601 date and time,required"`
 	ExpirationMonth        int64                `json:"credit_card_expiration_month"        jsonschema:"Month the card expires, 1 to 12,required"`
 	ExpirationYear         int64                `json:"credit_card_expiration_year"         jsonschema:"Year the card expires,required"`
-	HolderName             string               `json:"credit_card_holder_name"             jsonschema:"Name of the card's holder,required"`
+	HolderName             string               `json:"credit_card_holder_name"             jsonschema:"Name of the card's holder,required" secret:"true"`
 	MaskNumber             string               `json:"credit_card_mask_number"             jsonschema:"Exactly the last four digits of the card's number, never the whole number. Any other value is refused before anything is sent,required"`
 	CardType               string               `json:"credit_card_type"                    jsonschema:"Card network, such as visa or mastercard,required"`
-	StripeCardFingerprint  *string              `json:"stripe_card_fingerprint,omitempty"   jsonschema:"Stripe fingerprint of the card"`
+	StripeCardFingerprint  *string              `json:"stripe_card_fingerprint,omitempty"   jsonschema:"Stripe fingerprint of the card" secret:"true"`
 	StripePaymentMethodXID *string              `json:"stripe_payment_method_xid,omitempty" jsonschema:"ID of the Stripe payment method"`
 	StripeSetupIntentXID   *string              `json:"stripe_setup_intent_xid,omitempty"   jsonschema:"ID of the Stripe setup intent"`
 	ZuoraPaymentMethodXID  *string              `json:"zuora_payment_method_xid,omitempty"  jsonschema:"ID of the Zuora payment method"`

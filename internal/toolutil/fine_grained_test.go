@@ -274,7 +274,7 @@ func TestMakeMetaHandler_FineGrained_SafeModePreviewCarriesNoNote(t *testing.T) 
 		return map[string]string{"state": "confirmed"}, nil
 	})
 	served.ActionID = fgGraphQL
-	previewed := Route(SafeModeActionFunc(fgGraphQL))
+	previewed := Route(SafeModeActionFunc(fgGraphQL, nil))
 	previewed.ActionID = fgGraphQL
 	format := func(result any) *mcp.CallToolResult {
 		if _, preview := result.(SafeModePreview); preview {

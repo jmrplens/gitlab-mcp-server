@@ -29,7 +29,7 @@ const (
 // from. Each optional field is left out unless given, so re-registering a
 // token keeps the attributes it does not send.
 type PushSubscriptionRegisterInput struct {
-	DeviceToken     string `json:"device_token"               jsonschema:"The hexadecimal APNs device token,required"`
+	DeviceToken     string `json:"device_token"               jsonschema:"The hexadecimal APNs device token,required" secret:"true"`
 	Platform        string `json:"platform,omitempty"         jsonschema:"The device platform: ios or macos. A new registration defaults to ios"`
 	APNSEnvironment string `json:"apns_environment,omitempty" jsonschema:"The APNs environment the token was issued for: production (the default) or sandbox"`
 	BundleID        string `json:"bundle_id,omitempty"        jsonschema:"The application bundle identifier"`
@@ -41,7 +41,7 @@ type PushSubscriptionRegisterInput struct {
 
 // PushSubscriptionUnregisterInput names the device token to unregister.
 type PushSubscriptionUnregisterInput struct {
-	DeviceToken string `json:"device_token" jsonschema:"The hexadecimal APNs device token to unregister,required"`
+	DeviceToken string `json:"device_token" jsonschema:"The hexadecimal APNs device token to unregister,required" secret:"true"`
 }
 
 // pushSubscriptionRegisterBody is the JSON body of the register.

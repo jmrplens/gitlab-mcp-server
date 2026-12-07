@@ -77,7 +77,7 @@ func Apply(ctx context.Context, server *mcp.Server, cfg *config.ServerConfig, to
 		// including tools registered outside the catalog such as the
 		// gitlab_interactive_* utilities.
 		exempt := catalogBackedToolNames(surfaceCatalog, toolSurface)
-		wrapped := gitlabtools.WrapMutatingToolsForSafeModeExcept(ctx, server, exempt)
+		wrapped := gitlabtools.WrapMutatingToolsForSafeModeExcept(ctx, server, exempt, gitlabtools.SafeModeInputTypes(toolSurface, surfaceCatalog))
 		slog.InfoContext(ctx, "safe mode: intercepted mutating operations",
 			"surface", toolSurface, "wrapped_tools", wrapped, "catalog_backed_tools", len(exempt))
 	}

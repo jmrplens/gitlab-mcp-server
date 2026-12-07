@@ -131,7 +131,7 @@ type ImportFromS3Input struct {
 	BucketName      string `json:"bucket_name"       jsonschema:"Name of the S3 bucket that holds the archive,required"`
 	FileKey         string `json:"file_key"          jsonschema:"Key of the project export archive in the bucket,required"`
 	AccessKeyID     string `json:"access_key_id"     jsonschema:"AWS access key ID GitLab reads the bucket with,required"`
-	SecretAccessKey string `json:"secret_access_key" jsonschema:"AWS secret access key GitLab reads the bucket with. It is sent to GitLab and never returned,required"`
+	SecretAccessKey string `json:"secret_access_key" jsonschema:"AWS secret access key GitLab reads the bucket with. It is sent to GitLab and never returned,required" secret:"true"`
 	RemoteImportTarget
 }
 
@@ -178,7 +178,7 @@ type ImportGitInput struct {
 	ProjectID         toolutil.StringOrInt `json:"project_id"                    jsonschema:"ID or URL-encoded path of the empty project the repository is imported into,required"`
 	ImportURL         string               `json:"import_url"                    jsonschema:"URL of the Git repository to import, which the GitLab server clones,required"`
 	ImportURLUser     string               `json:"import_url_user,omitempty"     jsonschema:"Username GitLab authenticates to the import URL with"`
-	ImportURLPassword string               `json:"import_url_password,omitempty" jsonschema:"Password or token GitLab authenticates to the import URL with. It is sent to GitLab and never returned"`
+	ImportURLPassword string               `json:"import_url_password,omitempty" jsonschema:"Password or token GitLab authenticates to the import URL with. It is sent to GitLab and never returned" secret:"true"`
 }
 
 // importGitBody is the body of a Git import.

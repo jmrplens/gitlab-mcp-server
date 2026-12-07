@@ -1065,7 +1065,7 @@ type PlayInput struct {
 // gl.JobVariableOptions (key/value/variable_type).
 type JobVariableInput struct {
 	Key          string `json:"key"           jsonschema:"Variable key,required"`
-	Value        string `json:"value"         jsonschema:"Variable value"`
+	Value        string `json:"value"         jsonschema:"Variable value" secret:"true"`
 	VariableType string `json:"variable_type,omitempty" jsonschema:"Variable type (env_var or file, default: env_var)"`
 }
 

@@ -2513,8 +2513,8 @@ func GetHook(ctx context.Context, client *gitlabclient.Client, input GetHookInpu
 type HookOptionsInput struct {
 	Name                      *string `json:"name,omitempty" jsonschema:"Webhook name. On an edit, pass an empty string to remove it. Omit the field to leave it untouched"`
 	Description               *string `json:"description,omitempty" jsonschema:"Webhook description. On an edit, pass an empty string to remove it. Omit the field to leave it untouched"`
-	Token                     string  `json:"token,omitempty" jsonschema:"Secret token for validation"`
-	SigningToken              string  `json:"signing_token,omitempty" jsonschema:"Write-only signing token for webhook signature validation"`
+	Token                     string  `json:"token,omitempty" jsonschema:"Secret token for validation" secret:"true"`
+	SigningToken              string  `json:"signing_token,omitempty" jsonschema:"Write-only signing token for webhook signature validation" secret:"true"`
 	PushEventsBranchFilter    *string `json:"push_events_branch_filter,omitempty" jsonschema:"Branch filter for push events. On an edit, pass an empty string to remove it. Omit the field to leave it untouched"`
 	CustomWebhookTemplate     *string `json:"custom_webhook_template,omitempty" jsonschema:"Custom webhook payload template. On an edit, pass an empty string to remove it. Omit the field to leave it untouched"`
 	BranchFilterStrategy      string  `json:"branch_filter_strategy,omitempty" jsonschema:"Branch filter strategy (wildcard, regex, all_branches)"`
@@ -2545,7 +2545,7 @@ type HookOptionsInput struct {
 // HookCustomHeaderInput represents a single custom HTTP header for a webhook.
 type HookCustomHeaderInput struct {
 	Key   string `json:"key"   jsonschema:"Header name,required"`
-	Value string `json:"value" jsonschema:"Header value (write-only. Not returned by the API),required"`
+	Value string `json:"value" jsonschema:"Header value (write-only. Not returned by the API),required" secret:"true"`
 }
 
 // HookURLVariableInput is one value of a webhook URL's {name} placeholders,
@@ -2553,7 +2553,7 @@ type HookCustomHeaderInput struct {
 // add and edit.
 type HookURLVariableInput struct {
 	Key   string `json:"key"   jsonschema:"Variable name, as the placeholder in the URL spells it,required"`
-	Value string `json:"value" jsonschema:"Variable value (write-only. Masked on read),required"`
+	Value string `json:"value" jsonschema:"Variable value (write-only. Masked on read),required" secret:"true"`
 }
 
 // AddHookInput defines parameters for adding a webhook to a project.
@@ -3807,7 +3807,7 @@ type SetCustomHeaderInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	HookID    int64                `json:"hook_id" jsonschema:"Webhook ID,required"`
 	Key       string               `json:"key" jsonschema:"Custom header key name,required"`
-	Value     string               `json:"value" jsonschema:"Custom header value,required"`
+	Value     string               `json:"value" jsonschema:"Custom header value,required" secret:"true"`
 	// Confirm is declared so the input schema advertises the reserved confirm
 	// key and strict validation accepts it. Its value is never populated:
 	// toolutil strips reserved keys before unmarshalling, so the guard reads
@@ -3880,7 +3880,7 @@ type SetWebhookURLVariableInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	HookID    int64                `json:"hook_id" jsonschema:"Webhook ID,required"`
 	Key       string               `json:"key" jsonschema:"URL variable key name. Letters and underscores only. GitLab rejects keys containing digits,required"`
-	Value     string               `json:"value" jsonschema:"URL variable value. Must be non-empty,required"`
+	Value     string               `json:"value" jsonschema:"URL variable value. Must be non-empty,required" secret:"true"`
 	// Confirm is declared so the input schema advertises the reserved confirm
 	// key and strict validation accepts it. Its value is never populated:
 	// toolutil strips reserved keys before unmarshalling, so the guard reads

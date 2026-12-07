@@ -26,6 +26,7 @@
 package common
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -111,8 +112,9 @@ func TestModes_ReadOnly(t *testing.T) {
 
 // TestModes_Safe checks GITLAB_MCP_SAFE_MODE on every surface: the read
 // answers with the real project, a write and a destructive action are
-// previewed under the name the surface spells them, the interactive flow is
-// previewed too, and nothing was written or deleted.
+// previewed under the name the surface spells them, a CI/CD variable's value
+// is previewed redacted, the interactive flow is previewed too, and nothing
+// was written or deleted.
 //
 // Replaces: TestSafeMode, TestSafeModeDynamicSurface
 func TestModes_Safe(t *testing.T) {
@@ -137,10 +139,63 @@ func TestModes_Safe(t *testing.T) {
 			e.T.Errorf("the preview of %s does not name the action: %q", actionProjectDelete, preview)
 		}
 
+		assertSecretRedacted(e, s, f)
 		assertInteractivePreviewed(e, s, f)
 		assertIssueCount(e, f.project, 1)
 		assertProjectExists(e, f.project)
 	})
+}
+
+// The variable a safe-mode session is asked to create, whose value the preview
+// must not echo (issue 2000).
+const (
+	safeModeVariableKey    = "SAFE_MODE_SECRET"
+	safeModeVariableSecret = "safe-mode-s3cr3t-value"
+)
+
+// variableCreateCall spells the raw call each surface takes for
+// ci_variable.create: the execute tool carrying the action on dynamic, the
+// gitlab_ci_variable dispatcher on meta and the tool of its own on individual.
+// It goes through Raw because the preview's parameters are what this asserts,
+// and the verbs reduce a preview to the class of its refusal.
+func variableCreateCall(surface harness.Surface, params map[string]any) *mcp.CallToolParams {
+	switch surface {
+	case harness.SurfaceDynamic:
+		return &mcp.CallToolParams{Name: executeActionTool, Arguments: map[string]any{"action": string(actionCIVariableCreate), "params": params}}
+	case harness.SurfaceMeta:
+		return &mcp.CallToolParams{Name: "gitlab_ci_variable", Arguments: map[string]any{"action": "create", "params": params}}
+	}
+	return &mcp.CallToolParams{Name: "gitlab_ci_variable_create", Arguments: params}
+}
+
+// assertSecretRedacted asks a safe-mode session to create a CI/CD variable and
+// holds the preview to echoing the call with the value redacted and the key as
+// sent: the card is a tool result, kept in the client's transcript, and before
+// issue 2000 it carried the value of the blocked call verbatim.
+func assertSecretRedacted(e *harness.Env, s *harness.Session, f modeFixture) {
+	e.T.Helper()
+
+	params := map[string]any{"project_id": f.project.IDParam(), "key": safeModeVariableKey, "value": safeModeVariableSecret}
+	harness.Refused(s, actionCIVariableCreate, params, harness.FailureSafeMode)
+	result, err := s.Raw(variableCreateCall(s.Surface(), params))
+	if err != nil {
+		e.T.Fatalf("calling %s on %s in safe mode: %v", actionCIVariableCreate, s.Surface(), err)
+	}
+	text := rawText(result)
+	if strings.Contains(text, safeModeVariableSecret) {
+		e.T.Errorf("the safe-mode preview of %s on %s echoes the variable's value: %q", actionCIVariableCreate, s.Surface(), text)
+	}
+	preview, isPreview := toolutil.ParseSafeModePreview(text)
+	if !isPreview {
+		e.T.Fatalf("safe mode did not preview %s on %s: %q", actionCIVariableCreate, s.Surface(), text)
+	}
+	var echoed map[string]any
+	if decodeErr := json.Unmarshal(preview.Params, &echoed); decodeErr != nil {
+		e.T.Fatalf("the preview's parameters are not JSON: %v: %s", decodeErr, preview.Params)
+	}
+	if echoed["value"] != toolutil.RedactedSecretValue || echoed["key"] != safeModeVariableKey {
+		e.T.Errorf("the preview on %s echoes value=%v key=%v, want value=%s and the key as sent", s.Surface(), echoed["value"], echoed["key"], toolutil.RedactedSecretValue)
+	}
 }
 
 // interactiveCall spells the raw call each surface takes for the interactive

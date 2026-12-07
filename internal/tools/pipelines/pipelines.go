@@ -595,7 +595,7 @@ type CreateInput struct {
 // VariableOptionInput represents a variable to pass when creating a pipeline.
 type VariableOptionInput struct {
 	Key          string `json:"key"           jsonschema:"Variable key,required"`
-	Value        string `json:"value"         jsonschema:"Variable value"`
+	Value        string `json:"value"         jsonschema:"Variable value" secret:"true"`
 	VariableType string `json:"variable_type,omitempty" jsonschema:"Variable type (env_var or file, default: env_var)"`
 }
 

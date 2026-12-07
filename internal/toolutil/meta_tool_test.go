@@ -25,6 +25,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -3866,16 +3867,20 @@ func requiredNotLast(value string) bool {
 	return false
 }
 
-// TestInputSchemaForType_SecretFieldsWriteOnly verifies token inputs are marked
-// write-only without relying on jsonschema-go tag support.
+// TestInputSchemaForType_SecretFieldsWriteOnly verifies the fields an input
+// type tags secret are marked write-only, promoted embeds included, without
+// relying on jsonschema-go tag support, and that a field merely named like a
+// secret is not: the tag decides, and the gate in internal/tools holds every
+// secret-named field to carrying it.
 func TestInputSchemaForType_SecretFieldsWriteOnly(t *testing.T) {
 	type embeddedSecret struct {
-		SigningToken string `json:"signing_token,omitempty" jsonschema:"Signing token"`
+		SigningToken string `json:"signing_token,omitempty" jsonschema:"Signing token" secret:"true"`
 	}
 	type secretInput struct {
 		embeddedSecret
-		Token string `json:"token,omitempty" jsonschema:"Secret token"`
-		Name  string `json:"name,omitempty" jsonschema:"Name"`
+		Token     string `json:"token,omitempty" jsonschema:"Secret token" secret:"true"`
+		Name      string `json:"name,omitempty" jsonschema:"Name"`
+		PageToken string `json:"page_token,omitempty" jsonschema:"Keyset cursor"`
 	}
 
 	schema := inputSchemaForType(reflect.TypeFor[secretInput]())
@@ -3888,9 +3893,13 @@ func TestInputSchemaForType_SecretFieldsWriteOnly(t *testing.T) {
 			}
 		})
 	}
-	name := properties["name"].(map[string]any)
-	if _, ok := name["writeOnly"]; ok {
-		t.Fatalf("name should not be writeOnly: %v", name)
+	for _, key := range []string{"name", "page_token"} {
+		t.Run(key+" untagged", func(t *testing.T) {
+			property := properties[key].(map[string]any)
+			if _, ok := property["writeOnly"]; ok {
+				t.Fatalf("%s should not be writeOnly: %v", key, property)
+			}
+		})
 	}
 }
 
@@ -3918,7 +3927,7 @@ func TestInputSchemaForType_UnsupportedTypeReturnsNil(t *testing.T) {
 // bypass secret-field decoration.
 func TestInputSchemaForType_PointerInputCacheHit(t *testing.T) {
 	type pointerSecretInput struct {
-		Token string `json:"token,omitempty"`
+		Token string `json:"token,omitempty" secret:"true"`
 	}
 
 	first := inputSchemaForType(reflect.TypeFor[*pointerSecretInput]())
@@ -3996,7 +4005,7 @@ func TestMarkWriteOnlySecretFields_IgnoresMissingProperties(t *testing.T) {
 // unexpected property metadata.
 func TestMarkWriteOnlySecretFields_IgnoresNonSchemaProperties(t *testing.T) {
 	type secretInput struct {
-		Token string `json:"token,omitempty"`
+		Token string `json:"token,omitempty" secret:"true"`
 	}
 	schema := map[string]any{"properties": map[string]any{"token": "not-a-schema"}}
 	markWriteOnlySecretFields(schema, reflect.TypeFor[secretInput]())
@@ -4007,29 +4016,34 @@ func TestMarkWriteOnlySecretFields_IgnoresNonSchemaProperties(t *testing.T) {
 	}
 }
 
-// TestSecretJSONFieldNames_EdgeCases verifies secret JSON field discovery handles
-// pointers, embedded structs, ignored tags, and unexported fields.
+// TestSecretTree_EdgeCases verifies secret field discovery handles pointers,
+// embedded structs, ignored tags, and unexported fields.
 //
-// The test expects no fields for a non-struct pointer and only signing_token plus
+// The test expects no tree for a non-struct pointer and only signing_token plus
 // token for the struct with an embedded pointer. Ignored and private fields must
-// not be reported as schema secrets.
-func TestSecretJSONFieldNames_EdgeCases(t *testing.T) {
+// not be reported as secrets even when tagged.
+func TestSecretTree_EdgeCases(t *testing.T) {
 	type embeddedSecret struct {
-		SigningToken string `json:"signing_token,omitempty"`
+		SigningToken string `json:"signing_token,omitempty" secret:"true"`
 	}
 	type secretInput struct {
 		*embeddedSecret
-		ignored string
-		Ignored string `json:"-"`
-		Token   string `json:"token,omitempty"`
+		ignored string `secret:"true"`
+		Ignored string `json:"-" secret:"true"`
+		Token   string `json:"token,omitempty" secret:"true"`
 	}
 
 	_ = secretInput{ignored: "private"}
-	if got := secretJSONFieldNames(reflect.TypeFor[*string]()); len(got) != 0 {
-		t.Fatalf("non-struct secret fields = %v, want empty", got)
+	if got := secretTree(reflect.TypeFor[*string]()); got != nil {
+		t.Fatalf("non-struct secret tree = %#v, want nil", got)
 	}
-	if got := secretJSONFieldNames(reflect.TypeFor[secretInput]()); !reflect.DeepEqual(got, []string{"signing_token", "token"}) {
-		t.Fatalf("secret fields = %v, want [signing_token token]", got)
+	tree := secretTree(reflect.TypeFor[secretInput]())
+	if tree == nil {
+		t.Fatal("secret tree = nil, want signing_token and token")
+	}
+	names := slices.Sorted(maps.Keys(tree.fields))
+	if !reflect.DeepEqual(names, []string{"signing_token", "token"}) {
+		t.Fatalf("secret fields = %v, want [signing_token token]", names)
 	}
 }
 
@@ -6608,7 +6622,7 @@ func TestMetaParamSchemaMode_ReportsTheSelectedMode(t *testing.T) {
 // namedEmbedInner is embedded under a JSON name by namedEmbedOuter, so its own
 // fields are never promoted.
 type namedEmbedInner struct {
-	Token string `json:"token" jsonschema:"Inner token,required" tier:"ultimate"`
+	Token string `json:"token" jsonschema:"Inner token,required" tier:"ultimate" secret:"true"`
 }
 
 // namedEmbedOuter embeds a struct under a JSON name instead of promoting it.
@@ -6631,8 +6645,8 @@ func TestReflectionHelpers_NamedEmbed_IsAFieldNotAPromotion(t *testing.T) {
 	if got := FieldTiers(outer); !reflect.DeepEqual(got, map[string]string{"credentials": "premium"}) {
 		t.Errorf("FieldTiers() = %#v, want the embed's own tier under its JSON name", got)
 	}
-	if got := secretJSONFieldNames(outer); len(got) != 0 {
-		t.Errorf("secretJSONFieldNames() = %#v, want none: the token is one level down", got)
+	if tree := secretTree(outer); tree == nil || tree.fields["token"] != nil || tree.fields["credentials"] == nil || tree.fields["credentials"].fields["token"] == nil {
+		t.Errorf("secretTree() = %#v, want the token under credentials, one level down", tree)
 	}
 	if got := requiredJSONFieldNames(outer); !reflect.DeepEqual(got, []string{"name"}) {
 		t.Errorf("requiredJSONFieldNames() = %#v, want [name]", got)

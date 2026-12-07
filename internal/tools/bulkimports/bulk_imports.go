@@ -23,7 +23,7 @@ import (
 // carries the connection details for the external GitLab source instance.
 type ConfigurationInput struct {
 	URL         string `json:"url" jsonschema:"Source GitLab instance URL,required"`
-	AccessToken string `json:"access_token" jsonschema:"Personal access token for source instance,required"`
+	AccessToken string `json:"access_token" jsonschema:"Personal access token for source instance,required" secret:"true"`
 }
 
 // EntityInput mirrors gl.BulkImportStartMigrationEntity: a single entity

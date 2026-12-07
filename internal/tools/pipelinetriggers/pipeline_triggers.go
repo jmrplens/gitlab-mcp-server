@@ -129,7 +129,7 @@ type DeleteInput struct {
 type RunInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or path,required"`
 	Ref       string               `json:"ref" jsonschema:"Branch or tag name to run pipeline on,required"`
-	Token     string               `json:"token" jsonschema:"Pipeline trigger token,required"`
+	Token     string               `json:"token" jsonschema:"Pipeline trigger token,required" secret:"true"`
 	Variables map[string]string    `json:"variables,omitempty" jsonschema:"Map of CI/CD variable name to value injected into the triggered pipeline."`
 	Inputs    map[string]any       `json:"inputs,omitempty" jsonschema:"Map of pipeline input name to value (string, number, boolean, or array of strings) for inputs declared in the pipeline spec."`
 }

@@ -87,7 +87,7 @@ type UpstreamTestURLInput struct {
 	GroupID  toolutil.StringOrInt `json:"group_id" jsonschema:"Top-level group ID or URL-encoded full path,required"`
 	URL      string               `json:"url" jsonschema:"URL of the upstream registry to test,required"`
 	Username string               `json:"username,omitempty" jsonschema:"Username for the upstream, sent with password"`
-	Password string               `json:"password,omitempty" jsonschema:"Password or token for the upstream, sent with username"`
+	Password string               `json:"password,omitempty" jsonschema:"Password or token for the upstream, sent with username" secret:"true"`
 }
 
 // UpstreamTestInput names an upstream to test and what to test in place of
@@ -96,7 +96,7 @@ type UpstreamTestInput struct {
 	UpstreamID int64  `json:"upstream_id" jsonschema:"Upstream ID,required"`
 	URL        string `json:"url,omitempty" jsonschema:"URL to test in place of the stored one"`
 	Username   string `json:"username,omitempty" jsonschema:"Username to test in place of the stored one"`
-	Password   string `json:"password,omitempty" jsonschema:"Password to test in place of the stored one"`
+	Password   string `json:"password,omitempty" jsonschema:"Password to test in place of the stored one" secret:"true"`
 }
 
 // ContainerUpstreamCreateInput is a remote container registry to add to a
@@ -107,7 +107,7 @@ type ContainerUpstreamCreateInput struct {
 	URL                string `json:"url" jsonschema:"URL of the upstream container registry,required"`
 	Description        string `json:"description,omitempty" jsonschema:"Description of the upstream"`
 	Username           string `json:"username,omitempty" jsonschema:"Username for the upstream, sent with password"`
-	Password           string `json:"password,omitempty" jsonschema:"Password or token for the upstream, sent with username"`
+	Password           string `json:"password,omitempty" jsonschema:"Password or token for the upstream, sent with username" secret:"true"`
 	CacheValidityHours *int64 `json:"cache_validity_hours,omitempty" jsonschema:"Hours a cached file stays valid, 0 or more. GitLab defaults to 24"`
 }
 
@@ -119,7 +119,7 @@ type ContainerUpstreamUpdateInput struct {
 	Description        *string `json:"description,omitempty" jsonschema:"New description"`
 	URL                *string `json:"url,omitempty" jsonschema:"New URL, not blank"`
 	Username           *string `json:"username,omitempty" jsonschema:"New username"`
-	Password           *string `json:"password,omitempty" jsonschema:"New password or token"`
+	Password           *string `json:"password,omitempty" jsonschema:"New password or token" secret:"true"`
 	CacheValidityHours *int64  `json:"cache_validity_hours,omitempty" jsonschema:"New cache validity in hours"`
 }
 
@@ -131,7 +131,7 @@ type MavenUpstreamCreateInput struct {
 	URL                        string `json:"url" jsonschema:"URL of the upstream Maven repository,required"`
 	Description                string `json:"description,omitempty" jsonschema:"Description of the upstream"`
 	Username                   string `json:"username,omitempty" jsonschema:"Username for the upstream, sent with password"`
-	Password                   string `json:"password,omitempty" jsonschema:"Password or token for the upstream, sent with username"`
+	Password                   string `json:"password,omitempty" jsonschema:"Password or token for the upstream, sent with username" secret:"true"`
 	CacheValidityHours         *int64 `json:"cache_validity_hours,omitempty" jsonschema:"Hours a cached file stays valid, 0 or more. GitLab defaults to 24, and forces 0 for Maven Central"`
 	MetadataCacheValidityHours *int64 `json:"metadata_cache_validity_hours,omitempty" jsonschema:"Hours cached metadata stays valid, 1 or more. GitLab defaults to 24"`
 }
@@ -143,7 +143,7 @@ type MavenUpstreamUpdateInput struct {
 	Description                *string `json:"description,omitempty" jsonschema:"New description"`
 	URL                        *string `json:"url,omitempty" jsonschema:"New URL, not blank"`
 	Username                   *string `json:"username,omitempty" jsonschema:"New username"`
-	Password                   *string `json:"password,omitempty" jsonschema:"New password or token"`
+	Password                   *string `json:"password,omitempty" jsonschema:"New password or token" secret:"true"`
 	CacheValidityHours         *int64  `json:"cache_validity_hours,omitempty" jsonschema:"New cache validity in hours"`
 	MetadataCacheValidityHours *int64  `json:"metadata_cache_validity_hours,omitempty" jsonschema:"New metadata cache validity in hours"`
 }

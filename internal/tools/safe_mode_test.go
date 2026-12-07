@@ -10,13 +10,19 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
+	"reflect"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/config"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/edition"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/mcpotel"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/actioncatalog"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
@@ -167,7 +173,7 @@ func TestWrapMutatingToolsForSafeModeExcept_ExemptToolKeepsItsHandler(t *testing
 	})
 
 	exempt := map[string]struct{}{"gitlab_interactive_create_issue": {}}
-	if wrapped := WrapMutatingToolsForSafeModeExcept(t.Context(), server, exempt); wrapped != 0 {
+	if wrapped := WrapMutatingToolsForSafeModeExcept(t.Context(), server, exempt, nil); wrapped != 0 {
 		t.Fatalf("wrapped %d tool(s), want the exempt one left alone", wrapped)
 	}
 
@@ -276,7 +282,7 @@ func TestSafeModeHandler_RecordsTheInterceptionAsARefusal(t *testing.T) {
 	recorder := recordSpans(t)
 	handler := mcpotel.Middleware(mcpotel.Options{Surface: "individual"})(
 		func(ctx context.Context, _ string, req mcp.Request) (mcp.Result, error) {
-			return safeModeHandler("gitlab_issue_create")(ctx, req.(*mcp.CallToolRequest))
+			return safeModeHandler("gitlab_issue_create", nil)(ctx, req.(*mcp.CallToolRequest))
 		},
 	)
 	req := &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Name: "gitlab_issue_create", Arguments: json.RawMessage(`{"project_id":"1"}`)}}
@@ -296,7 +302,7 @@ func TestSafeModeHandler_RecordsTheInterceptionAsARefusal(t *testing.T) {
 // TestSafeModeHandler_MarshalError verifies invalid raw arguments are surfaced
 // as an MCP tool error result rather than a Go error.
 func TestSafeModeHandler_MarshalError(t *testing.T) {
-	handler := safeModeHandler("gitlab_bad_args")
+	handler := safeModeHandler("gitlab_bad_args", nil)
 	result, err := handler(context.Background(), &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{
 		Name:      "gitlab_bad_args",
 		Arguments: json.RawMessage(`{`),
@@ -372,7 +378,7 @@ func TestSafeModeAndReadOnlyFilters_WithoutAServer_ChangeNothing(t *testing.T) {
 	}{
 		{name: "safe mode wraps nothing", apply: func() int { return WrapMutatingToolsForSafeMode(context.Background(), nil) }},
 		{name: "safe mode with exemptions wraps nothing", apply: func() int {
-			return WrapMutatingToolsForSafeModeExcept(context.Background(), nil, map[string]struct{}{"gitlab_issue": {}})
+			return WrapMutatingToolsForSafeModeExcept(context.Background(), nil, map[string]struct{}{"gitlab_issue": {}}, nil)
 		}},
 		{name: "read-only removes nothing", apply: func() int { return RemoveNonReadOnlyTools(context.Background(), nil) }},
 	}
@@ -383,6 +389,321 @@ func TestSafeModeAndReadOnlyFilters_WithoutAServer_ChangeNothing(t *testing.T) {
 
 			if got := tt.apply(); got != 0 {
 				t.Errorf("filter reported %d tools changed on a server it could not inspect", got)
+			}
+		})
+	}
+}
+
+// TestSafeMode_SecretParams_RedactedOnEverySurface verifies issue 2000 on the
+// real catalog: a blocked call to an action whose input declares secrets is
+// previewed with each of them redacted and everything else as sent, on the
+// dispatcher surfaces (the catalog's per-action preview the meta and dynamic
+// tools run), on the individual surface as the server wraps it after
+// registration, and on the individual handler's own safe-mode branch. The
+// offline export's secret sits one object down, inside the configuration the
+// call names, and the CI/CD variable's at the top.
+func TestSafeMode_SecretParams_RedactedOnEverySurface(t *testing.T) {
+	catalog, err := BuildActionCatalog(UnboundClient(false), ActionCatalogOptions{Tier: edition.Ultimate, IncludeMCP: true})
+	if err != nil {
+		t.Fatalf("BuildActionCatalog() error = %v", err)
+	}
+	previewed := catalog.WithSafeModePreviews()
+	inputTypes := SafeModeInputTypes(config.ToolSurfaceIndividual, catalog)
+	cases := []struct {
+		action  actioncatalog.ActionID
+		tool    string
+		params  string
+		secrets []string
+		kept    []string
+	}{
+		{
+			action:  "ci_variable.create",
+			tool:    "gitlab_ci_variable_create",
+			params:  `{"project_id":"7","key":"DEPLOY_KEY","value":"s3cr3t-v4lue"}`,
+			secrets: []string{"s3cr3t-v4lue"},
+			kept:    []string{"DEPLOY_KEY"},
+		},
+		{
+			action:  "admin.offline_export_create",
+			tool:    "gitlab_admin_offline_export_create",
+			params:  `{"bucket":"exports","aws_s3_configuration":{"aws_access_key_id":"AKIAEXAMPLE","aws_secret_access_key":"wJalrXUtnFEMIexample","region":"eu-west-1"},"entities":[{"full_path":"my-group"}]}`,
+			secrets: []string{"wJalrXUtnFEMIexample"},
+			kept:    []string{"AKIAEXAMPLE", "my-group"},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(string(tc.action), func(t *testing.T) {
+			t.Run("dispatcher", func(t *testing.T) {
+				echoed := dispatcherSafeModePreview(t, previewed, tc.action, tc.params)
+				checkSecretPreview(t, "dispatcher", echoed, tc.secrets, tc.kept)
+			})
+			t.Run("individual wrapped", func(t *testing.T) {
+				if inputTypes[tc.tool] == nil {
+					t.Fatalf("SafeModeInputTypes names no input type for %s", tc.tool)
+				}
+				server := mcp.NewServer(&mcp.Implementation{Name: "test", Version: "0"}, &mcp.ServerOptions{SchemaCache: testSchemaCache})
+				RegisterIndividualCatalogTools(server, catalog, IndividualCatalogRegisterOptions{AllowedToolNames: []string{tc.tool}})
+				if wrapped := WrapMutatingToolsForSafeModeExcept(t.Context(), server, nil, inputTypes); wrapped != 1 {
+					t.Fatalf("wrapped %d tools, want %s alone", wrapped, tc.tool)
+				}
+				checkSecretPreview(t, "individual", extractText(t, callTool(t, server, tc.tool, json.RawMessage(tc.params))), tc.secrets, tc.kept)
+			})
+			t.Run("individual handler", func(t *testing.T) {
+				server := mcp.NewServer(&mcp.Implementation{Name: "test", Version: "0"}, &mcp.ServerOptions{SchemaCache: testSchemaCache})
+				RegisterIndividualCatalogTools(server, catalog, IndividualCatalogRegisterOptions{AllowedToolNames: []string{tc.tool}, SafeMode: true})
+				checkSecretPreview(t, "individual", extractText(t, callTool(t, server, tc.tool, json.RawMessage(tc.params))), tc.secrets, tc.kept)
+			})
+		})
+	}
+}
+
+// dispatcherSafeModePreview runs the previewed catalog's handler for action
+// with the JSON object rawParams, as the meta and dynamic dispatchers do, and
+// returns the Markdown card of the preview it answers with.
+func dispatcherSafeModePreview(t *testing.T, previewed *actioncatalog.Catalog, id actioncatalog.ActionID, rawParams string) string {
+	t.Helper()
+	var params map[string]any
+	if err := json.Unmarshal([]byte(rawParams), &params); err != nil {
+		t.Fatalf("params: %v", err)
+	}
+	action, ok := previewed.Action(id)
+	if !ok {
+		t.Fatalf("catalog has no action %s", id)
+	}
+	result, err := action.Route.Handler(t.Context(), params)
+	if err != nil {
+		t.Fatalf("preview error = %v", err)
+	}
+	preview, isPreview := result.(toolutil.SafeModePreview)
+	if !isPreview {
+		t.Fatalf("result = %T, want a safe-mode preview", result)
+	}
+	return toolutil.FormatSafeModePreviewMarkdown(preview)
+}
+
+// checkSecretPreview holds the preview text echoed on surface to carrying
+// none of secrets, the redaction placeholder, and every value of kept.
+func checkSecretPreview(t *testing.T, surface, echoed string, secrets, kept []string) {
+	t.Helper()
+	for _, secret := range secrets {
+		if strings.Contains(echoed, secret) {
+			t.Errorf("%s preview echoes the secret %q:\n%s", surface, secret, echoed)
+		}
+	}
+	if !strings.Contains(echoed, toolutil.RedactedSecretValue) {
+		t.Errorf("%s preview carries no %s placeholder:\n%s", surface, toolutil.RedactedSecretValue, echoed)
+	}
+	for _, value := range kept {
+		if !strings.Contains(echoed, value) {
+			t.Errorf("%s preview dropped %q, which is not secret:\n%s", surface, value, echoed)
+		}
+	}
+}
+
+// TestSafeModeInputTypes_MapsWhatTheWrapperCanWrap verifies the map
+// [WrapMutatingToolsForSafeModeExcept] redacts by: every standalone utility
+// on every surface, by its tool name, and on the individual surface every
+// projected tool to the input of the action registration bound it to, the
+// first in registration order, so a name two actions declare redacts by the
+// action that runs. The meta surface maps no catalog group, since its
+// dispatchers are exempt from wrapping and preview per action.
+func TestSafeModeInputTypes_MapsWhatTheWrapperCanWrap(t *testing.T) {
+	catalog, err := BuildActionCatalog(UnboundClient(false), ActionCatalogOptions{Tier: edition.Ultimate, IncludeMCP: true})
+	if err != nil {
+		t.Fatalf("BuildActionCatalog() error = %v", err)
+	}
+	individual := SafeModeInputTypes(config.ToolSurfaceIndividual, catalog)
+	meta := SafeModeInputTypes(config.ToolSurfaceMeta, catalog)
+	for _, spec := range StandaloneSurfaceToolSpecs(UnboundClient(false)) {
+		t.Run(spec.Name, func(t *testing.T) {
+			for surface, types := range map[string]map[string]reflect.Type{"individual": individual, "meta": meta} {
+				t.Run(surface, func(t *testing.T) {
+					if got := types[spec.Name]; got != spec.Route.InputType {
+						t.Errorf("%s maps %s to %v, want %v", surface, spec.Name, got, spec.Route.InputType)
+					}
+				})
+			}
+		})
+	}
+	bound := map[string]bool{}
+	for _, action := range individualRegistrationOrder(catalog) {
+		name := strings.TrimSpace(action.IndividualTool.Name)
+		if name == "" || bound[name] {
+			continue
+		}
+		bound[name] = true
+		if individual[name] != action.Route.InputType {
+			t.Errorf("individual maps %s to %v, want the input of %s, %v", name, individual[name], action.ID, action.Route.InputType)
+		}
+	}
+	if _, mapped := meta["gitlab_ci_variable"]; mapped {
+		t.Error("meta maps the gitlab_ci_variable dispatcher, which the wrapper exempts")
+	}
+}
+
+// secretNameTokens are the words of a JSON field name that say the field
+// carries a credential, matched against the name split at its underscores.
+var secretNameTokens = map[string]bool{
+	"token": true, "tokens": true, "password": true, "passwords": true, "secret": true, "secrets": true,
+	"passphrase": true, "credential": true, "credentials": true, "apikey": true, "cvc": true, "cvv": true,
+}
+
+// secretNameSubstrings are the multi-word spellings of a credential that no
+// single token of the name says alone.
+var secretNameSubstrings = []string{"api_key", "private_key", "access_key", "json_key", "card_number", "service_account_key", "secret_key", "webhook_url"}
+
+// secretNameMetadataSuffixes are the last words of a name that is about a
+// credential rather than the credential itself: its ID, its expiry, its name,
+// its type, its scopes or a switch.
+var secretNameMetadataSuffixes = map[string]bool{
+	"id": true, "ids": true, "at": true, "name": true, "names": true, "type": true, "types": true,
+	"scope": true, "scopes": true, "enabled": true, "description": true, "days": true, "count": true,
+}
+
+// secretNamedFieldExceptions are the input fields named like a credential
+// that do not carry one, by declaring type and JSON name, each with the
+// reason. An entry that names no field of any input fails the gate, so the
+// list cannot outlive the fields it excuses.
+var secretNamedFieldExceptions = map[string]string{
+	"toolutil.KeysetPaginationInput.page_token":                  "the opaque keyset cursor GitLab returned for the next page, which grants nothing a caller could not list again",
+	"workitemrest.CursorPage.page_token":                         "the opaque keyset cursor GitLab returned for the next page, which grants nothing a caller could not list again",
+	"organizations.UserListInput.page_token":                     "the opaque keyset cursor GitLab returned for the next page, which grants nothing a caller could not list again",
+	"packages.PipelineListInput.page_token":                      "the opaque keyset cursor GitLab returned for the next page, which grants nothing a caller could not list again",
+	"pipelines.ListMineInput.page_token":                         "the opaque keyset cursor GitLab returned for the next page, which grants nothing a caller could not list again",
+	"orbit.EntityContextInput.tokens":                            "references to GitLab objects such as WorkItem[1], which the Orbit API calls tokens",
+	"projects.UpdateInput.ci_id_token_sub_claim_components":      "the names of the claims GitLab builds an ID token's sub claim from, not a token",
+	"uploads.DeleteBySecretInput.secret":                         "the path segment GitLab names an upload by, printed in every Markdown link to the file; it identifies the file and grants nothing the link does not",
+	"uploads.DownloadBySecretInput.secret":                       "the path segment GitLab names an upload by, printed in every Markdown link to the file; it identifies the file and grants nothing the link does not",
+	"groupmarkdownuploads.DeleteBySecretAndFilenameInput.secret": "the path segment GitLab names an upload by, printed in every Markdown link to the file; it identifies the file and grants nothing the link does not",
+	"groupmarkdownuploads.DownloadBySecretInput.secret":          "the path segment GitLab names an upload by, printed in every Markdown link to the file; it identifies the file and grants nothing the link does not",
+}
+
+// secretNamedField reports whether the field jsonName of the struct declaring
+// is named like a credential: one of its words is a credential word, or it
+// carries a credential's multi-word spelling, and its last word does not make
+// it metadata about one. A field named value is a credential when the struct
+// declaring it is a CI/CD variable, whose value is the secret GitLab masks, or
+// a webhook's URL variable or custom header, which GitLab stores write-only
+// because they carry the receiver's credentials.
+func secretNamedField(declaring reflect.Type, jsonName string) bool {
+	name := strings.ToLower(jsonName)
+	if name == "value" {
+		declaringName := strings.ToLower(declaring.String())
+		return strings.Contains(declaringName, "variable") || strings.Contains(declaringName, "header")
+	}
+	words := strings.Split(name, "_")
+	if secretNameMetadataSuffixes[words[len(words)-1]] {
+		return false
+	}
+	for _, word := range words {
+		if secretNameTokens[word] {
+			return true
+		}
+	}
+	for _, spelling := range secretNameSubstrings {
+		if strings.Contains(name, spelling) {
+			return true
+		}
+	}
+	return false
+}
+
+// secretFieldCarrier reports whether a field of type ft can carry a
+// credential's text: a string, a list or map of them, or a value of any type.
+// A switch or a number named like a credential is about one.
+func secretFieldCarrier(ft reflect.Type) bool {
+	for ft.Kind() == reflect.Pointer {
+		ft = ft.Elem()
+	}
+	switch ft.Kind() {
+	case reflect.String, reflect.Interface:
+		return true
+	case reflect.Slice, reflect.Array, reflect.Map:
+		return secretFieldCarrier(ft.Elem())
+	}
+	return false
+}
+
+// untaggedSecretFields walks rt as encoding/json decodes into it and reports
+// every field named like a credential that does not carry the secret tag, by
+// declaring type and JSON name. seen holds every such key met, tagged or not,
+// so the caller can tell a stale exception.
+func untaggedSecretFields(rt reflect.Type, visiting map[reflect.Type]bool, seen map[string]bool, report func(key string)) {
+	for rt.Kind() == reflect.Pointer || rt.Kind() == reflect.Slice || rt.Kind() == reflect.Array || rt.Kind() == reflect.Map {
+		rt = rt.Elem()
+	}
+	if rt.Kind() != reflect.Struct || visiting[rt] {
+		return
+	}
+	visiting[rt] = true
+	defer delete(visiting, rt)
+	for field := range rt.Fields() {
+		if field.PkgPath != "" && !field.Anonymous {
+			continue
+		}
+		name, _, _ := strings.Cut(field.Tag.Get("json"), ",")
+		if name == "-" {
+			continue
+		}
+		if field.Anonymous && name == "" {
+			untaggedSecretFields(field.Type, visiting, seen, report)
+			continue
+		}
+		if name == "" {
+			name = field.Name
+		}
+		if toolutil.IsSecretField(field) {
+			continue
+		}
+		if secretNamedField(rt, name) && secretFieldCarrier(field.Type) {
+			key := rt.String() + "." + name
+			seen[key] = true
+			if _, excused := secretNamedFieldExceptions[key]; !excused {
+				report(key)
+			}
+			continue
+		}
+		untaggedSecretFields(field.Type, visiting, seen, report)
+	}
+}
+
+// TestActionInputs_SecretNamedFields_CarryTheSecretTag holds every input type
+// any action of either instance class takes, the gitlab_server group's and
+// the standalone utilities' included, to declaring its credentials: a field
+// whose name says it carries a token, a password, a key or a CI/CD variable's
+// value carries `secret:"true"` or is excused in secretNamedFieldExceptions
+// with the reason it does not. The tag is what a safe-mode preview redacts and
+// what the served input schema marks writeOnly, so a credential left untagged
+// is echoed back in the preview of a blocked call (issue 2000).
+func TestActionInputs_SecretNamedFields_CarryTheSecretTag(t *testing.T) {
+	seen := map[string]bool{}
+	missing := map[string][]string{}
+	// sequential: collects the fields of both instance classes into one map, which the subtests below report once per field
+	for _, dotcom := range []bool{false, true} {
+		for _, group := range everyDeclaringSpecGroup(t, UnboundClient(dotcom)) {
+			for _, spec := range group.Actions {
+				if spec.Route.InputType == nil {
+					continue
+				}
+				untaggedSecretFields(spec.Route.InputType, map[reflect.Type]bool{}, seen, func(key string) {
+					action := group.ToolName + " " + spec.Name
+					if !slices.Contains(missing[key], action) {
+						missing[key] = append(missing[key], action)
+					}
+				})
+			}
+		}
+	}
+	for _, key := range slices.Sorted(maps.Keys(missing)) {
+		t.Run(key, func(t *testing.T) {
+			t.Errorf("%s is named like a credential and carries no secret:\"true\" tag (taken by %s); tag it, or excuse it in secretNamedFieldExceptions with the reason it carries none",
+				key, strings.Join(missing[key], ", "))
+		})
+	}
+	for _, key := range slices.Sorted(maps.Keys(secretNamedFieldExceptions)) {
+		t.Run("exception "+key, func(t *testing.T) {
+			if !seen[key] {
+				t.Errorf("secretNamedFieldExceptions excuses %s, which no action input declares untagged; remove the entry", key)
 			}
 		})
 	}

@@ -505,6 +505,24 @@ classes, the dynamic pair and GitLab.com's individual and default meta
 surfaces. GitLab.com alone serves the Orbit tools, which is why its meta
 surface is read under every mode.
 
+### Secret input fields
+
+An input field that carries a credential (a token, a password, a key, a
+CI/CD variable's value, a webhook's URL variable or custom header) is tagged
+`secret:"true"`, at whatever depth the input type holds it: a nested struct,
+the struct a slice or map holds, or a promoted embed. The tag drives two
+things, both in `internal/toolutil/secret_params.go`: the input schema marks
+the field `writeOnly`, and a safe-mode preview echoes it as `REDACTED`
+(`RedactSecretParams` on the dispatcher surfaces, `RedactSecretArguments` on
+the individual one), so a blocked call does not hand the credential back to
+the model and the client's transcript (issue 2000). A secret left empty stays
+empty in the preview. `TestActionInputs_SecretNamedFields_CarryTheSecretTag`
+in `internal/tools` reads every action input of both instance classes and
+fails on a field named like a credential that carries no tag; a field that is
+only named like one (a keyset `page_token`, an upload's path `secret`) is
+excused in `secretNamedFieldExceptions` with its reason, and an excuse that
+matches nothing fails too.
+
 ## Historical Duplication
 
 ADR-0005 consolidated many standalone meta-tools into broader domain meta-tools.

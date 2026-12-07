@@ -41,7 +41,7 @@ const (
 
 // TokenInput carries the token GitLab is asked about.
 type TokenInput struct {
-	Token string `json:"token" jsonschema:"The whole token as GitLab issued it, prefix included, such as a personal access token starting glpat-. It is sent in the request body and never shown back,required"`
+	Token string `json:"token" jsonschema:"The whole token as GitLab issued it, prefix included, such as a personal access token starting glpat-. It is sent in the request body and never shown back,required" secret:"true"`
 }
 
 // tokenBody is the body both requests send.

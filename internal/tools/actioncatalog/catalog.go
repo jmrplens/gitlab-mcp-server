@@ -6,6 +6,7 @@ package actioncatalog
 import (
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"sort"
 	"strings"
@@ -710,7 +711,7 @@ func (c *Catalog) WithSafeModePreviews() *Catalog {
 				// Both halves of the route, so that binding the previewed
 				// catalog to a client keeps the preview: a binder left in
 				// place would rebuild the real handler.
-				action.Route = action.Route.WithBoundHandler(nil, safeModeBinder(string(action.ID)))
+				action.Route = action.Route.WithBoundHandler(nil, safeModeBinder(string(action.ID), action.Route.InputType))
 				action.Route.Destructive = false
 				action.Destructive = false
 			}
@@ -722,10 +723,11 @@ func (c *Catalog) WithSafeModePreviews() *Catalog {
 }
 
 // safeModeBinder builds the preview handler for an action whatever client it
-// is bound to: a preview executes nothing and needs none.
-func safeModeBinder(actionID string) func(*gitlabclient.Client) toolutil.ActionFunc {
+// is bound to: a preview executes nothing and needs none. inputType is the
+// action's input type, whose secret fields the preview redacts.
+func safeModeBinder(actionID string, inputType reflect.Type) func(*gitlabclient.Client) toolutil.ActionFunc {
 	return func(*gitlabclient.Client) toolutil.ActionFunc {
-		return toolutil.SafeModeActionFunc(actionID)
+		return toolutil.SafeModeActionFunc(actionID, inputType)
 	}
 }
 
