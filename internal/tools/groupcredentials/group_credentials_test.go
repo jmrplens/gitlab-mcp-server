@@ -54,9 +54,10 @@ func TestListPATs_Success(t *testing.T) {
 	}
 }
 
-// TestGroupCredential404Hints verifies that unavailable group credential
-// inventory endpoints return model-actionable guidance instead of only asking
-// the model to re-check a valid group_id.
+// TestGroupCredential404Hints verifies that a 404 from the group credential
+// inventory endpoints carries model-actionable guidance, naming GitLab.com as
+// the only instance that serves them, instead of only asking the model to
+// re-check a valid group_id.
 func TestGroupCredential404Hints(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
@@ -81,7 +82,7 @@ func TestGroupCredential404Hints(t *testing.T) {
 				_, err := ListPATs(context.Background(), client, ListPATsInput{GroupID: toolutil.StringOrInt("mygroup")})
 				return err
 			},
-			want: []string{"group credential inventory", "/groups/:id/manage", "Ultimate", "Owner or admin"},
+			want: []string{"group credential inventory", "/groups/:id/manage", "GitLab.com only", "Ultimate", "Owner or admin"},
 		},
 		{
 			name: "list SSH keys",
@@ -89,21 +90,21 @@ func TestGroupCredential404Hints(t *testing.T) {
 				_, err := ListSSHKeys(context.Background(), client, ListSSHKeysInput{GroupID: toolutil.StringOrInt("mygroup")})
 				return err
 			},
-			want: []string{"group credential inventory", "/groups/:id/manage", "Ultimate", "Owner or admin"},
+			want: []string{"group credential inventory", "/groups/:id/manage", "GitLab.com only", "Ultimate", "Owner or admin"},
 		},
 		{
 			name: "revoke PAT",
 			run: func() error {
 				return RevokePAT(context.Background(), client, RevokePATInput{GroupID: toolutil.StringOrInt("mygroup"), TokenID: 99})
 			},
-			want: []string{"credential_list_pats", "group credential inventory", "Ultimate", "Owner or admin"},
+			want: []string{"group.credential_list_pats", "group credential inventory", "GitLab.com only", "Ultimate", "Owner or admin"},
 		},
 		{
 			name: "delete SSH key",
 			run: func() error {
 				return DeleteSSHKey(context.Background(), client, DeleteSSHKeyInput{GroupID: toolutil.StringOrInt("mygroup"), KeyID: 5})
 			},
-			want: []string{"credential_list_ssh_keys", "group credential inventory", "Ultimate", "Owner or admin"},
+			want: []string{"group.credential_list_ssh_keys", "group credential inventory", "GitLab.com only", "Ultimate", "Owner or admin"},
 		},
 	}
 

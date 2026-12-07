@@ -215,13 +215,17 @@ func licensedReadCases() []Case {
 			}},
 		},
 		{
+			// The group's own access tokens, which the world raises. The case
+			// named the credentials inventory until GitLab.com became the only
+			// instance it is served on (issue 2002); the evaluation runs on a
+			// self-managed instance, where group access tokens are Free.
 			ID: "MT-133",
-			Prompt: "List the personal access tokens of group `{{ .Facts.group_path }}` that are still " +
+			Prompt: "List the access tokens of group `{{ .Facts.group_path }}` that are still " +
 				"`active`.",
 			Recipe: RecipeGroupAccessToken,
-			Needs:  Needs{Tier: TierUltimate},
+			Needs:  Needs{Tier: TierFree},
 			key: Key{Steps: []Step{
-				step("group.credential_list_pats", group(), opt("state", literal("active"))),
+				step("access.token_group_list", group(), opt("state", literal("active"))),
 			}},
 		},
 		{

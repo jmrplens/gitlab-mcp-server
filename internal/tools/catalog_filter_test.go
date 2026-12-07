@@ -837,6 +837,30 @@ func TestTierWithheld_IsEveryNameOfWhatTheTierRemoved(t *testing.T) {
 	})
 }
 
+// TestTierWithheld_SelfManaged_NamesNoGitLabDotComOnlyAction holds the
+// tier's bookkeeping to what a self-managed instance's catalog could ever
+// serve: an action GitLab.com alone serves is never named as withheld by the
+// tier, since no tier serves it there. The group credentials inventory is
+// Ultimate and GitLab.com only (issue 2002), and execute answered a call for
+// one on a self-managed Free or Premium instance as needing Ultimate.
+func TestTierWithheld_SelfManaged_NamesNoGitLabDotComOnlyAction(t *testing.T) {
+	t.Parallel()
+	for _, tier := range []edition.Tier{edition.Free, edition.Premium} {
+		t.Run(tier.String(), func(t *testing.T) {
+			t.Parallel()
+			got, err := TierWithheld(false, &config.ServerConfig{Tier: tier})
+			if err != nil {
+				t.Fatalf("TierWithheld() error = %v", err)
+			}
+			for _, entry := range got {
+				if strings.HasPrefix(entry.ID, "group.credential_") {
+					t.Errorf("TierWithheld() names %s as withheld by the tier on a self-managed instance, which no tier serves it on", entry.ID)
+				}
+			}
+		})
+	}
+}
+
 // TestTierWithheld_NamesNoActionTheOperatorExcluded holds AUT-004 for the tier:
 // an action the operator excluded is never named back, whichever of the three
 // names the exclusion used (a group, an individual tool name, a canonical ID),

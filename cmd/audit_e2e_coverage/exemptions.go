@@ -93,19 +93,7 @@ var exemptedActions = map[string]actionExemption{
 			"(ee/lib/api/secrets_management/access_tokens.rb), the plain 404 a route it does not mount answers identically, " +
 			"so a scenario could assert only a refusal that says nothing about the action.",
 	},
-	"group.credential_list_resource_tokens":  {Category: categoryNoFixture, Reason: credentialsInventoryReason},
-	"group.credential_revoke_resource_token": {Category: categoryNoFixture, Reason: credentialsInventoryReason},
-	"group.credential_rotate_resource_token": {Category: categoryNoFixture, Reason: credentialsInventoryReason},
-	"group.credential_rotate_pat":            {Category: categoryNoFixture, Reason: credentialsInventoryReason},
 }
-
-// credentialsInventoryReason is why the four credentials inventory actions of
-// the third layer have no scenario.
-const credentialsInventoryReason = "The group credentials inventory routes under /groups/:id/manage are served on GitLab.com " +
-	"only: ee/lib/api/manage/groups.rb answers not_found! before authenticating unless the group_credentials_inventory " +
-	"SaaS feature is available, which it never is on a self-managed instance. That is the plain 404 every unknown route " +
-	"gives, so a scenario could assert only a refusal that a route GitLab does not mount answers identically, and it says " +
-	"nothing about the action."
 
 // assertedFloors is the fewest actions each runtime must have asserted on
 // some surface for -check to pass, keyed by the -runtime selector.

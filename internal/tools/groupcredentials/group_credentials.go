@@ -13,11 +13,15 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
+// The hints a 404 carries. GitLab serves the group credential inventory, every
+// route under /groups/:id/manage, on GitLab.com only
+// (ee/lib/api/manage/groups.rb), and the catalog withholds these actions from
+// a self-managed instance, so a 404 a session sees comes from GitLab.com.
 const (
-	groupCredentialInventoryHint = "verify group_id with group.get; group credential inventory can return 404 when this GitLab instance does not expose the /groups/:id/manage endpoints; requires Ultimate and Owner or admin access"
-	groupCredentialTokenHint     = "verify token_id with credential_list_pats; if credential_list_pats returns 404, group credential inventory may be unavailable on this GitLab instance; requires Ultimate and Owner or admin access"
+	groupCredentialInventoryHint = "verify group_id with group.get; GitLab serves the group credential inventory (/groups/:id/manage) on GitLab.com only, for an enterprise group; requires Ultimate and Owner or admin access"
+	groupCredentialTokenHint     = "verify token_id with group.credential_list_pats; GitLab serves the group credential inventory on GitLab.com only; requires Ultimate and Owner or admin access"
 	//nolint:gosec // Error hint text only; no secret material.
-	groupCredentialSSHKeyHint = "verify key_id with credential_list_ssh_keys; if credential_list_ssh_keys returns 404, group credential inventory may be unavailable on this GitLab instance; requires Ultimate and Owner or admin access"
+	groupCredentialSSHKeyHint = "verify key_id with group.credential_list_ssh_keys; GitLab serves the group credential inventory on GitLab.com only; requires Ultimate and Owner or admin access"
 )
 
 // ListPATsInput holds parameters for listing group personal access tokens.

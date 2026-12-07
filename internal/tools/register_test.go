@@ -358,7 +358,10 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 		if err != nil {
 			t.Fatalf(fmtListToolsErr, err)
 		}
-		// 1613 = 1615 - project.google_cloud_integration_script and
+		// 1605 = 1613 - the eight group.credential_* tools of the group
+		// credentials inventory, which GitLab.com alone serves and the catalog
+		// withholds from a self-managed instance since issue 2002
+		// (GitLabDotComOnly). The 1613 = 1615 - project.google_cloud_integration_script and
 		// project.google_cloud_runner_script, which GitLab.com alone serves
 		// and the catalog withholds from a self-managed instance since the
 		// review of R-ROUTE layer S1 (GitLabDotComOnly, Free on GitLab.com).
@@ -417,7 +420,7 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 		// 1073 was 1065 + 7 work item saved view actions (get/list/create/
 		// update/delete/subscribe/unsubscribe, Free, client-go v2.62.0)
 		// + 1 Dependency Firewall package evaluation (Premium).
-		const expectedTools = 1613
+		const expectedTools = 1605
 		if len(result.Tools) != expectedTools {
 			t.Errorf("tool count = %d, want %d", len(result.Tools), expectedTools)
 			for _, tool := range result.Tools {
