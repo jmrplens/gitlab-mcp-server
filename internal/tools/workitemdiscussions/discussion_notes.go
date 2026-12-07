@@ -173,6 +173,16 @@ type noteUpdateBody struct {
 	Resolved *bool  `json:"resolved,omitempty"`
 }
 
+// reader is the noteReader of the PUT this body sends to the note noteID:
+// an edit of its body, which GitLab can answer with the commands-only 202,
+// or a resolve, which runs no quick action and is answered with the note.
+func (b *noteUpdateBody) reader(noteID int64) noteReader {
+	if b.Resolved != nil {
+		return readNote
+	}
+	return readNoteEdit(noteID)
+}
+
 // listThreadNotes sends a listing of a thread's notes to path and decodes the
 // page with what the captured answer adds to each note.
 func listThreadNotes(ctx context.Context, client *gitlabclient.Client, path string, page workitemrest.CursorPage) ([]NoteOutput, toolutil.PaginationOutput, error) {
@@ -198,14 +208,32 @@ func listThreadNotes(ctx context.Context, client *gitlabclient.Client, path stri
 	return out, toolutil.PaginationFromResponse(resp), nil
 }
 
+// noteReader reads what the captured answer to a request for one thread note
+// adds to client-go's decode, given the response it came with.
+type noteReader func(*gl.Response, *gitlabclient.ResponseCapture) (toolutil.NoteExtra, error)
+
+// readNote is the noteReader of a read, which GitLab answers with the note
+// alone: only a write can be answered with the commands-only 202, so a read
+// never reads one.
+func readNote(_ *gl.Response, captured *gitlabclient.ResponseCapture) (toolutil.NoteExtra, error) {
+	return toolutil.CapturedNote(captured)
+}
+
+// readNoteEdit is the noteReader of an edit of the note noteID, which GitLab
+// deletes when the new body held only quick actions, answering with the
+// commands-only 202 that [toolutil.CapturedNoteEdit] names it in.
+func readNoteEdit(noteID int64) noteReader {
+	return func(resp *gl.Response, captured *gitlabclient.ResponseCapture) (toolutil.NoteExtra, error) {
+		return toolutil.CapturedNoteEdit(resp, captured, noteID)
+	}
+}
+
 // doThreadNote sends a request answered with one note and decodes it with
-// what the captured answer adds. A reply or an edit whose body held only
-// quick actions is answered with GitLab's commands-only 202 rather than a
-// note, and decodes to the commands it ran ([toolutil.CapturedNoteWrite]);
-// for an edit, editedNoteID is the note sent, which GitLab deletes then and
-// the answer names ([toolutil.CapturedNoteEdit]), and any other request
-// passes 0.
-func doThreadNote(ctx context.Context, client *gitlabclient.Client, method, path string, body any, editedNoteID int64) (toolutil.DiscussionThreadNoteOutput, error) {
+// what the captured answer adds, as read reads it: [readNote] for a read,
+// [toolutil.CapturedNoteWrite] for a reply, which GitLab answers with its
+// commands-only 202 rather than a note when the body held only quick
+// actions, and [readNoteEdit] for an edit, which it answers the same way.
+func doThreadNote(ctx context.Context, client *gitlabclient.Client, method, path string, body any, read noteReader) (toolutil.DiscussionThreadNoteOutput, error) {
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	req, err := client.GL().NewRequest(method, path, body, []gl.RequestOptionFunc{gl.WithContext(ctx)})
 	if err != nil {
@@ -216,7 +244,7 @@ func doThreadNote(ctx context.Context, client *gitlabclient.Client, method, path
 	if err != nil {
 		return toolutil.DiscussionThreadNoteOutput{}, err
 	}
-	extra, err := toolutil.CapturedNoteEdit(resp, captured, editedNoteID)
+	extra, err := read(resp, captured)
 	if err != nil {
 		return toolutil.DiscussionThreadNoteOutput{}, err
 	}
@@ -341,7 +369,7 @@ func NoteGetProject(ctx context.Context, client *gitlabclient.Client, input Note
 		return NoteOutput{}, err
 	}
 	path := fmt.Sprintf(projectThreadNotePathFormat, gl.PathEscape(input.ProjectID.String()), input.WorkItemIID, gl.PathEscape(input.DiscussionID), input.NoteID)
-	out, err := doThreadNote(ctx, client, http.MethodGet, path, nil, 0)
+	out, err := doThreadNote(ctx, client, http.MethodGet, path, nil, readNote)
 	if err != nil {
 		return NoteOutput{}, wrapRead(op, err, hintProjectThreadNote)
 	}
@@ -356,7 +384,7 @@ func NoteGetNamespace(ctx context.Context, client *gitlabclient.Client, input Na
 		return NamespaceNoteOutput{}, err
 	}
 	path := fmt.Sprintf(namespaceThreadNotePathFormat, gl.PathEscape(input.NamespaceID.String()), input.WorkItemIID, gl.PathEscape(input.DiscussionID), input.NoteID)
-	out, err := doThreadNote(ctx, client, http.MethodGet, path, nil, 0)
+	out, err := doThreadNote(ctx, client, http.MethodGet, path, nil, readNote)
 	if err != nil {
 		return NamespaceNoteOutput{}, wrapRead(op, err, hintNamespaceThreadNote)
 	}
@@ -375,7 +403,7 @@ func NoteCreateProject(ctx context.Context, client *gitlabclient.Client, input N
 		return NoteOutput{}, err
 	}
 	path := fmt.Sprintf(projectThreadNotesPathFormat, gl.PathEscape(input.ProjectID.String()), input.WorkItemIID, gl.PathEscape(input.DiscussionID))
-	out, err := doThreadNote(ctx, client, http.MethodPost, path, body, 0)
+	out, err := doThreadNote(ctx, client, http.MethodPost, path, body, toolutil.CapturedNoteWrite)
 	if err != nil {
 		return NoteOutput{}, wrapReply(op, err, hintProjectThread)
 	}
@@ -394,7 +422,7 @@ func NoteCreateNamespace(ctx context.Context, client *gitlabclient.Client, input
 		return NamespaceNoteOutput{}, err
 	}
 	path := fmt.Sprintf(namespaceThreadNotesPathFormat, gl.PathEscape(input.NamespaceID.String()), input.WorkItemIID, gl.PathEscape(input.DiscussionID))
-	out, err := doThreadNote(ctx, client, http.MethodPost, path, body, 0)
+	out, err := doThreadNote(ctx, client, http.MethodPost, path, body, toolutil.CapturedNoteWrite)
 	if err != nil {
 		return NamespaceNoteOutput{}, wrapReply(op, err, hintNamespaceThread)
 	}
@@ -413,7 +441,7 @@ func NoteUpdateProject(ctx context.Context, client *gitlabclient.Client, input N
 		return NoteOutput{}, err
 	}
 	path := fmt.Sprintf(projectThreadNotePathFormat, gl.PathEscape(input.ProjectID.String()), input.WorkItemIID, gl.PathEscape(input.DiscussionID), input.NoteID)
-	out, err := doThreadNote(ctx, client, http.MethodPut, path, body, input.NoteID)
+	out, err := doThreadNote(ctx, client, http.MethodPut, path, body, body.reader(input.NoteID))
 	if err != nil {
 		return NoteOutput{}, wrapNoteWrite(op, err, hintProjectThreadNote)
 	}
@@ -433,7 +461,7 @@ func NoteUpdateNamespace(ctx context.Context, client *gitlabclient.Client, input
 		return NamespaceNoteOutput{}, err
 	}
 	path := fmt.Sprintf(namespaceThreadNotePathFormat, gl.PathEscape(input.NamespaceID.String()), input.WorkItemIID, gl.PathEscape(input.DiscussionID), input.NoteID)
-	out, err := doThreadNote(ctx, client, http.MethodPut, path, body, input.NoteID)
+	out, err := doThreadNote(ctx, client, http.MethodPut, path, body, body.reader(input.NoteID))
 	if err != nil {
 		return NamespaceNoteOutput{}, wrapNoteWrite(op, err, hintNamespaceThreadNote)
 	}

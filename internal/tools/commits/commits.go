@@ -600,10 +600,12 @@ type CommentsInput struct {
 // CommitNote entity: they are set only on the answer to a comment whose body
 // held only quick actions, which GitLab runs and answers with 202 and its
 // NoteCommands entity rather than a comment
-// ([toolutil.CapturedCommandsOnly]).
+// ([toolutil.CapturedCommandsOnly]). That answer carries no comment, so
+// `note` is left out of it rather than published empty; GitLab's CommitNote
+// entity always carries the note of a comment it keeps.
 type CommentOutput struct {
 	toolutil.HintableOutput
-	Note     string           `json:"note"`
+	Note     string           `json:"note,omitempty"`
 	Path     string           `json:"path,omitempty"`
 	Line     int64            `json:"line,omitempty"`
 	LineType string           `json:"line_type,omitempty"`

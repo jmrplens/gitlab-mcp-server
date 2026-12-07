@@ -134,7 +134,7 @@ func TestIssueNotes_CommandsOnlyBody_PublishesTheCommandsAndNoNote(t *testing.T)
 		label := fixture.NewLabel(e, f.project, "commands-"+string(surface))
 		body := `/label ~"` + label.Name + `"`
 
-		answer := commandsOnlyAnswer(e, s, actionIssueNoteCreate, withParams(f.params(), map[string]any{"body": body}))
+		answer := commandsOnlyAnswer[issuenotes.Output](e, s, actionIssueNoteCreate, withParams(f.params(), map[string]any{"body": body}))
 		if answer.DeletedNoteID != 0 {
 			e.T.Errorf("note_create of a body of quick actions alone answered %+v, want no deleted note", answer)
 		}
@@ -156,7 +156,7 @@ func TestIssueNotes_CommandsOnlyBody_PublishesTheCommandsAndNoNote(t *testing.T)
 			e.T.Fatalf("note_create answered %+v, want a note with an ID to edit", edited)
 		}
 		editLabel := fixture.NewLabel(e, f.project, "edit-commands-"+string(surface))
-		editAnswer := commandsOnlyAnswer(e, s, actionIssueNoteUpdate,
+		editAnswer := commandsOnlyAnswer[issuenotes.Output](e, s, actionIssueNoteUpdate,
 			withParams(f.params(), map[string]any{"note_id": edited.ID, "body": `/label ~"` + editLabel.Name + `"`}))
 		if editAnswer.DeletedNoteID != edited.ID {
 			e.T.Errorf("note_update to a body of quick actions alone answered %+v, want note %d named as deleted", editAnswer, edited.ID)
@@ -168,29 +168,33 @@ func TestIssueNotes_CommandsOnlyBody_PublishesTheCommandsAndNoNote(t *testing.T)
 	})
 }
 
-// commandsOnlyAnswer runs a note write whose body is quick actions alone and
-// decodes its answer, failing the test unless the answer carries the
-// commands-only status with GitLab's summary and the published result holds
-// no `id` key: a note ID published as 0 reads as a note a model can go on to
-// read, edit or delete, which is the issue 1999 symptom.
-func commandsOnlyAnswer(e *harness.Env, s *harness.Session, id harness.ActionID, params map[string]any) issuenotes.Output {
+// commandsOnlyAnswer runs a note or thread write whose body is quick actions
+// alone and decodes its answer into T, failing the test unless the answer
+// carries the commands-only status with GitLab's summary and the published
+// result holds no `id` key and no `body` or `note` text: a note ID published
+// as 0 reads as a note a model can go on to read, edit or delete, which is
+// the issue 1999 symptom.
+func commandsOnlyAnswer[T any](e *harness.Env, s *harness.Session, id harness.ActionID, params map[string]any) T {
 	e.T.Helper()
 
 	published := harness.Do[map[string]any](s, id, params)
-	if _, named := published["id"]; named {
-		e.T.Errorf("%s published %v, want no note id: GitLab kept no note", id, published)
+	for _, key := range []string{"id", "body", "note"} {
+		if _, named := published[key]; named {
+			e.T.Errorf("%s published %v, want no %s: GitLab kept no note", id, published, key)
+		}
+	}
+	status, _ := published["quick_actions_status"].(map[string]any)
+	messages, _ := status["messages"].([]any)
+	if commandsOnly, _ := status["commands_only"].(bool); !commandsOnly || len(messages) == 0 {
+		e.T.Fatalf("%s of a body of quick actions alone answered %v, want the commands-only status with GitLab's summary", id, published)
 	}
 	encoded, err := json.Marshal(published)
 	if err != nil {
 		e.T.Fatalf("re-encoding the %s answer: %v", id, err)
 	}
-	var answer issuenotes.Output
+	var answer T
 	if err = json.Unmarshal(encoded, &answer); err != nil {
 		e.T.Fatalf("decoding the %s answer %s: %v", id, encoded, err)
-	}
-	status := answer.QuickActionsStatus
-	if status == nil || !status.CommandsOnly || len(status.Messages) == 0 {
-		e.T.Fatalf("%s of a body of quick actions alone answered %+v, want the commands-only status with GitLab's summary", id, answer)
 	}
 	return answer
 }

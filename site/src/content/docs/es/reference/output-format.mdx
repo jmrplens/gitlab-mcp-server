@@ -339,6 +339,17 @@ Una escritura responde con el objeto tal como queda. `issue.create` responde con
 
 Una acción que no deja nada que mostrar responde con una línea. `branch.delete` responde `✅ Action completed successfully.`, y su `structuredContent` es `{"status": "success", "message": "Action completed successfully."}`.
 
+Una nota cuyo cuerpo son solo quick actions, como `/label ~bug`, no deja ninguna nota: GitLab ejecuta los comandos y responde HTTP 202 con lo que hicieron. Ocurre al crear una nota, al abrir un hilo o responder en él, al comentar un commit y al editar una nota de un issue, una merge request, un commit o un work item. El resultado no lleva entonces `id`, ni `body`, ni las fechas de la nota; al abrir un hilo no lleva el `id` del hilo y su lista `notes` va vacía, y un comentario de commit no lleva `note`. Su `structuredContent` contiene `commands_changes`, los atributos que cambiaron los comandos, y `quick_actions_status` con `commands_only: true` y el resumen que GitLab da de cada comando en `messages`:
+
+```json
+{
+  "commands_changes": { "add_label_ids": [7] },
+  "quick_actions_status": { "commands_only": true, "messages": ["Added ~bug label."] }
+}
+```
+
+La ficha dice que el cuerpo solo tenía quick actions y que GitLab no guardó ninguna nota, y enumera el resumen. Una edición cuyo nuevo cuerpo son solo quick actions borra la nota que recibió, así que su resultado también nombra esa nota en `deleted_note_id`, y su ficha lleva esa nota en el título y dice que GitLab la borró. Para ver qué cambió, lee el issue, la merge request o el work item en que se escribió la nota. GitLab solo responde 202 cuando todos los comandos se aplicaron, así que si esa respuesta no se puede leer el servidor dice que los comandos se ejecutaron y que no se vuelva a enviar la nota, en lugar de informar de una escritura fallida.
+
 ### No encontrado
 
 Un get cuyo objeto no existe, o que el token no puede ver, se responde con una ficha en lugar de un error opaco:

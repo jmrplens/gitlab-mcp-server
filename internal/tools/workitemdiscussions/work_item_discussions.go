@@ -199,9 +199,12 @@ func listThreads(ctx context.Context, client *gitlabclient.Client, op, path stri
 }
 
 // doThread sends a request answered with one thread and decodes it, in T,
-// with what the captured answer adds. A create whose body held only quick
-// actions is answered with GitLab's commands-only 202 rather than a thread,
-// and decodes to the commands it ran ([toolutil.CapturedThreadWrite]).
+// with what the captured answer adds. A create, the one POST it sends, whose
+// body held only quick actions is answered with GitLab's commands-only 202
+// rather than a thread, and decodes to the commands it ran
+// ([toolutil.CapturedThreadWrite]). A read and a resolve run no quick action
+// and are answered with the thread alone, so they read it as one
+// ([toolutil.CapturedThread]) whatever the status.
 func doThread[T any](ctx context.Context, client *gitlabclient.Client, op, method, path string, body any) (T, error) {
 	var zero T
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
@@ -213,6 +216,9 @@ func doThread[T any](ctx context.Context, client *gitlabclient.Client, op, metho
 	resp, err := client.GL().Do(req, d)
 	if err != nil {
 		return zero, err
+	}
+	if method != http.MethodPost {
+		return toolutil.CapturedThread[T](op, d, captured)
 	}
 	return toolutil.CapturedThreadWrite[T](op, d, resp, captured)
 }

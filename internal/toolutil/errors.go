@@ -313,6 +313,15 @@ func ClassifyError(err error) string {
 		return graphQLRefusalDescription
 	}
 
+	// GitLab ran the quick actions a note held and answered 202 with a body
+	// this server could not read. The write happened, so this is not a failed
+	// write: said as one, it is retried, and the retry runs the quick actions
+	// again. Checked before the network branches, which match the text of the
+	// error, and the decode error quotes GitLab's body.
+	if errors.Is(err, ErrCommandsOnlyAnswerUnreadable) {
+		return CommandsOnlyAnswerUnreadableMessage
+	}
+
 	// Network-level errors (connection refused, DNS, timeout, TLS)
 	if isConnectionRefused(err) {
 		return "GitLab server is unreachable (connection refused). Check GITLAB_URL and whether the server is running"

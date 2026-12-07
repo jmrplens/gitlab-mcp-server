@@ -4131,13 +4131,21 @@ func TestList_UntilThatIsNotATimestamp_IsRefusedBeforeAnyRequest(t *testing.T) {
 // TestPostComment_CommandsOnlyBody_PublishesTheCommandsAndNoComment verifies
 // that a comment GitLab answers with its commands-only 202, a body of quick
 // actions alone that it ran and kept as no comment, publishes what the
-// commands did rather than an empty comment, and that a 202 whose body is not
+// commands did rather than an empty comment (no `note` key at all, where an
+// empty one reads as a comment GitLab kept), and that a 202 whose body is not
 // GitLab's entity is an error rather than an empty comment.
 func TestPostComment_CommandsOnlyBody_PublishesTheCommandsAndNoComment(t *testing.T) {
 	client := testutil.NewTestClient(t, testutil.NoteCommandsOnlyHandler())
 	out, err := PostComment(t.Context(), client, PostCommentInput{ProjectID: "42", SHA: "abc", Note: "/tag v1.0.0"})
 	if err != nil {
 		t.Fatalf("PostComment() error = %v", err)
+	}
+	published, err := json.Marshal(out)
+	if err != nil {
+		t.Fatalf("json.Marshal(output) error = %v", err)
+	}
+	if strings.Contains(string(published), `"note":`) {
+		t.Errorf("PostComment() published %s, want no note key: GitLab kept no comment", published)
 	}
 	testutil.AssertNoteCommandsOnly(t, out, FormatCommentMarkdown(out), 0)
 

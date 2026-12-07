@@ -4,6 +4,7 @@
 package toolutil
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 
@@ -31,21 +32,51 @@ func CapturedNote(capture *gitlabclient.ResponseCapture) (NoteExtra, error) {
 // wiki page and vulnerability note writes never receive this answer and read
 // their notes with [CapturedNote].
 type noteCommands struct {
-	CommandsChanges map[string]any `json:"commands_changes"`
-	Summary         []string       `json:"summary"`
+	CommandsChanges map[string]any
+	Summary         []string
 }
 
+// noteCommandsEntity decodes the NoteCommands entity with each of its two
+// keys told apart from its absence. GitLab always sends both, the changes as
+// an object (`commands_changes || {}`) and the summary as the status's
+// messages, an array, so an answer missing either, or carrying either as
+// null, is not that entity: an empty object, an intermediary's own 202 body
+// or a note would otherwise decode without error and read as quick actions
+// that ran and changed nothing.
+type noteCommandsEntity struct {
+	CommandsChanges *map[string]any `json:"commands_changes"`
+	Summary         *[]string       `json:"summary"`
+}
+
+// ErrCommandsOnlyAnswerUnreadable is wrapped by the error a write reader
+// returns when GitLab answered 202, its commands-only answer, with a body
+// that is not its NoteCommands entity. GitLab answers 202 only when the body
+// held nothing but quick actions and every one of them applied, so the write
+// has run by then: [ClassifyError] says so, and that resending would run the
+// quick actions again, rather than describing a failed write a model would
+// retry.
+var ErrCommandsOnlyAnswerUnreadable = errors.New("the 202 answer GitLab gave to quick actions alone could not be read")
+
+// CommandsOnlyAnswerUnreadableMessage is what [ClassifyError] says of an
+// error wrapping [ErrCommandsOnlyAnswerUnreadable].
+const CommandsOnlyAnswerUnreadableMessage = "GitLab accepted the note (HTTP 202), which it does only after running every quick action the body held and keeping no note, but its answer could not be read. " +
+	"Do not send the note again, which would run its quick actions again; read the item the note was written on to see what they changed"
+
 // capturedNoteCommands reads GitLab's commands-only answer when resp is one,
-// reporting false for any other answer.
+// reporting false for any other answer, and an error wrapping
+// [ErrCommandsOnlyAnswerUnreadable] for a 202 whose body is not that answer.
 func capturedNoteCommands(resp *gl.Response, capture *gitlabclient.ResponseCapture) (noteCommands, bool, error) {
 	if resp == nil || resp.StatusCode != http.StatusAccepted {
 		return noteCommands{}, false, nil
 	}
-	answer, err := capturedOne[noteCommands](capture)
+	entity, err := capturedOne[noteCommandsEntity](capture)
 	if err != nil {
-		return noteCommands{}, false, err
+		return noteCommands{}, false, fmt.Errorf("%w: %w", ErrCommandsOnlyAnswerUnreadable, err)
 	}
-	return answer, true, nil
+	if entity.CommandsChanges == nil || entity.Summary == nil {
+		return noteCommands{}, false, fmt.Errorf("%w: the body carries no commands_changes object and summary array", ErrCommandsOnlyAnswerUnreadable)
+	}
+	return noteCommands{CommandsChanges: *entity.CommandsChanges, Summary: *entity.Summary}, true, nil
 }
 
 // status is the commands-only answer as the quick actions status every note

@@ -10,6 +10,7 @@ package workitemdiscussions
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -431,13 +432,17 @@ func TestWrites_CommandsOnlyBody_PublishTheCommandsAndNoNote(t *testing.T) {
 	}
 
 	malformed := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		testutil.RespondJSON(w, http.StatusAccepted, `{"summary":7}`)
+		testutil.RespondJSON(w, http.StatusAccepted, `{}`)
 	}))
 	refusals := []struct {
 		name  string
 		op    string
 		write func() error
 	}{
+		{name: "create", op: "work_item_discussion_create", write: func() error {
+			_, err := CreateProject(t.Context(), malformed, CreateInput{ProjectID: "1", WorkItemIID: 1, Body: "/label ~bug"})
+			return err
+		}},
 		{name: "reply", op: "work_item_discussion_note_create", write: func() error {
 			_, err := NoteCreateProject(t.Context(), malformed, NoteCreateInput{ProjectID: "1", WorkItemIID: 1, ReplyFields: reply})
 			return err
@@ -449,8 +454,70 @@ func TestWrites_CommandsOnlyBody_PublishTheCommandsAndNoNote(t *testing.T) {
 	}
 	for _, tc := range refusals {
 		t.Run("malformed 202 "+tc.name, func(t *testing.T) {
-			if err := tc.write(); err == nil || !strings.Contains(err.Error(), tc.op) {
-				t.Errorf("%s() on a 202 that is not GitLab's entity = %v, want an error under %s", tc.name, err, tc.op)
+			err := tc.write()
+			if err == nil || !strings.Contains(err.Error(), tc.op) || !strings.Contains(err.Error(), "Do not send the note again") {
+				t.Errorf("%s() on a 202 that is not GitLab's entity = %v, want an error under %s saying the quick actions ran", tc.name, err, tc.op)
+			}
+		})
+	}
+}
+
+// TestReadsAndResolves_AcceptedAnswer_ReadTheThreadOrNote verifies that the
+// requests that run no quick action, a thread or thread note read and a
+// thread or thread note resolve, read their answer as the object even under
+// a 202: only a write whose body held quick actions alone is answered with
+// GitLab's commands-only entity, so a read or a resolve is never published
+// as quick actions that kept no note.
+func TestReadsAndResolves_AcceptedAnswer_ReadTheThreadOrNote(t *testing.T) {
+	resolved := true
+	cases := []struct {
+		name string
+		body string
+		read func(*gitlabclient.Client) (any, error)
+	}{
+		{name: "thread get", body: threadBody, read: func(c *gitlabclient.Client) (any, error) {
+			return GetProject(t.Context(), c, GetInput{ProjectID: "1", WorkItemIID: 1, DiscussionID: threadID})
+		}},
+		{name: "namespace thread get", body: threadBody, read: func(c *gitlabclient.Client) (any, error) {
+			return GetNamespace(t.Context(), c, NamespaceGetInput{NamespaceID: "1", WorkItemIID: 1, DiscussionID: threadID})
+		}},
+		{name: "thread resolve", body: threadBody, read: func(c *gitlabclient.Client) (any, error) {
+			return ResolveProject(t.Context(), c, ResolveInput{ProjectID: "1", WorkItemIID: 1, DiscussionID: threadID, Resolved: true})
+		}},
+		{name: "namespace thread resolve", body: threadBody, read: func(c *gitlabclient.Client) (any, error) {
+			return ResolveNamespace(t.Context(), c, NamespaceResolveInput{NamespaceID: "1", WorkItemIID: 1, DiscussionID: threadID, Resolved: true})
+		}},
+		{name: "group thread resolve", body: threadBody, read: func(c *gitlabclient.Client) (any, error) {
+			return ResolveGroup(t.Context(), c, GroupResolveInput{GroupID: "1", WorkItemIID: 1, DiscussionID: threadID, Resolved: true})
+		}},
+		{name: "note get", body: noteBody, read: func(c *gitlabclient.Client) (any, error) {
+			return NoteGetProject(t.Context(), c, NoteGetInput{ProjectID: "1", WorkItemIID: 1, DiscussionID: threadID, NoteID: 21})
+		}},
+		{name: "namespace note get", body: noteBody, read: func(c *gitlabclient.Client) (any, error) {
+			return NoteGetNamespace(t.Context(), c, NamespaceNoteGetInput{NamespaceID: "1", WorkItemIID: 1, DiscussionID: threadID, NoteID: 21})
+		}},
+		{name: "note resolve", body: noteBody, read: func(c *gitlabclient.Client) (any, error) {
+			return NoteUpdateProject(t.Context(), c, NoteUpdateInput{ProjectID: "1", WorkItemIID: 1, DiscussionID: threadID, NoteID: 21, Resolved: &resolved})
+		}},
+		{name: "namespace note resolve", body: noteBody, read: func(c *gitlabclient.Client) (any, error) {
+			return NoteUpdateNamespace(t.Context(), c, NamespaceNoteUpdateInput{NamespaceID: "1", WorkItemIID: 1, DiscussionID: threadID, NoteID: 21, Resolved: &resolved})
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, http.StatusAccepted, tc.body)
+			}))
+			out, err := tc.read(client)
+			if err != nil {
+				t.Fatalf("%s() error = %v", tc.name, err)
+			}
+			published, err := json.Marshal(out)
+			if err != nil {
+				t.Fatalf("json.Marshal(output) error = %v", err)
+			}
+			if !strings.Contains(string(published), `"id":21`) || strings.Contains(string(published), "quick_actions_status") {
+				t.Errorf("%s() published %s, want the note 21 and no quick actions status", tc.name, published)
 			}
 		})
 	}

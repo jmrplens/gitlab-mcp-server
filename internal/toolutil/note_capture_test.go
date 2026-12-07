@@ -236,7 +236,11 @@ func TestCapturedWrites_OtherAnswers_ReadTheObject(t *testing.T) {
 
 // TestCapturedWrites_MalformedCommandsOnlyAnswer_IsADecodeError verifies that
 // a 202 whose body is not GitLab's NoteCommands entity is reported by every
-// write reader rather than read as a silent zero note.
+// write reader rather than read as a silent zero note or as quick actions
+// that changed nothing: a mistyped field, an empty object, an intermediary's
+// own body, a note, and either key missing or null. GitLab sends both keys
+// on every such answer. Each error is told apart as an answer to a write
+// GitLab ran, which [ClassifyError] describes as one not to resend.
 func TestCapturedWrites_MalformedCommandsOnlyAnswer_IsADecodeError(t *testing.T) {
 	accepted := answeredWith(http.StatusAccepted)
 	readers := []struct {
@@ -267,12 +271,54 @@ func TestCapturedWrites_MalformedCommandsOnlyAnswer_IsADecodeError(t *testing.T)
 			return err
 		}},
 	}
-	for _, tc := range readers {
-		t.Run(tc.name, func(t *testing.T) {
-			if err := tc.read(gitlabclient.CapturedBody([]byte(`{"summary":7}`))); err == nil {
-				t.Error("error = nil, want a decode error")
+	bodies := []struct {
+		name string
+		body string
+	}{
+		{name: "a mistyped summary", body: `{"commands_changes":{},"summary":7}`},
+		{name: "an empty object", body: `{}`},
+		{name: "an intermediary's body", body: `{"status":"queued"}`},
+		{name: "a note", body: `{"id":1,"body":"hi","author":{"id":2,"username":"alice"}}`},
+		{name: "no summary", body: `{"commands_changes":{"add_label_ids":[1]}}`},
+		{name: "no changes", body: `{"summary":["Added ~bug label."]}`},
+		{name: "null changes", body: `{"commands_changes":null,"summary":[]}`},
+		{name: "a null summary", body: `{"commands_changes":{},"summary":null}`},
+		{name: "not JSON", body: `accepted`},
+	}
+	for _, reader := range readers {
+		t.Run(reader.name, func(t *testing.T) {
+			for _, tc := range bodies {
+				t.Run(tc.name, func(t *testing.T) {
+					err := reader.read(gitlabclient.CapturedBody([]byte(tc.body)))
+					if !errors.Is(err, ErrCommandsOnlyAnswerUnreadable) {
+						t.Fatalf("error = %v, want one wrapping ErrCommandsOnlyAnswerUnreadable", err)
+					}
+					if got := ClassifyError(err); got != CommandsOnlyAnswerUnreadableMessage {
+						t.Errorf("ClassifyError() = %q, want the commands-ran message", got)
+					}
+				})
 			}
 		})
+	}
+}
+
+// TestWrapErr_CommandsOnlyAnswerUnreadable_SaysTheWriteRanAndNotToResend
+// verifies what a handler that wraps a malformed 202 with [WrapErr] returns:
+// the operation, the statement that GitLab ran the quick actions and that
+// the note is not to be sent again, rather than a failed write a model would
+// retry, running the quick actions twice.
+func TestWrapErr_CommandsOnlyAnswerUnreadable_SaysTheWriteRanAndNotToResend(t *testing.T) {
+	_, err := CapturedNoteWrite(answeredWith(http.StatusAccepted), gitlabclient.CapturedBody([]byte(`{}`)))
+	wrapped := WrapErr("issueNoteCreate", err)
+	if !errors.Is(wrapped, ErrCommandsOnlyAnswerUnreadable) {
+		t.Fatalf("WrapErr() = %v, want it to keep the cause", wrapped)
+	}
+	said := wrapped.Error()
+	if !strings.Contains(said, "issueNoteCreate") || !strings.Contains(said, "HTTP 202") || !strings.Contains(said, "Do not send the note again") {
+		t.Errorf("WrapErr() = %q, want the operation, the 202 and not to send the note again", said)
+	}
+	if strings.Contains(said, "unexpected error") {
+		t.Errorf("WrapErr() = %q, want no unexpected-error classification", said)
 	}
 }
 

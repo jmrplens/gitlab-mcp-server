@@ -81,8 +81,8 @@ func editAnswer() commandsOnlyOutput {
 // TestAssertNoteCommandsOnly_PassesTheAnswerAndRefusesANote verifies the
 // assertion every note package holds its writes to: the commands-only output
 // of a create and of an edit, each with its card, passes, and each way of
-// reading the answer as a note (no status, an author, a published id, a card
-// naming note #0), each way of hiding or inventing the deleted note, and an
+// reading the answer as a note (no status, an author, a published id, an
+// empty body, comment or note time, a card naming note #0), each way of hiding or inventing the deleted note, and an
 // output that does not marshal are each reported.
 func TestAssertNoteCommandsOnly_PassesTheAnswerAndRefusesANote(t *testing.T) {
 	AssertNoteCommandsOnly(t, commandsOnly(), commandsOnlyCard, 0)
@@ -96,6 +96,19 @@ func TestAssertNoteCommandsOnly_PassesTheAnswerAndRefusesANote(t *testing.T) {
 		commandsOnlyOutput
 		ID int64 `json:"id"`
 	}{commandsOnlyOutput: commandsOnly()}
+	withBody := struct {
+		commandsOnlyOutput
+		Body string `json:"body"`
+	}{commandsOnlyOutput: commandsOnly()}
+	withComment := struct {
+		commandsOnlyOutput
+		Note string `json:"note"`
+	}{commandsOnlyOutput: commandsOnly()}
+	withTimes := struct {
+		commandsOnlyOutput
+		CreatedAt string `json:"created_at"`
+		UpdatedAt string `json:"updated_at"`
+	}{commandsOnlyOutput: commandsOnly()}
 	cases := []struct {
 		name     string
 		out      any
@@ -105,6 +118,9 @@ func TestAssertNoteCommandsOnly_PassesTheAnswerAndRefusesANote(t *testing.T) {
 		{name: "no status", out: commandsOnlyOutput{}, markdown: commandsOnlyCard},
 		{name: "an author", out: withAuthor, markdown: commandsOnlyCard},
 		{name: "a published id", out: withID, markdown: commandsOnlyCard},
+		{name: "an empty body", out: withBody, markdown: commandsOnlyCard},
+		{name: "an empty commit comment", out: withComment, markdown: commandsOnlyCard},
+		{name: "empty note times", out: withTimes, markdown: commandsOnlyCard},
 		{name: "a note card", out: commandsOnly(), markdown: "## Issue Note #0\n"},
 		{name: "a create naming a deleted note", out: editAnswer(), markdown: commandsOnlyCard},
 		{name: "a create card that does not say no note was kept", out: commandsOnly(), markdown: editedCard},

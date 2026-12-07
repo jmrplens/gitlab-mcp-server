@@ -5,16 +5,57 @@
 
 // mrreview_notes_test.go covers the review group's plain notes on a merge
 // request: create, list, read, update and delete, once per surface on one
-// shared request.
+// shared request, and a note whose body is quick actions alone, which GitLab
+// runs and keeps no note for.
 
 package common
 
 import (
+	"slices"
 	"testing"
 
+	gl "gitlab.com/gitlab-org/api/client-go/v3"
+
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/mrnotes"
+	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/fixture"
 	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/harness"
 )
+
+// TestMRReviewNotes_CommandsOnlyBody_PublishesTheCommandsAndNoNote writes,
+// on every surface, a merge request note whose body is a /label quick action
+// and nothing else. GitLab runs it, keeps no note and answers 202 with what
+// the command did (issue 1999), as it does for an issue note: the answer must
+// carry the commands-only status with GitLab's summary and publish no note
+// ID or body, the label must be on the merge request, and no note may hold
+// the command's text.
+func TestMRReviewNotes_CommandsOnlyBody_PublishesTheCommandsAndNoNote(t *testing.T) {
+	e := harness.New(t)
+
+	harness.SurfacesWith(e, func(e *harness.Env) mergeRequestFixture {
+		return newMergeRequestFixture(e, "mrnotecommands")
+	}, func(e *harness.Env, surface harness.Surface, f mergeRequestFixture) {
+		s := e.On(surface)
+		label := fixture.NewLabel(e, f.project, "commands-"+string(surface))
+		body := `/label ~"` + label.Name + `"`
+
+		answer := commandsOnlyAnswer[mrnotes.Output](e, s, actionMRReviewNoteCreate, withParams(f.params(), map[string]any{"body": body}))
+		if answer.DeletedNoteID != 0 {
+			e.T.Errorf("note_create of a body of quick actions alone answered %+v, want no deleted note", answer)
+		}
+
+		mr, _, err := e.Client().GL().MergeRequests.GetMergeRequest(f.project.ID, f.mr.IID, nil, gl.WithContext(e.Ctx))
+		if err != nil {
+			e.T.Fatalf("reading merge request %d back: %v", f.mr.IID, err)
+		}
+		if !slices.Contains(mr.Labels, label.Name) {
+			e.T.Errorf("merge request %d carries labels %v, want %q the quick action added", f.mr.IID, mr.Labels, label.Name)
+		}
+		listed := harness.Do[mrnotes.ListOutput](s, actionMRReviewNoteList, f.params())
+		if slices.Contains(noteBodies(listed.Notes), body) {
+			e.T.Errorf("the merge request's notes hold the command's text %q, want no note kept for it", body)
+		}
+	})
+}
 
 // TestMRReviewNotes_Lifecycle_CreateListGetUpdateDelete writes a note on
 // the fixture request on every surface, finds it in the listing, reads it

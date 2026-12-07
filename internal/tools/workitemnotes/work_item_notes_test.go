@@ -10,6 +10,7 @@ package workitemnotes
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -449,7 +450,7 @@ func TestWrites_CommandsOnlyBody_PublishTheCommandsAndNoNote(t *testing.T) {
 	}
 
 	malformed := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		testutil.RespondJSON(w, http.StatusAccepted, `{"summary":7}`)
+		testutil.RespondJSON(w, http.StatusAccepted, `{}`)
 	}))
 	refusals := []struct {
 		name  string
@@ -467,8 +468,46 @@ func TestWrites_CommandsOnlyBody_PublishTheCommandsAndNoNote(t *testing.T) {
 	}
 	for _, tc := range refusals {
 		t.Run("malformed 202 "+tc.name, func(t *testing.T) {
-			if err := tc.write(); err == nil || !strings.Contains(err.Error(), tc.op) {
-				t.Errorf("%s() on a 202 that is not GitLab's entity = %v, want an error under %s", tc.name, err, tc.op)
+			err := tc.write()
+			if err == nil || !strings.Contains(err.Error(), tc.op) || !strings.Contains(err.Error(), "Do not send the note again") {
+				t.Errorf("%s() on a 202 that is not GitLab's entity = %v, want an error under %s saying the quick actions ran", tc.name, err, tc.op)
+			}
+		})
+	}
+}
+
+// TestGets_AcceptedAnswer_ReadTheNote verifies that a note read, at project
+// and at namespace scope, reads its answer as the note even under a 202:
+// only a write whose body held quick actions alone is answered with
+// GitLab's commands-only entity, so a read is never published as quick
+// actions that kept no note.
+func TestGets_AcceptedAnswer_ReadTheNote(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusAccepted, noteBody)
+	}))
+	reads := []struct {
+		name string
+		read func() (any, error)
+	}{
+		{name: "get", read: func() (any, error) {
+			return GetProject(t.Context(), client, GetInput{ProjectID: "1", WorkItemIID: 1, NoteID: 11})
+		}},
+		{name: "namespace get", read: func() (any, error) {
+			return GetNamespace(t.Context(), client, NamespaceGetInput{NamespaceID: "1", WorkItemIID: 1, NoteID: 11})
+		}},
+	}
+	for _, tc := range reads {
+		t.Run(tc.name, func(t *testing.T) {
+			out, err := tc.read()
+			if err != nil {
+				t.Fatalf("%s() error = %v", tc.name, err)
+			}
+			published, err := json.Marshal(out)
+			if err != nil {
+				t.Fatalf("json.Marshal(output) error = %v", err)
+			}
+			if !strings.Contains(string(published), `"id":11`) || strings.Contains(string(published), "quick_actions_status") {
+				t.Errorf("%s() published %s, want note 11 and no quick actions status", tc.name, published)
 			}
 		})
 	}

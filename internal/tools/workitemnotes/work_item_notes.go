@@ -214,13 +214,32 @@ func listNotes(ctx context.Context, client *gitlabclient.Client, path string, qu
 	return out, toolutil.PaginationFromResponse(resp), nil
 }
 
+// noteReader reads what the captured answer to a request for one note adds
+// to client-go's decode, given the response it came with.
+type noteReader func(*gl.Response, *gitlabclient.ResponseCapture) (toolutil.NoteExtra, error)
+
+// readNote is the noteReader of a read, which GitLab answers with the note
+// alone: only a write can be answered with the commands-only 202, so a read
+// never reads one.
+func readNote(_ *gl.Response, captured *gitlabclient.ResponseCapture) (toolutil.NoteExtra, error) {
+	return toolutil.CapturedNote(captured)
+}
+
+// readNoteEdit is the noteReader of an edit of the note noteID, which GitLab
+// deletes when the new body held only quick actions, answering with the
+// commands-only 202 that [toolutil.CapturedNoteEdit] names it in.
+func readNoteEdit(noteID int64) noteReader {
+	return func(resp *gl.Response, captured *gitlabclient.ResponseCapture) (toolutil.NoteExtra, error) {
+		return toolutil.CapturedNoteEdit(resp, captured, noteID)
+	}
+}
+
 // doNote sends a request answered with one note and decodes it with what the
-// captured answer adds. A create or an edit whose body held only quick
-// actions is answered with GitLab's commands-only 202 rather than a note,
-// and decodes to the commands it ran ([toolutil.CapturedNoteWrite]); for an
-// edit, editedNoteID is the note sent, which GitLab deletes then and the
-// answer names ([toolutil.CapturedNoteEdit]), and any other request passes 0.
-func doNote(ctx context.Context, client *gitlabclient.Client, method, path string, body any, editedNoteID int64) (toolutil.NoteOutput, error) {
+// captured answer adds, as read reads it: [readNote] for a read,
+// [toolutil.CapturedNoteWrite] for a create, which GitLab answers with its
+// commands-only 202 rather than a note when the body held only quick
+// actions, and [readNoteEdit] for an edit, which it answers the same way.
+func doNote(ctx context.Context, client *gitlabclient.Client, method, path string, body any, read noteReader) (toolutil.NoteOutput, error) {
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	req, err := client.GL().NewRequest(method, path, body, []gl.RequestOptionFunc{gl.WithContext(ctx)})
 	if err != nil {
@@ -231,7 +250,7 @@ func doNote(ctx context.Context, client *gitlabclient.Client, method, path strin
 	if err != nil {
 		return toolutil.NoteOutput{}, err
 	}
-	extra, err := toolutil.CapturedNoteEdit(resp, captured, editedNoteID)
+	extra, err := read(resp, captured)
 	if err != nil {
 		return toolutil.NoteOutput{}, err
 	}
@@ -352,7 +371,7 @@ func GetProject(ctx context.Context, client *gitlabclient.Client, input GetInput
 		return NoteOutput{}, err
 	}
 	path := fmt.Sprintf(projectNotePathFormat, gl.PathEscape(input.ProjectID.String()), input.WorkItemIID, input.NoteID)
-	out, err := doNote(ctx, client, http.MethodGet, path, nil, 0)
+	out, err := doNote(ctx, client, http.MethodGet, path, nil, readNote)
 	if err != nil {
 		return NoteOutput{}, wrapRead(op, err, "verify note_id with issue.work_item_note_list")
 	}
@@ -370,7 +389,7 @@ func GetNamespace(ctx context.Context, client *gitlabclient.Client, input Namesp
 		return NamespaceNoteOutput{}, err
 	}
 	path := fmt.Sprintf(namespaceNotePathFormat, gl.PathEscape(input.NamespaceID.String()), input.WorkItemIID, input.NoteID)
-	out, err := doNote(ctx, client, http.MethodGet, path, nil, 0)
+	out, err := doNote(ctx, client, http.MethodGet, path, nil, readNote)
 	if err != nil {
 		return NamespaceNoteOutput{}, wrapRead(op, err, "verify note_id with issue.namespace_work_item_note_list")
 	}
@@ -390,7 +409,7 @@ func CreateProject(ctx context.Context, client *gitlabclient.Client, input Creat
 		return NoteOutput{}, err
 	}
 	path := fmt.Sprintf(projectNotesPathFormat, gl.PathEscape(input.ProjectID.String()), input.WorkItemIID)
-	out, err := doNote(ctx, client, http.MethodPost, path, body, 0)
+	out, err := doNote(ctx, client, http.MethodPost, path, body, toolutil.CapturedNoteWrite)
 	if err != nil {
 		return NoteOutput{}, wrapCreate(op, err, hintProjectWorkItem)
 	}
@@ -409,7 +428,7 @@ func CreateNamespace(ctx context.Context, client *gitlabclient.Client, input Nam
 		return NamespaceNoteOutput{}, err
 	}
 	path := fmt.Sprintf(namespaceNotesPathFormat, gl.PathEscape(input.NamespaceID.String()), input.WorkItemIID)
-	out, err := doNote(ctx, client, http.MethodPost, path, body, 0)
+	out, err := doNote(ctx, client, http.MethodPost, path, body, toolutil.CapturedNoteWrite)
 	if err != nil {
 		return NamespaceNoteOutput{}, wrapCreate(op, err, hintNamespaceWorkItem)
 	}
@@ -428,7 +447,7 @@ func UpdateProject(ctx context.Context, client *gitlabclient.Client, input Updat
 		return NoteOutput{}, err
 	}
 	path := fmt.Sprintf(projectNotePathFormat, gl.PathEscape(input.ProjectID.String()), input.WorkItemIID, input.NoteID)
-	out, err := doNote(ctx, client, http.MethodPut, path, body, input.NoteID)
+	out, err := doNote(ctx, client, http.MethodPut, path, body, readNoteEdit(input.NoteID))
 	if err != nil {
 		return NoteOutput{}, wrapWrite(op, err)
 	}
@@ -447,7 +466,7 @@ func UpdateNamespace(ctx context.Context, client *gitlabclient.Client, input Nam
 		return NamespaceNoteOutput{}, err
 	}
 	path := fmt.Sprintf(namespaceNotePathFormat, gl.PathEscape(input.NamespaceID.String()), input.WorkItemIID, input.NoteID)
-	out, err := doNote(ctx, client, http.MethodPut, path, body, input.NoteID)
+	out, err := doNote(ctx, client, http.MethodPut, path, body, readNoteEdit(input.NoteID))
 	if err != nil {
 		return NamespaceNoteOutput{}, wrapWrite(op, err)
 	}
