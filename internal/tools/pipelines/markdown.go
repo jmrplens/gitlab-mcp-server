@@ -377,12 +377,13 @@ func writeFailingTestCases(c *toolutil.Card, suites []TestSuiteOutput) {
 }
 
 // failureOutputText is the head of a failing case's output the Markdown
-// shows, and whether it was cut here or before.
+// shows, and whether it was cut here or before. A null output has nothing to
+// cut: boundedSystemOutput never leaves one marked truncated.
 func failureOutputText(tc TestCaseOutput) (string, bool) {
 	var text string
 	switch v := tc.SystemOutput.(type) {
 	case nil:
-		return "", tc.SystemOutputTruncated
+		return "", false
 	case string:
 		text = v
 	default:
