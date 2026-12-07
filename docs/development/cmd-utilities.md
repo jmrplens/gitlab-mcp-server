@@ -1110,7 +1110,7 @@ One block per refused document on stderr, naming the package, the constant it is
 
 - `make check-graphql-documents`: the CI gate.
 - `make audit-graphql-documents`: the same gate, listing what it accepted.
-- `make check-graphql-documents-live`: the same documents against a schema fetched from gitlab.com now. Needs the network, so it runs under `make test-e2e-gitlab-com` rather than in CI.
+- `make check-graphql-documents-live`: the same documents against a schema fetched from gitlab.com now. Needs the network, so it runs under `make test-e2e-gitlab-com` rather than in CI, as `orbit-graphql-documents-live`, which hands `GITLAB_COM_TOKEN` from `.env` on as `GITLAB_TOKEN` beside `GITLAB_URL=https://gitlab.com` so the run names the version it judged against.
 
 ### audit_graphql_shapes
 

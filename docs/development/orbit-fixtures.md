@@ -494,7 +494,7 @@ sequenceDiagram
     Make-->>Dev: key tree unchanged, or every changed key and exit 1
 ```
 
-After the live tests the target re-records the answers with `make gen-orbit-record`, described below, and ends with `check-graphql-documents-live`, which is not about Orbit.
+After the live tests the target re-records the answers with `make gen-orbit-record`, described below, and ends with `orbit-graphql-documents-live`, which is not about Orbit: it is `check-graphql-documents-live` with `GITLAB_COM_TOKEN` handed on as `GITLAB_TOKEN` beside `GITLAB_URL=https://gitlab.com`, so the introspection of gitlab.com names the GitLab version it judged the documents against. The schema itself does not depend on the account: on 2026-12-07 an anonymous introspection and one made with the token, served Orbit through `gitlab-community`, listed the same 29,245 type, field, input field and enum value names, 236 of them Orbit's, so neither that check nor the pin of `make gen-graphql-schema` names a namespace or needed to move with the fixtures.
 
 ## Recording the answers: `make gen-orbit-record`
 
