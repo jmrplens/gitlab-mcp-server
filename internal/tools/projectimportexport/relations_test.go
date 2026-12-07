@@ -19,7 +19,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"testing/iotest"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -712,37 +711,27 @@ func TestRelationImport_ArchiveThatGrowsAfterItsCheck_IsRefusedBeforeAnyRequest(
 	}
 }
 
-// TestCappedArchive_ReadsUnderTheCeiling holds the capped archive to the
-// whole content when no ceiling is set or the content fits, to a refusal past
-// one however small the reads, and to the read error of a source that fails.
-func TestCappedArchive_ReadsUnderTheCeiling(t *testing.T) {
-	tests := []struct {
-		name    string
-		r       io.Reader
-		max     int64
-		want    string
-		wantErr string
-	}{
-		{name: "no ceiling", r: strings.NewReader("123456"), max: 0, want: "123456"},
-		{name: "at the ceiling", r: strings.NewReader("1234"), max: 4, want: "1234"},
-		{name: "at the ceiling, one byte per read", r: iotest.OneByteReader(strings.NewReader("1234")), max: 4, want: "1234"},
-		{name: "over the ceiling", r: strings.NewReader("12345"), max: 4, wantErr: "maximum allowed size of 4 bytes"},
-		{name: "over the ceiling, one byte per read", r: iotest.OneByteReader(strings.NewReader("12345")), max: 4, wantErr: "maximum allowed size of 4 bytes"},
-		{name: "a failing source under a ceiling", r: iotest.ErrReader(errors.New("disk gone")), max: 4, wantErr: "disk gone"},
-		{name: "a failing source with no ceiling", r: iotest.ErrReader(errors.New("disk gone")), max: 0, wantErr: "disk gone"},
+// TestRelationImport_ArchiveThatWillNotRead_IsRefusedBeforeAnyRequest holds
+// an archive that passed its check and fails its read, handed over already
+// closed, which fails on every platform: the failure is the read's rather
+// than the ceiling's, and GitLab is sent nothing.
+func TestRelationImport_ArchiveThatWillNotRead_IsRefusedBeforeAnyRequest(t *testing.T) {
+	original := openArchive
+	t.Cleanup(func() { openArchive = original })
+	openArchive = func(name string) (*os.File, error) {
+		f, err := os.Open(name)
+		if err != nil {
+			return nil, err
+		}
+		return f, f.Close()
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got, err := io.ReadAll(cappedArchive(tt.r, tt.max))
-			if tt.wantErr != "" {
-				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
-					t.Fatalf("cappedArchive() error = %v, want one naming %q", err, tt.wantErr)
-				}
-				return
-			}
-			if err != nil || string(got) != tt.want {
-				t.Fatalf("cappedArchive() = %q, %v; want %q", got, err, tt.want)
-			}
-		})
+	archive := filepath.Join(t.TempDir(), "relation.tar.gz")
+	if err := os.WriteFile(archive, []byte("1234"), 0o600); err != nil {
+		t.Fatalf("write archive: %v", err)
+	}
+	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+	_, err := RelationImport(t.Context(), client, RelationImportInput{Path: "a/b", Relation: "issues", FilePath: archive})
+	if err == nil || !strings.HasPrefix(err.Error(), "project_relation_import: ") || !errors.Is(err, os.ErrClosed) {
+		t.Fatalf("error = %v, want the read of the closed archive named", err)
 	}
 }

@@ -378,49 +378,7 @@ func archiveContent(op, filePath, content string) (io.Reader, func(), error) {
 	// the copy one byte past the ceiling, which a size the file system reports
 	// could not prove for a file that grows after the check, and the archive
 	// is never held twice.
-	return cappedArchive(file, toolutil.GetUploadConfig().MaxFileSize), func() { _ = file.Close() }, nil
-}
-
-// archiveTooLargeError is the refusal of an archive past the upload ceiling,
-// returned by the read that crosses it.
-type archiveTooLargeError struct {
-	maxSize int64
-}
-
-// Error names the ceiling the archive crossed.
-func (e archiveTooLargeError) Error() string {
-	return fmt.Sprintf("file exceeds maximum allowed size of %d bytes", e.maxSize)
-}
-
-// cappedReader yields what its source holds and fails the read that takes it
-// past maxSize bytes.
-type cappedReader struct {
-	r       io.Reader
-	left    int64
-	maxSize int64
-}
-
-// Read reads at most one byte more than the ceiling leaves, so the byte that
-// crosses it is seen and refused.
-func (c *cappedReader) Read(p []byte) (int, error) {
-	if int64(len(p)) > c.left+1 {
-		p = p[:c.left+1]
-	}
-	n, err := c.r.Read(p)
-	c.left -= int64(n)
-	if c.left < 0 {
-		return n, archiveTooLargeError{maxSize: c.maxSize}
-	}
-	return n, err
-}
-
-// cappedArchive holds an import archive to maxSize bytes; a maxSize of zero
-// or less sets no ceiling.
-func cappedArchive(r io.Reader, maxSize int64) io.Reader {
-	if maxSize <= 0 {
-		return r
-	}
-	return &cappedReader{r: r, left: maxSize, maxSize: maxSize}
+	return toolutil.CapArchive(file, toolutil.GetUploadConfig().MaxFileSize), func() { _ = file.Close() }, nil
 }
 
 // RelationImport imports one relation of a project export archive into an
@@ -445,7 +403,7 @@ func RelationImport(ctx context.Context, client *gitlabclient.Client, input Rela
 	defer closeArchive()
 	req, err := client.GL().UploadRequest(http.MethodPost, relationImportPath, archive, "export.tar.gz", gl.UploadFile,
 		&relationImportFields{Path: input.Path, Relation: input.Relation}, []gl.RequestOptionFunc{gl.WithContext(ctx)})
-	if tooLarge := (archiveTooLargeError{}); errors.As(err, &tooLarge) {
+	if tooLarge := (toolutil.ArchiveTooLargeError{}); errors.As(err, &tooLarge) {
 		return RelationImportOutput{}, fmt.Errorf("%s: %w", op, err)
 	}
 	if err != nil {

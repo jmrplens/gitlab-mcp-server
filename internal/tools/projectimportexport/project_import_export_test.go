@@ -818,13 +818,34 @@ func withUploadCeiling(t *testing.T, maxSize int64) {
 }
 
 // recordingUpload answers every request as GitLab answers an accepted
-// import, with the body given, and records the body of each one by path, so
-// a test can tell an archive that was never sent from one sent whole.
-func recordingUpload(sent *sync.Map, answer string) http.Handler {
+// import, with the body given, and records by path the content of every
+// "file" part of the multipart body each one carries, so a test can tell an
+// archive that was never sent from one sent whole, and once. It runs on the
+// server's goroutine, so a body it cannot read is reported with t.Errorf.
+func recordingUpload(t *testing.T, sent *sync.Map, answer string) http.Handler {
+	t.Helper()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		body, _ := io.ReadAll(r.Body)
-		sent.Store(r.URL.Path, string(body))
-		testutil.RespondJSON(w, http.StatusCreated, answer)
+		defer testutil.RespondJSON(w, http.StatusCreated, answer)
+		form, err := testutil.ReadMultipartForm(r, 1<<20)
+		if err != nil {
+			t.Errorf("parse multipart: %v", err)
+			return
+		}
+		var parts []string
+		for _, header := range form.File["file"] {
+			f, openErr := header.Open()
+			if openErr != nil {
+				t.Errorf("open the file part: %v", openErr)
+				return
+			}
+			content, readErr := io.ReadAll(f)
+			if err = errors.Join(readErr, f.Close()); err != nil {
+				t.Errorf("read the file part: %v", err)
+				return
+			}
+			parts = append(parts, string(content))
+		}
+		sent.Store(r.URL.Path, parts)
 	})
 }
 
@@ -852,7 +873,9 @@ func growingArchive(t *testing.T) {
 // project import to the configured upload ceiling on both of its halves
 // (issue 2001), as a relation import is held: an archive one byte over it is
 // refused before anything is sent, whether it is named by file_path or
-// carried in content_base64, and one at the ceiling is sent whole.
+// carried in content_base64, an inline archive well past it is refused by its
+// encoded length before it is decoded at all, and one at the ceiling is sent
+// whole and once.
 func TestImportFromFile_UploadCeiling_HoldsTheFileAndTheInlineArchive(t *testing.T) {
 	withUploadCeiling(t, 4)
 	dir := t.TempDir()
@@ -872,6 +895,14 @@ func TestImportFromFile_UploadCeiling_HoldsTheFileAndTheInlineArchive(t *testing
 			wantErr: "import_from_file: decoded content is 5 bytes, exceeds maximum allowed size of 4 bytes",
 		},
 		{
+			// Sixteen base64 characters decode to as many as 12 bytes, past
+			// the slack of two the encoded length is allowed, so the payload
+			// is refused without being decoded.
+			name:    "an inline archive well past the ceiling",
+			input:   ImportFromFileInput{Path: "app", ContentBase64: base64.StdEncoding.EncodeToString([]byte("123456789012"))},
+			wantErr: "import_from_file: decoded content would exceed maximum allowed size of 4 bytes",
+		},
+		{
 			name:  "an inline archive at the ceiling",
 			input: ImportFromFileInput{Path: "app", ContentBase64: base64.StdEncoding.EncodeToString([]byte("1234"))},
 		},
@@ -888,9 +919,9 @@ func TestImportFromFile_UploadCeiling_HoldsTheFileAndTheInlineArchive(t *testing
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var sent sync.Map
-			client := testutil.NewTestClient(t, recordingUpload(&sent, `{"id":9,"path":"app","import_status":"scheduled"}`))
+			client := testutil.NewTestClient(t, recordingUpload(t, &sent, `{"id":9,"path":"app","import_status":"scheduled"}`))
 			out, err := ImportFromFile(t.Context(), client, tt.input)
-			body, wasSent := sent.Load("/api/v4/projects/import")
+			parts, wasSent := sent.Load("/api/v4/projects/import")
 			if tt.wantErr != "" {
 				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
 					t.Fatalf("error = %v, want one naming %q", err, tt.wantErr)
@@ -903,8 +934,8 @@ func TestImportFromFile_UploadCeiling_HoldsTheFileAndTheInlineArchive(t *testing
 			if err != nil || out.ID != 9 {
 				t.Fatalf("ImportFromFile() = %+v, %v; want the archive at the ceiling imported", out, err)
 			}
-			if !wasSent || !strings.Contains(body.(string), "1234") {
-				t.Errorf("the request body does not carry the whole archive: %v", body)
+			if !wasSent || !slices.Equal(parts.([]string), []string{"1234"}) {
+				t.Errorf("file parts sent = %q, want the whole archive once", parts)
 			}
 		})
 	}

@@ -446,7 +446,7 @@ func ImportFromFile(ctx context.Context, client *gitlabclient.Client, input Impo
 	// client-go copies the archive into the body it builds before sending
 	// anything, so a file that grew past the ceiling after it was checked
 	// fails that copy and nothing reaches GitLab.
-	if tooLarge := (archiveTooLargeError{}); errors.As(err, &tooLarge) {
+	if tooLarge := (toolutil.ArchiveTooLargeError{}); errors.As(err, &tooLarge) {
 		return ImportStatusOutput{}, fmt.Errorf("import_from_file: %w", err)
 	}
 	if err != nil {

@@ -409,9 +409,8 @@ func outsideAllowedDirsError(kind, canonicalPath, envName string) error {
 // and on Unix neither their group nor the world may write them.
 //
 // The size is the one the file system reports when the path is checked, which
-// cannot hold a file that grows afterwards: an importer that holds the reader
-// itself caps the read as well, and one that hands client-go the path, as the
-// group import does, has this check alone.
+// cannot hold a file that grows afterwards, so every importer opens the
+// canonical path itself and reads it through [CapArchive] as well.
 func CanonicalImportArchivePath(path string) (string, error) {
 	if path == "" {
 		return "", errors.New("archive path is required")
@@ -455,6 +454,52 @@ func CanonicalImportArchivePath(path string) (string, error) {
 	// its permissions, and in the platform halves, because only a Unix mode
 	// says who else may write the file (issue 1212).
 	return refuseWritableArchive(canonicalPath, info)
+}
+
+// ArchiveTooLargeError is the refusal of an import archive past the upload
+// ceiling, returned by the read of a [CapArchive] reader that crosses it.
+type ArchiveTooLargeError struct {
+	MaxSize int64
+}
+
+// Error names the ceiling the archive crossed.
+func (e ArchiveTooLargeError) Error() string {
+	return fmt.Sprintf("file exceeds maximum allowed size of %d bytes", e.MaxSize)
+}
+
+// cappedArchiveReader yields what its source holds and fails the read that
+// takes it past maxSize bytes.
+type cappedArchiveReader struct {
+	r       io.Reader
+	left    int64
+	maxSize int64
+}
+
+// Read reads at most one byte more than the ceiling leaves, so the byte that
+// crosses it is seen and refused.
+func (c *cappedArchiveReader) Read(p []byte) (int, error) {
+	if int64(len(p)) > c.left+1 {
+		p = p[:c.left+1]
+	}
+	n, err := c.r.Read(p)
+	c.left -= int64(n)
+	if c.left < 0 {
+		return n, ArchiveTooLargeError{MaxSize: c.maxSize}
+	}
+	return n, err
+}
+
+// CapArchive holds an import archive to maxSize bytes, which the size
+// [CanonicalImportArchivePath] checked cannot do for a file that grows after
+// the check (issue 2001); a maxSize of zero or less sets no ceiling. client-go
+// copies an upload's reader into the multipart body it buffers before sending
+// anything, so the read that crosses the ceiling fails the request before it
+// is built and GitLab is sent nothing.
+func CapArchive(r io.Reader, maxSize int64) io.Reader {
+	if maxSize <= 0 {
+		return r
+	}
+	return &cappedArchiveReader{r: r, left: maxSize, maxSize: maxSize}
 }
 
 func pathWithinAllowedImportDirs(canonicalPath string) bool {

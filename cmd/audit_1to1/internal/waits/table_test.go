@@ -45,13 +45,14 @@ func TestEntries_Table_IsWrittenAsTheTableRequires(t *testing.T) {
 // GroupIssueBoards.UpdateIssueBoard, and with Services.SetPackagistService,
 // which client-go models since v3.56.0; and with Services.ListServices, which
 // project.integration_list replaced by the /integrations spelling GitLab
-// documents. A change here is a method or a
-// service that stopped or started being replaced, which the entry that changed
-// says why.
+// documents; and plus GroupImportExport.ImportFile, which takes the archive as
+// a path it opens again itself (issue 2001). A change here is a method or a
+// service that stopped or started being replaced, which the entry that
+// changed says why.
 func TestCoveredRaw_Table_ReplacesWhatRActionAndTheServiceRuleDeclaredBefore(t *testing.T) {
 	entries := Entries()
-	if got := len(CoveredRawMethods(entries)); got != 69 {
-		t.Errorf("the table replaces %d methods, want 69", got)
+	if got := len(CoveredRawMethods(entries)); got != 70 {
+		t.Errorf("the table replaces %d methods, want 70", got)
 	}
 	services := CoveredRawServices(entries)
 	for _, service := range []string{"ApplicationStatistics", "Epics", "GroupEpicBoards"} {

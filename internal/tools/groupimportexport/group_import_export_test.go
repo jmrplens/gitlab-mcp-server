@@ -10,6 +10,7 @@ import (
 	"bytes"
 	"encoding/base64"
 	"errors"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -164,45 +165,179 @@ func TestImportFile_APIError(t *testing.T) {
 	}
 }
 
-// TestImportFile_UploadCeiling_RefusesAnArchiveOverItBeforeAnyRequest holds a
-// group import to the configured upload ceiling (issue 2001), which client-go
-// cannot be handed a capped reader for since it opens the path itself: an
-// archive one byte over it is refused by its size before anything is sent,
-// and one at the ceiling is sent.
-func TestImportFile_UploadCeiling_RefusesAnArchiveOverItBeforeAnyRequest(t *testing.T) {
+// withUploadCeiling lowers the upload ceiling for one test and restores it
+// when the test ends.
+func withUploadCeiling(t *testing.T, maxSize int64) {
+	t.Helper()
 	original := toolutil.GetUploadConfig()
-	toolutil.SetUploadConfig(4)
+	toolutil.SetUploadConfig(maxSize)
 	t.Cleanup(func() { toolutil.SetUploadConfig(original.MaxFileSize) })
+}
+
+// sentArchive is what one group import carried in its multipart body: the
+// content of every "file" part, and the file name of the first.
+type sentArchive struct {
+	parts    []string
+	filename string
+}
+
+// recordingImport answers the group import as GitLab accepts one and records
+// the file parts of the request, so a test can compare what was sent with the
+// archive byte for byte. It runs on the server's goroutine, so a body it
+// cannot read is reported with t.Errorf.
+func recordingImport(t *testing.T, sent *atomic.Pointer[sentArchive]) http.HandlerFunc {
+	t.Helper()
+	return func(w http.ResponseWriter, r *http.Request) {
+		defer w.WriteHeader(http.StatusAccepted)
+		form, err := testutil.ReadMultipartForm(r, 1<<20)
+		if err != nil {
+			t.Errorf("parse multipart: %v", err)
+			return
+		}
+		got := &sentArchive{}
+		for _, header := range form.File["file"] {
+			if got.filename == "" {
+				got.filename = header.Filename
+			}
+			f, openErr := header.Open()
+			if openErr != nil {
+				t.Errorf("open the file part: %v", openErr)
+				return
+			}
+			content, readErr := io.ReadAll(f)
+			if err = errors.Join(readErr, f.Close()); err != nil {
+				t.Errorf("read the file part: %v", err)
+				return
+			}
+			got.parts = append(got.parts, string(content))
+		}
+		sent.Store(got)
+	}
+}
+
+// TestImportFile_UploadCeiling_RefusesAnArchiveOverItBeforeAnyRequest holds a
+// group import to the configured upload ceiling (issue 2001): an archive one
+// byte over it is refused by its size before anything is sent, and one at the
+// ceiling is sent whole, once, under its own file name.
+func TestImportFile_UploadCeiling_RefusesAnArchiveOverItBeforeAnyRequest(t *testing.T) {
+	withUploadCeiling(t, 4)
 	tests := []struct {
-		name     string
-		content  string
-		wantErr  string
-		wantSent bool
+		name    string
+		content string
+		wantErr string
 	}{
-		{name: "one byte over", content: "12345", wantErr: "import_group_file: "},
-		{name: "at the ceiling", content: "1234", wantSent: true},
+		{name: "one byte over", content: "12345", wantErr: "is 5 bytes, exceeds maximum allowed size of 4 bytes"},
+		{name: "at the ceiling", content: "1234"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			var hits atomic.Int64
-			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-				hits.Add(1)
-				w.WriteHeader(http.StatusAccepted)
-			}))
+			var sent atomic.Pointer[sentArchive]
+			client := testutil.NewTestClient(t, recordingImport(t, &sent))
 			archive := filepath.Join(t.TempDir(), "export.tar.gz")
 			if err := os.WriteFile(archive, []byte(tt.content), 0o600); err != nil {
 				t.Fatal(err)
 			}
 			_, err := ImportFile(t.Context(), client, ImportFileInput{Name: "g", Path: "g", File: archive})
+			got := sent.Load()
 			if tt.wantErr != "" {
-				if err == nil || !strings.Contains(err.Error(), tt.wantErr) || !strings.Contains(err.Error(), "is 5 bytes, exceeds maximum allowed size of 4 bytes") {
+				if err == nil || !strings.HasPrefix(err.Error(), "import_group_file: ") || !strings.Contains(err.Error(), tt.wantErr) {
 					t.Fatalf("error = %v, want the archive refused by its size", err)
 				}
-			} else if err != nil {
+				if got != nil {
+					t.Fatal("the oversized archive was sent")
+				}
+				return
+			}
+			if err != nil {
 				t.Fatalf("ImportFile() error: %v", err)
 			}
-			if sent := hits.Load() > 0; sent != tt.wantSent {
-				t.Errorf("archive sent = %v, want %v", sent, tt.wantSent)
+			if got == nil || !slices.Equal(got.parts, []string{tt.content}) || got.filename != "export.tar.gz" {
+				t.Errorf("archive sent = %+v, want the whole archive once as export.tar.gz", got)
+			}
+		})
+	}
+}
+
+// TestImportFile_ArchiveThatGrowsAfterItsCheck_IsRefusedBeforeAnyRequest
+// holds a file that grows past the ceiling between its size check and its
+// read to the ceiling as well, which client-go's own ImportFile, opening the
+// path again and reading all of it, could not: the read that crosses it fails
+// the body before it is built, and GitLab is sent nothing.
+func TestImportFile_ArchiveThatGrowsAfterItsCheck_IsRefusedBeforeAnyRequest(t *testing.T) {
+	withUploadCeiling(t, 4)
+	original := openArchive
+	t.Cleanup(func() { openArchive = original })
+	openArchive = func(name string) (*os.File, error) {
+		f, err := os.OpenFile(name, os.O_APPEND|os.O_WRONLY, 0)
+		if err != nil {
+			return nil, err
+		}
+		_, writeErr := f.WriteString("5")
+		if err = errors.Join(writeErr, f.Close()); err != nil {
+			return nil, err
+		}
+		return os.Open(name)
+	}
+	archive := filepath.Join(t.TempDir(), "export.tar.gz")
+	if err := os.WriteFile(archive, []byte("1234"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+	_, err := ImportFile(t.Context(), client, ImportFileInput{Name: "g", Path: "g", File: archive})
+	if err == nil || err.Error() != "import_group_file: file exceeds maximum allowed size of 4 bytes" {
+		t.Fatalf("error = %v, want the read past the ceiling refused", err)
+	}
+}
+
+// TestImportFile_RefusesBeforeAnyRequest holds the refusals that come before
+// anything is sent to their words: a name or a path left empty, an archive
+// that will not open after its check, and one that opens and will not read.
+func TestImportFile_RefusesBeforeAnyRequest(t *testing.T) {
+	archive := filepath.Join(t.TempDir(), "export.tar.gz")
+	if err := os.WriteFile(archive, []byte("fake-archive"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		name    string
+		input   ImportFileInput
+		open    func(string) (*os.File, error)
+		wantErr string
+	}{
+		{name: "no name", input: ImportFileInput{Name: " ", Path: "g", File: archive}, wantErr: "name"},
+		{name: "no path", input: ImportFileInput{Name: "g", Path: "", File: archive}, wantErr: "path"},
+		{
+			name:    "an archive that will not open",
+			input:   ImportFileInput{Name: "g", Path: "g", File: archive},
+			open:    func(string) (*os.File, error) { return nil, os.ErrPermission },
+			wantErr: "open archive: permission denied",
+		},
+		{
+			// A file handed over already closed fails its first read on every
+			// platform, which is an archive that passed its check and cannot
+			// be read.
+			name:  "an archive that will not read",
+			input: ImportFileInput{Name: "g", Path: "g", File: archive},
+			open: func(name string) (*os.File, error) {
+				f, err := os.Open(name)
+				if err != nil {
+					return nil, err
+				}
+				return f, f.Close()
+			},
+			wantErr: "read archive: ",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if tt.open != nil {
+				original := openArchive
+				t.Cleanup(func() { openArchive = original })
+				openArchive = tt.open
+			}
+			client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+			_, err := ImportFile(t.Context(), client, tt.input)
+			if err == nil || !strings.HasPrefix(err.Error(), "import_group_file: ") || !strings.Contains(err.Error(), tt.wantErr) {
+				t.Fatalf("error = %v, want one naming %q", err, tt.wantErr)
 			}
 		})
 	}

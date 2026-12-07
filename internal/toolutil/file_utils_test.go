@@ -23,6 +23,7 @@ import (
 	"sync"
 	"syscall"
 	"testing"
+	"testing/iotest"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -311,6 +312,49 @@ func TestCanonicalImportArchivePath_UploadCeiling_RefusesAnArchiveOverIt(t *test
 			t.Fatalf("error = %v, want the roots refusal alone", err)
 		}
 	})
+}
+
+// TestCapArchive_ReadsUnderTheCeiling holds the capped archive to the whole
+// content when no ceiling is set or the content fits, to a refusal past one
+// however small the reads, typed so an importer can tell it from any other
+// failure of the request it builds, and to the read error of a source that
+// fails, which is not that refusal.
+func TestCapArchive_ReadsUnderTheCeiling(t *testing.T) {
+	const overErr = "file exceeds maximum allowed size of 4 bytes"
+	tests := []struct {
+		name    string
+		r       io.Reader
+		max     int64
+		want    string
+		wantErr string
+	}{
+		{name: "no ceiling", r: strings.NewReader("123456"), max: 0, want: "123456"},
+		{name: "at the ceiling", r: strings.NewReader("1234"), max: 4, want: "1234"},
+		{name: "at the ceiling, one byte per read", r: iotest.OneByteReader(strings.NewReader("1234")), max: 4, want: "1234"},
+		{name: "over the ceiling", r: strings.NewReader("12345"), max: 4, wantErr: overErr},
+		{name: "over the ceiling, one byte per read", r: iotest.OneByteReader(strings.NewReader("12345")), max: 4, wantErr: overErr},
+		{name: "a failing source under a ceiling", r: iotest.ErrReader(errors.New("disk gone")), max: 4, wantErr: "disk gone"},
+		{name: "a failing source with no ceiling", r: iotest.ErrReader(errors.New("disk gone")), max: 0, wantErr: "disk gone"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := io.ReadAll(CapArchive(tt.r, tt.max))
+			if tt.wantErr == "" {
+				if err != nil || string(got) != tt.want {
+					t.Fatalf("CapArchive() = %q, %v; want %q", got, err, tt.want)
+				}
+				return
+			}
+			if err == nil || err.Error() != tt.wantErr {
+				t.Fatalf("CapArchive() error = %v, want %q", err, tt.wantErr)
+			}
+			var tooLarge ArchiveTooLargeError
+			typed := errors.As(err, &tooLarge)
+			if typed != (tt.wantErr == overErr) || (typed && tooLarge.MaxSize != tt.max) {
+				t.Fatalf("CapArchive() error = %#v; want it typed as the ceiling's refusal only past the ceiling", err)
+			}
+		})
+	}
 }
 
 // TestCanonicalImportArchivePath_RejectsUnsafePermissions verifies import

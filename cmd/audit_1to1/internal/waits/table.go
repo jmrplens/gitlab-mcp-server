@@ -952,6 +952,13 @@ var upstreamWaits = []Entry{
 		Reason: "client-go models a project's export and its import from a file and none of its relations export, its relation import, its import from a URL or an S3 bucket nor the import of a Git repository into it, so the project.relations_export_*, relation_import*, import_from_url, import_from_s3 and import_git actions send each request through NewRequest, the relation import's archive through UploadRequest",
 	},
 	{
+		Category:   CategoryUpstream,
+		Sites:      []string{"groupimportexport.ImportFile"},
+		Replaces:   []string{"GroupImportExport.ImportFile"},
+		Predicates: []Predicate{FieldKind{Type: "GroupImportFileOptions", Field: "File", Kind: "*string"}},
+		Reason:     "client-go's GroupImportExport.ImportFile takes the archive as a path, opens it again itself and copies all of it into memory, so the upload ceiling could hold only against the size the path's check read, never a file that grows after it (issue 2001); group.group_import_file opens the checked archive and sends it through UploadRequest behind a reader that fails one byte past the ceiling",
+	},
+	{
 		Category: CategoryUpstream,
 		Sites:    []string{"projects.sendProjectRequest"},
 		Predicates: []Predicate{
