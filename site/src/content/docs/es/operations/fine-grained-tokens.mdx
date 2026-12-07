@@ -225,7 +225,8 @@ lectura pública como una petición anónima, así que una lectura cuya ruta exi
 un usuario con sesión, como los enlaces de un issue, no es una de ellas: GitLab la
 rechazaría con el permiso que le falta a la concesión, y el servidor la rechaza él
 mismo, nombrando ese permiso. Una ruta que exige un usuario con sesión solo en algunas
-peticiones, como la lista de issues, se sigue dejando a GitLab. En la instancia de
+peticiones, como la lista de issues de toda la instancia pedida sin `scope=all`, se
+sigue dejando a GitLab. En la instancia de
 versión previa la llamada sigue yendo a GitLab, y la respuesta cita el rechazo de
 GitLab.
 

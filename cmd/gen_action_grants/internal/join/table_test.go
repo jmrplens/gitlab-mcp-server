@@ -787,17 +787,20 @@ func TestJoin_NoAnonymousPolicy_IsUnknown(t *testing.T) {
 }
 
 // TestJoin_ARouteThatAuthenticates_MarksItsOperation verifies issue 1891's
-// half of the join: of two public reads, the issue list whose code the record
-// says refuses an anonymous request, as the issue links' class does at 19.6.1,
-// comes out marked, so the call guard never serves it on the public question,
-// and the epic list, which carries no authentication, comes out unmarked and
-// keeps being served there. The public sets themselves are unchanged, since
-// they are the anonymous policy, which no route alters.
+// half of the join: of two public reads, the fixture's first route, whose code
+// this test makes the record say refuses an anonymous request, as the issue
+// links' class does at 19.6.1, comes out marked, so the call guard never
+// serves it on the public question, and the epic list, which carries no
+// authentication, comes out unmarked and keeps being served there. The first
+// route is spelled as the issue list only because it is the fixture's public
+// read: GitLab's own issue list lets an anonymous GET through. The public sets
+// themselves are unchanged, since they are the anonymous policy, which no
+// route alters.
 func TestJoin_ARouteThatAuthenticates_MarksItsOperation(t *testing.T) {
 	record := fixtureRecord()
 	record.Routes[0].Authentication = &apilive.Authentication{
 		At: apilive.AuthenticatedBefore, Calls: []string{apilive.HelperAuthenticate},
-		File: "lib/api/issues.rb", Line: 7, Text: "before { authenticate! }",
+		File: "lib/api/fixture.rb", Line: 7, Text: "before { authenticate! }",
 	}
 	plain := Join(fixtureRecord(), fixtureSchema(t), fixtureActions(), fixtureDeclarations()).Table
 	table := Join(record, fixtureSchema(t), fixtureActions(), fixtureDeclarations()).Table

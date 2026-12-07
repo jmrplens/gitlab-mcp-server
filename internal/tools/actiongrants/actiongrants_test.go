@@ -320,3 +320,56 @@ func TestTable_NamesTheRoutesTheHandlersSend(t *testing.T) {
 		})
 	}
 }
+
+// TestTable_MarksTheRoutesThatAuthenticate holds the generated table to issue
+// 1891's own case, which every offline gate would otherwise pass with the mark
+// lost: a re-recording whose walk stops seeing the `before { authenticate! }`
+// that opens lib/api/issue_links.rb keeps the record above its floor of
+// authenticating routes and gives back a table that serves the links of a
+// public issue on the public question again, which only a Docker run would
+// notice. So the issue links read is marked as a route that authenticates,
+// and the issue read and the issue list beside it, which GitLab lets an
+// anonymous GET through, are not, as the fine-grained tokens page says.
+func TestTable_MarksTheRoutesThatAuthenticate(t *testing.T) {
+	for name, want := range map[string]bool{
+		"GET /projects/:id/issues/:issue_iid/links": true,
+		"GET /projects/:id/issues/:issue_iid":       false,
+		"GET /projects/:id/issues":                  false,
+	} {
+		t.Run(name, func(t *testing.T) {
+			at := slices.IndexFunc(Table().Operations, func(op finegrained.Operation) bool { return op.Name == name })
+			if at < 0 {
+				t.Fatalf("the generated table holds no operation %s", name)
+			}
+			if got := Table().Operations[at].Authenticates; got != want {
+				t.Errorf("%s authenticates = %t, want %t", name, got, want)
+			}
+		})
+	}
+}
+
+// TestTable_PublicIssueLinks_AreRefusedToAGrantThatLacksThem verifies what
+// the mark above decides for a grant that holds nothing on the project: the
+// issue links read is neither listed nor callable, and its refusal names the
+// Work Item: Read permission the grant lacks, while the issue read, whose
+// route serves an anonymous request, is left out of the listing and still
+// handed to GitLab, which serves it on a public project.
+func TestTable_PublicIssueLinks_AreRefusedToAGrantThatLacksThem(t *testing.T) {
+	authority := finegrained.Evaluate(Table(), finegrained.Grant{Scopes: []finegrained.Scope{}})
+
+	t.Run("issue.link_list", func(t *testing.T) {
+		decision := authority.Decide("issue.link_list")
+		if !decision.Known || decision.Listed || decision.Callable || decision.Cause != finegrained.CauseNotGranted {
+			t.Fatalf("Decide(issue.link_list) = %+v, want known, unlisted, not callable and not granted", decision)
+		}
+		if said := authority.WithheldText("issue.link_list", decision); !strings.Contains(said, "Work Item: Read") {
+			t.Errorf("the refusal of issue.link_list does not name Work Item: Read: %s", said)
+		}
+	})
+	t.Run("issue.get", func(t *testing.T) {
+		decision := authority.Decide("issue.get")
+		if !decision.Known || decision.Listed || !decision.Callable {
+			t.Errorf("Decide(issue.get) = %+v, want known, unlisted and callable through the public set", decision)
+		}
+	})
+}

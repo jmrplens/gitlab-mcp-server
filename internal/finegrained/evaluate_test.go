@@ -951,9 +951,18 @@ func refAllows(t *Table, scopes []refScope, row *Requirement) bool {
 // callable. The reverse is not claimed: before a call the target is unknown,
 // and listing what some target allows is the over-approximation the design
 // accepts.
+//
+// It also holds issue 1891's rule: GitLab serves a call its public bypass
+// admits as an anonymous one, which a route that authenticates refuses, so an
+// action every one of whose checked operations authenticates is callable only
+// when the grant alone reaches it, which is when it is listed.
 func FuzzEvaluate_IsSoundAgainstGitLab(f *testing.F) {
 	f.Add([]byte{3, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12})
 	f.Add([]byte{5, 0, 14, 1, 2, 2, 1, 1, 3, 0, 1, 2, 2, 4, 1, 1, 0, 1, 2, 3})
+	// A table recording no public set whose one action runs one REST route
+	// held at a project, which authenticates, for a grant holding nothing: the
+	// call the guard would otherwise hand to GitLab, which the route refuses.
+	f.Add([]byte("00002100010001"))
 	f.Fuzz(func(t *testing.T, data []byte) {
 		input := &fuzzBytes{data: data}
 		table := fuzzTable(input)
@@ -974,8 +983,25 @@ func FuzzEvaluate_IsSoundAgainstGitLab(f *testing.F) {
 			if decision.Listed && !decision.Callable {
 				t.Fatalf("%s is listed and not callable", row.ID)
 			}
+			if everyCheckAuthenticates(table, row) && decision.Callable != decision.Listed {
+				t.Fatalf("%s authenticates on every way and is decided %+v; table %+v", row.ID, decision, table)
+			}
 		}
 	})
+}
+
+// everyCheckAuthenticates reports whether every operation of every way of a
+// row that does not opt out of the check is a route that authenticates, so
+// that the public bypass can admit none of its calls.
+func everyCheckAuthenticates(t *Table, row *Requirement) bool {
+	for _, path := range row.Paths {
+		for _, index := range path {
+			if op := &t.Operations[index]; !op.Skip && !op.Authenticates {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // FuzzEvaluate_IsMonotone holds that granting more never takes anything away:

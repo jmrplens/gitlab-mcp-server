@@ -125,13 +125,17 @@ var assertedFloors = map[string]int{}
 // attribute create and the vulnerability count, three surfaces each. The
 // write a grant does not reach (a branch create) is withheld only where the
 // grant decides the calls and is GitLab's own refusal elsewhere, so its three
-// cells are not counted. Every asserted cell is a call a scenario makes in
-// every phase, on each of the three surfaces: the eight actions the common
-// scenarios run, and on EE the attestation list and the vulnerability list
-// too. The two public reads among them, the issue links and the attestations,
-// are served whether or not the grant decides the listing; only the
-// assertion that the listing leaves them out waits for a phase that decides
-// it.
+// cells are not counted. From 19.6 the read of a public issue's links is the
+// same kind of cell: its route authenticates, so it is withheld where the
+// grant decides the calls and refused by GitLab elsewhere (issue 1891), and
+// its three cells are counted in neither floor; an older release still serves
+// it, which only adds three asserted cells above the floor. Every asserted
+// cell is a call a scenario makes in every phase, on each of the three
+// surfaces: the eight actions the common scenarios run besides the issue
+// links, and on EE the attestation list and the vulnerability list too. The
+// one public read among them, the attestations, is served whether or not the
+// grant decides the listing; only the assertion that the listing leaves it
+// out waits for a phase that decides it.
 var fineGrainedFloors = map[string]fineGrainedFloor{
 	"ce": {Asserted: 24, Refused: 6},
 	"ee": {Asserted: 30, Refused: 15},
