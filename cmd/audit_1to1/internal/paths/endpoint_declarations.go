@@ -389,6 +389,41 @@ var declaredUndocumentedEndpoints = []endpointDeclaration{
 			"vulnerability.note_list, note_get, note_create, note_update and note_delete send them.",
 	},
 	{
+		Shape:    "/projects/*/-/work_items/*/notes/...",
+		Category: categoryUndocumentedAPI,
+		Reason: "the work item REST API is an experiment GitLab mounts hidden (lib/api/work_items/notes.rb, behind the " +
+			"work_item_rest_api flag) and no doc/api page spells out; the live record holds the five routes, and " +
+			"issue.work_item_note_list, note_get, note_create, note_update and note_delete send them.",
+	},
+	{
+		Shape:    "/namespaces/*/-/work_items/*/notes/...",
+		Category: categoryUndocumentedAPI,
+		Reason: "the namespace twin of the project's work item notes, hidden in lib/api/work_items/notes.rb behind the " +
+			"work_item_rest_api flag and on no doc/api page; the live record holds the five routes, and " +
+			"issue.namespace_work_item_note_* send them.",
+	},
+	{
+		Shape:    "/projects/*/-/work_items/*/discussions/...",
+		Category: categoryUndocumentedAPI,
+		Reason: "lib/api/work_items/discussions.rb and discussion_notes.rb mount a work item's threads and their notes " +
+			"hidden, behind the work_item_rest_api flag, and no doc/api page spells them out; the live record holds the " +
+			"nine routes, and issue.work_item_discussion_* send them.",
+	},
+	{
+		Shape:    "/namespaces/*/-/work_items/*/discussions/...",
+		Category: categoryUndocumentedAPI,
+		Reason: "the namespace twin of the project's work item threads, hidden behind the work_item_rest_api flag and on " +
+			"no doc/api page; the live record holds the nine routes, and issue.namespace_work_item_discussion_* send them.",
+	},
+	{
+		Shape:    "/groups/*/-/work_items/*/discussions/*",
+		Methods:  []string{"PUT"},
+		Category: categoryUndocumentedAPI,
+		Reason: "the resolve of a group work item's thread, hidden in lib/api/work_items/discussions.rb behind the " +
+			"work_item_rest_api flag and on no doc/api page; the live record holds it, and " +
+			"issue.group_work_item_discussion_resolve sends it.",
+	},
+	{
 		Shape:    "/occurrences/vulnerabilities",
 		Methods:  []string{"GET"},
 		Category: categoryUndocumentedAPI,

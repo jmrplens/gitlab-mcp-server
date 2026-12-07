@@ -1,0 +1,84 @@
+// Copyright (c) 2026 José M. Requena Plens
+// SPDX-License-Identifier: MIT
+
+package workitemnotes
+
+import "github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
+
+// The next steps a card and a page write, each naming its own scope's
+// action, so a step continues where the call was made.
+const (
+	hintStepEdit   = "edit this note, given its note_id"
+	hintStepRemove = "remove this note, given its note_id"
+	hintStepRead   = "read one note, given its note_id"
+	hintStepAdd    = "add a note to this work item"
+)
+
+// FormatNoteMarkdown renders a note of a project's work item as the shared
+// note card.
+func FormatNoteMarkdown(n NoteOutput) string {
+	return formatNote(toolutil.NoteOutput(n),
+		toolutil.HintAction(actionNoteUpdate, hintStepEdit),
+		toolutil.HintAction(actionNoteDelete, hintStepRemove),
+	)
+}
+
+// FormatNamespaceNoteMarkdown renders a note of a namespace's work item.
+func FormatNamespaceNoteMarkdown(n NamespaceNoteOutput) string {
+	return formatNote(toolutil.NoteOutput(n),
+		toolutil.HintAction(actionNamespaceNoteUpdate, hintStepEdit),
+		toolutil.HintAction(actionNamespaceNoteDelete, hintStepRemove),
+	)
+}
+
+// FormatListMarkdown renders a page of a project work item's notes.
+func FormatListMarkdown(out ListOutput) string {
+	return formatList(out.Notes, out.Pagination,
+		toolutil.HintAction(actionNoteGet, hintStepRead),
+		toolutil.HintAction(actionNoteCreate, hintStepAdd),
+	)
+}
+
+// FormatNamespaceListMarkdown renders a page of a namespace work item's
+// notes.
+func FormatNamespaceListMarkdown(out NamespaceListOutput) string {
+	return formatList(out.Notes, out.Pagination,
+		toolutil.HintAction(actionNamespaceNoteGet, hintStepRead),
+		toolutil.HintAction(actionNamespaceNoteCreate, hintStepAdd),
+	)
+}
+
+// formatNote renders one note with the next steps given.
+func formatNote(n toolutil.NoteOutput, hints ...string) string {
+	return toolutil.FormatNoteMarkdown(toNoteMarkdown(n), toolutil.NoteMarkdownOptions{
+		Title:             "Work Item Note",
+		IncludeInternal:   true,
+		IncludeResolvable: true,
+		Hints:             hints,
+	})
+}
+
+// formatList renders a page of notes with the next steps given and, when
+// GitLab wrote one, the page_token of the next page.
+func formatList(notes []NoteOutput, pagination toolutil.PaginationOutput, hints ...string) string {
+	convert := func(n NoteOutput) toolutil.NoteMarkdown { return toNoteMarkdown(toolutil.NoteOutput(n)) }
+	return toolutil.FormatNoteListMarkdown(toolutil.NoteMarkdowns(notes, convert), pagination, toolutil.NoteListMarkdownOptions{
+		Title:           "Work Item Notes",
+		EmptyMessage:    "No notes found on this work item.\n",
+		IncludeInternal: true,
+		Hints:           hints,
+	})
+}
+
+// toNoteMarkdown is the shared view model of a note.
+func toNoteMarkdown(n toolutil.NoteOutput) toolutil.NoteMarkdown {
+	flags := toolutil.NoteMarkdownFlags{System: n.System, Internal: n.Internal, Resolvable: n.Resolvable, Resolved: n.Resolved}
+	return toolutil.NewNoteMarkdown(n.ID, n.Body, n.AuthorUsername(), n.CreatedAt, flags, n.ResolvedByUsername())
+}
+
+func init() {
+	toolutil.RegisterMarkdown(FormatNoteMarkdown)
+	toolutil.RegisterMarkdown(FormatNamespaceNoteMarkdown)
+	toolutil.RegisterMarkdown(FormatListMarkdown)
+	toolutil.RegisterMarkdown(FormatNamespaceListMarkdown)
+}

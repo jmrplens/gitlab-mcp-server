@@ -133,7 +133,12 @@ var routeFamilies = []routeFamily{
 	// metric_image_upload, metric_image_update and metric_image_delete,
 	// issue.event_issue_weight_get, issue.user_agent_detail,
 	// issue.discussion_note_list and discussion_note_get, issue.clone and
-	// issue.discussion_resolve.
+	// issue.discussion_resolve. The work item REST notes and discussions of
+	// a project and a namespace, and the resolve of a group's work item
+	// discussion, issue 1941 tracked, are reached by issue.work_item_note_*,
+	// issue.namespace_work_item_note_*, issue.work_item_discussion_*,
+	// issue.namespace_work_item_discussion_* and
+	// issue.group_work_item_discussion_resolve.
 	overGraphQL([]string{"issue.work_item_list"}, 3, on(http.MethodGet), "/*/*/-/work_items",
 		"lists the work items of a group, a project or a namespace through the REST API GitLab serves behind the work_item_rest_api flag, which issue.work_item_list does over GraphQL"),
 	overGraphQL([]string{"issue.work_item_create"}, 3, on(http.MethodPost), "/*/*/-/work_items",
@@ -162,18 +167,8 @@ var routeFamilies = []routeFamily{
 		"lists the children of a group's work item through the REST API GitLab serves behind the work_item_rest_api flag, which group.epic_issue_list does over GraphQL"),
 	overGraphQL([]string{"group.epic_issue_update"}, 1, on(http.MethodPut), "/groups/*/-/work_items/*/children/*",
 		"reorders a child of a group's work item through the REST API GitLab serves behind the work_item_rest_api flag, which group.epic_issue_update does over GraphQL"),
-	tracked(issueIssueRoutes, 1, on(http.MethodPut), "/groups/*/-/work_items/*/discussions/*",
-		"resolves or unresolves a discussion of a group's work item through the REST API GitLab serves behind the work_item_rest_api flag; group.epic_discussion_* read, start and comment on it, and no action resolves one"),
-	tracked(issueIssueRoutes, 9, on(), "/projects/*/-/work_items/*/discussions/**",
-		"lists, starts, reads, resolves and replies to the discussions of a project's work item and reads, updates and deletes their notes, through the REST API GitLab serves behind the work_item_rest_api flag; issue.discussion_* do it for an issue through the issues API, and no action does it through this one"),
-	tracked(issueIssueRoutes, 5, on(), "/projects/*/-/work_items/*/notes/**",
-		"lists, creates, reads, updates and deletes the notes of a project's work item through the REST API GitLab serves behind the work_item_rest_api flag (the update and the delete from 19.6); issue.note_* do it for an issue through the issues API, and no action does it through this one"),
 	tracked(issueIssueRoutes, 2, on(http.MethodGet, http.MethodPut), "/projects/*/-/work_items/*/children/**",
 		"lists and reorders the children of a project's work item through the REST API GitLab serves behind the work_item_rest_api flag; issue.work_item_get publishes the first page of them, and no action lists or reorders them"),
-	tracked(issueIssueRoutes, 9, on(), "/namespaces/*/-/work_items/*/discussions/**",
-		"lists, starts, reads, resolves and replies to the discussions of a work item of a namespace named by its ID, a project's or a user's as well as a group's, and reads, updates and deletes their notes, through the REST API GitLab serves behind the work_item_rest_api flag; no action does it through this API"),
-	tracked(issueIssueRoutes, 5, on(), "/namespaces/*/-/work_items/*/notes/**",
-		"lists, creates, reads, updates and deletes the notes of a work item of a namespace named by its ID through the REST API GitLab serves behind the work_item_rest_api flag (the update and the delete from 19.6); no action does it through this API"),
 	tracked(issueIssueRoutes, 2, on(http.MethodGet, http.MethodPut), "/namespaces/*/-/work_items/*/children/**",
 		"lists and reorders the children of a work item of a namespace named by its ID through the REST API GitLab serves behind the work_item_rest_api flag; issue.work_item_get publishes the first page of them, and no action lists or reorders them through this API"),
 	tracked(issueIssueRoutes, 3, on(http.MethodGet), "/*/*/-/work_items/*/award_emoji",

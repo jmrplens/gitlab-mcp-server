@@ -1,0 +1,375 @@
+// Copyright (c) 2026 José M. Requena Plens
+// SPDX-License-Identifier: MIT
+
+// work_item_discussions_test.go covers the nine thread handlers of a
+// project, a namespace and a group: the route, method, query and body each
+// sends, the thread and the page they publish with the thread's own
+// resolution state, the refusals before any request, the hints GitLab's
+// refusals carry, and the context each request carries.
+package workitemdiscussions
+
+import (
+	"context"
+	"errors"
+	"io"
+	"net/http"
+	"strings"
+	"sync/atomic"
+	"testing"
+
+	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
+)
+
+// threadID is a discussion's hexadecimal ID.
+const threadID = "6a9c1750b37d513a43987b574953fceb50b03ce7"
+
+// noteBody is one API::Entities::Note of a thread.
+const noteBody = `{"id":21,"type":"DiscussionNote","body":"first","author":{"id":1,"username":"root"},` +
+	`"created_at":"2026-12-01T10:00:00Z","updated_at":"2026-12-01T10:00:00Z","system":false,"internal":false,` +
+	`"noteable_id":5,"noteable_type":"Issue","noteable_iid":3,"resolvable":true,"resolved":true,` +
+	`"resolved_by":{"id":1,"username":"root"},"confidential":false,"imported":false}`
+
+// threadBody is one API::Entities::Discussion, resolved.
+const threadBody = `{"id":"` + threadID + `","individual_note":false,"resolvable":true,"resolved":true,"notes":[` + noteBody + `]}`
+
+// recorded is what one request carried.
+type recorded struct {
+	method, path, query, body string
+}
+
+// recordingClient answers every request with status and body, a next link
+// for a list when link is set, and stores what the last request carried.
+func recordingClient(t *testing.T, status int, body, link string, got *atomic.Value) *gitlabclient.Client {
+	t.Helper()
+	return testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		sent, _ := io.ReadAll(r.Body)
+		got.Store(recorded{method: r.Method, path: r.URL.EscapedPath(), query: r.URL.RawQuery, body: string(sent)})
+		if link != "" {
+			w.Header().Set("Link", "<"+link+">; rel=\"next\"")
+		}
+		if status == http.StatusNoContent {
+			w.WriteHeader(status)
+			return
+		}
+		testutil.RespondJSON(w, status, body)
+	}))
+}
+
+// threadResult is what a thread handler answered, whichever type it is.
+type threadResult struct {
+	id                   string
+	resolvable, resolved bool
+	notes                int
+}
+
+// TestThreads_Requests_SendTheRouteAndPublishTheThread holds the reads, the
+// creates and the resolves of every scope to their route, method and body,
+// and to the thread they answer with its own resolution state.
+func TestThreads_Requests_SendTheRouteAndPublishTheThread(t *testing.T) {
+	tests := []struct {
+		name string
+		call func(context.Context, *gitlabclient.Client) (threadResult, error)
+		want recorded
+	}{
+		{name: "project get", call: func(ctx context.Context, c *gitlabclient.Client) (threadResult, error) {
+			out, err := GetProject(ctx, c, GetInput{ProjectID: "group/project", WorkItemIID: 3, DiscussionID: threadID})
+			return threadResult{out.ID, out.Resolvable, out.Resolved, len(out.Notes)}, err
+		}, want: recorded{method: http.MethodGet, path: "/api/v4/projects/group%2Fproject/-/work_items/3/discussions/" + threadID}},
+		{name: "namespace get", call: func(ctx context.Context, c *gitlabclient.Client) (threadResult, error) {
+			out, err := GetNamespace(ctx, c, NamespaceGetInput{NamespaceID: "9", WorkItemIID: 3, DiscussionID: threadID})
+			return threadResult{out.ID, out.Resolvable, out.Resolved, len(out.Notes)}, err
+		}, want: recorded{method: http.MethodGet, path: "/api/v4/namespaces/9/-/work_items/3/discussions/" + threadID}},
+		{name: "project create", call: func(ctx context.Context, c *gitlabclient.Client) (threadResult, error) {
+			internal := false
+			out, err := CreateProject(ctx, c, CreateInput{ProjectID: "42", WorkItemIID: 3, Body: "first", Internal: &internal})
+			return threadResult{out.ID, out.Resolvable, out.Resolved, len(out.Notes)}, err
+		}, want: recorded{method: http.MethodPost, path: "/api/v4/projects/42/-/work_items/3/discussions", body: `{"body":"first","internal":false}`}},
+		{name: "namespace create", call: func(ctx context.Context, c *gitlabclient.Client) (threadResult, error) {
+			out, err := CreateNamespace(ctx, c, NamespaceCreateInput{NamespaceID: "a/b", WorkItemIID: 3, Body: "first", CreatedAt: "2026-01-15T10:00:00Z"})
+			return threadResult{out.ID, out.Resolvable, out.Resolved, len(out.Notes)}, err
+		}, want: recorded{method: http.MethodPost, path: "/api/v4/namespaces/a%2Fb/-/work_items/3/discussions", body: `{"body":"first","created_at":"2026-01-15T10:00:00Z"}`}},
+		{name: "project resolve", call: func(ctx context.Context, c *gitlabclient.Client) (threadResult, error) {
+			out, err := ResolveProject(ctx, c, ResolveInput{ProjectID: "42", WorkItemIID: 3, DiscussionID: threadID, Resolved: true})
+			return threadResult{out.ID, out.Resolvable, out.Resolved, len(out.Notes)}, err
+		}, want: recorded{method: http.MethodPut, path: "/api/v4/projects/42/-/work_items/3/discussions/" + threadID, body: `{"resolved":true}`}},
+		{name: "namespace reopen", call: func(ctx context.Context, c *gitlabclient.Client) (threadResult, error) {
+			out, err := ResolveNamespace(ctx, c, NamespaceResolveInput{NamespaceID: "9", WorkItemIID: 3, DiscussionID: threadID})
+			return threadResult{out.ID, out.Resolvable, out.Resolved, len(out.Notes)}, err
+		}, want: recorded{method: http.MethodPut, path: "/api/v4/namespaces/9/-/work_items/3/discussions/" + threadID, body: `{"resolved":false}`}},
+		{name: "group resolve", call: func(ctx context.Context, c *gitlabclient.Client) (threadResult, error) {
+			out, err := ResolveGroup(ctx, c, GroupResolveInput{GroupID: "my/group", WorkItemIID: 2, DiscussionID: threadID, Resolved: true})
+			return threadResult{out.ID, out.Resolvable, out.Resolved, len(out.Notes)}, err
+		}, want: recorded{method: http.MethodPut, path: "/api/v4/groups/my%2Fgroup/-/work_items/2/discussions/" + threadID, body: `{"resolved":true}`}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var got atomic.Value
+			out, err := tt.call(t.Context(), recordingClient(t, http.StatusOK, threadBody, "", &got))
+			if err != nil {
+				t.Fatalf("error: %v", err)
+			}
+			sent := got.Load().(recorded)
+			if sent.method != tt.want.method || sent.path != tt.want.path || strings.TrimSpace(sent.body) != tt.want.body {
+				t.Errorf("request = %+v, want %+v", sent, tt.want)
+			}
+			if out != (threadResult{id: threadID, resolvable: true, resolved: true, notes: 1}) {
+				t.Errorf("thread = %+v, want %s resolvable and resolved with its one note", out, threadID)
+			}
+		})
+	}
+}
+
+// TestThreads_Lists_SendTheFiltersAndPublishTheCursor holds both thread
+// lists to their route and query and to the next link GitLab writes.
+func TestThreads_Lists_SendTheFiltersAndPublishTheCursor(t *testing.T) {
+	next := "http://gitlab.example.com/api/v4/projects/42/-/work_items/3/discussions?cursor=eyJpZCI6MjF9&per_page=1"
+	tests := []struct {
+		name string
+		call func(context.Context, *gitlabclient.Client) (int, string, error)
+		want recorded
+	}{
+		{name: "project", call: func(ctx context.Context, c *gitlabclient.Client) (int, string, error) {
+			out, err := ListProject(ctx, c, ListInput{ProjectID: "42", WorkItemIID: 3, ActivityFilter: "only_comments", Sort: "desc", PerPage: 1})
+			return len(out.Discussions), out.Pagination.NextPageToken, err
+		}, want: recorded{path: "/api/v4/projects/42/-/work_items/3/discussions", query: "activity_filter=only_comments&per_page=1&sort=desc"}},
+		{name: "namespace", call: func(ctx context.Context, c *gitlabclient.Client) (int, string, error) {
+			out, err := ListNamespace(ctx, c, NamespaceListInput{NamespaceID: "g/p", WorkItemIID: 3, PageToken: "abc"})
+			return len(out.Discussions), out.Pagination.NextPageToken, err
+		}, want: recorded{path: "/api/v4/namespaces/g%2Fp/-/work_items/3/discussions", query: "cursor=abc"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var got atomic.Value
+			count, token, err := tt.call(t.Context(), recordingClient(t, http.StatusOK, "["+threadBody+"]", next, &got))
+			if err != nil {
+				t.Fatalf("error: %v", err)
+			}
+			if sent := got.Load().(recorded); sent.method != http.MethodGet || sent.path != tt.want.path || sent.query != tt.want.query {
+				t.Errorf("request = %+v, want GET %s?%s", sent, tt.want.path, tt.want.query)
+			}
+			if count != 1 || token != next {
+				t.Errorf("page = %d threads, next_page_token %q; want 1 and %q", count, token, next)
+			}
+		})
+	}
+}
+
+// TestThreads_Inputs_AreRefusedBeforeAnyRequest holds each thread handler to
+// refusing a call that names no scope, work item, discussion or body, an
+// invalid created_at and a per_page out of range, before anything is sent.
+func TestThreads_Inputs_AreRefusedBeforeAnyRequest(t *testing.T) {
+	var requests atomic.Int64
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		requests.Add(1)
+		testutil.RespondJSON(w, http.StatusOK, threadBody)
+	}))
+	tests := []struct {
+		name string
+		call func(context.Context) error
+		want string
+	}{
+		{name: "list without project", want: "project_id", call: func(ctx context.Context) error {
+			_, err := ListProject(ctx, client, ListInput{WorkItemIID: 1})
+			return err
+		}},
+		{name: "list with per_page -1", want: "per_page", call: func(ctx context.Context) error {
+			_, err := ListProject(ctx, client, ListInput{ProjectID: "1", WorkItemIID: 1, PerPage: -1})
+			return err
+		}},
+		{name: "namespace list without iid", want: "work_item_iid", call: func(ctx context.Context) error {
+			_, err := ListNamespace(ctx, client, NamespaceListInput{NamespaceID: "1"})
+			return err
+		}},
+		{name: "namespace list with per_page 101", want: "per_page", call: func(ctx context.Context) error {
+			_, err := ListNamespace(ctx, client, NamespaceListInput{NamespaceID: "1", WorkItemIID: 1, PerPage: 101})
+			return err
+		}},
+		{name: "get without discussion", want: "discussion_id", call: func(ctx context.Context) error {
+			_, err := GetProject(ctx, client, GetInput{ProjectID: "1", WorkItemIID: 1})
+			return err
+		}},
+		{name: "get without project", want: "project_id", call: func(ctx context.Context) error {
+			_, err := GetProject(ctx, client, GetInput{WorkItemIID: 1, DiscussionID: threadID})
+			return err
+		}},
+		{name: "namespace get without discussion", want: "discussion_id", call: func(ctx context.Context) error {
+			_, err := GetNamespace(ctx, client, NamespaceGetInput{NamespaceID: "1", WorkItemIID: 1})
+			return err
+		}},
+		{name: "namespace get without namespace", want: "namespace_id", call: func(ctx context.Context) error {
+			_, err := GetNamespace(ctx, client, NamespaceGetInput{WorkItemIID: 1, DiscussionID: threadID})
+			return err
+		}},
+		{name: "create without body", want: "body", call: func(ctx context.Context) error {
+			_, err := CreateProject(ctx, client, CreateInput{ProjectID: "1", WorkItemIID: 1})
+			return err
+		}},
+		{name: "create without project", want: "project_id", call: func(ctx context.Context) error {
+			_, err := CreateProject(ctx, client, CreateInput{WorkItemIID: 1, Body: "x"})
+			return err
+		}},
+		{name: "create with a bad created_at", want: "created_at", call: func(ctx context.Context) error {
+			_, err := CreateNamespace(ctx, client, NamespaceCreateInput{NamespaceID: "1", WorkItemIID: 1, Body: "x", CreatedAt: "soon"})
+			return err
+		}},
+		{name: "create with an unconfirmed quick action", want: "confirm=true", call: func(ctx context.Context) error {
+			_, err := CreateProject(ctx, client, CreateInput{ProjectID: "1", WorkItemIID: 1, Body: "/unassign @root"})
+			return err
+		}},
+		{name: "namespace create without namespace", want: "namespace_id", call: func(ctx context.Context) error {
+			_, err := CreateNamespace(ctx, client, NamespaceCreateInput{WorkItemIID: 1, Body: "x"})
+			return err
+		}},
+		{name: "resolve without discussion", want: "discussion_id", call: func(ctx context.Context) error {
+			_, err := ResolveProject(ctx, client, ResolveInput{ProjectID: "1", WorkItemIID: 1})
+			return err
+		}},
+		{name: "resolve without project", want: "project_id", call: func(ctx context.Context) error {
+			_, err := ResolveProject(ctx, client, ResolveInput{WorkItemIID: 1, DiscussionID: threadID})
+			return err
+		}},
+		{name: "namespace resolve without discussion", want: "discussion_id", call: func(ctx context.Context) error {
+			_, err := ResolveNamespace(ctx, client, NamespaceResolveInput{NamespaceID: "1", WorkItemIID: 1})
+			return err
+		}},
+		{name: "namespace resolve without namespace", want: "namespace_id", call: func(ctx context.Context) error {
+			_, err := ResolveNamespace(ctx, client, NamespaceResolveInput{WorkItemIID: 1, DiscussionID: threadID})
+			return err
+		}},
+		{name: "group resolve without group", want: "group_id", call: func(ctx context.Context) error {
+			_, err := ResolveGroup(ctx, client, GroupResolveInput{WorkItemIID: 1, DiscussionID: threadID})
+			return err
+		}},
+		{name: "group resolve without discussion", want: "discussion_id", call: func(ctx context.Context) error {
+			_, err := ResolveGroup(ctx, client, GroupResolveInput{GroupID: "1", WorkItemIID: 1})
+			return err
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := tt.call(t.Context())
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Fatalf("error = %v, want one naming %q", err, tt.want)
+			}
+		})
+	}
+	if got := requests.Load(); got != 0 {
+		t.Errorf("sent %d requests for calls refused before any, want none", got)
+	}
+}
+
+// TestThreads_Refusals_CarryTheirHints holds a 404 to the hint naming the
+// flag, a 403 on a resolve to the role it takes and on a create to the
+// note rule, and any other refusal of a resolve to GitLab's own message.
+func TestThreads_Refusals_CarryTheirHints(t *testing.T) {
+	tests := []struct {
+		name   string
+		status int
+		call   func(context.Context, *gitlabclient.Client) error
+		want   string
+	}{
+		{name: "list 404", status: http.StatusNotFound, want: "work_item_rest_api", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ListProject(ctx, c, ListInput{ProjectID: "1", WorkItemIID: 1})
+			return err
+		}},
+		{name: "namespace list 404", status: http.StatusNotFound, want: "namespace_id", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ListNamespace(ctx, c, NamespaceListInput{NamespaceID: "1", WorkItemIID: 1})
+			return err
+		}},
+		{name: "get 404", status: http.StatusNotFound, want: actionDiscussionList, call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := GetProject(ctx, c, GetInput{ProjectID: "1", WorkItemIID: 1, DiscussionID: threadID})
+			return err
+		}},
+		{name: "namespace get 404", status: http.StatusNotFound, want: actionNamespaceDiscussionList, call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := GetNamespace(ctx, c, NamespaceGetInput{NamespaceID: "1", WorkItemIID: 1, DiscussionID: threadID})
+			return err
+		}},
+		{name: "create 403", status: http.StatusForbidden, want: "quick actions", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := CreateProject(ctx, c, CreateInput{ProjectID: "1", WorkItemIID: 1, Body: "x"})
+			return err
+		}},
+		{name: "namespace create 404", status: http.StatusNotFound, want: "work_item_rest_api", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := CreateNamespace(ctx, c, NamespaceCreateInput{NamespaceID: "1", WorkItemIID: 1, Body: "x"})
+			return err
+		}},
+		{name: "resolve 403", status: http.StatusForbidden, want: "resolvable", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ResolveProject(ctx, c, ResolveInput{ProjectID: "1", WorkItemIID: 1, DiscussionID: threadID, Resolved: true})
+			return err
+		}},
+		{name: "namespace resolve 404", status: http.StatusNotFound, want: actionNamespaceDiscussionList, call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ResolveNamespace(ctx, c, NamespaceResolveInput{NamespaceID: "1", WorkItemIID: 1, DiscussionID: threadID})
+			return err
+		}},
+		{name: "group resolve 404", status: http.StatusNotFound, want: "group.epic_discussion_list", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ResolveGroup(ctx, c, GroupResolveInput{GroupID: "1", WorkItemIID: 1, DiscussionID: threadID})
+			return err
+		}},
+		{name: "group resolve 422", status: http.StatusUnprocessableEntity, want: "Unprocessable", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ResolveGroup(ctx, c, GroupResolveInput{GroupID: "1", WorkItemIID: 1, DiscussionID: threadID})
+			return err
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var got atomic.Value
+			err := tt.call(t.Context(), recordingClient(t, tt.status, `{"message":"`+http.StatusText(tt.status)+`"}`, "", &got))
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Fatalf("error = %v, want one containing %q", err, tt.want)
+			}
+		})
+	}
+}
+
+// TestThreads_Requests_CarryTheCallersContext holds every thread handler to
+// sending its request with the caller's context.
+func TestThreads_Requests_CarryTheCallersContext(t *testing.T) {
+	calls := map[string]func(context.Context, *gitlabclient.Client) error{
+		"list": func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ListProject(ctx, c, ListInput{ProjectID: "1", WorkItemIID: 1})
+			return err
+		},
+		"namespace list": func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ListNamespace(ctx, c, NamespaceListInput{NamespaceID: "1", WorkItemIID: 1})
+			return err
+		},
+		"get": func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := GetProject(ctx, c, GetInput{ProjectID: "1", WorkItemIID: 1, DiscussionID: threadID})
+			return err
+		},
+		"namespace get": func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := GetNamespace(ctx, c, NamespaceGetInput{NamespaceID: "1", WorkItemIID: 1, DiscussionID: threadID})
+			return err
+		},
+		"create": func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := CreateProject(ctx, c, CreateInput{ProjectID: "1", WorkItemIID: 1, Body: "x"})
+			return err
+		},
+		"namespace create": func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := CreateNamespace(ctx, c, NamespaceCreateInput{NamespaceID: "1", WorkItemIID: 1, Body: "x"})
+			return err
+		},
+		"resolve": func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ResolveProject(ctx, c, ResolveInput{ProjectID: "1", WorkItemIID: 1, DiscussionID: threadID})
+			return err
+		},
+		"namespace resolve": func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ResolveNamespace(ctx, c, NamespaceResolveInput{NamespaceID: "1", WorkItemIID: 1, DiscussionID: threadID})
+			return err
+		},
+		"group resolve": func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ResolveGroup(ctx, c, GroupResolveInput{GroupID: "1", WorkItemIID: 1, DiscussionID: threadID})
+			return err
+		},
+	}
+	for name, call := range calls {
+		t.Run(name, func(t *testing.T) {
+			ctx, client := testutil.CancelOnArrival(t, func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, http.StatusOK, threadBody)
+			})
+			if err := call(ctx, client); !errors.Is(err, context.Canceled) {
+				t.Fatalf("error = %v, want context.Canceled", err)
+			}
+		})
+	}
+}

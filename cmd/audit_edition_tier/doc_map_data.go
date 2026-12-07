@@ -98,6 +98,14 @@ func init() {
 		"projects":                "projects",
 		"projectmirrors":          "remote_mirrors",
 
+		// The work item REST API (lib/api/work_items/) has no doc/api page.
+		// Its notes and discussions are the Note and Discussion objects the
+		// notes and discussions pages document, served by CE code on a project
+		// or namespace, so those pages grade them; the group route, which only
+		// an epic can answer, is an accepted exception.
+		"workitemnotes":       "notes",
+		"workitemdiscussions": "discussions",
+
 		// Group surfaces
 		"groupanalytics":         "group_activity_analytics",
 		"groupboards":            "group_boards",

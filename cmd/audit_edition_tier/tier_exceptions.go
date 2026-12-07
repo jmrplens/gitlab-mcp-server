@@ -197,4 +197,12 @@ var acceptedTierExceptions = map[string]tierException{
 	"duo.agent_session_list":       {tierPremium, docDuoExternalAgents},
 	"duo.agent_session_complete":   {tierPremium, docDuoExternalAgents},
 	"duo.agent_audit_event_create": {tierPremium, docDuoExternalAgents},
+
+	// The work item discussions are owned by workitemdiscussions, which the
+	// discussions page grades (discussions.md = Free). The work item REST API
+	// is documented on no doc/api page, and its group route is mounted by CE
+	// code (lib/api/work_items/discussions.rb), but a group's work items are
+	// epics, which need Premium, so only a Premium instance has a thread for
+	// it to resolve, as group.epic_discussion_get is graded.
+	"issue.group_work_item_discussion_resolve": {tierPremium, "PUT /groups/:id/-/work_items/:work_item_iid/discussions/:discussion_id is documented on no doc/api page (lib/api/work_items/discussions.rb); a group's work items are epics, which need Premium"},
 }

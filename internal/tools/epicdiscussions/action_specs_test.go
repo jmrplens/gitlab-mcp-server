@@ -53,7 +53,9 @@ func assertEpicDiscussionMetadata(t *testing.T, tool string, spec toolutil.Actio
 		t.Errorf("%s: expected RelatedActions, got none", tool)
 	}
 	for _, ra := range spec.RelatedActions {
-		if !strings.HasPrefix(ra, "group.") {
+		// The one link outside group.* is the work item REST route that
+		// resolves an epic's thread, which the issue domain owns.
+		if !strings.HasPrefix(ra, "group.") && ra != actionWorkItemDiscussionResolve {
 			t.Errorf("%s: RelatedAction %q is not a canonical group.* id", tool, ra)
 		}
 	}
