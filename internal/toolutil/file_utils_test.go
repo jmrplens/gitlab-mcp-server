@@ -2078,14 +2078,161 @@ func TestCanonicalImportArchivePath_TheArchiveGoesAwayAfterItWasResolved(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	replaceForTest(t, &statResolved, func(name string) (os.FileInfo, error) {
+	replaceForTest(t, &lstatResolved, func(name string) (os.FileInfo, error) {
 		if name == canonical {
 			return nil, errRaced
 		}
-		return os.Stat(name)
+		return os.Lstat(name)
 	})
 	if _, err = CanonicalImportArchivePath(archive); !errors.Is(err, errRaced) || !strings.Contains(err.Error(), "stat archive") {
 		t.Errorf("CanonicalImportArchivePath() error = %v, want the archive's stat failure", err)
+	}
+}
+
+// TestCanonicalImportArchivePath_ALeafSwappedForASymlink_IsRefused verifies
+// the stat that follows the archive's resolution does not follow a symlink
+// found at the leaf, which was swapped in after the resolution: following it
+// would record the file it names as the one checked, and on a platform with
+// no O_NOFOLLOW the open would follow it too and os.SameFile would pass. The
+// stat seam reports what Lstat reports for such a swap, so the case runs on
+// every platform, Windows included, where making a symlink needs a privilege.
+func TestCanonicalImportArchivePath_ALeafSwappedForASymlink_IsRefused(t *testing.T) {
+	archive := filepath.Join(t.TempDir(), "export.tar.gz")
+	if err := os.WriteFile(archive, []byte("archive"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	canonical, err := filepath.EvalSymlinks(archive)
+	if err != nil {
+		t.Fatal(err)
+	}
+	replaceForTest(t, &lstatResolved, func(name string) (os.FileInfo, error) {
+		info, statErr := os.Lstat(name)
+		if statErr != nil || name != canonical {
+			return info, statErr
+		}
+		return symlinkInfo{info}, nil
+	})
+	if _, err = CanonicalImportArchivePath(archive); err == nil || !strings.Contains(err.Error(), "is not a regular file") {
+		t.Errorf("CanonicalImportArchivePath() error = %v, want the not-a-regular-file refusal", err)
+	}
+}
+
+// symlinkInfo reports the file it wraps as a symlink, which is what Lstat
+// answers for a leaf swapped for one.
+type symlinkInfo struct{ os.FileInfo }
+
+// Mode is the wrapped file's mode with the symlink bit set.
+func (s symlinkInfo) Mode() os.FileMode { return s.FileInfo.Mode() | os.ModeSymlink }
+
+// TestOpenImportArchive_ADirectorySwappedAboveIt_IsRefused verifies an
+// archive whose descriptor names a file outside the allowed import directories
+// is refused and closed, which only a directory above it swapped for a symlink
+// or a junction between the checks and the open brings about, and that a
+// platform that cannot name the file, or a descriptor it cannot read, is
+// answered as such. No input can schedule the swap, so the seam stands in for
+// what the descriptor reports.
+func TestOpenImportArchive_ADirectorySwappedAboveIt_IsRefused(t *testing.T) {
+	dir := t.TempDir()
+	archive := filepath.Join(dir, "export.tar.gz")
+	if err := os.WriteFile(archive, []byte("archive"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	outside := filepath.VolumeName(dir) + filepath.Join(string(filepath.Separator), "nowhere-allowed", "export.tar.gz")
+	cases := []struct {
+		name    string
+		opened  func(*os.File) (string, bool, error)
+		wantErr string
+	}{
+		{
+			name:    "the descriptor names a file outside the roots",
+			opened:  func(*os.File) (string, bool, error) { return outside, true, nil },
+			wantErr: "is outside allowed import directories",
+		},
+		{
+			name:    "the descriptor cannot be read",
+			opened:  func(*os.File) (string, bool, error) { return "", false, errRaced },
+			wantErr: "resolve opened archive",
+		},
+		{
+			name:   "the platform cannot name the file",
+			opened: func(*os.File) (string, bool, error) { return "", false, nil },
+		},
+		{
+			name: "the descriptor names the archive itself",
+			opened: func(f *os.File) (string, bool, error) {
+				canonical, err := filepath.EvalSymlinks(f.Name())
+				return canonical, true, err
+			},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var held *os.File
+			replaceForTest(t, &openedPath, func(f *os.File) (string, bool, error) {
+				held = f
+				return tc.opened(f)
+			})
+			f, err := OpenImportArchive(archive)
+			if tc.wantErr == "" {
+				if err != nil {
+					t.Fatalf("OpenImportArchive() error = %v, want the archive", err)
+				}
+				_ = f.Close()
+				return
+			}
+			if f != nil || err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+				t.Fatalf("OpenImportArchive() = %v, %v; want no file and an error carrying %q", f, err, tc.wantErr)
+			}
+			if _, statErr := held.Stat(); !errors.Is(statErr, os.ErrClosed) {
+				t.Errorf("the refused descriptor's Stat() = %v, want it closed", statErr)
+			}
+		})
+	}
+}
+
+// TestDescriptorPath_NamesTheFileItHolds verifies descriptorPath names the
+// file an open descriptor holds as filepath.EvalSymlinks names it, where the
+// platform can say (Linux and Windows), so the roots it is held to compare,
+// and that a closed descriptor names nothing on any platform.
+func TestDescriptorPath_NamesTheFileItHolds(t *testing.T) {
+	t.Run("a closed descriptor names nothing", func(t *testing.T) {
+		f, err := os.Create(filepath.Join(t.TempDir(), "closed.tar.gz"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = f.Close(); err != nil {
+			t.Fatal(err)
+		}
+		if name, known, _ := descriptorPath(f); known || name != "" {
+			t.Errorf("descriptorPath(closed) = %q, %v; want nothing named", name, known)
+		}
+	})
+
+	archive := filepath.Join(t.TempDir(), "export.tar.gz")
+	if err := os.WriteFile(archive, []byte("archive"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	canonical, err := filepath.EvalSymlinks(archive)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.Open(archive)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = f.Close() }()
+	name, known, err := descriptorPath(f)
+	if err != nil {
+		t.Fatalf("descriptorPath() error = %v", err)
+	}
+	if !known {
+		if runtime.GOOS == "linux" || runtime.GOOS == "windows" {
+			t.Errorf("descriptorPath() known = false on %s, want the file named", runtime.GOOS)
+		}
+		return
+	}
+	if !strings.EqualFold(name, canonical) {
+		t.Errorf("descriptorPath() = %q, want %q", name, canonical)
 	}
 }
 

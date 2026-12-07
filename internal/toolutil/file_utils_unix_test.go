@@ -176,8 +176,8 @@ func changeAfterTheCheck(t *testing.T, archive string, change func(path string) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	replaceForTest(t, &statResolved, func(name string) (os.FileInfo, error) {
-		info, statErr := os.Stat(name)
+	replaceForTest(t, &lstatResolved, func(name string) (os.FileInfo, error) {
+		info, statErr := os.Lstat(name)
 		if statErr != nil || name != canonical {
 			return info, statErr
 		}

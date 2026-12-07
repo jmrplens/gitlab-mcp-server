@@ -211,6 +211,17 @@ func TestFileOrBase64_Base64SizeLimit(t *testing.T) {
 			t.Errorf("OpenFileOrBase64Source oversized err = %v, want the pre-decode size refusal", err)
 		}
 	})
+
+	// A payload wrapped at line ends, as base64 tools and MIME write it,
+	// decodes to what it would unwrapped, so the pre-decode estimate must not
+	// count the line breaks DecodeString skips: "MTIz\r\nNA==\r\n" is four
+	// bytes, within the limit, though twelve characters estimate nine.
+	t.Run("a wrapped payload within the limit is accepted", func(t *testing.T) {
+		decoded, err := DecodeBase64Upload("op", "MTIz\r\nNA==\r\n")
+		if err != nil || string(decoded) != "1234" {
+			t.Errorf("DecodeBase64Upload(wrapped) = %q, %v, want \"1234\", nil", decoded, err)
+		}
+	})
 }
 
 // TestFileOrBase64_NoLimitConfigured_DecodesWhateverArrives verifies that a

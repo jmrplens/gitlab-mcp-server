@@ -64,6 +64,7 @@ var (
 	statResolved         = os.Stat
 	openResolved         = openLeafNoFollow
 	evalAncestorSymlinks = filepath.EvalSymlinks
+	openedPath           = descriptorPath
 )
 
 // workingDir and absPath are os.Getwd and filepath.Abs, which fail when the
@@ -432,6 +433,13 @@ func CanonicalImportArchivePath(path string) (string, error) {
 // size ceiling and the permission check again, read from the descriptor.
 // The file can still grow after that, which is why every importer reads it
 // through [CapArchive] as well (issue 2001).
+//
+// O_NOFOLLOW guards the leaf only: a directory above it swapped for a symlink
+// (or, on Windows, a junction, which needs no privilege) between the checks and
+// the open sends the stat and the open alike to a file outside the allowed
+// roots, and os.SameFile then compares that file with itself. So where the
+// platform can name the file a descriptor holds ([openedPath]: Linux and
+// Windows), that name is held to the allowed roots as well.
 func OpenImportArchive(path string) (*os.File, error) {
 	canonicalPath, checked, err := checkImportArchive(path)
 	if err != nil {
@@ -445,7 +453,27 @@ func OpenImportArchive(path string) (*os.File, error) {
 		_ = f.Close()
 		return nil, err
 	}
+	if err = checkOpenedArchiveRoot(f, canonicalPath); err != nil {
+		_ = f.Close()
+		return nil, err
+	}
 	return f, nil
+}
+
+// checkOpenedArchiveRoot refuses an opened archive whose descriptor names a
+// file outside the allowed import directories, which only a directory above
+// it swapped since its checks can bring about. A platform that cannot name
+// the file a descriptor holds is not checked.
+func checkOpenedArchiveRoot(f *os.File, canonicalPath string) error {
+	opened, known, err := openedPath(f)
+	if err != nil {
+		return fmt.Errorf("resolve opened archive %s: %w", canonicalPath, err)
+	}
+	if known && !pathWithinAllowedImportDirs(opened) {
+		return fmt.Errorf("archive %s was replaced after it was checked: the file opened, %s, is outside allowed import directories",
+			canonicalPath, opened)
+	}
+	return nil
 }
 
 // checkOpenedArchive holds the descriptor [OpenImportArchive] opened to the
@@ -492,7 +520,11 @@ func checkImportArchive(path string) (canonicalPath string, info os.FileInfo, er
 		return "", nil, fmt.Errorf("archive %s must use .tar.gz extension", canonicalPath)
 	}
 
-	info, err = statResolved(canonicalPath)
+	// Lstat, not Stat: the leaf was resolved above, so a symlink found there now
+	// was swapped in since, and following it would record the file it names as
+	// the one checked, which the open below (a plain open on a platform with no
+	// O_NOFOLLOW) would follow too and os.SameFile would then pass.
+	info, err = lstatResolved(canonicalPath)
 	if err != nil {
 		return "", nil, fmt.Errorf("stat archive %s: %w", canonicalPath, err)
 	}
