@@ -155,9 +155,42 @@ func FormatBillableMembershipsMarkdown(out BillableMembershipsOutput) string {
 	return b.String()
 }
 
+// FormatPendingMembersMarkdown formats the pending members of a group as a
+// table, the membership ID first, which is what the approval takes.
+func FormatPendingMembersMarkdown(out PendingMembersOutput) string {
+	if len(out.Members) == 0 {
+		return toolutil.EmptyMessage("pending members")
+	}
+	var b strings.Builder
+	toolutil.WriteListHeading(&b, "Pending Members", len(out.Members), out.Pagination)
+	b.WriteString(toolutil.MarkdownTableHeader("Membership ID", "User", "Email", "Invited", "Approved"))
+	linked := false
+	for _, m := range out.Members {
+		linked = linked || m.WebURL != ""
+		user := toolutil.EscapeMdTableCell(m.Name)
+		if m.Username != "" {
+			user = toolutil.MdTitleLink(m.Name+" (@"+m.Username+")", m.WebURL)
+		}
+		b.WriteString(toolutil.MarkdownTableRow(
+			strconv.FormatInt(m.ID, 10),
+			user,
+			toolutil.EscapeMdTableCell(m.Email),
+			toolutil.BoolEmoji(m.Invited),
+			toolutil.BoolEmoji(m.Approved),
+		))
+	}
+	toolutil.WriteListFooter(&b, out.Pagination, linked,
+		toolutil.HintPreserveLinks,
+		toolutil.HintAction(actionMemberApprove, "approve one membership by its ID"),
+		toolutil.HintAction(actionMemberApproveAll, "approve every pending membership"),
+	)
+	return b.String()
+}
+
 func init() {
 	toolutil.RegisterMarkdown(FormatMemberMarkdown)
 	toolutil.RegisterMarkdown(FormatShareMarkdown)
 	toolutil.RegisterMarkdown(FormatBillableMembersMarkdown)
 	toolutil.RegisterMarkdown(FormatBillableMembershipsMarkdown)
+	toolutil.RegisterMarkdown(FormatPendingMembersMarkdown)
 }

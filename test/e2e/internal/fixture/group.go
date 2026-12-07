@@ -11,6 +11,7 @@ package fixture
 import (
 	"context"
 	"strconv"
+	"sync/atomic"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
@@ -44,7 +45,14 @@ type groupSpec struct {
 	name       string
 	visibility gl.VisibilityValue
 	parentID   int64
+	// short names the group with its prefix and a counter alone, leaving out
+	// the run ID and the test name a generated name carries.
+	short bool
 }
+
+// shortGroupNames numbers the short names [WithShortGroupName] hands out, so
+// no two groups of the process share one.
+var shortGroupNames atomic.Int64
 
 // GroupOption adjusts one group builder.
 type GroupOption func(*groupSpec)
@@ -57,6 +65,19 @@ func WithGroupVisibility(visibility gl.VisibilityValue) GroupOption {
 // WithGroupNamePrefix changes the prefix the generated name opens with.
 func WithGroupNamePrefix(prefix string) GroupOption {
 	return func(spec *groupSpec) { spec.name = prefix }
+}
+
+// WithShortGroupName names a subgroup with prefix and a counter alone. A
+// generated name runs to about ninety characters, and GitLab refuses a group
+// whose full path would pass 255, so a group two levels under a top-level
+// group cannot carry one. The run ID a sweep finds leftovers by stays in the
+// top-level group's name, and deleting that group deletes what is under it, so
+// a top-level group is refused the option.
+func WithShortGroupName(prefix string) GroupOption {
+	return func(spec *groupSpec) {
+		spec.name = prefix
+		spec.short = true
+	}
 }
 
 // NewGroup creates a private top-level group and registers its permanent
@@ -86,7 +107,14 @@ func newGroup(e *harness.Env, parentID int64, opts []GroupOption) Group {
 		opt(&spec)
 	}
 
-	group, err := createGroup(e, spec, func() string { return e.Name(spec.name) })
+	nextName := func() string { return e.Name(spec.name) }
+	if spec.short {
+		if parentID == 0 {
+			e.T.Fatalf("a top-level group keeps the generated name its sweep finds it by: %s takes no short name", spec.name)
+		}
+		nextName = func() string { return spec.name + "-" + strconv.FormatInt(shortGroupNames.Add(1), 10) }
+	}
+	group, err := createGroup(e, spec, nextName)
 	if err != nil {
 		e.T.Fatalf("creating the group fixture: %v", err)
 	}

@@ -921,21 +921,22 @@ func TestRun_Repository_HoldsTheRoutesClientGoLaterModels(t *testing.T) {
 // TestRun_Repository_DeclaresTheRoutesADecisionDoesNotCarryOnto fixes the
 // routes no action reaches whose client-go method no decision carries onto
 // them: whatever decision there is stays on the route and does not carry,
-// and a tracked row answers the route. Four were decided COVERED_GENERIC,
+// and a tracked row answers the route. Two were decided COVERED_GENERIC,
 // which says another route covers the capability, the question this scope
-// asks: a group's direct members, a group's subgroups, the delete of an LDAP
-// link by its cn and the PUT of the error tracking settings; two more, a
-// merge request's changes and a project's direct members, are no longer
-// here since merge_request.legacy_changes and project.member_direct_list
-// send them. Seven were decided INTENTIONAL_SKIP_*, all downloads (a group's
-// avatar, its relations export, the Markdown uploads of a group, a secure
-// file and two Terraform states); four more, the streamed repository
-// archive, the deprecated write of a merge request's approvals and the two
-// Markdown upload downloads of a project, are no longer here since
+// asks: the delete of an LDAP link by its cn and the PUT of the error
+// tracking settings; four more, a merge request's changes, a project's and a
+// group's direct members and a group's subgroups, are no longer here since
+// merge_request.legacy_changes, project.member_direct_list,
+// group.member_direct_list and group.subgroup_direct_list send them. Six
+// were decided INTENTIONAL_SKIP_*, all downloads (a group's relations
+// export, the Markdown uploads of a group, a secure file and two Terraform
+// states); five more, the streamed repository archive, the deprecated write
+// of a merge request's approvals, the two Markdown upload downloads of a
+// project and a group's avatar, are no longer here since
 // repository.archive_download, merge_request.legacy_approvals_required_set,
-// project.upload_download and project.upload_download_by_secret send them.
-// An action still to implement is no method R-ACTION may settle, so those
-// entries left acceptedMissingMethods and their methods are decided by
+// project.upload_download, project.upload_download_by_secret and
+// group.avatar_download send them. An action still to implement is no
+// method R-ACTION may settle, so those entries left acceptedMissingMethods and their methods are decided by
 // nothing, R-ACTION's backlog. The list of a project's vulnerabilities is
 // inherited from vulnerability.list through the KEEP decision of
 // vulnerabilities.List, which reads in place of the method since an action
@@ -955,11 +956,8 @@ func TestRun_Repository_DeclaresTheRoutesADecisionDoesNotCarryOnto(t *testing.T)
 	}
 	none := func(method string) string { return method + " " + adjudicationNone }
 	cases := map[string]struct{ decisions, reason string }{
-		"GET /groups/:id/members":                                  {decisions: none("Groups.ListGroupMembers")},
-		"GET /groups/:id/subgroups":                                {decisions: none("Groups.ListSubGroups")},
 		"DELETE /groups/:id/ldap_group_links/:cn":                  {decisions: none("Groups.DeleteGroupLDAPLink")},
 		"PUT /projects/:id/error_tracking/settings":                {decisions: none("ErrorTracking.CreateErrorTrackingSettings")},
-		"GET /groups/:id/avatar":                                   {decisions: none("Groups.DownloadAvatar")},
 		"GET /groups/:id/export_relations/download":                {decisions: none("GroupRelationsExport.ExportDownload")},
 		"GET /groups/:id/uploads/:upload_id":                       {decisions: none("GroupMarkdownUploads.DownloadGroupMarkdownUploadByID")},
 		"GET /groups/:id/uploads/:secret/:filename":                {decisions: none("GroupMarkdownUploads.DownloadGroupMarkdownUploadBySecretAndFilename")},
@@ -1294,7 +1292,7 @@ func TestRun_Repository_AdjudicatesEveryRouteNoActionReaches(t *testing.T) {
 			mislabeled = append(mislabeled, route.Route)
 		}
 	}
-	want := map[string]int{categoryTracked: 214, categoryClientProtocol: 176, categoryCoveredByGraphQL: 51}
+	want := map[string]int{categoryTracked: 183, categoryClientProtocol: 176, categoryCoveredByGraphQL: 51}
 	if !reflect.DeepEqual(categories, want) || len(issues) != 3 {
 		t.Errorf("declared %v under %d issues; want %v under one issue for each of 3 catalog domains", categories, len(issues), want)
 	}

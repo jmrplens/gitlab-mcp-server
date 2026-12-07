@@ -382,6 +382,7 @@ func buildGroupActionSpecs(client *gitlabclient.Client) []ActionSpecGroup {
 	specs = append(specs, epicdiscussions.ActionSpecs(client)...)
 	specs = append(specs, epics.ActionSpecs(client)...)
 	specs = append(specs, resourceevents.EpicActionSpecs(client)...)
+	specs = append(specs, awardemoji.EpicActionSpecs(client)...)
 	specs = append(specs, epicissues.ActionSpecs(client)...)
 	specs = append(specs, epicnotes.ActionSpecs(client)...)
 	specs = append(specs, groupepicboards.ActionSpecs(client)...)

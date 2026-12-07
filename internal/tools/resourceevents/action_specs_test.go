@@ -32,8 +32,8 @@ func TestActionSpecs_Metadata(t *testing.T) {
 	specs := append(IssueActionSpecs(client), MergeRequestActionSpecs(client)...)
 	specs = append(specs, EpicActionSpecs(client)...)
 
-	if len(specs) != 18 {
-		t.Fatalf("len(ActionSpecs) = %d, want 18", len(specs))
+	if len(specs) != 20 {
+		t.Fatalf("len(ActionSpecs) = %d, want 20", len(specs))
 	}
 	for _, spec := range specs {
 		if spec.OwnerPackage != "resourceevents" {
@@ -48,13 +48,14 @@ func TestActionSpecs_Metadata(t *testing.T) {
 	}
 }
 
-// TestEpicActionSpecs_PremiumEdition verifies the group epic label-event specs
-// are gated to the premium edition and carry non-generic discovery metadata.
+// TestEpicActionSpecs_PremiumEdition verifies the group epic label and state
+// event specs are gated to the premium edition and carry non-generic
+// discovery metadata.
 func TestEpicActionSpecs_PremiumEdition(t *testing.T) {
 	client := testutil.NewTestClient(t, http.NewServeMux())
 	specs := EpicActionSpecs(client)
-	if len(specs) != 2 {
-		t.Fatalf("len(EpicActionSpecs) = %d, want 2", len(specs))
+	if len(specs) != 4 {
+		t.Fatalf("len(EpicActionSpecs) = %d, want 4", len(specs))
 	}
 	for _, spec := range specs {
 		if spec.Edition != "premium" {
@@ -106,8 +107,8 @@ func TestActionSpecs_CallThroughRoutes(t *testing.T) {
 		{"gitlab_issue_iteration_event_get", map[string]any{"project_id": "42", "issue_iid": int64(1), "iteration_event_id": int64(1)}},
 		{"gitlab_issue_weight_event_list", map[string]any{"project_id": "42", "issue_iid": int64(1)}},
 		{"gitlab_issue_weight_event_get", map[string]any{"project_id": "42", "issue_iid": int64(1), "weight_event_id": int64(2)}},
-		{"gitlab_list_group_epic_label_events", map[string]any{"group_id": "acme", "epic_iid": int64(1)}},
-		{"gitlab_get_group_epic_label_event", map[string]any{"group_id": "acme", "epic_iid": int64(1), "label_event_id": int64(1)}},
+		{"gitlab_list_group_epic_label_events", map[string]any{"group_id": "acme", "epic_id": int64(1)}},
+		{"gitlab_get_group_epic_label_event", map[string]any{"group_id": "acme", "epic_id": int64(1), "label_event_id": int64(1)}},
 	}
 	for _, tt := range tools {
 		t.Run(tt.name, func(t *testing.T) {

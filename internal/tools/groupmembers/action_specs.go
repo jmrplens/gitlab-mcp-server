@@ -48,6 +48,32 @@ const (
 	toolBillableMembers           = "gitlab_list_billable_group_members"
 	toolBillableMemberMemberships = "gitlab_list_billable_member_memberships"
 	toolBillableMemberRemove      = "gitlab_remove_billable_group_member"
+
+	// The member routes of GitLab's Enterprise Edition R-ROUTE's final stack
+	// reached: the indirect billable memberships, the LDAP override and the
+	// approval of members awaiting it.
+	specBillableMemberIndirect = "group_billable_member_indirect_list"
+	specMemberOverrideSet      = "group_member_override_set"
+	specMemberOverrideRemove   = "group_member_override_remove"
+	specMemberApprove          = "group_member_approve"
+	specMemberApproveAll       = "group_member_approve_all"
+	specPendingMembers         = "group_pending_member_list"
+	specMemberStateUpdate      = "group_member_state_update"
+
+	actionMemberOverrideSet    = "group.group_member_override_set"
+	actionMemberOverrideRemove = "group.group_member_override_remove"
+	actionMemberApprove        = "group.group_member_approve"
+	actionMemberApproveAll     = "group.group_member_approve_all"
+	actionPendingMembers       = "group.group_pending_member_list"
+	actionMemberStateUpdate    = "group.group_member_state_update"
+
+	toolBillableMemberIndirect = "gitlab_group_billable_member_indirect_list"
+	toolMemberOverrideSet      = "gitlab_group_member_override_set"
+	toolMemberOverrideRemove   = "gitlab_group_member_override_remove"
+	toolMemberApprove          = "gitlab_group_member_approve"
+	toolMemberApproveAll       = "gitlab_group_member_approve_all"
+	toolPendingMembers         = "gitlab_group_pending_member_list"
+	toolMemberStateUpdate      = "gitlab_group_member_state_update"
 )
 
 // ActionSpecs returns canonical specs for group member actions. The get,
@@ -68,7 +94,61 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		billableMembersListSpec(client),
 		billableMemberReadSpec(specBillableMemberships, toolutil.RouteAction(client, ListBillableMemberMemberships), toolBillableMemberMemberships),
 		billableMemberDeleteSpec(specBillableMemberRemove, toolutil.DestructiveAction(client, removeBillableMemberOutput), toolBillableMemberRemove),
+		billableMemberReadSpec(specBillableMemberIndirect, toolutil.RouteAction(client, ListBillableIndirect), toolBillableMemberIndirect),
+		billableMemberReadSpec(specPendingMembers, toolutil.RouteAction(client, ListPending), toolPendingMembers),
+		premiumMemberWriteSpec(specMemberOverrideSet, toolutil.RouteAction(client, SetOverride), toolMemberOverrideSet),
+		premiumMemberRemoveSpec(specMemberOverrideRemove, toolutil.DestructiveAction(client, RemoveOverride), toolMemberOverrideRemove),
+		premiumMemberWriteSpec(specMemberApprove, toolutil.RouteAction(client, Approve), toolMemberApprove),
+		premiumMemberConfirmedWriteSpec(specMemberApproveAll, toolutil.RouteAction(client, ApproveAll), toolMemberApproveAll),
+		memberStateUpdateSpec(client),
 	}
+}
+
+// premiumMemberWriteSpec builds an idempotent write over a member route of
+// GitLab's Enterprise Edition, gated to Premium/Ultimate.
+func premiumMemberWriteSpec(name string, route toolutil.ActionRoute, individualTool string) toolutil.ActionSpec {
+	options := groupMemberOptions(individualTool)
+	options.Edition = "premium"
+	decorateGroupMemberMeta(&options, individualTool)
+	return toolutil.NewUpdateActionSpec(name, route, options)
+}
+
+// premiumMemberRemoveSpec is premiumMemberWriteSpec for a DELETE that takes
+// something away from a member, which asks for confirmation.
+func premiumMemberRemoveSpec(name string, route toolutil.ActionRoute, individualTool string) toolutil.ActionSpec {
+	options := groupMemberOptions(individualTool)
+	options.Edition = "premium"
+	decorateGroupMemberMeta(&options, individualTool)
+	return toolutil.NewDeleteActionSpec(name, route, options)
+}
+
+// premiumMemberConfirmedWriteSpec is premiumMemberWriteSpec for an update that
+// asks for confirmation. Only the destructive bit changes: the constructor,
+// and with it the idempotency hint, stays the update's. group_member_approve_all
+// takes it, because one call admits every membership awaiting approval in the
+// top-level group's hierarchy, users nobody reviewed one by one, and each one
+// takes a billable seat that reverting the membership does not give back.
+func premiumMemberConfirmedWriteSpec(name string, route toolutil.ActionRoute, individualTool string) toolutil.ActionSpec {
+	options := groupMemberOptions(individualTool)
+	options.Edition = "premium"
+	options.Destructive = true
+	decorateGroupMemberMeta(&options, individualTool)
+	return toolutil.NewUpdateActionSpec(name, route, options)
+}
+
+// memberStateUpdateSpec is premiumMemberConfirmedWriteSpec with state held to
+// the two values ee/lib/ee/api/members.rb accepts. It asks for confirmation
+// because state=awaiting runs Members::AwaitService, which holds every
+// membership of the user in the top-level group's hierarchy and so takes the
+// user's access to all of its subgroups and projects away in one call, the
+// effect users.block and users.deactivate are destructive for.
+func memberStateUpdateSpec(client *gitlabclient.Client) toolutil.ActionSpec {
+	options := groupMemberOptions(toolMemberStateUpdate)
+	options.Edition = "premium"
+	options.Destructive = true
+	decorateGroupMemberMeta(&options, toolMemberStateUpdate)
+	options.InputSchemaOverrides = append(options.InputSchemaOverrides, toolutil.SchemaEnumOverride("state", "awaiting", "active"))
+	return toolutil.NewUpdateActionSpec(specMemberStateUpdate, toolutil.RouteAction(client, UpdateState), options)
 }
 
 // billableMemberReadSpec builds a read-only, Premium/Ultimate-gated canonical
@@ -435,5 +515,72 @@ var groupMemberActionMeta = map[string]groupMemberActionMetaEntry{
 			"user_id":  userIDGuidance("Numeric user ID of the removable billable member. Check the 'removable' flag from group.group_billable_members_list first."),
 		},
 		description: "Remove a billable member from a group, freeing a seat (Premium/Ultimate, destructive, requires confirmation). Returns: a removal confirmation. See also: gitlab_list_billable_group_members, gitlab_list_billable_member_memberships, gitlab_group_members_list.",
+	},
+	toolBillableMemberIndirect: {
+		usage:   "List the memberships a billable member of a top-level group holds through a group invited to it or to one of its projects, the indirect seat sources (Premium/Ultimate). group.group_billable_member_memberships_list lists the direct ones. Supply group_id plus the billable member's user_id.",
+		aliases: []string{"list billable member indirect memberships", "seat through invited group", "indirect seat sources"},
+		related: []string{actionBillableMemberships, actionBillableMembers, actionGroupMembers},
+		guidance: map[string]toolutil.ParameterGuidance{
+			"group_id": groupIDGuidance(),
+			"user_id":  userIDGuidance("Numeric user ID of the billable member. From group.group_billable_members_list."),
+		},
+		description: "List the indirect memberships of a billable group member, those held through an invited group (Premium/Ultimate). Returns: each membership's source, access level, dates, plus pagination. See also: gitlab_list_billable_member_memberships, gitlab_list_billable_group_members.",
+	},
+	toolMemberOverrideSet: {
+		usage:   "Let an LDAP-synced member's access level differ from the one LDAP group sync gives (Premium/Ultimate), by group_id plus user_id. GitLab refuses it for a member who is not LDAP-synced.",
+		aliases: []string{"override ldap access level", "keep member access despite ldap sync", "set ldap override"},
+		related: []string{actionMemberOverrideRemove, actionMemberEdit, actionMemberGet},
+		guidance: map[string]toolutil.ParameterGuidance{
+			"group_id": groupIDGuidance(),
+			"user_id":  userIDGuidance("Numeric user ID of the LDAP-synced member."),
+		},
+		description: "Set the LDAP access level override of a group member (Premium/Ultimate). Returns: the member with its access level and override flag. See also: gitlab_group_member_override_remove, gitlab_group_member_edit.",
+	},
+	toolMemberOverrideRemove: {
+		usage:   "Return an LDAP-synced member's access level to the one LDAP group sync gives, removing the override (Premium/Ultimate), by group_id plus user_id. Destructive: requires confirmation, since the next sync may lower the member's access.",
+		aliases: []string{"remove ldap override", "restore ldap access level", "clear member override"},
+		related: []string{actionMemberOverrideSet, actionMemberGet},
+		guidance: map[string]toolutil.ParameterGuidance{
+			"group_id": groupIDGuidance(),
+			"user_id":  userIDGuidance("Numeric user ID of the LDAP-synced member."),
+		},
+		description: "Remove the LDAP access level override of a group member (Premium/Ultimate). Returns: the member with its access level and override flag. See also: gitlab_group_member_override_set, gitlab_group_member_get.",
+	},
+	toolMemberApprove: {
+		usage:   "Approve one membership awaiting approval in a top-level group, which also activates the user's other memberships in its hierarchy (Premium/Ultimate, Owner role). member_id is the id group.group_pending_member_list answers.",
+		aliases: []string{"approve pending member", "activate awaiting member", "approve group member"},
+		related: []string{actionPendingMembers, actionMemberApproveAll, actionMemberStateUpdate},
+		guidance: map[string]toolutil.ParameterGuidance{
+			"group_id": groupIDGuidance(),
+		},
+		description: "Approve a group membership awaiting approval (Premium/Ultimate). Returns: a confirmation naming the membership. See also: gitlab_group_pending_member_list, gitlab_group_member_approve_all.",
+	},
+	toolMemberApproveAll: {
+		usage:   "Approve every membership awaiting approval in a top-level group and its hierarchy at once (Premium/Ultimate, Owner role). Destructive: requires confirmation, since it admits users nobody reviewed one by one and each one approved takes a billable seat. To approve a single membership instead, use group.group_member_approve.",
+		aliases: []string{"approve all pending members", "activate all awaiting members", "bulk approve group members", "approve every awaiting membership"},
+		related: []string{actionPendingMembers, actionMemberApprove},
+		guidance: map[string]toolutil.ParameterGuidance{
+			"group_id": groupIDGuidance(),
+		},
+		description: "Approve every pending membership of a top-level group (Premium/Ultimate). Returns: a confirmation naming the group. See also: gitlab_group_pending_member_list, gitlab_group_member_approve.",
+	},
+	toolPendingMembers: {
+		usage:   "List the members awaiting approval and the email invitations without an account of a top-level group and its hierarchy (Premium/Ultimate, Owner role).",
+		aliases: []string{"list pending members", "members awaiting approval", "show awaiting group members"},
+		related: []string{actionMemberApprove, actionMemberApproveAll, actionMemberStateUpdate},
+		guidance: map[string]toolutil.ParameterGuidance{
+			"group_id": groupIDGuidance(),
+		},
+		description: "List the pending members of a top-level group (Premium/Ultimate). Returns: each membership's id, the user's name, username and web URL or the invited email, and the invited and approved flags, plus pagination. See also: gitlab_group_member_approve, gitlab_group_member_approve_all.",
+	},
+	toolMemberStateUpdate: {
+		usage:   "Set every membership of a user in a top-level group's hierarchy to awaiting (held for approval, no seat) or active (Premium/Ultimate, Owner role), by group_id, user_id and state. Destructive: requires confirmation, since awaiting takes the user's access to every group and project of the hierarchy away at once.",
+		aliases: []string{"set member state", "put member awaiting", "activate member state", "deactivate group member seat"},
+		related: []string{actionPendingMembers, actionMemberApprove, actionMemberGet},
+		guidance: map[string]toolutil.ParameterGuidance{
+			"group_id": groupIDGuidance(),
+			"user_id":  userIDGuidance("Numeric user ID whose memberships change state."),
+		},
+		description: "Update the membership state of a user in a top-level group (Premium/Ultimate). Returns: a confirmation naming the user and the state. See also: gitlab_group_pending_member_list, gitlab_group_member_approve.",
 	},
 }

@@ -1598,7 +1598,7 @@ func TestToWeightEventOutput_Nil(t *testing.T) {
 func covGID() toolutil.StringOrInt { return toolutil.StringOrInt("acme") }
 
 // TestListGroupEpicLabelEvents_Validation verifies ListGroupEpicLabelEvents
-// rejects input missing the required group_id and epic_iid fields without
+// rejects input missing the required group_id and epic_id fields without
 // reaching the API.
 func TestListGroupEpicLabelEvents_Validation(t *testing.T) {
 	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
@@ -1614,24 +1614,25 @@ func TestListGroupEpicLabelEvents_Validation(t *testing.T) {
 // surfaces an error when the GitLab API responds non-2xx.
 func TestListGroupEpicLabelEvents_APIError(t *testing.T) {
 	client := testutil.NewTestClient(t, covBadHandler())
-	if _, err := ListGroupEpicLabelEvents(t.Context(), client, ListGroupEpicLabelEventsInput{GroupID: covGID(), EpicIID: 1}); err == nil {
+	if _, err := ListGroupEpicLabelEvents(t.Context(), client, ListGroupEpicLabelEventsInput{GroupID: covGID(), EpicID: 1}); err == nil {
 		t.Fatal("expected API error")
 	}
 }
 
-// TestListGroupEpicLabelEvents_NotFound_HintsGitLab19Removal verifies that a
-// 404 is wrapped with a hint covering both causes: missing Premium/Ultimate
-// tier and the GitLab 19 removal of the legacy epic REST API.
-func TestListGroupEpicLabelEvents_NotFound_HintsGitLab19Removal(t *testing.T) {
+// TestListGroupEpicLabelEvents_NotFound_HintsTheEpicID verifies that a 404
+// is wrapped with the hint that epic_id is the epic's ID and not its iid,
+// since GitLab looks the epic up by its ID on this route
+// (find_noteable(Epic, id)) and answers 404 to an iid.
+func TestListGroupEpicLabelEvents_NotFound_HintsTheEpicID(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		testutil.RespondJSON(w, http.StatusNotFound, `{"message":"404 Not Found"}`)
 	}))
-	_, err := ListGroupEpicLabelEvents(t.Context(), client, ListGroupEpicLabelEventsInput{GroupID: covGID(), EpicIID: 7})
+	_, err := ListGroupEpicLabelEvents(t.Context(), client, ListGroupEpicLabelEventsInput{GroupID: covGID(), EpicID: 7})
 	if err == nil {
 		t.Fatal("expected 404 error")
 	}
-	if !strings.Contains(err.Error(), "GitLab 19 removed the legacy epic REST API") {
-		t.Errorf("error = %q, want GitLab 19 removal hint", err.Error())
+	if !strings.Contains(err.Error(), "epic_id is the epic's numeric ID") || strings.Contains(err.Error(), "GitLab 19 removed") {
+		t.Errorf("error = %q, want the epic ID hint and no GitLab 19 removal claim", err.Error())
 	}
 }
 
@@ -1648,7 +1649,7 @@ func TestListGroupEpicLabelEvents_Success(t *testing.T) {
 			{"id":50,"action":"add","created_at":"2026-05-01T09:00:00Z","resource_type":"Epic","resource_id":7,"user":{"id":5,"username":"alice"},"label":{"id":100,"name":"bug","color":"#f00","text_color":"#fff","description":"Bug label"}}
 		]`, testutil.PaginationHeaders{Page: "1", PerPage: "20", Total: "1", TotalPages: "1"})
 	}))
-	out, err := ListGroupEpicLabelEvents(t.Context(), client, ListGroupEpicLabelEventsInput{GroupID: covGID(), EpicIID: 7})
+	out, err := ListGroupEpicLabelEvents(t.Context(), client, ListGroupEpicLabelEventsInput{GroupID: covGID(), EpicID: 7})
 	if err != nil {
 		t.Fatalf(fmtUnexpErr, err)
 	}
@@ -1674,8 +1675,8 @@ func TestListGroupEpicLabelEvents_Success(t *testing.T) {
 // input missing any required field without reaching the API.
 //
 // Every case names the fields after the missing one too, so each guard is the
-// only thing that can refuse it: with epic_iid left at zero and nothing after
-// it, the label_event_id guard below refused instead and the epic_iid guard
+// only thing that can refuse it: with epic_id left at zero and nothing after
+// it, the label_event_id guard below refused instead and the epic_id guard
 // could be widened to "< 0" with no test noticing.
 func TestGetGroupEpicLabelEvent_Validation(t *testing.T) {
 	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
@@ -1684,9 +1685,9 @@ func TestGetGroupEpicLabelEvent_Validation(t *testing.T) {
 		in   GetGroupEpicLabelEventInput
 	}{
 		{"empty_input", GetGroupEpicLabelEventInput{}},
-		{"missing_group_id", GetGroupEpicLabelEventInput{EpicIID: 7, LabelEventID: 50}},
-		{"missing_epic_iid", GetGroupEpicLabelEventInput{GroupID: covGID(), LabelEventID: 50}},
-		{"missing_label_event_id", GetGroupEpicLabelEventInput{GroupID: covGID(), EpicIID: 7}},
+		{"missing_group_id", GetGroupEpicLabelEventInput{EpicID: 7, LabelEventID: 50}},
+		{"missing_epic_id", GetGroupEpicLabelEventInput{GroupID: covGID(), LabelEventID: 50}},
+		{"missing_label_event_id", GetGroupEpicLabelEventInput{GroupID: covGID(), EpicID: 7}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -1701,24 +1702,25 @@ func TestGetGroupEpicLabelEvent_Validation(t *testing.T) {
 // an error when the GitLab API responds non-2xx.
 func TestGetGroupEpicLabelEvent_APIError(t *testing.T) {
 	client := testutil.NewTestClient(t, covBadHandler())
-	if _, err := GetGroupEpicLabelEvent(t.Context(), client, GetGroupEpicLabelEventInput{GroupID: covGID(), EpicIID: 7, LabelEventID: 50}); err == nil {
+	if _, err := GetGroupEpicLabelEvent(t.Context(), client, GetGroupEpicLabelEventInput{GroupID: covGID(), EpicID: 7, LabelEventID: 50}); err == nil {
 		t.Fatal("expected API error")
 	}
 }
 
-// TestGetGroupEpicLabelEvent_NotFound_HintsGitLab19Removal verifies that a
-// 404 is wrapped with a hint covering both causes: missing Premium/Ultimate
-// tier and the GitLab 19 removal of the legacy epic REST API.
-func TestGetGroupEpicLabelEvent_NotFound_HintsGitLab19Removal(t *testing.T) {
+// TestGetGroupEpicLabelEvent_NotFound_HintsTheEpicID verifies that a 404 is
+// wrapped with the hint naming the listing that verifies label_event_id and
+// stating that epic_id is the epic's ID, not its iid.
+func TestGetGroupEpicLabelEvent_NotFound_HintsTheEpicID(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		testutil.RespondJSON(w, http.StatusNotFound, `{"message":"404 Not Found"}`)
 	}))
-	_, err := GetGroupEpicLabelEvent(t.Context(), client, GetGroupEpicLabelEventInput{GroupID: covGID(), EpicIID: 7, LabelEventID: 50})
+	_, err := GetGroupEpicLabelEvent(t.Context(), client, GetGroupEpicLabelEventInput{GroupID: covGID(), EpicID: 7, LabelEventID: 50})
 	if err == nil {
 		t.Fatal("expected 404 error")
 	}
-	if !strings.Contains(err.Error(), "GitLab 19 removed the legacy epic REST API") {
-		t.Errorf("error = %q, want GitLab 19 removal hint", err.Error())
+	msg := err.Error()
+	if !strings.Contains(msg, "group.event_epic_label_list") || !strings.Contains(msg, "epic_id is the epic's numeric ID") || strings.Contains(msg, "GitLab 19 removed") {
+		t.Errorf("error = %q, want the label event and epic ID hints and no GitLab 19 removal claim", msg)
 	}
 }
 
@@ -1789,7 +1791,7 @@ func TestGetGroupEpicLabelEvent_Success(t *testing.T) {
 		}
 		testutil.RespondJSON(w, http.StatusOK, `{"id":50,"action":"add","created_at":"2026-05-01T09:00:00Z","resource_type":"Epic","resource_id":7,"user":{"id":5,"username":"alice"},"label":{"id":100,"name":"bug","color":"#f00","text_color":"#fff","description":"Bug label"}}`)
 	}))
-	out, err := GetGroupEpicLabelEvent(t.Context(), client, GetGroupEpicLabelEventInput{GroupID: covGID(), EpicIID: 7, LabelEventID: 50})
+	out, err := GetGroupEpicLabelEvent(t.Context(), client, GetGroupEpicLabelEventInput{GroupID: covGID(), EpicID: 7, LabelEventID: 50})
 	if err != nil {
 		t.Fatalf(fmtUnexpErr, err)
 	}

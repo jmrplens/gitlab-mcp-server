@@ -26,8 +26,8 @@ func TestActionSpecs_Metadata(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	}))
 	specs := ActionSpecs(client)
-	if len(specs) != 2 {
-		t.Fatalf("len(ActionSpecs) = %d, want 2", len(specs))
+	if len(specs) != 4 {
+		t.Fatalf("len(ActionSpecs) = %d, want 4", len(specs))
 	}
 	for _, spec := range specs {
 		if spec.OwnerPackage != "groupepicboards" || !spec.ReadOnly || !spec.Idempotent {
@@ -65,16 +65,18 @@ func TestActionSpecs_DiscoveryMetadata(t *testing.T) {
 }
 
 // assertRelatedActionsUseTheHintConstants holds each related ID to one of the
-// three the package spells: the two board IDs the Markdown hints are built
-// from and the epic list the specs share. Whether an ID resolves against the
+// five the package spells: the four board and board list IDs the Markdown
+// hints are built from and the epic list the specs share. Whether an ID resolves against the
 // catalog is what make check-action-ids answers; what this answers is that the
 // specs and the hints keep naming one spelling.
 func assertRelatedActionsUseTheHintConstants(t *testing.T, related []string) {
 	t.Helper()
 	known := map[string]bool{
-		actionEpicBoardList: true,
-		actionEpicBoardGet:  true,
-		actionGroupEpicList: true,
+		actionEpicBoardList:     true,
+		actionEpicBoardGet:      true,
+		actionEpicBoardListList: true,
+		actionEpicBoardListGet:  true,
+		actionGroupEpicList:     true,
 	}
 	if len(related) == 0 {
 		t.Fatal("RelatedActions is empty")

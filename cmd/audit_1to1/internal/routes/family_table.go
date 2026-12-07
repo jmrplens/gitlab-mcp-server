@@ -92,32 +92,28 @@ var routeFamilies = []routeFamily{
 	// The group domain (issueGroupRoutes).
 	tracked(issueGroupRoutes, 3, on(), "/groups/*/approval_rules/**",
 		"lists, creates and updates a group's merge request approval rules; project.approval_rule_* manage a project's"),
-	tracked(issueGroupRoutes, 1, on(http.MethodGet), "/groups/*/billable_members/*/indirect",
-		"lists the memberships a billable member holds through an invited group; group.group_billable_member_memberships_list lists the direct ones"),
-	tracked(issueGroupRoutes, 1, on(http.MethodGet), "/groups/*/hooks/*/events",
-		"lists the events a group webhook delivered; group.hook_* manage the hook"),
+	// R-ROUTE's final stack reached the thirteen hierarchy and membership
+	// routes issue 1943 and its siblings tracked: the direct members
+	// (group.member_direct_list) and subgroups (group.subgroup_direct_list),
+	// the move to an organization (group.transfer_to_organization), the
+	// certificate-based cluster discovery (group.cert_cluster_discover), a
+	// hook's delivered events (group.hook_event_list), the avatar download
+	// (group.avatar_download), a billable member's indirect memberships
+	// (group.group_billable_member_indirect_list), the LDAP override
+	// (group.group_member_override_set and remove), the approval of members
+	// awaiting it (group.group_member_approve and approve_all, and
+	// group.group_pending_member_list) and a user's membership state
+	// (group.group_member_state_update).
 	tracked(issueGroupRoutes, 2, on(http.MethodPut, http.MethodDelete), "/groups/*/labels",
 		"updates or deletes a group label named in the body; group.group_label_update and group.group_label_delete hand client-go the label as a string, so its nil check always sends the PUT and DELETE /groups/:id/labels/:name spelling, which names it in the path"),
 	tracked(issueGroupRoutes, 1, on(http.MethodDelete), "/groups/*/ldap_group_links/*",
 		"deletes an LDAP group link named by its cn alone, through Groups.DeleteGroupLDAPLink; group.ldap_link_delete deletes one by cn or filter in the body and group.ldap_link_delete_for_provider one by provider and cn, two other routes"),
 	tracked(issueGroupRoutes, 4, on(), "/groups/*/manage/**",
 		"a GitLab.com group's credentials inventory (assignable_when saas) lists, revokes and rotates the group and project access tokens under the group and rotates an enterprise user's personal access token; group.credential_* list and revoke the personal access tokens and SSH keys"),
-	tracked(issueGroupRoutes, 1, on(http.MethodGet), "/groups/*/members",
-		"lists a group's direct members, through Groups.ListGroupMembers; group.members lists every member, inherited ones included (GET /groups/:id/members/all), another route"),
-	tracked(issueGroupRoutes, 4, on(), "/groups/*/members/*/*",
-		"sets and removes a member's LDAP access level override, approves a member awaiting approval and sets a user's membership state across the group's hierarchy"),
-	tracked(issueGroupRoutes, 1, on(http.MethodPost), "/groups/*/members/approve_all",
-		"approves every member of a group awaiting approval"),
-	tracked(issueGroupRoutes, 1, on(http.MethodGet), "/groups/*/pending_members",
-		"lists the members of a group awaiting approval"),
 	tracked(issueGroupRoutes, 4, on(), "/groups/*/saml/**",
 		"lists a group's SAML identities, reads and deletes one and updates its extern_uid; group.saml_link_* manage the SAML group links"),
 	tracked(issueGroupRoutes, 1, on(http.MethodPost), "/groups/*/secrets_manager/access_token",
 		"creates an access token for a group's Secrets Manager"),
-	tracked(issueGroupRoutes, 1, on(http.MethodGet), "/groups/*/subgroups",
-		"lists a group's direct subgroups, through Groups.ListSubGroups; group.subgroups lists its descendant groups (GET /groups/:id/descendant_groups), another route"),
-	tracked(issueGroupRoutes, 1, on(http.MethodPost), "/groups/*/transfer_to_organization",
-		"moves a group to an organization; group.transfer moves it under another group"),
 	tracked(issueGroupRoutes, 1, on(http.MethodPost), "/organizations",
 		"creates an organization, the level above top-level groups, on GitLab.com (assignable_when saas)"),
 	tracked(issueGroupRoutes, 1, on(http.MethodDelete), "/organizations/*",
@@ -130,30 +126,21 @@ var routeFamilies = []routeFamily{
 		"lists the users of an organization and adds, updates and removes one, from 19.6"),
 	tracked(issueGroupRoutes, 2, on(http.MethodGet), "/groups/*/uploads/**",
 		"downloads a group's Markdown upload by its ID or by its secret and name, through GroupMarkdownUploads; group.group_upload uploads one, group.group_upload_* list and delete them, and a download is an action to implement, bounded by toolutil.MaxDownloadBytes"),
-	tracked(issueGroupRoutes, 1, on(http.MethodGet), "/groups/*/avatar",
-		"downloads a group's avatar, which group.update uploads and removes, through Groups.DownloadAvatar: a download is an action to implement, bounded by toolutil.MaxDownloadBytes"),
 	tracked(issueGroupRoutes, 1, on(http.MethodGet), "/groups/*/export_relations/download",
 		"downloads a group's relations export, which group.group_relations_schedule schedules, through GroupRelationsExport.ExportDownload: a download is an action to implement, bounded by toolutil.MaxDownloadBytes"),
 	tracked(issueGroupRoutes, 5, on(), "/groups/*/wiki_pages/*/notes/**",
 		"lists, reads, creates, updates and deletes the comments on a group wiki page; group.wiki_* manage the pages"),
 	tracked(issueGroupRoutes, 1, on(http.MethodPost), "/groups/*/wikis/attachments",
 		"uploads an attachment to a group wiki; wiki.upload_attachment uploads one to a project's"),
-	tracked(issueGroupRoutes, 2, on(http.MethodGet), "/groups/*/epic_boards/*/lists/**",
-		"lists an epic board's lists and reads one; group.epic_board_get reads the board"),
-	tracked(issueGroupRoutes, 1, on(http.MethodGet), "/groups/*/related_epic_links",
-		"lists the related epic links of a group's epics"),
-	tracked(issueGroupRoutes, 4, on(), "/groups/*/epics/*/award_emoji/**",
-		"lists, reads, adds and deletes an epic's emoji reactions"),
-	tracked(issueGroupRoutes, 4, on(), "/groups/*/epics/*/notes/*/award_emoji/**",
-		"lists, reads, adds and deletes the emoji reactions on an epic's comment"),
-	tracked(issueGroupRoutes, 3, on(), "/groups/*/epics/*/related_epics/**",
-		"lists an epic's linked epics, links one and removes a link"),
-	tracked(issueGroupRoutes, 2, on(http.MethodGet), "/groups/*/epics/*/resource_state_events/**",
-		"lists an epic's state events and reads one; group.event_epic_label_* read its label events"),
-	tracked(issueGroupRoutes, 1, on(http.MethodPost), "/groups/*/epics/*/todo",
-		"creates a to-do item for an epic"),
-	tracked(issueGroupRoutes, 1, on(http.MethodPut), "/groups/*/epics/*/discussions/*",
-		"resolves or unresolves an epic discussion, which group.epic_discussion_* create, read and comment on over GraphQL"),
+	// R-ROUTE's final stack reached the eighteen epic routes issue 1955
+	// tracked over the Epics REST API: an epic's and its notes' award emoji
+	// (group.emoji_epic_list, get, create and delete and
+	// group.emoji_epic_note_list, get, create and delete), its related epics
+	// (group.epic_related_list, create and delete) and the group's related
+	// epic links (group.epic_related_link_list), the to-do
+	// (group.epic_todo_create), the state events (group.event_epic_state_list
+	// and get), the resolution of a thread (group.epic_discussion_resolve)
+	// and an epic board's lists (group.epic_board_list_list and get).
 	overGraphQL([]string{"group.epic_list"}, 1, on(http.MethodGet), "/groups/*/-/epics",
 		"lists a group's epics, the /-/ spelling of the list group.epic_list sends over GraphQL"),
 	overGraphQL([]string{"group.epic_get"}, 1, on(http.MethodGet), "/groups/*/-/epics/*",
@@ -170,8 +157,6 @@ var routeFamilies = []routeFamily{
 		"lists the comments of an epic discussion, which group.epic_discussion_get reads with the discussion"),
 	overGraphQL([]string{actionEpicNoteGet}, 1, on(http.MethodGet), "/groups/*/epics/*/discussions/*/notes/*",
 		"reads one comment of an epic discussion, which group.epic_note_get reads as any note of the epic"),
-	tracked(issueGroupRoutes, 1, on(http.MethodGet), "/discover-cert-based-clusters",
-		"lists the certificate-based clusters in a group's hierarchy, which GitLab deprecated for the agent for Kubernetes and whose routes the sdk scope declares SUPERSEDED_UPSTREAM"),
 	tracked(issueGroupRoutes, 1, on(http.MethodGet), "/ldap/groups",
 		"lists the LDAP groups of every provider, which a group's LDAP link names (group.ldap_link_add)"),
 	tracked(issueGroupRoutes, 1, on(http.MethodGet), "/ldap/*/groups",

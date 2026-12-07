@@ -23,7 +23,18 @@ const (
 	actionEpicGetLinks = "group.epic_get_links"
 	actionEpicNoteList = "group.epic_note_list"
 	actionGroupGet     = "group.get"
+
+	actionEpicRelatedList     = "group.epic_related_list"
+	actionEpicRelatedCreate   = "group.epic_related_create"
+	actionEpicRelatedDelete   = "group.epic_related_delete"
+	actionEpicRelatedLinkList = "group.epic_related_link_list"
+	actionUserTodoList        = "user.todo_list"
 )
+
+// restDeprecation is the sentence the usage of every action over the Epics
+// REST API ends with: GitLab deprecated it in 17.0 and plans its removal for
+// API v5, while 19.6 still mounts every route these actions send.
+const restDeprecation = "Uses the Epics REST API, which GitLab deprecated in 17.0 and plans to remove in API v5."
 
 const (
 	// formatDateTime is the JSON Schema format of the four timestamp filters
@@ -47,7 +58,24 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		epicUpdateSpec("epic_update", toolutil.RouteAction(client, Update), "gitlab_epic_update"),
 		// gitlab_epic_delete — delete an epic and its associations.
 		epicDeleteSpec("epic_delete", toolutil.DestructiveAction(client, DeleteOutput), "gitlab_epic_delete"),
+		// The related (linked) epics and the to-do, over the Epics REST API.
+		epicReadSpec("epic_related_list", toolutil.RouteAction(client, ListRelated), "gitlab_epic_related_list"),
+		relatedCreateSpec(client),
+		epicDeleteSpec("epic_related_delete", toolutil.DestructiveAction(client, DeleteRelated), "gitlab_epic_related_delete"),
+		epicReadSpec("epic_related_link_list", toolutil.RouteAction(client, ListRelatedLinks), "gitlab_epic_related_link_list"),
+		toolutil.NewCreateActionSpec("epic_todo_create", toolutil.RouteAction(client, CreateTodo), epicOptions("gitlab_epic_todo_create")),
 	}
+}
+
+// relatedCreateSpec is the create of a related epic link, its link_type held
+// to the three kinds ee/lib/api/related_epic_links.rb accepts
+// (Epic::RelatedEpicLink.available_link_types).
+func relatedCreateSpec(client *gitlabclient.Client) toolutil.ActionSpec {
+	opts := epicOptions("gitlab_epic_related_create")
+	opts.InputSchemaOverrides = []toolutil.InputSchemaOverride{
+		toolutil.SchemaEnumOverride("link_type", "relates_to", "blocks", "is_blocked_by"),
+	}
+	return toolutil.NewCreateActionSpec("epic_related_create", toolutil.RouteAction(client, CreateRelated), opts)
 }
 
 // DeleteOutput deletes an epic and returns the canonical success message shape.
@@ -222,5 +250,40 @@ func decorateEpicMeta(opts *toolutil.ActionSpecOptions, individualTool string) {
 		opts.Aliases = []string{individualTool, "delete epic", "remove epic", "destroy epic", "drop epic"}
 		opts.RelatedActions = []string{actionEpicGet, actionEpicList, actionEpicUpdate}
 		opts.IndividualTool.Description = "Permanently delete an epic from a group. Returns: a success confirmation naming the epic and group. See also: gitlab_epic_get, gitlab_epic_list, gitlab_epic_update."
+	default:
+		decorateEpicRESTMeta(opts, individualTool)
+	}
+}
+
+// decorateEpicRESTMeta fills the metadata of the actions over the Epics REST
+// API that are not the epic's own lifecycle: its related epics, the group's
+// related epic links and the to-do.
+func decorateEpicRESTMeta(opts *toolutil.ActionSpecOptions, individualTool string) {
+	switch individualTool {
+	case "gitlab_epic_related_list":
+		opts.Usage = "List the epics related to (linked with) one epic by full_path plus epic_iid, each with its link ID and link type (relates_to, blocks, is_blocked_by). These are linked epics, not the parent-child hierarchy group.epic_get_links reads. " + restDeprecation
+		opts.Aliases = []string{individualTool, "list related epics", "linked epics", "epics blocking this epic"}
+		opts.RelatedActions = []string{actionEpicRelatedCreate, actionEpicRelatedDelete, actionEpicRelatedLinkList, actionEpicGet}
+		opts.IndividualTool.Description = "List the epics related to an epic. Returns: each related epic with its state, author, dates, the related_epic_link_id and the link type. See also: gitlab_epic_related_create, gitlab_epic_related_delete, gitlab_epic_get."
+	case "gitlab_epic_related_create":
+		opts.Usage = "Relate two epics: the source epic by full_path plus epic_iid, the target by target_group_id plus target_epic_iid, with link_type relates_to (default), blocks or is_blocked_by. Needs at least the Guest role in both groups. " + restDeprecation
+		opts.Aliases = []string{individualTool, "link epics", "relate epic", "mark epic as blocking", "add related epic"}
+		opts.RelatedActions = []string{actionEpicRelatedList, actionEpicRelatedDelete}
+		opts.IndividualTool.Description = "Create a two-way relation between two epics. Returns: the created link with its ID, link type, and both epics. See also: gitlab_epic_related_list, gitlab_epic_related_delete."
+	case "gitlab_epic_related_delete":
+		opts.Usage = "Remove the relation between two epics by its related_epic_link_id, which group.epic_related_list answers. Both epics stay. " + restDeprecation
+		opts.Aliases = []string{individualTool, "unlink epics", "remove related epic", "delete epic relation"}
+		opts.RelatedActions = []string{actionEpicRelatedList, actionEpicRelatedCreate}
+		opts.IndividualTool.Description = "Delete a two-way relation between two epics. Returns: the removed link with both epics. See also: gitlab_epic_related_list, gitlab_epic_related_create."
+	case "gitlab_epic_related_link_list":
+		opts.Usage = "List every related epic link of a group and its subgroups, filtered by created or updated time, with pagination. GitLab leaves out a link whose two epics the caller cannot both read. " + restDeprecation
+		opts.Aliases = []string{individualTool, "list group related epic links", "epic relations in group", "all linked epics"}
+		opts.RelatedActions = []string{actionEpicRelatedList, actionEpicList}
+		opts.IndividualTool.Description = "List the related epic links of a group and its subgroups. Returns: each link with its ID, link type, timestamps, and both epics, and pagination metadata. See also: gitlab_epic_related_list, gitlab_epic_list."
+	case "gitlab_epic_todo_create":
+		opts.Usage = "Add a to-do for the current user on one epic by full_path plus epic_iid. When the user already has a pending to-do on it, GitLab changes nothing and the result says already_pending. " + restDeprecation
+		opts.Aliases = []string{individualTool, "add epic to my todos", "mark epic as todo", "create epic to-do"}
+		opts.RelatedActions = []string{actionUserTodoList, actionEpicGet}
+		opts.IndividualTool.Description = "Create a to-do item for the current user on an epic. Returns: the to-do with its action, state, and epic link, or already_pending when one existed. See also: gitlab_todo_list, gitlab_epic_get."
 	}
 }

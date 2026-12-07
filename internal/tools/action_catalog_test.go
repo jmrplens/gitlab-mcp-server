@@ -861,8 +861,11 @@ func assertCatalogMissingAction(t *testing.T, catalog *actioncatalog.Catalog, ac
 
 const (
 	// expectedBaseDynamicCatalogActions identifies the expected base (Free tier)
-	// dynamic catalog actions. 1031 = 1010 + the twenty-one Free actions of
-	// R-ROUTE layer S1: package.group_terraform_module_download (issue
+	// dynamic catalog actions. 1036 = 1031 + the five Free actions of
+	// R-ROUTE layer S2 (issue 1605): group.member_direct_list,
+	// group.subgroup_direct_list, group.transfer_to_organization,
+	// group.cert_cluster_discover and group.avatar_download. The 1031 was
+	// 1010 + the twenty-one Free actions of R-ROUTE layer S1: package.group_terraform_module_download (issue
 	// 1615); the eight project.relations_export_*, relation_import*,
 	// import_from_url, import_from_s3 and import_git actions,
 	// project.hook_event_list, hook_event_resend, share_location_list,
@@ -931,9 +934,13 @@ const (
 	// 858 was 872 −11 group webhooks −3 MR dependencies gated to Premium
 	// (group_webhooks.md and merge request dependencies are
 	// Premium/Ultimate). See cmd/audit_edition_tier.
-	expectedBaseDynamicCatalogActions = 1031
+	expectedBaseDynamicCatalogActions = 1036
 	// expectedEnterpriseDynamicCatalogActions identifies the expected enterprise dynamic catalog actions constant used by this package.
-	// 1398 = 1367 + the thirty-one actions of R-ROUTE layer S1: its
+	// 1429 = 1398 + the thirty-one actions of R-ROUTE layer S2 (issue
+	// 1605): the five Free ones the base count names and twenty-six paid
+	// ones (the epic routes of the Epics REST API, a group hook's events,
+	// the billable, pending and LDAP-overridden members). The 1398 was
+	// 1367 + the thirty-one actions of R-ROUTE layer S1: its
 	// twenty-one Free ones (see the base count); the four Premium
 	// project.approval_setting_* actions, project.google_cloud_integration_script
 	// and google_cloud_runner_script (Premium), project.dependency_firewall_enablement
@@ -1004,10 +1011,12 @@ const (
 	// 1069 + 7 work item saved view actions (get/list/create/update/
 	// delete/subscribe/unsubscribe, Free, client-go v2.62.0)
 	// + 1 Dependency Firewall package evaluation (Premium).
-	expectedEnterpriseDynamicCatalogActions = 1398
+	expectedEnterpriseDynamicCatalogActions = 1429
 	// expectedGitLabComEnterpriseCatalogActions identifies the expected GitLab com enterprise catalog actions constant used by this package.
-	// 1419 = 1388 + the thirty-one actions of R-ROUTE layer S1 (see the
-	// self-managed enterprise count). The 1388 was 1237 + the hundred and fifty-one actions of R-ROUTE wave 5
+	// 1450 = 1419 + the thirty-one actions of R-ROUTE layer S2 (see the
+	// self-managed enterprise count). The 1419 was 1388 + the thirty-one
+	// actions of R-ROUTE layer S1 (see the self-managed enterprise count).
+	// The 1388 was 1237 + the hundred and fifty-one actions of R-ROUTE wave 5
 	// (see the self-managed enterprise count). The 1237 was 1199 + the
 	// thirty-eight actions of R-ROUTE wave 4 (see the
 	// self-managed enterprise count). The 1199 was 1198 +
@@ -1042,7 +1051,7 @@ const (
 	// + 12 achievement actions (Free, client-go v2.64.0), and the 1083 was
 	// 1075 + 7 work item saved view actions (Free, client-go v2.62.0)
 	// + 1 Dependency Firewall package evaluation (Premium).
-	expectedGitLabComEnterpriseCatalogActions = 1419
+	expectedGitLabComEnterpriseCatalogActions = 1450
 )
 
 // TestActionCatalog_BaselineCountsDoNotRegress covers ActionCatalog with table-driven subtests for baseline counts do not regress.
@@ -2731,6 +2740,7 @@ var membershipLevelParams = map[string]map[string]membershipLevels{
 	"project.list_user_starred":      {"min_access_level": membershipEveryRole},
 	"group.list":                     {"min_access_level": membershipEveryRole},
 	"group.subgroups":                {"min_access_level": membershipEveryRole},
+	"group.subgroup_direct_list":     {"min_access_level": membershipEveryRole},
 	"group.projects":                 {"min_access_level": membershipEveryRole},
 	"group.shared_projects":          {"min_access_level": membershipEveryRole},
 	"group.shared_with":              {"min_access_level": membershipEveryRole},

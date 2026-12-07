@@ -358,9 +358,11 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 		if err != nil {
 			t.Fatalf(fmtListToolsErr, err)
 		}
-		// 1394 = 1363 + the thirty-one actions of R-ROUTE layer S1,
-		// twenty-one Free, six Premium and four Ultimate (issues 1606, 1615
-		// and 1617; expectedEnterpriseDynamicCatalogActions names them). The
+		// 1425 = 1394 + the thirty-one actions of R-ROUTE layer S2 (issue
+		// 1605), five Free and twenty-six paid. The 1394 was 1363 + the
+		// thirty-one actions of R-ROUTE layer S1, twenty-one Free, six
+		// Premium and four Ultimate (issues 1606, 1615 and 1617;
+		// expectedEnterpriseDynamicCatalogActions names them). The
 		// 1363 was 1212 + the hundred and fifty-one actions of R-ROUTE wave 5:
 		// the sixty-one Premium virtual_registry.* actions (issue 1616), the
 		// fifty-three of the package domain, fifty-one Free and two Premium
@@ -398,7 +400,7 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 		// 1073 was 1065 + 7 work item saved view actions (get/list/create/
 		// update/delete/subscribe/unsubscribe, Free, client-go v2.62.0)
 		// + 1 Dependency Firewall package evaluation (Premium).
-		const expectedTools = 1394
+		const expectedTools = 1425
 		if len(result.Tools) != expectedTools {
 			t.Errorf("tool count = %d, want %d", len(result.Tools), expectedTools)
 			for _, tool := range result.Tools {
@@ -414,8 +416,9 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 			t.Fatalf(fmtListToolsErr, err)
 		}
 		t.Logf("CE tool count: %d", len(result.Tools))
-		// 1027 = 1006 + the twenty-one Free actions of R-ROUTE layer S1
-		// (issues 1606 and 1615; expectedBaseDynamicCatalogActions names
+		// 1032 = 1027 + the five Free actions of R-ROUTE layer S2 (issue
+		// 1605). The 1027 was 1006 + the twenty-one Free actions of R-ROUTE
+		// layer S1 (issues 1606 and 1615; expectedBaseDynamicCatalogActions names
 		// them). The 1006 was 955 + the fifty-one Free actions of the package domain in
 		// R-ROUTE wave 5 (issue 1615). The
 		// 955 was 942 + the thirteen Free actions of R-ROUTE wave 4 (issues
@@ -445,7 +448,7 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 		// (group_webhooks.md and merge request dependencies are
 		// Premium/Ultimate). See cmd/audit_edition_tier. The base moved from
 		// 861 with the 7 work item saved view actions, which are Free.
-		const expectedTools = 1027
+		const expectedTools = 1032
 		if len(result.Tools) != expectedTools {
 			t.Errorf("tool count = %d, want %d", len(result.Tools), expectedTools)
 			for _, tool := range result.Tools {
@@ -1600,6 +1603,15 @@ var knownRouteDestructiveExceptions = map[string]struct{}{
 	// credits, so it is confirmed though its verb (unexclude) is not destructive.
 	// See orbitMutateSpec in internal/tools/orbit/action_specs.go.
 	"orbit.unexclude_group": {},
+	// group.group_member_state_update with state=awaiting holds every
+	// membership of a user in the top-level group's hierarchy, which takes the
+	// user's access to all of it away in one call, the effect users.block and
+	// users.deactivate are confirmed for. group.group_member_approve_all admits
+	// every membership awaiting approval at once, each taking a billable seat.
+	// See memberStateUpdateSpec and premiumMemberConfirmedWriteSpec in
+	// internal/tools/groupmembers/action_specs.go.
+	"group.group_member_state_update": {},
+	"group.group_member_approve_all":  {},
 }
 
 // isExactMatchException reports whether an action name is too generic for the

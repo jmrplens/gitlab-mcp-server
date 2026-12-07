@@ -39,6 +39,22 @@ var epicBoardMetaByName = map[string]epicBoardMeta{
 			"Returns: the epic board with its group, hide_*_list flags, scope labels, and lists (columns) with their label scope. " +
 			"See also: gitlab_group_epic_board_list, gitlab_epic_list.",
 	},
+	"epic_board_list_list": {
+		usage:   "List the label lists (columns) of one group epic board by board_id, with pagination. GitLab returns label lists only: the board's open and closed lists are not among them.",
+		aliases: []string{"list epic board lists", "epic board columns", "show lists of epic board"},
+		related: []string{actionEpicBoardListGet, actionEpicBoardGet},
+		description: "List the label lists of a group epic board (Premium/Ultimate). " +
+			"Returns: each list with its ID, label, list type, position, and collapsed flag, plus pagination metadata. " +
+			"See also: gitlab_group_epic_board_list_get, gitlab_group_epic_board_get.",
+	},
+	"epic_board_list_get": {
+		usage:   "Get one label list (column) of a group epic board by board_id plus list_id.",
+		aliases: []string{"get epic board list", "show epic board column", "fetch epic board list"},
+		related: []string{actionEpicBoardListList, actionEpicBoardGet},
+		description: "Get a single label list of a group epic board (Premium/Ultimate). " +
+			"Returns: the list with its ID, label, list type, position, and collapsed flag. " +
+			"See also: gitlab_group_epic_board_lists, gitlab_group_epic_board_get.",
+	},
 }
 
 // ActionSpecs returns canonical specs for group epic board actions.
@@ -46,6 +62,8 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 	return []toolutil.ActionSpec{
 		groupEpicBoardReadSpec("epic_board_list", toolutil.RouteAction(client, List), "gitlab_group_epic_board_list"),
 		groupEpicBoardReadSpec("epic_board_get", toolutil.RouteAction(client, Get), "gitlab_group_epic_board_get"),
+		groupEpicBoardReadSpec("epic_board_list_list", toolutil.RouteAction(client, ListLists), "gitlab_group_epic_board_lists"),
+		groupEpicBoardReadSpec("epic_board_list_get", toolutil.RouteAction(client, GetList), "gitlab_group_epic_board_list_get"),
 	}
 }
 

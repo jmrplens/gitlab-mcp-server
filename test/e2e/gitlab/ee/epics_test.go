@@ -611,15 +611,15 @@ func assertNoteNamed(e *harness.Env, action string, id int64, gid string, resour
 	}
 }
 
-// TestEpicLabelEvents_LabelAddedAndRemoved_EventsOrTheDocumentedRefusal
-// puts the fixture label on an epic of its own per surface and takes it
-// off, then asks for the label events. On GitLab 19 and later the epic
-// REST endpoints are gone, so the listing and the read are refused with
-// the hint that says where epics went; on an earlier release the two
-// events are listed and the first is read back.
+// TestEpicLabelEvents_LabelAddedAndRemoved_ListsAndReadsTheEvents puts the
+// fixture label on an epic of its own per surface and takes it off, then
+// lists the two label events and reads the first back. The routes take the
+// epic's ID, not its iid (find_noteable(Epic, id) in
+// lib/api/resource_label_events.rb), which group.epic_list answers on its
+// REST path, as the state event scenario reads it.
 //
 // Replaces: TestMeta_GroupEpicLabelEvents
-func TestEpicLabelEvents_LabelAddedAndRemoved_EventsOrTheDocumentedRefusal(t *testing.T) {
+func TestEpicLabelEvents_LabelAddedAndRemoved_ListsAndReadsTheEvents(t *testing.T) {
 	e := harness.New(t)
 
 	harness.SurfacesWith(e, buildEpicLabelFixture, func(e *harness.Env, surface harness.Surface, f epicLabelFixture) {
@@ -628,16 +628,7 @@ func TestEpicLabelEvents_LabelAddedAndRemoved_EventsOrTheDocumentedRefusal(t *te
 		harness.DoVoid(s, actionEpicUpdate, withParams(epicParams(epic), map[string]any{"add_label_ids": []int64{f.label.ID}}))
 		harness.DoVoid(s, actionEpicUpdate, withParams(epicParams(epic), map[string]any{"remove_label_ids": []int64{f.label.ID}}))
 
-		params := map[string]any{"group_id": f.group.IDParam(), "epic_iid": epic.IID}
-		if fixture.LegacyEpicRESTRemoved(e) {
-			hint := []string{"GitLab 19", "work item"}
-			refused := harness.Refused(s, actionEpicLabelEventList, params, harness.FailureNotFound)
-			assertMentions(e, "the epic label event listing", refused, hint...)
-			refused = harness.Refused(s, actionEpicLabelEventGet, withParams(params, map[string]any{"label_event_id": int64(1)}), harness.FailureNotFound)
-			assertMentions(e, "the epic label event read", refused, hint...)
-			return
-		}
-
+		params := map[string]any{"group_id": f.group.IDParam(), "epic_id": legacyEpicID(e, s, epic)}
 		events := harness.Eventually(s, actionEpicLabelEventList, params, resourceEventInterval, resourceEventWait,
 			func(out resourceevents.ListLabelEventsOutput) bool { return len(out.Events) >= 2 })
 		got := harness.Do[resourceevents.LabelEventOutput](s, actionEpicLabelEventGet, withParams(params, map[string]any{"label_event_id": events.Events[0].ID}))
