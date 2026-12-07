@@ -133,21 +133,18 @@ func TestMemberRoles_AdminRoles_CreatesListsAndDeletes(t *testing.T) {
 // schema used to offer and GitLab refuses (issue 1280): the create route
 // declares Guest to Owner, and MemberRole validates the base level against
 // options_for_custom_roles, which has no Owner, so an Owner-based role is
-// answered 400 and nothing is created. The individual surface's schema no
-// longer lists 50, so the SDK refuses the call there as invalid params; on
-// the other two GitLab refuses it.
+// answered 400 and nothing is created. The catalog's enum for the level no
+// longer lists 50, and no served schema carries an integer enum (issue
+// 1508), so the handler's guard refuses the call on every surface before
+// anything is sent, naming the parameter and the levels it takes.
 func TestMemberRoles_InstanceLevel_OwnerBase_IsRefused(t *testing.T) {
 	e := harness.New(t, harness.Needs(harness.NeedAdmin, harness.Tier(edition.Ultimate)))
 
 	harness.EachSurface(e, func(e *harness.Env, surface harness.Surface) {
 		s := e.On(surface)
 		params := map[string]any{"name": e.Name("owner-role"), "base_access_level": int(gl.OwnerPermissions), "read_code": true}
-		if surface == harness.SurfaceIndividual {
-			harness.Refused(s, actionMemberRoleCreateInstance, params, harness.FailureInvalidParams)
-			return
-		}
-		refused := harness.ExpectToolError(s, actionMemberRoleCreateInstance, params, "base_access_level")
-		assertMentions(e, "the Owner-based role create", refused, "40=Maintainer")
+		refused := harness.ExpectToolError(s, actionMemberRoleCreateInstance, params, "base_access_level is 50, which is not one of the values it takes")
+		assertMentions(e, "the Owner-based role create", refused, "40")
 	})
 }
 
