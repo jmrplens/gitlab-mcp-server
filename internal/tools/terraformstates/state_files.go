@@ -134,7 +134,7 @@ func downloadRefusal(op string, err error) error {
 type WriteInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id"        jsonschema:"Project ID or URL-encoded path,required"`
 	Name      string               `json:"name"              jsonschema:"Terraform state name. A name the project does not hold yet creates the state,required"`
-	State     map[string]any       `json:"state"             jsonschema:"The Terraform state document, the JSON object terraform writes, with its version, serial, lineage and resources. GitLab stores it whole as the state's new version, numbered by its serial,required"`
+	State     map[string]any       `json:"state"             jsonschema:"The Terraform state document, the JSON object terraform writes, with its version, serial, lineage and resources. GitLab stores it whole as the state's new version, numbered by its serial,required" secret:"true"`
 	LockID    string               `json:"lock_id,omitempty" jsonschema:"ID of the lock the state is held under. GitLab writes a locked state only when the write names its lock, and an unlocked state only when the write names none, and it answers a lock_id that does not match with 500. Leave it out for a state nobody has locked"`
 }
 

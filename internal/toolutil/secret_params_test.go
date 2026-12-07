@@ -6,6 +6,7 @@ package toolutil
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"reflect"
 	"strings"
 	"testing"
@@ -105,9 +106,19 @@ func TestRedactSecretParams_RedactsEveryDeclaredSecret(t *testing.T) {
 			want:   map[string]any{"credentials": RedactedSecretValue, "variables": RedactedSecretValue},
 		},
 		{
+			name:   "nested object sent as an array",
+			params: map[string]any{"credentials": []any{"wJalr"}},
+			want:   map[string]any{"credentials": RedactedSecretValue},
+		},
+		{
 			name:   "nested object sent empty",
 			params: map[string]any{"credentials": "", "variables": nil},
 			want:   map[string]any{"credentials": "", "variables": nil},
+		},
+		{
+			name:   "empty arrays stay as sent",
+			params: map[string]any{"whole": []any{}, "credentials": []any{}},
+			want:   map[string]any{"whole": []any{}, "credentials": []any{}},
 		},
 	}
 	for _, tt := range tests {
@@ -290,6 +301,346 @@ func TestSafeModeActionFunc_RedactsTheInputTypesSecrets(t *testing.T) {
 		t.Run(secret, func(t *testing.T) {
 			if strings.Contains(card, secret) {
 				t.Errorf("preview card carries the secret %q:\n%s", secret, card)
+			}
+		})
+	}
+}
+
+// secretModesEmbedded is promoted into secretModesInput through an embed
+// tagged secret, which makes every member it promotes secret.
+type secretModesEmbedded struct {
+	Region      string `json:"region"`
+	SecretValue string `json:"secret_value"`
+}
+
+// secretModesInput carries one field in each mode the secret tag names, an
+// embed tagged whole, a tag that turns the field off and one that names no
+// mode.
+type secretModesInput struct {
+	secretModesEmbedded `secret:"true"`
+	Variables           map[string]string `json:"variables,omitempty" secret:"values"`
+	Tags                []string          `json:"tags,omitempty" secret:"values"`
+	Single              string            `json:"single,omitempty" secret:"values"`
+	Config              map[string]any    `json:"config,omitempty" secret:"names"`
+	Remote              string            `json:"remote,omitempty" secret:"url"`
+	Off                 string            `json:"off,omitempty" secret:"false"`
+	Mistyped            string            `json:"mistyped,omitempty" secret:"yes"`
+}
+
+// TestRedactSecretParams_EachTagMode verifies what each mode of the secret
+// tag redacts: values the elements of a list and the values of an object with
+// its keys kept, names the members of a free-form object named like a
+// credential at any depth, url the user information and query values of a
+// URL, and an embed tagged whole every member it promotes. A tag of false
+// declares nothing, and one that names no mode redacts the whole value.
+func TestRedactSecretParams_EachTagMode(t *testing.T) {
+	rt := reflect.TypeFor[secretModesInput]()
+	tests := []struct {
+		name   string
+		params map[string]any
+		want   map[string]any
+	}{
+		{
+			name:   "values of an object, keys kept",
+			params: map[string]any{"variables": map[string]any{"DEPLOY_ENV": "production", "EMPTY": ""}},
+			want:   map[string]any{"variables": map[string]any{"DEPLOY_ENV": RedactedSecretValue, "EMPTY": ""}},
+		},
+		{
+			name:   "values of a list",
+			params: map[string]any{"tags": []any{"a", "b"}},
+			want:   map[string]any{"tags": []any{RedactedSecretValue, RedactedSecretValue}},
+		},
+		{
+			name:   "values on a scalar redacts it whole",
+			params: map[string]any{"single": "s3cr3t"},
+			want:   map[string]any{"single": RedactedSecretValue},
+		},
+		{
+			name: "names at any depth",
+			params: map[string]any{"config": map[string]any{
+				"webhook":  "https://hooks.example.com/T000/B000/XXXX",
+				"username": "bot",
+				"password": "hunter2",
+				"nested":   map[string]any{"api_key": "k", "enabled": true},
+				"list":     []any{map[string]any{"token": "t"}, map[string]any{"name": "n"}},
+				"password_authentication_enabled_for_web": true,
+				"token": "",
+			}},
+			want: map[string]any{"config": map[string]any{
+				"webhook":  RedactedSecretValue,
+				"username": "bot",
+				"password": RedactedSecretValue,
+				"nested":   map[string]any{"api_key": RedactedSecretValue, "enabled": true},
+				"list":     []any{map[string]any{"token": RedactedSecretValue}, map[string]any{"name": "n"}},
+				"password_authentication_enabled_for_web": true,
+				"token": "",
+			}},
+		},
+		{
+			name:   "names with no credential",
+			params: map[string]any{"config": map[string]any{"channel": "#ops", "list": []any{"a"}}},
+			want:   map[string]any{"config": map[string]any{"channel": "#ops", "list": []any{"a"}}},
+		},
+		{
+			name:   "names on a value that is not an object",
+			params: map[string]any{"config": `{"password":"hunter2"}`},
+			want:   map[string]any{"config": RedactedSecretValue},
+		},
+		{
+			name:   "url user information",
+			params: map[string]any{"remote": "https://user:glpat-0123@example.com/group/repo.git"},
+			want:   map[string]any{"remote": "https://REDACTED@example.com/group/repo.git"},
+		},
+		{
+			name:   "url query values",
+			params: map[string]any{"remote": "https://storage.example.com/bucket/export.tar.gz?X-Amz-Signature=abc&X-Amz-Expires=60"},
+			want:   map[string]any{"remote": "https://storage.example.com/bucket/export.tar.gz?X-Amz-Expires=REDACTED&X-Amz-Signature=REDACTED"},
+		},
+		{
+			name:   "url without credentials",
+			params: map[string]any{"remote": "https://example.com/group/repo.git"},
+			want:   map[string]any{"remote": "https://example.com/group/repo.git"},
+		},
+		{
+			name:   "url that does not parse",
+			params: map[string]any{"remote": "://user:pass@"},
+			want:   map[string]any{"remote": RedactedSecretValue},
+		},
+		{
+			name:   "url sent as something else",
+			params: map[string]any{"remote": json.Number("42")},
+			want:   map[string]any{"remote": RedactedSecretValue},
+		},
+		{
+			name:   "embed tagged whole",
+			params: map[string]any{"region": "eu", "secret_value": "s"},
+			want:   map[string]any{"region": RedactedSecretValue, "secret_value": RedactedSecretValue},
+		},
+		{
+			name:   "false and an unknown mode",
+			params: map[string]any{"off": "visible", "mistyped": "hidden"},
+			want:   map[string]any{"off": "visible", "mistyped": RedactedSecretValue},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := RedactSecretParams(rt, tt.params); !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("RedactSecretParams() = %#v, want %#v", got, tt.want)
+			}
+		})
+	}
+}
+
+// secretDeepToken holds, one embed down, a token field whose type holds a
+// secret rather than being one.
+type secretDeepToken struct {
+	Token secretCredentials `json:"token"`
+}
+
+// secretShallowWins declares the token after the embed that promotes a
+// deeper one, which encoding/json's dominance rule hides.
+type secretShallowWins struct {
+	secretDeepToken
+	Token string `json:"token" secret:"true"`
+}
+
+// secretHiddenName is promoted under a name its embedder declares itself.
+type secretHiddenName struct {
+	Name string `json:"name" secret:"true"`
+}
+
+// secretShallowHides declares an untagged name before the embed whose tagged
+// name of the same spelling encoding/json never decodes into.
+type secretShallowHides struct {
+	Name string `json:"name"`
+	secretHiddenName
+}
+
+// secretTwinA and secretTwinB promote the same name at the same depth, which
+// is the case under test and the one govet's structtag check reports.
+type (
+	secretTwinA struct {
+		Key string `json:"key" secret:"true"`
+	}
+	secretTwinB struct {
+		Key string `json:"key"`
+	}
+	//nolint:govet // two embeds promoting one JSON name at one depth is the ambiguity the test pins.
+	secretTwins struct {
+		secretTwinA
+		secretTwinB
+	}
+)
+
+// TestRedactSecretParams_PromotedNames_FollowDominance verifies a JSON name
+// is redacted as the field encoding/json decodes it into: the shallowest one,
+// so a tagged field of the struct itself is redacted whole even when a deeper
+// promoted field of the same name only holds a secret, an untagged field of
+// the struct itself hides a tagged promoted one, and two embeds promoting a
+// name at the same depth redact it if either is secret.
+func TestRedactSecretParams_PromotedNames_FollowDominance(t *testing.T) {
+	tests := []struct {
+		name   string
+		rt     reflect.Type
+		params map[string]any
+		want   map[string]any
+	}{
+		{
+			name:   "shallow tagged field wins",
+			rt:     reflect.TypeFor[secretShallowWins](),
+			params: map[string]any{"token": map[string]any{"access_key_id": "AKIA", "secret_access_key": "wJalr"}},
+			want:   map[string]any{"token": RedactedSecretValue},
+		},
+		{
+			name:   "shallow untagged field hides a deeper tagged one",
+			rt:     reflect.TypeFor[secretShallowHides](),
+			params: map[string]any{"name": "visible"},
+			want:   map[string]any{"name": "visible"},
+		},
+		{
+			name:   "two embeds at the same depth",
+			rt:     reflect.TypeFor[secretTwins](),
+			params: map[string]any{"key": "k"},
+			want:   map[string]any{"key": RedactedSecretValue},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := RedactSecretParams(tt.rt, tt.params); !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("RedactSecretParams() = %#v, want %#v", got, tt.want)
+			}
+		})
+	}
+}
+
+// TestIsSecretField_ReadsEveryMode verifies a field is secret under every
+// mode the tag names and under a value that names none, and is not under an
+// absent tag or false.
+func TestIsSecretField_ReadsEveryMode(t *testing.T) {
+	rt := reflect.TypeFor[secretModesInput]()
+	tests := []struct {
+		field string
+		want  bool
+	}{
+		{field: "secretModesEmbedded", want: true},
+		{field: "Variables", want: true},
+		{field: "Config", want: true},
+		{field: "Remote", want: true},
+		{field: "Mistyped", want: true},
+		{field: "Off", want: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.field, func(t *testing.T) {
+			field, ok := rt.FieldByName(tt.field)
+			if !ok {
+				t.Fatalf("secretModesInput has no field %s", tt.field)
+			}
+			if got := IsSecretField(field); got != tt.want {
+				t.Errorf("IsSecretField(%s) = %v, want %v", tt.field, got, tt.want)
+			}
+		})
+	}
+	plain, _ := reflect.TypeFor[secretCredentials]().FieldByName("AccessKeyID")
+	if IsSecretField(plain) {
+		t.Error("IsSecretField(AccessKeyID) = true, want false for an untagged field")
+	}
+}
+
+// TestIsCredentialName_ReadsTheNameAsWords verifies the rule a free-form
+// object's members are redacted by: a credential word anywhere, a
+// credential's multi-word spelling, a trailing webhook, read in snake_case
+// with camelCase, hyphens and dots as word breaks, and never a name whose last
+// word makes it metadata about a credential.
+func TestIsCredentialName_ReadsTheNameAsWords(t *testing.T) {
+	tests := []struct {
+		name string
+		want bool
+	}{
+		{name: "password", want: true},
+		{name: "api_token", want: true},
+		{name: "jwt", want: true},
+		{name: "sentry_dsn", want: true},
+		{name: "client_key", want: true},
+		{name: "recaptcha_private_key", want: true},
+		{name: "eks_secret_access_key", want: true},
+		{name: "apiKey", want: true},
+		{name: "api-key", want: true},
+		{name: "OAuth2.ClientSecret", want: true},
+		{name: "webhook", want: true},
+		{name: "slack_webhook", want: true},
+		{name: "webhook_url", want: true},
+		{name: "webhook_events", want: false},
+		{name: "token_expires_at", want: false},
+		{name: "secret_name", want: false},
+		{name: "username", want: false},
+		{name: "key", want: false},
+		{name: "keyboard", want: false},
+		{name: "", want: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := IsCredentialName(tt.name); got != tt.want {
+				t.Errorf("IsCredentialName(%q) = %v, want %v", tt.name, got, tt.want)
+			}
+		})
+	}
+}
+
+// TestRedactSecretArguments_EncodeFailure_EchoesNull verifies the preview
+// refuses to echo anything when the redacted arguments cannot be encoded,
+// rather than falling back to the arguments that still carry the secret.
+func TestRedactSecretArguments_EncodeFailure_EchoesNull(t *testing.T) {
+	original := marshalRedactedArguments
+	t.Cleanup(func() { marshalRedactedArguments = original })
+	marshalRedactedArguments = func(any) ([]byte, error) { return nil, errors.New("encode failed") }
+
+	got := RedactSecretArguments(reflect.TypeFor[secretParamsInput](), json.RawMessage(`{"token":"t0ps3cret"}`))
+	if string(got) != "null" {
+		t.Errorf("RedactSecretArguments() = %s, want null", got)
+	}
+}
+
+// secretModesSchemaInput is the part of secretModesInput jsonschema-go
+// reflects into a served schema.
+type secretModesSchemaInput struct {
+	Variables map[string]string `json:"variables,omitempty" secret:"values"`
+	Tags      []string          `json:"tags,omitempty" secret:"values"`
+	Config    map[string]any    `json:"config,omitempty" secret:"names"`
+	Remote    string            `json:"remote,omitempty" secret:"url"`
+}
+
+// TestInputSchemaForType_TagModes_MarkWhatIsWholelySecret verifies writeOnly
+// lands where a mode makes a whole value secret, every value of a map and
+// every element of a list, and not on a URL or a free-form object whose
+// credentials are only part of it.
+func TestInputSchemaForType_TagModes_MarkWhatIsWholelySecret(t *testing.T) {
+	schema := inputSchemaForType(reflect.TypeFor[secretModesSchemaInput]())
+	props, ok := schema["properties"].(map[string]any)
+	if !ok {
+		t.Fatalf("schema has no properties: %v", schema)
+	}
+	writeOnly := func(path ...string) bool {
+		node, _ := props[path[0]].(map[string]any)
+		for _, key := range path[1:] {
+			node, _ = node[key].(map[string]any)
+		}
+		return node["writeOnly"] == true
+	}
+	tests := []struct {
+		name string
+		path []string
+		want bool
+	}{
+		{name: "variables values", path: []string{"variables", "additionalProperties"}, want: true},
+		{name: "variables", path: []string{"variables"}, want: false},
+		{name: "tags items", path: []string{"tags", "items"}, want: true},
+		{name: "config", path: []string{"config"}, want: false},
+		{name: "remote", path: []string{"remote"}, want: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := writeOnly(tt.path...); got != tt.want {
+				t.Errorf("writeOnly at %v = %v, want %v", tt.path, got, tt.want)
 			}
 		})
 	}

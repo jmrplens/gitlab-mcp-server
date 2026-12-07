@@ -57,7 +57,7 @@ type ChatContextInput struct {
 	Category string         `json:"category"           jsonschema:"Category of the context element, such as file, merge_request, issue or snippet,required"`
 	ID       string         `json:"id"                 jsonschema:"ID of the context element,required"`
 	Content  string         `json:"content"            jsonschema:"Content of the context element,required"`
-	Metadata map[string]any `json:"metadata,omitempty" jsonschema:"Optional metadata of the context element, which depends on its category"`
+	Metadata map[string]any `json:"metadata,omitempty" jsonschema:"Optional metadata of the context element, which depends on its category" secret:"names"`
 }
 
 // ChatFileInput is the file a Chat question is asked about.

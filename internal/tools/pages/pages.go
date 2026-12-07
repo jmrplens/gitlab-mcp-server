@@ -67,7 +67,7 @@ type CreateDomainInput struct {
 	Domain         string               `json:"domain" jsonschema:"Custom domain name (e.g. example.com),required"`
 	AutoSslEnabled *bool                `json:"auto_ssl_enabled,omitempty" jsonschema:"Enable automatic SSL certificate provisioning"`
 	Certificate    string               `json:"certificate,omitempty" jsonschema:"PEM-encoded SSL certificate"`
-	Key            string               `json:"key,omitempty" jsonschema:"PEM-encoded private key for the certificate"`
+	Key            string               `json:"key,omitempty" jsonschema:"PEM-encoded private key for the certificate" secret:"true"`
 }
 
 // UpdateDomainInput defines parameters for updating a Pages domain.
@@ -80,7 +80,7 @@ type UpdateDomainInput struct {
 	// emptied alone is answered "key doesn't match the certificate"
 	// (measured on 19.5.0-ee, issue 1306).
 	Certificate *string `json:"certificate,omitempty" jsonschema:"PEM-encoded SSL certificate. Pass an empty string, together with key as an empty string, to remove the custom certificate. Omit the field to leave it untouched"`
-	Key         *string `json:"key,omitempty" jsonschema:"PEM-encoded private key for the certificate. Pass an empty string, together with certificate as an empty string, to remove the custom certificate. Omit the field to leave it untouched"`
+	Key         *string `json:"key,omitempty" jsonschema:"PEM-encoded private key for the certificate. Pass an empty string, together with certificate as an empty string, to remove the custom certificate. Omit the field to leave it untouched" secret:"true"`
 }
 
 // DeleteDomainInput defines parameters for deleting a Pages domain.

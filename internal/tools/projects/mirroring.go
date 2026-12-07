@@ -83,7 +83,7 @@ func GetPullMirror(ctx context.Context, client *gitlabclient.Client, input GetPu
 type ConfigurePullMirrorInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	Enabled   *bool                `json:"enabled,omitempty" jsonschema:"Enable or disable pull mirroring"`
-	URL       string               `json:"url,omitempty" jsonschema:"Pull mirror source URL. Do not include credentials in the URL. Unlike push mirror endpoints, pull mirroring requires auth_user and auth_password for authentication"`
+	URL       string               `json:"url,omitempty" jsonschema:"Pull mirror source URL. Do not include credentials in the URL. Unlike push mirror endpoints, pull mirroring requires auth_user and auth_password for authentication" secret:"url"`
 	// The credentials and the branch regex are pointers so the empty string
 	// that removes one reaches GitLab: the route keeps an empty user or
 	// password as the credential (extract_credentials! compacts nil only,

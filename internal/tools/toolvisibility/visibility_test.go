@@ -604,6 +604,75 @@ func TestApply_ReadAPIOnlyUnderSafeMode_PreviewsTheWritesOnTheIndividualSurface(
 	}
 }
 
+// TestApply_SafeModeOnTheIndividualSurface_RedactsThePreviewsSecrets verifies
+// the wiring that redacts what the individual surface previews, registered
+// the way cmd/server registers it. Every catalog tool of that surface is
+// wrapped by this pass, so the input types it hands the wrapper are the only
+// thing between a blocked call and its credentials echoed back (issue 2000):
+// a CI/CD variable's value, a trigger token and the values of the variables a
+// trigger run injects are redacted, and what is not secret comes back as sent.
+func TestApply_SafeModeOnTheIndividualSurface_RedactsThePreviewsSecrets(t *testing.T) {
+	var reached atomic.Int64
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		reached.Add(1)
+		testutil.RespondJSON(w, http.StatusNotFound, `{"message":"404 Not Found"}`)
+	}))
+	cfg := &config.ServerConfig{Tier: edition.Free, SafeMode: true}
+	catalog, _, err := gitlabtools.SharedIndividualCatalog(client, cfg)
+	if err != nil {
+		t.Fatalf("SharedIndividualCatalog() error = %v", err)
+	}
+	server := newServer()
+	gitlabtools.RegisterIndividualCatalogTools(server, catalog, gitlabtools.IndividualCatalogRegisterOptions{
+		IncludeStandaloneUtilities: true,
+		SchemaCacheKey:             gitlabtools.IndividualSchemaCacheKey(cfg.Tier),
+	})
+
+	Apply(t.Context(), server, cfg, config.ToolSurfaceIndividual, catalog)
+
+	calls := []struct {
+		tool    string
+		args    map[string]any
+		secrets []string
+		kept    []string
+	}{
+		{
+			tool:    "gitlab_ci_variable_create",
+			args:    map[string]any{"project_id": "1", "key": "DEPLOY_TOKEN", "value": "glpat-0123456789abcdef"},
+			secrets: []string{"glpat-0123456789abcdef"},
+			kept:    []string{"DEPLOY_TOKEN"},
+		},
+		{
+			tool:    "gitlab_pipeline_trigger_run",
+			args:    map[string]any{"project_id": "1", "ref": "main", "token": "glptt-trigger", "variables": map[string]any{"DEPLOY_ENV": "s3cr3t-value"}},
+			secrets: []string{"glptt-trigger", "s3cr3t-value"},
+			kept:    []string{"main", "DEPLOY_ENV"},
+		},
+	}
+	for _, call := range calls {
+		t.Run(call.tool, func(t *testing.T) {
+			preview := previewOf(t, callText(t, server, call.tool, call.args))
+			echoed := string(preview.Params)
+			for _, secret := range call.secrets {
+				if strings.Contains(echoed, secret) {
+					t.Errorf("preview of %s echoes the secret %q: %s", call.tool, secret, echoed)
+				}
+			}
+			if !strings.Contains(echoed, toolutil.RedactedSecretValue) {
+				t.Errorf("preview of %s carries no %s placeholder: %s", call.tool, toolutil.RedactedSecretValue, echoed)
+			}
+			for _, value := range call.kept {
+				if !strings.Contains(echoed, value) {
+					t.Errorf("preview of %s dropped %q, which is not secret: %s", call.tool, value, echoed)
+				}
+			}
+		})
+	}
+	if n := reached.Load(); n != 0 {
+		t.Errorf("GitLab was reached %d times in safe mode, want none", n)
+	}
+}
+
 // TestApply_ReadAPIOnly_RemovesNothingTheSurfaceDidNotRegister verifies the
 // step on a surface that registers no standalone tool, the dynamic one: its
 // two tools are kept, and the count says nothing was removed, since the step

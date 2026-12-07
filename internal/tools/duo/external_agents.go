@@ -114,7 +114,7 @@ type AuditEventInput struct {
 	EventName    string         `json:"event_name"        jsonschema:"The audit event type,required"`
 	CloudEventID string         `json:"cloud_event_id"    jsonschema:"Unique CloudEvent ID, a UUID, which GitLab deduplicates events by,required"`
 	OccurredAt   string         `json:"occurred_at"       jsonschema:"When the event occurred, ISO 8601, within the last 90 days,required"`
-	Details      map[string]any `json:"details,omitempty" jsonschema:"Additional details of the event, at most 32 KB"`
+	Details      map[string]any `json:"details,omitempty" jsonschema:"Additional details of the event, at most 32 KB" secret:"names"`
 }
 
 // AgentAuditEventCreateInput is a batch of audit events for one session.

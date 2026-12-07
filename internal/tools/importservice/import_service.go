@@ -258,7 +258,7 @@ func ImportFromBitbucketCloud(ctx context.Context, client *gitlabclient.Client, 
 
 // ImportFromBitbucketServerInput represents input for importing from Bitbucket Server.
 type ImportFromBitbucketServerInput struct {
-	BitbucketServerURL      string `json:"bitbucket_server_url" jsonschema:"Bitbucket Server URL,required"`
+	BitbucketServerURL      string `json:"bitbucket_server_url" jsonschema:"Bitbucket Server URL,required" secret:"url"`
 	BitbucketServerUsername string `json:"bitbucket_server_username" jsonschema:"Bitbucket Server username,required"`
 	PersonalAccessToken     string `json:"personal_access_token" jsonschema:"Bitbucket Server personal access token. Treat as secret: do not log or store it, and redact it in telemetry/errors,required" secret:"true"`
 	BitbucketServerProject  string `json:"bitbucket_server_project" jsonschema:"Bitbucket Server project key,required"`

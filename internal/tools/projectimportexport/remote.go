@@ -98,7 +98,7 @@ func confirmTarget(ctx context.Context, op string, t RemoteImportTarget) error {
 // ImportFromURLInput is an export archive at a URL GitLab fetches, and where
 // it is imported.
 type ImportFromURLInput struct {
-	URL string `json:"url" jsonschema:"URL of the project export archive (.tar.gz), which the GitLab server fetches without authentication,required"`
+	URL string `json:"url" jsonschema:"URL of the project export archive (.tar.gz), which the GitLab server fetches without authentication,required" secret:"url"`
 	RemoteImportTarget
 }
 
@@ -176,7 +176,7 @@ func ImportFromS3(ctx context.Context, client *gitlabclient.Client, input Import
 // ImportGitInput is the Git repository imported into an existing project.
 type ImportGitInput struct {
 	ProjectID         toolutil.StringOrInt `json:"project_id"                    jsonschema:"ID or URL-encoded path of the empty project the repository is imported into,required"`
-	ImportURL         string               `json:"import_url"                    jsonschema:"URL of the Git repository to import, which the GitLab server clones,required"`
+	ImportURL         string               `json:"import_url"                    jsonschema:"URL of the Git repository to import, which the GitLab server clones,required" secret:"url"`
 	ImportURLUser     string               `json:"import_url_user,omitempty"     jsonschema:"Username GitLab authenticates to the import URL with"`
 	ImportURLPassword string               `json:"import_url_password,omitempty" jsonschema:"Password or token GitLab authenticates to the import URL with. It is sent to GitLab and never returned" secret:"true"`
 }

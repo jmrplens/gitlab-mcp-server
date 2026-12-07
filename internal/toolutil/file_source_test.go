@@ -277,6 +277,28 @@ func TestFileOrBase64_NoLimitConfigured_DecodesWhateverArrives(t *testing.T) {
 	}
 }
 
+// TestDecodeBase64Upload_DecodesOrRefusesWithTheOp verifies the decoder a
+// handler with its own file_path branch calls: it hands back the decoded
+// payload, and refuses text that is not base64 with an error prefixed by the
+// operation, as every upload input error is.
+func TestDecodeBase64Upload_DecodesOrRefusesWithTheOp(t *testing.T) {
+	original := GetUploadConfig()
+	SetUploadConfig(0)
+	t.Cleanup(func() { SetUploadConfig(original.MaxFileSize) })
+
+	payload := strings.Repeat("payload", 64)
+	decoded, err := DecodeBase64Upload("op", base64.StdEncoding.EncodeToString([]byte(payload)))
+	if err != nil {
+		t.Fatalf("DecodeBase64Upload() error = %v, want nil", err)
+	}
+	if string(decoded) != payload {
+		t.Errorf("DecodeBase64Upload() decoded %d bytes, want the whole %d-byte payload", len(decoded), len(payload))
+	}
+	if _, err = DecodeBase64Upload("op", "not base64!"); err == nil || !strings.HasPrefix(err.Error(), "op: invalid base64 content") {
+		t.Errorf("DecodeBase64Upload(invalid) error = %v, want the op-prefixed base64 refusal", err)
+	}
+}
+
 // TestNewLimitedFileReader_DrawsAtMostOneByteBeyondTheLimit verifies that the
 // reader stops pulling from its source as soon as it can prove the source is
 // over the limit, whatever buffer the caller handed it.

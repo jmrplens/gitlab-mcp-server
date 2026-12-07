@@ -304,7 +304,7 @@ type TrackEventInput struct {
 	SendToSnowplow       *bool             `json:"send_to_snowplow,omitempty" jsonschema:"Whether to send event to Snowplow"`
 	NamespaceID          *int64            `json:"namespace_id,omitempty" jsonschema:"Namespace ID"`
 	ProjectID            *int64            `json:"project_id,omitempty" jsonschema:"Project ID"`
-	AdditionalProperties map[string]string `json:"additional_properties,omitempty" jsonschema:"Additional event properties forwarded to the tracking endpoint"`
+	AdditionalProperties map[string]string `json:"additional_properties,omitempty" jsonschema:"Additional event properties forwarded to the tracking endpoint" secret:"names"`
 }
 
 // TrackEventOutput is the output for tracking a single event.

@@ -26,7 +26,7 @@ import (
 // the generated archive to the given URL instead of (or in addition to)
 // keeping it for download.
 type ScheduleExportUploadInput struct {
-	URL        string `json:"url,omitempty" jsonschema:"URL to upload the exported project archive to after export completes"`
+	URL        string `json:"url,omitempty" jsonschema:"URL to upload the exported project archive to after export completes" secret:"url"`
 	HTTPMethod string `json:"http_method,omitempty" jsonschema:"HTTP method to use for the upload (PUT or POST. Default PUT)"`
 }
 
@@ -39,7 +39,7 @@ type ScheduleExportInput struct {
 
 	// Deprecated: use Upload.URL. Retained as a flat alias for backward
 	// compatibility; ignored when Upload is set.
-	UploadURL string `json:"upload_url,omitempty" jsonschema:"Deprecated: use upload.url. URL to upload the exported project to after export completes"`
+	UploadURL string `json:"upload_url,omitempty" jsonschema:"Deprecated: use upload.url. URL to upload the exported project to after export completes" secret:"url"`
 	// Deprecated: use Upload.HTTPMethod. Retained as a flat alias for backward
 	// compatibility; ignored when Upload is set.
 	UploadHTTP string `json:"upload_http_method,omitempty" jsonschema:"Deprecated: use upload.http_method. HTTP method to use for the upload (PUT or POST)"`

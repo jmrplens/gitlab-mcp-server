@@ -525,45 +525,107 @@ func TestSafeModeInputTypes_MapsWhatTheWrapperCanWrap(t *testing.T) {
 			}
 		})
 	}
-	bound := map[string]bool{}
-	for _, action := range individualRegistrationOrder(catalog) {
-		name := strings.TrimSpace(action.IndividualTool.Name)
-		if name == "" || bound[name] {
-			continue
-		}
-		bound[name] = true
-		if individual[name] != action.Route.InputType {
-			t.Errorf("individual maps %s to %v, want the input of %s, %v", name, individual[name], action.ID, action.Route.InputType)
-		}
-	}
+	checkIndividualMapAgainstRegistration(t, catalog, individual)
 	if _, mapped := meta["gitlab_ci_variable"]; mapped {
 		t.Error("meta maps the gitlab_ci_variable dispatcher, which the wrapper exempts")
 	}
 }
 
-// secretNameTokens are the words of a JSON field name that say the field
-// carries a credential, matched against the name split at its underscores.
-var secretNameTokens = map[string]bool{
-	"token": true, "tokens": true, "password": true, "passwords": true, "secret": true, "secrets": true,
-	"passphrase": true, "credential": true, "credentials": true, "apikey": true, "cvc": true, "cvv": true,
+// checkIndividualMapAgainstRegistration holds the individual map to what
+// registration did rather than to a rerun of the loop that builds it: it
+// registers catalog as the individual surface does and, for every tool name,
+// finds the action whose projection is the tool registration served, by its
+// input schema, and requires the map to name that action's input type. A name
+// two actions declare is where the two could part, so at least one such name
+// must be met.
+func checkIndividualMapAgainstRegistration(t *testing.T, catalog *actioncatalog.Catalog, individual map[string]reflect.Type) {
+	t.Helper()
+	opts := IndividualCatalogRegisterOptions{IncludeStandaloneUtilities: true}
+	// One page holds the whole Ultimate surface, as cmd/server sets it.
+	server := mcp.NewServer(&mcp.Implementation{Name: "test", Version: "0"}, &mcp.ServerOptions{PageSize: 2000, SchemaCache: testSchemaCache})
+	RegisterIndividualCatalogTools(server, catalog, opts)
+	tools, err := toolutil.ListRegisteredTools(t.Context(), server, "safe-mode-map")
+	if err != nil {
+		t.Fatalf("ListRegisteredTools() error = %v", err)
+	}
+	served := map[string]string{}
+	for _, tool := range tools {
+		served[tool.Name] = canonicalSchemaJSON(t, tool.InputSchema)
+	}
+	candidates := map[string][]actioncatalog.Action{}
+	for _, action := range individualRegistrationOrder(catalog) {
+		if name := strings.TrimSpace(action.IndividualTool.Name); name != "" {
+			candidates[name] = append(candidates[name], action)
+		}
+	}
+	shared := 0
+	for _, name := range slices.Sorted(maps.Keys(candidates)) {
+		schema, registered := served[name]
+		if !registered {
+			t.Errorf("registration served no tool %s, which the catalog projects", name)
+			continue
+		}
+		if len(candidates[name]) == 1 {
+			if individual[name] != candidates[name][0].Route.InputType {
+				t.Errorf("individual maps %s to %v, want the input of %s, %v", name, individual[name], candidates[name][0].ID, candidates[name][0].Route.InputType)
+			}
+			continue
+		}
+		shared++
+		t.Run("shared "+name, func(t *testing.T) {
+			checkSharedToolNameMapping(t, name, schema, candidates[name], individual[name], opts)
+		})
+	}
+	if shared == 0 {
+		t.Error("no tool name is declared by two actions, so nothing tells the map from a rerun of its own loop; check what the catalog declares")
+	}
 }
 
-// secretNameSubstrings are the multi-word spellings of a credential that no
-// single token of the name says alone.
-var secretNameSubstrings = []string{"api_key", "private_key", "access_key", "json_key", "card_number", "service_account_key", "secret_key", "webhook_url"}
-
-// secretNameMetadataSuffixes are the last words of a name that is about a
-// credential rather than the credential itself: its ID, its expiry, its name,
-// its type, its scopes or a switch.
-var secretNameMetadataSuffixes = map[string]bool{
-	"id": true, "ids": true, "at": true, "name": true, "names": true, "type": true, "types": true,
-	"scope": true, "scopes": true, "enabled": true, "description": true, "days": true, "count": true,
+// checkSharedToolNameMapping requires mapped, the input type the individual
+// map names for the tool name several candidates declare, to be the input of
+// a candidate whose projection is the input schema registration served.
+func checkSharedToolNameMapping(t *testing.T, name, servedSchema string, candidates []actioncatalog.Action, mapped reflect.Type, opts IndividualCatalogRegisterOptions) {
+	t.Helper()
+	var bound []reflect.Type
+	var ids []string
+	for _, action := range candidates {
+		if canonicalSchemaJSON(t, mustIndividualToolFromCatalogAction(action, nil, opts).InputSchema) == servedSchema {
+			bound = append(bound, action.Route.InputType)
+			ids = append(ids, string(action.ID))
+		}
+	}
+	if len(bound) == 0 {
+		t.Fatalf("no action declaring %s projects the input schema registration served", name)
+	}
+	if !slices.Contains(bound, mapped) {
+		t.Errorf("individual maps %s to %v, want the input of the action registration bound, %v (%s)", name, mapped, bound, strings.Join(ids, ", "))
+	}
 }
 
-// secretNamedFieldExceptions are the input fields named like a credential
-// that do not carry one, by declaring type and JSON name, each with the
-// reason. An entry that names no field of any input fails the gate, so the
-// list cannot outlive the fields it excuses.
+// canonicalSchemaJSON encodes schema as JSON with its members in one order,
+// so a schema read back from tools/list compares equal to the one a
+// projection builds.
+func canonicalSchemaJSON(t *testing.T, schema any) string {
+	t.Helper()
+	encoded, err := json.Marshal(schema)
+	if err != nil {
+		t.Fatalf("marshal schema: %v", err)
+	}
+	var decoded any
+	if err = json.Unmarshal(encoded, &decoded); err != nil {
+		t.Fatalf("unmarshal schema: %v", err)
+	}
+	canonical, err := json.Marshal(decoded)
+	if err != nil {
+		t.Fatalf("marshal schema: %v", err)
+	}
+	return string(canonical)
+}
+
+// secretNamedFieldExceptions are the input fields the gate reads as carrying
+// a credential that do not carry one, by declaring type and JSON name, each
+// with the reason. An entry that names no field of any input fails the gate,
+// so the list cannot outlive the fields it excuses.
 var secretNamedFieldExceptions = map[string]string{
 	"toolutil.KeysetPaginationInput.page_token":                  "the opaque keyset cursor GitLab returned for the next page, which grants nothing a caller could not list again",
 	"workitemrest.CursorPage.page_token":                         "the opaque keyset cursor GitLab returned for the next page, which grants nothing a caller could not list again",
@@ -576,36 +638,95 @@ var secretNamedFieldExceptions = map[string]string{
 	"uploads.DownloadBySecretInput.secret":                       "the path segment GitLab names an upload by, printed in every Markdown link to the file; it identifies the file and grants nothing the link does not",
 	"groupmarkdownuploads.DeleteBySecretAndFilenameInput.secret": "the path segment GitLab names an upload by, printed in every Markdown link to the file; it identifies the file and grants nothing the link does not",
 	"groupmarkdownuploads.DownloadBySecretInput.secret":          "the path segment GitLab names an upload by, printed in every Markdown link to the file; it identifies the file and grants nothing the link does not",
+	"issues.MetricImageUploadInput.url":                          "the link GitLab shows beside the metric image to every reader of the issue; GitLab fetches nothing from it",
+	"alertmanagement.UploadMetricImageInput.url":                 "the link GitLab shows beside the metric image to every reader of the alert; GitLab fetches nothing from it",
+	"cicatalog.PublishComponent.spec":                            "the component's spec header, the input declarations every user of the published component reads",
+	"compliancepolicy.PolicyCreateFields.policy_scope":           "the projects, groups and frameworks a policy applies to, which GitLab compiles into scope_rego",
+	"compliancepolicy.PolicyUpdateFields.policy_scope":           "the projects, groups and frameworks a policy applies to, which GitLab compiles into scope_rego",
+	"vulnerabilities.GroupExportCreateInput.report_data":         "the report components a PDF embeds, keys GitLab defines and discards when unknown",
+	"vulnerabilities.ProjectExportCreateInput.report_data":       "the report components a PDF embeds, keys GitLab defines and discards when unknown",
+	"workitemsavedviews.CreateInput.display_settings":            "a saved view's UI layout, whose camelCase keys GitLab validates and refuses when unknown",
+	"workitemsavedviews.UpdateInput.display_settings":            "a saved view's UI layout, whose camelCase keys GitLab validates and refuses when unknown",
 }
 
-// secretNamedField reports whether the field jsonName of the struct declaring
-// is named like a credential: one of its words is a credential word, or it
-// carries a credential's multi-word spelling, and its last word does not make
-// it metadata about one. A field named value is a credential when the struct
-// declaring it is a CI/CD variable, whose value is the secret GitLab masks, or
-// a webhook's URL variable or custom header, which GitLab stores write-only
-// because they carry the receiver's credentials.
-func secretNamedField(declaring reflect.Type, jsonName string) bool {
-	name := strings.ToLower(jsonName)
-	if name == "value" {
-		declaringName := strings.ToLower(declaring.String())
-		return strings.Contains(declaringName, "variable") || strings.Contains(declaringName, "header")
+// secretDescriptionPhrases are what a field's own jsonschema description says
+// when the field carries a credential its name does not spell: a bare key
+// beside a certificate is its private key, and a URL may carry the user and
+// token it authenticates with.
+var secretDescriptionPhrases = []string{
+	"private key", "never answers it back", "never returned", "write-only",
+	"treat them as secret", "treat as secret:", "embedded credentials", "user:token",
+}
+
+// secretURLDeclarers are the words of an input type's name that make a URL it
+// takes one that can authenticate: a mirror's remote, an import's source and
+// an export's upload destination.
+var secretURLDeclarers = []string{"mirror", "import", "export", "upload"}
+
+// credentialFieldReason returns why the field of declaring, spelt jsonName,
+// reads as carrying a credential, and "" when it does not. A field that cannot
+// carry text never does. A field named value does when the struct declaring
+// it is a CI/CD variable, whose value is the secret GitLab masks, or a
+// webhook's URL variable or custom header, which GitLab stores write-only
+// because they carry the receiver's credentials. Any other field does when its
+// name is a credential's ([toolutil.IsCredentialName]), and, in the input of
+// an action that writes, whose safe-mode preview echoes it, when its
+// description says it carries one, when it is a free-form map passed to
+// GitLab as sent, whose members the struct does not spell and so cannot
+// declare, or when it is a URL of an input that mirrors, imports or uploads,
+// which can carry the user and token it authenticates with.
+func credentialFieldReason(declaring reflect.Type, field reflect.StructField, jsonName string, write bool) string {
+	if !secretFieldCarrier(field.Type) {
+		return ""
 	}
-	words := strings.Split(name, "_")
-	if secretNameMetadataSuffixes[words[len(words)-1]] {
+	name := strings.ToLower(jsonName)
+	declaringName := strings.ToLower(declaring.String())
+	if name == "value" {
+		if strings.Contains(declaringName, "variable") || strings.Contains(declaringName, "header") {
+			return "the value of a CI/CD variable or a webhook header"
+		}
+		return ""
+	}
+	if toolutil.IsCredentialName(name) {
+		return "named like a credential"
+	}
+	if !write {
+		return ""
+	}
+	description := strings.ToLower(field.Tag.Get("jsonschema"))
+	for _, phrase := range secretDescriptionPhrases {
+		if strings.Contains(description, phrase) {
+			return "described as carrying a credential (" + phrase + ")"
+		}
+	}
+	if freeFormMap(field.Type) {
+		return "a free-form map whose members the struct does not spell"
+	}
+	if name == "url" || strings.HasSuffix(name, "_url") {
+		for _, word := range secretURLDeclarers {
+			if strings.Contains(declaringName, word) {
+				return "a URL an input that " + word + "s with can authenticate through"
+			}
+		}
+	}
+	return ""
+}
+
+// freeFormMap reports whether ft is a map whose values are not structs, so
+// its members carry whatever the caller names rather than fields a struct
+// could tag.
+func freeFormMap(ft reflect.Type) bool {
+	for ft.Kind() == reflect.Pointer {
+		ft = ft.Elem()
+	}
+	if ft.Kind() != reflect.Map {
 		return false
 	}
-	for _, word := range words {
-		if secretNameTokens[word] {
-			return true
-		}
+	elem := ft.Elem()
+	for elem.Kind() == reflect.Pointer {
+		elem = elem.Elem()
 	}
-	for _, spelling := range secretNameSubstrings {
-		if strings.Contains(name, spelling) {
-			return true
-		}
-	}
-	return false
+	return elem.Kind() != reflect.Struct
 }
 
 // secretFieldCarrier reports whether a field of type ft can carry a
@@ -624,11 +745,21 @@ func secretFieldCarrier(ft reflect.Type) bool {
 	return false
 }
 
+// secretFieldWalk is what one walk of the action inputs collects: tagged maps
+// every field carrying the secret tag to the tag's value, and seen holds every
+// key the rule reads as a credential, tagged or not, so the caller can tell a
+// stale exception. write says the action whose input is walked writes, which
+// is when a safe-mode preview echoes it.
+type secretFieldWalk struct {
+	tagged map[string]string
+	seen   map[string]bool
+	write  bool
+}
+
 // untaggedSecretFields walks rt as encoding/json decodes into it and reports
-// every field named like a credential that does not carry the secret tag, by
-// declaring type and JSON name. seen holds every such key met, tagged or not,
-// so the caller can tell a stale exception.
-func untaggedSecretFields(rt reflect.Type, visiting map[reflect.Type]bool, seen map[string]bool, report func(key string)) {
+// every field [credentialFieldReason] reads as a credential that does not
+// carry the secret tag, by declaring type and JSON name, with the reason.
+func untaggedSecretFields(rt reflect.Type, visiting map[reflect.Type]bool, walk secretFieldWalk, report func(key, reason string)) {
 	for rt.Kind() == reflect.Pointer || rt.Kind() == reflect.Slice || rt.Kind() == reflect.Array || rt.Kind() == reflect.Map {
 		rt = rt.Elem()
 	}
@@ -645,48 +776,80 @@ func untaggedSecretFields(rt reflect.Type, visiting map[reflect.Type]bool, seen 
 		if name == "-" {
 			continue
 		}
-		if field.Anonymous && name == "" {
-			untaggedSecretFields(field.Type, visiting, seen, report)
-			continue
-		}
+		promoted := field.Anonymous && name == ""
 		if name == "" {
 			name = field.Name
 		}
+		key := rt.String() + "." + name
 		if toolutil.IsSecretField(field) {
+			walk.tagged[key] = field.Tag.Get(toolutil.SecretTag)
 			continue
 		}
-		if secretNamedField(rt, name) && secretFieldCarrier(field.Type) {
-			key := rt.String() + "." + name
-			seen[key] = true
+		if promoted {
+			untaggedSecretFields(field.Type, visiting, walk, report)
+			continue
+		}
+		if reason := credentialFieldReason(rt, field, name, walk.write); reason != "" {
+			walk.seen[key] = true
 			if _, excused := secretNamedFieldExceptions[key]; !excused {
-				report(key)
+				report(key, reason)
 			}
 			continue
 		}
-		untaggedSecretFields(field.Type, visiting, seen, report)
+		untaggedSecretFields(field.Type, visiting, walk, report)
 	}
 }
 
-// TestActionInputs_SecretNamedFields_CarryTheSecretTag holds every input type
-// any action of either instance class takes, the gitlab_server group's and
-// the standalone utilities' included, to declaring its credentials: a field
-// whose name says it carries a token, a password, a key or a CI/CD variable's
-// value carries `secret:"true"` or is excused in secretNamedFieldExceptions
-// with the reason it does not. The tag is what a safe-mode preview redacts and
-// what the served input schema marks writeOnly, so a credential left untagged
-// is echoed back in the preview of a blocked call (issue 2000).
-func TestActionInputs_SecretNamedFields_CarryTheSecretTag(t *testing.T) {
-	seen := map[string]bool{}
-	missing := map[string][]string{}
-	// sequential: collects the fields of both instance classes into one map, which the subtests below report once per field
+// secretFieldExpectations are input fields that must carry the secret tag in
+// the mode named, whatever the rule above reads of them: the ones a review of
+// issue 2000 found untagged, each a credential the rule did not then see, and
+// the CI/CD variable value the e2e scenario previews, and the free-form maps
+// and URLs whose credentials only a mode can reach. Removing a tag, or
+// changing its mode, fails the gate even if the rule were narrowed again.
+var secretFieldExpectations = map[string]string{
+	"civariables.CreateInput.value":                      toolutil.SecretTagWhole,
+	"pages.CreateDomainInput.key":                        toolutil.SecretTagWhole,
+	"pages.UpdateDomainInput.key":                        toolutil.SecretTagWhole,
+	"clusteragents.URLConfigCreateInput.client_key":      toolutil.SecretTagWhole,
+	"integrations.JiraConnectSubscribeInput.jwt":         toolutil.SecretTagWhole,
+	"terraformstates.WriteInput.state":                   toolutil.SecretTagWhole,
+	"integrations.SetIntegrationInput.config":            toolutil.SecretTagNames,
+	"integrations.SetGroupIntegrationInput.config":       toolutil.SecretTagNames,
+	"settings.UpdateInput.settings":                      toolutil.SecretTagNames,
+	"pipelinetriggers.RunInput.variables":                toolutil.SecretTagValues,
+	"pipelinetriggers.RunInput.inputs":                   toolutil.SecretTagNames,
+	"pipelines.CreateInput.inputs":                       toolutil.SecretTagNames,
+	"jobs.PlayInput.job_inputs":                          toolutil.SecretTagNames,
+	"projects.ConfigurePullMirrorInput.url":              toolutil.SecretTagURL,
+	"projectimportexport.ImportGitInput.import_url":      toolutil.SecretTagURL,
+	"projectimportexport.ImportFromURLInput.url":         toolutil.SecretTagURL,
+	"projectmirrors.AddInput.url":                        toolutil.SecretTagURL,
+	"projects.CreateInput.import_url":                    toolutil.SecretTagURL,
+	"projects.UpdateInput.import_url":                    toolutil.SecretTagURL,
+	"projectimportexport.ScheduleExportUploadInput.url":  toolutil.SecretTagURL,
+	"projectimportexport.ScheduleExportInput.upload_url": toolutil.SecretTagURL,
+}
+
+// untaggedActionSecretFields walks the input of every action of either
+// instance class with [untaggedSecretFields] into walk, and returns each
+// untagged credential by key with the actions that take it and the reason
+// the rule gave.
+func untaggedActionSecretFields(t *testing.T, walk secretFieldWalk) (missing map[string][]string, reasons map[string]string) {
+	t.Helper()
+	missing = map[string][]string{}
+	reasons = map[string]string{}
+	// sequential: collects the fields of both instance classes into one map, which the caller's subtests report once per field
 	for _, dotcom := range []bool{false, true} {
 		for _, group := range everyDeclaringSpecGroup(t, UnboundClient(dotcom)) {
 			for _, spec := range group.Actions {
 				if spec.Route.InputType == nil {
 					continue
 				}
-				untaggedSecretFields(spec.Route.InputType, map[reflect.Type]bool{}, seen, func(key string) {
+				specWalk := walk
+				specWalk.write = !spec.ReadOnly
+				untaggedSecretFields(spec.Route.InputType, map[reflect.Type]bool{}, specWalk, func(key, reason string) {
 					action := group.ToolName + " " + spec.Name
+					reasons[key] = reason
 					if !slices.Contains(missing[key], action) {
 						missing[key] = append(missing[key], action)
 					}
@@ -694,16 +857,48 @@ func TestActionInputs_SecretNamedFields_CarryTheSecretTag(t *testing.T) {
 			}
 		}
 	}
+	return missing, reasons
+}
+
+// TestActionInputs_SecretNamedFields_CarryTheSecretTag holds every input type
+// any action of either instance class takes, the gitlab_server group's and
+// the standalone utilities' included, to declaring its credentials: a field
+// [credentialFieldReason] reads as carrying a token, a password, a key, a
+// CI/CD variable's value, credentials in a free-form map or in a URL carries
+// the secret tag or is excused in secretNamedFieldExceptions with the reason
+// it does not. The tag is what a safe-mode preview redacts and what the served
+// input schema marks writeOnly, so a credential left untagged is echoed back
+// in the preview of a blocked call (issue 2000). Every tag names a mode
+// [toolutil.SecretTag] defines, and every field of secretFieldExpectations
+// carries the mode it names.
+func TestActionInputs_SecretNamedFields_CarryTheSecretTag(t *testing.T) {
+	walk := secretFieldWalk{tagged: map[string]string{}, seen: map[string]bool{}}
+	missing, reasons := untaggedActionSecretFields(t, walk)
 	for _, key := range slices.Sorted(maps.Keys(missing)) {
 		t.Run(key, func(t *testing.T) {
-			t.Errorf("%s is named like a credential and carries no secret:\"true\" tag (taken by %s); tag it, or excuse it in secretNamedFieldExceptions with the reason it carries none",
-				key, strings.Join(missing[key], ", "))
+			t.Errorf("%s reads as a credential (%s) and carries no secret tag (taken by %s); tag it, or excuse it in secretNamedFieldExceptions with the reason it carries none",
+				key, reasons[key], strings.Join(missing[key], ", "))
 		})
 	}
 	for _, key := range slices.Sorted(maps.Keys(secretNamedFieldExceptions)) {
 		t.Run("exception "+key, func(t *testing.T) {
-			if !seen[key] {
+			if !walk.seen[key] {
 				t.Errorf("secretNamedFieldExceptions excuses %s, which no action input declares untagged; remove the entry", key)
+			}
+		})
+	}
+	known := []string{toolutil.SecretTagWhole, toolutil.SecretTagValues, toolutil.SecretTagNames, toolutil.SecretTagURL}
+	for _, key := range slices.Sorted(maps.Keys(walk.tagged)) {
+		t.Run("tag "+key, func(t *testing.T) {
+			if !slices.Contains(known, walk.tagged[key]) {
+				t.Errorf("%s carries secret:%q, which names no mode; use one of %v", key, walk.tagged[key], known)
+			}
+		})
+	}
+	for _, key := range slices.Sorted(maps.Keys(secretFieldExpectations)) {
+		t.Run("expected "+key, func(t *testing.T) {
+			if got, tagged := walk.tagged[key]; !tagged || got != secretFieldExpectations[key] {
+				t.Errorf("%s carries secret:%q (tagged %v), want secret:%q", key, got, tagged, secretFieldExpectations[key])
 			}
 		})
 	}

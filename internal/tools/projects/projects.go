@@ -137,7 +137,7 @@ type CreateInput struct {
 	InitializeWithReadme bool     `json:"initialize_with_readme,omitempty" jsonschema:"Initialize with a README"`
 	DefaultBranch        string   `json:"default_branch,omitempty" jsonschema:"Default branch name. GitLab applies it only together with initialize_with_readme. A project created without a README is empty and takes the instance's default branch name whatever is sent here"`
 	Topics               []string `json:"topics,omitempty" jsonschema:"Topic tags for the project"`
-	ImportURL            string   `json:"import_url,omitempty" jsonschema:"URL to import repository from"`
+	ImportURL            string   `json:"import_url,omitempty" jsonschema:"URL to import repository from" secret:"url"`
 	RepositoryStorage    string   `json:"repository_storage,omitempty" jsonschema:"Repository storage shard name (admin only)"`
 
 	// Template provisioning
@@ -642,7 +642,7 @@ type UpdateInput struct {
 
 	// Basic metadata (additive 1:1 SDK parity)
 	Path              string   `json:"path,omitempty" jsonschema:"New project path slug"`
-	ImportURL         string   `json:"import_url,omitempty" tier:"premium" jsonschema:"URL to import/mirror repository from"`
+	ImportURL         string   `json:"import_url,omitempty" tier:"premium" jsonschema:"URL to import/mirror repository from" secret:"url"`
 	RepositoryStorage string   `json:"repository_storage,omitempty" jsonschema:"Repository storage shard name (admin only)"`
 	TagList           []string `json:"tag_list,omitempty" jsonschema:"Project tags (deprecated: use topics). Pass [] to remove every tag. Omit the field to leave them untouched"`
 
