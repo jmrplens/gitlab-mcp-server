@@ -6,6 +6,7 @@ package toolutil
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"reflect"
 	"strings"
@@ -240,30 +241,37 @@ func TestCapturedWrites_OtherAnswers_ReadTheObject(t *testing.T) {
 // that changed nothing: a mistyped field, an empty object, an intermediary's
 // own body, a note, and either key missing or null. GitLab sends both keys
 // on every such answer. Each error is told apart as an answer to a write
-// GitLab ran, which [ClassifyError] describes as one not to resend.
+// GitLab ran, which [ClassifyError] describes as one not to resend, and an
+// edit's as one that deleted note 100. These are the bodies client-go
+// decodes as a note or a discussion without error; one it cannot decode
+// fails the SDK call before any reader runs, and
+// TestCommandsOnlyDecodeError_A202TheSDKCouldNotDecode_IsTheUnreadableAnswer
+// covers that path.
 func TestCapturedWrites_MalformedCommandsOnlyAnswer_IsADecodeError(t *testing.T) {
 	accepted := answeredWith(http.StatusAccepted)
+	editMessage := fmt.Sprintf(commandsOnlyEditUnreadableFormat, 100, 100)
 	readers := []struct {
 		name string
+		want string
 		read func(*gitlabclient.ResponseCapture) error
 	}{
-		{name: "note", read: func(c *gitlabclient.ResponseCapture) error {
+		{name: "note", want: CommandsOnlyAnswerUnreadableMessage, read: func(c *gitlabclient.ResponseCapture) error {
 			_, err := CapturedNoteWrite(accepted, c)
 			return err
 		}},
-		{name: "thread", read: func(c *gitlabclient.ResponseCapture) error {
+		{name: "thread", want: CommandsOnlyAnswerUnreadableMessage, read: func(c *gitlabclient.ResponseCapture) error {
 			_, err := CapturedDiscussionWrite(accepted, c)
 			return err
 		}},
-		{name: "not a note", read: func(c *gitlabclient.ResponseCapture) error {
+		{name: "not a note", want: CommandsOnlyAnswerUnreadableMessage, read: func(c *gitlabclient.ResponseCapture) error {
 			_, _, err := CapturedCommandsOnly(accepted, c)
 			return err
 		}},
-		{name: "edit", read: func(c *gitlabclient.ResponseCapture) error {
+		{name: "edit", want: editMessage, read: func(c *gitlabclient.ResponseCapture) error {
 			_, err := CapturedNoteEdit(accepted, c, 100)
 			return err
 		}},
-		{name: "thread note edit", read: func(c *gitlabclient.ResponseCapture) error {
+		{name: "thread note edit", want: editMessage, read: func(c *gitlabclient.ResponseCapture) error {
 			_, err := CapturedThreadNoteEdit[packageThreadNote]("op", &gl.Note{}, accepted, c, 100)
 			if err != nil && !strings.Contains(err.Error(), "op") {
 				t.Errorf("CapturedThreadNoteEdit() error = %v, want it to name the operation", err)
@@ -293,8 +301,8 @@ func TestCapturedWrites_MalformedCommandsOnlyAnswer_IsADecodeError(t *testing.T)
 					if !errors.Is(err, ErrCommandsOnlyAnswerUnreadable) {
 						t.Fatalf("error = %v, want one wrapping ErrCommandsOnlyAnswerUnreadable", err)
 					}
-					if got := ClassifyError(err); got != CommandsOnlyAnswerUnreadableMessage {
-						t.Errorf("ClassifyError() = %q, want the commands-ran message", got)
+					if got := ClassifyError(err); got != reader.want {
+						t.Errorf("ClassifyError() = %q, want %q", got, reader.want)
 					}
 				})
 			}
@@ -351,26 +359,37 @@ func TestCapturedNoteEdit_CommandsOnlyAnswer_NamesTheDeletedNote(t *testing.T) {
 	}
 }
 
-// TestCommandsOnlyOutputs_Marshal_PublishNoIDOrNoteTimes verifies what the
-// structured result of a commands-only answer carries: no `id`, `body` or
-// note times, which published as zeros read as a note or thread with ID 0
-// that a model could go on to read, edit or delete, and the deleted note's
-// ID only on an edit.
-func TestCommandsOnlyOutputs_Marshal_PublishNoIDOrNoteTimes(t *testing.T) {
+// TestCommandsOnlyOutputs_Marshal_PublishTheCommandsAndTheShapesFlags pins
+// the whole structured result of a commands-only answer, shape by shape: the
+// commands' changes and status, the deleted note's ID on an edit, and the
+// flags each shape always publishes, every one false. No `id`, `author`,
+// `body` or note time is published, since as zeros they read as a note or
+// thread with ID 0 that a model could go on to read, edit or delete. The
+// documents are the ones the output format page shows and
+// testutil.AssertNoteCommandsOnly holds every handler to, so a field added to
+// a shape without omitempty fails here first.
+func TestCommandsOnlyOutputs_Marshal_PublishTheCommandsAndTheShapesFlags(t *testing.T) {
 	status := commandsOnlyStatus()
 	created := NoteExtra{CommandsChanges: map[string]any{"add_label_ids": []int{1}}, QuickActions: &status}
 	edited := created
 	edited.DeletedNoteID = 100
+	const commands = `"commands_changes":{"add_label_ids":[1]},"quick_actions_status":{"commands_only":true,"messages":["Added ~bug label."]}`
+	const noteFlags = `"system":false,"internal":false,"confidential":false,"imported":false,`
+	const threadNoteFlags = `"resolved":false,"resolvable":false,` + noteFlags
 	outputs := []struct {
-		name        string
-		out         any
-		wantDeleted bool
+		name string
+		out  any
+		want string
 	}{
-		{name: "note", out: NoteOutputFromGitLab(&gl.Note{}, created)},
-		{name: "note edit", out: NoteOutputFromGitLab(&gl.Note{}, edited), wantDeleted: true},
-		{name: "thread note", out: DiscussionThreadNoteOutputFromGitLab(&gl.Note{}, created)},
-		{name: "thread note edit", out: DiscussionThreadNoteOutputFromGitLab(&gl.Note{}, edited), wantDeleted: true},
-		{name: "thread", out: DiscussionThreadOutputFromGitLab(&gl.Discussion{}, DiscussionExtra{CommandsChanges: created.CommandsChanges, QuickActions: &status})},
+		{name: "note", out: NoteOutputFromGitLab(&gl.Note{}, created), want: `{` + noteFlags + commands + `}`},
+		{name: "note edit", out: NoteOutputFromGitLab(&gl.Note{}, edited), want: `{` + noteFlags + commands + `,"deleted_note_id":100}`},
+		{name: "thread note", out: DiscussionThreadNoteOutputFromGitLab(&gl.Note{}, created), want: `{` + threadNoteFlags + commands + `}`},
+		{name: "thread note edit", out: DiscussionThreadNoteOutputFromGitLab(&gl.Note{}, edited), want: `{` + threadNoteFlags + commands + `,"deleted_note_id":100}`},
+		{
+			name: "thread",
+			out:  DiscussionThreadOutputFromGitLab(&gl.Discussion{}, DiscussionExtra{CommandsChanges: created.CommandsChanges, QuickActions: &status}),
+			want: `{"individual_note":false,"resolvable":false,"notes":[],` + commands + `}`,
+		},
 	}
 	for _, tc := range outputs {
 		t.Run(tc.name, func(t *testing.T) {
@@ -378,14 +397,64 @@ func TestCommandsOnlyOutputs_Marshal_PublishNoIDOrNoteTimes(t *testing.T) {
 			if err != nil {
 				t.Fatalf("json.Marshal() error = %v", err)
 			}
-			got := string(raw)
-			for _, key := range []string{`"id":`, `"body":`, `"created_at":`, `"updated_at":`} {
-				if strings.Contains(got, key) {
-					t.Errorf("published %s, want no %s", got, key)
-				}
+			if string(raw) != tc.want {
+				t.Errorf("published %s\nwant      %s", raw, tc.want)
 			}
-			if strings.Contains(got, `"deleted_note_id":100`) != tc.wantDeleted {
-				t.Errorf("published %s, want deleted_note_id present = %v", got, tc.wantDeleted)
+		})
+	}
+}
+
+// TestCommandsOnlyDecodeError_A202TheSDKCouldNotDecode_IsTheUnreadableAnswer
+// verifies the reader of the SDK call's own error. client-go decodes a 2xx
+// body as the write's object and fails the call when it cannot, an empty
+// body included, so a 202 GitLab answered after running the quick actions
+// reaches the handler as an error: that error wraps
+// [ErrCommandsOnlyAnswerUnreadable] and the cause, and [ClassifyError] says
+// the write ran, naming the note an edit deleted. Any other status, a nil
+// response (the request never answered) and a nil error are returned as they
+// are, so the handler's own wrapping and hints still apply to them.
+func TestCommandsOnlyDecodeError_A202TheSDKCouldNotDecode_IsTheUnreadableAnswer(t *testing.T) {
+	cause := errors.New("EOF")
+	accepted := answeredWith(http.StatusAccepted)
+
+	created := CommandsOnlyDecodeError(accepted, cause)
+	if !errors.Is(created, ErrCommandsOnlyAnswerUnreadable) || !errors.Is(created, cause) {
+		t.Fatalf("CommandsOnlyDecodeError() = %v, want the sentinel and the cause", created)
+	}
+	if got := ClassifyError(created); got != CommandsOnlyAnswerUnreadableMessage {
+		t.Errorf("ClassifyError() = %q, want the create's message", got)
+	}
+	if got, want := created.Error(), ErrCommandsOnlyAnswerUnreadable.Error()+": EOF"; got != want {
+		t.Errorf("Error() = %q, want %q", got, want)
+	}
+
+	edited := CommandsOnlyEditDecodeError(accepted, cause, 100)
+	if got, want := ClassifyError(edited), fmt.Sprintf(commandsOnlyEditUnreadableFormat, 100, 100); got != want {
+		t.Errorf("ClassifyError() = %q, want %q", got, want)
+	}
+	wrapped := WrapErrWithStatusHint("issueNoteUpdate", edited, http.StatusForbidden, "only the note author can edit a note")
+	said := wrapped.Error()
+	if strings.Count(said, "Note 100 no longer exists") != 1 || strings.Contains(said, "Suggestion:") || !strings.HasPrefix(said, "issueNoteUpdate: GitLab accepted the edit of note 100") {
+		t.Errorf("WrapErrWithStatusHint() = %q, want the edit's message once under the operation and no hint", said)
+	}
+
+	others := []struct {
+		name string
+		resp *gl.Response
+		err  error
+	}{
+		{name: "a 201", resp: answeredWith(http.StatusCreated), err: cause},
+		{name: "a 404", resp: answeredWith(http.StatusNotFound), err: cause},
+		{name: "no response", resp: nil, err: cause},
+		{name: "no error", resp: accepted, err: nil},
+	}
+	for _, tc := range others {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := CommandsOnlyDecodeError(tc.resp, tc.err); !errors.Is(got, tc.err) || errors.Is(got, ErrCommandsOnlyAnswerUnreadable) {
+				t.Errorf("CommandsOnlyDecodeError() = %v, want %v unchanged", got, tc.err)
+			}
+			if got := CommandsOnlyEditDecodeError(tc.resp, tc.err, 100); !errors.Is(got, tc.err) || errors.Is(got, ErrCommandsOnlyAnswerUnreadable) {
+				t.Errorf("CommandsOnlyEditDecodeError() = %v, want %v unchanged", got, tc.err)
 			}
 		})
 	}

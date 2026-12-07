@@ -214,31 +214,50 @@ func listNotes(ctx context.Context, client *gitlabclient.Client, path string, qu
 	return out, toolutil.PaginationFromResponse(resp), nil
 }
 
-// noteReader reads what the captured answer to a request for one note adds
-// to client-go's decode, given the response it came with.
-type noteReader func(*gl.Response, *gitlabclient.ResponseCapture) (toolutil.NoteExtra, error)
+// noteReader reads the answer to a request for one note: extra reads what
+// the captured answer adds to client-go's decode, given the response it came
+// with, and failed is what the request returns when client-go's call failed
+// on that response, given its error.
+type noteReader struct {
+	extra  func(*gl.Response, *gitlabclient.ResponseCapture) (toolutil.NoteExtra, error)
+	failed func(*gl.Response, error) error
+}
 
 // readNote is the noteReader of a read, which GitLab answers with the note
 // alone: only a write can be answered with the commands-only 202, so a read
-// never reads one.
-func readNote(_ *gl.Response, captured *gitlabclient.ResponseCapture) (toolutil.NoteExtra, error) {
-	return toolutil.CapturedNote(captured)
+// never reads one, and a failed read is client-go's error as it is.
+var readNote = noteReader{
+	extra: func(_ *gl.Response, captured *gitlabclient.ResponseCapture) (toolutil.NoteExtra, error) {
+		return toolutil.CapturedNote(captured)
+	},
+	failed: func(_ *gl.Response, err error) error { return err },
 }
+
+// writeNote is the noteReader of a create, which GitLab answers with its
+// commands-only 202 rather than a note when the body held only quick
+// actions ([toolutil.CapturedNoteWrite]); a 202 client-go could not decode
+// is that answer unread ([toolutil.CommandsOnlyDecodeError]).
+var writeNote = noteReader{extra: toolutil.CapturedNoteWrite, failed: toolutil.CommandsOnlyDecodeError}
 
 // readNoteEdit is the noteReader of an edit of the note noteID, which GitLab
 // deletes when the new body held only quick actions, answering with the
-// commands-only 202 that [toolutil.CapturedNoteEdit] names it in.
+// commands-only 202 that [toolutil.CapturedNoteEdit] names it in, and that
+// [toolutil.CommandsOnlyEditDecodeError] names it in when client-go could
+// not decode it.
 func readNoteEdit(noteID int64) noteReader {
-	return func(resp *gl.Response, captured *gitlabclient.ResponseCapture) (toolutil.NoteExtra, error) {
-		return toolutil.CapturedNoteEdit(resp, captured, noteID)
+	return noteReader{
+		extra: func(resp *gl.Response, captured *gitlabclient.ResponseCapture) (toolutil.NoteExtra, error) {
+			return toolutil.CapturedNoteEdit(resp, captured, noteID)
+		},
+		failed: func(resp *gl.Response, err error) error {
+			return toolutil.CommandsOnlyEditDecodeError(resp, err, noteID)
+		},
 	}
 }
 
 // doNote sends a request answered with one note and decodes it with what the
-// captured answer adds, as read reads it: [readNote] for a read,
-// [toolutil.CapturedNoteWrite] for a create, which GitLab answers with its
-// commands-only 202 rather than a note when the body held only quick
-// actions, and [readNoteEdit] for an edit, which it answers the same way.
+// captured answer adds, as read reads it: [readNote] for a read, [writeNote]
+// for a create and [readNoteEdit] for an edit.
 func doNote(ctx context.Context, client *gitlabclient.Client, method, path string, body any, read noteReader) (toolutil.NoteOutput, error) {
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	req, err := client.GL().NewRequest(method, path, body, []gl.RequestOptionFunc{gl.WithContext(ctx)})
@@ -248,9 +267,9 @@ func doNote(ctx context.Context, client *gitlabclient.Client, method, path strin
 	note := new(gl.Note)
 	resp, err := client.GL().Do(req, note)
 	if err != nil {
-		return toolutil.NoteOutput{}, err
+		return toolutil.NoteOutput{}, read.failed(resp, err)
 	}
-	extra, err := read(resp, captured)
+	extra, err := read.extra(resp, captured)
 	if err != nil {
 		return toolutil.NoteOutput{}, err
 	}
@@ -409,7 +428,7 @@ func CreateProject(ctx context.Context, client *gitlabclient.Client, input Creat
 		return NoteOutput{}, err
 	}
 	path := fmt.Sprintf(projectNotesPathFormat, gl.PathEscape(input.ProjectID.String()), input.WorkItemIID)
-	out, err := doNote(ctx, client, http.MethodPost, path, body, toolutil.CapturedNoteWrite)
+	out, err := doNote(ctx, client, http.MethodPost, path, body, writeNote)
 	if err != nil {
 		return NoteOutput{}, wrapCreate(op, err, hintProjectWorkItem)
 	}
@@ -428,7 +447,7 @@ func CreateNamespace(ctx context.Context, client *gitlabclient.Client, input Nam
 		return NamespaceNoteOutput{}, err
 	}
 	path := fmt.Sprintf(namespaceNotesPathFormat, gl.PathEscape(input.NamespaceID.String()), input.WorkItemIID)
-	out, err := doNote(ctx, client, http.MethodPost, path, body, toolutil.CapturedNoteWrite)
+	out, err := doNote(ctx, client, http.MethodPost, path, body, writeNote)
 	if err != nil {
 		return NamespaceNoteOutput{}, wrapCreate(op, err, hintNamespaceWorkItem)
 	}

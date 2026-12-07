@@ -452,6 +452,15 @@ func DiscussionThreadOutputFromGitLab(d *gl.Discussion, extra DiscussionExtra) D
 	}
 }
 
+// DiscussionThreadOutputAs converts one discussion with what its captured
+// answer adds into T, the thread type the caller's package declares over
+// [DiscussionThreadOutput] (see convertShape). It is the conversion
+// [CapturedThreadWrite] ends with, for a caller that reads the extra itself
+// and wraps the reader's error under its own operation once.
+func DiscussionThreadOutputAs[T any](d *gl.Discussion, extra DiscussionExtra) T {
+	return convertShape[T](DiscussionThreadOutputFromGitLab(d, extra))
+}
+
 // DiscussionThreadOutputsFromGitLab converts a list of discussions with the
 // extras the captured list answer holds for each, by position, into T, the
 // thread type the caller's package declares over [DiscussionThreadOutput]

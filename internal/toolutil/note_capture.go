@@ -58,23 +58,96 @@ type noteCommandsEntity struct {
 var ErrCommandsOnlyAnswerUnreadable = errors.New("the 202 answer GitLab gave to quick actions alone could not be read")
 
 // CommandsOnlyAnswerUnreadableMessage is what [ClassifyError] says of an
-// error wrapping [ErrCommandsOnlyAnswerUnreadable].
+// error wrapping [ErrCommandsOnlyAnswerUnreadable] for a create, a reply or a
+// commit comment.
 const CommandsOnlyAnswerUnreadableMessage = "GitLab accepted the note (HTTP 202), which it does only after running every quick action the body held and keeping no note, but its answer could not be read. " +
 	"Do not send the note again, which would run its quick actions again; read the item the note was written on to see what they changed"
+
+// commandsOnlyEditUnreadableFormat is what [ClassifyError] says of the same
+// error for an edit, given the note twice. GitLab deletes the note an edit
+// names when the new body held only quick actions
+// (Notes::UpdateService#delete_note), so the message says the ID the caller
+// holds names nothing any more, or its next edit or delete of it reads as a
+// note that went missing.
+const commandsOnlyEditUnreadableFormat = "GitLab accepted the edit of note %d (HTTP 202), which it does only after running every quick action the new body held and deleting that note, but its answer could not be read. " +
+	"Note %d no longer exists, so no note action can read, edit or delete it. " +
+	"Do not send the edit again, which would run its quick actions again; read the item the note was written on to see what they changed"
+
+// commandsOnlyUnreadableError is the error a write reports when GitLab
+// answered it 202, its commands-only answer, with a body this server could
+// not read: it matches [ErrCommandsOnlyAnswerUnreadable] and carries the
+// cause, and for an edit the note GitLab deleted, which [ClassifyError]
+// names.
+type commandsOnlyUnreadableError struct {
+	deletedNoteID int64
+	cause         error
+}
+
+// Error reports the sentinel's text and the cause.
+func (e *commandsOnlyUnreadableError) Error() string {
+	return ErrCommandsOnlyAnswerUnreadable.Error() + ": " + e.cause.Error()
+}
+
+// Unwrap answers both the sentinel and the cause, so errors.Is finds either.
+func (e *commandsOnlyUnreadableError) Unwrap() []error {
+	return []error{ErrCommandsOnlyAnswerUnreadable, e.cause}
+}
+
+// commandsOnlyUnreadableDescription is what [ClassifyError] says of err,
+// known to wrap [ErrCommandsOnlyAnswerUnreadable]: the edit's message when
+// it names the note GitLab deleted, the create's otherwise.
+func commandsOnlyUnreadableDescription(err error) string {
+	var unreadable *commandsOnlyUnreadableError
+	if errors.As(err, &unreadable) && unreadable.deletedNoteID != 0 {
+		return fmt.Sprintf(commandsOnlyEditUnreadableFormat, unreadable.deletedNoteID, unreadable.deletedNoteID)
+	}
+	return CommandsOnlyAnswerUnreadableMessage
+}
+
+// CommandsOnlyDecodeError is what a note write whose SDK call failed
+// returns in place of err, the call's error, before wrapping it. client-go
+// decodes every 2xx body as the write's object and returns the decode's
+// error with the response, so a 202 whose body is empty or not JSON never
+// reaches the capture readers: the call itself fails. GitLab answers 202 only
+// after running every quick action the body held, so for that status the
+// error wraps [ErrCommandsOnlyAnswerUnreadable], which [ClassifyError]
+// describes as a write that ran and must not be sent again. Any other answer
+// returns err unchanged, so the caller's wrapping and hints apply as before.
+func CommandsOnlyDecodeError(resp *gl.Response, err error) error {
+	return commandsOnlyDecodeError(resp, err, 0)
+}
+
+// CommandsOnlyEditDecodeError is [CommandsOnlyDecodeError] for an edit of
+// the note noteID, which GitLab deleted when it answered 202, so the error
+// names that note as gone (see [CapturedNoteEdit]).
+func CommandsOnlyEditDecodeError(resp *gl.Response, err error, noteID int64) error {
+	return commandsOnlyDecodeError(resp, err, noteID)
+}
+
+// commandsOnlyDecodeError is the two above, deletedNoteID 0 for a write that
+// deleted no note.
+func commandsOnlyDecodeError(resp *gl.Response, err error, deletedNoteID int64) error {
+	if err == nil || resp == nil || resp.StatusCode != http.StatusAccepted {
+		return err
+	}
+	return &commandsOnlyUnreadableError{deletedNoteID: deletedNoteID, cause: err}
+}
 
 // capturedNoteCommands reads GitLab's commands-only answer when resp is one,
 // reporting false for any other answer, and an error wrapping
 // [ErrCommandsOnlyAnswerUnreadable] for a 202 whose body is not that answer.
-func capturedNoteCommands(resp *gl.Response, capture *gitlabclient.ResponseCapture) (noteCommands, bool, error) {
+// deletedNoteID is the note an edit named, which that error names as gone,
+// and 0 for any other write.
+func capturedNoteCommands(resp *gl.Response, capture *gitlabclient.ResponseCapture, deletedNoteID int64) (noteCommands, bool, error) {
 	if resp == nil || resp.StatusCode != http.StatusAccepted {
 		return noteCommands{}, false, nil
 	}
 	entity, err := capturedOne[noteCommandsEntity](capture)
 	if err != nil {
-		return noteCommands{}, false, fmt.Errorf("%w: %w", ErrCommandsOnlyAnswerUnreadable, err)
+		return noteCommands{}, false, &commandsOnlyUnreadableError{deletedNoteID: deletedNoteID, cause: err}
 	}
 	if entity.CommandsChanges == nil || entity.Summary == nil {
-		return noteCommands{}, false, fmt.Errorf("%w: the body carries no commands_changes object and summary array", ErrCommandsOnlyAnswerUnreadable)
+		return noteCommands{}, false, &commandsOnlyUnreadableError{deletedNoteID: deletedNoteID, cause: errors.New("the body carries no commands_changes object and summary array")}
 	}
 	return noteCommands{CommandsChanges: *entity.CommandsChanges, Summary: *entity.Summary}, true, nil
 }
@@ -90,7 +163,7 @@ func (c noteCommands) status() *QuickActionsStatusOutput {
 // answer it returns the commands' changes and status, and for any other a
 // nil status, so the caller reads its object as before.
 func CapturedCommandsOnly(resp *gl.Response, capture *gitlabclient.ResponseCapture) (map[string]any, *QuickActionsStatusOutput, error) {
-	answer, commandsOnly, err := capturedNoteCommands(resp, capture)
+	answer, commandsOnly, err := capturedNoteCommands(resp, capture, 0)
 	if err != nil || !commandsOnly {
 		return nil, nil, err
 	}
@@ -103,14 +176,7 @@ func CapturedCommandsOnly(resp *gl.Response, capture *gitlabclient.ResponseCaptu
 // [DiscussionThreadNoteOutputFromGitLab] publish in place of a note, and for
 // any other the note's extra.
 func CapturedNoteWrite(resp *gl.Response, capture *gitlabclient.ResponseCapture) (NoteExtra, error) {
-	answer, commandsOnly, err := capturedNoteCommands(resp, capture)
-	if err != nil {
-		return NoteExtra{}, err
-	}
-	if !commandsOnly {
-		return CapturedNote(capture)
-	}
-	return NoteExtra{CommandsChanges: answer.CommandsChanges, QuickActions: answer.status()}, nil
+	return capturedNoteWrite(resp, capture, 0)
 }
 
 // CapturedNoteEdit is [CapturedNoteWrite] for an edit of the note noteID.
@@ -118,13 +184,23 @@ func CapturedNoteWrite(resp *gl.Response, capture *gitlabclient.ResponseCapture)
 // same commands-only 202 as a create, but it has deleted the note being
 // edited by then (Notes::UpdateService#delete_note), so the extra also names
 // noteID as the note that is gone and the converters publish it as
-// `deleted_note_id`. Any other answer reads as [CapturedNoteWrite] reads it.
+// `deleted_note_id`, and a 202 that cannot be read is an error naming it.
+// Any other answer reads as [CapturedNoteWrite] reads it.
 func CapturedNoteEdit(resp *gl.Response, capture *gitlabclient.ResponseCapture, noteID int64) (NoteExtra, error) {
-	extra, err := CapturedNoteWrite(resp, capture)
-	if err == nil && extra.QuickActions != nil {
-		extra.DeletedNoteID = noteID
+	return capturedNoteWrite(resp, capture, noteID)
+}
+
+// capturedNoteWrite is the two above, deletedNoteID 0 for a create or a
+// reply.
+func capturedNoteWrite(resp *gl.Response, capture *gitlabclient.ResponseCapture, deletedNoteID int64) (NoteExtra, error) {
+	answer, commandsOnly, err := capturedNoteCommands(resp, capture, deletedNoteID)
+	if err != nil {
+		return NoteExtra{}, err
 	}
-	return extra, err
+	if !commandsOnly {
+		return CapturedNote(capture)
+	}
+	return NoteExtra{CommandsChanges: answer.CommandsChanges, QuickActions: answer.status(), DeletedNoteID: deletedNoteID}, nil
 }
 
 // CapturedDiscussionWrite is [CapturedDiscussion] for a thread create, which
@@ -132,7 +208,7 @@ func CapturedNoteEdit(resp *gl.Response, capture *gitlabclient.ResponseCapture, 
 // quick actions: no thread is opened then, and the extra carries the
 // commands' changes and status for [DiscussionThreadOutputFromGitLab].
 func CapturedDiscussionWrite(resp *gl.Response, capture *gitlabclient.ResponseCapture) (DiscussionExtra, error) {
-	answer, commandsOnly, err := capturedNoteCommands(resp, capture)
+	answer, commandsOnly, err := capturedNoteCommands(resp, capture, 0)
 	if err != nil {
 		return DiscussionExtra{}, err
 	}
@@ -183,7 +259,7 @@ func CapturedThreadWrite[T any](op string, d *gl.Discussion, resp *gl.Response, 
 		var zero T
 		return zero, WrapErr(op, err)
 	}
-	return convertShape[T](DiscussionThreadOutputFromGitLab(d, extra)), nil
+	return DiscussionThreadOutputAs[T](d, extra), nil
 }
 
 // CapturedThreads does the same for a list of discussions, pairing each with

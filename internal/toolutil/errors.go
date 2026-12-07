@@ -319,7 +319,7 @@ func ClassifyError(err error) string {
 	// again. Checked before the network branches, which match the text of the
 	// error, and the decode error quotes GitLab's body.
 	if errors.Is(err, ErrCommandsOnlyAnswerUnreadable) {
-		return CommandsOnlyAnswerUnreadableMessage
+		return commandsOnlyUnreadableDescription(err)
 	}
 
 	// Network-level errors (connection refused, DNS, timeout, TLS)

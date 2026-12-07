@@ -4128,6 +4128,22 @@ func TestList_UntilThatIsNotATimestamp_IsRefusedBeforeAnyRequest(t *testing.T) {
 	}
 }
 
+// TestPostComment_UnreadableCommandsOnlyAnswer_SaysTheCommentRan verifies
+// that a comment GitLab answers with 202 and a body client-go cannot decode
+// fails as a write that ran and must not be sent again, rather than as a
+// failed comment a model would retry, running its quick actions twice.
+// client-go fails the call itself on such a body, so this is the handler's
+// error branch, not the capture reader.
+func TestPostComment_UnreadableCommandsOnlyAnswer_SaysTheCommentRan(t *testing.T) {
+	for bodyName, body := range testutil.UnreadableCommandsOnlyBodies {
+		t.Run(bodyName, func(t *testing.T) {
+			client := testutil.NewTestClient(t, testutil.NoteAcceptedHandler(body))
+			_, err := PostComment(t.Context(), client, PostCommentInput{ProjectID: "42", SHA: "abc", Note: "/tag v1.0.0"})
+			testutil.AssertCommandsOnlyUnreadable(t, err, 0)
+		})
+	}
+}
+
 // TestPostComment_CommandsOnlyBody_PublishesTheCommandsAndNoComment verifies
 // that a comment GitLab answers with its commands-only 202, a body of quick
 // actions alone that it ran and kept as no comment, publishes what the

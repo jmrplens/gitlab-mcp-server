@@ -124,6 +124,7 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	n, resp, err := client.GL().Notes.CreateMergeRequestNote(string(input.ProjectID), input.MRIID, opts, gl.WithContext(ctx))
 	if err != nil {
+		err = toolutil.CommandsOnlyDecodeError(resp, err)
 		return Output{}, toolutil.WrapErrWithStatusHint("mrNoteCreate", err, http.StatusNotFound,
 			"verify project_id and merge_request_iid with merge_request.get; creating notes requires Reporter role or higher")
 	}
@@ -195,6 +196,7 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 		Body: new(toolutil.NormalizeText(input.Body)),
 	}, gl.WithContext(ctx))
 	if err != nil {
+		err = toolutil.CommandsOnlyEditDecodeError(resp, err, input.NoteID)
 		return Output{}, toolutil.WrapErrWithStatusHint("mrNoteUpdate", err, http.StatusForbidden,
 			"only the note author can edit a note. System notes cannot be edited")
 	}

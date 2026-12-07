@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"maps"
 	"net/http"
 	"strings"
 	"sync/atomic"
@@ -431,34 +432,54 @@ func TestWrites_CommandsOnlyBody_PublishTheCommandsAndNoNote(t *testing.T) {
 		})
 	}
 
-	malformed := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		testutil.RespondJSON(w, http.StatusAccepted, `{}`)
-	}))
-	refusals := []struct {
-		name  string
-		op    string
-		write func() error
-	}{
-		{name: "create", op: "work_item_discussion_create", write: func() error {
-			_, err := CreateProject(t.Context(), malformed, CreateInput{ProjectID: "1", WorkItemIID: 1, Body: "/label ~bug"})
-			return err
-		}},
-		{name: "reply", op: "work_item_discussion_note_create", write: func() error {
-			_, err := NoteCreateProject(t.Context(), malformed, NoteCreateInput{ProjectID: "1", WorkItemIID: 1, ReplyFields: reply})
-			return err
-		}},
-		{name: "update", op: "work_item_discussion_note_update", write: func() error {
-			_, err := NoteUpdateProject(t.Context(), malformed, NoteUpdateInput{ProjectID: "1", WorkItemIID: 1, NoteUpdateFields: edit})
-			return err
-		}},
-	}
-	for _, tc := range refusals {
-		t.Run("malformed 202 "+tc.name, func(t *testing.T) {
-			err := tc.write()
-			if err == nil || !strings.Contains(err.Error(), tc.op) || !strings.Contains(err.Error(), "Do not send the note again") {
-				t.Errorf("%s() on a 202 that is not GitLab's entity = %v, want an error under %s saying the quick actions ran", tc.name, err, tc.op)
-			}
-		})
+	// A 202 that is not GitLab's entity: `{}`, which client-go decodes as a
+	// zero thread or note and the capture reader refuses, and the bodies
+	// client-go cannot decode at all, which fail the call before any reader
+	// runs. Either is said once, under the write's operation.
+	bodies := map[string]string{"an empty object": `{}`}
+	maps.Copy(bodies, testutil.UnreadableCommandsOnlyBodies)
+	for bodyName, body := range bodies {
+		malformed := testutil.NewTestClient(t, testutil.NoteAcceptedHandler(body))
+		refusals := []struct {
+			name    string
+			op      string
+			deleted int64
+			write   func() error
+		}{
+			{name: "create", op: "work_item_discussion_create", write: func() error {
+				_, err := CreateProject(t.Context(), malformed, CreateInput{ProjectID: "1", WorkItemIID: 1, Body: "/label ~bug"})
+				return err
+			}},
+			{name: "namespace create", op: "namespace_work_item_discussion_create", write: func() error {
+				_, err := CreateNamespace(t.Context(), malformed, NamespaceCreateInput{NamespaceID: "1", WorkItemIID: 1, Body: "/label ~bug"})
+				return err
+			}},
+			{name: "reply", op: "work_item_discussion_note_create", write: func() error {
+				_, err := NoteCreateProject(t.Context(), malformed, NoteCreateInput{ProjectID: "1", WorkItemIID: 1, ReplyFields: reply})
+				return err
+			}},
+			{name: "namespace reply", op: "namespace_work_item_discussion_note_create", write: func() error {
+				_, err := NoteCreateNamespace(t.Context(), malformed, NamespaceNoteCreateInput{NamespaceID: "1", WorkItemIID: 1, ReplyFields: reply})
+				return err
+			}},
+			{name: "update", op: "work_item_discussion_note_update", deleted: 21, write: func() error {
+				_, err := NoteUpdateProject(t.Context(), malformed, NoteUpdateInput{ProjectID: "1", WorkItemIID: 1, NoteUpdateFields: edit})
+				return err
+			}},
+			{name: "namespace update", op: "namespace_work_item_discussion_note_update", deleted: 21, write: func() error {
+				_, err := NoteUpdateNamespace(t.Context(), malformed, NamespaceNoteUpdateInput{NamespaceID: "1", WorkItemIID: 1, NoteUpdateFields: edit})
+				return err
+			}},
+		}
+		for _, tc := range refusals {
+			t.Run("202 with "+bodyName+" "+tc.name, func(t *testing.T) {
+				err := tc.write()
+				testutil.AssertCommandsOnlyUnreadable(t, err, tc.deleted)
+				if err != nil && !strings.HasPrefix(err.Error(), tc.op+": ") {
+					t.Errorf("%s() error = %v, want it under %s", tc.name, err, tc.op)
+				}
+			})
+		}
 	}
 }
 

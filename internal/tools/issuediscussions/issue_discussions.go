@@ -173,6 +173,7 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	d, resp, err := client.GL().Discussions.CreateIssueDiscussion(string(input.ProjectID), input.IssueIID, opts, gl.WithContext(ctx))
 	if err != nil {
+		err = toolutil.CommandsOnlyDecodeError(resp, err)
 		return Output{}, toolutil.WrapErrWithStatusHint("issue_discussion_create", err, http.StatusNotFound,
 			"verify project_id and issue_iid with issue.get; creating discussions requires Reporter role or higher")
 	}
@@ -201,6 +202,7 @@ func AddNote(ctx context.Context, client *gitlabclient.Client, input AddNoteInpu
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	note, resp, err := client.GL().Discussions.AddIssueDiscussionNote(string(input.ProjectID), input.IssueIID, input.DiscussionID, opts, gl.WithContext(ctx))
 	if err != nil {
+		err = toolutil.CommandsOnlyDecodeError(resp, err)
 		return NoteOutput{}, toolutil.WrapErrWithStatusHint("issue_discussion_add_note", err, http.StatusNotFound,
 			"verify discussion_id with issue.discussion_list")
 	}
@@ -232,6 +234,7 @@ func UpdateNote(ctx context.Context, client *gitlabclient.Client, input UpdateNo
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	note, resp, err := client.GL().Discussions.UpdateIssueDiscussionNote(string(input.ProjectID), input.IssueIID, input.DiscussionID, input.NoteID, opts, gl.WithContext(ctx))
 	if err != nil {
+		err = toolutil.CommandsOnlyEditDecodeError(resp, err, input.NoteID)
 		return NoteOutput{}, toolutil.WrapErrWithStatusHint("issue_discussion_update_note", err, http.StatusForbidden,
 			"only the note author can edit a discussion note")
 	}

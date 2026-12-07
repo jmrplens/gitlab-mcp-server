@@ -12,8 +12,8 @@ import "github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 func FormatOutputMarkdown(n Output) string {
 	if toolutil.QuickActionsOnly(n.QuickActionsStatus) {
 		return toolutil.FormatNoteCommandsOnlyMarkdown("Issue Note", n.DeletedNoteID, *n.QuickActionsStatus,
-			toolutil.HintAction("issue.get", "see what the quick actions changed on the issue"),
-			toolutil.HintAction("issue.note_list", "read the issue's notes"),
+			toolutil.HintAction(actionIssueGet, "see what the quick actions changed on the issue"),
+			toolutil.HintAction(actionIssueNoteList, "read the issue's notes"),
 		)
 	}
 	return toolutil.FormatNoteMarkdown(toNoteMarkdown(n), toolutil.NoteMarkdownOptions{

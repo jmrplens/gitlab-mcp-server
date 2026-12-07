@@ -1067,3 +1067,21 @@ func TestWrites_CommandsOnlyBody_PublishTheCommandsAndNoNote(t *testing.T) {
 		})
 	}
 }
+
+// TestWrites_UnreadableCommandsOnlyAnswer_SayTheWriteRan verifies that a
+// create and an edit GitLab answers with 202 and a body client-go cannot
+// decode fail as a write that ran and must not be sent again, the edit
+// naming note 9 as gone, rather than as a failed write a model would retry.
+// client-go fails the call itself on such a body, so this is the handler's
+// error branch, not the capture reader.
+func TestWrites_UnreadableCommandsOnlyAnswer_SayTheWriteRan(t *testing.T) {
+	for bodyName, body := range testutil.UnreadableCommandsOnlyBodies {
+		t.Run(bodyName, func(t *testing.T) {
+			client := testutil.NewTestClient(t, testutil.NoteAcceptedHandler(body))
+			_, err := Create(t.Context(), client, CreateInput{ProjectID: testProjectID, MRIID: 1, Body: "/label ~bug"})
+			testutil.AssertCommandsOnlyUnreadable(t, err, 0)
+			_, err = Update(t.Context(), client, UpdateInput{ProjectID: testProjectID, MRIID: 1, NoteID: 9, Body: "/label ~bug"})
+			testutil.AssertCommandsOnlyUnreadable(t, err, 9)
+		})
+	}
+}

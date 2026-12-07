@@ -703,6 +703,7 @@ func PostComment(ctx context.Context, client *gitlabclient.Client, input PostCom
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	c, resp, err := client.GL().Commits.PostCommitComment(string(input.ProjectID), input.SHA, opts, gl.WithContext(ctx))
 	if err != nil {
+		err = toolutil.CommandsOnlyDecodeError(resp, err)
 		if toolutil.IsHTTPStatus(err, http.StatusBadRequest) {
 			return CommentOutput{}, toolutil.WrapErrWithHint("postCommitComment", err,
 				"when line is set, line_type must be 'new' or 'old' and path must point to a file changed in the commit")

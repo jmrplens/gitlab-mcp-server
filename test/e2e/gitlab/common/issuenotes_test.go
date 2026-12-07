@@ -171,16 +171,29 @@ func TestIssueNotes_CommandsOnlyBody_PublishesTheCommandsAndNoNote(t *testing.T)
 // commandsOnlyAnswer runs a note or thread write whose body is quick actions
 // alone and decodes its answer into T, failing the test unless the answer
 // carries the commands-only status with GitLab's summary and the published
-// result holds no `id` key and no `body` or `note` text: a note ID published
-// as 0 reads as a note a model can go on to read, edit or delete, which is
-// the issue 1999 symptom.
+// result holds nothing else but the commands' changes, the note an edit
+// deleted, the next steps and the flags its shape always publishes, each
+// false, and a thread's empty `notes`. Anything else (an `id`, an author, a
+// `body` or `note` text, a note time, a flag set) describes a note GitLab
+// never kept: a note ID published as 0 reads as a note a model can go on to
+// read, edit or delete, which is the issue 1999 symptom.
 func commandsOnlyAnswer[T any](e *harness.Env, s *harness.Session, id harness.ActionID, params map[string]any) T {
 	e.T.Helper()
 
 	published := harness.Do[map[string]any](s, id, params)
-	for _, key := range []string{"id", "body", "note"} {
-		if _, named := published[key]; named {
-			e.T.Errorf("%s published %v, want no %s: GitLab kept no note", id, published, key)
+	for key, value := range published {
+		switch key {
+		case "commands_changes", "quick_actions_status", "deleted_note_id", "next_steps":
+		case "system", "internal", "confidential", "imported", "resolved", "resolvable", "individual_note":
+			if value != false {
+				e.T.Errorf("%s published %s = %v, want it false: GitLab kept no note", id, key, value)
+			}
+		case "notes":
+			if notes, _ := value.([]any); len(notes) != 0 {
+				e.T.Errorf("%s published notes %v, want none: GitLab opened no thread", id, value)
+			}
+		default:
+			e.T.Errorf("%s published %s = %v, want no such member: GitLab kept no note", id, key, value)
 		}
 	}
 	status, _ := published["quick_actions_status"].(map[string]any)
