@@ -58,6 +58,38 @@ func TestHTTPOnlyFlags_AreTheFlagsBoundToHTTPConfig(t *testing.T) {
 	})
 }
 
+// TestHTTPOnlyFlags_AreTheSettingsTablesHTTPModeFlags holds [httpOnlyFlags]
+// to the flags the settings table files under the command-line reference's
+// HTTP mode tables (issue 1108). The reference tells a reader those flags do
+// nothing on stdio, and this table is what makes a stdio run say so, so the
+// two lists have to be the same list.
+func TestHTTPOnlyFlags_AreTheSettingsTablesHTTPModeFlags(t *testing.T) {
+	documented := map[string]bool{}
+	for _, group := range config.CLILayout() {
+		if !group.Section.HTTPOnly() {
+			continue
+		}
+		for _, name := range group.Flags {
+			documented[name] = true
+		}
+	}
+
+	for _, name := range slices.Sorted(maps.Keys(documented)) {
+		t.Run(name, func(t *testing.T) {
+			if _, listed := httpOnlyFlags[name]; !listed {
+				t.Errorf("the command-line reference lists -%s as read only in HTTP mode, but httpOnlyFlags does not name it", name)
+			}
+		})
+	}
+	t.Run("every table entry is documented as HTTP mode's", func(t *testing.T) {
+		for _, name := range slices.Sorted(maps.Keys(httpOnlyFlags)) {
+			if !documented[name] {
+				t.Errorf("httpOnlyFlags names -%s, which the command-line reference does not list among the HTTP mode flags", name)
+			}
+		}
+	})
+}
+
 // flagFieldsBoundToHTTPConfig reads every flag this package's non-test files
 // register with a flag.XxxVar call whose destination is a field of the
 // httpConfig main parses into, spelled &hcfg.field, and returns the field

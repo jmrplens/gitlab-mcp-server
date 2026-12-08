@@ -7,7 +7,7 @@ import (
 	"flag"
 	"os"
 
-	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/config"
 )
 
 // envBackedFlags are the settings whose only home used to be an environment
@@ -43,7 +43,26 @@ import (
 // accounting, and lands in shell history. The environment is not perfect
 // either, but it is not world-readable on any platform this server supports.
 // A --gitlab-token flag would make the insecure path the convenient one.
-var envBackedFlags = []struct {
+//
+// # Where the list comes from
+//
+// The flags are the rows the settings table in internal/config lists in the
+// command-line reference's environment-backed section (issue 1108), each with
+// the variable it writes and the help text it is registered with, so the list
+// and the reference that documents it cannot disagree. Two of them carry a
+// reason worth keeping beside the code: --max-listen-streams exists because
+// INV-017 asks a flag of a limit in HTTP mode and the listen ceiling had none
+// (issue 957), and it is read once per server built, on either transport, so
+// writing the variable is the whole of it; --language is read by
+// config.LanguageFromEnv, which stdio's config.Load and HTTP mode's overlay
+// both call, so a language without a catalog is refused before either
+// transport serves, as the variable is.
+// TestEnvBackedFlags_NameTheVariablesTheirReadersRead holds the variables of
+// the rows whose readers spell them as a constant to that constant.
+var envBackedFlags = envBackedFlagsFromSettings()
+
+// envBackedFlag is one flag that writes its variable.
+type envBackedFlag struct {
 	// flagName is what the operator types.
 	flagName string
 	// envName is the variable the rest of the process actually reads.
@@ -52,58 +71,17 @@ var envBackedFlags = []struct {
 	value *string
 	// usage is the help text.
 	usage string
-}{
-	{
-		flagName: "log-level",
-		envName:  "GITLAB_MCP_LOG_LEVEL",
-		usage:    "Logging verbosity: debug, info, warn or error",
-	},
-	{
-		flagName: "client-compat",
-		envName:  "GITLAB_MCP_CLIENT_COMPAT",
-		usage:    "Per-client response compatibility: auto (default) or off",
-	},
-	{
-		flagName: "upload-max-file-size",
-		envName:  "GITLAB_MCP_UPLOAD_MAX_FILE_SIZE",
-		usage:    "Largest local file the upload and file-read tools accept, an import archive included: a byte count, or one with a KB, MB or GB suffix (default 2GB, at most 1024GB)",
-	},
-	{
-		flagName: "yolo-mode",
-		envName:  "GITLAB_MCP_YOLO_MODE",
-		usage:    "Skip the confirmation prompt on destructive actions: true or false",
-	},
-	{
-		flagName: "description-substitutions",
-		envName:  "GITLAB_MCP_DESCRIPTION_SUBSTITUTIONS",
-		usage:    "Rewrite listed descriptions and titles for strict gateway validators: comma-separated old=new pairs (escape with backslash)",
-	},
-	{
-		flagName: "allow-private-instances",
-		envName:  gitlabclient.AllowPrivateInstancesEnv,
-		usage:    "Permit a destination this server's operator did not choose (a GITLAB-URL header under --allow-any-gitlab-url, or a redirect hop that left the instance) to resolve to a private, loopback or CGNAT address: true or false. Cloud metadata addresses stay refused",
-	},
-	{
-		flagName: "pprof-addr",
-		envName:  "GITLAB_MCP_PPROF_ADDR",
-		usage:    "Serve Go's profiling handlers (net/http/pprof) on this loopback address, e.g. 127.0.0.1:6060; empty serves nothing. Refused unless the host is loopback",
-	},
-	{
-		// INV-017 asks a flag of a limit in HTTP mode, and the listen
-		// ceiling had none (issue 957). It is read once per server built, on
-		// either transport, so writing the variable is the whole of it.
-		flagName: "max-listen-streams",
-		envName:  maxListenStreamsEnv,
-		usage:    "Concurrent subscriptions/listen streams one credential may hold open (default 64; 0 removes this ceiling, and the process-wide one of 512 stays). A value that is not a whole number of 0 or more warns and keeps the default",
-	},
-	{
-		// Read by config.LanguageFromEnv, which stdio's config.Load and HTTP
-		// mode's overlay both call, so a language without a catalog is refused
-		// before either transport serves, as the variable is.
-		flagName: "language",
-		envName:  "GITLAB_MCP_LANGUAGE",
-		usage:    "Language of the texts the client shows a person (elicitation questions, form field titles, progress messages): en|es (default en)",
-	},
+}
+
+// envBackedFlagsFromSettings reads the environment-backed flags out of the
+// settings table, in the order the command-line reference lists them.
+func envBackedFlagsFromSettings() []envBackedFlag {
+	rows := config.SettingsInCLISection(config.CLIEnvBacked)
+	flags := make([]envBackedFlag, 0, len(rows))
+	for _, row := range rows {
+		flags = append(flags, envBackedFlag{flagName: row.Flag, envName: row.Variable, usage: row.Usage})
+	}
+	return flags
 }
 
 // registerEnvBackedFlags declares the flags. Call before flag.Parse.

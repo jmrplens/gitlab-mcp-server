@@ -284,6 +284,17 @@ linters:
         linters:
           - misspell
 
+      # The settings table (issue 1108) holds each row's English and Spanish
+      # text side by side, so the file cannot be left out whole without
+      # leaving its English unchecked. Only the Spanish words misspell takes
+      # for English ones are excused: a word of the Spanish text, and "nto",
+      # which is what it reads after an accented letter (Cuánto). A Spanish
+      # word a new row adds and misspell flags joins this list.
+      - path: "internal/config/settings_table\\.go"
+        linters:
+          - misspell
+        text: "`(argumentos|clientes|comando|comandos|comparte|dimensiones|directorios|nto)` is a misspelling"
+
       # Every catalog of the message catalog is one map literal of the same
       # keys, which is its design: dupl compares syntax rather than values and
       # reads each translation as a copy of the English source. That the

@@ -277,6 +277,59 @@ var (
 	baseHTTPWriteTimeout = 60 * time.Second
 )
 
+// registerHTTPFlags registers into hcfg the flags only HTTP mode reads, each
+// with its default and its help text from the settings table, to which
+// TestFlags_AreTheSettingsTable holds every registration. A stdio server
+// parses them too, so that it can name at startup the ones it ignores.
+func registerHTTPFlags(hcfg *httpConfig) {
+	flag.StringVar(&hcfg.addr, "http-addr", ":8080", config.FlagUsage("http-addr"))
+	flag.Var(&hcfg.gitlabURLs, "gitlab-url", config.FlagUsage("gitlab-url"))
+	flag.BoolVar(&hcfg.allowAnyGitLabURL, "allow-any-gitlab-url", false, config.FlagUsage("allow-any-gitlab-url"))
+	flag.BoolVar(&hcfg.skipTLSVerify, "skip-tls-verify", false, config.FlagUsage("skip-tls-verify"))
+	flag.StringVar(&hcfg.toolSurface, "tool-surface", "", config.FlagUsage("tool-surface"))
+	flag.StringVar(&hcfg.capabilitySurface, "capability-surface", config.DefaultCapabilitySurface, config.FlagUsage("capability-surface"))
+	flag.StringVar(&hcfg.tier, "tier", "", config.FlagUsage("tier"))
+	flag.BoolVar(&hcfg.readOnly, "read-only", false, config.FlagUsage("read-only"))
+	flag.BoolVar(&hcfg.safeMode, "safe-mode", false, config.FlagUsage("safe-mode"))
+	flag.BoolVar(&hcfg.embeddedResources, "embedded-resources", true, config.FlagUsage("embedded-resources"))
+	flag.StringVar(&hcfg.excludeTools, "exclude-tools", "", config.FlagUsage("exclude-tools"))
+	flag.BoolVar(&hcfg.ignoreScopes, "ignore-scopes", false, config.FlagUsage("ignore-scopes"))
+	flag.IntVar(&hcfg.maxHTTPClients, "max-http-clients", config.DefaultMaxHTTPClients, config.FlagUsage("max-http-clients"))
+	flag.DurationVar(&hcfg.sessionTimeout, "session-timeout", config.DefaultSessionTimeout, config.FlagUsage("session-timeout"))
+	flag.DurationVar(&hcfg.revalidateInterval, "revalidate-interval", config.DefaultRevalidateInterval,
+		config.FlagUsage("revalidate-interval", serverpool.DefaultMaxCredentialAge.String()))
+	flag.DurationVar(&hcfg.poolIdleTimeout, "pool-idle-timeout", config.DefaultPoolIdleTimeout, config.FlagUsage("pool-idle-timeout"))
+	flag.DurationVar(&hcfg.actionTimeout, "action-timeout", config.DefaultActionTimeout, config.FlagUsage("action-timeout"))
+	flag.DurationVar(&hcfg.drainDelay, "drain-delay", config.DefaultDrainDelay, config.FlagUsage("drain-delay"))
+	flag.StringVar(&hcfg.authMode, "auth-mode", "legacy", config.FlagUsage("auth-mode"))
+	flag.StringVar(&hcfg.publicURL, "public-url", "", config.FlagUsage("public-url"))
+	flag.StringVar(&hcfg.resourceDocumentation, "resource-documentation", "", config.FlagUsage("resource-documentation"))
+	flag.StringVar(&hcfg.resourcePolicyURI, "resource-policy-uri", "", config.FlagUsage("resource-policy-uri"))
+	flag.StringVar(&hcfg.resourceTermsURI, "resource-tos-uri", "", config.FlagUsage("resource-tos-uri"))
+	flag.DurationVar(&hcfg.oauthCacheTTL, "oauth-cache-ttl", config.DefaultOAuthCacheTTL, config.FlagUsage("oauth-cache-ttl"))
+	flag.StringVar(&hcfg.oauthClientUID, "oauth-client-uid", "", config.FlagUsage("oauth-client-uid"))
+	flag.StringVar(&hcfg.trustedProxyHeader, "trusted-proxy-header", "", config.FlagUsage("trusted-proxy-header"))
+	flag.StringVar(&hcfg.trustedProxies, "trusted-proxies", "", config.FlagUsage("trusted-proxies"))
+	flag.StringVar(&hcfg.trustedOrigins, "trusted-origins", "", config.FlagUsage("trusted-origins"))
+	flag.Float64Var(&hcfg.rateLimitRPS, "rate-limit-rps", config.DefaultHTTPRateLimitRPS, config.FlagUsage("rate-limit-rps"))
+	flag.IntVar(&hcfg.rateLimitBurst, "rate-limit-burst", config.DefaultRateLimitBurst, config.FlagUsage("rate-limit-burst"))
+	flag.IntVar(&hcfg.authFailureLimit, "auth-failure-limit", config.DefaultAuthFailureLimit, config.FlagUsage("auth-failure-limit"))
+	flag.DurationVar(&hcfg.authFailureWindow, "auth-failure-window", config.DefaultAuthFailureWindow, config.FlagUsage("auth-failure-window"))
+	flag.IntVar(&hcfg.authDistinctLimit, "auth-distinct-token-limit", config.DefaultAuthDistinctTokenLimit, config.FlagUsage("auth-distinct-token-limit"))
+	flag.DurationVar(&hcfg.authDistinctWindow, "auth-distinct-token-window", config.DefaultAuthDistinctWindow, config.FlagUsage("auth-distinct-token-window"))
+	flag.Float64Var(&hcfg.discoveryRateLimitRPS, "discovery-rate-limit-rps", config.DefaultDiscoveryRateLimitRPS, config.FlagUsage("discovery-rate-limit-rps"))
+	flag.IntVar(&hcfg.discoveryRateLimitBurst, "discovery-rate-limit-burst", config.DefaultDiscoveryRateLimitBurst, config.FlagUsage("discovery-rate-limit-burst"))
+	flag.StringVar(&hcfg.metaParamSchema, "meta-param-schema", config.DefaultMetaParamSchema, config.FlagUsage("meta-param-schema"))
+	flag.DurationVar(&hcfg.httpIdleTimeout, "http-idle-timeout", defaultHTTPIdleTimeout, config.FlagUsage("http-idle-timeout"))
+	flag.BoolVar(&hcfg.stateless, "stateless", true, config.FlagUsage("stateless"))
+	flag.BoolVar(&hcfg.jsonResponse, "json-response", false, config.FlagUsage("json-response"))
+	flag.StringVar(&hcfg.tlsCert, "tls-cert", "", config.FlagUsage("tls-cert"))
+	flag.StringVar(&hcfg.tlsKey, "tls-key", "", config.FlagUsage("tls-key"))
+	flag.Var(&hcfg.plaintextHTTP, "allow-plaintext-http", config.FlagUsage("allow-plaintext-http"))
+	flag.StringVar(&hcfg.socketMode, "http-socket-mode", "", config.FlagUsage("http-socket-mode"))
+	flag.Int64Var(&hcfg.maxRequestBodyBytes, "max-request-body-bytes", 0, config.FlagUsage("max-request-body-bytes"))
+}
+
 // main parses CLI flags, handles one-shot commands such as --help and
 // --tool-search, and dispatches into stdio or HTTP server mode.
 func main() {
@@ -291,77 +344,28 @@ func main() {
 	var toolSearch string
 	var hcfg httpConfig
 
-	flag.BoolVar(&showHelp, "h", false, "Show full help with flags, env vars, and examples")
-	flag.BoolVar(&shutdownPeers, "shutdown", false, "Terminate all running instances and exit")
-	flag.BoolVar(&probeHealth, "probe", false, "Ask the running instance's /health and exit 0 when it answers (the container HEALTHCHECK); reads the listener off that instance's flags, or probes the URL, unix:<path> or host:port given after the flag, an https one pinned to --tls-cert when that is given too")
-	flag.BoolVar(&showVersion, "version", false, "Print version and exit")
-	flag.BoolVar(&checkStdio, "check", false, "Make the first call a stdio client would make and exit: load the stdio configuration, ask the instance whether it accepts GITLAB_TOKEN, build the catalog and list its tools, then print the instance, version, user, tier, surface and tool count, or exit 1 naming why the call would fail")
-	flag.StringVar(&envFile, "env-file", "", "Dotenv file to load besides ~/.gitlab-mcp-server.env; the same setting as GITLAB_MCP_ENV_FILE, and wins over it")
-	flag.StringVar(&toolSearch, "tool-search", "", "Search the action catalog by name, alias, tag or description and exit; prints each canonical action ID beside the tool the configured surface names it")
-	flag.BoolVar(&useHTTP, "http", false, "Run MCP server in HTTP mode")
-	flag.StringVar(&transport, "transport", "", "Transport to serve: stdio, http, or auto. Empty defers to --http. auto serves HTTP only when stdin is "+os.DevNull+", which is what a container started without -i gives, and stdio for the pipe every MCP client provides")
-	flag.StringVar(&hcfg.addr, "http-addr", ":8080", "HTTP listen address")
-	flag.Var(&hcfg.gitlabURLs, "gitlab-url", "GitLab instance URL, required in HTTP mode unless --allow-any-gitlab-url is passed. Repeat (or comma-separate) to publish several instances; the GITLAB-URL header then selects among them and is required, since choosing on the caller's behalf would send their token to an instance they never named")
-	flag.BoolVar(&hcfg.allowAnyGitLabURL, "allow-any-gitlab-url", false, "Let the GITLAB-URL header name any instance when --gitlab-url publishes none. Every request is then served against a host the caller chose, with a token only that host can judge, so it is accepted only on a listener nobody else can reach: --http-addr must bind a loopback address or a unix socket")
-	flag.BoolVar(&hcfg.skipTLSVerify, "skip-tls-verify", false, "Skip TLS certificate verification")
-	flag.StringVar(&hcfg.toolSurface, "tool-surface", "", "Tool surface: dynamic (default), meta, individual")
-	flag.StringVar(&hcfg.capabilitySurface, "capability-surface", config.DefaultCapabilitySurface, "Capability surface: full (default) or minimal")
-	flag.StringVar(&hcfg.tier, "tier", "", "Force licensing tier (free, ce, premium, ultimate); omit to detect per server entry")
-	flag.BoolVar(&hcfg.readOnly, "read-only", false, "Expose only read-only tools (no create/update/delete)")
-	flag.BoolVar(&hcfg.safeMode, "safe-mode", false, "Intercept mutating tools and return a preview instead of executing")
-	flag.BoolVar(&hcfg.embeddedResources, "embedded-resources", true, "Embed canonical MCP resource URIs in get_* tool results")
-	flag.StringVar(&hcfg.excludeTools, "exclude-tools", "", "Comma-separated tool names, group names or canonical action IDs to exclude, on every surface")
-	flag.BoolVar(&hcfg.ignoreScopes, "ignore-scopes", false, "Skip the scope filter and the read_api narrowing; the read_api minimum still applies")
-	flag.IntVar(&hcfg.maxHTTPClients, "max-http-clients", config.DefaultMaxHTTPClients, "Maximum unique (token, GitLab URL) server entries kept in the pool; bounds pooled entries, not sessions or the requests they hold, which the process bounds on its own")
-	flag.DurationVar(&hcfg.sessionTimeout, "session-timeout", config.DefaultSessionTimeout, "Idle MCP session timeout; applies to --stateless=false only (under the default stateless transport each POST's session ends with its response). A session no client deletes keeps one of the process's session slots until it expires, and with 0 until its credential's pool entry is evicted")
-	flag.DurationVar(&hcfg.revalidateInterval, "revalidate-interval", config.DefaultRevalidateInterval, "Token re-validation interval; 0 stops the periodic check, but an entry whose credential is older than "+serverpool.DefaultMaxCredentialAge.String()+" is still rebuilt")
-	flag.DurationVar(&hcfg.poolIdleTimeout, "pool-idle-timeout", config.DefaultPoolIdleTimeout, "Reclaim a pooled per-token-and-URL credential entry after this long unused, except one with a live subscription (0 to disable)")
-	flag.DurationVar(&hcfg.actionTimeout, "action-timeout", config.DefaultActionTimeout, "Cancel an action still running after this long (0 to disable)")
-	flag.DurationVar(&hcfg.drainDelay, "drain-delay", config.DefaultDrainDelay, "After SIGTERM, keep the listener open and answer /health with 503 draining for this long before closing it, so a balancer takes the instance out of rotation first (0 closes at once)")
-	flag.StringVar(&hcfg.authMode, "auth-mode", "legacy", "Authentication mode: legacy (default) or oauth")
-	flag.StringVar(&hcfg.publicURL, "public-url", "", "Externally reachable origin of this deployment (https). Required with --auth-mode=oauth: it is the RFC 9728 protected-resource identifier")
-	flag.StringVar(&hcfg.resourceDocumentation, "resource-documentation", "", "https URL published as RFC 9728 resource_documentation; point it at a page describing your own OAuth application (its client ID and registered redirect URIs). Empty publishes this project's OAuth application page")
-	flag.StringVar(&hcfg.resourcePolicyURI, "resource-policy-uri", "", "https URL published as RFC 9728 resource_policy_uri; point it at your own page describing what this deployment does with the data reached through it. Empty publishes no policy link")
-	flag.StringVar(&hcfg.resourceTermsURI, "resource-tos-uri", "", "https URL published as RFC 9728 resource_tos_uri; point it at your own terms of service. Empty publishes no terms link")
-	flag.DurationVar(&hcfg.oauthCacheTTL, "oauth-cache-ttl", config.DefaultOAuthCacheTTL, "OAuth token cache TTL")
-	flag.StringVar(&hcfg.oauthClientUID, "oauth-client-uid", "", "Comma-separated GitLab OAuth application uids whose tokens this deployment admits. Empty (default) admits any credential the instance accepts; setting it also refuses personal access tokens, which belong to no application")
-	flag.StringVar(&hcfg.trustedProxyHeader, "trusted-proxy-header", "", "HTTP header containing the real client IP (e.g. X-Forwarded-For, X-Real-IP); believed only from the peers named in --trusted-proxies, which it requires")
-	flag.StringVar(&hcfg.trustedProxies, "trusted-proxies", "", "Comma-separated addresses or CIDR ranges of the reverse proxies whose --trusted-proxy-header is believed (e.g. 127.0.0.1,10.0.0.0/8), and unix for the proxy on a unix-socket --http-addr, where a list without it refuses startup; required with --trusted-proxy-header. Without the two flags every caller on a socket shares one authentication budget. The budgets key an IPv6 caller on its /64")
-	flag.StringVar(&hcfg.trustedOrigins, "trusted-origins", "", "Comma-separated absolute origins (scheme://host[:port], e.g. an IP for local deploys) allowed to make cross-origin browser requests; '*' accepts any origin (disables the protection); empty rejects all. The --public-url origin is trusted automatically")
-	flag.Float64Var(&hcfg.rateLimitRPS, "rate-limit-rps", config.DefaultHTTPRateLimitRPS, "Per-credential rate limit, in requests/second, on every call that reaches GitLab, plus tools/list on a bucket of its own refilled a tenth as fast; each pooled token and URL pair draws on its own buckets, and a listing is also charged, in tools, to one bucket the whole process shares (0 disables all of them)")
-	flag.IntVar(&hcfg.rateLimitBurst, "rate-limit-burst", config.DefaultRateLimitBurst, "Token-bucket burst size when --rate-limit-rps > 0")
-	flag.IntVar(&hcfg.authFailureLimit, "auth-failure-limit", config.DefaultAuthFailureLimit,
-		"Failed authentications one address, an IPv6 one by its /64, may produce inside --auth-failure-window before it is blocked for the rest of it (0 disables this budget)")
-	flag.DurationVar(&hcfg.authFailureWindow, "auth-failure-window", config.DefaultAuthFailureWindow,
-		"Window the failure budget counts in, and the step the distinct-token escalation is built from: one window, then ten, then sixty (0 disables the failure budget alone; the escalation then steps by the default)")
-	flag.IntVar(&hcfg.authDistinctLimit, "auth-distinct-token-limit", config.DefaultAuthDistinctTokenLimit,
-		"Distinct credentials one address, an IPv6 one by its /64, may have refused inside --auth-distinct-token-window before it is blocked, for longer each time (0 disables this budget)")
-	flag.DurationVar(&hcfg.authDistinctWindow, "auth-distinct-token-window", config.DefaultAuthDistinctWindow,
-		"Window the distinct-credential budget counts in")
-	flag.Float64Var(&hcfg.discoveryRateLimitRPS, "discovery-rate-limit-rps", config.DefaultDiscoveryRateLimitRPS,
-		"Requests a second one client address, an IPv6 one by its /64, may make for the documents served without a credential: the two server cards and the RFC 9728 metadata, one bucket for the three (0 disables it, for a reverse proxy that limits these paths already)")
-	flag.IntVar(&hcfg.discoveryRateLimitBurst, "discovery-rate-limit-burst", config.DefaultDiscoveryRateLimitBurst,
-		"Requests the discovery documents' bucket holds at once (0 disables it)")
-	flag.StringVar(&hcfg.metaParamSchema, "meta-param-schema", config.DefaultMetaParamSchema, "Meta-tool input schema mode: opaque (default), compact, full")
-	flag.DurationVar(&hcfg.httpIdleTimeout, "http-idle-timeout", defaultHTTPIdleTimeout, "HTTP server idle connection timeout; 0 (default) disables idle closure so nothing above the transport closes idle connections; set a positive duration to recycle idle connections sooner")
-	flag.BoolVar(&hcfg.stateless, "stateless", true, "Stateless streamable HTTP (default; required for MCP protocol 2026-07-28 over HTTP): no Mcp-Session-Id tracking, each POST is self-contained, GET/DELETE return 405. Use -stateless=false to restore legacy stateful sessions")
-	flag.BoolVar(&hcfg.jsonResponse, "json-response", false, "Return application/json responses instead of text/event-stream (SSE)")
-	flag.StringVar(&hcfg.tlsCert, "tls-cert", "", "PEM certificate file; serves HTTPS on the listener itself (requires --tls-key)")
-	flag.StringVar(&hcfg.tlsKey, "tls-key", "", "PEM private key file matching --tls-cert")
-	flag.Var(&hcfg.plaintextHTTP, "allow-plaintext-http", "Serve plain HTTP on a TCP listener off loopback without TLS (default true): unset, startup warns that tokens cross the network in the clear; true declares that something in front of the listener, such as a reverse proxy that terminates TLS, encrypts the hop, and startup says so at INFO; false is the hardened mode, which refuses to start such a listener. Also read from GITLAB_MCP_ALLOW_PLAINTEXT_HTTP")
-	flag.StringVar(&hcfg.socketMode, "http-socket-mode", "", "Permission mode for a unix socket named by --http-addr, in octal (default 0660)")
+	// Every flag's help text comes from the settings table in internal/config,
+	// the one declaration the reference pages are generated from as well
+	// (issue 1108); TestFlags_AreTheSettingsTable holds each registration here,
+	// its type and its default to the row that describes it.
+	flag.BoolVar(&showHelp, "h", false, config.FlagUsage("h"))
+	flag.BoolVar(&shutdownPeers, "shutdown", false, config.FlagUsage("shutdown"))
+	flag.BoolVar(&probeHealth, "probe", false, config.FlagUsage("probe"))
+	flag.BoolVar(&showVersion, "version", false, config.FlagUsage("version"))
+	flag.BoolVar(&checkStdio, "check", false, config.FlagUsage("check"))
+	flag.StringVar(&envFile, "env-file", "", config.FlagUsage("env-file"))
+	flag.StringVar(&toolSearch, "tool-search", "", config.FlagUsage("tool-search"))
+	flag.BoolVar(&useHTTP, "http", false, config.FlagUsage("http"))
+	flag.StringVar(&transport, "transport", "", config.FlagUsage("transport", os.DevNull))
+	registerHTTPFlags(&hcfg)
 	// Both transports, not just HTTP: a stdio deployment is exactly the case an
 	// operator monitoring their own machine cares about. Off by default for
 	// privacy, and the endpoint, headers, sampling and resource attributes come
 	// from the standard OTEL_* environment the exporters read themselves.
-	telemetryFlag = flag.Bool("telemetry", false, "Export OpenTelemetry traces, metrics and logs over OTLP. Off by default. Endpoint and credentials come from the standard OTEL_EXPORTER_OTLP_* environment variables; see the documentation for a worked example")
-	telemetryToolNameFlag = flag.String("telemetry-tool-name", string(telemetry.ToolNameAuto),
-		"Whether the tool name is a metric dimension: auto (default; on for the dynamic and meta surfaces, off for individual, where ~1000 tools would exhaust the cardinality limit), on, or off")
-	telemetryIdentityFlag = flag.String("telemetry-identity", string(telemetry.DefaultIdentityPolicy),
-		"How much telemetry records about who made a call: none (default, records nobody), pseudonymous (a per-process digest that correlates one caller's calls without naming them), or full (the GitLab instance, user id and username)")
-	telemetryIdentityRotationFlag = flag.String("telemetry-identity-rotation", "",
-		"how long a generated pseudonymisation key lives, e.g. 24h; empty or 0 keeps it for the life of the process")
-	flag.Int64Var(&hcfg.maxRequestBodyBytes, "max-request-body-bytes", 0, "Maximum streamable HTTP request body size in bytes; 0 uses the SDK default (4 MiB)")
+	telemetryFlag = flag.Bool("telemetry", false, config.FlagUsage("telemetry"))
+	telemetryToolNameFlag = flag.String("telemetry-tool-name", string(telemetry.ToolNameAuto), config.FlagUsage("telemetry-tool-name"))
+	telemetryIdentityFlag = flag.String("telemetry-identity", string(telemetry.DefaultIdentityPolicy), config.FlagUsage("telemetry-identity"))
+	telemetryIdentityRotationFlag = flag.String("telemetry-identity-rotation", "", config.FlagUsage("telemetry-identity-rotation"))
 
 	// Settings that used to be reachable only through the environment. See
 	// env_flags.go for why the flag writes the variable rather than being read
@@ -373,7 +377,7 @@ func main() {
 	// which is both the longer output and the one nobody curated. Registering
 	// it means the two spellings give the same curated help, and --help is the
 	// one people actually type.
-	flag.BoolVar(&showHelp, "help", false, "Show full help with flags, env vars, and examples")
+	flag.BoolVar(&showHelp, "help", false, config.FlagUsage("help"))
 
 	flag.Parse()
 	if envFile != "" {
@@ -750,6 +754,19 @@ ENVIRONMENT VARIABLES (stdio mode)
                                     the configured instance (default false). An address GITLAB_URL named
                                     is never checked; cloud metadata addresses are always refused
   GITLAB_MCP_YOLO_MODE              Skip destructive action confirmation prompts (default false)
+  AUTOPILOT                         The same as GITLAB_MCP_YOLO_MODE, read only while that is unset or
+                                    empty (default false); it has no flag of its own
+  GITLAB_MCP_CLIENT_COMPAT          Per-client response compatibility: auto|off (default auto). Both
+                                    transports
+  GITLAB_MCP_ALLOWED_UPLOAD_DIRS    Extra directories, joined by the OS path-list separator, a tool may
+                                    read a local file from (default empty: the working directory and the
+                                    system temporary directory only). Never read in HTTP mode
+  GITLAB_MCP_ALLOWED_DOWNLOAD_DIRS  Extra directories, with the same syntax, a tool may write a
+                                    downloaded file to (default empty). Never read in HTTP mode
+  GITLAB_MCP_ALLOWED_IMPORT_DIRS    Extra directories, with the same syntax, a project or group import
+                                    may read its archive from (default empty). Never read in HTTP mode
+  GITLAB_MCP_ENV_FILE               One dotenv file to load besides ~/.gitlab-mcp-server.env, read from
+                                    the process environment only (default empty); -env-file wins over it
   GITLAB_MCP_DESCRIPTION_SUBSTITUTIONS
                                     Rewrite listed descriptions and titles for strict gateway validators:
                                     comma-separated old=new pairs, backslash escapes \, \= \\ (default empty)
