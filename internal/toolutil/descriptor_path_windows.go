@@ -9,11 +9,22 @@
 package toolutil
 
 import (
+	"errors"
 	"os"
 	"strings"
 
 	"golang.org/x/sys/windows"
 )
+
+// descriptorPathUnsupported reports whether err is GetFinalPathNameByHandle
+// saying the volume's driver does not implement it, which it says for every
+// handle on that volume: ERROR_INVALID_FUNCTION or ERROR_NOT_SUPPORTED, what a
+// RAM disk such as ImDisk and some virtual and network drivers answer. These
+// are the two that CPython's ntpath.realpath also takes for a volume that
+// cannot name a path rather than a path that is wrong.
+func descriptorPathUnsupported(err error) bool {
+	return errors.Is(err, windows.ERROR_INVALID_FUNCTION) || errors.Is(err, windows.ERROR_NOT_SUPPORTED)
+}
 
 // descriptorPath names the file f holds, as GetFinalPathNameByHandle resolves
 // it: through every junction and symlink the open crossed, so a directory

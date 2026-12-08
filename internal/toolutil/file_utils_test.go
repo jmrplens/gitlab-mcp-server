@@ -2172,6 +2172,9 @@ func TestOpenImportArchive_ADirectorySwappedAboveIt_IsRefused(t *testing.T) {
 				held = f
 				return tc.opened(f)
 			})
+			// The root is named through openedPath as well, which here answers
+			// for the archive alone.
+			replaceForTest(t, &openedRootPath, func(string) (string, bool) { return "", false })
 			f, err := OpenImportArchive(archive)
 			if tc.wantErr == "" {
 				if err != nil {
@@ -2241,6 +2244,9 @@ func TestOpenAndValidateFile_ADirectorySwappedAboveIt_IsRefused(t *testing.T) {
 				held = f
 				return tc.opened(f)
 			})
+			// The root is named through openedPath as well, which here answers
+			// for the upload alone.
+			replaceForTest(t, &openedRootPath, func(string) (string, bool) { return "", false })
 			f, info, err := OpenAndValidateFile(upload, 0)
 			if tc.wantErr == "" {
 				if err != nil {
@@ -2304,7 +2310,7 @@ func TestOpenedOutsideRoots_ARootTheDescriptorNamesElsewhere_IsHeldByThatName(t 
 		t.Run(tc.name, func(t *testing.T) {
 			replaceForTest(t, &openedPath, func(*os.File) (string, bool, error) { return tc.opened, true, nil })
 			replaceForTest(t, &openedRootPath, tc.rootOpened)
-			opened, outside, err := openedOutsideRoots(nil, []string{root})
+			opened, outside, err := openedOutsideRoots(nil, filepath.Join(root, "upload.bin"), []string{root})
 			if err != nil || opened != tc.opened || outside != tc.wantOutside {
 				t.Errorf("openedOutsideRoots() = %q, %v, %v; want %q, %v, nil", opened, outside, err, tc.opened, tc.wantOutside)
 			}
@@ -2312,10 +2318,136 @@ func TestOpenedOutsideRoots_ARootTheDescriptorNamesElsewhere_IsHeldByThatName(t 
 	}
 }
 
+// errVolumeCannotName stands for the error a Windows volume whose driver does
+// not implement GetFinalPathNameByHandle answers it with.
+var errVolumeCannotName = errors.New("incorrect function")
+
+// TestOpenedOutsideRoots_AVolumeThatCannotNameAHandle_AsksTheRoot verifies a
+// file whose descriptor its volume says it cannot name is refused when an
+// allowed directory holding its path can be named, since the file then left
+// that directory's volume, and held by the checks on its path alone when none
+// can, since the file is then on the volume the root is on, which names
+// nothing. A root that does not hold the path is not asked. Only Windows
+// answers so, through a RAM disk or a virtual or network driver no runner
+// has, so the seams stand in for the volume.
+func TestOpenedOutsideRoots_AVolumeThatCannotNameAHandle_AsksTheRoot(t *testing.T) {
+	base := filepath.VolumeName(t.TempDir()) + string(filepath.Separator)
+	root := filepath.Join(base, "ramdisk", "temp")
+	other := filepath.Join(base, "elsewhere")
+	upload := filepath.Join(root, "upload.bin")
+	cases := []struct {
+		name       string
+		roots      []string
+		rootOpened func(string) (string, bool)
+		wantErr    bool
+	}{
+		{
+			name:       "the root holding the path cannot be named either",
+			roots:      []string{root},
+			rootOpened: func(string) (string, bool) { return "", false },
+		},
+		{
+			name:       "the root holding the path can be named",
+			roots:      []string{root},
+			rootOpened: func(r string) (string, bool) { return r, true },
+			wantErr:    true,
+		},
+		{
+			name:  "only a root that does not hold the path can be named",
+			roots: []string{other, root},
+			rootOpened: func(r string) (string, bool) {
+				if r == other {
+					return r, true
+				}
+				return "", false
+			},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			replaceForTest(t, &openedPath, func(*os.File) (string, bool, error) { return "", false, errVolumeCannotName })
+			replaceForTest(t, &namingUnsupported, func(err error) bool { return errors.Is(err, errVolumeCannotName) })
+			replaceForTest(t, &openedRootPath, tc.rootOpened)
+			opened, outside, err := openedOutsideRoots(nil, upload, tc.roots)
+			if opened != "" || outside {
+				t.Errorf("openedOutsideRoots() = %q, %v; want nothing named and not outside", opened, outside)
+			}
+			if !tc.wantErr {
+				if err != nil {
+					t.Errorf("openedOutsideRoots() error = %v, want the file held by its path", err)
+				}
+				return
+			}
+			if !errors.Is(err, errVolumeCannotName) || !strings.Contains(err.Error(), "allowed directory "+root+" holding its path can be") {
+				t.Errorf("openedOutsideRoots() error = %v, want one naming the volume's answer and %s", err, root)
+			}
+		})
+	}
+}
+
+// TestOpenAndValidateFile_AVolumeThatCannotNameIt_IsRefusedFromANamingRoot
+// verifies an upload and an import archive whose descriptors their volume
+// cannot name are refused with that reason when the root holding their paths
+// can be named, the junction onto another volume the check after the open is
+// there for.
+func TestOpenAndValidateFile_AVolumeThatCannotNameIt_IsRefusedFromANamingRoot(t *testing.T) {
+	dir := t.TempDir()
+	pointTempDirAt(t, dir)
+	t.Setenv(UploadDirAllowlistEnv, "")
+	t.Setenv(ImportArchiveAllowlistEnv, "")
+	cases := []struct {
+		name string
+		leaf string
+		open func(path string) (*os.File, error)
+		want string
+	}{
+		{
+			name: "an upload",
+			leaf: "upload.bin",
+			open: func(path string) (*os.File, error) {
+				f, _, err := OpenAndValidateFile(path, 0)
+				return f, err
+			},
+			want: "resolve opened file",
+		},
+		{name: "an import archive", leaf: "export.tar.gz", open: OpenImportArchive, want: "resolve opened archive"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			path := filepath.Join(dir, tc.leaf)
+			if err := os.WriteFile(path, []byte("on a volume"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			replaceForTest(t, &openedPath, func(*os.File) (string, bool, error) { return "", false, errVolumeCannotName })
+			replaceForTest(t, &namingUnsupported, func(err error) bool { return errors.Is(err, errVolumeCannotName) })
+			replaceForTest(t, &openedRootPath, func(r string) (string, bool) { return r, true })
+			f, err := tc.open(path)
+			if f != nil {
+				_ = f.Close()
+				t.Fatalf("open handed over %s, want it refused", f.Name())
+			}
+			if !errors.Is(err, errVolumeCannotName) || !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("open error = %v, want %q carrying the volume's answer", err, tc.want)
+			}
+		})
+	}
+}
+
+// TestDescriptorPathUnsupported_AnyOtherError_IsNotTheVolume verifies an
+// error that is not a volume saying it cannot name a handle is not taken for
+// one, on every platform: such an error refuses the file rather than leaving
+// it to the checks on its path.
+func TestDescriptorPathUnsupported_AnyOtherError_IsNotTheVolume(t *testing.T) {
+	if descriptorPathUnsupported(errRaced) {
+		t.Errorf("descriptorPathUnsupported(%v) = true, want false", errRaced)
+	}
+}
+
 // TestRootDescriptorPath_NamesTheDirectoryItOpens verifies an allowed
 // directory is named as a descriptor of it names it, where the platform can
 // say, which is the name its path resolves to when no drive letter stands for
-// another, and that a directory that cannot be opened names nothing.
+// another, and that a directory that cannot be opened, or whose descriptor
+// [openedPath] cannot name or cannot read, names nothing.
 func TestRootDescriptorPath_NamesTheDirectoryItOpens(t *testing.T) {
 	dir := t.TempDir()
 	canonical, err := filepath.EvalSymlinks(dir)
@@ -2324,6 +2456,27 @@ func TestRootDescriptorPath_NamesTheDirectoryItOpens(t *testing.T) {
 	}
 	if name, known := rootDescriptorPath(filepath.Join(dir, "missing")); known || name != "" {
 		t.Errorf("rootDescriptorPath(missing) = %q, %v; want nothing named", name, known)
+	}
+	unnamed := []struct {
+		name   string
+		opened func(*os.File) (string, bool, error)
+	}{
+		{
+			name:   "the descriptor cannot be named",
+			opened: func(*os.File) (string, bool, error) { return "", false, nil },
+		},
+		{
+			name:   "the descriptor cannot be read",
+			opened: func(*os.File) (string, bool, error) { return canonical, false, errRaced },
+		},
+	}
+	for _, tc := range unnamed {
+		t.Run(tc.name, func(t *testing.T) {
+			replaceForTest(t, &openedPath, tc.opened)
+			if name, known := rootDescriptorPath(canonical); known || name != "" {
+				t.Errorf("rootDescriptorPath() = %q, %v; want nothing named", name, known)
+			}
+		})
 	}
 	name, known := rootDescriptorPath(canonical)
 	if !known {
@@ -2364,7 +2517,7 @@ func TestOpenAndValidateFile_ARealSwapAboveIt_IsRefused(t *testing.T) {
 				f, _, err := OpenAndValidateFile(path, 0)
 				return f, err
 			},
-			want: "is outside allowed directories",
+			want: "was replaced after it was checked",
 		},
 		{
 			name: "an import archive",

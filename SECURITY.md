@@ -275,7 +275,17 @@ which writes rather than reads.
   which somebody able to write in a root (the temporary directory always is
   one) could otherwise use to have another file read in its place. A root
   reached through a subst or mapped drive is compared under the name its own
-  handle gives as well, so a file that never left it is not refused.
+  handle gives as well, so a file that never left it is not refused. A Windows
+  volume whose driver cannot name a handle at all (a RAM disk such as ImDisk,
+  some virtual and network drivers, which answer `ERROR_INVALID_FUNCTION` or
+  `ERROR_NOT_SUPPORTED`) is told apart by asking the root that holds the
+  file's path: when that root can be named, the file reached a volume the root
+  is not on and is refused; when it cannot, the root itself lies on such a
+  volume, and a file read there is held by the checks on its path and its
+  handle alone, as it is on Linux without `/proc` and on the platforms that
+  cannot name a descriptor. A swap that stays on that one volume is then not
+  caught, which is the trade for not refusing every upload from a temporary
+  directory kept on a RAM disk.
 - **A download never writes through a link planted at its destination.**
   `package.download` writes to a temporary file it creates exclusively
   beside the file `output_path` resolves to, under a random name, and

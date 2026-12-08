@@ -68,6 +68,11 @@ var (
 	openedRootPath       = rootDescriptorPath
 )
 
+// namingUnsupported is [descriptorPathUnsupported], which only Windows answers
+// true for, so a test on another platform replaces it to take the branch of
+// [openedOutsideRoots] that a volume unable to name a handle takes.
+var namingUnsupported = descriptorPathUnsupported
+
 // workingDir and absPath are os.Getwd and filepath.Abs, which fail when the
 // process's working directory cannot be read. A test can arrange that only on
 // Linux, by removing the directory under the process: Windows will not remove
@@ -246,7 +251,7 @@ func OpenAndValidateFile(path string, maxSize int64) (*os.File, os.FileInfo, err
 			canonicalPath, opened.Size(), maxSize)
 	}
 
-	openedName, outside, err := openedOutsideRoots(f, roots)
+	openedName, outside, err := openedOutsideRoots(f, canonicalPath, roots)
 	if err != nil {
 		_ = f.Close()
 		return nil, nil, fmt.Errorf("resolve opened file %s: %w", canonicalPath, err)
@@ -495,7 +500,7 @@ func OpenImportArchive(path string) (*os.File, error) {
 // it swapped since its checks can bring about. A platform that cannot name
 // the file a descriptor holds is not checked.
 func checkOpenedArchiveRoot(f *os.File, canonicalPath string) error {
-	opened, outside, err := openedOutsideRoots(f, allowedImportArchiveDirs())
+	opened, outside, err := openedOutsideRoots(f, canonicalPath, allowedImportArchiveDirs())
 	if err != nil {
 		return fmt.Errorf("resolve opened archive %s: %w", canonicalPath, err)
 	}
@@ -520,8 +525,23 @@ func checkOpenedArchiveRoot(f *os.File, canonicalPath string) error {
 // path resolves is held to each root as a descriptor of the root names it as
 // well, and refused only when it lies outside both. Both name a directory the
 // operator allowed, so the second widens nothing.
-func openedOutsideRoots(f *os.File, roots []string) (opened string, outside bool, err error) {
+//
+// A Windows volume whose driver does not implement GetFinalPathNameByHandle
+// (a RAM disk such as ImDisk, some virtual and network drivers) answers it
+// with ERROR_INVALID_FUNCTION or ERROR_NOT_SUPPORTED, for every handle on it.
+// That alone is no reason to refuse a file, or a temporary directory on such
+// a disk would refuse every upload; nor is it a reason to accept one, since a
+// junction swapped in above the file can lead onto such a volume. So the
+// allowed directory canonicalPath lies in is asked the same question: when it
+// cannot be named either, the file is on the volume that root is on, which
+// can name nothing, and is held by the checks on its path and descriptor
+// alone, as it is on Linux without /proc; when it can, the file left the root
+// for a volume the root is not on, and is refused.
+func openedOutsideRoots(f *os.File, canonicalPath string, roots []string) (opened string, outside bool, err error) {
 	opened, known, err := openedPath(f)
+	if err != nil && namingUnsupported(err) {
+		return "", false, unnamedOnANamingRoot(canonicalPath, roots, err)
+	}
 	if err != nil || !known {
 		return "", false, err
 	}
@@ -536,17 +556,34 @@ func openedOutsideRoots(f *os.File, roots []string) (opened string, outside bool
 	return opened, true, nil
 }
 
+// unnamedOnANamingRoot answers a file whose descriptor its volume cannot name,
+// for [openedOutsideRoots]: an error saying so when an allowed directory that
+// holds canonicalPath can be named, since the file then lies on a volume that
+// root is not on, and nil when none can.
+func unnamedOnANamingRoot(canonicalPath string, roots []string, unsupported error) error {
+	for _, root := range roots {
+		if !pathWithinBase(canonicalPath, root) {
+			continue
+		}
+		if _, ok := openedRootPath(root); ok {
+			return fmt.Errorf("the file opened cannot be named (%w) while the allowed directory %s holding its path can be, so it is not on that directory's volume",
+				unsupported, root)
+		}
+	}
+	return nil
+}
+
 // rootDescriptorPath names the allowed directory root as a descriptor of it
-// names it, through the same [descriptorPath] the file is named by. A root
-// that cannot be opened, or a platform that cannot name a descriptor, names
-// nothing, which leaves the file held to the root as its path resolves.
+// names it, through the same [openedPath] the file is named by. A root that
+// cannot be opened, or a platform or volume that cannot name a descriptor,
+// names nothing, which leaves the file held to the root as its path resolves.
 func rootDescriptorPath(root string) (name string, known bool) {
 	d, err := os.Open(root)
 	if err != nil {
 		return "", false
 	}
 	defer func() { _ = d.Close() }()
-	name, known, err = descriptorPath(d)
+	name, known, err = openedPath(d)
 	if err != nil || !known {
 		return "", false
 	}
