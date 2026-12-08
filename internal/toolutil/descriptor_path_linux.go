@@ -18,9 +18,9 @@ import (
 // for a symlink before the open shows here as the directory the open reached.
 // A link it cannot read, which is what /proc not mounted (a minimal container)
 // or a closed f gives, is reported as a file it cannot name rather than an
-// error, so an import there keeps the checks every platform without the link
-// has. Fd puts f in blocking mode, which changes nothing for the regular file
-// the caller has already checked it holds.
+// error, so a file opened there keeps the checks every platform without the
+// link has. Fd puts f in blocking mode, which changes nothing for the regular
+// file or the directory it is asked about.
 func descriptorPath(f *os.File) (name string, known bool, err error) {
 	name, readErr := os.Readlink("/proc/self/fd/" + strconv.FormatUint(uint64(f.Fd()), 10))
 	if readErr != nil {

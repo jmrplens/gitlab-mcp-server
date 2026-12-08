@@ -2192,10 +2192,259 @@ func TestOpenImportArchive_ADirectorySwappedAboveIt_IsRefused(t *testing.T) {
 	}
 }
 
+// TestOpenAndValidateFile_ADirectorySwappedAboveIt_IsRefused verifies an
+// upload whose descriptor names a file outside the allowed upload directories
+// is refused and closed, which only a directory above it swapped for a symlink
+// or a junction between the checks and the open brings about, and that a
+// platform that cannot name the file, or a descriptor it cannot read, is
+// answered as such. No input can schedule the swap, so the seam stands in for
+// what the descriptor reports; [TestOpenAndValidateFile_ARealSwapAboveIt_IsRefused]
+// makes the swap itself.
+func TestOpenAndValidateFile_ADirectorySwappedAboveIt_IsRefused(t *testing.T) {
+	dir := t.TempDir()
+	upload := filepath.Join(dir, "upload.bin")
+	if err := os.WriteFile(upload, []byte("upload"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	outside := filepath.VolumeName(dir) + filepath.Join(string(filepath.Separator), "nowhere-allowed", "upload.bin")
+	cases := []struct {
+		name    string
+		opened  func(*os.File) (string, bool, error)
+		wantErr string
+	}{
+		{
+			name:    "the descriptor names a file outside the roots",
+			opened:  func(*os.File) (string, bool, error) { return outside, true, nil },
+			wantErr: "was replaced after it was checked: the file opened, " + outside + ", is outside allowed directories",
+		},
+		{
+			name:    "the descriptor cannot be read",
+			opened:  func(*os.File) (string, bool, error) { return "", false, errRaced },
+			wantErr: "resolve opened file",
+		},
+		{
+			name:   "the platform cannot name the file",
+			opened: func(*os.File) (string, bool, error) { return "", false, nil },
+		},
+		{
+			name: "the descriptor names the upload itself",
+			opened: func(f *os.File) (string, bool, error) {
+				canonical, err := filepath.EvalSymlinks(f.Name())
+				return canonical, true, err
+			},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var held *os.File
+			replaceForTest(t, &openedPath, func(f *os.File) (string, bool, error) {
+				held = f
+				return tc.opened(f)
+			})
+			f, info, err := OpenAndValidateFile(upload, 0)
+			if tc.wantErr == "" {
+				if err != nil {
+					t.Fatalf("OpenAndValidateFile() error = %v, want the upload", err)
+				}
+				_ = f.Close()
+				return
+			}
+			if f != nil || info != nil || err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+				t.Fatalf("OpenAndValidateFile() = %v, %v, %v; want no file and an error carrying %q", f, info, err, tc.wantErr)
+			}
+			if closeErr := held.Close(); !errors.Is(closeErr, os.ErrClosed) {
+				t.Errorf("closing the refused descriptor again = %v, want it already closed", closeErr)
+			}
+		})
+	}
+}
+
+// TestOpenedOutsideRoots_ARootTheDescriptorNamesElsewhere_IsHeldByThatName
+// verifies a file is held to each allowed directory under the name a
+// descriptor of that directory gives as well as under the name its path
+// resolves to. A subst drive or a mapped network drive on Windows is the case:
+// GetFinalPathNameByHandle names the file on the drive the letter stands for,
+// which no root resolved through filepath.EvalSymlinks starts with, so an
+// upload from such a drive would be refused although it never left its root.
+// The seams stand in for the two names, which only Windows gives apart; the
+// Windows half makes a real subst drive.
+func TestOpenedOutsideRoots_ARootTheDescriptorNamesElsewhere_IsHeldByThatName(t *testing.T) {
+	root := filepath.VolumeName(t.TempDir()) + filepath.Join(string(filepath.Separator), "letter", "uploads")
+	onDrive := filepath.VolumeName(root) + filepath.Join(string(filepath.Separator), "drive", "uploads")
+	cases := []struct {
+		name        string
+		opened      string
+		rootOpened  func(string) (string, bool)
+		wantOutside bool
+	}{
+		{
+			name:       "the file lies below the root under the name its path resolves to",
+			opened:     filepath.Join(root, "upload.bin"),
+			rootOpened: func(string) (string, bool) { return "", false },
+		},
+		{
+			name:       "the file lies below the root under the name the root's descriptor gives",
+			opened:     filepath.Join(onDrive, "upload.bin"),
+			rootOpened: func(string) (string, bool) { return onDrive, true },
+		},
+		{
+			name:        "the root's descriptor cannot be named",
+			opened:      filepath.Join(onDrive, "upload.bin"),
+			rootOpened:  func(string) (string, bool) { return "", false },
+			wantOutside: true,
+		},
+		{
+			name:        "the file lies outside the root under both names",
+			opened:      filepath.Join(filepath.Dir(onDrive), "elsewhere", "upload.bin"),
+			rootOpened:  func(string) (string, bool) { return onDrive, true },
+			wantOutside: true,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			replaceForTest(t, &openedPath, func(*os.File) (string, bool, error) { return tc.opened, true, nil })
+			replaceForTest(t, &openedRootPath, tc.rootOpened)
+			opened, outside, err := openedOutsideRoots(nil, []string{root})
+			if err != nil || opened != tc.opened || outside != tc.wantOutside {
+				t.Errorf("openedOutsideRoots() = %q, %v, %v; want %q, %v, nil", opened, outside, err, tc.opened, tc.wantOutside)
+			}
+		})
+	}
+}
+
+// TestRootDescriptorPath_NamesTheDirectoryItOpens verifies an allowed
+// directory is named as a descriptor of it names it, where the platform can
+// say, which is the name its path resolves to when no drive letter stands for
+// another, and that a directory that cannot be opened names nothing.
+func TestRootDescriptorPath_NamesTheDirectoryItOpens(t *testing.T) {
+	dir := t.TempDir()
+	canonical, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if name, known := rootDescriptorPath(filepath.Join(dir, "missing")); known || name != "" {
+		t.Errorf("rootDescriptorPath(missing) = %q, %v; want nothing named", name, known)
+	}
+	name, known := rootDescriptorPath(canonical)
+	if !known {
+		if descriptorPathNamesFiles() {
+			t.Errorf("rootDescriptorPath() known = false on %s, want the directory named", runtime.GOOS)
+		}
+		return
+	}
+	if !strings.EqualFold(name, canonical) {
+		t.Errorf("rootDescriptorPath() = %q, want %q", name, canonical)
+	}
+}
+
+// TestOpenAndValidateFile_ARealSwapAboveIt_IsRefused verifies an upload and
+// an import archive whose directory is swapped, after the path was resolved
+// and before it is opened, for a symlink (a junction on Windows) to a
+// directory outside the allowed roots holding a file of the same name are
+// refused, through the real stat, the real open and the real descriptor name.
+// The open follows no symlink at the leaf only, so it reaches the other file;
+// for the archive the stat is taken through the swapped directory as well,
+// so os.SameFile compares that file with itself and only the descriptor's
+// name can tell. The temp directory is pointed at a directory of its own so
+// the other one lies outside every root.
+func TestOpenAndValidateFile_ARealSwapAboveIt_IsRefused(t *testing.T) {
+	if !descriptorPathNamesFiles() {
+		t.Skipf("%s cannot name the file a descriptor holds", runtime.GOOS)
+	}
+	cases := []struct {
+		name string
+		leaf string
+		open func(path string) (*os.File, error)
+		want string
+	}{
+		{
+			name: "an upload",
+			leaf: "upload.bin",
+			open: func(path string) (*os.File, error) {
+				f, _, err := OpenAndValidateFile(path, 0)
+				return f, err
+			},
+			want: "is outside allowed directories",
+		},
+		{
+			name: "an import archive",
+			leaf: "export.tar.gz",
+			open: OpenImportArchive,
+			want: "is outside allowed import directories",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			path := swapItsDirectoryBeforeTheStat(t, tc.leaf)
+			f, err := tc.open(path)
+			if f != nil {
+				_ = f.Close()
+				t.Fatalf("open handed over %s, want what the swap reached refused", f.Name())
+			}
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("open error = %v, want one saying %q", err, tc.want)
+			}
+		})
+	}
+}
+
+// swapItsDirectoryBeforeTheStat makes a file named leaf in a directory of the
+// only allowed root, the temp directory pointed at "allowed", and a file of
+// the same name in a directory beside that root, and returns the first one's
+// path. The stat that follows the path's resolution swaps the file's
+// directory for a link to the other one first, which is the window a local
+// user able to write in the root has.
+func swapItsDirectoryBeforeTheStat(t *testing.T, leaf string) string {
+	t.Helper()
+	base := t.TempDir()
+	allowed := filepath.Join(base, "allowed")
+	swapped := filepath.Join(allowed, "dir")
+	elsewhere := filepath.Join(base, "elsewhere", "dir")
+	path := filepath.Join(swapped, leaf)
+	writeIn := func(dir, content string) {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, leaf), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeIn(swapped, "checked")
+	writeIn(elsewhere, "secret!")
+	pointTempDirAt(t, allowed)
+	t.Setenv(UploadDirAllowlistEnv, "")
+	t.Setenv(ImportArchiveAllowlistEnv, "")
+	canonical, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	replaceForTest(t, &lstatResolved, func(name string) (os.FileInfo, error) {
+		if name == canonical {
+			dir := filepath.Dir(name)
+			if swapErr := errors.Join(os.Rename(dir, dir+"-moved"), linkDirectory(t, elsewhere, dir)); swapErr != nil {
+				t.Errorf("swap %s for a link to %s: %v", dir, elsewhere, swapErr)
+			}
+		}
+		return os.Lstat(name)
+	})
+	return path
+}
+
+// descriptorPathNamesFiles reports whether this platform has a descriptorPath
+// that names the file a descriptor holds.
+func descriptorPathNamesFiles() bool {
+	switch runtime.GOOS {
+	case "linux", "darwin", "windows":
+		return true
+	default:
+		return false
+	}
+}
+
 // TestDescriptorPath_NamesTheFileItHolds verifies descriptorPath names the
 // file an open descriptor holds as filepath.EvalSymlinks names it, where the
-// platform can say (Linux and Windows), so the roots it is held to compare,
-// and that a closed descriptor names nothing on any platform.
+// platform can say (Linux, macOS and Windows), so the roots it is held to
+// compare, and that a closed descriptor names nothing on any platform.
 func TestDescriptorPath_NamesTheFileItHolds(t *testing.T) {
 	t.Run("a closed descriptor names nothing", func(t *testing.T) {
 		f, err := os.Create(filepath.Join(t.TempDir(), "closed.tar.gz"))
@@ -2228,7 +2477,7 @@ func TestDescriptorPath_NamesTheFileItHolds(t *testing.T) {
 		t.Fatalf("descriptorPath() error = %v", err)
 	}
 	if !known {
-		if runtime.GOOS == "linux" || runtime.GOOS == "windows" {
+		if descriptorPathNamesFiles() {
 			t.Errorf("descriptorPath() known = false on %s, want the file named", runtime.GOOS)
 		}
 		return

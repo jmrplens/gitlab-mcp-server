@@ -166,6 +166,21 @@ func TestOpenLeafNoFollow_SymlinkAtTheLeaf_Refused(t *testing.T) {
 	}
 }
 
+// linkDirectory makes link a symlink to the directory target, which is the
+// swap a local user able to write in an allowed root can make of a directory
+// above a file being uploaded or imported.
+func linkDirectory(_ *testing.T, target, link string) error {
+	return os.Symlink(target, link)
+}
+
+// pointTempDirAt makes dir the OS temp directory for the rest of the test,
+// which is one of the allowed roots, so a directory beside it lies outside
+// them all.
+func pointTempDirAt(t *testing.T, dir string) {
+	t.Helper()
+	t.Setenv("TMPDIR", dir)
+}
+
 // changeAfterTheCheck makes the stat [checkImportArchive] runs on archive
 // report the regular file it holds and then lets change act on the path,
 // which is the window between an import archive's checks and its open that a

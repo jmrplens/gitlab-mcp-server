@@ -265,6 +265,17 @@ which writes rather than reads.
   outside those roots is refused. `package.download` resolves its destination
   again after creating parent directories, so a symlink planted underneath a
   directory the call just made cannot decide where the bytes go.
+- **A file read is held to the roots after it is opened, not only before.**
+  An upload or an import archive is opened without following a link at the
+  file itself, and the file the open reached is then named from the open
+  handle (`/proc/self/fd` on Linux, `fcntl(F_GETPATH)` on macOS,
+  `GetFinalPathNameByHandle` on Windows) and refused when that name lies
+  outside the roots. That is what catches a directory above the file swapped
+  for a symlink, or on Windows a junction, between the check and the open,
+  which somebody able to write in a root (the temporary directory always is
+  one) could otherwise use to have another file read in its place. A root
+  reached through a subst or mapped drive is compared under the name its own
+  handle gives as well, so a file that never left it is not refused.
 - **A download never writes through a link planted at its destination.**
   `package.download` writes to a temporary file it creates exclusively
   beside the file `output_path` resolves to, under a random name, and
