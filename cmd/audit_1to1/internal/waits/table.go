@@ -127,6 +127,21 @@ var upstreamWaits = []Entry{
 		Reason: "epics.rawListEpics issues raw GETs for groups/:id/epics and .../:epic_iid/epics: the wrapper's Epic type omits twelve documented response fields, its EpicAuthor the locked and public_email the author carries, and it types labels []string, so the documented with_labels_details parameter makes the response undecodable. The other four epic actions take the Work Items GraphQL API, which the interface's own upstream doc comment directs to",
 	},
 	{
+		Category: CategoryUpstream,
+		Unseen:   []string{"toolutil.FillEmbeddedUsers"},
+		Predicates: slices.Concat(
+			lacksKeys("BasicUser", "public_email", "locked", "bot", "custom_attributes"),
+			lacksKeys("ProjectUser", "public_email", "locked"),
+			lacksKeys("MemberCreatedBy", "public_email", "locked"),
+			lacksKeys("IssueAuthor", "public_email", "locked"),
+			lacksKeys("IssueAssignee", "public_email", "locked"),
+			lacksKeys("IssueCloser", "public_email", "locked"),
+			lacksKeys("SnippetAuthor", "public_email", "locked", "avatar_url", "web_url"),
+			lacksKeys("BoardListAssignee", "public_email"),
+		),
+		Reason: "a user GitLab embeds in another object is UserBasic (UserSafe in a board list), whose public_email and locked, and the bot a merge request's author adds and the custom_attributes an administrator is answered with, client-go's user structs do not model: toolutil.FillEmbeddedUsers reads them off the captured answer into every embedded user the output publishes, matched by its id, so each key a struct comes to model is one a converter reads instead",
+	},
+	{
 		Category:   CategoryUpstream,
 		Sites:      []string{"projects.doProjectRequest"},
 		Replaces:   []string{"Projects.AddProjectHook", "Projects.EditProjectHook", "Projects.GetProjectHook", "Projects.ListProjectHooks"},

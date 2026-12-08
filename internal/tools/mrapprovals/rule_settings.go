@@ -140,11 +140,14 @@ func GetRule(ctx context.Context, client *gitlabclient.Client, input GetRuleInpu
 		return RuleOutput{}, toolutil.ErrRequiredInt64(opApprovalRuleGet, "approval_rule_id")
 	}
 	path := fmt.Sprintf(ruleGetPathFormat, gl.PathEscape(string(input.ProjectID)), input.MRIID, input.ApprovalRuleID)
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	rule, err := rawGetApprovalRule(ctx, client, path)
 	if err != nil {
 		return RuleOutput{}, toolutil.WrapErrWithStatusHint(opApprovalRuleGet, err, http.StatusNotFound, hintApprovalRulesPremium)
 	}
-	return rawRuleToOutput(rule), nil
+	out := rawRuleToOutput(rule)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // rawGetApprovalRule issues the GET of one merge request approval rule,
@@ -175,6 +178,7 @@ func GetMRSettings(ctx context.Context, client *gitlabclient.Client, input MRSet
 		return MRSettingsOutput{}, err
 	}
 	path := fmt.Sprintf(mrSettingsPathForm, gl.PathEscape(string(input.ProjectID)), input.MRIID)
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	req, err := client.GL().NewRequest(http.MethodGet, path, &mrSettingsQuery{TargetBranch: input.TargetBranch}, []gl.RequestOptionFunc{gl.WithContext(ctx)})
 	if err != nil {
 		return MRSettingsOutput{}, toolutil.WrapErr(opApprovalSettingMR, err)
@@ -189,6 +193,7 @@ func GetMRSettings(ctx context.Context, client *gitlabclient.Client, input MRSet
 			out.Rules = append(out.Rules, settingRuleOutput(r))
 		}
 	}
+	toolutil.FillEmbeddedUsers(captured, &out)
 	return out, nil
 }
 

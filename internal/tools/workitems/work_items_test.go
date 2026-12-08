@@ -39,14 +39,14 @@ var invalidIIDCases = []struct {
 
 // namedUser builds the author or assignee object a test needs when only the
 // username matters to what it asserts.
-func namedUser(username string) *toolutil.BasicUserOutput {
-	return &toolutil.BasicUserOutput{Username: username}
+func namedUser(username string) *toolutil.UserCoreOutput {
+	return &toolutil.UserCoreOutput{Username: username}
 }
 
 // namedUsers builds an assignee list from usernames alone, for the same reason
 // [namedUser] exists.
-func namedUsers(usernames ...string) []*toolutil.BasicUserOutput {
-	users := make([]*toolutil.BasicUserOutput, 0, len(usernames))
+func namedUsers(usernames ...string) []*toolutil.UserCoreOutput {
+	users := make([]*toolutil.UserCoreOutput, 0, len(usernames))
 	for _, username := range usernames {
 		users = append(users, namedUser(username))
 	}
@@ -209,7 +209,7 @@ func TestList_AssigneesAndLabels_CarryTheWholeObject(t *testing.T) {
 		t.Fatalf("expected 1 work item, got %d", len(out.WorkItems))
 	}
 	item := out.WorkItems[0]
-	wantAuthor := &toolutil.BasicUserOutput{
+	wantAuthor := &toolutil.UserCoreOutput{
 		ID: 2, Username: testAuthorAlice, Name: "Alice A", State: "active",
 		AvatarURL: "https://gitlab.example.com/alice.png",
 		WebURL:    "https://gitlab.example.com/alice",
@@ -218,7 +218,7 @@ func TestList_AssigneesAndLabels_CarryTheWholeObject(t *testing.T) {
 	if !reflect.DeepEqual(item.Author, wantAuthor) {
 		t.Errorf("Author = %+v, want %+v", item.Author, wantAuthor)
 	}
-	wantAssignees := []*toolutil.BasicUserOutput{{
+	wantAssignees := []*toolutil.UserCoreOutput{{
 		ID: 3, Username: testAuthorBob, Name: "Bob B", State: "active",
 		AvatarURL: "https://gitlab.example.com/bob.png",
 		WebURL:    "https://gitlab.example.com/bob",
@@ -951,11 +951,11 @@ func assertFullItemCore(t *testing.T, item WorkItemItem) {
 // let the other fields go missing before.
 func assertFullItemPeople(t *testing.T, item WorkItemItem) {
 	t.Helper()
-	wantAuthor := &toolutil.BasicUserOutput{ID: 2, Username: testAuthorAlice, Name: "Alice A", State: "active"}
+	wantAuthor := &toolutil.UserCoreOutput{ID: 2, Username: testAuthorAlice, Name: "Alice A", State: "active"}
 	if !reflect.DeepEqual(item.Author, wantAuthor) {
 		t.Errorf("Author = %+v, want %+v", item.Author, wantAuthor)
 	}
-	wantAssignees := []*toolutil.BasicUserOutput{
+	wantAssignees := []*toolutil.UserCoreOutput{
 		{ID: 3, Username: testAuthorBob},
 		{ID: 4, Username: testAuthorCarol},
 	}

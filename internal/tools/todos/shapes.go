@@ -40,15 +40,19 @@ func basicProjectOut(p *gl.BasicProject) *BasicProjectOut {
 	}
 }
 
-// BasicUserOut mirrors gl.BasicUser (the to-do author and target user objects).
+// BasicUserOut is the to-do's author and a target's users, which GitLab
+// renders with lib/api/entities/user_basic.rb. public_email and locked are
+// the keys gl.BasicUser does not model, read off the captured response by
+// [toolutil.FillEmbeddedUsers].
 type BasicUserOut struct {
-	ID        int64  `json:"id"`
-	Username  string `json:"username"`
-	Name      string `json:"name"`
-	State     string `json:"state"`
-	AvatarURL string `json:"avatar_url"`
-	WebURL    string `json:"web_url"`
-	CreatedAt string `json:"created_at,omitempty"`
+	ID          int64  `json:"id"`
+	Username    string `json:"username"`
+	PublicEmail string `json:"public_email,omitempty"`
+	Name        string `json:"name"`
+	State       string `json:"state"`
+	Locked      bool   `json:"locked,omitempty"`
+	AvatarURL   string `json:"avatar_url"`
+	WebURL      string `json:"web_url"`
 }
 
 func basicUserOut(u *gl.BasicUser) *BasicUserOut {
@@ -57,7 +61,7 @@ func basicUserOut(u *gl.BasicUser) *BasicUserOut {
 	}
 	return &BasicUserOut{
 		ID: u.ID, Username: u.Username, Name: u.Name, State: u.State,
-		AvatarURL: u.AvatarURL, WebURL: u.WebURL, CreatedAt: toolutil.FormatTimePtr(u.CreatedAt),
+		AvatarURL: u.AvatarURL, WebURL: u.WebURL,
 	}
 }
 

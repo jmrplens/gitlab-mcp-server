@@ -300,6 +300,7 @@ func State(ctx context.Context, client *gitlabclient.Client, input StateInput) (
 		return StateOutput{}, toolutil.ErrRequiredInt64("mrApprovalState", "merge_request_iid")
 	}
 	path := fmt.Sprintf("projects/%s/merge_requests/%d/approval_state", gl.PathEscape(string(input.ProjectID)), input.MRIID)
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	state, err := rawApprovalState(ctx, client, path)
 	if err != nil {
 		if toolutil.IsNotFound(err) {
@@ -316,6 +317,7 @@ func State(ctx context.Context, client *gitlabclient.Client, input StateInput) (
 			out.Rules = append(out.Rules, rawStateRuleToOutput(r))
 		}
 	}
+	toolutil.FillEmbeddedUsers(captured, &out)
 	return out, nil
 }
 
@@ -333,6 +335,7 @@ func Rules(ctx context.Context, client *gitlabclient.Client, input RulesInput) (
 	path := fmt.Sprintf("projects/%s/merge_requests/%d/approval_rules", gl.PathEscape(string(input.ProjectID)), input.MRIID)
 	opts := &gl.ListOptions{}
 	toolutil.ApplyListOptions(opts, input.PaginationInput, toolutil.KeysetPaginationInput{})
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	rules, resp, err := rawListApprovalRules(ctx, client, path, opts)
 	if err != nil {
 		if toolutil.IsNotFound(err) {
@@ -347,6 +350,7 @@ func Rules(ctx context.Context, client *gitlabclient.Client, input RulesInput) (
 			out.Rules = append(out.Rules, rawRuleToOutput(r))
 		}
 	}
+	toolutil.FillEmbeddedUsers(captured, &out)
 	return out, nil
 }
 
@@ -381,7 +385,9 @@ func Config(ctx context.Context, client *gitlabclient.Client, input ConfigInput)
 	if err != nil {
 		return ConfigOutput{}, toolutil.WrapErr("mrApprovalConfig", err)
 	}
-	return configToOutput(cfg, state), nil
+	out := configToOutput(cfg, state)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // Reset clears all existing approvals on a merge request.
@@ -446,12 +452,15 @@ func CreateRule(ctx context.Context, client *gitlabclient.Client, input CreateRu
 	}
 
 	path := fmt.Sprintf("projects/%s/merge_requests/%d/approval_rules", gl.PathEscape(string(input.ProjectID)), input.MRIID)
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	rule, err := rawMutateApprovalRule(ctx, client, http.MethodPost, path, opts)
 	if err != nil {
 		return RuleOutput{}, toolutil.WrapErrWithStatusHint("mrApprovalRuleCreate", err, http.StatusBadRequest,
 			"requires Maintainer + Premium/Ultimate; user_ids/group_ids must be project members; rule_type must be 'regular' or 'any_approver'; cannot have multiple any_approver rules")
 	}
-	return rawRuleToOutput(rule), nil
+	out := rawRuleToOutput(rule)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // UpdateRule updates an existing approval rule on a merge request.
@@ -486,12 +495,15 @@ func UpdateRule(ctx context.Context, client *gitlabclient.Client, input UpdateRu
 	}
 
 	path := fmt.Sprintf("projects/%s/merge_requests/%d/approval_rules/%d", gl.PathEscape(string(input.ProjectID)), input.MRIID, input.ApprovalRuleID)
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	rule, err := rawMutateApprovalRule(ctx, client, http.MethodPut, path, opts)
 	if err != nil {
 		return RuleOutput{}, toolutil.WrapErrWithStatusHint("mrApprovalRuleUpdate", err, http.StatusNotFound,
 			"verify approval_rule_id with merge_request.approval_rules; requires Maintainer; cannot change rule_type after creation")
 	}
-	return rawRuleToOutput(rule), nil
+	out := rawRuleToOutput(rule)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // DeleteRule removes an approval rule from a merge request.

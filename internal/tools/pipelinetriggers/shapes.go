@@ -5,8 +5,6 @@ package pipelinetriggers
 
 import (
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
-
-	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
 // Canonical output shapes mirrored from client-go sub-objects. Per the 1:1
@@ -20,24 +18,20 @@ import (
 //   - user    (gl.BasicUser, the user that started a triggered pipeline)
 //   - detailed_status (gl.DetailedStatus on a triggered pipeline)
 
-// UserOutput is the trigger owner. Documented reference subset per
-// doc/api/pipeline_triggers.md: the trigger-token endpoints document `owner`
-// only as an identity object (it renders as `null` in every documented
-// example), so only the stable, non-sensitive identity fields of gl.User are
-// surfaced. Administrative and session fields (sign-in IPs, 2FA, license seat,
-// identities, profile attributes) are intentionally omitted as they are never
-// part of the documented owner payload.
+// UserOutput is the trigger owner, which GitLab renders with
+// lib/api/entities/user_basic.rb (lib/api/entities/trigger.rb). client-go
+// decodes it into the full gl.User, whose keys beyond UserBasic's (email,
+// created_at, bot and the rest) are never on the answer, so the owner
+// publishes UserBasic's keys alone.
 type UserOutput struct {
-	ID        int64  `json:"id"`
-	Username  string `json:"username"`
-	Name      string `json:"name"`
-	State     string `json:"state"`
-	AvatarURL string `json:"avatar_url,omitempty"`
-	WebURL    string `json:"web_url,omitempty"`
-	Email     string `json:"email,omitempty"`
-	CreatedAt string `json:"created_at,omitempty"`
-	Bot       bool   `json:"bot,omitempty"`
-	Locked    bool   `json:"locked,omitempty"`
+	ID          int64  `json:"id"`
+	Username    string `json:"username"`
+	PublicEmail string `json:"public_email,omitempty"`
+	Name        string `json:"name"`
+	State       string `json:"state"`
+	Locked      bool   `json:"locked,omitempty"`
+	AvatarURL   string `json:"avatar_url,omitempty"`
+	WebURL      string `json:"web_url,omitempty"`
 }
 
 // userOutput converts a gl.User to its output shape, returning nil when the
@@ -47,24 +41,24 @@ func userOutput(u *gl.User) *UserOutput {
 		return nil
 	}
 	return &UserOutput{
-		ID: u.ID, Username: u.Username, Name: u.Name, State: u.State,
-		AvatarURL: u.AvatarURL, WebURL: u.WebURL, Email: u.Email,
-		CreatedAt: toolutil.FormatTimePtr(u.CreatedAt), Bot: u.Bot, Locked: u.Locked,
+		ID: u.ID, Username: u.Username, PublicEmail: u.PublicEmail, Name: u.Name, State: u.State,
+		Locked: u.Locked, AvatarURL: u.AvatarURL, WebURL: u.WebURL,
 	}
 }
 
-// BasicUserOutput mirrors gl.BasicUser, the compact user object embedded on a
-// triggered pipeline (the user that started it). Documented reference subset
-// per doc/api/pipeline_triggers.md: the "Trigger a pipeline with a token"
-// response documents `user` as the {id,username,name,state,avatar_url,web_url}
-// identity object surfaced here.
+// BasicUserOutput is the user who started a triggered pipeline, which GitLab
+// renders with lib/api/entities/user_basic.rb. public_email and locked are
+// the keys gl.BasicUser does not model, read off the captured response by
+// [toolutil.FillEmbeddedUsers].
 type BasicUserOutput struct {
-	ID        int64  `json:"id"`
-	Username  string `json:"username"`
-	Name      string `json:"name"`
-	State     string `json:"state"`
-	AvatarURL string `json:"avatar_url,omitempty"`
-	WebURL    string `json:"web_url,omitempty"`
+	ID          int64  `json:"id"`
+	Username    string `json:"username"`
+	PublicEmail string `json:"public_email,omitempty"`
+	Name        string `json:"name"`
+	State       string `json:"state"`
+	Locked      bool   `json:"locked,omitempty"`
+	AvatarURL   string `json:"avatar_url,omitempty"`
+	WebURL      string `json:"web_url,omitempty"`
 }
 
 // basicUserOutput converts a gl.BasicUser to its output shape, returning nil

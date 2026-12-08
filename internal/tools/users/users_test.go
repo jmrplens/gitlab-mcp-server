@@ -2478,7 +2478,7 @@ func assertFullUserSubObjects(t *testing.T, out Output) {
 	if len(out.CustomAttributes) != 1 || out.CustomAttributes[0].Key != "team" {
 		t.Errorf("custom attributes = %+v", out.CustomAttributes)
 	}
-	if out.CreatedBy == nil || out.CreatedBy.Username != "root" || out.CreatedBy.CreatedAt == "" {
+	if out.CreatedBy == nil || out.CreatedBy.Username != "root" {
 		t.Errorf("created_by = %+v", out.CreatedBy)
 	}
 }
@@ -2616,4 +2616,60 @@ func TestList_KeysetPage_FollowsTheNextPageToken(t *testing.T) {
 		})
 		return testutil.KeysetPage{Token: out.Pagination.NextPageToken, HasMore: out.Pagination.HasMore, Rows: len(out.Users)}, err
 	})
+}
+
+// TestListContributionEvents_EmbeddedAuthor_IsPublishedWhole pins that the
+// author of a user's contribution event, which GitLab renders with UserBasic,
+// carries the public_email and locked client-go's BasicUser does not model.
+func TestListContributionEvents_EmbeddedAuthor_IsPublishedWhole(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v4/users/7/events" {
+			http.NotFound(w, r)
+			return
+		}
+		testutil.RespondJSON(w, http.StatusOK, `[{"id":1,"action_name":"pushed to","author_id":7,"author":`+testutil.EmbeddedUserJSON+`}]`)
+	}))
+	testutil.AssertEmbeddedUsersWhole(t, []testutil.EmbeddedUserCase{
+		{Name: "list", Users: 1, Call: func() (any, error) {
+			return ListContributionEvents(t.Context(), client, ListContributionEventsInput{UserID: "7"})
+		}},
+	})
+}
+
+// TestUserHandlers_EmbeddedCreator_IsPublishedWhole pins that the user who
+// created an account, which GitLab renders with UserBasic, carries the
+// public_email, locked and custom_attributes client-go's BasicUser does not
+// model, on the handlers that answer with one user and on the list.
+func TestUserHandlers_EmbeddedCreator_IsPublishedWhole(t *testing.T) {
+	const attributes = `"custom_attributes":[{"key":"team","value":"infra"}]`
+	creator := strings.TrimSuffix(testutil.EmbeddedUserJSON, "}") + "," + attributes + "}"
+	user := `{"id":10,"username":"alice","created_by":` + creator + `}`
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/v4/users" {
+			testutil.RespondJSON(w, http.StatusOK, "["+user+"]")
+			return
+		}
+		testutil.RespondJSON(w, http.StatusOK, user)
+	}))
+	cases := []testutil.EmbeddedUserCase{
+		{Name: "current", Users: 1, Call: func() (any, error) { return Current(t.Context(), client, CurrentInput{}) }},
+		{Name: "get", Users: 1, Call: func() (any, error) { return Get(t.Context(), client, GetInput{UserID: 10}) }},
+		{Name: "list", Users: 1, Call: func() (any, error) { return List(t.Context(), client, ListInput{}) }},
+	}
+	testutil.AssertEmbeddedUsersWhole(t, cases)
+	for _, tc := range cases {
+		t.Run(tc.Name+" custom attributes", func(t *testing.T) {
+			out, err := tc.Call()
+			if err != nil {
+				t.Fatalf("%s error = %v", tc.Name, err)
+			}
+			raw, err := json.Marshal(out)
+			if err != nil {
+				t.Fatalf("marshal: %v", err)
+			}
+			if got := strings.Count(string(raw), attributes); got != 1 {
+				t.Errorf("%s output %s carries the creator's custom attributes %d times, want 1", tc.Name, raw, got)
+			}
+		})
+	}
 }

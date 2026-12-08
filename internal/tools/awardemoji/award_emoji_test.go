@@ -1818,7 +1818,7 @@ func TestToOutput_FullUserAndTimestamps(t *testing.T) {
 		t.Fatal("expected user object")
 	}
 	if out.User.ID != 9 || out.User.Username != "alice" || out.User.Name != "Alice" || out.User.State != "active" ||
-		out.User.AvatarURL == "" || out.User.WebURL == "" || out.User.CreatedAt == "" {
+		out.User.AvatarURL == "" || out.User.WebURL == "" {
 		t.Fatalf("user object missing mirrored fields: %+v", out.User)
 	}
 	if out.CreatedAt == "" || out.UpdatedAt == "" {

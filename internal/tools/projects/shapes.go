@@ -70,24 +70,27 @@ func forkParentOutput(f *gl.ForkParent) *ForkParentOutput {
 
 // OwnerOutput is a documented reference subset of the project owner object.
 //
-// Documented reference subset per doc/api/projects.md (`owner.*` attribute
-// table): id, username, public_email, name, state, locked, avatar_url, web_url,
-// created_at. The owner key is a *gl.User in the SDK, but the project payload
-// surfaces only this identity subset rather than the full user record, so the
-// remaining administrative gl.User fields (bio, projects_limit, identities,
-// is_admin, etc.) are intentionally not mirrored here.
+// GitLab renders the owner with lib/api/entities/user_basic.rb: id, username,
+// public_email, name, state, locked, avatar_url and web_url, and the
+// custom_attributes of a request that asked with with_custom_attributes. The
+// owner key is a *gl.User in the SDK, but the project payload carries only
+// those keys rather than the full user record, so created_at and the
+// administrative gl.User fields (bio, projects_limit, identities, is_admin,
+// etc.) are not mirrored here.
 type OwnerOutput struct {
-	ID          int64  `json:"id"`
-	Username    string `json:"username"`
-	Name        string `json:"name"`
-	State       string `json:"state"`
-	Locked      bool   `json:"locked"`
-	AvatarURL   string `json:"avatar_url"`
-	WebURL      string `json:"web_url"`
-	PublicEmail string `json:"public_email,omitempty"`
-	CreatedAt   string `json:"created_at,omitempty"`
+	ID               int64                            `json:"id"`
+	Username         string                           `json:"username"`
+	Name             string                           `json:"name"`
+	State            string                           `json:"state"`
+	Locked           bool                             `json:"locked"`
+	AvatarURL        string                           `json:"avatar_url"`
+	WebURL           string                           `json:"web_url"`
+	PublicEmail      string                           `json:"public_email,omitempty"`
+	CustomAttributes []toolutil.CustomAttributeOutput `json:"custom_attributes,omitempty"`
 }
 
+// ownerOutput converts a project's owner, returning nil when the SDK value is
+// nil.
 func ownerOutput(u *gl.User) *OwnerOutput {
 	if u == nil {
 		return nil
@@ -95,8 +98,7 @@ func ownerOutput(u *gl.User) *OwnerOutput {
 	return &OwnerOutput{
 		ID: u.ID, Username: u.Username, Name: u.Name, State: u.State,
 		Locked: u.Locked, AvatarURL: u.AvatarURL, WebURL: u.WebURL,
-		PublicEmail: u.PublicEmail,
-		CreatedAt:   toolutil.FormatTimePtr(u.CreatedAt),
+		PublicEmail: u.PublicEmail, CustomAttributes: toolutil.NewCustomAttributeOutputs(u.CustomAttributes),
 	}
 }
 

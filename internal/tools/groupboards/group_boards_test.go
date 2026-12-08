@@ -2202,6 +2202,71 @@ var groupBoardRefusals = []struct {
 	{"404 group", http.StatusNotFound, `{"message":"404 Group Not Found"}`, false},
 }
 
+// TestGroupBoardHandlers_EmbeddedUsers_ArePublishedWhole pins that a group
+// board's assignee, which GitLab renders with UserBasic, carries the
+// public_email and locked client-go's BasicUser does not model, and that a
+// list's assignee carries the public_email its UserSafe adds, on every
+// handler that answers with a board or a list.
+func TestGroupBoardHandlers_EmbeddedUsers_ArePublishedWhole(t *testing.T) {
+	board := `{"id":1,"name":"Development","assignee":` + testutil.EmbeddedUserJSON + `,"lists":[]}`
+	list := `{"id":100,"position":0,"assignee":{"id":7,"username":"dev","name":"Dev","public_email":"dev@example.com"}}`
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body := board
+		if strings.Contains(r.URL.Path, "/lists") {
+			body = list
+		}
+		if r.Method == http.MethodGet && (strings.HasSuffix(r.URL.Path, "/boards") || strings.HasSuffix(r.URL.Path, "/lists")) {
+			body = "[" + body + "]"
+		}
+		testutil.RespondJSON(w, http.StatusOK, body)
+	}))
+	testutil.AssertEmbeddedUsersWhole(t, []testutil.EmbeddedUserCase{
+		{Name: "list boards", Users: 1, Call: func() (any, error) {
+			return ListGroupBoards(t.Context(), client, ListGroupBoardsInput{GroupID: "42"})
+		}},
+		{Name: "get board", Users: 1, Call: func() (any, error) {
+			return GetGroupBoard(t.Context(), client, GetGroupBoardInput{GroupID: "42", BoardID: 1})
+		}},
+		{Name: "create board", Users: 1, Call: func() (any, error) {
+			return CreateGroupBoard(t.Context(), client, CreateGroupBoardInput{GroupID: "42", Name: "Development"})
+		}},
+		{Name: "update board", Users: 1, Call: func() (any, error) {
+			return UpdateGroupBoard(t.Context(), client, UpdateGroupBoardInput{GroupID: "42", BoardID: 1, Name: "Updated"})
+		}},
+	})
+	for _, tc := range []struct {
+		name string
+		call func() (any, error)
+	}{
+		{"list lists", func() (any, error) {
+			return ListGroupBoardLists(t.Context(), client, ListGroupBoardListsInput{GroupID: "42", BoardID: 1})
+		}},
+		{"get list", func() (any, error) {
+			return GetGroupBoardList(t.Context(), client, GetGroupBoardListInput{GroupID: "42", BoardID: 1, ListID: 100})
+		}},
+		{"create list", func() (any, error) {
+			return CreateGroupBoardList(t.Context(), client, CreateGroupBoardListInput{GroupID: "42", BoardID: 1, LabelID: 20})
+		}},
+		{"update list", func() (any, error) {
+			return UpdateGroupBoardList(t.Context(), client, UpdateGroupBoardListInput{GroupID: "42", BoardID: 1, ListID: 100, Position: 1})
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			out, err := tc.call()
+			if err != nil {
+				t.Fatalf("%s error = %v", tc.name, err)
+			}
+			raw, err := json.Marshal(out)
+			if err != nil {
+				t.Fatalf("marshal: %v", err)
+			}
+			if got := strings.Count(string(raw), `"public_email":"dev@example.com"`); got != 1 {
+				t.Errorf("%s output %s carries the assignee's public_email %d times, want 1", tc.name, raw, got)
+			}
+		})
+	}
+}
+
 // TestListGroupBoards_Refused_NamesNoLicenseOrRole verifies that a refusal of
 // the group board list carries no license or role hint. GET
 // /groups/:id/boards is authorized on read_issue_board, which GroupPolicy

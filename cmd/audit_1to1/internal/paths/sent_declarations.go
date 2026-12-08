@@ -161,6 +161,15 @@ const (
 	// rather than a block that ignores its object, and the same key is filled
 	// on the routes of the other scope.
 	categoryAssociationNullOnScope = "entity-association-null-on-these-routes"
+	// categoryAssociationNeverPreloaded is a key the entity exposes only when
+	// an association of its object was preloaded, which the routes a package
+	// calls never do: the status of a commit's author, which the context
+	// commits routes look up by email without loading it. No caller,
+	// parameter or license makes the condition hold on these routes. Kept
+	// apart from [categorySubclassCannotSatisfy] because the evidence is how
+	// the route loads its objects rather than the model hierarchy, and a
+	// GitLab release that preloads the association retires the declaration.
+	categoryAssociationNeverPreloaded = "entity-condition-an-association-the-route-never-preloads"
 	// categoryConfirmationOnly is a key of the response to a write that this
 	// server answers with a confirmation instead, because the response echoes
 	// objects the caller named to make the write and another action returns
@@ -1386,7 +1395,7 @@ var declaredUnsurfaced = slices.Concat([]sentDeclaration{ //nolint:gochecknoglob
 	// which the child and linked item rows leave out as a credential.
 	{Package: toolsDir + "/workitemchildren", Entity: "API::Entities::WorkItemBasic", Field: "create_note_email", Category: categoryMintedForViewer, Reason: reasonCreateNoteEmail},
 	{Package: toolsDir + "/workitemrelations", Entity: "API::Entities::WorkItems::LinkedWorkItem", Field: "create_note_email", Category: categoryMintedForViewer, Reason: reasonCreateNoteEmail},
-}, declaredCompactRows(), declaredConfirmations())
+}, declaredCompactRows(), declaredConfirmations(), declaredEmbeddedUserOptions(), declaredUnloadedUserStatus)
 
 // reasonStatusCheckResponse answers the two objects the response to setting a
 // status check's status echoes.

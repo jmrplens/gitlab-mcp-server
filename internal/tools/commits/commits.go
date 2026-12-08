@@ -90,34 +90,36 @@ type CommitStatsOutput struct {
 // a commit payload as last_pipeline. Canonical shape shared via toolutil.
 type LastPipelineOutput = toolutil.LastPipelineOutput
 
-// BasicUserOutput mirrors gl.Author, the user object returned on commit
-// comments and commit statuses.
+// BasicUserOutput is the user GitLab renders on a commit comment and a commit
+// status, with lib/api/entities/user_basic.rb. client-go decodes it into
+// gl.Author, which carries the keys of a commit author's identity (email,
+// blocked, created_at) that UserBasic does not send, and leaves out the four
+// it does send beyond the name: public_email, locked, avatar_url and web_url,
+// which [toolutil.FillEmbeddedUsers] reads off the captured response.
 type BasicUserOutput struct {
-	ID        int64  `json:"id,omitempty"`
-	Username  string `json:"username,omitempty"`
-	Name      string `json:"name,omitempty"`
-	Email     string `json:"email,omitempty"`
-	State     string `json:"state,omitempty"`
-	Blocked   bool   `json:"blocked,omitempty"`
-	CreatedAt string `json:"created_at,omitempty"`
+	ID          int64  `json:"id,omitempty"`
+	Username    string `json:"username,omitempty"`
+	PublicEmail string `json:"public_email,omitempty"`
+	Name        string `json:"name,omitempty"`
+	State       string `json:"state,omitempty"`
+	Locked      bool   `json:"locked,omitempty"`
+	AvatarURL   string `json:"avatar_url,omitempty"`
+	WebURL      string `json:"web_url,omitempty"`
 }
 
 // authorToOutput maps gl.Author to *BasicUserOutput, or nil when the author is
-// empty (zero-valued).
+// empty (zero-valued). UserBasic always sends the id and the username of a
+// user it renders, so an author with neither is one GitLab did not send.
 func authorToOutput(a gl.Author) *BasicUserOutput {
-	if a.ID == 0 && a.Username == "" && a.Name == "" && a.Email == "" {
+	if a.ID == 0 && a.Username == "" && a.Name == "" {
 		return nil
 	}
-	out := &BasicUserOutput{
+	return &BasicUserOutput{
 		ID:       a.ID,
 		Username: a.Username,
 		Name:     a.Name,
-		Email:    a.Email,
 		State:    a.State,
-		Blocked:  a.Blocked,
 	}
-	out.CreatedAt = toolutil.RFC3339Ptr(a.CreatedAt)
-	return out
 }
 
 // Create creates a new commit in the specified GitLab project with one
@@ -653,6 +655,7 @@ func GetComments(ctx context.Context, client *gitlabclient.Client, input Comment
 	for i, c := range comments {
 		out[i] = commentToOutput(c, extras[i])
 	}
+	toolutil.FillEmbeddedUsers(captured, &out)
 	return CommentsOutput{Comments: out, Pagination: toolutil.PaginationFromResponse(resp)}, nil
 }
 
@@ -722,7 +725,9 @@ func PostComment(ctx context.Context, client *gitlabclient.Client, input PostCom
 	if err != nil {
 		return CommentOutput{}, toolutil.WrapErr("postCommitComment", err)
 	}
-	return commentToOutput(c, extra), nil
+	out := commentToOutput(c, extra)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // ---------------------------------------------------------------------------
@@ -803,6 +808,7 @@ func GetStatuses(ctx context.Context, client *gitlabclient.Client, input Statuse
 	if input.All {
 		opts.All = new(true)
 	}
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	statuses, resp, err := client.GL().Commits.GetCommitStatuses(string(input.ProjectID), input.SHA, opts, gl.WithContext(ctx))
 	if err != nil {
 		return StatusesOutput{}, toolutil.WrapErrWithStatusHint("getCommitStatuses", err, http.StatusNotFound,
@@ -812,6 +818,7 @@ func GetStatuses(ctx context.Context, client *gitlabclient.Client, input Statuse
 	for i, s := range statuses {
 		out[i] = statusToOutput(s)
 	}
+	toolutil.FillEmbeddedUsers(captured, &out)
 	return StatusesOutput{Statuses: out, Pagination: toolutil.PaginationFromResponse(resp)}, nil
 }
 
@@ -882,6 +889,7 @@ func SetStatus(ctx context.Context, client *gitlabclient.Client, input SetStatus
 	if input.PipelineID > 0 {
 		opts.PipelineID = new(input.PipelineID)
 	}
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	s, _, err := client.GL().Commits.SetCommitStatus(string(input.ProjectID), input.SHA, opts, gl.WithContext(ctx))
 	if err != nil {
 		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
@@ -895,7 +903,9 @@ func SetStatus(ctx context.Context, client *gitlabclient.Client, input SetStatus
 		return StatusOutput{}, toolutil.WrapErrWithStatusHint("setCommitStatus", err, http.StatusNotFound,
 			"verify SHA with repository.commit_get")
 	}
-	return statusToOutput(s), nil
+	out := statusToOutput(s)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // ---------------------------------------------------------------------------
@@ -919,22 +929,22 @@ type MRsByCommitInput struct {
 // the merge options, the reviewers and assignees, time tracking and the
 // counters) are what merge_request.get returns.
 type BasicMROutput struct {
-	ID             int64                     `json:"id"`
-	IID            int64                     `json:"iid"`
-	ProjectID      int64                     `json:"project_id"`
-	Title          string                    `json:"title"`
-	State          string                    `json:"state"`
-	Draft          bool                      `json:"draft,omitempty"`
-	SourceBranch   string                    `json:"source_branch"`
-	TargetBranch   string                    `json:"target_branch"`
-	MergeCommitSHA string                    `json:"merge_commit_sha,omitempty"`
-	Labels         []string                  `json:"labels,omitempty"`
-	Author         *toolutil.BasicUserOutput `json:"author,omitempty"`
-	WebURL         string                    `json:"web_url"`
-	CreatedAt      string                    `json:"created_at,omitempty"`
-	UpdatedAt      string                    `json:"updated_at,omitempty"`
-	MergedAt       string                    `json:"merged_at,omitempty"`
-	ClosedAt       string                    `json:"closed_at,omitempty"`
+	ID             int64                              `json:"id"`
+	IID            int64                              `json:"iid"`
+	ProjectID      int64                              `json:"project_id"`
+	Title          string                             `json:"title"`
+	State          string                             `json:"state"`
+	Draft          bool                               `json:"draft,omitempty"`
+	SourceBranch   string                             `json:"source_branch"`
+	TargetBranch   string                             `json:"target_branch"`
+	MergeCommitSHA string                             `json:"merge_commit_sha,omitempty"`
+	Labels         []string                           `json:"labels,omitempty"`
+	Author         *toolutil.MergeRequestAuthorOutput `json:"author,omitempty"`
+	WebURL         string                             `json:"web_url"`
+	CreatedAt      string                             `json:"created_at,omitempty"`
+	UpdatedAt      string                             `json:"updated_at,omitempty"`
+	MergedAt       string                             `json:"merged_at,omitempty"`
+	ClosedAt       string                             `json:"closed_at,omitempty"`
 }
 
 // MRsByCommitOutput holds one page of the merge requests a commit belongs to
@@ -954,6 +964,7 @@ func ListMRsByCommit(ctx context.Context, client *gitlabclient.Client, input MRs
 	if input.ProjectID == "" {
 		return MRsByCommitOutput{}, errors.New("listMergeRequestsByCommit: project_id is required")
 	}
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	mrs, resp, err := client.GL().Commits.ListMergeRequestsByCommit(string(input.ProjectID), input.SHA, gl.WithContext(ctx), toolutil.PaginationRequestOption(input.PaginationInput))
 	if err != nil {
 		return MRsByCommitOutput{}, toolutil.WrapErrWithStatusHint("listMergeRequestsByCommit", err, http.StatusNotFound,
@@ -972,7 +983,7 @@ func ListMRsByCommit(ctx context.Context, client *gitlabclient.Client, input MRs
 			TargetBranch:   mr.TargetBranch,
 			MergeCommitSHA: mr.MergeCommitSHA,
 			Labels:         []string(mr.Labels),
-			Author:         toolutil.NewBasicUserOutput(mr.Author),
+			Author:         toolutil.NewMergeRequestAuthorOutput(mr.Author),
 			WebURL:         mr.WebURL,
 			CreatedAt:      toolutil.RFC3339Ptr(mr.CreatedAt),
 			UpdatedAt:      toolutil.RFC3339Ptr(mr.UpdatedAt),
@@ -980,6 +991,7 @@ func ListMRsByCommit(ctx context.Context, client *gitlabclient.Client, input MRs
 			ClosedAt:       toolutil.RFC3339Ptr(mr.ClosedAt),
 		}
 	}
+	toolutil.FillEmbeddedUsers(captured, &out)
 	return MRsByCommitOutput{MergeRequests: out, Pagination: toolutil.PaginationFromResponse(resp)}, nil
 }
 

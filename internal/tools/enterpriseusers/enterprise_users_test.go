@@ -436,7 +436,7 @@ func TestToOutput_FullUser(t *testing.T) {
 	if len(out.CustomAttributes) != 1 || out.CustomAttributes[0].Key != "dept" || out.CustomAttributes[0].Value != "eng" {
 		t.Errorf("custom_attributes mismatch: %+v", out.CustomAttributes)
 	}
-	if out.CreatedBy == nil || out.CreatedBy.Username != "admin" || out.CreatedBy.CreatedAt != "2025-01-01T00:00:00Z" {
+	if out.CreatedBy == nil || out.CreatedBy.Username != "admin" {
 		t.Errorf("created_by mismatch: %+v", out.CreatedBy)
 	}
 	assertNoKeyUserPublicNeverSends(t, out)
@@ -487,8 +487,8 @@ func TestToOutput_NestedConvertersSkipNilAndEmpty(t *testing.T) {
 	if got := toBasicUserOutput(nil); got != nil {
 		t.Errorf("toBasicUserOutput(nil) = %v, want nil", got)
 	}
-	if got := toBasicUserOutput(&gl.BasicUser{ID: 5}); got == nil || got.CreatedAt != "" {
-		t.Errorf("toBasicUserOutput with nil created_at = %+v, want non-nil with empty created_at", got)
+	if got := toBasicUserOutput(&gl.BasicUser{ID: 5}); got == nil || got.ID != 5 {
+		t.Errorf("toBasicUserOutput(id 5) = %+v, want the user", got)
 	}
 }
 
@@ -1128,5 +1128,49 @@ func TestUpdate_ACapturedFieldTheTypeCannotHold_IsReported(t *testing.T) {
 	_, err := Update(context.Background(), client, UpdateInput{GroupID: "42", UserID: 10, Name: new("Alice")})
 	if err == nil || !strings.Contains(err.Error(), "decode the captured response") {
 		t.Errorf("Update() error = %v, want the capture's decode failure", err)
+	}
+}
+
+// enterpriseCreatorAttributes is the custom attribute GitLab renders on the
+// creator of an enterprise user for an administrator, which client-go's
+// BasicUser does not model.
+const enterpriseCreatorAttributes = `"custom_attributes":[{"key":"team","value":"infra"}]`
+
+// TestEnterpriseUserHandlers_EmbeddedCreator_IsPublishedWhole pins that the
+// user who created an enterprise account carries the public_email, locked
+// and custom_attributes client-go's BasicUser does not model, on every
+// handler that answers with enterprise users.
+func TestEnterpriseUserHandlers_EmbeddedCreator_IsPublishedWhole(t *testing.T) {
+	creator := strings.TrimSuffix(testutil.EmbeddedUserJSON, "}") + "," + enterpriseCreatorAttributes + "}"
+	user := `{"id":10,"username":"alice","created_by":` + creator + `}`
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/enterprise_users") {
+			testutil.RespondJSON(w, http.StatusOK, "["+user+"]")
+			return
+		}
+		testutil.RespondJSON(w, http.StatusOK, user)
+	}))
+	cases := []testutil.EmbeddedUserCase{
+		{Name: "list", Users: 1, Call: func() (any, error) { return List(t.Context(), client, ListInput{GroupID: "42"}) }},
+		{Name: "get", Users: 1, Call: func() (any, error) { return Get(t.Context(), client, GetInput{GroupID: "42", UserID: 10}) }},
+		{Name: "update", Users: 1, Call: func() (any, error) {
+			return Update(t.Context(), client, UpdateInput{GroupID: "42", UserID: 10, Name: new("Alice")})
+		}},
+	}
+	testutil.AssertEmbeddedUsersWhole(t, cases)
+	for _, tc := range cases {
+		t.Run(tc.Name+" custom attributes", func(t *testing.T) {
+			out, err := tc.Call()
+			if err != nil {
+				t.Fatalf("%s error = %v", tc.Name, err)
+			}
+			raw, err := json.Marshal(out)
+			if err != nil {
+				t.Fatalf("marshal: %v", err)
+			}
+			if got := strings.Count(string(raw), enterpriseCreatorAttributes); got != 1 {
+				t.Errorf("%s output %s carries the creator's custom attributes %d times, want 1", tc.Name, raw, got)
+			}
+		})
 	}
 }

@@ -1889,3 +1889,32 @@ func TestMembers_GuardsNameTheirOwnOperationAndField(t *testing.T) {
 		})
 	}
 }
+
+// TestMemberHandlers_EmbeddedCreator_IsPublishedWhole pins that the user who
+// created a membership, which GitLab renders with UserBasic, carries the
+// public_email and locked client-go's MemberCreatedBy does not model, on
+// every handler that answers with a member.
+func TestMemberHandlers_EmbeddedCreator_IsPublishedWhole(t *testing.T) {
+	member := `{"id":10,"username":"alice","access_level":30,"created_by":` + testutil.EmbeddedUserJSON + `}`
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet && (strings.HasSuffix(r.URL.Path, "/members") || strings.HasSuffix(r.URL.Path, "/members/all")) {
+			testutil.RespondJSON(w, http.StatusOK, "["+member+"]")
+			return
+		}
+		testutil.RespondJSON(w, http.StatusOK, member)
+	}))
+	testutil.AssertEmbeddedUsersWhole(t, []testutil.EmbeddedUserCase{
+		{Name: "list", Users: 1, Call: func() (any, error) { return List(t.Context(), client, ListInput{ProjectID: "42"}) }},
+		{Name: "list direct", Users: 1, Call: func() (any, error) { return ListDirect(t.Context(), client, DirectListInput{ProjectID: "42"}) }},
+		{Name: "get", Users: 1, Call: func() (any, error) { return Get(t.Context(), client, GetInput{ProjectID: "42", UserID: 10}) }},
+		{Name: "get inherited", Users: 1, Call: func() (any, error) {
+			return GetInherited(t.Context(), client, GetInput{ProjectID: "42", UserID: 10})
+		}},
+		{Name: "add", Users: 1, Call: func() (any, error) {
+			return Add(t.Context(), client, AddInput{ProjectID: "42", UserID: 10, AccessLevel: 30})
+		}},
+		{Name: "edit", Users: 1, Call: func() (any, error) {
+			return Edit(t.Context(), client, EditInput{ProjectID: "42", UserID: 10, AccessLevel: 30})
+		}},
+	})
+}

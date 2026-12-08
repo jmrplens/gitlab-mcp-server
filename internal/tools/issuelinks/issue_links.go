@@ -162,7 +162,9 @@ func linkOutput(op string, link *gitlab.IssueLink, captured *gitlabclient.Respon
 	if err != nil {
 		return Output{}, toolutil.WrapErr(op, err)
 	}
-	return toOutput(link, extra), nil
+	out := toOutput(link, extra)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // toRelationOutput converts the GitLab API response to the tool output format,
@@ -260,6 +262,7 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	for i, r := range relations {
 		out.Relations = append(out.Relations, toRelationOutput(r, extras[i]))
 	}
+	toolutil.FillEmbeddedUsers(captured, &out)
 	return out, nil
 }
 

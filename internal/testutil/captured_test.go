@@ -4,6 +4,7 @@
 package testutil
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -183,5 +184,77 @@ func TestAssertUnreadableBodyRefused_ReportsAnythingElse(t *testing.T) {
 				t.Errorf("report = %q, want it to name what was expected", reporter.reported[0])
 			}
 		})
+	}
+}
+
+// TestAssertEmbeddedUserWhole_ReportsWhatTheOutputLacks verifies the judgement
+// the embedded-user helper makes about one handler's answer: an output whose
+// every user carries both keys, and bot where the case says, passes; a case
+// that counts no user, a failed call, an output that cannot be marshaled, a
+// property whose user lacks the keys beside one that carries them, and a bot
+// where the case expects none are each reported.
+func TestAssertEmbeddedUserWhole_ReportsWhatTheOutputLacks(t *testing.T) {
+	var whole map[string]any
+	if err := json.Unmarshal([]byte(EmbeddedUserJSON), &whole); err != nil {
+		t.Fatalf("EmbeddedUserJSON does not decode: %v", err)
+	}
+	basic := map[string]any{"id": 7, "public_email": "dev@example.com", "locked": true}
+	cases := []struct {
+		name        string
+		users, bots int
+		out         any
+		err         error
+		wantReports int
+		wantText    string
+	}{
+		{name: "every user whole", users: 2, bots: 1, out: map[string]any{"author": whole, "assignee": basic}, wantReports: 0},
+		{name: "a case that counts no user", out: map[string]any{"author": whole}, wantReports: 1, wantText: "declares no embedded user"},
+		{name: "a failed call", users: 1, err: errors.New("op: 404 Not Found"), wantReports: 1, wantText: "want none"},
+		{name: "an output that does not marshal", users: 1, out: make(chan int), wantReports: 1, wantText: "does not marshal"},
+		{
+			name: "one property without either key", users: 2, bots: 1,
+			out:         map[string]any{"author": whole, "assignee": map[string]any{"id": 7}},
+			wantReports: 2, wantText: "1 times, want 2",
+		},
+		{name: "a bot the case does not expect", users: 1, out: map[string]any{"author": whole}, wantReports: 1, wantText: `"bot":true 1 times, want 0`},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			reporter := &capturedCaseReporter{}
+
+			assertEmbeddedUserWhole(reporter, EmbeddedUserCase{
+				Name:  "handler",
+				Users: testCase.users,
+				Bots:  testCase.bots,
+				Call:  func() (any, error) { return testCase.out, testCase.err },
+			})
+
+			if len(reporter.reported) != testCase.wantReports {
+				t.Fatalf("reported = %v, want %d reports", reporter.reported, testCase.wantReports)
+			}
+			if testCase.wantReports > 0 && !strings.Contains(reporter.reported[0], testCase.wantText) {
+				t.Errorf("report = %q, want it to name %q", reporter.reported[0], testCase.wantText)
+			}
+		})
+	}
+}
+
+// TestAssertEmbeddedUsersWhole_RunsACaseUnderItsOwnName verifies the helper
+// drives every case it is given, under a subtest named after it.
+func TestAssertEmbeddedUsersWhole_RunsACaseUnderItsOwnName(t *testing.T) {
+	var ran []string
+	whole := map[string]any{"public_email": "dev@example.com", "locked": true}
+	AssertEmbeddedUsersWhole(t, []EmbeddedUserCase{
+		{Name: "first", Users: 1, Call: func() (any, error) {
+			ran = append(ran, t.Name())
+			return whole, nil
+		}},
+		{Name: "second", Users: 1, Call: func() (any, error) {
+			ran = append(ran, t.Name())
+			return whole, nil
+		}},
+	})
+	if len(ran) != 2 {
+		t.Errorf("calls run = %v, want two", ran)
 	}
 }

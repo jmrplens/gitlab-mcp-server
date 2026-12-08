@@ -268,48 +268,60 @@ type RemoveBillableMemberInput struct {
 
 // GetMember gets a single group member.
 func GetMember(ctx context.Context, client *gitlabclient.Client, input GetInput) (Output, error) {
-	if input.GroupID == "" {
-		return Output{}, toolutil.WrapErrWithMessage("group_member_get", toolutil.ErrFieldRequired("group_id"))
-	}
-	if input.UserID == 0 {
-		return Output{}, toolutil.WrapErrWithMessage("group_member_get", toolutil.ErrFieldRequired("user_id"))
+	const op = "group_member_get"
+	if err := requireGetInput(op, input); err != nil {
+		return Output{}, err
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	m, _, err := client.GL().GroupMembers.GetGroupMember(
 		string(input.GroupID), input.UserID, gl.WithContext(ctx),
 	)
 	if err != nil {
-		return Output{}, toolutil.WrapErrWithStatusHint("group_member_get", err, http.StatusNotFound,
+		return Output{}, toolutil.WrapErrWithStatusHint(op, err, http.StatusNotFound,
 			"verify group_id with group.get and user_id with user.list. Inherited members are not returned, use group.group_member_get_inherited for those")
 	}
-	extra, err := toolutil.CapturedMember(captured)
-	if err != nil {
-		return Output{}, toolutil.WrapErr("group_member_get", err)
-	}
-	return convertMember(m, extra), nil
+	return publishOneMember(op, m, captured)
 }
 
 // GetInheritedMember gets a single inherited group member.
 func GetInheritedMember(ctx context.Context, client *gitlabclient.Client, input GetInput) (Output, error) {
-	if input.GroupID == "" {
-		return Output{}, toolutil.WrapErrWithMessage("group_member_get_inherited", toolutil.ErrFieldRequired("group_id"))
-	}
-	if input.UserID == 0 {
-		return Output{}, toolutil.WrapErrWithMessage("group_member_get_inherited", toolutil.ErrFieldRequired("user_id"))
+	const op = "group_member_get_inherited"
+	if err := requireGetInput(op, input); err != nil {
+		return Output{}, err
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	m, _, err := client.GL().GroupMembers.GetInheritedGroupMember(
 		string(input.GroupID), input.UserID, gl.WithContext(ctx),
 	)
 	if err != nil {
-		return Output{}, toolutil.WrapErrWithStatusHint("group_member_get_inherited", err, http.StatusNotFound,
+		return Output{}, toolutil.WrapErrWithStatusHint(op, err, http.StatusNotFound,
 			"the user is not a member of this group or any ancestor group; verify with group.members (include_inherited=true)")
 	}
+	return publishOneMember(op, m, captured)
+}
+
+// requireGetInput refuses a get that names no group or no user.
+func requireGetInput(op string, input GetInput) error {
+	if input.GroupID == "" {
+		return toolutil.WrapErrWithMessage(op, toolutil.ErrFieldRequired("group_id"))
+	}
+	if input.UserID == 0 {
+		return toolutil.WrapErrWithMessage(op, toolutil.ErrFieldRequired("user_id"))
+	}
+	return nil
+}
+
+// publishOneMember converts the member a get answered with, adding what the
+// captured response carries beyond client-go's GroupMember, its embedded
+// users included.
+func publishOneMember(op string, m *gl.GroupMember, captured *gitlabclient.ResponseCapture) (Output, error) {
 	extra, err := toolutil.CapturedMember(captured)
 	if err != nil {
-		return Output{}, toolutil.WrapErr("group_member_get_inherited", err)
+		return Output{}, toolutil.WrapErr(op, err)
 	}
-	return convertMember(m, extra), nil
+	out := convertMember(m, extra)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // AddMember adds a member to a group.
@@ -364,7 +376,9 @@ func AddMember(ctx context.Context, client *gitlabclient.Client, input AddInput)
 	if err != nil {
 		return Output{}, toolutil.WrapErr("group_member_add", err)
 	}
-	return convertMember(m, extra), nil
+	out := convertMember(m, extra)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // EditMember edits a group member.
@@ -405,7 +419,9 @@ func EditMember(ctx context.Context, client *gitlabclient.Client, input EditInpu
 	if err != nil {
 		return Output{}, toolutil.WrapErr("group_member_edit", err)
 	}
-	return convertMember(m, extra), nil
+	out := convertMember(m, extra)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // memberExpiry parses the expiry an edit sets, or returns nil when it sets

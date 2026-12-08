@@ -873,8 +873,7 @@ func TestCovtoStateEventOutput_NilUser(t *testing.T) {
 // GitLab sends, with no two values equal anywhere in the object, which is what
 // makes reading the wrong neighbor visible.
 const covFullUserJSON = `"user":{"id":5,"username":"alice","name":"Alice Adams","state":"active",` +
-	`"avatar_url":"https://gitlab.example.com/avatar/5.png","web_url":"https://gitlab.example.com/alice",` +
-	`"created_at":"2020-02-03T04:05:06Z"}`
+	`"avatar_url":"https://gitlab.example.com/avatar/5.png","web_url":"https://gitlab.example.com/alice"}`
 
 // covFullUser is covFullUserJSON as the output shape publishes it.
 func covFullUser() EventUserOutput {
@@ -882,7 +881,6 @@ func covFullUser() EventUserOutput {
 		ID: 5, Username: "alice", Name: "Alice Adams", State: "active",
 		AvatarURL: "https://gitlab.example.com/avatar/5.png",
 		WebURL:    "https://gitlab.example.com/alice",
-		CreatedAt: "2020-02-03T04:05:06Z",
 	}
 }
 
@@ -1901,6 +1899,85 @@ func TestGetIssueWeightEvent_CarriesTheCallersContext(t *testing.T) {
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("GetIssueWeightEvent() error = %v, want context.Canceled", err)
 	}
+}
+
+// TestEventHandlers_EmbeddedUser_IsPublishedWhole pins that the user of a
+// resource event, which GitLab renders with UserBasic, carries the
+// public_email and locked client-go's BasicUser does not model, on every
+// label, milestone, state, iteration and weight event handler.
+func TestEventHandlers_EmbeddedUser_IsPublishedWhole(t *testing.T) {
+	event := `{"id":1,"user":` + testutil.EmbeddedUserJSON + `,"created_at":"2026-01-02T03:04:05Z",` +
+		`"resource_type":"Issue","resource_id":5,"action":"add","state":"closed","weight":3}`
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "_events") {
+			testutil.RespondJSON(w, http.StatusOK, "["+event+"]")
+			return
+		}
+		testutil.RespondJSON(w, http.StatusOK, event)
+	}))
+	ctx := t.Context()
+	testutil.AssertEmbeddedUsersWhole(t, []testutil.EmbeddedUserCase{
+		{Name: "issue label list", Users: 1, Call: func() (any, error) {
+			return ListIssueLabelEvents(ctx, client, ListIssueLabelEventsInput{ProjectID: "10", IssueIID: 5})
+		}},
+		{Name: "issue label get", Users: 1, Call: func() (any, error) {
+			return GetIssueLabelEvent(ctx, client, GetIssueLabelEventInput{ProjectID: "10", IssueIID: 5, LabelEventID: 1})
+		}},
+		{Name: "merge request label list", Users: 1, Call: func() (any, error) {
+			return ListMRLabelEvents(ctx, client, ListMRLabelEventsInput{ProjectID: "10", MRIID: 5})
+		}},
+		{Name: "merge request label get", Users: 1, Call: func() (any, error) {
+			return GetMRLabelEvent(ctx, client, GetMRLabelEventInput{ProjectID: "10", MRIID: 5, LabelEventID: 1})
+		}},
+		{Name: "epic label list", Users: 1, Call: func() (any, error) {
+			return ListGroupEpicLabelEvents(ctx, client, ListGroupEpicLabelEventsInput{GroupID: "3", EpicID: 5})
+		}},
+		{Name: "epic label get", Users: 1, Call: func() (any, error) {
+			return GetGroupEpicLabelEvent(ctx, client, GetGroupEpicLabelEventInput{GroupID: "3", EpicID: 5, LabelEventID: 1})
+		}},
+		{Name: "issue milestone list", Users: 1, Call: func() (any, error) {
+			return ListIssueMilestoneEvents(ctx, client, ListIssueMilestoneEventsInput{ProjectID: "10", IssueIID: 5})
+		}},
+		{Name: "issue milestone get", Users: 1, Call: func() (any, error) {
+			return GetIssueMilestoneEvent(ctx, client, GetIssueMilestoneEventInput{ProjectID: "10", IssueIID: 5, MilestoneEventID: 1})
+		}},
+		{Name: "merge request milestone list", Users: 1, Call: func() (any, error) {
+			return ListMRMilestoneEvents(ctx, client, ListMRMilestoneEventsInput{ProjectID: "10", MRIID: 5})
+		}},
+		{Name: "merge request milestone get", Users: 1, Call: func() (any, error) {
+			return GetMRMilestoneEvent(ctx, client, GetMRMilestoneEventInput{ProjectID: "10", MRIID: 5, MilestoneEventID: 1})
+		}},
+		{Name: "issue state list", Users: 1, Call: func() (any, error) {
+			return ListIssueStateEvents(ctx, client, ListIssueStateEventsInput{ProjectID: "10", IssueIID: 5})
+		}},
+		{Name: "issue state get", Users: 1, Call: func() (any, error) {
+			return GetIssueStateEvent(ctx, client, GetIssueStateEventInput{ProjectID: "10", IssueIID: 5, StateEventID: 1})
+		}},
+		{Name: "merge request state list", Users: 1, Call: func() (any, error) {
+			return ListMRStateEvents(ctx, client, ListMRStateEventsInput{ProjectID: "10", MRIID: 5})
+		}},
+		{Name: "merge request state get", Users: 1, Call: func() (any, error) {
+			return GetMRStateEvent(ctx, client, GetMRStateEventInput{ProjectID: "10", MRIID: 5, StateEventID: 1})
+		}},
+		{Name: "epic state list", Users: 1, Call: func() (any, error) {
+			return ListGroupEpicStateEvents(ctx, client, ListGroupEpicStateEventsInput{GroupID: "3", EpicID: 5})
+		}},
+		{Name: "epic state get", Users: 1, Call: func() (any, error) {
+			return GetGroupEpicStateEvent(ctx, client, GetGroupEpicStateEventInput{GroupID: "3", EpicID: 5, StateEventID: 1})
+		}},
+		{Name: "issue iteration list", Users: 1, Call: func() (any, error) {
+			return ListIssueIterationEvents(ctx, client, ListIssueIterationEventsInput{ProjectID: "10", IssueIID: 5})
+		}},
+		{Name: "issue iteration get", Users: 1, Call: func() (any, error) {
+			return GetIssueIterationEvent(ctx, client, GetIssueIterationEventInput{ProjectID: "10", IssueIID: 5, IterationEventID: 1})
+		}},
+		{Name: "issue weight list", Users: 1, Call: func() (any, error) {
+			return ListIssueWeightEvents(ctx, client, ListIssueWeightEventsInput{ProjectID: "10", IssueIID: 5})
+		}},
+		{Name: "issue weight get", Users: 1, Call: func() (any, error) {
+			return GetIssueWeightEvent(ctx, client, GetIssueWeightEventInput{ProjectID: "10", IssueIID: 5, WeightEventID: 1})
+		}},
+	})
 }
 
 // TestFormatWeightEventMarkdown covers the card of one weight event: the

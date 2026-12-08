@@ -575,6 +575,18 @@ func TestList_EmptyNestedObjects(t *testing.T) {
 	}
 }
 
+// TestList_EmbeddedAuthor_IsPublishedWhole pins that the author of a group
+// release, which GitLab renders with UserBasic, carries the public_email and
+// locked client-go's BasicUser does not model.
+func TestList_EmbeddedAuthor_IsPublishedWhole(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, `[{"tag_name":"v1.0.0","name":"v1.0.0","author":`+testutil.EmbeddedUserJSON+`}]`)
+	}))
+	testutil.AssertEmbeddedUsersWhole(t, []testutil.EmbeddedUserCase{
+		{Name: "list", Users: 1, Call: func() (any, error) { return List(t.Context(), client, ListInput{GroupID: "mygroup"}) }},
+	})
+}
+
 // TestList_MilestoneWithoutDates verifies that a milestone with nil due/start
 // dates renders empty date strings (covers the nil branch of formatISOTimePtr).
 func TestList_MilestoneWithoutDates(t *testing.T) {

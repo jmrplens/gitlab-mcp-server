@@ -259,7 +259,7 @@ func FormatReorderOutputMarkdown(out ReorderOutput) string {
 // FormatUniqueUsersMarkdown renders a page of distinct recipients as a
 // Markdown table.
 func FormatUniqueUsersMarkdown(out UniqueUsersOutput) string {
-	users := make([]*toolutil.BasicUserOutput, 0, len(out.Users))
+	users := make([]*toolutil.UserCoreOutput, 0, len(out.Users))
 	for _, user := range out.Users {
 		if user != nil {
 			users = append(users, user)

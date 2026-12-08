@@ -193,6 +193,7 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	for i, m := range members {
 		out.Members[i] = ToOutput(m, extras[i])
 	}
+	toolutil.FillEmbeddedUsers(captured, &out)
 	return out, nil
 }
 
@@ -257,7 +258,9 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (Outp
 	if err != nil {
 		return Output{}, toolutil.WrapErr("memberGet", err)
 	}
-	return ToOutput(m, extra), nil
+	out := ToOutput(m, extra)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // GetInherited retrieves a project member including membership
@@ -281,7 +284,9 @@ func GetInherited(ctx context.Context, client *gitlabclient.Client, input GetInp
 	if err != nil {
 		return Output{}, toolutil.WrapErr("memberGetInherited", err)
 	}
-	return ToOutput(m, extra), nil
+	out := ToOutput(m, extra)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // Add adds a user as a member of a project via the GitLab Project
@@ -334,7 +339,9 @@ func Add(ctx context.Context, client *gitlabclient.Client, input AddInput) (Outp
 	if err != nil {
 		return Output{}, toolutil.WrapErr("memberAdd", err)
 	}
-	return ToOutput(m, extra), nil
+	out := ToOutput(m, extra)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // memberExpiry parses the expiry an edit sets, or returns nil when it sets
@@ -391,7 +398,9 @@ func Edit(ctx context.Context, client *gitlabclient.Client, input EditInput) (Ou
 	if err != nil {
 		return Output{}, toolutil.WrapErr("memberEdit", err)
 	}
-	return ToOutput(m, extra), nil
+	out := ToOutput(m, extra)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // Delete removes a member from a project via the GitLab Project

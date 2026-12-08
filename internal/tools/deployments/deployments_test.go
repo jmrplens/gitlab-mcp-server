@@ -9,6 +9,7 @@ package deployments
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -2467,5 +2468,56 @@ func TestList_DateFilterThatIsNotATimestamp_IsRefusedBeforeAnyRequest(t *testing
 	_, err := List(context.Background(), client, ListInput{ProjectID: "42", FinishedBefore: "not-a-date"})
 	if err == nil || !strings.Contains(err.Error(), "finished_before must be") || !strings.Contains(err.Error(), `"not-a-date"`) {
 		t.Errorf("List() error = %v, want the finished_before refusal quoting the value", err)
+	}
+}
+
+// TestDeployments_EmbeddedUsers_ArePublishedWhole pins that the user of a
+// deployment, which GitLab renders with UserBasic, carries the public_email
+// and locked client-go's BasicUser does not model, read off the captured
+// answer of the list and the get alike.
+func TestDeployments_EmbeddedUsers_ArePublishedWhole(t *testing.T) {
+	deployment := `{"id":1,"iid":1,"ref":"main","user":` + testutil.EmbeddedUserJSON + `}`
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v4/projects/42/deployments":
+			testutil.RespondJSON(w, http.StatusOK, "["+deployment+"]")
+		case "/api/v4/projects/42/deployments/1":
+			testutil.RespondJSON(w, http.StatusOK, deployment)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	testutil.AssertEmbeddedUsersWhole(t, []testutil.EmbeddedUserCase{
+		{Name: "list", Users: 1, Call: func() (any, error) { return List(t.Context(), client, ListInput{ProjectID: "42"}) }},
+		{Name: "get", Users: 1, Call: func() (any, error) { return Get(t.Context(), client, GetInput{ProjectID: "42", DeploymentID: 1}) }},
+	})
+}
+
+// TestDeployments_ReadsCarryTheCallersContext pins that the list and the get,
+// which now wrap the handler's context with the response capture, still send
+// their request under it.
+func TestDeployments_ReadsCarryTheCallersContext(t *testing.T) {
+	calls := []struct {
+		name string
+		call func(context.Context, *gitlabclient.Client) error
+	}{
+		{name: "list", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := List(ctx, c, ListInput{ProjectID: "42"})
+			return err
+		}},
+		{name: "get", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := Get(ctx, c, GetInput{ProjectID: "42", DeploymentID: 1})
+			return err
+		}},
+	}
+	for _, testCase := range calls {
+		t.Run(testCase.name, func(t *testing.T) {
+			ctx, client := testutil.CancelOnArrival(t, func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, http.StatusOK, `{}`)
+			})
+			if err := testCase.call(ctx, client); !errors.Is(err, context.Canceled) {
+				t.Fatalf("error = %v, want context.Canceled", err)
+			}
+		})
 	}
 }

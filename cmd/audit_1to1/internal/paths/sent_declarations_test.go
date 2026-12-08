@@ -434,21 +434,22 @@ func TestDeclaredUnsurfaced_NamesWhatTheTreeHolds(t *testing.T) {
 		t.Fatalf("read the live record: %v", err)
 	}
 	knownCategories := map[string]bool{
-		categoryDocumentedNotSent:        true,
-		categoryOptionNeverPassed:        true,
-		categoryOptionTurnedOff:          true,
-		categoryOptionNeverRequested:     true,
-		categoryEntityPublishedElsewhere: true,
-		categorySDKRouteNeverCalled:      true,
-		categorySDKRouteFillsAnotherType: true,
-		categorySubclassCannotSatisfy:    true,
-		categoryAbilityNoRoleGrants:      true,
-		categoryConstantEmpty:            true,
-		categoryCompactRow:               true,
-		categoryAssociationNullOnScope:   true,
-		categoryConfirmationOnly:         true,
-		categoryReadForItsOwnUse:         true,
-		categoryMintedForViewer:          true,
+		categoryDocumentedNotSent:         true,
+		categoryOptionNeverPassed:         true,
+		categoryOptionTurnedOff:           true,
+		categoryOptionNeverRequested:      true,
+		categoryEntityPublishedElsewhere:  true,
+		categorySDKRouteNeverCalled:       true,
+		categorySDKRouteFillsAnotherType:  true,
+		categorySubclassCannotSatisfy:     true,
+		categoryAbilityNoRoleGrants:       true,
+		categoryConstantEmpty:             true,
+		categoryCompactRow:                true,
+		categoryAssociationNullOnScope:    true,
+		categoryConfirmationOnly:          true,
+		categoryReadForItsOwnUse:          true,
+		categoryMintedForViewer:           true,
+		categoryAssociationNeverPreloaded: true,
 	}
 	for _, declaration := range declaredUnsurfaced {
 		t.Run(declaration.key(), func(t *testing.T) {

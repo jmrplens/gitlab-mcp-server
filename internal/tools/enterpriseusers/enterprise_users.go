@@ -348,6 +348,7 @@ func List(ctx context.Context, client *gitlabclient.Client, in ListInput) (ListO
 	for i, u := range users {
 		out.Users = append(out.Users, toOutput(u, extras[i]))
 	}
+	toolutil.FillEmbeddedUsers(captured, &out)
 	return out, nil
 }
 
@@ -371,7 +372,9 @@ func Get(ctx context.Context, client *gitlabclient.Client, in GetInput) (Output,
 	if err != nil {
 		return Output{}, toolutil.WrapErr("get enterprise user", err)
 	}
-	return toOutput(u, extra), nil
+	out := toOutput(u, extra)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // Update changes an enterprise user's name, email, project limit or group
@@ -425,7 +428,9 @@ func Update(ctx context.Context, client *gitlabclient.Client, in UpdateInput) (O
 	if err != nil {
 		return Output{}, toolutil.WrapErr(op, err)
 	}
-	return toOutput(&u, extra), nil
+	out := toOutput(&u, extra)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // Disable2FA disables two-factor authentication for an enterprise user.

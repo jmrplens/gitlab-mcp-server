@@ -124,6 +124,7 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	for i, mr := range mrs {
 		items = append(items, toOutput(mr, extras[i]))
 	}
+	toolutil.FillEmbeddedUsers(captured, &items)
 
 	return ListOutput{
 		MergeRequests: items,
@@ -344,7 +345,7 @@ func toOutput(m *gl.MergeRequest, extra toolutil.MergeRequestExtra) Output {
 		Upvotes:                     m.Upvotes,
 		Downvotes:                   m.Downvotes,
 		UserNotesCount:              m.UserNotesCount,
-		Author:                      toolutil.NewBasicUserOutput(m.Author),
+		Author:                      toolutil.NewMergeRequestAuthorOutput(m.Author),
 		Assignee:                    toolutil.NewBasicUserOutput(m.Assignee),
 		MergeUser:                   toolutil.NewBasicUserOutput(m.MergeUser),
 		ClosedBy:                    toolutil.NewBasicUserOutput(m.ClosedBy),

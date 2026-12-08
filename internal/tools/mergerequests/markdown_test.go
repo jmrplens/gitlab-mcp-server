@@ -77,7 +77,7 @@ func hostileOutput() Output {
 	return Output{
 		IID: 1, Title: hostileTitle, State: testStateOpened,
 		SourceBranch: hostileBranch, TargetBranch: hostileBranch,
-		Author:    &toolutil.BasicUserOutput{Username: hostileBranch},
+		Author:    &toolutil.MergeRequestAuthorOutput{Username: hostileBranch},
 		Assignees: []*toolutil.BasicUserOutput{{Username: hostileBranch}},
 		Reviewers: []*toolutil.BasicUserOutput{{Username: hostileBranch}},
 		Labels:    []string{hostileTitle},

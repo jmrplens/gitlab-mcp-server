@@ -34,15 +34,19 @@ type ListContributionEventsInput struct {
 
 // Output sub-objects (full mirrors of client-go event types).
 
-// UserOutput mirrors gitlab.BasicUser embedded as an event author.
+// UserOutput is an event's author, which GitLab renders with
+// lib/api/entities/user_basic.rb. public_email and locked are the keys
+// gitlab.BasicUser does not model, read off the captured response by
+// [toolutil.FillEmbeddedUsers].
 type UserOutput struct {
-	ID        int64  `json:"id"`
-	Username  string `json:"username,omitempty"`
-	Name      string `json:"name,omitempty"`
-	State     string `json:"state,omitempty"`
-	CreatedAt string `json:"created_at,omitempty"`
-	AvatarURL string `json:"avatar_url,omitempty"`
-	WebURL    string `json:"web_url,omitempty"`
+	ID          int64  `json:"id"`
+	Username    string `json:"username,omitempty"`
+	PublicEmail string `json:"public_email,omitempty"`
+	Name        string `json:"name,omitempty"`
+	State       string `json:"state,omitempty"`
+	Locked      bool   `json:"locked,omitempty"`
+	AvatarURL   string `json:"avatar_url,omitempty"`
+	WebURL      string `json:"web_url,omitempty"`
 }
 
 // ContributionEventPushDataOutput mirrors gitlab.ContributionEventPushData.
@@ -195,7 +199,8 @@ func ListCurrentUserContributionEvents(ctx context.Context, client *gitlabclient
 	}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
 
-	events, resp, err := client.GL().Events.ListCurrentUserContributionEvents(opts, gl.WithContext(ctx))
+	captureCtx, captured := gitlabclient.WithResponseCapture(ctx)
+	events, resp, err := client.GL().Events.ListCurrentUserContributionEvents(opts, gl.WithContext(captureCtx))
 	if err != nil {
 		return ListContributionEventsOutput{}, toolutil.WrapErrWithStatusHint("user_contribution_event_list", err, http.StatusForbidden, "verify your token has read_api scope")
 	}
@@ -207,6 +212,7 @@ func ListCurrentUserContributionEvents(ctx context.Context, client *gitlabclient
 	for _, e := range events {
 		out.Events = append(out.Events, ToContributionEventOutput(e))
 	}
+	toolutil.FillEmbeddedUsers(captured, &out.Events)
 
 	EnrichContributionEventURLs(ctx, client, out.Events)
 
@@ -263,7 +269,7 @@ func toBasicUserOutput(u gl.BasicUser) *UserOutput {
 	if u.ID == 0 && u.Username == "" && u.Name == "" {
 		return nil
 	}
-	out := &UserOutput{
+	return &UserOutput{
 		ID:        u.ID,
 		Username:  u.Username,
 		Name:      u.Name,
@@ -271,10 +277,6 @@ func toBasicUserOutput(u gl.BasicUser) *UserOutput {
 		AvatarURL: u.AvatarURL,
 		WebURL:    u.WebURL,
 	}
-	if u.CreatedAt != nil {
-		out.CreatedAt = u.CreatedAt.Format(time.RFC3339)
-	}
-	return out
 }
 
 // toNoteOutput mirrors a gitlab.Note, returning nil when absent.
@@ -459,7 +461,8 @@ func ListProjectEvents(ctx context.Context, client *gitlabclient.Client, input L
 	}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
 
-	events, resp, err := client.GL().Events.ListProjectVisibleEvents(string(input.ProjectID), opts, gl.WithContext(ctx))
+	captureCtx, captured := gitlabclient.WithResponseCapture(ctx)
+	events, resp, err := client.GL().Events.ListProjectVisibleEvents(string(input.ProjectID), opts, gl.WithContext(captureCtx))
 	if err != nil {
 		return ListProjectEventsOutput{}, toolutil.WrapErrWithStatusHint("project_event_list", err, http.StatusNotFound, "verify project_id with project.get")
 	}
@@ -471,6 +474,7 @@ func ListProjectEvents(ctx context.Context, client *gitlabclient.Client, input L
 	for _, e := range events {
 		out.Events = append(out.Events, toProjectEventOutput(e))
 	}
+	toolutil.FillEmbeddedUsers(captured, &out.Events)
 
 	enrichProjectEventURLs(ctx, client, out.Events)
 

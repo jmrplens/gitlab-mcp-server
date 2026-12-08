@@ -111,7 +111,9 @@ func capturedOutput(op string, mt *gl.MergeTrain, captured *gitlabclient.Respons
 	if err := captured.Decode(&measures); err != nil {
 		return Output{}, toolutil.WrapErr(op, err)
 	}
-	return toOutput(mt, measures), nil
+	out := toOutput(mt, measures)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // capturedTrains reads the same off a list answer, one per car in order, the
@@ -295,5 +297,6 @@ func toListOutput(op string, trains []*gl.MergeTrain, resp *gl.Response, capture
 	for i, t := range trains {
 		out.Trains = append(out.Trains, toOutput(t, measures[i]))
 	}
+	toolutil.FillEmbeddedUsers(captured, &out.Trains)
 	return out, nil
 }

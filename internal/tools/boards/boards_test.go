@@ -2608,3 +2608,72 @@ func TestBoardLists_AStatusTheTypeCannotHold_IsReported(t *testing.T) {
 		}},
 	})
 }
+
+// boardListAssigneeJSON is the assignee of an assignee list as GitLab renders
+// it, with lib/api/entities/user_safe.rb: the public_email it adds to what
+// client-go's BoardListAssignee models, and no locked.
+const boardListAssigneeJSON = `{"id":7,"username":"dev","name":"Dev","public_email":"dev@example.com"}`
+
+// TestBoardHandlers_EmbeddedUsers_ArePublishedWhole pins that a board's
+// assignee, which GitLab renders with UserBasic, carries the public_email and
+// locked client-go's BasicUser does not model, and that a list's assignee
+// carries the public_email its UserSafe adds, on every handler that answers
+// with a board or a list.
+func TestBoardHandlers_EmbeddedUsers_ArePublishedWhole(t *testing.T) {
+	board := `{"id":1,"name":"Development","assignee":` + testutil.EmbeddedUserJSON + `,"lists":[]}`
+	list := `{"id":100,"position":0,"assignee":` + boardListAssigneeJSON + `}`
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		isList := strings.Contains(r.URL.Path, "/lists")
+		body := board
+		if isList {
+			body = list
+		}
+		if r.Method == http.MethodGet && (strings.HasSuffix(r.URL.Path, "/boards") || strings.HasSuffix(r.URL.Path, "/lists")) {
+			body = "[" + body + "]"
+		}
+		testutil.RespondJSON(w, http.StatusOK, body)
+	}))
+	testutil.AssertEmbeddedUsersWhole(t, []testutil.EmbeddedUserCase{
+		{Name: "list boards", Users: 1, Call: func() (any, error) { return ListBoards(t.Context(), client, ListBoardsInput{ProjectID: "10"}) }},
+		{Name: "get board", Users: 1, Call: func() (any, error) {
+			return GetBoard(t.Context(), client, GetBoardInput{ProjectID: "10", BoardID: 1})
+		}},
+		{Name: "create board", Users: 1, Call: func() (any, error) {
+			return CreateBoard(t.Context(), client, CreateBoardInput{ProjectID: "10", Name: "Development"})
+		}},
+		{Name: "update board", Users: 1, Call: func() (any, error) {
+			return UpdateBoard(t.Context(), client, UpdateBoardInput{ProjectID: "10", BoardID: 1, Name: "Updated"})
+		}},
+	})
+	for _, tc := range []struct {
+		name string
+		call func() (any, error)
+	}{
+		{"list lists", func() (any, error) {
+			return ListBoardLists(t.Context(), client, ListBoardListsInput{ProjectID: "10", BoardID: 1})
+		}},
+		{"get list", func() (any, error) {
+			return GetBoardList(t.Context(), client, GetBoardListInput{ProjectID: "10", BoardID: 1, ListID: 100})
+		}},
+		{"create list", func() (any, error) {
+			return CreateBoardList(t.Context(), client, CreateBoardListInput{ProjectID: "10", BoardID: 1, LabelID: 20})
+		}},
+		{"update list", func() (any, error) {
+			return UpdateBoardList(t.Context(), client, UpdateBoardListInput{ProjectID: "10", BoardID: 1, ListID: 100, Position: 1})
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			out, err := tc.call()
+			if err != nil {
+				t.Fatalf("%s error = %v", tc.name, err)
+			}
+			raw, err := json.Marshal(out)
+			if err != nil {
+				t.Fatalf("marshal: %v", err)
+			}
+			if got := strings.Count(string(raw), `"public_email":"dev@example.com"`); got != 1 {
+				t.Errorf("%s output %s carries the assignee's public_email %d times, want 1", tc.name, raw, got)
+			}
+		})
+	}
+}

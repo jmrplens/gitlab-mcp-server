@@ -102,7 +102,7 @@ func assigneeHandles(assignees []*toolutil.IssueUserOutput) string {
 
 // authorHandle renders a merge request row's author as a handle, or nothing
 // when GitLab named none.
-func authorHandle(author *toolutil.BasicUserOutput) string {
+func authorHandle(author *toolutil.MergeRequestAuthorOutput) string {
 	if author == nil {
 		return ""
 	}

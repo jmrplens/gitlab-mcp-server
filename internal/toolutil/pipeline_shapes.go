@@ -7,17 +7,22 @@ import (
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 )
 
-// BasicUserOutput mirrors gl.BasicUser (the user shape returned in many
-// pipeline / merge-train / deployment-MR sub-objects: head_pipeline.user,
-// merge_train.pipeline.user, etc.).
+// BasicUserOutput is lib/api/entities/user_basic.rb as GitLab embeds it in
+// another object: a merge request's assignees and reviewers, a pipeline's
+// user, an approval rule's users. client-go decodes it into gl.BasicUser,
+// which carries neither public_email nor locked, so [FillEmbeddedUsers] reads
+// those two off the captured response. gl.BasicUser's created_at is not
+// published, because UserBasic does not send it. The merge request's author
+// is [MergeRequestAuthorOutput], which adds the one key its entity adds.
 type BasicUserOutput struct {
-	ID        int64  `json:"id"`
-	Username  string `json:"username"`
-	Name      string `json:"name"`
-	State     string `json:"state"`
-	AvatarURL string `json:"avatar_url"`
-	WebURL    string `json:"web_url"`
-	CreatedAt string `json:"created_at,omitempty"`
+	ID          int64  `json:"id"`
+	Username    string `json:"username"`
+	PublicEmail string `json:"public_email,omitempty"`
+	Name        string `json:"name"`
+	State       string `json:"state"`
+	Locked      bool   `json:"locked,omitempty"`
+	AvatarURL   string `json:"avatar_url"`
+	WebURL      string `json:"web_url"`
 }
 
 // NewBasicUserOutput converts a *gl.BasicUser into the canonical-key basic
@@ -29,7 +34,34 @@ func NewBasicUserOutput(u *gl.BasicUser) *BasicUserOutput {
 	return &BasicUserOutput{
 		ID: u.ID, Username: u.Username, Name: u.Name, State: u.State,
 		AvatarURL: u.AvatarURL, WebURL: u.WebURL,
-		CreatedAt: FormatTimePtr(u.CreatedAt),
+	}
+}
+
+// MergeRequestAuthorOutput is lib/api/entities/merge_request_author.rb, the
+// entity GitLab renders a merge request's author with: UserBasic and whether
+// the author is a bot. The keys gl.BasicUser does not model are read off the
+// captured response by [FillEmbeddedUsers].
+type MergeRequestAuthorOutput struct {
+	ID          int64  `json:"id"`
+	Username    string `json:"username"`
+	PublicEmail string `json:"public_email,omitempty"`
+	Name        string `json:"name"`
+	State       string `json:"state"`
+	Locked      bool   `json:"locked,omitempty"`
+	AvatarURL   string `json:"avatar_url"`
+	WebURL      string `json:"web_url"`
+	Bot         bool   `json:"bot,omitempty"`
+}
+
+// NewMergeRequestAuthorOutput converts a merge request's author, returning nil
+// when the SDK value is nil.
+func NewMergeRequestAuthorOutput(u *gl.BasicUser) *MergeRequestAuthorOutput {
+	if u == nil {
+		return nil
+	}
+	return &MergeRequestAuthorOutput{
+		ID: u.ID, Username: u.Username, Name: u.Name, State: u.State,
+		AvatarURL: u.AvatarURL, WebURL: u.WebURL,
 	}
 }
 

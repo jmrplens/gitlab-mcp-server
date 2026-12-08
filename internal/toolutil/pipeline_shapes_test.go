@@ -30,8 +30,33 @@ func TestNewBasicUserOutput(t *testing.T) {
 		AvatarURL: "av", WebURL: "w", CreatedAt: new(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)),
 	})
 	if got == nil || got.ID != 7 || got.Username != "u" || got.Name != "U" || got.State != "active" ||
-		got.AvatarURL != "av" || got.WebURL != "w" || got.CreatedAt == "" {
+		got.AvatarURL != "av" || got.WebURL != "w" {
 		t.Errorf("populated basic user: %+v", got)
+	}
+	// UserBasic sends no created_at, so the one client-go decoded from a
+	// richer entity is not published under a UserBasic property.
+	raw, err := json.Marshal(got)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	if strings.Contains(string(raw), "created_at") {
+		t.Errorf("basic user publishes created_at: %s", raw)
+	}
+}
+
+// TestNewMergeRequestAuthorOutput pins the merge request author conversion:
+// nil on nil, the UserBasic keys client-go models, and no created_at.
+func TestNewMergeRequestAuthorOutput(t *testing.T) {
+	if got := NewMergeRequestAuthorOutput(nil); got != nil {
+		t.Errorf("nil author must return nil, got %+v", got)
+	}
+	got := NewMergeRequestAuthorOutput(&gl.BasicUser{
+		ID: 7, Username: "u", Name: "U", State: "active",
+		AvatarURL: "av", WebURL: "w", CreatedAt: new(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)),
+	})
+	want := MergeRequestAuthorOutput{ID: 7, Username: "u", Name: "U", State: "active", AvatarURL: "av", WebURL: "w"}
+	if got == nil || *got != want {
+		t.Errorf("NewMergeRequestAuthorOutput = %+v, want %+v", got, want)
 	}
 }
 
@@ -121,7 +146,7 @@ func TestNewPipelineOutput(t *testing.T) {
 	if got.ID != 200 || got.IID != 3 || got.Source != "push" || got.SHA != "deadbeef" {
 		t.Errorf("pipeline scalar mismatch: %+v", got)
 	}
-	if got.User == nil || got.User.Username != "admin" || got.User.CreatedAt == "" {
+	if got.User == nil || got.User.Username != "admin" {
 		t.Errorf("pipeline.user mismatch: %+v", got.User)
 	}
 	if got.UpdatedAt == "" || got.CreatedAt == "" || got.StartedAt == "" ||

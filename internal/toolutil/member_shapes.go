@@ -7,14 +7,20 @@ import (
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 )
 
-// MemberUserOutput mirrors gl.MemberCreatedBy (the created_by object).
+// MemberUserOutput is the created_by object of a member or an access
+// request, which GitLab renders with lib/api/entities/user_basic.rb.
+// client-go decodes it into gl.MemberCreatedBy, which carries neither
+// public_email nor locked, so [FillEmbeddedUsers] reads those two off the
+// captured response.
 type MemberUserOutput struct {
-	ID        int64  `json:"id"`
-	Username  string `json:"username"`
-	Name      string `json:"name"`
-	State     string `json:"state"`
-	AvatarURL string `json:"avatar_url,omitempty"`
-	WebURL    string `json:"web_url,omitempty"`
+	ID          int64  `json:"id"`
+	Username    string `json:"username"`
+	PublicEmail string `json:"public_email,omitempty"`
+	Name        string `json:"name"`
+	State       string `json:"state"`
+	Locked      bool   `json:"locked,omitempty"`
+	AvatarURL   string `json:"avatar_url,omitempty"`
+	WebURL      string `json:"web_url,omitempty"`
 }
 
 // NewMemberUserOutput mirrors a gl.MemberCreatedBy into the shared output

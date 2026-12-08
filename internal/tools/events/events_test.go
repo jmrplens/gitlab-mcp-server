@@ -917,7 +917,7 @@ func TestToContributionEventOutput_FullMirror(t *testing.T) {
 
 	out := ToContributionEventOutput(e)
 	assertTrue(t, out.PushData != nil && out.PushData.CommitCount == 3 && out.PushData.CommitTitle == "fix", "push_data")
-	assertTrue(t, out.Author != nil && out.Author.ID == 5 && out.Author.CreatedAt != "", "author")
+	assertTrue(t, out.Author != nil && out.Author.ID == 5 && out.Author.AvatarURL == "a", "author")
 	assertContributionNote(t, out.Note)
 }
 
@@ -957,11 +957,11 @@ func TestToContributionEventOutput_EmptySubObjects(t *testing.T) {
 	}
 }
 
-// TestToBasicUserOutput_NilCreatedAt verifies the BasicUser mirror handles a nil
-// created timestamp.
+// TestToBasicUserOutput_NilCreatedAt verifies the BasicUser mirror converts a
+// user that carries no created timestamp, the key UserBasic never sends.
 func TestToBasicUserOutput_NilCreatedAt(t *testing.T) {
 	out := toBasicUserOutput(gl.BasicUser{ID: 7, Username: "x"})
-	if out == nil || out.ID != 7 || out.CreatedAt != "" {
+	if out == nil || out.ID != 7 || out.Username != "x" {
 		t.Fatalf("unexpected user output: %+v", out)
 	}
 }
@@ -1514,4 +1514,28 @@ func TestFormatEventListMarkdown_WikiPageWithoutATitle_RendersNothing(t *testing
 	assertEventLine(t,
 		`{"id":1,"project_id":42,"action_name":"created","wiki_page":{"format":"markdown","slug":"home"}}`,
 		"- **created**")
+}
+
+// TestEvents_EmbeddedAuthor_IsPublishedWhole pins that the author of an event,
+// which GitLab renders with UserBasic, carries the public_email and locked
+// client-go's BasicUser does not model, on the current user's and a project's
+// events alike.
+func TestEvents_EmbeddedAuthor_IsPublishedWhole(t *testing.T) {
+	page := `[{"id":1,"action_name":"pushed to","author_id":7,"author":` + testutil.EmbeddedUserJSON + `}]`
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v4/events", "/api/v4/projects/42/events":
+			testutil.RespondJSON(w, http.StatusOK, page)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	testutil.AssertEmbeddedUsersWhole(t, []testutil.EmbeddedUserCase{
+		{Name: "current user", Users: 1, Call: func() (any, error) {
+			return ListCurrentUserContributionEvents(t.Context(), client, ListContributionEventsInput{})
+		}},
+		{Name: "project", Users: 1, Call: func() (any, error) {
+			return ListProjectEvents(t.Context(), client, ListProjectEventsInput{ProjectID: "42"})
+		}},
+	})
 }

@@ -198,6 +198,7 @@ func ListGroupBoards(ctx context.Context, client *gitlabclient.Client, input Lis
 	for i, b := range boards {
 		out.Boards = append(out.Boards, convertGroupBoard(b, extras[i]))
 	}
+	toolutil.FillEmbeddedUsers(captured, &out)
 	return out, nil
 }
 
@@ -225,7 +226,9 @@ func GetGroupBoard(ctx context.Context, client *gitlabclient.Client, input GetGr
 	if err != nil {
 		return GroupBoardOutput{}, toolutil.WrapErr("group_board_get", err)
 	}
-	return convertGroupBoard(board, extra), nil
+	out := convertGroupBoard(board, extra)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // CreateGroupBoardInput represents input for creating a group board.
@@ -258,7 +261,9 @@ func CreateGroupBoard(ctx context.Context, client *gitlabclient.Client, input Cr
 	if err != nil {
 		return GroupBoardOutput{}, toolutil.WrapErr("group_board_create", err)
 	}
-	return convertGroupBoard(board, extra), nil
+	out := convertGroupBoard(board, extra)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // UpdateGroupBoardInput represents input for updating a group board. The four
@@ -335,7 +340,9 @@ func UpdateGroupBoard(ctx context.Context, client *gitlabclient.Client, input Up
 	if err != nil {
 		return GroupBoardOutput{}, toolutil.WrapErr("group_board_update", err)
 	}
-	return convertGroupBoard(board, extra), nil
+	out := convertGroupBoard(board, extra)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // DeleteGroupBoardInput represents input for deleting a group board.
@@ -389,6 +396,7 @@ func ListGroupBoardLists(ctx context.Context, client *gitlabclient.Client, input
 	if input.Sort != "" {
 		opts.Sort = input.Sort
 	}
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	lists, resp, err := client.GL().GroupIssueBoards.ListGroupIssueBoardLists(string(input.GroupID), input.BoardID, opts, gl.WithContext(ctx))
 	if err != nil {
 		return ListBoardListsOutput{}, toolutil.WrapErrWithStatusHint("group_board_list_list", err, http.StatusNotFound,
@@ -398,6 +406,7 @@ func ListGroupBoardLists(ctx context.Context, client *gitlabclient.Client, input
 	for _, l := range lists {
 		out.Lists = append(out.Lists, convertBoardList(l))
 	}
+	toolutil.FillEmbeddedUsers(captured, &out)
 	return out, nil
 }
 
@@ -419,12 +428,15 @@ func GetGroupBoardList(ctx context.Context, client *gitlabclient.Client, input G
 	if input.ListID == 0 {
 		return BoardListOutput{}, toolutil.WrapErrWithMessage("group_board_list_get", toolutil.ErrFieldRequired("list_id"))
 	}
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	list, _, err := client.GL().GroupIssueBoards.GetGroupIssueBoardList(string(input.GroupID), input.BoardID, input.ListID, gl.WithContext(ctx))
 	if err != nil {
 		return BoardListOutput{}, toolutil.WrapErrWithStatusHint("group_board_list_get", err, http.StatusNotFound,
 			"list_id not found on this board. Use group.group_board_list_lists to discover list IDs (each list represents a label column)")
 	}
-	return convertBoardList(list), nil
+	out := convertBoardList(list)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // CreateGroupBoardListInput represents input for creating a group board list:
@@ -483,12 +495,15 @@ func CreateGroupBoardList(ctx context.Context, client *gitlabclient.Client, inpu
 	if input.StatusID != 0 {
 		opts.StatusID = new(input.StatusID)
 	}
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	list, _, err := client.GL().GroupIssueBoards.CreateGroupIssueBoardList(string(input.GroupID), input.BoardID, opts, gl.WithContext(ctx))
 	if err != nil {
 		licensedType := input.AssigneeID != 0 || input.MilestoneID != 0 || input.IterationID != 0 || input.StatusID != 0
 		return BoardListOutput{}, createGroupBoardListError(err, licensedType)
 	}
-	return convertBoardList(list), nil
+	out := convertBoardList(list)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 const (
@@ -576,6 +591,7 @@ func UpdateGroupBoardList(ctx context.Context, client *gitlabclient.Client, inpu
 	opts := &gl.UpdateGroupIssueBoardListOptions{
 		Position: new(input.Position),
 	}
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	list, _, err := client.GL().GroupIssueBoards.UpdateIssueBoardList(
 		string(input.GroupID), input.BoardID, input.ListID, opts, gl.WithContext(ctx),
 	)
@@ -583,7 +599,9 @@ func UpdateGroupBoardList(ctx context.Context, client *gitlabclient.Client, inpu
 		return BoardListOutput{}, groupBoardRefusal("group_board_list_update", err, groupBoardListsHint,
 			"list_id not found on this board (only the position can be updated; recreate the list to change its scope)")
 	}
-	return convertBoardList(list), nil
+	out := convertBoardList(list)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // DeleteGroupBoardListInput represents input for deleting a group board list.

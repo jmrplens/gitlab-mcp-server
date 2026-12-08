@@ -803,16 +803,16 @@ func snippetSpecsByTool(t *testing.T, specs []toolutil.ActionSpec) map[string]to
 }
 
 // snippetWithStorageJSON is a snippet payload that exercises the full author
-// object (including created_at) and the repository_storage field added by the
-// 1:1 audit.
+// object as lib/api/entities/user_basic.rb renders it and the
+// repository_storage field added by the 1:1 audit.
 const snippetWithStorageJSON = `{"id":7,"title":"Audit","file_name":"a.go","description":"","visibility":"public",` +
-	`"author":{"id":3,"username":"dev","email":"dev@example.com","name":"Dev","state":"active","created_at":"2024-01-02T03:04:05Z"},` +
+	`"author":{"id":3,"username":"dev","name":"Dev","state":"active"},` +
 	`"project_id":0,"web_url":"https://gitlab.example.com/snippets/7","raw_url":"https://gitlab.example.com/snippets/7/raw",` +
 	`"repository_storage":"default","files":[{"path":"a.go","raw_url":"https://gitlab.example.com/snippets/7/raw/main/a.go"}]}`
 
 // TestConvertSnippet_FullAuthorAndStorage verifies that convertSnippet surfaces
-// the full nested author object (with created_at) and repository_storage, per
-// the 1:1 audit policy.
+// the full nested author object and repository_storage, per the 1:1 audit
+// policy.
 func TestConvertSnippet_FullAuthorAndStorage(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/v4/snippets/7", func(w http.ResponseWriter, _ *http.Request) {
@@ -830,11 +830,9 @@ func TestConvertSnippet_FullAuthorAndStorage(t *testing.T) {
 	if out.Author == nil {
 		t.Fatal("Author is nil, want full author object")
 	}
-	if out.Author.Email != "dev@example.com" || out.Author.State != "active" {
-		t.Errorf("Author = %+v, want email/state populated", out.Author)
-	}
-	if out.Author.CreatedAt == nil || !out.Author.CreatedAt.Equal(time.Date(2024, 1, 2, 3, 4, 5, 0, time.UTC)) {
-		t.Errorf("Author.CreatedAt = %v, want 2024-01-02T03:04:05Z", out.Author.CreatedAt)
+	want := SnippetAuthorOutput{ID: 3, Username: "dev", Name: "Dev", State: "active"}
+	if *out.Author != want {
+		t.Errorf("Author = %+v, want %+v", *out.Author, want)
 	}
 }
 
@@ -1403,15 +1401,13 @@ const snippetEveryFieldJSON = `{"id":11,"title":"t-title","file_name":"n-file.go
 // before this test existed, ten of the seventeen assignments could be dropped
 // and three pairs swapped with the whole suite still green.
 func TestSnippets_EveryFieldComesFromItsOwnKey(t *testing.T) {
-	authorCreated := time.Date(2021, 1, 1, 1, 1, 1, 0, time.UTC)
 	created := time.Date(2022, 2, 2, 2, 2, 2, 0, time.UTC)
 	updated := time.Date(2023, 3, 3, 3, 3, 3, 0, time.UTC)
 	want := Output{
 		ID: 11, Title: "t-title", FileName: "n-file.go",
 		Description: "d-description", Visibility: "internal",
 		Author: &SnippetAuthorOutput{
-			ID: 22, Username: "u-username", Email: "e-mail@example.test",
-			Name: "n-name", State: "s-state", CreatedAt: &authorCreated,
+			ID: 22, Username: "u-username", Name: "n-name", State: "s-state",
 		},
 		ProjectID:         33,
 		WebURL:            "https://example.test/w-web",
@@ -1531,4 +1527,42 @@ func TestFormatMarkdown_LinkInstructionFollowsTheFilesRawURLs(t *testing.T) {
 	if !strings.Contains(oneLink, toolutil.HintPreserveLinks) {
 		t.Errorf("card whose second file has a raw URL %q does not ask for links to be preserved", oneLink)
 	}
+}
+
+// TestSnippetHandlers_EmbeddedAuthor_IsPublishedWhole pins that a snippet's
+// author, which GitLab renders with UserBasic, carries the public_email and
+// locked client-go's SnippetAuthor does not model, on every handler that
+// answers with snippets, personal and project ones alike.
+func TestSnippetHandlers_EmbeddedAuthor_IsPublishedWhole(t *testing.T) {
+	snippet := `{"id":42,"title":"Test Snippet","author":` + testutil.EmbeddedUserJSON + `}`
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		path := r.URL.Path
+		if r.Method == http.MethodGet && (strings.HasSuffix(path, "/snippets") || strings.HasSuffix(path, "/snippets/all") || strings.HasSuffix(path, "/snippets/public")) {
+			testutil.RespondJSON(w, http.StatusOK, "["+snippet+"]")
+			return
+		}
+		testutil.RespondJSON(w, http.StatusOK, snippet)
+	}))
+	testutil.AssertEmbeddedUsersWhole(t, []testutil.EmbeddedUserCase{
+		{Name: "list", Users: 1, Call: func() (any, error) { return List(t.Context(), client, ListInput{}) }},
+		{Name: "list all", Users: 1, Call: func() (any, error) { return ListAll(t.Context(), client, ListAllInput{}) }},
+		{Name: "explore", Users: 1, Call: func() (any, error) { return Explore(t.Context(), client, ExploreInput{}) }},
+		{Name: "get", Users: 1, Call: func() (any, error) { return Get(t.Context(), client, GetInput{SnippetID: 42}) }},
+		{Name: "create", Users: 1, Call: func() (any, error) {
+			return Create(t.Context(), client, CreateInput{Title: "Test Snippet", FileName: "test.go", ContentBody: "package main", Visibility: "private"})
+		}},
+		{Name: "update", Users: 1, Call: func() (any, error) { return Update(t.Context(), client, UpdateInput{SnippetID: 42, Title: "Updated"}) }},
+		{Name: "project list", Users: 1, Call: func() (any, error) {
+			return ProjectList(t.Context(), client, ProjectListInput{ProjectID: "10"})
+		}},
+		{Name: "project get", Users: 1, Call: func() (any, error) {
+			return ProjectGet(t.Context(), client, ProjectGetInput{ProjectID: "10", SnippetID: 42})
+		}},
+		{Name: "project create", Users: 1, Call: func() (any, error) {
+			return ProjectCreate(t.Context(), client, ProjectCreateInput{ProjectID: "10", Title: "Test Snippet", FileName: "test.go", ContentBody: "package main"})
+		}},
+		{Name: "project update", Users: 1, Call: func() (any, error) {
+			return ProjectUpdate(t.Context(), client, ProjectUpdateInput{ProjectID: "10", SnippetID: 42, Title: "Updated"})
+		}},
+	})
 }

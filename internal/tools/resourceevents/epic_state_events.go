@@ -83,7 +83,9 @@ func ListGroupEpicStateEvents(ctx context.Context, client *gitlabclient.Client, 
 	if err != nil {
 		return ListStateEventsOutput{}, toolutil.WrapErr(op, err)
 	}
-	return toStateEventsOutput(events, extras, resp), nil
+	out := toStateEventsOutput(events, extras, resp)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // GetGroupEpicStateEvent reads one state event of an epic, through GET
@@ -110,5 +112,7 @@ func GetGroupEpicStateEvent(ctx context.Context, client *gitlabclient.Client, in
 	if err != nil {
 		return StateEventOutput{}, toolutil.WrapErr(op, err)
 	}
-	return toStateEventOutput(event, extra), nil
+	out := toStateEventOutput(event, extra)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }

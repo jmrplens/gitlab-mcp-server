@@ -398,7 +398,7 @@ func FormatMRsByCommitMarkdown(out MRsByCommitOutput) string {
 // mrAuthorCell renders the author of a merge request row as a handle, or
 // nothing when GitLab sent no author, as it does for one raised by a user
 // since deleted.
-func mrAuthorCell(author *toolutil.BasicUserOutput) string {
+func mrAuthorCell(author *toolutil.MergeRequestAuthorOutput) string {
 	if author == nil {
 		return ""
 	}

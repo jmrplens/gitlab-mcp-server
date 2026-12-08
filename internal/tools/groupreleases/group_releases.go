@@ -101,6 +101,7 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 		opts.Sort = input.Sort
 	}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	releases, resp, err := client.GL().GroupReleases.ListGroupReleases(string(input.GroupID), opts, gl.WithContext(ctx))
 	if err != nil {
 		return ListOutput{}, toolutil.WrapErrWithStatusHint("listGroupReleases", err, http.StatusNotFound, "verify group_id with group.get")
@@ -109,8 +110,7 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	for i, r := range releases {
 		out[i] = toOutput(r)
 	}
-	return ListOutput{
-		Releases:   out,
-		Pagination: toolutil.PaginationFromResponse(resp),
-	}, nil
+	listed := ListOutput{Releases: out, Pagination: toolutil.PaginationFromResponse(resp)}
+	toolutil.FillEmbeddedUsers(captured, &listed)
+	return listed, nil
 }

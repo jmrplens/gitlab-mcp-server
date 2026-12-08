@@ -4888,3 +4888,23 @@ func TestCreate_AvatarItCannotSend_IsRefused(t *testing.T) {
 		})
 	}
 }
+
+// TestGroupUserLists_EmbeddedCreator_IsPublishedWhole pins that the user who
+// created a group membership or a provisioned account, which GitLab renders
+// with UserBasic, carries the public_email and locked client-go's
+// MemberCreatedBy and BasicUser do not model.
+func TestGroupUserLists_EmbeddedCreator_IsPublishedWhole(t *testing.T) {
+	listed := `[{"id":10,"username":"alice","access_level":30,"created_by":` + testutil.EmbeddedUserJSON + `}]`
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, listed)
+	}))
+	testutil.AssertEmbeddedUsersWhole(t, []testutil.EmbeddedUserCase{
+		{Name: "members", Users: 1, Call: func() (any, error) { return MembersList(t.Context(), client, MembersListInput{GroupID: "99"}) }},
+		{Name: "direct members", Users: 1, Call: func() (any, error) {
+			return MemberDirectList(t.Context(), client, MemberDirectListInput{GroupID: "99"})
+		}},
+		{Name: "provisioned users", Users: 1, Call: func() (any, error) {
+			return ListProvisionedUsers(t.Context(), client, ListProvisionedUsersInput{GroupID: "99"})
+		}},
+	})
+}

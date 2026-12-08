@@ -145,7 +145,9 @@ func userOutput(op string, u *gl.User, capture *gitlabclient.ResponseCapture) (O
 	if err != nil {
 		return Output{}, toolutil.WrapErr(op, err)
 	}
-	return toOutput(u, extra), nil
+	out := toOutput(u, extra)
+	toolutil.FillEmbeddedUsers(capture, &out)
+	return out, nil
 }
 
 // List Users.
@@ -208,10 +210,9 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	for i, u := range users {
 		out = append(out, toOutput(u, extras[i]))
 	}
-	return ListOutput{
-		Users:      out,
-		Pagination: toolutil.PaginationFromResponse(resp),
-	}, nil
+	listed := ListOutput{Users: out, Pagination: toolutil.PaginationFromResponse(resp)}
+	toolutil.FillEmbeddedUsers(captured, &listed)
+	return listed, nil
 }
 
 // buildListUsersOptions maps a ListInput onto the client-go ListUsersOptions,
@@ -534,7 +535,8 @@ func ListContributionEvents(ctx context.Context, client *gitlabclient.Client, in
 		opts.Sort = new(input.Sort)
 	}
 
-	contributions, resp, err := client.GL().Users.ListUserContributionEvents(input.UserID.String(), opts, gl.WithContext(ctx))
+	captureCtx, captured := gitlabclient.WithResponseCapture(ctx)
+	contributions, resp, err := client.GL().Users.ListUserContributionEvents(input.UserID.String(), opts, gl.WithContext(captureCtx))
 	if err != nil {
 		return ContributionEventsOutput{}, toolutil.WrapErrWithStatusHint("list_contribution_events", err, http.StatusForbidden,
 			"verify user_id and that the user's contribution events are visible to your token; private profiles are not visible")
@@ -544,6 +546,7 @@ func ListContributionEvents(ctx context.Context, client *gitlabclient.Client, in
 	for _, e := range contributions {
 		out = append(out, events.ToContributionEventOutput(e))
 	}
+	toolutil.FillEmbeddedUsers(captured, &out)
 
 	events.EnrichContributionEventURLs(ctx, client, out)
 

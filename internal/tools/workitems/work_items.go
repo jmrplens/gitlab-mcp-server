@@ -63,8 +63,8 @@ type WorkItemItem struct {
 	Title        string                         `json:"title"`
 	Description  string                         `json:"description,omitempty"`
 	WebURL       string                         `json:"web_url,omitempty"`
-	Author       *toolutil.BasicUserOutput      `json:"author,omitempty" jsonschema:"User who created the work item"`
-	Assignees    []*toolutil.BasicUserOutput    `json:"assignees,omitempty" jsonschema:"Users assigned to the work item"`
+	Author       *toolutil.UserCoreOutput       `json:"author,omitempty" jsonschema:"User who created the work item"`
+	Assignees    []*toolutil.UserCoreOutput     `json:"assignees,omitempty" jsonschema:"Users assigned to the work item"`
 	Labels       []*toolutil.LabelDetailsOutput `json:"labels,omitempty" jsonschema:"Labels applied to the work item, each with its id, name, color, description and text color"`
 	LinkedItems  []LinkedItem                   `json:"linked_items,omitempty"`
 	Parent       *ChildItem                     `json:"parent,omitempty" jsonschema:"Parent work item in the hierarchy (namespace path and IID)"`
@@ -115,8 +115,8 @@ func workItemToItem(wi *gl.WorkItem) WorkItemItem {
 	if wi.Status != nil {
 		item.Status = *wi.Status
 	}
-	item.Author = toolutil.NewBasicUserOutput(wi.Author)
-	item.Assignees = toolutil.NewBasicUserOutputs(wi.Assignees)
+	item.Author = toolutil.NewUserCoreOutput(wi.Author)
+	item.Assignees = toolutil.NewUserCoreOutputs(wi.Assignees)
 	item.Labels = labelOutputs(wi.Labels)
 	for _, li := range wi.LinkedItems {
 		item.LinkedItems = append(item.LinkedItems, LinkedItem{

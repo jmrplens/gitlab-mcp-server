@@ -216,12 +216,15 @@ func ListIssueLabelEvents(ctx context.Context, client *gitlabclient.Client, inpu
 	}
 	opts := &gl.ListLabelEventsOptions{}
 	applyEventListOptions(&opts.ListOptions, input.OrderBy, input.Sort, input.PaginationInput)
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	events, resp, err := client.GL().ResourceLabelEvents.ListIssueLabelEvents(string(input.ProjectID), input.IssueIID, opts, gl.WithContext(ctx))
 	if err != nil {
 		return ListLabelEventsOutput{}, toolutil.WrapErrWithStatusHint("gitlab_issue_label_event_list", err, http.StatusNotFound,
 			"verify project_id and issue_iid (the per-project issue number) with issue.get")
 	}
-	return toLabelEventsOutput(events, resp), nil
+	out := toLabelEventsOutput(events, resp)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // GetIssueLabelEvent gets a single label event for an issue.
@@ -235,12 +238,15 @@ func GetIssueLabelEvent(ctx context.Context, client *gitlabclient.Client, input 
 	if input.LabelEventID <= 0 {
 		return LabelEventOutput{}, toolutil.ErrRequiredInt64("gitlab_issue_label_event_get", "label_event_id")
 	}
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	event, _, err := client.GL().ResourceLabelEvents.GetIssueLabelEvent(string(input.ProjectID), input.IssueIID, input.LabelEventID, gl.WithContext(ctx))
 	if err != nil {
 		return LabelEventOutput{}, toolutil.WrapErrWithStatusHint("gitlab_issue_label_event_get", err, http.StatusNotFound,
 			"verify label_event_id with issue.event_issue_label_list")
 	}
-	return toLabelEventOutput(event), nil
+	out := toLabelEventOutput(event)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // ListMRLabelEvents lists label events for a merge request.
@@ -253,12 +259,15 @@ func ListMRLabelEvents(ctx context.Context, client *gitlabclient.Client, input L
 	}
 	opts := &gl.ListLabelEventsOptions{}
 	applyEventListOptions(&opts.ListOptions, input.OrderBy, input.Sort, input.PaginationInput)
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	events, resp, err := client.GL().ResourceLabelEvents.ListMergeRequestsLabelEvents(string(input.ProjectID), input.MRIID, opts, gl.WithContext(ctx))
 	if err != nil {
 		return ListLabelEventsOutput{}, toolutil.WrapErrWithStatusHint("gitlab_mr_label_event_list", err, http.StatusNotFound,
 			"verify project_id and merge_request_iid (per-project MR number) with merge_request.get")
 	}
-	return toLabelEventsOutput(events, resp), nil
+	out := toLabelEventsOutput(events, resp)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // GetMRLabelEvent gets a single label event for a merge request.
@@ -272,12 +281,15 @@ func GetMRLabelEvent(ctx context.Context, client *gitlabclient.Client, input Get
 	if input.LabelEventID <= 0 {
 		return LabelEventOutput{}, toolutil.ErrRequiredInt64("gitlab_mr_label_event_get", "label_event_id")
 	}
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	event, _, err := client.GL().ResourceLabelEvents.GetMergeRequestLabelEvent(string(input.ProjectID), input.MRIID, input.LabelEventID, gl.WithContext(ctx))
 	if err != nil {
 		return LabelEventOutput{}, toolutil.WrapErrWithStatusHint("gitlab_mr_label_event_get", err, http.StatusNotFound,
 			"verify label_event_id with merge_request.event_mr_label_list")
 	}
-	return toLabelEventOutput(event), nil
+	out := toLabelEventOutput(event)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // ListGroupEpicLabelEvents lists label events for a group epic (Premium/Ultimate).
@@ -290,11 +302,14 @@ func ListGroupEpicLabelEvents(ctx context.Context, client *gitlabclient.Client, 
 	}
 	opts := &gl.ListLabelEventsOptions{}
 	applyEventListOptions(&opts.ListOptions, input.OrderBy, input.Sort, input.PaginationInput)
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	events, resp, err := client.GL().ResourceLabelEvents.ListGroupEpicLabelEvents(string(input.GroupID), input.EpicID, opts, gl.WithContext(ctx))
 	if err != nil {
 		return ListLabelEventsOutput{}, toolutil.WrapErrWithStatusHint("gitlab_list_group_epic_label_events", err, http.StatusNotFound, epicStateEventsHint)
 	}
-	return toLabelEventsOutput(events, resp), nil
+	out := toLabelEventsOutput(events, resp)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // GetGroupEpicLabelEvent gets a single label event for a group epic (Premium/Ultimate).
@@ -308,12 +323,15 @@ func GetGroupEpicLabelEvent(ctx context.Context, client *gitlabclient.Client, in
 	if input.LabelEventID <= 0 {
 		return LabelEventOutput{}, toolutil.ErrRequiredInt64("gitlab_get_group_epic_label_event", "label_event_id")
 	}
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	event, _, err := client.GL().ResourceLabelEvents.GetGroupEpicLabelEvent(string(input.GroupID), input.EpicID, input.LabelEventID, gl.WithContext(ctx))
 	if err != nil {
 		return LabelEventOutput{}, toolutil.WrapErrWithStatusHint("gitlab_get_group_epic_label_event", err, http.StatusNotFound,
 			"verify label_event_id with group.event_epic_label_list; "+epicStateEventsHint)
 	}
-	return toLabelEventOutput(event), nil
+	out := toLabelEventOutput(event)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // ---------------------------------------------------------------------------
@@ -342,7 +360,9 @@ func ListIssueMilestoneEvents(ctx context.Context, client *gitlabclient.Client, 
 	if err != nil {
 		return ListMilestoneEventsOutput{}, toolutil.WrapErr("gitlab_issue_milestone_event_list", err)
 	}
-	return toMilestoneEventsOutput(events, extras, resp), nil
+	out := toMilestoneEventsOutput(events, extras, resp)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // GetIssueMilestoneEvent gets a single milestone event for an issue.
@@ -366,7 +386,9 @@ func GetIssueMilestoneEvent(ctx context.Context, client *gitlabclient.Client, in
 	if err != nil {
 		return MilestoneEventOutput{}, toolutil.WrapErr("gitlab_issue_milestone_event_get", err)
 	}
-	return toMilestoneEventOutput(event, extra), nil
+	out := toMilestoneEventOutput(event, extra)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // ListMRMilestoneEvents lists milestone events for a merge request.
@@ -391,7 +413,9 @@ func ListMRMilestoneEvents(ctx context.Context, client *gitlabclient.Client, inp
 	if err != nil {
 		return ListMilestoneEventsOutput{}, toolutil.WrapErr("gitlab_mr_milestone_event_list", err)
 	}
-	return toMilestoneEventsOutput(events, extras, resp), nil
+	out := toMilestoneEventsOutput(events, extras, resp)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // GetMRMilestoneEvent gets a single milestone event for a merge request.
@@ -415,7 +439,9 @@ func GetMRMilestoneEvent(ctx context.Context, client *gitlabclient.Client, input
 	if err != nil {
 		return MilestoneEventOutput{}, toolutil.WrapErr("gitlab_mr_milestone_event_get", err)
 	}
-	return toMilestoneEventOutput(event, extra), nil
+	out := toMilestoneEventOutput(event, extra)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // ---------------------------------------------------------------------------
@@ -444,7 +470,9 @@ func ListIssueStateEvents(ctx context.Context, client *gitlabclient.Client, inpu
 	if err != nil {
 		return ListStateEventsOutput{}, toolutil.WrapErr("gitlab_issue_state_event_list", err)
 	}
-	return toStateEventsOutput(events, extras, resp), nil
+	out := toStateEventsOutput(events, extras, resp)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // GetIssueStateEvent gets a single state event for an issue.
@@ -468,7 +496,9 @@ func GetIssueStateEvent(ctx context.Context, client *gitlabclient.Client, input 
 	if err != nil {
 		return StateEventOutput{}, toolutil.WrapErr("gitlab_issue_state_event_get", err)
 	}
-	return toStateEventOutput(event, extra), nil
+	out := toStateEventOutput(event, extra)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // ListMRStateEvents lists state events for a merge request.
@@ -493,7 +523,9 @@ func ListMRStateEvents(ctx context.Context, client *gitlabclient.Client, input L
 	if err != nil {
 		return ListStateEventsOutput{}, toolutil.WrapErr("gitlab_mr_state_event_list", err)
 	}
-	return toStateEventsOutput(events, extras, resp), nil
+	out := toStateEventsOutput(events, extras, resp)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // GetMRStateEvent gets a single state event for a merge request.
@@ -517,7 +549,9 @@ func GetMRStateEvent(ctx context.Context, client *gitlabclient.Client, input Get
 	if err != nil {
 		return StateEventOutput{}, toolutil.WrapErr("gitlab_mr_state_event_get", err)
 	}
-	return toStateEventOutput(event, extra), nil
+	out := toStateEventOutput(event, extra)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // ---------------------------------------------------------------------------
@@ -727,12 +761,15 @@ func ListIssueIterationEvents(ctx context.Context, client *gitlabclient.Client, 
 	}
 	opts := &gl.ListIterationEventsOptions{}
 	applyEventListOptions(&opts.ListOptions, input.OrderBy, input.Sort, input.PaginationInput)
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	events, resp, err := client.GL().ResourceIterationEvents.ListIssueIterationEvents(string(input.ProjectID), input.IssueIID, opts, gl.WithContext(ctx))
 	if err != nil {
 		return ListIterationEventsOutput{}, toolutil.WrapErrWithStatusHint("gitlab_issue_iteration_event_list", err, http.StatusNotFound,
 			"iteration events require GitLab Premium/Ultimate. Verify the project tier and that issue_iid exists")
 	}
-	return toIterationEventsOutput(events, resp), nil
+	out := toIterationEventsOutput(events, resp)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // GetIssueIterationEvent gets a single iteration event for an issue.
@@ -746,12 +783,15 @@ func GetIssueIterationEvent(ctx context.Context, client *gitlabclient.Client, in
 	if input.IterationEventID <= 0 {
 		return IterationEventOutput{}, toolutil.ErrRequiredInt64("gitlab_issue_iteration_event_get", "iteration_event_id")
 	}
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	event, _, err := client.GL().ResourceIterationEvents.GetIssueIterationEvent(string(input.ProjectID), input.IssueIID, input.IterationEventID, gl.WithContext(ctx))
 	if err != nil {
 		return IterationEventOutput{}, toolutil.WrapErrWithStatusHint("gitlab_issue_iteration_event_get", err, http.StatusNotFound,
 			"iteration events require Premium/Ultimate. Verify iteration_event_id with issue.event_issue_iteration_list")
 	}
-	return toIterationEventOutput(event), nil
+	out := toIterationEventOutput(event)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // ---------------------------------------------------------------------------
@@ -817,7 +857,9 @@ func GetIssueWeightEvent(ctx context.Context, client *gitlabclient.Client, input
 	if err = captured.Decode(&weight); err != nil {
 		return WeightEventOutput{}, toolutil.WrapErr(op, err)
 	}
-	return toWeightEventOutput(event, weight), nil
+	out := toWeightEventOutput(event, weight)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // ---------------------------------------------------------------------------
@@ -905,6 +947,7 @@ func toWeightEventsOutput(op string, events []*gl.WeightEvent, resp *gl.Response
 	for i, e := range events {
 		out.Events = append(out.Events, toWeightEventOutput(e, weights[i]))
 	}
+	toolutil.FillEmbeddedUsers(captured, &out)
 	return out, nil
 }
 

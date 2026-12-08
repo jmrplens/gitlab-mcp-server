@@ -59,12 +59,13 @@ func GetApprovalConfig(ctx context.Context, client *gitlabclient.Client, input G
 	if input.ProjectID == "" {
 		return ApprovalConfigOutput{}, errors.New("projectGetApprovalConfig: project_id is required")
 	}
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	approvals, _, err := client.GL().Projects.GetApprovalConfiguration(string(input.ProjectID), gl.WithContext(ctx))
 	if err != nil {
 		return ApprovalConfigOutput{}, toolutil.WrapErrWithStatusHint("projectGetApprovalConfig", err, http.StatusNotFound,
 			"verify project_id with project.list; approval rules are GitLab Premium/Ultimate; requires Reporter role minimum")
 	}
-	return approvalConfigToOutput(approvals), nil
+	return capturedApprovalConfig(approvals, captured), nil
 }
 
 // ChangeApprovalConfigInput defines parameters for changing approval configuration.
@@ -98,12 +99,21 @@ func ChangeApprovalConfig(ctx context.Context, client *gitlabclient.Client, inpu
 		SelectiveCodeOwnerRemovals:                input.SelectiveCodeOwnerRemovals,
 		RequirePasswordToApprove:                  input.RequirePasswordToApprove, //nolint:staticcheck // deprecated SDK field/API is exposed deliberately: the 1:1 parity policy mirrors the full surface while upstream keeps it
 	}
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	approvals, _, err := client.GL().Projects.ChangeApprovalConfiguration(string(input.ProjectID), opts, gl.WithContext(ctx))
 	if err != nil {
 		return ApprovalConfigOutput{}, toolutil.WrapErrWithStatusHint("projectChangeApprovalConfig", err, http.StatusForbidden,
 			"requires Maintainer role; approvals_before_merge is deprecated. Use approval rules instead; approval features require Premium/Ultimate")
 	}
-	return approvalConfigToOutput(approvals), nil
+	return capturedApprovalConfig(approvals, captured), nil
+}
+
+// capturedApprovalConfig converts an approval configuration and reads the
+// approvers' UserBasic keys client-go does not model off the captured answer.
+func capturedApprovalConfig(a *gl.ProjectApprovals, captured *gitlabclient.ResponseCapture) ApprovalConfigOutput {
+	out := approvalConfigToOutput(a)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out
 }
 
 // ListApprovalRulesInput defines parameters for listing project approval rules.
@@ -162,13 +172,16 @@ func approvalRuleToOutput(r *gl.ProjectApprovalRule, extra toolutil.ProjectAppro
 }
 
 // approvalRuleOutput finishes a handler that answers with one approval rule,
-// reading the threshold client-go does not model off the captured answer.
+// reading the threshold and the approvers' UserBasic keys client-go does not
+// model off the captured answer.
 func approvalRuleOutput(op string, r *gl.ProjectApprovalRule, captured *gitlabclient.ResponseCapture) (ApprovalRuleOutput, error) {
 	extra, err := toolutil.CapturedProjectApprovalRule(captured)
 	if err != nil {
 		return ApprovalRuleOutput{}, toolutil.WrapErr(op, err)
 	}
-	return approvalRuleToOutput(r, extra), nil
+	out := approvalRuleToOutput(r, extra)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // ListApprovalRules retrieves all project-level approval rules.
@@ -201,6 +214,7 @@ func ListApprovalRules(ctx context.Context, client *gitlabclient.Client, input L
 	for i, r := range rules {
 		out[i] = approvalRuleToOutput(r, extras[i])
 	}
+	toolutil.FillEmbeddedUsers(captured, &out)
 	return ListApprovalRulesOutput{Rules: out, Pagination: toolutil.PaginationFromResponse(resp)}, nil
 }
 

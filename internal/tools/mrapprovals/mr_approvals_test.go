@@ -2259,3 +2259,48 @@ func TestRawHelpers_NewRequestError(t *testing.T) {
 		t.Error("rawMutateApprovalRule: expected error for malformed path")
 	}
 }
+
+// TestApprovalHandlers_EmbeddedUsers_ArePublishedWhole pins that every user a
+// merge request's approvals embed, which GitLab renders with UserBasic,
+// carries the public_email and locked client-go's BasicUser does not model:
+// one per property that holds a user in each answer.
+func TestApprovalHandlers_EmbeddedUsers_ArePublishedWhole(t *testing.T) {
+	user := testutil.EmbeddedUserJSON
+	rule := `{"id":11,"name":"r","approvals_required":1,"approved_by":[` + user + `],"eligible_approvers":[` + user + `],"users":[` + user + `]}`
+	settingRule := `{"id":11,"name":"r","users":[` + user + `],"approvers":[` + user + `],"approved_by":[` + user + `],"commented_by":[` + user + `]}`
+	config := `{"id":1,"iid":7,"project_id":42,"approved":true,"approved_by":[{"user":` + user + `}]}`
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/approval_state"):
+			testutil.RespondJSON(w, http.StatusOK, `{"approval_rules_overwritten":false,"rules":[`+rule+`]}`)
+		case strings.HasSuffix(r.URL.Path, "/approval_settings"):
+			testutil.RespondJSON(w, http.StatusOK, `{"approval_rules_overwritten":false,"rules":[`+settingRule+`]}`)
+		case strings.HasSuffix(r.URL.Path, "/approvals"):
+			testutil.RespondJSON(w, http.StatusOK, config)
+		case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/approval_rules"):
+			testutil.RespondJSON(w, http.StatusOK, "["+rule+"]")
+		default:
+			testutil.RespondJSON(w, http.StatusOK, rule)
+		}
+	}))
+	testutil.AssertEmbeddedUsersWhole(t, []testutil.EmbeddedUserCase{
+		{Name: "config", Users: 1, Call: func() (any, error) { return Config(t.Context(), client, ConfigInput{ProjectID: "42", MRIID: 7}) }},
+		{Name: "legacy approvals required", Users: 1, Call: func() (any, error) {
+			return LegacyApprovalsRequiredSet(t.Context(), client, LegacyApprovalsInput{ProjectID: "42", MRIID: 7, ApprovalsRequired: 1})
+		}},
+		{Name: "state", Users: 3, Call: func() (any, error) { return State(t.Context(), client, StateInput{ProjectID: "42", MRIID: 7}) }},
+		{Name: "rules", Users: 2, Call: func() (any, error) { return Rules(t.Context(), client, RulesInput{ProjectID: "42", MRIID: 7}) }},
+		{Name: "get rule", Users: 2, Call: func() (any, error) {
+			return GetRule(t.Context(), client, GetRuleInput{ProjectID: "42", MRIID: 7, ApprovalRuleID: 11})
+		}},
+		{Name: "create rule", Users: 2, Call: func() (any, error) {
+			return CreateRule(t.Context(), client, CreateRuleInput{ProjectID: "42", MRIID: 7, Name: "r", ApprovalsRequired: 1})
+		}},
+		{Name: "update rule", Users: 2, Call: func() (any, error) {
+			return UpdateRule(t.Context(), client, UpdateRuleInput{ProjectID: "42", MRIID: 7, ApprovalRuleID: 11, Name: "r"})
+		}},
+		{Name: "settings", Users: 4, Call: func() (any, error) {
+			return GetMRSettings(t.Context(), client, MRSettingsInput{ProjectID: "42", MRIID: 7})
+		}},
+	})
+}

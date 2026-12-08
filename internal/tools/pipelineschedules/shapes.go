@@ -13,19 +13,19 @@ import (
 // and are replicated here rather than imported from sibling packages to
 // preserve the zero-import-cycle constraint (C-IMPORTS).
 
-// OwnerOutput is a documented reference subset per
-// doc/api/pipeline_schedules.md. It mirrors gl.User (the owner object embedded
-// on a pipeline schedule) limited to the user-reference fields the official API
-// documents for the `owner` reference: id, username, name, state, avatar_url,
-// web_url. The full gl.User shape carries many unrelated account fields that the
-// documented response does not include.
+// OwnerOutput is the owner of a pipeline schedule, which GitLab renders with
+// lib/api/entities/user_basic.rb: id, username, public_email, name, state,
+// locked, avatar_url and web_url. client-go decodes it into gl.User, whose
+// many account fields that entity never sends are not mirrored here.
 type OwnerOutput struct {
-	ID        int64  `json:"id"`
-	Username  string `json:"username"`
-	Name      string `json:"name"`
-	State     string `json:"state"`
-	AvatarURL string `json:"avatar_url"`
-	WebURL    string `json:"web_url"`
+	ID          int64  `json:"id"`
+	Username    string `json:"username"`
+	PublicEmail string `json:"public_email,omitempty"`
+	Name        string `json:"name"`
+	State       string `json:"state"`
+	Locked      bool   `json:"locked,omitempty"`
+	AvatarURL   string `json:"avatar_url"`
+	WebURL      string `json:"web_url"`
 }
 
 // ownerOutput converts a gl.User to its output shape, returning nil when the
@@ -35,8 +35,8 @@ func ownerOutput(u *gitlab.User) *OwnerOutput {
 		return nil
 	}
 	return &OwnerOutput{
-		ID: u.ID, Username: u.Username, Name: u.Name, State: u.State,
-		AvatarURL: u.AvatarURL, WebURL: u.WebURL,
+		ID: u.ID, Username: u.Username, PublicEmail: u.PublicEmail, Name: u.Name,
+		State: u.State, Locked: u.Locked, AvatarURL: u.AvatarURL, WebURL: u.WebURL,
 	}
 }
 

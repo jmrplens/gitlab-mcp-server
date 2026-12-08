@@ -4,10 +4,12 @@
 package gitlab
 
 import (
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -264,6 +266,51 @@ func TestResponseCapture_Decode_ReportsABodyTheTypeCannotHold(t *testing.T) {
 
 	if err == nil || !strings.Contains(err.Error(), "decode the captured response") {
 		t.Errorf("Decode() error = %v, want one naming the capture", err)
+	}
+}
+
+// TestResponseCapture_DecodeValue_ReadsTheFirstValueAsTheSDKDoes verifies
+// that DecodeValue accepts what client-go's decoder accepts and Decode does
+// not (bytes after the first value), keeps a number in an interface as the
+// digits GitLab sent, and reports a capture nothing filled and a body with no
+// value at all.
+func TestResponseCapture_DecodeValue_ReadsTheFirstValueAsTheSDKDoes(t *testing.T) {
+	tests := []struct {
+		name    string
+		capture *ResponseCapture
+		want    any
+		wantErr func(error) bool
+	}{
+		{
+			name:    "trailing_bytes_left_unread",
+			capture: CapturedBody([]byte(`{"id":9007199254740993} trailing`)),
+			want:    map[string]any{"id": json.Number("9007199254740993")},
+			wantErr: func(err error) bool { return err == nil },
+		},
+		{
+			name:    "nothing_captured",
+			capture: &ResponseCapture{},
+			wantErr: func(err error) bool { return errors.Is(err, ErrNoResponseCaptured) },
+		},
+		{
+			name:    "empty_body",
+			capture: CapturedBody(nil),
+			wantErr: func(err error) bool {
+				return err != nil && strings.Contains(err.Error(), "decode the captured response")
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var got any
+			err := tt.capture.DecodeValue(&got)
+			if !tt.wantErr(err) {
+				t.Fatalf("DecodeValue() error = %v", err)
+			}
+			if !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("DecodeValue() = %#v, want %#v", got, tt.want)
+			}
+		})
 	}
 }
 

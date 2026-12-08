@@ -37,6 +37,7 @@ func ProjectList(ctx context.Context, client *gitlabclient.Client, input Project
 	opts := &gl.ListProjectSnippetsOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
 	applyOrderSort(&opts.ListOptions, input.OrderBy, input.Sort)
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	snippets, resp, err := client.GL().ProjectSnippets.ListSnippets(
 		string(input.ProjectID), opts, gl.WithContext(ctx),
 	)
@@ -44,7 +45,9 @@ func ProjectList(ctx context.Context, client *gitlabclient.Client, input Project
 		return ListOutput{}, toolutil.WrapErrWithStatusHint("project_snippet_list", err, http.StatusNotFound,
 			"verify project_id with project.get; the project must have snippets enabled")
 	}
-	return snippetListOutput(snippets, resp), nil
+	out := snippetListOutput(snippets, resp)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // ProjectGetInput identifies a snippet within its owning project.
@@ -61,6 +64,7 @@ func ProjectGet(ctx context.Context, client *gitlabclient.Client, input ProjectG
 	if input.SnippetID == 0 {
 		return Output{}, toolutil.ErrFieldRequired("snippet_id")
 	}
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	snippet, _, err := client.GL().ProjectSnippets.GetSnippet(
 		string(input.ProjectID), input.SnippetID, gl.WithContext(ctx),
 	)
@@ -68,7 +72,9 @@ func ProjectGet(ctx context.Context, client *gitlabclient.Client, input ProjectG
 		return Output{}, toolutil.WrapErrWithStatusHint("project_snippet_get", err, http.StatusNotFound,
 			"verify snippet_id with snippet.project_list; project_id must match the project that owns the snippet")
 	}
-	return convertSnippet(snippet), nil
+	out := convertSnippet(snippet)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // ProjectContentInput identifies the raw content for a project snippet.
@@ -196,6 +202,7 @@ func ProjectCreate(ctx context.Context, client *gitlabclient.Client, input Proje
 		}}
 		opts.Files = &files
 	}
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	snippet, _, err := client.GL().ProjectSnippets.CreateSnippet(
 		string(input.ProjectID), opts, gl.WithContext(ctx),
 	)
@@ -203,7 +210,9 @@ func ProjectCreate(ctx context.Context, client *gitlabclient.Client, input Proje
 		return Output{}, toolutil.WrapErrWithStatusHint("project_snippet_create", err, http.StatusBadRequest,
 			"title, file_name, and content are required; visibility must be 'private', 'internal', or 'public'; creating project snippets requires Developer role or higher")
 	}
-	return convertSnippet(snippet), nil
+	out := convertSnippet(snippet)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // ProjectUpdateInput identifies a project snippet and the metadata or file operations to apply.
@@ -227,6 +236,7 @@ func ProjectUpdate(ctx context.Context, client *gitlabclient.Client, input Proje
 		return Output{}, toolutil.ErrFieldRequired("snippet_id")
 	}
 	opts := buildProjectUpdateOptions(input)
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	snippet, _, err := client.GL().ProjectSnippets.UpdateSnippet(
 		string(input.ProjectID), input.SnippetID, opts, gl.WithContext(ctx),
 	)
@@ -234,7 +244,9 @@ func ProjectUpdate(ctx context.Context, client *gitlabclient.Client, input Proje
 		return Output{}, toolutil.WrapErrWithStatusHint("project_snippet_update", err, http.StatusForbidden,
 			"updating a project snippet requires being the author or Maintainer role; verify snippet_id with snippet.project_list")
 	}
-	return convertSnippet(snippet), nil
+	out := convertSnippet(snippet)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // ProjectDeleteInput identifies the project snippet to delete.

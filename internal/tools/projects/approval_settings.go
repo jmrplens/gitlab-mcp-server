@@ -106,6 +106,15 @@ func (r approvalSettingRuleAPI) output() ApprovalSettingRuleOutput {
 	}
 }
 
+// capturedSettingRule maps a written rule onto the output and reads the
+// approvers' UserBasic keys gl.BasicUser does not model off the captured
+// answer.
+func capturedSettingRule(rule approvalSettingRuleAPI, captured *gitlabclient.ResponseCapture) ApprovalSettingRuleOutput {
+	out := rule.output()
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out
+}
+
 // approvalSettingsRefusal wraps a refused approval settings write.
 func approvalSettingsRefusal(op string, err error) error {
 	if approvalSettingsHinted(err) {
@@ -157,6 +166,7 @@ func GetApprovalSettings(ctx context.Context, client *gitlabclient.Client, input
 		FallbackApprovalsRequired int64                    `json:"fallback_approvals_required"`
 	}
 	path := fmt.Sprintf(approvalSettingsPath, gl.PathEscape(string(input.ProjectID)))
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	if _, err := sendProjectRequest(ctx, client, http.MethodGet, path, query, &answer); err != nil {
 		return ApprovalSettingsOutput{}, approvalSettingsReadRefusal(opApprovalSettingGet, err)
 	}
@@ -164,6 +174,7 @@ func GetApprovalSettings(ctx context.Context, client *gitlabclient.Client, input
 	for _, rule := range answer.Rules {
 		out.Rules = append(out.Rules, rule.output())
 	}
+	toolutil.FillEmbeddedUsers(captured, &out)
 	return out, nil
 }
 
@@ -238,10 +249,11 @@ func CreateApprovalSettingRule(ctx context.Context, client *gitlabclient.Client,
 	body := approvalSettingRuleBody{Name: input.Name, RuleType: input.RuleType, ReportType: input.ReportType, ApprovalSettingRuleFields: fields}
 	var rule approvalSettingRuleAPI
 	path := fmt.Sprintf(approvalSettingRulesPath, gl.PathEscape(string(input.ProjectID)))
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	if _, err := sendProjectRequest(ctx, client, http.MethodPost, path, body, &rule); err != nil {
 		return ApprovalSettingRuleOutput{}, approvalSettingsRefusal(opApprovalSettingRuleCreate, err)
 	}
-	return rule.output(), nil
+	return capturedSettingRule(rule, captured), nil
 }
 
 // approvalSettingRuleUpdateBody is the body of an update. Its lists are
@@ -302,10 +314,11 @@ func UpdateApprovalSettingRule(ctx context.Context, client *gitlabclient.Client,
 	body := approvalSettingRuleUpdate(input)
 	var rule approvalSettingRuleAPI
 	path := fmt.Sprintf(approvalSettingRulePath, gl.PathEscape(string(input.ProjectID)), input.ApprovalRuleID)
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	if _, err := sendProjectRequest(ctx, client, http.MethodPut, path, body, &rule); err != nil {
 		return ApprovalSettingRuleOutput{}, approvalSettingsRefusal(opApprovalSettingRuleUpdate, err)
 	}
-	return rule.output(), nil
+	return capturedSettingRule(rule, captured), nil
 }
 
 // DeleteApprovalSettingRule deletes a rule through the approval settings API,

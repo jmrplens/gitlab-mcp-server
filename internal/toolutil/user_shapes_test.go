@@ -5,6 +5,7 @@ package toolutil
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -36,8 +37,9 @@ func TestNewCustomAttributeOutputs(t *testing.T) {
 	}
 }
 
-// TestNewUserRefOutput pins the user-resource reference conversion:
-// nil-on-nil, full field mirror, and RFC3339 created_at only when present.
+// TestNewUserRefOutput pins the user-resource reference conversion: nil-on-nil
+// and every UserBasic field, with gl.BasicUser's created_at, which UserBasic
+// never sends, left off the JSON.
 func TestNewUserRefOutput(t *testing.T) {
 	if got := NewUserRefOutput(nil); got != nil {
 		t.Fatalf("NewUserRefOutput(nil) = %+v, want nil", got)
@@ -49,13 +51,45 @@ func TestNewUserRefOutput(t *testing.T) {
 		AvatarURL: "https://example.com/a.png", WebURL: "https://example.com/jdoe",
 		CreatedAt: &created,
 	})
-	if got == nil || got.ID != 8 || got.Username != "jdoe" || got.CreatedAt != created.Format(time.RFC3339) {
-		t.Errorf("NewUserRefOutput = %+v, want full mirror with RFC3339 created_at", got)
+	want := UserRefOutput{
+		ID: 8, Username: "jdoe", Name: "John Doe", State: "active",
+		AvatarURL: "https://example.com/a.png", WebURL: "https://example.com/jdoe",
 	}
+	if got == nil || !reflect.DeepEqual(*got, want) {
+		t.Fatalf("NewUserRefOutput = %+v, want %+v", got, want)
+	}
+	raw, err := json.Marshal(got)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	if strings.Contains(string(raw), "created_at") {
+		t.Errorf("NewUserRefOutput JSON = %s, want no created_at", raw)
+	}
+}
 
-	noDate := NewUserRefOutput(&gl.BasicUser{ID: 9, Username: "x"})
-	if noDate == nil || noDate.CreatedAt != "" {
-		t.Errorf("NewUserRefOutput without CreatedAt = %+v, want empty created_at", noDate)
+// TestNewUserCoreOutputs pins the GraphQL UserCore conversion: nil-on-nil,
+// nil elements skipped, every field including the RFC3339 created_at the
+// UserCoreBasic fragment selects, and nil when no user remains.
+func TestNewUserCoreOutputs(t *testing.T) {
+	if got := NewUserCoreOutput(nil); got != nil {
+		t.Fatalf("NewUserCoreOutput(nil) = %+v, want nil", got)
+	}
+	created := time.Date(2026, 3, 4, 5, 6, 7, 0, time.UTC)
+	got := NewUserCoreOutputs([]*gl.BasicUser{nil, {
+		ID: 8, Username: "jdoe", Name: "John Doe", State: "active",
+		AvatarURL: "https://example.com/a.png", WebURL: "https://example.com/jdoe",
+		CreatedAt: &created,
+	}})
+	want := UserCoreOutput{
+		ID: 8, Username: "jdoe", Name: "John Doe", State: "active",
+		AvatarURL: "https://example.com/a.png", WebURL: "https://example.com/jdoe",
+		CreatedAt: "2026-03-04T05:06:07Z",
+	}
+	if len(got) != 1 || *got[0] != want {
+		t.Fatalf("NewUserCoreOutputs = %+v, want [%+v]", got, want)
+	}
+	if none := NewUserCoreOutputs([]*gl.BasicUser{nil}); none != nil {
+		t.Errorf("NewUserCoreOutputs(nil elements) = %+v, want nil", none)
 	}
 }
 

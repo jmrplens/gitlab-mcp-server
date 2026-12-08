@@ -938,6 +938,7 @@ func MembersList(ctx context.Context, client *gitlabclient.Client, input Members
 	for i, m := range memberList {
 		out.Members[i] = MemberToOutput(m, extras[i])
 	}
+	toolutil.FillEmbeddedUsers(captured, &out)
 	return out, nil
 }
 
