@@ -2183,8 +2183,10 @@ func TestOpenImportArchive_ADirectorySwappedAboveIt_IsRefused(t *testing.T) {
 			if f != nil || err == nil || !strings.Contains(err.Error(), tc.wantErr) {
 				t.Fatalf("OpenImportArchive() = %v, %v; want no file and an error carrying %q", f, err, tc.wantErr)
 			}
-			if _, statErr := held.Stat(); !errors.Is(statErr, os.ErrClosed) {
-				t.Errorf("the refused descriptor's Stat() = %v, want it closed", statErr)
+			// A second Close reports os.ErrClosed on every platform, where a
+			// Stat of a closed file reports an invalid handle on Windows.
+			if closeErr := held.Close(); !errors.Is(closeErr, os.ErrClosed) {
+				t.Errorf("closing the refused descriptor again = %v, want it already closed", closeErr)
 			}
 		})
 	}
