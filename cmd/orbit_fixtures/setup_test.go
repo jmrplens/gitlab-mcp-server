@@ -836,18 +836,25 @@ func makeTree(root string, dirs []string) error {
 	return nil
 }
 
-// TestRefuseNonPublic_Namespaces_OnlyJmrpOssIsHeldToPublic checks the guard
-// is about jmrp-oss and its subgroups alone, whatever their case, and only
-// for a visibility other than public.
-func TestRefuseNonPublic_Namespaces_OnlyJmrpOssIsHeldToPublic(t *testing.T) {
+// TestRefuseNonPublic_Namespaces_OnlyThePublicOnlyGroupsAreHeldToPublic
+// checks the guard is about jmrp-oss, gitlab-community and their subgroups
+// alone, whatever their case, and only for a visibility other than public,
+// and that a refusal gives the reason of the group it names.
+func TestRefuseNonPublic_Namespaces_OnlyThePublicOnlyGroupsAreHeldToPublic(t *testing.T) {
 	cases := []struct {
 		path, visibility string
 		refused          bool
+		reason           string
 	}{
-		{path: "jmrp-oss", visibility: "private", refused: true},
-		{path: "JMRP-OSS/Orbit-Fixtures", visibility: "internal", refused: true},
+		{path: "jmrp-oss", visibility: "private", refused: true, reason: "jmrp-oss allows one private project"},
+		{path: "JMRP-OSS/Orbit-Fixtures", visibility: "internal", refused: true, reason: "jmrp-oss allows one private project"},
 		{path: "jmrp-oss/orbit-fixtures", visibility: "public"},
 		{path: "jmrp-ossified", visibility: "private"},
+		{path: "gitlab-community", visibility: "private", refused: true, reason: "gitlab-community is the community's shared group"},
+		{path: "Gitlab-Community/Community-Projects/gitlab-mcp-server-orbit-fixtures", visibility: "internal", refused: true, reason: "gitlab-community is the community's shared group"},
+		{path: "gitlab-community/community-projects/gitlab-mcp-server-orbit-fixtures", visibility: "public"},
+		{path: "gitlab-community-fork", visibility: "private"},
+		{path: "acme/gitlab-community", visibility: "private"},
 		{path: "acme", visibility: "private"},
 	}
 	for _, tc := range cases {
@@ -856,6 +863,9 @@ func TestRefuseNonPublic_Namespaces_OnlyJmrpOssIsHeldToPublic(t *testing.T) {
 			err := run.refuseNonPublic(tc.path)
 			if (err != nil) != tc.refused || (err != nil && !errors.Is(err, errRefused)) {
 				t.Errorf("refuseNonPublic = %v, want refused %t", err, tc.refused)
+			}
+			if err != nil && !strings.Contains(err.Error(), tc.reason) {
+				t.Errorf("refuseNonPublic = %v, want the reason %q", err, tc.reason)
 			}
 		})
 	}

@@ -4,7 +4,7 @@
 .PHONY: build build-all build-linux-amd64 build-linux-arm64 build-windows-amd64 build-windows-arm64 build-darwin-amd64 build-darwin-arm64 \
 	run brand brand-check brand-rasters ensure-mcp-publisher mcp-publisher-version test test-short test-race coverage-conditions coverage-conditions-tree coverage-mutants test-pkg test-integration test-e2e test-e2e-harness test-e2e-http test-e2e-cloudflare-tunnel test-e2e-stdio test-e2e-collector ensure-gotestsum test-e2e-docker test-e2e-docker-enterprise test-e2e-gitlab-com \
 	e2e-server-binary e2e-docs-server-binary test-e2e-ce test-e2e-ee test-e2e-gitlab test-e2e-docs e2e-clean-orphans \
-	orbit-setup-fixtures orbit-wait-indexer orbit-run-live-tests orbit-ensure-token gen-orbit-record check-orbit-record \
+	orbit-setup-fixtures orbit-wait-indexer orbit-run-live-tests orbit-ensure-token gen-orbit-record check-orbit-record orbit-graphql-documents-live \
 	coverage \
 	modeleval-ce modeleval-ee modeleval-probe \
 	lint fmt clean version release release-check checksum \
@@ -762,7 +762,9 @@ e2e-clean-orphans:
 ## polls the indexer until it has caught up, runs the orbitlive-tagged
 ## live tests, and re-records what GitLab.com answers the first six Orbit
 ## actions (gen-orbit-record), which fails every run while the recorded key
-## tree differs from the one committed at HEAD. Idempotent: the setup
+## tree differs from the one committed at HEAD, and ends by judging every
+## GraphQL document against gitlab.com's live schema introspected with the
+## same token (orbit-graphql-documents-live). Idempotent: the setup
 ## (cmd/orbit_fixtures) reconciles an existing project (its visibility and the
 ## fixture files it lacks), merges or repairs the fixture merge request, and
 ## leaves other existing resources alone, so re-running is safe.
@@ -782,7 +784,7 @@ e2e-clean-orphans:
 ##   make test-e2e-gitlab-com                                # default group
 ##   make test-e2e-gitlab-com ORBIT_FIXTURES_NAMESPACE=acme
 ##   make test-e2e-gitlab-com ORBIT_FIXTURES_MIRROR=true     # also mirror
-test-e2e-gitlab-com: orbit-ensure-token orbit-setup-fixtures orbit-wait-indexer orbit-run-live-tests gen-orbit-record check-graphql-documents-live
+test-e2e-gitlab-com: orbit-ensure-token orbit-setup-fixtures orbit-wait-indexer orbit-run-live-tests gen-orbit-record orbit-graphql-documents-live
 	@echo ""
 	@echo "=== test-e2e-gitlab-com complete ==="
 	@echo "Reports and timings printed above. To re-run later without"
@@ -897,6 +899,24 @@ gen-orbit-record: orbit-ensure-token
 		export GITLAB_COM_TOKEN \
 			ORBIT_FIXTURES_NAMESPACE="$(call orbit_setting,ORBIT_FIXTURES_NAMESPACE)"; \
 		go run ./cmd/gen_orbit_record/ $(ORBIT_RECORD_FLAGS); \
+	}
+
+## orbit-graphql-documents-live: check-graphql-documents-live as the last step of
+## test-e2e-gitlab-com, introspecting gitlab.com with GITLAB_COM_TOKEN from .env
+## handed on as GITLAB_TOKEN beside GITLAB_URL=https://gitlab.com, so the run
+## is made as the account Orbit is served to and names the GitLab version it
+## judged the documents against. The schema GitLab answers does not depend on
+## the account (an anonymous introspection of gitlab.com and one made with the
+## token listed the same 29,245 type, field, input field and enum value names
+## on 2026-12-07, 236 of them Orbit's), only the version does. cmd/internal/graphqlintrospect sends the
+## token only to the instance GITLAB_URL names, so a GRAPHQL_LIVE_URL pointing
+## anywhere else is introspected without it.
+orbit-graphql-documents-live: orbit-ensure-token
+	@. ./.env && { \
+		echo ""; \
+		echo "=== Judging the GraphQL documents against gitlab.com's live schema ==="; \
+		GITLAB_URL=https://gitlab.com GITLAB_TOKEN="$$GITLAB_COM_TOKEN" \
+			go run ./cmd/audit_graphql_documents/ -live "$(GRAPHQL_LIVE_URL)"; \
 	}
 
 ## check-orbit-record: fail when the committed Orbit response record is not one
