@@ -4,11 +4,28 @@ name: Labeler
 # default GITHUB_TOKEN is read-only for fork pull requests under `pull_request`.
 # The action only reads the changed file list and never checks out or runs the
 # pull request's code, so the elevated token is not exposed to it.
+#
+# GitHub refuses to start a pull_request_target run in a public repository
+# unless an Actions event policy allows the event, since December 2, 2026, and
+# a refused run ends in startup_failure with nothing of the job run at all.
+# The policy is a repository setting, recorded in
+# docs/development/repository-settings.md (Actions event policy for
+# pull_request_target), so no change to this file can bring a refused run back.
 on:
   pull_request_target:
     # edited as well: the kind step below reads the title, and a title is the
     # one thing about a pull request that is routinely fixed after opening.
     types: [opened, synchronize, reopened, edited]
+  # By hand, for the pull requests no run labeled: the ones opened while GitHub
+  # refused to start the event above, or before a label joined the map. Only an
+  # account with write access can dispatch a workflow, and the numbers it names
+  # are checked to be numbers before anything reads them.
+  workflow_dispatch:
+    inputs:
+      pr-number:
+        description: "Pull request numbers to label, separated by spaces or commas"
+        required: true
+        type: string
 
 # No concurrency group, on purpose. With one that cancelled in progress, every
 # pull request renamed seconds after it was opened (every layer of a stack is)
@@ -24,13 +41,55 @@ jobs:
   label:
     name: "🏷️ Label by changed paths"
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # Ten minutes for the largest dispatch the resolve step accepts: each number
+    # costs the two steps about seven sequential API calls.
+    timeout-minutes: 10
     permissions:
       contents: read # the labeler reads .github/labeler.yml through the API
       pull-requests: write # add the labels
     steps:
+      # The pull requests to label: the event's own, or the ones a dispatch
+      # names. Each has to be a number, since the list reaches a shell below and
+      # the labeler's input, and a dispatch naming none is refused rather than
+      # passing with nothing done. Globbing is off so that a `*` stays a word.
+      # A dispatch naming more than 50 is refused before any of them is read,
+      # so a long backfill fails here rather than running into the timeout
+      # halfway down the list; dispatch it in parts instead.
+      - name: Resolve the pull requests
+        id: prs
+        env:
+          EVENT_NUMBER: ${{ github.event.pull_request.number }}
+          REQUESTED: ${{ inputs.pr-number }}
+        run: |
+          set -euo pipefail
+          set -f
+          requested="${EVENT_NUMBER:-$REQUESTED}"
+          list=""
+          count=0
+          for number in ${requested//,/ }; do
+            case "$number" in
+              *[!0-9]* | 0*) echo "::error::not a pull request number: $number"; exit 1 ;;
+            esac
+            list="$list$number"$'\n'
+            count=$((count + 1))
+          done
+          if [ "$count" -eq 0 ]; then
+            echo "::error::no pull request number to label"
+            exit 1
+          fi
+          if [ "$count" -gt 50 ]; then
+            echo "::error::$count numbers named, at most 50 per dispatch"
+            exit 1
+          fi
+          {
+            echo 'numbers<<NUMBERS'
+            printf '%s' "$list"
+            echo 'NUMBERS'
+          } >> "$GITHUB_OUTPUT"
+
       - uses: actions/labeler@bf12e9b00b37c5c0ca2b87b79b2daf7891dbda13 # v7
         with:
+          pr-number: ${{ steps.prs.outputs.numbers }}
           # Keep labels added by hand. Only ever add, never remove.
           sync-labels: false
           # Stated rather than inherited: half the map's globs are dotted paths
@@ -45,21 +104,50 @@ jobs:
       # documentation label, and `ci:` is already decided by the paths. Only
       # ever adds, like the path labeler, so a label applied by hand survives.
       #
-      # The title is read from the event payload and nothing of the pull
-      # request is checked out or run, which is what keeps pull_request_target
-      # safe here.
+      # The title is read from the event payload, or through the API for a pull
+      # request a dispatch names, and nothing of the pull request is checked
+      # out or run, which is what keeps pull_request_target safe here.
+      #
+      # It runs whatever the path labeler concluded, once the numbers resolved:
+      # the labeler skips a number that is no pull request, but stops at the
+      # first other error (a refused file list or label write), and every
+      # number after that one would otherwise lose its kind label as well.
       - name: Label the kind from the title
+        if: ${{ !cancelled() && steps.prs.outcome == 'success' }}
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          NUMBER: ${{ github.event.pull_request.number }}
-          TITLE: ${{ github.event.pull_request.title }}
+          NUMBERS: ${{ steps.prs.outputs.numbers }}
+          EVENT_TITLE: ${{ github.event.pull_request.title }}
+          FROM_EVENT: ${{ github.event_name == 'pull_request_target' }}
         run: |
           set -euo pipefail
-          case "$TITLE" in
-            fix\(*\):*|fix:*|fix!:*|fix\(*\)!:*) label=bug ;;
-            feat\(*\):*|feat:*|feat!:*|feat\(*\)!:*) label=feature ;;
-            *) echo "title carries no fix/feat prefix, nothing to add"; exit 0 ;;
-          esac
-          echo "title says $label"
-          gh pr edit "$NUMBER" --add-label "$label"
+          set -f
+          # Issues and pull requests share one number space, so a dispatch can
+          # name a number the resolve step accepts that is no pull request here.
+          # That one is skipped with a warning, the rest are still labeled, and
+          # the run ends red so the mistake is seen. A read or an edit the API
+          # refuses (an outage, a rate limit, a missing label) is treated the
+          # same way, so in this step one failure never leaves the numbers after
+          # it without their kind label.
+          failed=0
+          for number in $NUMBERS; do
+            if [ "$FROM_EVENT" = true ]; then
+              title="$EVENT_TITLE"
+            elif ! title="$(gh pr view "$number" --json title --jq .title)"; then
+              echo "::warning::could not read the title of #$number (not a pull request here, or the API refused), skipped"
+              failed=1
+              continue
+            fi
+            case "$title" in
+              fix\(*\):*|fix:*|fix!:*|fix\(*\)!:*) label=bug ;;
+              feat\(*\):*|feat:*|feat!:*|feat\(*\)!:*) label=feature ;;
+              *) echo "#$number: title carries no fix/feat prefix, nothing to add"; continue ;;
+            esac
+            echo "#$number: title says $label"
+            if ! gh pr edit "$number" --add-label "$label"; then
+              echo "::warning::#$number: could not add $label"
+              failed=1
+            fi
+          done
+          exit "$failed"

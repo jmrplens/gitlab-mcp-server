@@ -53,7 +53,9 @@ them either; they are here because the OpenSSF Best Practices answer for the
 project's website rests on them and only the maintainer can set them. The web
 commit sign-off is not a release setting, and it is here because the sign-off
 check every pull request runs depends on it for the commits GitHub makes in its
-web interface.
+web interface. The Actions event policy for `pull_request_target` is not a
+release setting either, and it is here because the two workflows that label and
+assign every pull request do not start without it.
 
 ## SC-04: enable immutable releases
 
@@ -627,6 +629,65 @@ It answers `true` once the setting is on.
 **What tells you it drifted.** The `✍️ DCO sign-off` job fails the first pull
 request that carries a web commit without the trailer.
 
+## Actions event policy for pull_request_target
+
+**What to set.** Repository → Settings → Actions → Policies, an event policy
+that allows `pull_request_target`, scoped to the two workflows that need it,
+`.github/workflows/labeler.yml` and `.github/workflows/auto-assign.yml`, if
+the policy form offers workflow paths for a repository. GitHub documents the
+form in
+[Control workflow execution](https://docs.github.com/en/actions/how-tos/administer/control-workflow-execution),
+and links the REST endpoints for the same policies from there.
+
+**Why.** Since December 2, 2026, GitHub refuses to start a
+`pull_request_target` run in a public repository unless an applicable event
+policy allows the event
+([Securely using pull_request_target](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target)).
+A refused run ends in `startup_failure` before any job runs, with the
+annotation "GitHub restricts `pull_request_target` on public repositories by
+default. To allow the event trigger, configure an Actions policy." Nothing in
+the workflow file can bring it back. Both workflows run on that event so that
+a pull request from a fork is labeled and assigned too, since the token a
+`pull_request` run gets for a fork's pull request cannot write. Both read only
+the event payload and check out nothing, which rule 9 of
+[`audit_supply_chain`](cmd-utilities.md#audit_supply_chain) holds them to, so
+allowing the event to them does not hand a fork's code the write token. The
+policy relaxes a GitHub default, so it is the maintainer's to apply.
+
+**Current state.** Not applied. Every Labeler run has ended in
+`startup_failure` since 2026-12-02 (#2004), and the pull request half of
+Auto-assign since 2026-12-03; its `issues` half still runs. Until the policy is
+in place, label a pull request by dispatching the Labeler with its number,
+which applies the same path and title rules:
+
+```bash
+gh workflow run labeler.yml -f pr-number="1985 1986 1987"
+```
+
+A number that is not a pull request of this repository, an issue's for
+instance, is skipped with a warning, the others are still labeled, and the run
+ends red. The title labels count a title the API will not read, or a label it
+will not add, the same way. The path labels do not: a file list or a label
+write the API refuses ends the path labeling at that number, so the numbers
+after it get their title labels and no path labels, and the run ends red;
+dispatch those numbers again. A dispatch names at most 50 numbers.
+
+**How to check.**
+
+```bash
+gh run list --workflow labeler.yml --event pull_request_target --limit 5 --json conclusion,createdAt
+gh run list --workflow auto-assign.yml --event pull_request_target --limit 5 --json conclusion,createdAt
+```
+
+Once the policy is in place, the runs of the next pull request conclude
+`success` rather than `startup_failure`, except Auto-assign's on a pull request
+the maintainer or Dependabot opened, which concludes `skipped`: its job assigns
+only someone else's pull request, and `skipped` was its conclusion on those
+before the refusals began. Either means GitHub started the run.
+
+**What tells you it drifted.** A pull request opened without the path labels
+its files call for, and a Labeler run listed as `startup_failure` on it.
+
 ## Checking all of it at once
 
 ```bash
@@ -640,8 +701,13 @@ gh api repos/jmrplens/gitlab-mcp-server --jq '"web_commit_signoff=\(.web_commit_
 gh api repos/jmrplens/gitlab-mcp-server/environments/release --jq '"release_policy=\(.deployment_branch_policy) admins_bypass=\(.can_admins_bypass)"'
 gh api repos/jmrplens/gitlab-mcp-server/environments/release/deployment-branch-policies --jq '.branch_policies[] | "release_ref=\(.type):\(.name)"'
 gh api repos/jmrplens/gitlab-mcp-server/environments/release-rehearsal/secrets --jq '"rehearsal_secrets=\(.total_count)"'
+gh run list --workflow labeler.yml --event pull_request_target --limit 1 --json conclusion --jq '"labeler_run=\(.[0].conclusion)"'
+gh run list --workflow auto-assign.yml --event pull_request_target --limit 1 --json conclusion --jq '"auto_assign_run=\(.[0].conclusion)"'
 make check-site-headers
 ```
 
 Run these after any change to repository settings, and before a release when one
-of the items above is still open.
+of the items above is still open. `auto_assign_run=skipped` is the healthy
+answer when the newest pull request is the maintainer's or Dependabot's, as
+[Actions event policy for pull_request_target](#actions-event-policy-for-pull_request_target)
+explains; only `startup_failure` means the event is still refused.
