@@ -1864,6 +1864,44 @@ func TestFormatOutputMarkdown(t *testing.T) {
 		}
 	})
 
+	// A range of one blank line cuts to an empty content, and the card's fence
+	// writes nothing for an empty body, so the card must say the line is blank
+	// rather than leave a model reading only the Markdown to guess.
+	t.Run("a range of one blank line says the line is blank", func(t *testing.T) {
+		cut, err := cutLines("a\n\nc\n", 2, 2)
+		if err != nil {
+			t.Fatalf("cutLines: %v", err)
+		}
+		got := FormatOutputMarkdown(Output{
+			FilePath:   "notes.txt",
+			Size:       5,
+			Content:    cut.content,
+			StartLine:  cut.start,
+			EndLine:    cut.end,
+			TotalLines: cut.total,
+		})
+
+		want := "## File: notes.txt\n\n" +
+			"- **Size (bytes)**: 5\n" +
+			"- **Executable**: ❌\n" +
+			"- **Lines**: 2 to 2 of 3\n" +
+			"\nLine 2 is blank.\n" +
+			"\nThe content is lines 2 to 2 of 3 of the file. The size and SHA-256 above describe the whole file.\n" +
+			"\n---\n\U0001F4A1 **Next steps:**\n" +
+			"- Use action 'repository.file_get' to read another part of the file with start_line and end_line\n" +
+			strings.TrimPrefix(fileCardHints, "\n---\n\U0001F4A1 **Next steps:**\n")
+
+		if got != want {
+			t.Errorf("card mismatch:\ngot:\n%s\nwant:\n%s", got, want)
+		}
+	})
+
+	t.Run("blank lines past one name their span", func(t *testing.T) {
+		if got, want := blankRangeText(Output{StartLine: 4, EndLine: 6}), "Lines 4 to 6 are blank."; got != want {
+			t.Errorf("blankRangeText = %q, want %q", got, want)
+		}
+	})
+
 	t.Run("a binary file names its category and prints no body", func(t *testing.T) {
 		got := FormatOutputMarkdown(Output{
 			FilePath:        "logo.bin",

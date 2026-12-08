@@ -82,7 +82,13 @@ func FormatOutputMarkdown(f Output) string {
 	case "binary":
 		c.Field(labelContentType, "binary (content omitted, not viewable as text)")
 	default:
-		c.Fence("Content", langFromPath(f.FilePath), f.Content)
+		// A fence with an empty body writes nothing, so a range that selects
+		// one blank line says so, rather than reading as content left out.
+		if ranged && f.Content == "" {
+			c.Note(blankRangeText(f))
+		} else {
+			c.Fence("Content", langFromPath(f.FilePath), f.Content)
+		}
 	}
 	hints := []string{
 		toolutil.HintAction(actionFileUpdate, "modify this file"),
@@ -101,6 +107,17 @@ func FormatOutputMarkdown(f Output) string {
 // count, as "lines 12 to 40 of 1800".
 func lineRangeText(f Output) string {
 	return "lines " + lineSpanText(f)
+}
+
+// blankRangeText says that the lines a ranged read answered hold no text, as
+// "Line 2 is blank.". Only a range of one line cuts to an empty content, since
+// the breaks between two or more lines stay in the cut, and the plural covers
+// any other span all the same.
+func blankRangeText(f Output) string {
+	if f.StartLine == f.EndLine {
+		return "Line " + strconv.Itoa(f.StartLine) + " is blank."
+	}
+	return "Lines " + strconv.Itoa(f.StartLine) + " to " + strconv.Itoa(f.EndLine) + " are blank."
 }
 
 // lineSpanText is [lineRangeText] without its leading word, "12 to 40 of
