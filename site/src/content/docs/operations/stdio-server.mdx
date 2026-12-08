@@ -42,7 +42,7 @@ The report goes to stdout and nothing else does. `version` and `user` say `not r
 
 Run it with the environment the client's entry gives the server, since that is the environment the server is started with, which is not always your shell's:
 
-```bash
+```bash run
 GITLAB_URL=https://gitlab.example.com gitlab-mcp-server --check
 gitlab-mcp-server --check --env-file=/etc/gitlab-mcp/team.env
 ```

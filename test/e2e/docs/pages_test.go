@@ -4,9 +4,10 @@
 //go:build e2e
 
 // pages_test.go holds what the live run reads before it runs anything: the
-// pages that mark blocks, the release the site renders, and the docker
-// commands that find the GitLab's network and start a reader, the last
-// against a stand-in docker so no daemon is needed.
+// pages that mark blocks, the release the site renders, the loopback URL the
+// pages' instances become, and the docker commands that find the GitLab's
+// network and start a reader, the last against a stand-in docker so no
+// daemon is needed.
 package docse2e
 
 import (
@@ -18,6 +19,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/config"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil/docblocks"
 )
 
@@ -145,7 +147,9 @@ func TestReleaseVersion_VersionFile_IsWhatTheSiteRenders(t *testing.T) {
 
 // fakeDocker plants a stand-in docker that appends each command line it is
 // given to a log and answers from the environment: FAKE_PS for compose ps,
-// FAKE_NETWORKS for inspect, FAKE_FAIL for the subcommand it refuses.
+// FAKE_NETWORKS for inspect, FAKE_FAIL for the subcommand it refuses. What an
+// exec --interactive is handed on its standard input is appended to the log's
+// stdin twin, calls.log.stdin.
 func fakeDocker(t *testing.T) (bin, log string) {
 	t.Helper()
 	dir := t.TempDir()
@@ -157,7 +161,7 @@ if [ "$1" = "${FAKE_FAIL:-}" ]; then echo "refused: $1" >&2; exit 1; fi
 case "$1" in
   compose) printf '%s' "${FAKE_PS:-}" ;;
   inspect) printf '%b' "${FAKE_NETWORKS:-}" ;;
-  exec) [ "$2" = "--interactive" ] && cat >/dev/null ;;
+  exec) [ "$2" = "--interactive" ] && cat >>"` + log + `.stdin" ;;
 esac
 exit 0
 `
@@ -205,9 +209,73 @@ func TestGitlabNetwork_ComposeAnswer_NamesTheNetwork(t *testing.T) {
 	}
 }
 
+// TestLoopbackGitLab_InternalURL_ForwardsToTheReadersLoopback pins where the
+// reader's forwarder connects and the loopback URL the pages' instances
+// become, and that only a plain-HTTP URL with a host is forwarded.
+func TestLoopbackGitLab_InternalURL_ForwardsToTheReadersLoopback(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name       string
+		internal   string
+		wantTarget string
+		wantURL    string
+		wantErr    string
+	}{
+		{name: "the e2e GitLab", internal: "http://gitlab-e2e", wantTarget: "gitlab-e2e:80", wantURL: "http://127.0.0.1:8929"},
+		{name: "a port", internal: "http://gitlab-e2e:8080", wantTarget: "gitlab-e2e:8080", wantURL: "http://127.0.0.1:8929"},
+		{name: "a trailing slash", internal: "http://gitlab-e2e/", wantTarget: "gitlab-e2e:80", wantURL: "http://127.0.0.1:8929"},
+		{name: "a relative URL root", internal: "http://10.0.0.5:80/gitlab/", wantTarget: "10.0.0.5:80", wantURL: "http://127.0.0.1:8929/gitlab"},
+		{name: "https", internal: "https://gitlab-e2e", wantErr: "not a plain-HTTP URL"},
+		{name: "no host", internal: "http:///api", wantErr: "not a plain-HTTP URL"},
+		{name: "not a URL", internal: "http://[::1", wantErr: "the e2e GitLab's URL"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			target, loopback, err := loopbackGitLab(tt.internal)
+			if tt.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+					t.Errorf("loopbackGitLab(%q) = %q, %q, %v; want an error naming %q", tt.internal, target, loopback, err, tt.wantErr)
+				}
+				return
+			}
+			if err != nil || target != tt.wantTarget || loopback != tt.wantURL {
+				t.Errorf("loopbackGitLab(%q) = %q, %q, %v; want %q, %q", tt.internal, target, loopback, err, tt.wantTarget, tt.wantURL)
+			}
+		})
+	}
+}
+
+// TestLoopbackGitLab_TheReplacedInstance_IsOneAnOAuthStartAccepts holds the
+// substitution to its reason: the instance a page names becomes a loopback
+// URL, which the server's OAuth mode accepts over plain HTTP, where the e2e
+// GitLab's own URL on the Docker network is refused.
+func TestLoopbackGitLab_TheReplacedInstance_IsOneAnOAuthStartAccepts(t *testing.T) {
+	t.Parallel()
+
+	const internal = "http://gitlab-e2e"
+	_, loopback, err := loopbackGitLab(internal)
+	if err != nil {
+		t.Fatalf("loopbackGitLab: %v", err)
+	}
+	start := substitutions{gitlabURL: loopback}.apply("gitlab-mcp-server --http --gitlab-url=https://gitlab.com --auth-mode=oauth --public-url=https://mcp.example.com/mcp\n")
+	if want := "--gitlab-url=" + loopback + " "; !strings.Contains(start, want) {
+		t.Fatalf("the OAuth start reads %q, want it to name %q", start, want)
+	}
+	if refused := config.ValidateOAuthGitLabURL(loopback); refused != nil {
+		t.Errorf("an OAuth start refuses the instance the reader reaches: %v", refused)
+	}
+	if config.ValidateOAuthGitLabURL(internal) == nil {
+		t.Errorf("an OAuth start accepts %q; the loopback forwarder would no longer be needed", internal)
+	}
+}
+
 // TestReader_Lifecycle_UsesNoBindMount pins the docker commands a reader is
 // built, started, written to, run in and removed with: the binary is copied
-// in rather than mounted, so a daemon on another machine serves the run.
+// in rather than mounted, so a daemon on another machine serves the run, and
+// the reader's main process forwards its loopback to the GitLab, waited for
+// before anything else.
 func TestReader_Lifecycle_UsesNoBindMount(t *testing.T) {
 	bin, log := fakeDocker(t)
 	t.Setenv("FAKE_FAIL", "")
@@ -216,7 +284,7 @@ func TestReader_Lifecycle_UsesNoBindMount(t *testing.T) {
 	if err != nil || image != readerImage {
 		t.Fatalf("buildReader = %q, %v", image, err)
 	}
-	rd, err := startReader(ctx, bin, image, "e2e_default", "reader-1", "/dist/gitlab-mcp-server", readerAsset)
+	rd, err := startReader(ctx, bin, image, "e2e_default", "reader-1", "gitlab-e2e:80", "/dist/gitlab-mcp-server", readerAsset)
 	if err != nil {
 		t.Fatalf("startReader: %v", err)
 	}
@@ -235,7 +303,9 @@ func TestReader_Lifecycle_UsesNoBindMount(t *testing.T) {
 	}
 	want := strings.Join([]string{
 		"build --quiet --tag " + readerImage + " -",
-		"run --detach --init --name reader-1 --network e2e_default --workdir /root " + readerImage + " sleep infinity",
+		"run --detach --init --name reader-1 --network e2e_default --workdir /root " + readerImage +
+			" socat TCP-LISTEN:8929,bind=127.0.0.1,fork,reuseaddr TCP:gitlab-e2e:80",
+		"exec reader-1 bash -c " + readerForwarderReady,
 		"cp /dist/gitlab-mcp-server reader-1:/usr/local/bin/gitlab-mcp-server",
 		"cp /dist/gitlab-mcp-server reader-1:/root/gitlab-mcp-server-linux-amd64",
 		"exec reader-1 chmod 0644 /root/gitlab-mcp-server-linux-amd64",
@@ -245,6 +315,58 @@ func TestReader_Lifecycle_UsesNoBindMount(t *testing.T) {
 	}, "\n") + "\n"
 	if got := string(raw); got != want {
 		t.Errorf("docker commands:\n got %s\nwant %s", got, want)
+	}
+}
+
+// TestReader_Configure_WritesTheStdioFilesWithTheTokenOnStdin pins the stdio
+// configuration a reader is given: the token step's file in the home
+// directory, holding the token alone, and the team file the stdio page names,
+// holding the GitLab alone, each made private. The token travels on standard
+// input, so no docker command line carries it.
+func TestReader_Configure_WritesTheStdioFilesWithTheTokenOnStdin(t *testing.T) {
+	bin, log := fakeDocker(t)
+	t.Setenv("FAKE_FAIL", "")
+	const token = "glpat-secret-e2e-token"
+	rd := &reader{bin: bin, name: "reader-3"}
+	if err := rd.configure(context.Background(), "http://127.0.0.1:8929", token); err != nil {
+		t.Fatalf("configure: %v", err)
+	}
+	raw, err := os.ReadFile(log) //#nosec G304 -- the stand-in's log, under the test's temporary directory
+	if err != nil {
+		t.Fatalf("reading the stand-in's log: %v", err)
+	}
+	const writeCmd = `exec --interactive --workdir /root reader-3 bash -c mkdir -p "$(dirname "$1")" && cat >"$1" bash `
+	want := strings.Join([]string{
+		writeCmd + "/root/.gitlab-mcp-server.env",
+		"exec reader-3 chmod 0600 /root/.gitlab-mcp-server.env",
+		writeCmd + "/etc/gitlab-mcp/team.env",
+		"exec reader-3 chmod 0600 /etc/gitlab-mcp/team.env",
+	}, "\n") + "\n"
+	if got := string(raw); got != want {
+		t.Errorf("docker commands:\n got %s\nwant %s", got, want)
+	}
+	if strings.Contains(string(raw), token) {
+		t.Error("a docker command line carries the token")
+	}
+	stdin, err := os.ReadFile(log + ".stdin") //#nosec G304 -- the stand-in's stdin log, under the test's temporary directory
+	if err != nil {
+		t.Fatalf("reading what the stand-in was handed: %v", err)
+	}
+	if got, wantFiles := string(stdin), "GITLAB_TOKEN="+token+"\nGITLAB_URL=http://127.0.0.1:8929\n"; got != wantFiles {
+		t.Errorf("the files' contents:\n got %q\nwant %q", got, wantFiles)
+	}
+}
+
+// TestReader_ConfigureRefused_NamesTheFile pins that a reader whose stdio
+// configuration could not be written fails with the file named, so the page
+// never runs against a reader missing what it takes as given.
+func TestReader_ConfigureRefused_NamesTheFile(t *testing.T) {
+	bin, _ := fakeDocker(t)
+	t.Setenv("FAKE_FAIL", "exec")
+	rd := &reader{bin: bin, name: "reader-4"}
+	err := rd.configure(context.Background(), "http://127.0.0.1:8929", "glpat-x")
+	if err == nil || !strings.Contains(err.Error(), readerTokenFile) || !strings.Contains(err.Error(), "refused: exec") {
+		t.Errorf("configure = %v; want the refusal naming %s", err, readerTokenFile)
 	}
 }
 
@@ -258,6 +380,7 @@ func TestStartReader_StepRefused_ReturnsTheReaderToRemove(t *testing.T) {
 		wantReader bool
 	}{
 		{name: "the start refused", fail: "run", wantReader: false},
+		{name: "the forwarder never listened", fail: "exec", wantReader: true},
 		{name: "the copy refused", fail: "cp", wantReader: true},
 		{name: "the build refused", fail: "build"},
 	}
@@ -271,7 +394,7 @@ func TestStartReader_StepRefused_ReturnsTheReaderToRemove(t *testing.T) {
 				}
 				return
 			}
-			rd, err := startReader(context.Background(), bin, readerImage, "net", "reader-2", "/bin/x", "asset")
+			rd, err := startReader(context.Background(), bin, readerImage, "net", "reader-2", "gitlab:80", "/bin/x", "asset")
 			if err == nil || !strings.Contains(err.Error(), "refused: "+tt.fail) {
 				t.Fatalf("startReader = %v; want the refusal", err)
 			}
