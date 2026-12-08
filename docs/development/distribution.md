@@ -162,11 +162,10 @@ covers an archive that lost those bits.
 
 ### Tests
 
-| Test                             | What it holds                                                                                                                                                                                                                                                                                            |
-| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `scripts/mcpb_launch_sh_test.py` | Drives the launcher with stub binaries under `/bin/sh`, `dash`, `busybox sh` and `bash --posix`, whichever the machine has, and runs `shellcheck` on it                                                                                                                                                  |
-| `scripts/mcpb_manifest_test.py`  | Pins the manifest values the bundle layout depends on                                                                                                                                                                                                                                                    |
-| `cmd/release_packages`           | Holds the build to a record of what `scripts/build-mcpb.sh` packed and said from stand-in binaries, entry for entry, every refusal its rules and size limits exist for, both `dist/` layouts, and two runs to the same bytes; and the per-OS manifests to what `mcpb/platform.jq` derived, byte for byte |
+| Test                             | What it holds                                                                                                                                                                                                                                                                                                                                                   |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scripts/mcpb_launch_sh_test.go` | Drives the launcher with stub binaries under `/bin/sh`, `dash`, `busybox sh` and `bash --posix`, whichever the machine has, and runs `shellcheck` on it                                                                                                                                                                                                         |
+| `cmd/release_packages`           | Pins the manifest values the bundle layout depends on; holds the build to a record of what `scripts/build-mcpb.sh` packed and said from stand-in binaries, entry for entry, every refusal its rules and size limits exist for, both `dist/` layouts, and two runs to the same bytes; and the per-OS manifests to what `mcpb/platform.jq` derived, byte for byte |
 
 A busybox built with standalone applets, like the `busybox-static` on GitHub's
 runner, runs its own `uname` and `chmod` whatever `PATH` says, so under it the
@@ -174,12 +173,11 @@ cases that need a stub check the binary for the real machine instead, and the
 two that cannot (an unsupported machine type, a failing `chmod`) are skipped
 with the reason.
 
-The two Python suites run in CI's supply-chain job, in the step that runs
-every `scripts/*_test.py` (`python3 -m unittest discover -s scripts -p
-"*_test.py"`). On a machine without `shellcheck` or one of the shells, the
-cases that need it skip; in CI, where GitHub sets `CI`, they fail instead, so
-the job cannot pass with them unrun. The command's tests run with every Go
-package.
+The launcher's tests are a file of the Go package `scripts`, which builds on
+Linux alone and runs in CI's supply-chain job (`go test ./scripts/`). On a
+machine without `shellcheck` or one of the shells, the cases that need it
+skip; in CI, where GitHub sets `CI`, they fail instead, so the job cannot pass
+with them unrun. The command's tests run with every Go package.
 
 ### Why a Go command, with fixed timestamps
 
@@ -227,15 +225,14 @@ jq, which `testdata/release_stamp.json` records and its tests replay.
 
 ### Files
 
-| Path                             | Purpose                                                                                                                              |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `mcpb/manifest.json`             | MCPB manifest (source of truth; version stamped per release)                                                                         |
-| `mcpb/icon.png`                  | 512×512 icon rendered from `site/public/favicon.svg` by `make brand-rasters`                                                         |
-| `mcpb/linux/launch.sh`           | Linux entry point: picks the amd64 or arm64 binary by `uname -m`                                                                     |
-| `cmd/release_packages`           | Bundle assembly, the per-OS manifest derivation, deterministic packing, the size report, the checks on each archive, and their tests |
-| `scripts/mcpb_launch_sh_test.py` | Tests of the Linux launcher, run in CI                                                                                               |
-| `scripts/mcpb_manifest_test.py`  | Tests of the manifest values the bundle layout depends on, run in CI                                                                 |
-| `PRIVACY.md`                     | Privacy policy referenced by the manifest                                                                                            |
+| Path                             | Purpose                                                                                                                                                                                           |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mcpb/manifest.json`             | MCPB manifest (source of truth; version stamped per release)                                                                                                                                      |
+| `mcpb/icon.png`                  | 512×512 icon rendered from `site/public/favicon.svg` by `make brand-rasters`                                                                                                                      |
+| `mcpb/linux/launch.sh`           | Linux entry point: picks the amd64 or arm64 binary by `uname -m`                                                                                                                                  |
+| `cmd/release_packages`           | Bundle assembly, the per-OS manifest derivation, deterministic packing, the size report, the checks on each archive, and their tests, the manifest values the bundle layout depends on among them |
+| `scripts/mcpb_launch_sh_test.go` | Tests of the Linux launcher, run in CI                                                                                                                                                            |
+| `PRIVACY.md`                     | Privacy policy referenced by the manifest                                                                                                                                                         |
 
 ### Privacy policy and directory submission
 
@@ -423,7 +420,7 @@ PyPI and NuGet need nothing of this: both resolve the highest version, not the
 one published last. A rehearsal computes the three outputs from the version
 `VERSION` carries, the same way, so a rehearsal of an older line skips the
 same jobs a release of it would. The tests of `cmd/release_checks`,
-`scripts/publish_npm_sh_test.py` and `cmd/release_packages` hold the check,
+`scripts/publish_npm_sh_test.go` and `cmd/release_packages` hold the check,
 the npm publish and the tap update to it, and
 `TestLoadWorkflows_ReleaseWorkflow_OnlyTheNewestReleaseMovesAPointer` in
 `cmd/audit_supply_chain` holds `release.yml` to reading the answer at every

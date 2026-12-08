@@ -204,8 +204,7 @@ type scriptDeclaration struct {
 // pending script names any longer has landed, and its line is reported until
 // it goes.
 var pendingPorts = map[int]string{
-	6:  "a Go orchestrator for the Docker e2e runs under test/e2e/, the gitlab-rails snippets embedded",
-	15: "Go tests that drive what stays through os/exec and httptest, or node:test inside site/ for the site's own steps",
+	6: "a Go orchestrator for the Docker e2e runs under test/e2e/, the gitlab-rails snippets embedded",
 }
 
 // declaredScripts are the scripts in another language than Go this
@@ -239,24 +238,11 @@ var declaredScripts = map[string]scriptDeclaration{
 		category: scriptDistributionEntryPoint,
 		reason:   "the npm package's bin, which npx runs with Node to choose the platform package's binary",
 	},
-	"scripts/e2e_docker_images_test.py":             {category: scriptPortPending, item: 6},
-	"scripts/e2e_fixture_addresses_test.py":         {category: scriptPortPending, item: 6},
-	"scripts/e2e_gitlab_exceptions_test.py":         {category: scriptPortPending, item: 6},
-	"scripts/e2e_release_gate_test.py":              {category: scriptPortPending, item: 6},
-	"scripts/e2e_skip_gate_test.py":                 {category: scriptPortPending, item: 6},
-	"scripts/ensure_playwright_chromium_sh_test.py": {category: scriptPortPending, item: 15},
-	"scripts/fetch_release_assets_sh_test.py":       {category: scriptPortPending, item: 15},
-	"scripts/install_sh_test.py":                    {category: scriptPortPending, item: 15},
-	"scripts/mcpb_launch_sh_test.py":                {category: scriptPortPending, item: 15},
-	"scripts/mcpb_manifest_test.py":                 {category: scriptPortPending, item: 15},
-	"scripts/npm_cli_js_test.py":                    {category: scriptPortPending, item: 15},
-	"scripts/publish_npm_sh_test.py":                {category: scriptPortPending, item: 15},
-	"scripts/publish_nuget_sh_test.py":              {category: scriptPortPending, item: 15},
-	"scripts/publish_pypi_sh_test.py":               {category: scriptPortPending, item: 15},
-	"scripts/site_check_i18n_code_test.py":          {category: scriptPortPending, item: 15},
-	"scripts/site_normalize_html_test.py":           {category: scriptPortPending, item: 15},
-	"scripts/site_version_token_test.py":            {category: scriptPortPending, item: 15},
-	"scripts/smoke_test_image_sh_test.py":           {category: scriptPortPending, item: 15},
+	"scripts/e2e_docker_images_test.py":     {category: scriptPortPending, item: 6},
+	"scripts/e2e_fixture_addresses_test.py": {category: scriptPortPending, item: 6},
+	"scripts/e2e_gitlab_exceptions_test.py": {category: scriptPortPending, item: 6},
+	"scripts/e2e_release_gate_test.py":      {category: scriptPortPending, item: 6},
+	"scripts/e2e_skip_gate_test.py":         {category: scriptPortPending, item: 6},
 	"scripts/ensure-playwright-chromium.sh": {
 		category: scriptJobGlue,
 		reason:   "installs the Chromium the site's build drives, in ci.yml's site jobs and pages.yml, which set up Node and pnpm and no Go",
