@@ -137,37 +137,43 @@ type InstanceListOutput struct {
 // shape, wrapping every permission flag in a *bool so omitted flags
 // round-trip cleanly through the MCP tool input schema, and takes beside it
 // the permissions the capture read that the SDK struct does not model.
+//
+// The flags are read through [toolutil.NewMemberRoleOutput], the one place
+// that maps a gl.MemberRole's permissions, so the role a membership nests and
+// the role these routes return cannot drift apart. The package keeps its own
+// [Permissions] type because the create inputs share it.
 func toOutput(r *gl.MemberRole, extra roleExtra) Output {
-	if r == nil {
+	role := toolutil.NewMemberRoleOutput(r, &extra)
+	if role == nil {
 		return Output{}
 	}
 	return Output{
-		ID:                         r.ID,
-		Name:                       r.Name,
-		Description:                r.Description,
-		GroupID:                    r.GroupID,
-		BaseAccessLevel:            int(r.BaseAccessLevel),
-		AdminCICDVariables:         new(r.AdminCICDVariables),
-		AdminComplianceFramework:   new(r.AdminComplianceFramework),
-		AdminGroupMembers:          new(r.AdminGroupMembers),
-		AdminMergeRequests:         new(r.AdminMergeRequests),
-		AdminPushRules:             new(r.AdminPushRules),
-		AdminTerraformState:        new(r.AdminTerraformState),
-		AdminVulnerability:         new(r.AdminVulnerability),
-		AdminWebHook:               new(r.AdminWebHook),
-		ArchiveProject:             new(r.ArchiveProject),
-		ManageDeployTokens:         new(r.ManageDeployTokens),
-		ManageGroupAccessTokens:    new(r.ManageGroupAccessTokens),
-		ManageMergeRequestSettings: new(r.ManageMergeRequestSettings),
-		ManageProjectAccessTokens:  new(r.ManageProjectAccessTokens),
-		ManageSecurityPolicyLink:   new(r.ManageSecurityPolicyLink),
-		ReadCode:                   new(r.ReadCode),
-		ReadRunners:                new(r.ReadRunners),
-		ReadDependency:             new(r.ReadDependency),
-		ReadVulnerability:          new(r.ReadVulnerability),
-		RemoveGroup:                new(r.RemoveGroup),
-		RemoveProject:              new(r.RemoveProject),
-		MemberRoleExtra:            extra,
+		ID:                         role.ID,
+		Name:                       role.Name,
+		Description:                role.Description,
+		GroupID:                    role.GroupID,
+		BaseAccessLevel:            role.BaseAccessLevel,
+		AdminCICDVariables:         role.AdminCICDVariables,
+		AdminComplianceFramework:   role.AdminComplianceFramework,
+		AdminGroupMembers:          role.AdminGroupMembers,
+		AdminMergeRequests:         role.AdminMergeRequests,
+		AdminPushRules:             role.AdminPushRules,
+		AdminTerraformState:        role.AdminTerraformState,
+		AdminVulnerability:         role.AdminVulnerability,
+		AdminWebHook:               role.AdminWebHook,
+		ArchiveProject:             role.ArchiveProject,
+		ManageDeployTokens:         role.ManageDeployTokens,
+		ManageGroupAccessTokens:    role.ManageGroupAccessTokens,
+		ManageMergeRequestSettings: role.ManageMergeRequestSettings,
+		ManageProjectAccessTokens:  role.ManageProjectAccessTokens,
+		ManageSecurityPolicyLink:   role.ManageSecurityPolicyLink,
+		ReadCode:                   role.ReadCode,
+		ReadRunners:                role.ReadRunners,
+		ReadDependency:             role.ReadDependency,
+		ReadVulnerability:          role.ReadVulnerability,
+		RemoveGroup:                role.RemoveGroup,
+		RemoveProject:              role.RemoveProject,
+		MemberRoleExtra:            role.MemberRoleExtra,
 	}
 }
 
