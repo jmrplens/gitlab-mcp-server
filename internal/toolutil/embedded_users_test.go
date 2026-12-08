@@ -206,6 +206,97 @@ func TestFillEmbeddedUsers_IDBeyondFloatPrecision_MatchesItsOwnUser(t *testing.T
 	}
 }
 
+// userShapesFixture holds the shapes the fill walks past or declines: a user
+// in an array, a user stored by value behind an interface, and two structs
+// that name an id and a username of kinds no user output declares.
+type userShapesFixture struct {
+	Pair       [1]BasicUserOutput `json:"pair"`
+	ByValue    any                `json:"by_value"`
+	TextID     *textIDUser        `json:"text_id"`
+	NumberName *numberNameUser    `json:"number_name"`
+}
+
+// textIDUser names its id as a string, so it is not read as a user.
+type textIDUser struct {
+	ID       string `json:"id"`
+	Username string `json:"username"`
+	Locked   bool   `json:"locked"`
+}
+
+// numberNameUser names its username as a number, so it is not read as a user.
+type numberNameUser struct {
+	ID       int64 `json:"id"`
+	Username int   `json:"username"`
+	Locked   bool  `json:"locked"`
+}
+
+// TestFillEmbeddedUsers_OutputShapes_FillOnlyAddressableUsers pins how the
+// fill reads the output's own shape: a user inside an array is filled like
+// one inside a slice; a user stored by value behind an interface cannot be
+// set through it and keeps what the handler built; and a struct whose id is
+// not an integer, or whose username is not a string, is not a user at all,
+// even when the answer carries a user with that ID.
+func TestFillEmbeddedUsers_OutputShapes_FillOnlyAddressableUsers(t *testing.T) {
+	capture := `{"id":1,"username":"a","locked":true}`
+	tests := []struct {
+		name string
+		out  userShapesFixture
+		want userShapesFixture
+	}{
+		{
+			name: "user_in_an_array_filled",
+			out:  userShapesFixture{Pair: [1]BasicUserOutput{{ID: 1, Username: "a"}}},
+			want: userShapesFixture{Pair: [1]BasicUserOutput{{ID: 1, Username: "a", Locked: true}}},
+		},
+		{
+			name: "user_by_value_behind_an_interface_left_alone",
+			out:  userShapesFixture{ByValue: BasicUserOutput{ID: 1, Username: "a"}},
+			want: userShapesFixture{ByValue: BasicUserOutput{ID: 1, Username: "a"}},
+		},
+		{
+			name: "id_that_is_not_an_integer_is_not_a_user",
+			out:  userShapesFixture{TextID: &textIDUser{ID: "1", Username: "a"}},
+			want: userShapesFixture{TextID: &textIDUser{ID: "1", Username: "a"}},
+		},
+		{
+			name: "username_that_is_not_a_string_is_not_a_user",
+			out:  userShapesFixture{NumberName: &numberNameUser{ID: 1, Username: 7}},
+			want: userShapesFixture{NumberName: &numberNameUser{ID: 1, Username: 7}},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			out := tt.out
+			FillEmbeddedUsers(gitlabclient.CapturedBody([]byte(capture)), &out)
+			if !reflect.DeepEqual(out, tt.want) {
+				t.Errorf("filled = %+v, want %+v", out, tt.want)
+			}
+		})
+	}
+}
+
+// TestEmbeddedUserIndex_KeyThatCannotBeEncoded_IsLeftOut pins that a key
+// whose decoded value does not encode back to JSON is left out of the index
+// rather than kept as an empty value. The one decode of a captured answer
+// never yields such a value, so the case is built by hand: a number literal
+// that is not a valid number.
+func TestEmbeddedUserIndex_KeyThatCannotBeEncoded_IsLeftOut(t *testing.T) {
+	index := embeddedUserIndex{}
+	index.record(map[string]any{
+		"id":           json.Number("1"),
+		"username":     "a",
+		"public_email": json.Number("not a number"),
+		"locked":       true,
+	})
+	keys := index[1]
+	if _, kept := keys["public_email"]; kept {
+		t.Errorf("public_email kept as %q, want it left out", keys["public_email"])
+	}
+	if got := string(keys["locked"]); got != "true" {
+		t.Errorf("locked = %q, want true", got)
+	}
+}
+
 // TestFillEmbeddedUsers_NilOutput_IsLeftAlone verifies that a nil output is
 // not dereferenced: the call returning without a panic is the assertion.
 func TestFillEmbeddedUsers_NilOutput_IsLeftAlone(t *testing.T) {
