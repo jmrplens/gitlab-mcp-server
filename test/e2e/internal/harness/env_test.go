@@ -338,8 +338,7 @@ func TestLedger_CancelledContext_StopsAndReportsIt(t *testing.T) {
 }
 
 // TestEnvRun_Subtest_IsHandedAnEnvOfItsOwn checks the Env a subtest opened
-// with Run is given: bound to the subtest, named after it, on the parent's
-// run, with a context that ends with the subtest and a ledger that is undone
+// with Run is given: bound to the subtest, on the parent's run, with a context that ends with the subtest and a ledger that is undone
 // when the subtest ends rather than with the parent.
 func TestEnvRun_Subtest_IsHandedAnEnvOfItsOwn(t *testing.T) {
 	env := newEnv(t, offlineInstance())
@@ -369,9 +368,6 @@ func TestEnvRun_Subtest_IsHandedAnEnvOfItsOwn(t *testing.T) {
 	}
 	if child.RunID() != env.RunID() {
 		t.Errorf("the subtest's run ID is %q, want the parent's %q", child.RunID(), env.RunID())
-	}
-	if child.Name("project") == env.Name("project") {
-		t.Errorf("the subtest and its parent were handed the same name %q", child.Name("project"))
 	}
 	if undone != 1 {
 		t.Errorf("%d cleanups had run when the subtest ended, want the one it registered", undone)

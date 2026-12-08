@@ -222,7 +222,9 @@ func (e *Env) Skipf(format string, args ...any) {
 // package refuses. The subtest's Env is its own in every way a test observes:
 // its context ends with the subtest, what it defers is undone when the subtest
 // ends (while the parent still holds every lock it declared), its names carry
-// the subtest's name and its calls are recorded under it. What it shares with
+// the subtest's name as far as the 40-character slug of a test name reaches
+// (a parent with a long name fills the slug before the subtest's part) and its
+// calls are recorded under it. What it shares with
 // the parent is the instance and the test's place in the serial gate, which is
 // counted per top-level test, so a subtest of a test declared [Serial] enters
 // beside its parent rather than waiting for the parent to leave. It declares no

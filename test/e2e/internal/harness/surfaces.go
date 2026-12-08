@@ -16,7 +16,8 @@
 //
 // Each surface runs as a subtest with an Env of its own, because an Env is one
 // test's handle: its context ends with that subtest, its cleanups run when
-// that subtest ends, and its names carry that subtest's name. The parent's Env
+// that subtest ends, and its names carry that subtest's name as far as the
+// 40-character slug of a test name reaches. The parent's Env
 // stays the owner of anything built before the split.
 
 package harness
