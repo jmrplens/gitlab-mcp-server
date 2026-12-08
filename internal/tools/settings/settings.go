@@ -72,7 +72,7 @@ func Get(ctx context.Context, client *gitlabclient.Client, _ GetInput) (output G
 // Settings is a map of setting keys to their new values,
 // matching the JSON field names from the GitLab API (snake_case).
 type UpdateInput struct {
-	Settings map[string]any `json:"settings" jsonschema:"Map of setting_name to new value. Use snake_case keys matching GitLab API fields (e.g. signup_enabled, default_project_visibility, max_artifacts_size). A key the GitLab API client does not model is refused by name and nothing is sent, so the patch is all or nothing.,required"`
+	Settings map[string]any `json:"settings" jsonschema:"Map of setting_name to new value. Use snake_case keys matching GitLab API fields (e.g. signup_enabled, default_project_visibility, max_artifacts_size). A key the GitLab API client does not model is refused by name and nothing is sent, so the patch is all or nothing.,required" secret:"names"`
 }
 
 // UpdateOutput contains the application settings object GitLab answered the

@@ -589,13 +589,13 @@ type CreateInput struct {
 	ProjectID toolutil.StringOrInt  `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	Ref       string                `json:"ref"        jsonschema:"Branch or tag name to run the pipeline for"`
 	Variables []VariableOptionInput `json:"variables,omitempty" jsonschema:"Pipeline variables to set"`
-	Inputs    map[string]any        `json:"inputs,omitempty" jsonschema:"Pipeline input parameters keyed by input name. Values may be string, number, boolean, or array of strings, matching the inputs declared in .gitlab-ci.yml spec:inputs."`
+	Inputs    map[string]any        `json:"inputs,omitempty" jsonschema:"Pipeline input parameters keyed by input name. Values may be string, number, boolean, or array of strings, matching the inputs declared in .gitlab-ci.yml spec:inputs." secret:"names"`
 }
 
 // VariableOptionInput represents a variable to pass when creating a pipeline.
 type VariableOptionInput struct {
 	Key          string `json:"key"           jsonschema:"Variable key,required"`
-	Value        string `json:"value"         jsonschema:"Variable value"`
+	Value        string `json:"value"         jsonschema:"Variable value" secret:"true"`
 	VariableType string `json:"variable_type,omitempty" jsonschema:"Variable type (env_var or file, default: env_var)"`
 }
 

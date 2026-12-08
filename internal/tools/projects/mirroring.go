@@ -83,13 +83,13 @@ func GetPullMirror(ctx context.Context, client *gitlabclient.Client, input GetPu
 type ConfigurePullMirrorInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	Enabled   *bool                `json:"enabled,omitempty" jsonschema:"Enable or disable pull mirroring"`
-	URL       string               `json:"url,omitempty" jsonschema:"Pull mirror source URL. Do not include credentials in the URL. Unlike push mirror endpoints, pull mirroring requires auth_user and auth_password for authentication"`
+	URL       string               `json:"url,omitempty" jsonschema:"Pull mirror source URL. Do not include credentials in the URL. Unlike push mirror endpoints, pull mirroring requires auth_user and auth_password for authentication" secret:"url"`
 	// The credentials and the branch regex are pointers so the empty string
 	// that removes one reaches GitLab: the route keeps an empty user or
 	// password as the credential (extract_credentials! compacts nil only,
 	// ee/lib/api/project_mirror.rb) and stores an empty regex (issue 1306).
 	AuthUser                         *string `json:"auth_user,omitempty" jsonschema:"Authentication username for the mirror URL. GitLab logs in with it in place of a user written in the URL. Over SSH with a path starting with ~ it is the account whose home the path is resolved in, so it picks the repository: sending it, also empty, to such a mirror that overwrites diverged branches needs the user's approval, as pointing the mirror at another url does. Treat as secret-adjacent and avoid logging with auth_password. Pass an empty string to remove it. Omit the field to leave it untouched"`
-	AuthPassword                     *string `json:"auth_password,omitempty" jsonschema:"Authentication password or token for the mirror URL. Treat as secret: do not log or store it, and redact it in telemetry/errors. Pass an empty string to remove it. Omit the field to leave it untouched"`
+	AuthPassword                     *string `json:"auth_password,omitempty" jsonschema:"Authentication password or token for the mirror URL. Treat as secret: do not log or store it, and redact it in telemetry/errors. Pass an empty string to remove it. Omit the field to leave it untouched" secret:"true"`
 	MirrorBranchRegex                *string `json:"mirror_branch_regex,omitempty" jsonschema:"Regex to filter branches to mirror. Pass an empty string to remove it, so every branch is mirrored. Omit the field to leave it untouched"`
 	MirrorTriggerBuilds              *bool   `json:"mirror_trigger_builds,omitempty" jsonschema:"Trigger CI builds when mirror updates"`
 	OnlyMirrorProtectedBranches      *bool   `json:"only_mirror_protected_branches,omitempty" jsonschema:"Only mirror protected branches"`

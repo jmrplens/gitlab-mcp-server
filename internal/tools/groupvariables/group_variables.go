@@ -53,7 +53,7 @@ type GetInput struct {
 type CreateInput struct {
 	GroupID          toolutil.StringOrInt `json:"group_id"                       jsonschema:"Group ID or URL-encoded path,required"`
 	Key              string               `json:"key"                            jsonschema:"Variable key name,required"`
-	Value            string               `json:"value"                          jsonschema:"Variable value,required"`
+	Value            string               `json:"value"                          jsonschema:"Variable value,required" secret:"true"`
 	Description      string               `json:"description,omitempty"          jsonschema:"Variable description"`
 	VariableType     string               `json:"variable_type,omitempty"        jsonschema:"Variable type: env_var or file"`
 	Protected        *bool                `json:"protected,omitempty"            jsonschema:"Only expose in protected branches/tags"`
@@ -67,7 +67,7 @@ type CreateInput struct {
 type UpdateInput struct {
 	GroupID          toolutil.StringOrInt `json:"group_id"                       jsonschema:"Group ID or URL-encoded path,required"`
 	Key              string               `json:"key"                            jsonschema:"Variable key name,required"`
-	Value            *string              `json:"value,omitempty"                jsonschema:"Updated variable value. Pass an empty string to empty it. Omit the field to leave it untouched"`
+	Value            *string              `json:"value,omitempty"                jsonschema:"Updated variable value. Pass an empty string to empty it. Omit the field to leave it untouched" secret:"true"`
 	Description      *string              `json:"description,omitempty"          jsonschema:"Updated variable description. Pass an empty string to remove it. Omit the field to leave it untouched"`
 	VariableType     string               `json:"variable_type,omitempty"        jsonschema:"Variable type: env_var or file"`
 	Protected        *bool                `json:"protected,omitempty"            jsonschema:"Only expose in protected branches/tags"`

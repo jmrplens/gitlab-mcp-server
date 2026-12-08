@@ -20,11 +20,11 @@ import (
 // Its URL is the edit's, which GitLab leaves optional; [AddHookInput]
 // declares the add's own, which GitLab requires.
 type HookInput struct {
-	URL                       string                  `json:"url,omitempty"                        jsonschema:"New webhook URL"`
+	URL                       string                  `json:"url,omitempty"                        jsonschema:"New webhook URL" secret:"true"`
 	Name                      *string                 `json:"name,omitempty"                       jsonschema:"Hook name. On an edit, pass an empty string to remove it. Omit the field to leave it untouched"`
 	Description               *string                 `json:"description,omitempty"                jsonschema:"Hook description. On an edit, pass an empty string to remove it. Omit the field to leave it untouched"`
-	Token                     string                  `json:"token,omitempty"                      jsonschema:"Secret token for payload validation"`
-	SigningToken              string                  `json:"signing_token,omitempty"              jsonschema:"Write-only signing token for webhook signature validation"`
+	Token                     string                  `json:"token,omitempty"                      jsonschema:"Secret token for payload validation" secret:"true"`
+	SigningToken              string                  `json:"signing_token,omitempty"              jsonschema:"Write-only signing token for webhook signature validation" secret:"true"`
 	PushEvents                *bool                   `json:"push_events,omitempty"                jsonschema:"Trigger on push events"`
 	TagPushEvents             *bool                   `json:"tag_push_events,omitempty"            jsonschema:"Trigger on tag push events"`
 	MergeRequestsEvents       *bool                   `json:"merge_requests_events,omitempty"      jsonschema:"Trigger on merge request events"`
@@ -57,7 +57,7 @@ type HookInput struct {
 // requests. It mirrors gl.HookCustomHeader on add/edit.
 type HookCustomHeaderInput struct {
 	Key   string `json:"key"   jsonschema:"Header name,required"`
-	Value string `json:"value,omitempty" jsonschema:"Header value (write-only. Masked on read)"`
+	Value string `json:"value,omitempty" jsonschema:"Header value (write-only. Masked on read)" secret:"true"`
 }
 
 // HookURLVariableInput is one value of a webhook URL's {name} placeholders,
@@ -65,7 +65,7 @@ type HookCustomHeaderInput struct {
 // add and edit.
 type HookURLVariableInput struct {
 	Key   string `json:"key"   jsonschema:"Variable name, as the placeholder in the URL spells it,required"`
-	Value string `json:"value" jsonschema:"Variable value (write-only. Masked on read),required"`
+	Value string `json:"value" jsonschema:"Variable value (write-only. Masked on read),required" secret:"true"`
 }
 
 // ListHooksInput defines parameters for listing group hooks.
@@ -88,7 +88,7 @@ type AddHookInput struct {
 	// URL shadows the shared field, so the schema of a new hook can say what
 	// GitLab says of it: POST /groups/:id/hooks requires url, and the edit
 	// that shares the other fields does not.
-	URL string `json:"url" jsonschema:"Webhook URL,required"`
+	URL string `json:"url" jsonschema:"Webhook URL,required" secret:"true"`
 	HookInput
 }
 
@@ -588,7 +588,7 @@ type SetHookCustomHeaderInput struct {
 	GroupID toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
 	HookID  int64                `json:"hook_id"  jsonschema:"Webhook ID,required"`
 	Key     string               `json:"key"      jsonschema:"Custom header key name,required"`
-	Value   string               `json:"value"    jsonschema:"Custom header value (write-only),required"`
+	Value   string               `json:"value"    jsonschema:"Custom header value (write-only),required" secret:"true"`
 	// Confirm is declared so the input schema advertises the reserved confirm
 	// key and strict validation accepts it. Its value is never populated:
 	// toolutil strips reserved keys before unmarshalling, so the guard reads
@@ -668,7 +668,7 @@ type SetHookURLVariableInput struct {
 	GroupID toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
 	HookID  int64                `json:"hook_id"  jsonschema:"Webhook ID,required"`
 	Key     string               `json:"key"      jsonschema:"URL variable key name. Letters and underscores only. GitLab rejects keys containing digits,required"`
-	Value   string               `json:"value"    jsonschema:"URL variable value (write-only). Must be non-empty,required"`
+	Value   string               `json:"value"    jsonschema:"URL variable value (write-only). Must be non-empty,required" secret:"true"`
 	// Confirm is declared so the input schema advertises the reserved confirm
 	// key and strict validation accepts it. Its value is never populated:
 	// toolutil strips reserved keys before unmarshalling, so the guard reads

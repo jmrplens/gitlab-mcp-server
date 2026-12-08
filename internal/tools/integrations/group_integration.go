@@ -111,7 +111,7 @@ func GetGroupIntegration(ctx context.Context, client *gitlabclient.Client, input
 type SetGroupIntegrationInput struct {
 	GroupID toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
 	Slug    string               `json:"slug" jsonschema:"Integration slug to configure (e.g. slack, jira, harbor). See doc/api/group_integrations.md for the supported list and each integration's config fields,required"`
-	Config  map[string]any       `json:"config,omitempty" jsonschema:"Integration configuration parameters as documented for the chosen slug in doc/api/integrations.md (sent verbatim as the request body)"`
+	Config  map[string]any       `json:"config,omitempty" jsonschema:"Integration configuration parameters as documented for the chosen slug in doc/api/integrations.md (sent verbatim as the request body)" secret:"names"`
 }
 
 // SetGroupIntegrationOutput is the output after upserting a group integration.

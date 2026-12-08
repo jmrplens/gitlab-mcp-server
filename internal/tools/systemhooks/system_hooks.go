@@ -90,11 +90,11 @@ type GetOutput struct {
 
 // AddInput is the input for adding a system hook.
 type AddInput struct {
-	URL                    string `json:"url"                       jsonschema:"Hook URL to receive events,required"`
+	URL                    string `json:"url"                       jsonschema:"Hook URL to receive events,required" secret:"true"`
 	Name                   string `json:"name,omitempty"            jsonschema:"Descriptive name for the hook"`
 	Description            string `json:"description,omitempty"     jsonschema:"Description for the hook"`
-	Token                  string `json:"token,omitempty"           jsonschema:"Secret token for payload validation"`
-	SigningToken           string `json:"signing_token,omitempty"   jsonschema:"Write-only signing token for webhook signature validation"`
+	Token                  string `json:"token,omitempty"           jsonschema:"Secret token for payload validation" secret:"true"`
+	SigningToken           string `json:"signing_token,omitempty"   jsonschema:"Write-only signing token for webhook signature validation" secret:"true"`
 	PushEvents             *bool  `json:"push_events,omitempty"             jsonschema:"Trigger on push events"`
 	PushEventsBranchFilter string `json:"push_events_branch_filter,omitempty" jsonschema:"Branch filter for push events (wildcard, regex, or branch name)"`
 	BranchFilterStrategy   string `json:"branch_filter_strategy,omitempty" jsonschema:"Branch filter strategy: wildcard, regex, or all_branches"`
@@ -114,11 +114,11 @@ type AddOutput struct {
 // EditInput is the input for editing a system hook.
 type EditInput struct {
 	ID                     int64   `json:"id"                        jsonschema:"System hook ID to edit,required"`
-	URL                    string  `json:"url,omitempty"             jsonschema:"Updated hook URL"`
+	URL                    string  `json:"url,omitempty"             jsonschema:"Updated hook URL" secret:"true"`
 	Name                   *string `json:"name,omitempty"            jsonschema:"Updated hook name. Pass an empty string to remove it. Omit the field to leave it untouched"`
 	Description            *string `json:"description,omitempty"     jsonschema:"Updated hook description. Pass an empty string to remove it. Omit the field to leave it untouched"`
-	Token                  string  `json:"token,omitempty"           jsonschema:"Updated secret token for payload validation"`
-	SigningToken           string  `json:"signing_token,omitempty"   jsonschema:"Updated write-only signing token for webhook signature validation"`
+	Token                  string  `json:"token,omitempty"           jsonschema:"Updated secret token for payload validation" secret:"true"`
+	SigningToken           string  `json:"signing_token,omitempty"   jsonschema:"Updated write-only signing token for webhook signature validation" secret:"true"`
 	PushEvents             *bool   `json:"push_events,omitempty"             jsonschema:"Trigger on push events"`
 	PushEventsBranchFilter *string `json:"push_events_branch_filter,omitempty" jsonschema:"Branch filter for push events (wildcard, regex, or branch name). Pass an empty string to remove it. Omit the field to leave it untouched"`
 	BranchFilterStrategy   string  `json:"branch_filter_strategy,omitempty" jsonschema:"Branch filter strategy: wildcard, regex, or all_branches"`
@@ -160,7 +160,7 @@ type DeleteInput struct {
 type SetURLVariableInput struct {
 	ID    int64  `json:"id"    jsonschema:"System hook ID,required"`
 	Key   string `json:"key"   jsonschema:"URL variable key name. Letters and underscores only. GitLab rejects keys containing digits,required"`
-	Value string `json:"value" jsonschema:"URL variable value. Must be non-empty,required"`
+	Value string `json:"value" jsonschema:"URL variable value. Must be non-empty,required" secret:"true"`
 	// Confirm is declared so the input schema advertises the reserved confirm
 	// key and strict validation accepts it. Its value is never populated:
 	// toolutil strips reserved keys before unmarshalling, so the guard reads

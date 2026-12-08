@@ -1058,14 +1058,14 @@ type PlayInput struct {
 	ProjectID              toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	JobID                  int64                `json:"job_id"     jsonschema:"Job ID to run,required"`
 	JobVariablesAttributes []JobVariableInput   `json:"job_variables_attributes,omitempty" jsonschema:"Job variables to inject into the manual job run"`
-	JobInputs              map[string]any       `json:"job_inputs,omitempty" jsonschema:"Job input parameters keyed by input name. Values may be string, number, boolean, or array of strings, matching the inputs declared in .gitlab-ci.yml spec:inputs."`
+	JobInputs              map[string]any       `json:"job_inputs,omitempty" jsonschema:"Job input parameters keyed by input name. Values may be string, number, boolean, or array of strings, matching the inputs declared in .gitlab-ci.yml spec:inputs." secret:"names"`
 }
 
 // JobVariableInput represents a variable to pass when playing a job. It mirrors
 // gl.JobVariableOptions (key/value/variable_type).
 type JobVariableInput struct {
 	Key          string `json:"key"           jsonschema:"Variable key,required"`
-	Value        string `json:"value"         jsonschema:"Variable value"`
+	Value        string `json:"value"         jsonschema:"Variable value" secret:"true"`
 	VariableType string `json:"variable_type,omitempty" jsonschema:"Variable type (env_var or file, default: env_var)"`
 }
 

@@ -274,7 +274,7 @@ func TestFormatSafeModePreviewMarkdown_HostileHint_StaysOneBullet(t *testing.T) 
 func TestSafeModeActionFunc_ReturnsAPreviewInsteadOfExecuting(t *testing.T) {
 	t.Parallel()
 
-	action := SafeModeActionFunc("gitlab_branch_delete")
+	action := SafeModeActionFunc("gitlab_branch_delete", nil)
 
 	result, err := action(context.Background(), map[string]any{"branch": "main"})
 	if err != nil {

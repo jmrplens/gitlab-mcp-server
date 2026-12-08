@@ -69,7 +69,7 @@ type URLConfigCreateInput struct {
 	AgentID    int64                `json:"agent_id"              jsonschema:"Agent ID, as admin.cluster_agent_list returns it,required"`
 	URL        string               `json:"url"                   jsonschema:"URL GitLab connects to the agent at, such as grpcs://agent.example.com:443,required"`
 	ClientCert string               `json:"client_cert,omitempty" jsonschema:"Client certificate in PEM format for mTLS, given together with client_key. Leave both out for JWT authentication, for which GitLab generates a key pair and answers its public key"`
-	ClientKey  string               `json:"client_key,omitempty"  jsonschema:"Client private key in PEM format for mTLS, given together with client_cert. GitLab stores it and never answers it back"`
+	ClientKey  string               `json:"client_key,omitempty"  jsonschema:"Client private key in PEM format for mTLS, given together with client_cert. GitLab stores it and never answers it back" secret:"true"`
 	CACert     string               `json:"ca_cert,omitempty"     jsonschema:"CA certificate in PEM format that verifies the agent endpoint"`
 	TLSHost    string               `json:"tls_host,omitempty"    jsonschema:"Host name to verify the agent endpoint's TLS certificate against"`
 }

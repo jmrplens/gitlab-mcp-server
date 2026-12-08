@@ -63,7 +63,7 @@ var errOneImportScope = errors.New("pass exactly one of entities or import_all")
 // AWSS3Configuration reaches an AWS S3 bucket.
 type AWSS3Configuration struct {
 	AccessKeyID     string `json:"aws_access_key_id"     jsonschema:"AWS access key ID,required"`
-	SecretAccessKey string `json:"aws_secret_access_key" jsonschema:"AWS secret access key. Sent to GitLab and never shown back,required"`
+	SecretAccessKey string `json:"aws_secret_access_key" jsonschema:"AWS secret access key. Sent to GitLab and never shown back,required" secret:"true"`
 	Region          string `json:"region"                jsonschema:"AWS region of the bucket,required"`
 	PathStyle       *bool  `json:"path_style,omitempty"  jsonschema:"Use path-style URLs instead of virtual-hosted-style ones. GitLab defaults to false"`
 }
@@ -72,7 +72,7 @@ type AWSS3Configuration struct {
 // S3-compatible store.
 type S3CompatibleConfiguration struct {
 	AccessKeyID     string `json:"aws_access_key_id"     jsonschema:"Access key ID,required"`
-	SecretAccessKey string `json:"aws_secret_access_key" jsonschema:"Secret access key. Sent to GitLab and never shown back,required"`
+	SecretAccessKey string `json:"aws_secret_access_key" jsonschema:"Secret access key. Sent to GitLab and never shown back,required" secret:"true"`
 	Region          string `json:"region"                jsonschema:"Region of the bucket,required"`
 	Endpoint        string `json:"endpoint"              jsonschema:"Endpoint URL of the object storage,required"`
 	PathStyle       *bool  `json:"path_style,omitempty"  jsonschema:"Use path-style URLs instead of virtual-hosted-style ones. GitLab defaults to true"`
@@ -82,14 +82,14 @@ type S3CompatibleConfiguration struct {
 // account key.
 type GCSConfiguration struct {
 	GoogleProject       string `json:"google_project"          jsonschema:"Google Cloud project ID,required"`
-	GoogleJSONKeyString string `json:"google_json_key_string" jsonschema:"Contents of the service account JSON key. Sent to GitLab and never shown back,required"`
+	GoogleJSONKeyString string `json:"google_json_key_string" jsonschema:"Contents of the service account JSON key. Sent to GitLab and never shown back,required" secret:"true"`
 }
 
 // GCSHMACConfiguration reaches a Google Cloud Storage bucket with
 // S3-interoperability HMAC keys.
 type GCSHMACConfiguration struct {
 	AccessKeyID     string `json:"google_storage_access_key_id"     jsonschema:"HMAC access key ID,required"`
-	SecretAccessKey string `json:"google_storage_secret_access_key" jsonschema:"HMAC secret. Sent to GitLab and never shown back,required"`
+	SecretAccessKey string `json:"google_storage_secret_access_key" jsonschema:"HMAC secret. Sent to GitLab and never shown back,required" secret:"true"`
 	Region          string `json:"region"                           jsonschema:"Region of the bucket,required"`
 	PathStyle       *bool  `json:"path_style,omitempty"             jsonschema:"Use path-style URLs instead of virtual-hosted-style ones. GitLab defaults to true"`
 }

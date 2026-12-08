@@ -570,23 +570,11 @@ func buildInputSchemaForType(rt reflect.Type) map[string]any {
 	return schema
 }
 
-func markWriteOnlySecretFields(schema map[string]any, rt reflect.Type) {
-	props, ok := schema["properties"].(map[string]any)
-	if !ok {
-		return
-	}
-	for _, name := range secretJSONFieldNames(rt) {
-		if prop, isPropertySchema := props[name].(map[string]any); isPropertySchema {
-			prop["writeOnly"] = true
-		}
-	}
-}
-
 // FieldTiers returns a map from top-level JSON field name to the minimum
 // licensing tier declared via the `tier:"premium"` / `tier:"ultimate"` struct
 // tag on the input/output type rt. Fields without a tier tag (the common case,
 // Free) are omitted. Anonymous embedded structs are flattened, mirroring the
-// JSON field promotion used by [secretJSONFieldNames]. The result drives
+// JSON field promotion encoding/json applies. The result drives
 // per-instance-tier schema pruning so Free/Premium instances never see fields
 // that require a higher tier.
 func FieldTiers(rt reflect.Type) map[string]string {
@@ -620,33 +608,6 @@ func FieldTiers(rt reflect.Type) map[string]string {
 		return nil
 	}
 	return tiers
-}
-
-func secretJSONFieldNames(rt reflect.Type) []string {
-	if rt.Kind() == reflect.Pointer {
-		rt = rt.Elem()
-	}
-	if rt.Kind() != reflect.Struct {
-		return nil
-	}
-	var names []string
-	for field := range rt.Fields() {
-		if field.PkgPath != "" && !field.Anonymous {
-			continue
-		}
-		jsonName := jsonFieldName(field)
-		if jsonName == "-" {
-			continue
-		}
-		if field.Anonymous && jsonName == "" {
-			names = append(names, secretJSONFieldNames(field.Type)...)
-			continue
-		}
-		if jsonName == "token" || jsonName == "signing_token" {
-			names = append(names, jsonName)
-		}
-	}
-	return names
 }
 
 func requiredJSONFieldNames(rt reflect.Type) []string {

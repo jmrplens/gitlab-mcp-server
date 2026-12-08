@@ -170,7 +170,7 @@ func GetGroupDatadog(ctx context.Context, client *gitlabclient.Client, input Get
 // setting is optional.
 type SetGroupDatadogInput struct {
 	GroupID toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
-	APIKey  string               `json:"api_key,omitempty" jsonschema:"Datadog API key (write-only. Never returned by the get endpoint). GitLab requires it on every update,required"`
+	APIKey  string               `json:"api_key,omitempty" jsonschema:"Datadog API key (write-only. Never returned by the get endpoint). GitLab requires it on every update,required" secret:"true"`
 	// The URL, the site and the three tags are pointers so the empty string
 	// that removes one reaches GitLab. Integrations::Datadog validates the
 	// tags not at all and the URL and the site allow_blank, requiring one of

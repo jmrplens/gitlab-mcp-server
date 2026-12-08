@@ -23,7 +23,7 @@ type SetJiraInput struct {
 	// requires the username only under basic authentication, which it
 	// answers itself (app/models/integrations/jira.rb, issue 1306).
 	Username                     *string  `json:"username,omitempty" jsonschema:"Jira username. Pass an empty string to remove it, which GitLab refuses under basic authentication. Omit the field to leave it untouched"`
-	Password                     string   `json:"password,omitempty" jsonschema:"Jira password or API token. GitLab requires it on every update,required"`
+	Password                     string   `json:"password,omitempty" jsonschema:"Jira password or API token. GitLab requires it on every update,required" secret:"true"`
 	Active                       *bool    `json:"active,omitempty" jsonschema:"Enable or disable the integration"`
 	APIURL                       *string  `json:"api_url,omitempty" jsonschema:"Jira API URL (overrides base URL). Pass an empty string to remove it. Omit the field to leave it untouched"`
 	JiraAuthType                 *int64   `json:"jira_auth_type,omitempty" jsonschema:"Jira auth type (0=basic, 1=token)"`

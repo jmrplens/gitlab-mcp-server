@@ -761,7 +761,7 @@ type RegisterInfoInput struct {
 
 // RegisterInput defines parameters for registering a new runner.
 type RegisterInput struct {
-	Token           string             `json:"token"                      jsonschema:"Registration token,required"`
+	Token           string             `json:"token"                      jsonschema:"Registration token,required" secret:"true"`
 	Description     string             `json:"description,omitempty"      jsonschema:"Runner description"`
 	Info            *RegisterInfoInput `json:"info,omitempty"             jsonschema:"Runner manager info hashmap (name, version, revision, platform, architecture)"`
 	Paused          *bool              `json:"paused,omitempty"           jsonschema:"Register in paused state"`
@@ -900,7 +900,7 @@ func DeleteByID(ctx context.Context, client *gitlabclient.Client, input DeleteBy
 
 // VerifyInput defines parameters for verifying a runner token.
 type VerifyInput struct {
-	Token string `json:"token" jsonschema:"Runner authentication token to verify,required"`
+	Token string `json:"token" jsonschema:"Runner authentication token to verify,required" secret:"true"`
 }
 
 // Verify checks whether a runner authentication token is valid.
@@ -971,7 +971,7 @@ func toAuthTokenOutput(t *gl.RunnerAuthenticationToken) AuthTokenOutput {
 // ResetAuthTokenByTokenInput defines parameters for resetting a runner's
 // authentication token with the token itself.
 type ResetAuthTokenByTokenInput struct {
-	Token string `json:"token" jsonschema:"Current runner authentication token, which the reset invalidates,required"`
+	Token string `json:"token" jsonschema:"Current runner authentication token, which the reset invalidates,required" secret:"true"`
 }
 
 // ResetAuthTokenByToken resets a runner's authentication token with the
@@ -999,7 +999,7 @@ func ResetAuthTokenByToken(ctx context.Context, client *gitlabclient.Client, inp
 // RouterDiscoveryInput defines parameters for discovering the Job Router a
 // runner connects to.
 type RouterDiscoveryInput struct {
-	Token string `json:"token" jsonschema:"Runner authentication token, sent as the Runner-Token header GitLab authenticates the runner by,required"`
+	Token string `json:"token" jsonschema:"Runner authentication token, sent as the Runner-Token header GitLab authenticates the runner by,required" secret:"true"`
 }
 
 // RouterDiscoveryOutput is the Job Router discovery information
@@ -1071,7 +1071,7 @@ func ListAll(ctx context.Context, client *gitlabclient.Client, input ListAllInpu
 
 // DeleteByTokenInput defines parameters for deleting a runner by its token.
 type DeleteByTokenInput struct {
-	Token string `json:"token" jsonschema:"Runner authentication token,required"`
+	Token string `json:"token" jsonschema:"Runner authentication token,required" secret:"true"`
 }
 
 // DeleteByToken deletes a registered runner using its authentication token.

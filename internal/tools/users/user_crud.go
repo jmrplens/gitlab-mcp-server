@@ -36,7 +36,7 @@ type CreateInput struct {
 	Email                          string `json:"email" jsonschema:"The user email address,required"`
 	Name                           string `json:"name" jsonschema:"The user display name,required"`
 	Username                       string `json:"username" jsonschema:"The username,required"`
-	Password                       string `json:"password,omitempty" jsonschema:"The user password (required unless reset_password or force_random_password is set)"`
+	Password                       string `json:"password,omitempty" jsonschema:"The user password (required unless reset_password or force_random_password is set)" secret:"true"`
 	ResetPassword                  *bool  `json:"reset_password,omitempty" jsonschema:"Send a password reset email instead of setting password"`
 	ForceRandomPassword            *bool  `json:"force_random_password,omitempty" jsonschema:"Set a random password instead of requiring one"`
 	SkipConfirmation               *bool  `json:"skip_confirmation,omitempty" jsonschema:"Skip confirmation email and activate user immediately"`
@@ -135,7 +135,7 @@ type ModifyInput struct {
 	Email               string  `json:"email,omitempty" jsonschema:"New email address"`
 	Name                string  `json:"name,omitempty" jsonschema:"New display name"`
 	Username            string  `json:"username,omitempty" jsonschema:"New username"`
-	Password            string  `json:"password,omitempty" jsonschema:"New password"`
+	Password            string  `json:"password,omitempty" jsonschema:"New password" secret:"true"`
 	Admin               *bool   `json:"admin,omitempty" jsonschema:"Grant or revoke admin privileges"`
 	Auditor             *bool   `json:"auditor,omitempty" tier:"premium" jsonschema:"Grant or revoke auditor privileges (Premium/Ultimate)"`
 	External            *bool   `json:"external,omitempty" jsonschema:"Mark or unmark as external"`

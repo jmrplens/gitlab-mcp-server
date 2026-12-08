@@ -35,7 +35,7 @@ const (
 
 // ImportFromGitHubInput represents input for importing a repository from GitHub.
 type ImportFromGitHubInput struct {
-	PersonalAccessToken string `json:"personal_access_token" jsonschema:"GitHub personal access token. Treat as secret: do not log or store it, and redact it in telemetry/errors,required"`
+	PersonalAccessToken string `json:"personal_access_token" jsonschema:"GitHub personal access token. Treat as secret: do not log or store it, and redact it in telemetry/errors,required" secret:"true"`
 	RepoID              int64  `json:"repo_id" jsonschema:"GitHub repository ID,required"`
 	NewName             string `json:"new_name,omitempty" jsonschema:"New name for the imported project"`
 	TargetNamespace     string `json:"target_namespace" jsonschema:"Target namespace for the imported project,required"`
@@ -163,7 +163,7 @@ func CancelGitHubImport(ctx context.Context, client *gitlabclient.Client, input 
 
 // ImportGistsInput represents input for importing GitHub gists as GitLab snippets.
 type ImportGistsInput struct {
-	PersonalAccessToken string `json:"personal_access_token" jsonschema:"GitHub personal access token. Treat as secret: do not log or store it, and redact it in telemetry/errors,required"`
+	PersonalAccessToken string `json:"personal_access_token" jsonschema:"GitHub personal access token. Treat as secret: do not log or store it, and redact it in telemetry/errors,required" secret:"true"`
 }
 
 // ImportGists imports GitHub gists into GitLab snippets.
@@ -191,7 +191,7 @@ func ImportGists(ctx context.Context, client *gitlabclient.Client, input ImportG
 // (all_or_none_of), and Atlassian disabled app passwords in June 2026, so the
 // pair could only make a call fail or be ignored.
 type ImportFromBitbucketCloudInput struct {
-	BitbucketAPIToken string `json:"bitbucket_api_token" jsonschema:"Bitbucket Cloud API token, which replaced app passwords. Treat as secret: do not log or store it, and redact it in telemetry/errors,required"`
+	BitbucketAPIToken string `json:"bitbucket_api_token" jsonschema:"Bitbucket Cloud API token, which replaced app passwords. Treat as secret: do not log or store it, and redact it in telemetry/errors,required" secret:"true"`
 	BitbucketEmail    string `json:"bitbucket_email" jsonschema:"Atlassian account email the API token belongs to,required"`
 	RepoPath          string `json:"repo_path" jsonschema:"Bitbucket repository path (e.g. owner/repo),required"`
 	TargetNamespace   string `json:"target_namespace" jsonschema:"Target namespace for the imported project,required"`
@@ -258,9 +258,9 @@ func ImportFromBitbucketCloud(ctx context.Context, client *gitlabclient.Client, 
 
 // ImportFromBitbucketServerInput represents input for importing from Bitbucket Server.
 type ImportFromBitbucketServerInput struct {
-	BitbucketServerURL      string `json:"bitbucket_server_url" jsonschema:"Bitbucket Server URL,required"`
+	BitbucketServerURL      string `json:"bitbucket_server_url" jsonschema:"Bitbucket Server URL,required" secret:"url"`
 	BitbucketServerUsername string `json:"bitbucket_server_username" jsonschema:"Bitbucket Server username,required"`
-	PersonalAccessToken     string `json:"personal_access_token" jsonschema:"Bitbucket Server personal access token. Treat as secret: do not log or store it, and redact it in telemetry/errors,required"`
+	PersonalAccessToken     string `json:"personal_access_token" jsonschema:"Bitbucket Server personal access token. Treat as secret: do not log or store it, and redact it in telemetry/errors,required" secret:"true"`
 	BitbucketServerProject  string `json:"bitbucket_server_project" jsonschema:"Bitbucket Server project key,required"`
 	BitbucketServerRepo     string `json:"bitbucket_server_repo" jsonschema:"Bitbucket Server repository slug,required"`
 	NewName                 string `json:"new_name,omitempty" jsonschema:"New name for the imported project"`

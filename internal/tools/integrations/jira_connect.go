@@ -31,7 +31,7 @@ const hintJiraConnectSubscribe = "the jwt must be the token the GitLab for Jira 
 // the Jira app issued. The JWT authenticates the installation, so it is a
 // credential: the handler sends it to GitLab and never returns it.
 type JiraConnectSubscribeInput struct {
-	JWT           string `json:"jwt"            jsonschema:"JWT the GitLab for Jira Cloud app issued, signed with the installation's shared secret,required"`
+	JWT           string `json:"jwt"            jsonschema:"JWT the GitLab for Jira Cloud app issued, signed with the installation's shared secret,required" secret:"true"`
 	NamespacePath string `json:"namespace_path" jsonschema:"Full path of the group or user namespace to subscribe, such as my-group,required"`
 }
 
