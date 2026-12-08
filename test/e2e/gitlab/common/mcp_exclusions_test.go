@@ -51,32 +51,32 @@ func TestExcludeTools_RemovesTheActionFromEveryRequestPath(t *testing.T) {
 		ExcludeTools: []string{excludedGroup},
 	})
 
-	t.Run("the action is not served", func(t *testing.T) {
+	e.Run("the action is not served", func(e *harness.Env) {
 		if s.Serves(issueListAction) {
-			t.Errorf("%s is still served after its group was excluded", issueListAction)
+			e.T.Errorf("%s is still served after its group was excluded", issueListAction)
 		}
 		// Withheld asserts the refusal a caller actually meets, which is what
 		// a model reads to decide the server cannot do this.
-		if refusal := harness.Withheld(s, issueListAction, map[string]any{"project_id": "1"}); refusal == "" {
-			t.Error("the withheld action was refused with no message, so a caller learns nothing from it")
+		if refusal := harness.Withheld(s.In(e), issueListAction, map[string]any{"project_id": "1"}); refusal == "" {
+			e.T.Error("the withheld action was refused with no message, so a caller learns nothing from it")
 		}
 	})
 
-	t.Run("no resource serves the same objects", func(t *testing.T) {
+	e.Run("no resource serves the same objects", func(e *harness.Env) {
 		for _, uri := range s.Resources() {
 			if uri == "gitlab://project/{project_id}/issues" {
-				t.Errorf("resource %q survives an exclusion that removed the action serving the same data", uri)
+				e.T.Errorf("resource %q survives an exclusion that removed the action serving the same data", uri)
 			}
 		}
 	})
 
-	t.Run("the completion for its argument answers nothing", func(t *testing.T) {
+	e.Run("the completion for its argument answers nothing", func(e *harness.Env) {
 		// The completion reaches GitLab on the caller's own credential, so an
 		// excluded listing must not be enumerable through it. An empty answer
 		// is the whole assertion: the completion contract is never to block a
 		// client, so it withholds rather than refuses.
-		if values := s.CompletePrompt("summarize_open_mrs", "issue_iid", ""); len(values) != 0 {
-			t.Errorf("the issue completion answered %v after the group was excluded", values)
+		if values := s.In(e).CompletePrompt("summarize_open_mrs", "issue_iid", ""); len(values) != 0 {
+			e.T.Errorf("the issue completion answered %v after the group was excluded", values)
 		}
 	})
 }

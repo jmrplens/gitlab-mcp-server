@@ -45,15 +45,15 @@ func TestTierPin_ServesTheCatalogOfThePinnedTier(t *testing.T) {
 
 	counts := make(map[harness.TierPin]int, len(harness.AllTierPins()))
 	for _, pin := range harness.AllTierPins() {
-		t.Run(pin.String(), func(t *testing.T) {
+		e.Run(pin.String(), func(e *harness.Env) {
 			s := e.Session(harness.ServerConfig{Surface: harness.SurfaceDynamic, Tier: pin})
 
 			if got := s.Tier(); got != want[pin] {
-				t.Fatalf("a session pinned to %q serves tier %s, want %s", pin, got, want[pin])
+				e.T.Fatalf("a session pinned to %q serves tier %s, want %s", pin, got, want[pin])
 			}
 			counts[pin] = len(s.Actions())
 			if counts[pin] == 0 {
-				t.Fatalf("a session pinned to %q reaches no action at all", pin)
+				e.T.Fatalf("a session pinned to %q reaches no action at all", pin)
 			}
 		})
 	}

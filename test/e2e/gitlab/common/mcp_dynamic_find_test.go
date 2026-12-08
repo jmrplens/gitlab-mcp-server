@@ -175,31 +175,34 @@ func TestDynamic_DomainCoverage(t *testing.T) {
 	project := fixture.NewProject(e, fixture.WithNamePrefix("dyndomain"))
 	s := e.On(harness.SurfaceDynamic)
 
-	t.Run("issue.create", func(t *testing.T) {
-		_ = findAction(e, s, "create an issue in a project", actionIssueCreate)
+	e.Run("issue.create", func(e *harness.Env) {
+		session := s.In(e)
+		_ = findAction(e, session, "create an issue in a project", actionIssueCreate)
 		const title = "dynamic surface issue"
-		out := harness.Do[issues.Output](s, actionIssueCreate, map[string]any{"project_id": project.IDParam(), "title": title})
+		out := harness.Do[issues.Output](session, actionIssueCreate, map[string]any{"project_id": project.IDParam(), "title": title})
 		if out.Title != title || out.IID == 0 {
-			t.Errorf("issue.create answered title=%q iid=%d, want %q and a real IID", out.Title, out.IID, title)
+			e.T.Errorf("issue.create answered title=%q iid=%d, want %q and a real IID", out.Title, out.IID, title)
 		}
 	})
 
-	t.Run("merge_request.list", func(t *testing.T) {
-		_ = findAction(e, s, "list the merge requests of a project", actionMergeRequestList)
-		out := harness.Do[mergerequests.ListOutput](s, actionMergeRequestList, map[string]any{"project_id": project.IDParam()})
+	e.Run("merge_request.list", func(e *harness.Env) {
+		session := s.In(e)
+		_ = findAction(e, session, "list the merge requests of a project", actionMergeRequestList)
+		out := harness.Do[mergerequests.ListOutput](session, actionMergeRequestList, map[string]any{"project_id": project.IDParam()})
 		if out.MergeRequests == nil {
-			t.Error("merge_request.list answered a nil list rather than an empty one")
+			e.T.Error("merge_request.list answered a nil list rather than an empty one")
 		}
 	})
 
-	t.Run("pipeline.create", func(t *testing.T) {
+	e.Run("pipeline.create", func(e *harness.Env) {
+		session := s.In(e)
 		fixture.CIFile(e, project)
-		_ = findAction(e, s, "create a new pipeline for a project ref", actionPipelineCreate)
-		out := harness.Do[pipelines.DetailOutput](s, actionPipelineCreate, map[string]any{
+		_ = findAction(e, session, "create a new pipeline for a project ref", actionPipelineCreate)
+		out := harness.Do[pipelines.DetailOutput](session, actionPipelineCreate, map[string]any{
 			"project_id": project.IDParam(), "ref": project.DefaultBranch,
 		})
 		if out.ID == 0 {
-			t.Errorf("pipeline.create answered %+v, want a pipeline with an id", out)
+			e.T.Errorf("pipeline.create answered %+v, want a pipeline with an id", out)
 		}
 	})
 }

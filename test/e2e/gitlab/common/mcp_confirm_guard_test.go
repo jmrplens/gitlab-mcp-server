@@ -39,23 +39,23 @@ func TestConfirmGuard_DestructiveActionFailsClosed(t *testing.T) {
 			s := e.On(surface)
 			project := fixture.NewProject(e, fixture.WithNamePrefix("confirm"))
 
-			t.Run("BlockedWithoutConfirm", func(t *testing.T) {
-				refused := harness.Refused(s, actionProjectDelete, map[string]any{"project_id": project.IDParam()},
+			e.Run("BlockedWithoutConfirm", func(e *harness.Env) {
+				refused := harness.Refused(s.In(e), actionProjectDelete, map[string]any{"project_id": project.IDParam()},
 					harness.FailureNeedsConfirmation, harness.WithoutConfirmation())
 				if !strings.Contains(strings.ToLower(refused), "confirm=true") {
-					t.Errorf("the guard refusal does not tell the caller to re-send with confirm=true: %s", firstLine(refused))
+					e.T.Errorf("the guard refusal does not tell the caller to re-send with confirm=true: %s", firstLine(refused))
 				}
 			})
 
-			t.Run("StillExists", func(t *testing.T) {
-				got := harness.Do[projects.Output](s, actionProjectGet, map[string]any{"project_id": project.IDParam()})
+			e.Run("StillExists", func(e *harness.Env) {
+				got := harness.Do[projects.Output](s.In(e), actionProjectGet, map[string]any{"project_id": project.IDParam()})
 				if got.ID != project.ID {
-					t.Errorf("project.get after the blocked delete answered %d, want %d", got.ID, project.ID)
+					e.T.Errorf("project.get after the blocked delete answered %d, want %d", got.ID, project.ID)
 				}
 			})
 
-			t.Run("ConfirmExecutes", func(t *testing.T) {
-				harness.DoVoid(s, actionProjectDelete, map[string]any{"project_id": project.IDParam()})
+			e.Run("ConfirmExecutes", func(e *harness.Env) {
+				harness.DoVoid(s.In(e), actionProjectDelete, map[string]any{"project_id": project.IDParam()})
 			})
 		})
 }
