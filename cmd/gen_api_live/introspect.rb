@@ -1069,7 +1069,11 @@ class AuthenticationWalk
       next unless item.is_a?(Array)
 
       operation, calldata = item
-      calls << [operation, calldata, line] if calldata.is_a?(Hash) && calldata[:mid] && !skipped[index]
+      # A call names its method in the calldata's mid, but super does not:
+      # Ruby leaves mid nil on an invokesuper, the method being the one of
+      # the same name above, so it is kept by its operation instead.
+      named = calldata.is_a?(Hash) && (calldata[:mid] || operation == :invokesuper)
+      calls << [operation, calldata, line] if named && !skipped[index]
       jump_targets(item).each do |label|
         target = labels[label]
         (index + 1...target).each { |at| skipped[at] = true } if target && target > index
@@ -1118,7 +1122,8 @@ class AuthenticationWalk
     if operation == :invokesuper
       parent = owner.respond_to?(:super_method) ? owner.super_method : nil
       below = parent && gitlab_method?(parent) ? chain_below(parent) : nil
-      return below && [called.to_s] + below
+      # The call is written super, and its calldata names no method.
+      return below && ["super"] + below
     end
     return nil if (calldata[:flag].to_i & VM_CALL_FCALL).zero?
     return [called.to_s] if called == AUTHENTICATE

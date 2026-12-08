@@ -260,10 +260,12 @@ func TestEvaluate_ARouteThatAuthenticates_IsServedOnTheGrantAlone(t *testing.T) 
 		t.Run(tc.name, func(t *testing.T) {
 			authority := Evaluate(tc.table, tc.grant)
 			for id, want := range tc.want {
-				got := authority.Decide(id)
-				if got.Listed != want.listed || got.Callable != want.callable {
-					t.Errorf("%s: listed %v callable %v, want %v %v", id, got.Listed, got.Callable, want.listed, want.callable)
-				}
+				t.Run(id, func(t *testing.T) {
+					got := authority.Decide(id)
+					if got.Listed != want.listed || got.Callable != want.callable {
+						t.Errorf("listed %v callable %v, want %v %v", got.Listed, got.Callable, want.listed, want.callable)
+					}
+				})
 			}
 		})
 	}
@@ -315,9 +317,11 @@ func TestEvaluate_APathMixingAnAuthenticatingRoute_JudgesEachOperationOnItsOwn(t
 		t.Run(tc.name, func(t *testing.T) {
 			authority := Evaluate(table, tc.grant)
 			for _, id := range []string{"zz.public_then_user", "zz.user_then_public"} {
-				if got := authority.Decide(id); got.Listed || got.Callable != tc.callable {
-					t.Errorf("%s: listed %v callable %v, want unlisted and callable %v", id, got.Listed, got.Callable, tc.callable)
-				}
+				t.Run(id, func(t *testing.T) {
+					if got := authority.Decide(id); got.Listed || got.Callable != tc.callable {
+						t.Errorf("listed %v callable %v, want unlisted and callable %v", got.Listed, got.Callable, tc.callable)
+					}
+				})
 			}
 		})
 	}

@@ -15,6 +15,7 @@ import (
 	"testing"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/finegrained"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/freshness"
 )
 
 // TestTable_IsTheSameTableOnEveryCall verifies every reader shares the one
@@ -336,6 +337,9 @@ func TestTable_NamesTheRoutesTheHandlersSend(t *testing.T) {
 // because it authenticates on some requests only: a walk that started
 // reading it as unconditional would move the mark with every gate green.
 func TestTable_MarksTheRoutesThatAuthenticate(t *testing.T) {
+	// The committed table_gen.go is what this reads, so a layer of a stack
+	// that leaves it for the top to regenerate defers the comparison.
+	freshness.SkipIfDeferred(t)
 	for name, want := range map[string]bool{
 		"GET /projects/:id/issues/:issue_iid/links": true,
 		"GET /projects/:id/issues/:issue_iid":       false,
@@ -361,6 +365,7 @@ func TestTable_MarksTheRoutesThatAuthenticate(t *testing.T) {
 // route serves an anonymous request, is left out of the listing and still
 // handed to GitLab, which serves it on a public project.
 func TestTable_PublicIssueLinks_AreRefusedToAGrantThatLacksThem(t *testing.T) {
+	freshness.SkipIfDeferred(t)
 	authority := finegrained.Evaluate(Table(), finegrained.Grant{Scopes: []finegrained.Scope{}})
 
 	t.Run("issue.link_list", func(t *testing.T) {

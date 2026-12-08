@@ -6,6 +6,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -252,6 +253,141 @@ func TestIntrospectScript_SpellsEveryAuthenticationTheGateReads(t *testing.T) {
 				t.Errorf("introspect.rb does not spell %q, which the gate reads", spelled)
 			}
 		})
+	}
+}
+
+// authenticationWalkStubs stand in for what introspect.rb's walk reads from
+// the rest of the script and from a booted GitLab: every method with a source
+// file counts as GitLab's own, and the text of a line is not read.
+const authenticationWalkStubs = `ISEQ_FORMAT = "YARVInstructionSequence/SimpleDataFormat"
+VM_CALL_FCALL = 1 << 2
+def squeeze(text)
+  text.to_s.strip
+end
+def repo_relative(path)
+  File.basename(path.to_s)
+end
+def line_text(_path, _line)
+  ""
+end
+def iseq_array?(value)
+  value.is_a?(Array) && value.first == ISEQ_FORMAT
+end
+def gitlab_method?(method)
+  !method.source_location.nil?
+end
+`
+
+// authenticationWalkFixture defines the helpers the walk is run against, one
+// per form of Ruby the walk has to read, and prints, for each case, the calls
+// of the site the walk finds in a block calling its helper, or nil.
+const authenticationWalkFixture = `module BaseHelpers
+  def by_super
+    authenticate!
+  end
+end
+module Helpers
+  include BaseHelpers
+  def direct
+    authenticate!
+  end
+  def by_super
+    super
+  end
+  def by_chain
+    direct
+  end
+  def behind_branch(flag = rand > 2)
+    authenticate! if flag
+  end
+  def after_return(flag = rand > 2)
+    return if flag
+    authenticate!
+  end
+  def after_rescue
+    begin
+      Integer("x")
+    rescue ArgumentError
+      nil
+    end
+    authenticate!
+  end
+  def non_get
+    authenticate_non_get!
+  end
+end
+class Host
+  include Helpers
+end
+[
+  ["direct", "GET", proc { direct }],
+  ["by_super", "GET", proc { by_super }],
+  ["by_chain", "GET", proc { by_chain }],
+  ["behind_branch", "GET", proc { behind_branch }],
+  ["after_return", "GET", proc { after_return }],
+  ["after_rescue", "GET", proc { after_rescue }],
+  ["non_get on GET", "GET", proc { non_get }],
+  ["non_get on POST", "POST", proc { non_get }],
+].each do |name, method, block|
+  site = AuthenticationWalk.new(Host, method).site(block, "endpoint")
+  puts "#{name}=#{site ? site["calls"].join(">") : "nil"}"
+end
+`
+
+// authenticationWalkSource is introspect.rb's AuthenticationWalk with the
+// constants it reads, from AUTHENTICATE to the end of the class, which runs
+// on its own beside [authenticationWalkStubs].
+func authenticationWalkSource(t *testing.T) string {
+	t.Helper()
+	start := strings.Index(introspectScript, "\nAUTHENTICATE = :authenticate!")
+	class := strings.Index(introspectScript, "\nclass AuthenticationWalk")
+	if start < 0 || class < start {
+		t.Fatal("introspect.rb holds no AUTHENTICATE constant before class AuthenticationWalk")
+	}
+	end := strings.Index(introspectScript[class:], "\nend\n")
+	if end < 0 {
+		t.Fatal("introspect.rb's class AuthenticationWalk is never closed")
+	}
+	return introspectScript[start : class+end+len("\nend\n")]
+}
+
+// TestAuthenticationWalk_RubyForms_AreReadAsTheyRun runs introspect.rb's
+// AuthenticationWalk itself, with Ruby, over helpers written in each form it
+// has to read: authenticate! called directly, through another helper, and
+// through super, which Ruby compiles with no method name in its calldata, all
+// authenticate every request; behind a branch, after an early return and
+// after a rescue clause it does not; and authenticate_non_get! does only on a
+// route mounted for a method other than GET or HEAD. The count floors and the
+// table checks read the walk's output over all of GitLab; this reads how it
+// takes each form apart. Without Ruby on the path the test is skipped.
+func TestAuthenticationWalk_RubyForms_AreReadAsTheyRun(t *testing.T) {
+	t.Parallel()
+	ruby, err := exec.LookPath("ruby")
+	if err != nil {
+		t.Skip("ruby is not installed")
+	}
+	dir := t.TempDir()
+	script := authenticationWalkStubs + authenticationWalkSource(t) + "\n" + authenticationWalkFixture
+	path := filepath.Join(dir, "walk.rb")
+	if err = os.WriteFile(path, []byte(script), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out, err := exec.CommandContext(t.Context(), ruby, "-W0", path).CombinedOutput()
+	if err != nil {
+		t.Fatalf("ruby %s: %v\n%s", path, err, out)
+	}
+	want := []string{
+		"direct=direct>authenticate!",
+		"by_super=by_super>super>authenticate!",
+		"by_chain=by_chain>direct>authenticate!",
+		"behind_branch=nil",
+		"after_return=nil",
+		"after_rescue=nil",
+		"non_get on GET=nil",
+		"non_get on POST=non_get>authenticate_non_get!",
+	}
+	if got := strings.Split(strings.TrimSpace(string(out)), "\n"); !reflect.DeepEqual(got, want) {
+		t.Errorf("the walk read the fixture as\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 }
 
