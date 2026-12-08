@@ -3451,7 +3451,7 @@ func TestUpdate_Removals_ReachTheWire(t *testing.T) {
 		{UpdateInput{IterationID: &zero}, wireCase{name: "iteration_id", widget: "iterationWidget", field: "iterationId", want: nil}},
 		{UpdateInput{StartDate: &empty}, wireCase{name: "start_date", widget: "startAndDueDateWidget", field: "startDate", want: nil}},
 		{UpdateInput{DueDate: &empty}, wireCase{name: "due_date", widget: "startAndDueDateWidget", field: "dueDate", want: nil}},
-		{UpdateInput{HealthStatus: &empty}, wireCase{name: "health_status", widget: "healthStatusWidget", field: "healthStatus", want: nil}},
+		{UpdateInput{ClearHealthStatus: true}, wireCase{name: "clear_health_status", widget: "healthStatusWidget", field: "healthStatus", want: nil}},
 		{UpdateInput{Description: &empty}, wireCase{name: "description", widget: "descriptionWidget", field: "description", want: ""}},
 		// A weight is removed by null and only by null: 0 is a weight, and
 		// GitLab refuses a weight widget without the key (issue 1390).

@@ -166,6 +166,10 @@ func TestGroupProtectedEnvSchemas_CarryTheTiersAndGitLabsEntryRules(t *testing.T
 // input schema the individual protect and update tools are served with, put
 // to the validator the SDK holds their arguments to: an entry GitLab takes
 // passes and one it refuses is refused, a null counting as a field left out.
+// A level outside GitLab's set passes the schema, which serves no enum of
+// integers (issue 1508), and is refused by the handler before any request, as
+// TestEveryUnservableEnum_IsRefusedByTheHandlerBeforeAnyRequest in
+// internal/tools holds for every such enum of the catalog.
 func TestGroupProtectedEnvSchemas_IndividualTool_HoldsEachEntry(t *testing.T) {
 	byTool := groupProtectedEnvSpecsByTool(t, ActionSpecs(okClient(t)))
 	maintainers := []any{map[string]any{"access_level": 40}}
@@ -189,7 +193,7 @@ func TestGroupProtectedEnvSchemas_IndividualTool_HoldsEachEntry(t *testing.T) {
 				{name: "no deploy access level", params: map[string]any{"deploy_access_levels": []any{}}},
 				{name: "a deploy entry naming nothing", params: map[string]any{"deploy_access_levels": []any{map[string]any{}}}},
 				{name: "a deploy entry naming a user and a group", params: map[string]any{"deploy_access_levels": []any{map[string]any{"user_id": 5, "group_id": 7}}}},
-				{name: "No access", params: map[string]any{"deploy_access_levels": []any{map[string]any{"access_level": 0}}}},
+				{name: "No access, which the handler refuses", params: map[string]any{"deploy_access_levels": []any{map[string]any{"access_level": 0}}}, wantValid: true},
 				{name: "an approval rule naming all three", params: map[string]any{"deploy_access_levels": maintainers, "approval_rules": []any{map[string]any{"access_level": 30, "user_id": 5, "group_id": 7, "required_approvals": 5}}}, wantValid: true},
 				{name: "an approval rule naming nothing", params: map[string]any{"deploy_access_levels": maintainers, "approval_rules": []any{map[string]any{"required_approvals": 1}}}},
 				{name: "an approval rule with a description GitLab drops", params: map[string]any{"deploy_access_levels": maintainers, "approval_rules": []any{map[string]any{"user_id": 5, "access_level_description": "Release managers"}}}},

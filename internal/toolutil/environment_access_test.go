@@ -223,15 +223,16 @@ func assertRefusal(t *testing.T, err error, want string) {
 // TestEnvironmentSchemaOverrides_StateTheRulesTheChecksHold verifies the
 // overrides the protect and the update actions of both packages carry, one by
 // one: the list a protect needs, what each entry names, and the values GitLab
-// takes, each nullable as the field it constrains is, since a null is a field
-// the request leaves out. A protect's approval rules require 1 to 5
-// approvals, and an update's only when _destroy does not remove the rule.
+// takes, without the null a nullable field does not need an enum to accept,
+// since a null is a field the request leaves out (issue 1508). A protect's
+// approval rules require 1 to 5 approvals, and an update's only when _destroy
+// does not remove the rule.
 func TestEnvironmentSchemaOverrides_StateTheRulesTheChecksHold(t *testing.T) {
 	values := []InputSchemaOverride{
-		SchemaPropertyOverride("deploy_access_levels.access_level", map[string]any{"enum": []any{20, 30, 40, 60, nil}}),
-		SchemaPropertyOverride("deploy_access_levels.group_inheritance_type", map[string]any{"enum": []any{int64(0), int64(1), nil}}),
-		SchemaPropertyOverride("approval_rules.access_level", map[string]any{"enum": []any{20, 30, 40, 60, nil}}),
-		SchemaPropertyOverride("approval_rules.group_inheritance_type", map[string]any{"enum": []any{int64(0), int64(1), nil}}),
+		SchemaPropertyOverride("deploy_access_levels.access_level", map[string]any{"enum": []any{20, 30, 40, 60}}),
+		SchemaPropertyOverride("deploy_access_levels.group_inheritance_type", map[string]any{"enum": []any{int64(0), int64(1)}}),
+		SchemaPropertyOverride("approval_rules.access_level", map[string]any{"enum": []any{20, 30, 40, 60}}),
+		SchemaPropertyOverride("approval_rules.group_inheritance_type", map[string]any{"enum": []any{int64(0), int64(1)}}),
 		SchemaPropertyOverride("required_approval_count", map[string]any{"minimum": 0, "maximum": 0}),
 	}
 	grantees := []string{"access_level", "user_id", "group_id"}

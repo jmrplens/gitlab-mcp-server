@@ -185,6 +185,11 @@ func TestProtectedEnvironmentSchemas_CarryGitLabsEntryRules(t *testing.T) {
 // input schema the individual protect and update tools are served with, put
 // to the validator the SDK holds their arguments to: an entry GitLab takes
 // passes and one it refuses is refused, a null counting as a field left out.
+// A level or an inheritance type outside GitLab's set passes the schema,
+// which serves no enum of integers (issue 1508), and is refused by the
+// handler before any request, as
+// TestEveryUnservableEnum_IsRefusedByTheHandlerBeforeAnyRequest in
+// internal/tools holds for every such enum of the catalog.
 func TestProtectedEnvironmentSchemas_IndividualTool_HoldsEachEntry(t *testing.T) {
 	byTool := protectedEnvironmentSpecsByTool(t, ActionSpecs(testutil.NewTestClient(t, protectedEnvironmentsActionHandler())))
 	maintainers := []any{map[string]any{"access_level": 40}}
@@ -204,8 +209,8 @@ func TestProtectedEnvironmentSchemas_IndividualTool_HoldsEachEntry(t *testing.T)
 				{name: "no deploy access level", params: map[string]any{"deploy_access_levels": []any{}}},
 				{name: "a deploy entry naming nothing", params: map[string]any{"deploy_access_levels": []any{map[string]any{}}}},
 				{name: "a deploy entry naming a role and a user", params: map[string]any{"deploy_access_levels": []any{map[string]any{"access_level": 40, "user_id": 5}}}},
-				{name: "No access", params: map[string]any{"deploy_access_levels": []any{map[string]any{"access_level": 0}}}},
-				{name: "an inheritance GitLab does not take", params: map[string]any{"deploy_access_levels": []any{map[string]any{"group_id": 7, "group_inheritance_type": 2}}}},
+				{name: "No access, which the handler refuses", params: map[string]any{"deploy_access_levels": []any{map[string]any{"access_level": 0}}}, wantValid: true},
+				{name: "an inheritance GitLab does not take, which the handler refuses", params: map[string]any{"deploy_access_levels": []any{map[string]any{"group_id": 7, "group_inheritance_type": 2}}}, wantValid: true},
 				{name: "an approval rule naming a user and two approvals", params: map[string]any{"deploy_access_levels": maintainers, "approval_rules": []any{map[string]any{"user_id": 5, "required_approvals": 2}}}, wantValid: true},
 				{name: "an approval rule naming a role and a group", params: map[string]any{"deploy_access_levels": maintainers, "approval_rules": []any{map[string]any{"access_level": 30, "group_id": 7}}}, wantValid: true},
 				{name: "an approval rule naming nothing", params: map[string]any{"deploy_access_levels": maintainers, "approval_rules": []any{map[string]any{"required_approvals": 2}}}},

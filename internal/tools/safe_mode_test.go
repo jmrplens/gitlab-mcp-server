@@ -284,7 +284,7 @@ func TestSafeModeHandler_RecordsTheInterceptionAsARefusal(t *testing.T) {
 	recorder := recordSpans(t)
 	handler := mcpotel.Middleware(mcpotel.Options{Surface: "individual"})(
 		func(ctx context.Context, _ string, req mcp.Request) (mcp.Result, error) {
-			return safeModeHandler("gitlab_issue_create", nil)(ctx, req.(*mcp.CallToolRequest))
+			return safeModeHandler("gitlab_issue_create", toolutil.ActionRoute{})(ctx, req.(*mcp.CallToolRequest))
 		},
 	)
 	req := &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Name: "gitlab_issue_create", Arguments: json.RawMessage(`{"project_id":"1"}`)}}
@@ -304,7 +304,7 @@ func TestSafeModeHandler_RecordsTheInterceptionAsARefusal(t *testing.T) {
 // TestSafeModeHandler_MarshalError verifies invalid raw arguments are surfaced
 // as an MCP tool error result rather than a Go error.
 func TestSafeModeHandler_MarshalError(t *testing.T) {
-	handler := safeModeHandler("gitlab_bad_args", nil)
+	handler := safeModeHandler("gitlab_bad_args", toolutil.ActionRoute{})
 	result, err := handler(context.Background(), &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{
 		Name:      "gitlab_bad_args",
 		Arguments: json.RawMessage(`{`),
@@ -410,7 +410,7 @@ func TestSafeMode_SecretParams_RedactedOnEverySurface(t *testing.T) {
 		t.Fatalf("BuildActionCatalog() error = %v", err)
 	}
 	previewed := catalog.WithSafeModePreviews()
-	inputTypes := SafeModeInputTypes(config.ToolSurfaceIndividual, catalog)
+	routes := SafeModeRoutes(config.ToolSurfaceIndividual, catalog)
 	cases := []struct {
 		action  actioncatalog.ActionID
 		tool    string
@@ -440,12 +440,12 @@ func TestSafeMode_SecretParams_RedactedOnEverySurface(t *testing.T) {
 				checkSecretPreview(t, "dispatcher", echoed, tc.secrets, tc.kept)
 			})
 			t.Run("individual wrapped", func(t *testing.T) {
-				if inputTypes[tc.tool] == nil {
-					t.Fatalf("SafeModeInputTypes names no input type for %s", tc.tool)
+				if routes[tc.tool].InputType == nil {
+					t.Fatalf("SafeModeRoutes names no input type for %s", tc.tool)
 				}
 				server := mcp.NewServer(&mcp.Implementation{Name: "test", Version: "0"}, &mcp.ServerOptions{SchemaCache: testSchemaCache})
 				RegisterIndividualCatalogTools(server, catalog, IndividualCatalogRegisterOptions{AllowedToolNames: []string{tc.tool}})
-				if wrapped := WrapMutatingToolsForSafeModeExcept(t.Context(), server, nil, inputTypes); wrapped != 1 {
+				if wrapped := WrapMutatingToolsForSafeModeExcept(t.Context(), server, nil, routes); wrapped != 1 {
 					t.Fatalf("wrapped %d tools, want %s alone", wrapped, tc.tool)
 				}
 				checkSecretPreview(t, "individual", extractText(t, callTool(t, server, tc.tool, json.RawMessage(tc.params))), tc.secrets, tc.kept)
@@ -527,20 +527,20 @@ func checkSecretPreview(t *testing.T, surface, echoed string, secrets, kept []st
 	}
 }
 
-// TestSafeModeInputTypes_MapsWhatTheWrapperCanWrap verifies the map
+// TestSafeModeRoutes_MapsWhatTheWrapperCanWrap verifies the map
 // [WrapMutatingToolsForSafeModeExcept] redacts by: every standalone utility
 // on every surface, by its tool name, and on the individual surface every
 // projected tool to the input of the action registration bound it to, the
 // first in registration order, so a name two actions declare redacts by the
 // action that runs. The meta surface maps no catalog group, since its
 // dispatchers are exempt from wrapping and preview per action.
-func TestSafeModeInputTypes_MapsWhatTheWrapperCanWrap(t *testing.T) {
+func TestSafeModeRoutes_MapsWhatTheWrapperCanWrap(t *testing.T) {
 	catalog, err := BuildActionCatalog(UnboundClient(false), ActionCatalogOptions{Tier: edition.Ultimate, IncludeMCP: true})
 	if err != nil {
 		t.Fatalf("BuildActionCatalog() error = %v", err)
 	}
-	individual := SafeModeInputTypes(config.ToolSurfaceIndividual, catalog)
-	meta := SafeModeInputTypes(config.ToolSurfaceMeta, catalog)
+	individual := routeInputTypes(SafeModeRoutes(config.ToolSurfaceIndividual, catalog))
+	meta := routeInputTypes(SafeModeRoutes(config.ToolSurfaceMeta, catalog))
 	for _, spec := range StandaloneSurfaceToolSpecs(UnboundClient(false)) {
 		t.Run(spec.Name, func(t *testing.T) {
 			for surface, types := range map[string]map[string]reflect.Type{"individual": individual, "meta": meta} {
@@ -562,6 +562,63 @@ func TestSafeModeInputTypes_MapsWhatTheWrapperCanWrap(t *testing.T) {
 	checkIndividualMapAgainstRegistration(t, catalog, individual)
 	if _, mapped := meta["gitlab_ci_variable"]; mapped {
 		t.Error("meta maps the gitlab_ci_variable dispatcher, which the wrapper exempts")
+	}
+}
+
+// routeInputTypes returns the input type of each route of routes, by tool
+// name, which is what the preview redacts by.
+func routeInputTypes(routes map[string]toolutil.ActionRoute) map[string]reflect.Type {
+	types := make(map[string]reflect.Type, len(routes))
+	for name, route := range routes {
+		types[name] = route.InputType
+	}
+	return types
+}
+
+// TestSafeMode_UnservableEnum_RefusedOnTheWrappedIndividualTool verifies
+// issue 1508 on the individual surface as the server serves it in safe mode,
+// where the wrapper replaces the catalog handler and its enum guard: a member
+// added with an access level no served schema lists (35) is refused as the
+// guard refuses it, whether the arguments come as an object or as a JSON
+// string holding one, rather than previewed as a call that would run, while a
+// level the enum lists is previewed.
+func TestSafeMode_UnservableEnum_RefusedOnTheWrappedIndividualTool(t *testing.T) {
+	catalog, err := BuildActionCatalog(UnboundClient(false), ActionCatalogOptions{Tier: edition.Ultimate, IncludeMCP: true})
+	if err != nil {
+		t.Fatalf("BuildActionCatalog() error = %v", err)
+	}
+	const tool = "gitlab_project_member_add"
+	server := mcp.NewServer(&mcp.Implementation{Name: "test", Version: "0"}, &mcp.ServerOptions{SchemaCache: testSchemaCache})
+	RegisterIndividualCatalogTools(server, catalog, IndividualCatalogRegisterOptions{AllowedToolNames: []string{tool}})
+	if wrapped := WrapMutatingToolsForSafeModeExcept(t.Context(), server, nil, SafeModeRoutes(config.ToolSurfaceIndividual, catalog)); wrapped != 1 {
+		t.Fatalf("wrapped %d tools, want %s alone", wrapped, tool)
+	}
+	object := `{"project_id":"7","user_id":3,"access_level":35}`
+	stringified, err := json.Marshal(object)
+	if err != nil {
+		t.Fatalf("marshal arguments as a string: %v", err)
+	}
+	cases := []struct {
+		name      string
+		arguments json.RawMessage
+		refused   bool
+	}{
+		{name: "level no served schema lists", arguments: json.RawMessage(object), refused: true},
+		{name: "level no served schema lists, stringified", arguments: stringified, refused: true},
+		{name: "level the enum lists", arguments: json.RawMessage(`{"project_id":"7","user_id":3,"access_level":30}`)},
+		{name: "arguments that hold no object", arguments: json.RawMessage(`[35]`)},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			text := extractText(t, callTool(t, server, tool, tc.arguments))
+			previewed := strings.Contains(text, toolutil.SafeModeHint)
+			if previewed == tc.refused {
+				t.Errorf("%s answered (previewed %v), want refused %v:\n%s", tool, previewed, tc.refused, text)
+			}
+			if tc.refused && !strings.Contains(text, "access_level") {
+				t.Errorf("%s refusal does not name access_level:\n%s", tool, text)
+			}
+		})
 	}
 }
 

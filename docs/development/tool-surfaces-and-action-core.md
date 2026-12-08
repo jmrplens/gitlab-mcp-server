@@ -597,6 +597,59 @@ its tag or changing its mode fails even if the rule were narrowed again.
 itself to planted inputs, one per reason, so a narrowed rule cannot pass on
 the catalog alone.
 
+### Served enums
+
+Every `enum` a served input schema carries, at any depth, is a list of
+non-empty strings. Gemini's function declarations take a tool's schema either
+as JSON Schema or mapped onto Gemini's own OpenAPI-style `parameters`, whose
+`enum` holds strings only, and a client making that mapping has its whole
+request refused with a 400 for an enum on an integer (`enum: only allowed for
+STRING type`) or an empty string in one (`enum[0]: cannot be empty`), so one
+such property among the tools it lists makes every call fail (issue 1508).
+The integer access levels, the protected environment levels that listed
+`null`, and the health status that listed `""` to remove it were the cases.
+
+The catalog keeps such an enum: the action's `Route.InputSchema`, find, the
+`gitlab://tools` manifest and the generated tool reference read it as data.
+The served copy does not: `individualInputSchema` and the meta `full`
+definitions drop it with `toolutil.dropUnservableEnums` and state its values
+in the property's description ("One of: 0, 30, 40."), unless the description
+already names every one, and the meta `compact` definition writes them as a
+description of its own. What holds a call to the set is the handler:
+`toolutil.NewActionSpec` wraps every route whose schema states such an enum
+with `guardUnservableEnums`, which reads the params as the handler decodes
+them (aliases resolved, numbers coerced) and refuses a value outside the set
+before the handler runs, naming the parameter, the value and the values it
+takes. An object or a list sent where a member belongs is named by its kind
+and a scalar is cut to 64 runes, since the dynamic and meta surfaces check no
+schema type and the refusal reaches the model and the log line. A null
+property is a parameter left out and is never refused; a null list element,
+which decodes to 0, is judged like any other value. This runs on every
+surface, the dynamic execute included, which validates nothing against a
+schema.
+
+Safe mode and the destructive confirmation answer without running the
+handler, so the guard's question is also asked before them: the individual
+dispatcher, the meta handler and the dynamic execute each call
+`toolutil.UnservableEnumRefusal` before the safe-mode preview and the
+confirmation, and refuse in the guard's words rather than preview a call that
+cannot run or ask a person to approve it. The handler keeps its guard as the
+backstop for a call that reaches it any other way.
+
+A value that used to be an enum member only to mean "remove" moves to a flag:
+`clear_health_status` on `group.epic_update` and `issue.work_item_update` removes the
+health status, is refused beside `health_status`, and an empty `health_status`
+is refused with a pointer to it.
+
+`TestEveryUnservableEnum_IsRefusedByTheHandlerBeforeAnyRequest` in
+`internal/tools` drives every such enum of the self-managed and GitLab.com
+Ultimate catalogs with a value outside it through the catalog handler and
+fails on one that sends a request or refuses without naming the parameter.
+`TestCreateServer_ServedInputSchemas_CarryOnlyStringEnums` in `cmd/server`
+lists the same surfaces and modes as the root-combinator case and fails on a
+served enum of any other kind, and `make check-surface-quality` gates the rule
+as `input-schema-enum` over the same listings as `input-schema-root`.
+
 ## Historical Duplication
 
 ADR-0005 consolidated many standalone meta-tools into broader domain meta-tools.

@@ -723,10 +723,13 @@ type UpdateInput struct {
 	// Weight tells null from absence, which a pointer cannot: null removes
 	// the weight, 0 is a weight of its own (issue 1390).
 	Weight       toolutil.Nullable[int64] `json:"weight,omitzero" tier:"premium" jsonschema:"Weight of the work item, 0 or higher. 0 is a weight of its own. Pass null to remove the weight. Omit the field to leave it untouched"`
-	HealthStatus *string                  `json:"health_status,omitempty" tier:"ultimate" jsonschema:"Health status (onTrack/needsAttention/atRisk). Pass an empty string to remove the health status. Omit the field to leave it untouched"`
-	IterationID  *int64                   `json:"iteration_id,omitempty" tier:"premium" jsonschema:"Global ID of the iteration. Pass 0 to remove the work item from its iteration. Omit the field to leave it untouched"`
-	Color        string                   `json:"color,omitempty" tier:"premium" jsonschema:"Color hex code (e.g. #fefefe)"`
-	Status       string                   `json:"status,omitempty" tier:"premium" jsonschema:"Work item status: TODO, IN_PROGRESS, DONE, WONT_DO, or DUPLICATE"`
+	HealthStatus *string                  `json:"health_status,omitempty" tier:"ultimate" jsonschema:"Health status: onTrack, needsAttention or atRisk. Omit the field to leave it untouched, and send clear_health_status true to remove it"`
+	// ClearHealthStatus removes the health status, which "" cannot: the
+	// served enum takes non-empty strings only (issue 1508).
+	ClearHealthStatus bool   `json:"clear_health_status,omitempty" tier:"ultimate" jsonschema:"Set true to remove the health status. Refused beside health_status"`
+	IterationID       *int64 `json:"iteration_id,omitempty" tier:"premium" jsonschema:"Global ID of the iteration. Pass 0 to remove the work item from its iteration. Omit the field to leave it untouched"`
+	Color             string `json:"color,omitempty" tier:"premium" jsonschema:"Color hex code (e.g. #fefefe)"`
+	Status            string `json:"status,omitempty" tier:"premium" jsonschema:"Work item status: TODO, IN_PROGRESS, DONE, WONT_DO, or DUPLICATE"`
 	// Confirm is declared so the input schema advertises the reserved confirm
 	// key and strict validation accepts it. Its value is never populated:
 	// toolutil strips reserved keys before unmarshalling, so the handler reads
@@ -773,8 +776,8 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 //
 // The milestone, parent, iteration, dates, health status and weight follow
 // the clearing convention of [toolutil.WorkItemWidgetInputs]: 0 removes a
-// reference, "" removes a date or the health status and null removes the
-// weight, which client-go cannot send by itself. An empty description is sent as one,
+// reference, "" removes a date, clear_health_status the health status and
+// null the weight, which client-go cannot send by itself. An empty description is sent as one,
 // since the description widget takes "" and client-go sends whatever pointer
 // it is handed.
 func buildUpdateOptions(input UpdateInput) (*gl.UpdateWorkItemOptions, gl.RequestOptionFunc, error) {
@@ -804,13 +807,14 @@ func buildUpdateOptions(input UpdateInput) (*gl.UpdateWorkItemOptions, gl.Reques
 	opts.AddLabelIDs = input.AddLabelIDs
 	opts.RemoveLabelIDs = input.RemoveLabelIDs
 	removals, err := toolutil.ApplyWorkItemWidgets(opts, toolutil.WorkItemWidgetInputs{
-		MilestoneID:  input.MilestoneID,
-		ParentID:     input.ParentID,
-		IterationID:  input.IterationID,
-		StartDate:    input.StartDate,
-		DueDate:      input.DueDate,
-		HealthStatus: input.HealthStatus,
-		Weight:       input.Weight,
+		MilestoneID:       input.MilestoneID,
+		ParentID:          input.ParentID,
+		IterationID:       input.IterationID,
+		StartDate:         input.StartDate,
+		DueDate:           input.DueDate,
+		HealthStatus:      input.HealthStatus,
+		ClearHealthStatus: input.ClearHealthStatus,
+		Weight:            input.Weight,
 	})
 	if err != nil {
 		return nil, nil, err

@@ -3139,6 +3139,74 @@ func TestCreateServer_MetaToolSurfaceIncludesStandaloneUtilities(t *testing.T) {
 // cannot pass on a listing made in another mode or for the other instance
 // class.
 func TestCreateServer_ServedInputSchemas_CarryNoRootCombinator(t *testing.T) {
+	forEachServedListing(t, assertServedInputSchemas)
+}
+
+// TestCreateServer_ServedInputSchemas_CarryOnlyStringEnums verifies that no
+// tool the server lists, over the same surfaces, tiers, modes and instance
+// classes as the root-combinator case, serves an enum anywhere in its input
+// schema that is not a list of non-empty strings.
+//
+// Gemini's function declarations take a schema mapped onto their own
+// OpenAPI-style parameters, whose enum holds strings only, and refuse the
+// whole request for an enum of integers ("only allowed for STRING type") or
+// an empty string in one ("cannot be empty"), so a client making that mapping
+// could make no call while one tool it listed carried such an enum. The
+// individual snapshot carried 56 of them on 42 tools, the meta full
+// definitions the same and the compact ones 38 (issue 1508).
+//
+// The values move into the description of the subschema that carried the
+// enum, which is held here where that description did not already name them,
+// so only the move can make it: the items of a broadcast message's
+// target_access_levels on the individual surface, which carry no description
+// of their own, and a project access token's access_level in the meta
+// compact definitions, which serve no description from the input type. A
+// listing in which the witness tool is missing fails, rather than passing
+// with nothing checked.
+func TestCreateServer_ServedInputSchemas_CarryOnlyStringEnums(t *testing.T) {
+	type witness struct {
+		tool, want string
+		path       []string
+	}
+	forEachServedListing(t, func(t *testing.T, cfg *config.ServerConfig, dotcom bool, listed []*mcp.Tool) {
+		t.Helper()
+		var want *witness
+		switch {
+		case dotcom:
+		case cfg.ToolSurface == config.ToolSurfaceIndividual:
+			want = &witness{tool: "gitlab_create_broadcast_message", want: "One of: 10, 15, 20, 30, 40, 50.", path: []string{"properties", "target_access_levels", "items"}}
+		case cfg.ToolSurface == config.ToolSurfaceMeta && cfg.MetaParamSchema == config.MetaParamSchemaCompact:
+			want = &witness{tool: "gitlab_access", want: "One of: 10, 15, 20, 25, 30, 40, 50.", path: []string{"$defs", "token_project_create", "properties", "access_level"}}
+		}
+		seen := false
+		for _, tool := range listed {
+			if found := toolutil.UnservableEnums(tool.InputSchema); len(found) > 0 {
+				t.Errorf("%s serves an enum that is not a list of non-empty strings at %v", tool.Name, found)
+			}
+			if want == nil || tool.Name != want.tool {
+				continue
+			}
+			seen = true
+			node, _ := tool.InputSchema.(map[string]any)
+			for _, key := range want.path {
+				node, _ = node[key].(map[string]any)
+			}
+			if description, _ := node["description"].(string); description != want.want {
+				t.Errorf("%s %s description = %q, want %q", want.tool, strings.Join(want.path, "/"), description, want.want)
+			}
+		}
+		if want != nil && !seen {
+			t.Errorf("%s was not listed, so the values its enum states were not looked for", want.tool)
+		}
+	})
+}
+
+// forEachServedListing lists the tools of a server built for every surface,
+// tier and meta parameter-schema mode, on a self-managed instance and on
+// GitLab.com, and with safe mode wrapping the individual tools, and hands each
+// listing to check under a subtest named for the configuration.
+func forEachServedListing(t *testing.T, check func(t *testing.T, cfg *config.ServerConfig, dotcom bool, listed []*mcp.Tool)) {
+	t.Helper()
 	client := newMockGitLabClient(t)
 	type surfaceCase struct {
 		name   string
@@ -3177,7 +3245,7 @@ func TestCreateServer_ServedInputSchemas_CarryNoRootCombinator(t *testing.T) {
 			if len(listed.Tools) == 0 {
 				t.Fatal("ListTools() listed no tool, so nothing was checked")
 			}
-			assertServedInputSchemas(t, &tc.cfg, tc.dotcom, listed.Tools)
+			check(t, &tc.cfg, tc.dotcom, listed.Tools)
 		})
 	}
 }

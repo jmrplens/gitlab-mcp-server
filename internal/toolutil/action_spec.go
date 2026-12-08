@@ -169,6 +169,7 @@ func NewActionSpec(name string, route ActionRoute, opts ActionSpecOptions) Actio
 	}
 	inputSchemaOverrides := cloneInputSchemaOverrides(opts.InputSchemaOverrides)
 	route.InputSchema = specInputSchema(route.InputSchema, inputSchemaOverrides)
+	route = guardUnservableEnums(route)
 	return ActionSpec{
 		Name:                   strings.TrimSpace(name),
 		Route:                  route,

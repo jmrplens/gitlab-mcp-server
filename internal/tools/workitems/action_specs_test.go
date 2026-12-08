@@ -7,10 +7,12 @@ package workitems
 import (
 	"context"
 	"io"
+	"maps"
 	"net/http"
 	"reflect"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -255,9 +257,9 @@ func TestCatalogSurface_DeleteConfirmDeclined(t *testing.T) {
 // the schema the tool serves before the handler sees them, and asserts the
 // removals reach GitLab as null.
 //
-// The handler accepting "" is not enough: health_status serves an enum, and an
-// enum without "" would refuse the one value that removes it before the request
-// is built, leaving the removal reachable on no surface that validates.
+// The health status is removed by clear_health_status, a boolean the served
+// schema takes, since its enum lists non-empty strings only and so cannot
+// hold the "" that removed it before (issues 1303 and 1508).
 func TestCatalogSurface_UpdateRemovals_PassTheServedSchema(t *testing.T) {
 	var got graphQLRequest
 	client := testutil.NewTestClient(t, recordWorkItemUpdate(t, &got))
@@ -287,7 +289,7 @@ func TestCatalogSurface_UpdateRemovals_PassTheServedSchema(t *testing.T) {
 		Name: "gitlab_update_work_item",
 		Arguments: map[string]any{
 			"full_path": testProjectPath, "work_item_iid": 42,
-			"health_status": "", "due_date": "", "milestone_id": 0, "description": "",
+			"clear_health_status": true, "due_date": "", "milestone_id": 0, "description": "",
 		},
 	})
 	if err != nil {
@@ -310,6 +312,46 @@ func TestCatalogSurface_UpdateRemovals_PassTheServedSchema(t *testing.T) {
 	}
 	if description := widgetField(t, input, "descriptionWidget", "description"); description != "" {
 		t.Errorf("descriptionWidget.description = %#v, want an empty description", description)
+	}
+}
+
+// TestCatalogSurface_UpdateHealthStatusMisuse_IsRefusedBeforeAnyRequest calls
+// the work item update's catalog route, which every surface dispatches to,
+// with the two ways of asking to remove the health status that it refuses:
+// an empty health_status, which nothing before the handler refuses on the
+// dynamic surface since the served enum lists non-empty strings only, and
+// clear_health_status beside a health_status. Each is refused with an error
+// naming clear_health_status before any request reaches GitLab (issue 1508).
+func TestCatalogSurface_UpdateHealthStatusMisuse_IsRefusedBeforeAnyRequest(t *testing.T) {
+	var requests atomic.Int64
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		requests.Add(1)
+		testutil.RespondJSON(w, http.StatusInternalServerError, `{"message":"unexpected request"}`)
+	}))
+	route := workItemSpecsByTool(t, ActionSpecs(client))["gitlab_update_work_item"].Route
+	for _, tc := range []struct {
+		name   string
+		params map[string]any
+		want   string
+	}{
+		{"an empty health status", map[string]any{"health_status": ""}, `health_status "" is not a health status`},
+		{"the flag beside a health status", map[string]any{"health_status": "onTrack", "clear_health_status": true}, "cannot be sent together"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			requests.Store(0)
+			params := map[string]any{"full_path": testProjectPath, "work_item_iid": 42}
+			maps.Copy(params, tc.params)
+			_, err := route.Handler(context.Background(), params)
+			if err == nil {
+				t.Fatalf("Handler(%v) error = nil, want a refusal", params)
+			}
+			if !strings.Contains(err.Error(), tc.want) || !strings.Contains(err.Error(), "clear_health_status") {
+				t.Errorf("Handler(%v) error = %q, want one saying %q and naming clear_health_status", params, err, tc.want)
+			}
+			if got := requests.Load(); got != 0 {
+				t.Errorf("Handler(%v) sent %d request(s) before refusing, want none", params, got)
+			}
+		})
 	}
 }
 

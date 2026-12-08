@@ -192,9 +192,10 @@ func epicCreateEnumOverrides() []toolutil.InputSchemaOverride {
 
 // epicUpdateEnumOverrides constrains state_event and health_status on the epic
 // update action. state_event values come from WorkItemStateEvent SDK constants
-// (CLOSE/REOPEN). health_status from the GraphQL HealthStatus enum, plus the
-// empty string that removes the health status (issue 1302), which a schema
-// validating the arguments would otherwise refuse before the handler saw it.
+// (CLOSE/REOPEN). health_status from the GraphQL HealthStatus enum. It listed
+// the empty string that removed the health status (issue 1302) until
+// clear_health_status took that over, since Gemini refuses an empty string in
+// an enum and with it every request carrying the tool (issue 1508).
 //
 // There is no status override because there is no status input: an Epic work
 // item carries no STATUS widget and the mutation refuses the field. See
@@ -205,7 +206,7 @@ func epicUpdateEnumOverrides() []toolutil.InputSchemaOverride {
 			"enum": []any{"CLOSE", "REOPEN"},
 		}),
 		toolutil.SchemaPropertyOverride("health_status", map[string]any{
-			"enum": []any{"onTrack", "needsAttention", "atRisk", ""},
+			"enum": []any{"onTrack", "needsAttention", "atRisk"},
 		}),
 	}
 }
@@ -250,7 +251,7 @@ func decorateEpicMeta(opts *toolutil.ActionSpecOptions, individualTool string) {
 		opts.RelatedActions = []string{actionEpicGet, actionEpicList, actionEpicUpdate}
 		opts.IndividualTool.Description = "Create a new epic in a group, optionally under a parent epic and already linked to others. Returns: the created epic with IID, state, labels, assignees, dates, and web URL. See also: gitlab_epic_get, gitlab_epic_list, gitlab_epic_update."
 	case "gitlab_epic_update":
-		opts.Usage = "Update an existing epic by full_path plus epic_iid. Supports close/reopen via state_event, reparenting via parent_id, milestone assignment, label add/remove, dates, weight and health status. To remove a value, send 0 for parent_id or milestone_id and an empty string for start_date, due_date, health_status or description. parent_id 0 takes the epic out of its parent and requires confirm=true (or an approved elicitation prompt). assignee_ids replaces the whole list: an empty array removes every assignee and requires confirm=true unless the epic has none, and an ID of 0 or below is refused before any request."
+		opts.Usage = "Update an existing epic by full_path plus epic_iid. Supports close/reopen via state_event, reparenting via parent_id, milestone assignment, label add/remove, dates, weight and health status. To remove a value, send 0 for parent_id or milestone_id, an empty string for start_date, due_date or description, and clear_health_status true for the health status, which is refused beside health_status. parent_id 0 takes the epic out of its parent and requires confirm=true (or an approved elicitation prompt). assignee_ids replaces the whole list: an empty array removes every assignee and requires confirm=true unless the epic has none, and an ID of 0 or below is refused before any request."
 		opts.Aliases = []string{individualTool, "update epic", "edit epic", "close epic", "reopen epic"}
 		opts.RelatedActions = []string{actionEpicGet, actionEpicList, actionEpicDelete}
 		opts.IndividualTool.Description = "Update an existing epic. Supports close/reopen via state_event. Returns: the updated epic with its current state, labels, assignees, dates, and web URL. See also: gitlab_epic_get, gitlab_epic_list, gitlab_epic_delete."

@@ -7,7 +7,6 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
-	"reflect"
 	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -41,10 +40,13 @@ func WrapMutatingToolsForSafeMode(ctx context.Context, server *mcp.Server) int {
 // utilities, for instance — must still be wrapped here, or safe mode would let
 // it execute for real.
 //
-// inputTypes maps a tool name to the input type of the action it runs
-// ([SafeModeInputTypes]), whose secret fields the preview redacts. A tool it
-// does not name is echoed as the client sent it.
-func WrapMutatingToolsForSafeModeExcept(ctx context.Context, server *mcp.Server, exempt map[string]struct{}, inputTypes map[string]reflect.Type) int {
+// routes maps a tool name to the route of the action it runs
+// ([SafeModeRoutes]): the preview redacts the secret fields of its input type,
+// and a value outside an enum its served schema drops is refused rather than
+// previewed ([toolutil.UnservableEnumRefusal]), since the handler that holds
+// the enum guard is the one this wrapper replaces. A tool it does not name is
+// echoed as the client sent it.
+func WrapMutatingToolsForSafeModeExcept(ctx context.Context, server *mcp.Server, exempt map[string]struct{}, routes map[string]toolutil.ActionRoute) int {
 	tools, err := toolutil.ListRegisteredTools(ctx, server, "safemode-filter")
 	if err != nil {
 		slog.ErrorContext(ctx, "WrapMutatingToolsForSafeMode: list registered tools failed", "error", err)
@@ -60,34 +62,49 @@ func WrapMutatingToolsForSafeModeExcept(ctx context.Context, server *mcp.Server,
 			continue
 		}
 		toolCopy := *t
-		server.AddTool(&toolCopy, safeModeHandler(toolCopy.Name, inputTypes[toolCopy.Name]))
+		server.AddTool(&toolCopy, safeModeHandler(toolCopy.Name, routes[toolCopy.Name]))
 		wrapped++
 	}
 	return wrapped
 }
 
-// SafeModeInputTypes maps every tool [WrapMutatingToolsForSafeModeExcept] can
-// wrap on surface to the input type of the action it runs: on the individual
+// SafeModeRoutes maps every tool [WrapMutatingToolsForSafeModeExcept] can
+// wrap on surface to the route of the action it runs: on the individual
 // surface each tool name to the action registration bound it to, the first in
 // [individualRegistrationOrder] as [IndividualActionCalls] reads it, and on
 // every surface the standalone utilities registered beside the catalog by
 // their tool names. The dispatcher tools of the meta and dynamic surfaces are
 // not wrapped, since their catalogs preview per action, and are not mapped.
-func SafeModeInputTypes(surface string, catalog *actioncatalog.Catalog) map[string]reflect.Type {
-	types := map[string]reflect.Type{}
+func SafeModeRoutes(surface string, catalog *actioncatalog.Catalog) map[string]toolutil.ActionRoute {
+	routes := map[string]toolutil.ActionRoute{}
 	if surface == config.ToolSurfaceIndividual && catalog != nil {
 		for _, action := range individualRegistrationOrder(catalog) {
 			name := strings.TrimSpace(action.IndividualTool.Name)
-			if _, bound := types[name]; name == "" || bound {
+			if _, bound := routes[name]; name == "" || bound {
 				continue
 			}
-			types[name] = action.Route.InputType
+			routes[name] = action.Route
 		}
 	}
 	for _, spec := range standaloneSpecs() {
-		types[strings.TrimSpace(spec.Name)] = spec.Route.InputType
+		routes[strings.TrimSpace(spec.Name)] = spec.Route
 	}
-	return types
+	return routes
+}
+
+// safeModeArguments decodes a wrapped call's arguments as the object of
+// params they carry, the object itself or a JSON string holding it, as some
+// clients send it, and returns nil for any other body.
+func safeModeArguments(arguments json.RawMessage) map[string]any {
+	var params map[string]any
+	if json.Unmarshal(arguments, &params) == nil {
+		return params
+	}
+	var wrapped string
+	if json.Unmarshal(arguments, &wrapped) == nil {
+		_ = json.Unmarshal([]byte(wrapped), &params) // a string that holds no object leaves params nil
+	}
+	return params
 }
 
 // safeModeHandler returns an [mcp.ToolHandler] that builds a
@@ -110,14 +127,21 @@ func SafeModeInputTypes(surface string, catalog *actioncatalog.Catalog) map[stri
 // serving it, which is what the flag means, and the dynamic surface already
 // answers its destructive guard the same way.
 //
-// inputType is the input type of the action the tool runs, nil for a tool no
-// catalog describes. Every field it declares secret is echoed as
-// [toolutil.RedactedSecretValue] ([toolutil.RedactSecretArguments]): the card
-// is a tool result, read by the model and kept in the client's transcript, and
-// before issue 2000 it carried the token or password of a blocked call
-// verbatim.
-func safeModeHandler(toolName string, inputType reflect.Type) mcp.ToolHandler {
+// route is the route of the action the tool runs, the zero route for a tool
+// no catalog describes. Every field its input type declares secret is echoed
+// as [toolutil.RedactedSecretValue] ([toolutil.RedactSecretArguments]): the
+// card is a tool result, read by the model and kept in the client's
+// transcript, and before issue 2000 it carried the token or password of a
+// blocked call verbatim. A value outside an enum its served schema drops is
+// refused first, as every dispatcher refuses it before a preview, because the
+// handler whose guard would refuse it is the one a wrapped tool no longer
+// runs (issue 1508).
+func safeModeHandler(toolName string, route toolutil.ActionRoute) mcp.ToolHandler {
 	return func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		if refused := toolutil.UnservableEnumRefusal(toolName, route, safeModeArguments(req.Params.Arguments)); refused != nil {
+			toolutil.LogToolRefusal(ctx, req, toolName, toolutil.RefusalInvalidParams)
+			return refused, nil
+		}
 		// Recorded as a refusal, as the dispatcher surfaces record theirs
 		// ([toolutil.SafeModeActionFunc]): without it an intercepted call on
 		// this surface reached the span, the metric and the log as an ordinary
@@ -135,7 +159,7 @@ func safeModeHandler(toolName string, inputType reflect.Type) mcp.ToolHandler {
 			Status: "blocked",
 			Mode:   "safe",
 			Tool:   toolName,
-			Params: toolutil.RedactSecretArguments(inputType, req.Params.Arguments),
+			Params: toolutil.RedactSecretArguments(route.InputType, req.Params.Arguments),
 			Hint:   toolutil.SafeModeHint,
 		}), nil
 	}

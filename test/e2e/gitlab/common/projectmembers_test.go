@@ -32,7 +32,12 @@ func memberIDs(listed []members.Output) []int64 {
 
 // TestProjectMembers_Lifecycle_AddEditAndRemove adds a disposable user to
 // a personal project of each surface's own as a Developer, raises it to
-// Maintainer, finds it in the listing, and removes it.
+// Maintainer, finds it in the listing, and removes it. Before the add, a
+// level outside the set GitLab takes is refused by the server itself, in
+// words that name the parameter and the levels, and the user is not a
+// member afterwards (issue 1508): the served schema states the levels in
+// prose only, since Gemini refuses an enum of integers, so on every surface
+// the handler is what holds a call to them.
 //
 // Replaces: TestMeta_ProjectMemberLifecycle
 func TestProjectMembers_Lifecycle_AddEditAndRemove(t *testing.T) {
@@ -44,6 +49,13 @@ func TestProjectMembers_Lifecycle_AddEditAndRemove(t *testing.T) {
 		user := fixture.NewUser(e, "member")
 		params := map[string]any{"project_id": project.IDParam()}
 		member := withParams(params, map[string]any{"user_id": user.ID})
+
+		refused := harness.ExpectToolError(s, actionProjectMemberAdd, withParams(member, map[string]any{"access_level": 35}),
+			"access_level is 35, which is not one of the values it takes")
+		e.T.Logf("the level outside the set was refused by the server: %s", firstLine(refused))
+		if before := harness.Do[members.ListOutput](s, actionProjectMembers, params); containsID(memberIDs(before.Members), user.ID) {
+			e.T.Fatalf("the project lists user %d after the refused add, want the refusal made before GitLab was asked", user.ID)
+		}
 
 		added := harness.Do[members.Output](s, actionProjectMemberAdd, withParams(member, map[string]any{"access_level": int64(gl.DeveloperPermissions)}))
 		if added.ID != user.ID || added.AccessLevel != int(gl.DeveloperPermissions) {

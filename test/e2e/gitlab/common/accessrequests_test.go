@@ -73,9 +73,10 @@ func TestAccessRequests_Lifecycle_RequestDenyAskAgainApprove(t *testing.T) {
 // request is still listed after it. An approval naming no level then grants
 // Developer, GitLab's default.
 //
-// The refusal comes from two places: the individual surface's input schema
-// lists the levels, so the SDK refuses the call as invalid params, and on the
-// other two the handler refuses it as a tool error.
+// No served schema lists the levels, since an enum of integers is not served
+// (issue 1508), so on every surface the server refuses the call as a tool
+// error before anything is sent, naming the levels and saying to omit the
+// parameter.
 func TestAccessRequests_Approval_LevelNotGranted_IsRefusedAndTheRequestStaysPending(t *testing.T) {
 	e := harness.New(t, harness.Needs(harness.NeedAdmin))
 
@@ -88,7 +89,7 @@ func TestAccessRequests_Approval_LevelNotGranted_IsRefusedAndTheRequestStaysPend
 		project := map[string]any{"project_id": f.project.IDParam()}
 		assertRequested(e, harness.Do[accessrequests.Output](asking, actionAccessRequestProject, project), requester.ID)
 		for _, level := range []int{0, int(gl.MinimalAccessPermissions)} {
-			refuseApproval(e, owner, surface, actionAccessApproveProject, withParams(project, map[string]any{"user_id": requester.ID, "access_level": level}))
+			refuseApproval(owner, actionAccessApproveProject, withParams(project, map[string]any{"user_id": requester.ID, "access_level": level}))
 		}
 		assertStillPending(e, owner, actionAccessRequestListProject, project, requester.ID)
 		approved := harness.Do[accessrequests.MemberOutput](owner, actionAccessApproveProject, withParams(project, map[string]any{"user_id": requester.ID}))
@@ -98,7 +99,7 @@ func TestAccessRequests_Approval_LevelNotGranted_IsRefusedAndTheRequestStaysPend
 
 		group := map[string]any{"group_id": f.group.IDParam()}
 		assertRequested(e, harness.Do[accessrequests.Output](asking, actionAccessRequestGroup, group), requester.ID)
-		refuseApproval(e, owner, surface, actionAccessApproveGroup, withParams(group, map[string]any{"user_id": requester.ID, "access_level": 0}))
+		refuseApproval(owner, actionAccessApproveGroup, withParams(group, map[string]any{"user_id": requester.ID, "access_level": 0}))
 		assertStillPending(e, owner, actionAccessRequestListGroup, group, requester.ID)
 	})
 }
@@ -112,13 +113,8 @@ func assertRequested(e *harness.Env, requested accessrequests.Output, requesterI
 }
 
 // refuseApproval asserts that an approval at a level the scope does not
-// grant is refused, in the shape the surface refuses it in.
-func refuseApproval(e *harness.Env, s *harness.Session, surface harness.Surface, approve harness.ActionID, params map[string]any) {
-	e.T.Helper()
-	if surface == harness.SurfaceIndividual {
-		harness.Refused(s, approve, params, harness.FailureInvalidParams)
-		return
-	}
+// grant is refused as a tool error that says to omit the level.
+func refuseApproval(s *harness.Session, approve harness.ActionID, params map[string]any) {
 	harness.ExpectToolError(s, approve, params, "omit access_level")
 }
 

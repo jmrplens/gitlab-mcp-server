@@ -133,6 +133,10 @@ type ActionRoute struct {
 	// decode it into InputType, where the field still exists, and send it
 	// (issue 1239). It is frozen and shared like the schemas.
 	TierPruned map[string]string
+	// enumGuarded records that the handler already refuses a value outside
+	// an enum no served schema carries ([guardUnservableEnums]), so a spec
+	// rebuilt from this route does not wrap the handler a second time.
+	enumGuarded bool
 }
 
 // ParameterGuidance carries compact model-facing hints for parameters that are
@@ -1226,10 +1230,7 @@ func collectJSONFieldNames(target reflect.Type, fields map[string]struct{}) {
 // (see [reservedParamKeys]) are stripped before unmarshalling.
 func UnmarshalParams[T any](params map[string]any) (T, error) {
 	var input T
-	target := reflect.TypeFor[T]()
-	normalized := normalizeParamAliases(stripReservedKeys(params), target)
-	cleaned := coerceStringIDNumbers(coerceStringListParams(coerceSingleStringSlices(coerceStructuredParams(normalized, target), target), target), target)
-	cleaned, coerceErr := coerceNumericParams(cleaned, target)
+	cleaned, coerceErr := decodableParams(params, reflect.TypeFor[T]())
 	if coerceErr != nil {
 		return input, newParamValidationError(invalidActionParamsError, coerceErr)
 	}
@@ -1253,6 +1254,19 @@ func UnmarshalParams[T any](params map[string]any) (T, error) {
 		return input, nil
 	}
 	return input, nil
+}
+
+// decodableParams returns params as [UnmarshalParams] decodes them into a
+// value of target: the reserved keys stripped, the documented aliases
+// resolved, and the strings, lists and numbers coerced to what the fields of
+// target take. The error is a number that does not fit its field. A check
+// that judges a call's params before the handler decodes them, as
+// [guardUnservableEnums] does, reads them through this, so it judges the
+// values the handler would act on rather than the spelling the caller sent.
+func decodableParams(params map[string]any, target reflect.Type) (map[string]any, error) {
+	normalized := normalizeParamAliases(stripReservedKeys(params), target)
+	cleaned := coerceStringIDNumbers(coerceStringListParams(coerceSingleStringSlices(coerceStructuredParams(normalized, target), target), target), target)
+	return coerceNumericParams(cleaned, target)
 }
 
 func coerceStructuredParams(params map[string]any, target reflect.Type) map[string]any {
@@ -2541,6 +2555,15 @@ func MakeMetaHandler(toolName string, routes ActionMap, formatResult FormatResul
 		// enters this handler too, so this one call covers both surfaces.
 		mcpotel.RecordDispatch(ctx, toolName, input.Action)
 
+		// Before the confirmation and the route's safe-mode preview, which
+		// answers in place of the handler and its enum guard, so a value
+		// outside an enum no served schema carries is refused rather than
+		// previewed or offered for confirmation. See [UnservableEnumRefusal].
+		if refused := UnservableEnumRefusal(metaCallName(toolName, input.Action), route, input.Params); refused != nil {
+			LogToolRefusal(ctx, req, metaCallName(toolName, input.Action), RefusalInvalidParams)
+			return refused, nil, nil
+		}
+
 		// Confirm destructive actions before execution using route metadata.
 		if route.Destructive {
 			prompt := i18n.New(i18n.ConfirmDestructiveMeta, i18n.S("tool", toolName), i18n.S("action", input.Action))
@@ -3062,12 +3085,20 @@ func StripMetaToolDescriptionPrefix(description string) string {
 // They are not branches of a oneOf under params either, which would have the
 // SDK refuse a call matching none of them as "did not validate against any of
 // [<anonymous schema> ...]", naming neither the action nor the field.
+//
+// Each definition serves no enum that is not a list of non-empty strings:
+// the full one states such an enum's values in the property's description
+// ([withoutUnservableEnums]) and the compact one in a description of its own,
+// as the individual surface does, while gitlab://tools and find keep reading
+// MetaActionSchema's, enum included (issue 1508).
 func buildMetaActionDefinitions(routes ActionMap, sortedActions []string, compact bool) map[string]any {
 	definitions := make(map[string]any, len(sortedActions))
 	for _, action := range sortedActions {
 		params := MetaActionSchema(routes[action])
 		if compact {
 			params = compactParamsSchema(params)
+		} else {
+			params = withoutUnservableEnums(params)
 		}
 		definitions[action] = params
 	}
@@ -3150,7 +3181,9 @@ func resolveMetaDefinition(definition map[string]any) *jsonschema.Resolved {
 
 // compactParamsSchema returns a reduced copy of a per-action params schema
 // containing only property names with their declared type and (when present)
-// enum values. Descriptions, required, and $defs are dropped. A top-level
+// enum values, an enum that is not a list of non-empty strings becoming a
+// description that names its values ([ServableEnum]). Descriptions, required,
+// and $defs are dropped otherwise. A top-level
 // $ref is resolved against the schema's own $defs once, then $defs is
 // discarded. Best-effort: shapes we don't recognize are replaced with an
 // open object schema rather than panicking.
@@ -3178,7 +3211,14 @@ func compactParamsSchema(s map[string]any) map[string]any {
 			entry["type"] = t
 		}
 		if e, has := pm["enum"]; has {
-			entry["enum"] = e
+			if ServableEnum(e) {
+				entry["enum"] = e
+			} else {
+				// An enum no client may be served keeps its values in a
+				// description of its own, which compact otherwise drops.
+				values, _ := enumValues(e)
+				entry["description"] = describeEnumValues("", values)
+			}
 		}
 		if declaresObjectType(pm) {
 			entry["additionalProperties"] = compactAdditionalProperties(pm)

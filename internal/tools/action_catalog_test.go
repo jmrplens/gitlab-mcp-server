@@ -5,6 +5,8 @@ package tools
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"net/http"
@@ -2777,6 +2779,334 @@ func assertAlternativesRefused(t *testing.T, action actioncatalog.Action, call s
 	}
 	if got := requests.Load(); got != 0 {
 		t.Errorf("%s %s sent %d request(s) before refusing, want none", action.ID, call, got)
+	}
+}
+
+// TestEveryUnservableEnum_IsRefusedByTheHandlerBeforeAnyRequest drives every
+// enum of the catalog that no served schema carries (an enum that is not a
+// list of non-empty strings, toolutil.ServableEnum) with a value outside it,
+// through the action's catalog handler, and requires the enum guard's own
+// refusal, which names the parameter, made before any request reaches
+// GitLab. The actions are the
+// self-managed catalog's and those only GitLab.com's catalog holds.
+//
+// The individual tool and the meta definitions state such an enum's values
+// in prose, since Gemini refuses the whole request for one (issue 1508), and
+// the dynamic surface validates nothing against a schema, so on every
+// surface the handler is the one thing that holds a call to the set. This
+// enumerates the catalog instead of listing the actions, so the next enum of
+// integers an override states is held the day it is published, and an enum
+// placed where the drive cannot reach fails here rather than going
+// unguarded.
+func TestEveryUnservableEnum_IsRefusedByTheHandlerBeforeAnyRequest(t *testing.T) {
+	var requests atomic.Int64
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		requests.Add(1)
+		testutil.RespondJSON(w, http.StatusNotFound, `{"message":"404 Not Found"}`)
+	}))
+	dotCom := newGitLabDotComClient(t)
+	dotCom.GL().HTTPClient().Transport = refusingTransport{requests: &requests}
+	actions := slices.Concat(
+		mustBuildActionCatalog(t, client, ActionCatalogOptions{Tier: edition.Ultimate}).Actions(),
+		mustBuildActionCatalog(t, dotCom, ActionCatalogOptions{Tier: edition.Ultimate}).Actions(),
+	)
+	driven, nullDriven := map[actioncatalog.ActionID]bool{}, map[actioncatalog.ActionID]bool{}
+	for _, action := range actions {
+		paths := toolutil.UnservableEnums(action.Route.InputSchema)
+		if len(paths) == 0 || driven[action.ID] {
+			continue
+		}
+		driven[action.ID] = true
+		t.Run(string(action.ID), func(t *testing.T) {
+			props, _ := action.Route.InputSchema["properties"].(map[string]any)
+			base := map[string]any{}
+			for _, name := range requiredInputs(action.Route.InputSchema) {
+				prop, _ := props[name].(map[string]any)
+				base[name] = placeholderParam(name, prop)
+			}
+			for _, path := range paths {
+				t.Run(path, func(t *testing.T) {
+					assertEnumValueRefused(t, action, base, path, false, &requests)
+				})
+				// A null element of a list of integers decodes to 0, which
+				// the handler sends, so a list item is driven with a null too.
+				if strings.HasSuffix(path, "/items") {
+					nullDriven[action.ID] = true
+					t.Run(path+"/null", func(t *testing.T) {
+						assertEnumValueRefused(t, action, base, path, true, &requests)
+					})
+				}
+			}
+		})
+	}
+	// One action of each kind the issue named, so a catalog that was not
+	// read, or a drive that judged nothing, is a failure.
+	want := []actioncatalog.ActionID{"branch.protect", "project.member_add", "environment.protected_protect", "group.protected_env_update"}
+	if missing := slices.DeleteFunc(slices.Clone(want), func(id actioncatalog.ActionID) bool { return driven[id] }); len(missing) > 0 {
+		t.Errorf("drove %v, want %v among them", slices.Sorted(maps.Keys(driven)), missing)
+	}
+	wantNull := []actioncatalog.ActionID{"admin.broadcast_message_create", "admin.broadcast_message_update"}
+	if missing := slices.DeleteFunc(slices.Clone(wantNull), func(id actioncatalog.ActionID) bool { return nullDriven[id] }); len(missing) > 0 {
+		t.Errorf("drove a null list item in %v, want %v among them", slices.Sorted(maps.Keys(nullDriven)), missing)
+	}
+}
+
+// enumGuardRefusal is the wording of the refusal toolutil's enum guard makes,
+// which no decoder error and no domain check shares. Requiring it is what
+// makes the drive below about the guard: a protected environment's level
+// outside its set is also refused by toolutil.CheckEnvironmentProtect, and a
+// word sent for an integer by the decoder, both naming the parameter before
+// any request, so a refusal that merely names it would pass with the guard
+// removed.
+const enumGuardRefusal = "which is not one of the values it takes"
+
+// assertEnumValueRefused calls action's catalog handler with base and, at
+// path, a value outside the enum the schema states there (a null when
+// nullItem is set, for a path that ends at a list's items), and requires the
+// enum guard's refusal (a toolutil.ParamValidationError in its wording)
+// naming the parameter the path starts at, made before any request reaches
+// GitLab (counted by requests).
+func assertEnumValueRefused(t *testing.T, action actioncatalog.Action, base map[string]any, path string, nullItem bool, requests *atomic.Int64) {
+	t.Helper()
+	segments := strings.Split(path, "/")
+	node := schemaNodeAt(action.Route.InputSchema, segments)
+	enum, ok := enumMembers(node["enum"])
+	if !ok || len(enum) == 0 {
+		t.Errorf("%s states an enum at %s as %#v, which this drive cannot read as a list of members", action.ID, path, node["enum"])
+		return
+	}
+	outside := valueOutsideEnum(enum)
+	if nullItem {
+		if slices.Contains(enum, nil) {
+			return // a set that lists null takes a null element
+		}
+		outside = nil
+	}
+	reach, ok := paramReaching(segments, outside)
+	if !ok {
+		t.Errorf("%s states an enum at %s, which this drive cannot reach and the handler's guard does not read", action.ID, path)
+		return
+	}
+	params := maps.Clone(base)
+	maps.Copy(params, reach)
+	requests.Store(0)
+	result, err := action.Route.Handler(context.Background(), params)
+	if err == nil {
+		t.Errorf("%s with %s %v answered %v with no error, want a refusal", action.ID, path, outside, result)
+		return
+	}
+	if _, validation := errors.AsType[*toolutil.ParamValidationError](err); !validation || !strings.Contains(err.Error(), enumGuardRefusal) {
+		t.Errorf("%s with %s %v error = %q (%T), want the enum guard's ParamValidationError saying %q", action.ID, path, outside, err, err, enumGuardRefusal)
+	}
+	if name := segments[1]; !strings.Contains(err.Error(), name) {
+		t.Errorf("%s with %s %v error = %q, want one naming %s", action.ID, path, outside, err, name)
+	}
+	if got := requests.Load(); got != 0 {
+		t.Errorf("%s with %s %v sent %d request(s) before refusing, want none", action.ID, path, outside, got)
+	}
+}
+
+// schemaNodeAt returns the subschema of schema that segments, the parts of a
+// path toolutil.UnservableEnums reports, lead to, and nil when they lead to
+// none.
+func schemaNodeAt(schema map[string]any, segments []string) map[string]any {
+	node := schema
+	for _, segment := range segments {
+		next, ok := node[segment].(map[string]any)
+		if !ok {
+			return nil
+		}
+		node = next
+	}
+	return node
+}
+
+// enumMembers returns the members of enum, the value of an enum keyword, in
+// whatever slice type the schema holds it: the reflector writes []any, and an
+// override stores the value it is given ([]int, []int64, []string), which the
+// guard reads alike. It returns false for a value that is no list.
+func enumMembers(enum any) ([]any, bool) {
+	rv := reflect.ValueOf(enum)
+	if rv.Kind() != reflect.Slice && rv.Kind() != reflect.Array {
+		return nil, false
+	}
+	members := make([]any, rv.Len())
+	for i := range members {
+		members[i] = rv.Index(i).Interface()
+	}
+	return members, true
+}
+
+// valueOutsideEnum returns a value enum does not hold, of the kind its
+// members are: one above the largest number for an enum of numbers, of any
+// Go numeric kind, and a word for any other. The members are compared as
+// floats, which holds every level the catalog states exactly.
+func valueOutsideEnum(enum []any) any {
+	largest, numeric := 0.0, false
+	for _, member := range enum {
+		if member == nil {
+			continue
+		}
+		rv := reflect.ValueOf(member)
+		switch {
+		case rv.CanInt():
+			largest, numeric = max(largest, float64(rv.Int())), true
+		case rv.CanUint():
+			largest, numeric = max(largest, float64(rv.Uint())), true
+		case rv.CanFloat():
+			largest, numeric = max(largest, rv.Float()), true
+		default:
+			return "not-one-of-them"
+		}
+	}
+	if !numeric {
+		return "not-one-of-them"
+	}
+	return int(largest) + 1
+}
+
+// paramReaching returns the params that put value where segments lead, a
+// property of an object or the item of a list at each step, and false for a
+// path through any other keyword.
+func paramReaching(segments []string, value any) (map[string]any, bool) {
+	built, ok := valueReaching(segments, value)
+	params, isObject := built.(map[string]any)
+	return params, ok && isObject
+}
+
+// valueReaching builds the value that puts value where segments lead.
+func valueReaching(segments []string, value any) (any, bool) {
+	switch {
+	case len(segments) == 0:
+		return value, true
+	case segments[0] == "properties" && len(segments) >= 2:
+		inner, ok := valueReaching(segments[2:], value)
+		return map[string]any{segments[1]: inner}, ok
+	case segments[0] == "items":
+		inner, ok := valueReaching(segments[1:], value)
+		return []any{inner}, ok
+	}
+	return nil, false
+}
+
+// TestUnservableEnum_LargeObject_IsRefusedWithoutEchoingIt sends an object of
+// four megabytes, the size a request body may reach, where
+// project.member_add takes an access level, through the action's catalog
+// handler, as the dynamic and meta surfaces do without checking its type, and
+// requires the enum guard's refusal to name the parameter and the kind of
+// what was sent and to repeat none of it, so neither the model nor the log
+// line of the call is handed the value back.
+func TestUnservableEnum_LargeObject_IsRefusedWithoutEchoingIt(t *testing.T) {
+	var requests atomic.Int64
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		requests.Add(1)
+		testutil.RespondJSON(w, http.StatusNotFound, `{"message":"404 Not Found"}`)
+	}))
+	action, ok := mustBuildActionCatalog(t, client, ActionCatalogOptions{Tier: edition.Ultimate}).Action("project.member_add")
+	if !ok {
+		t.Fatal("the catalog holds no project.member_add")
+	}
+	padding := strings.Repeat("x", 4<<20)
+	_, err := action.Route.Handler(context.Background(), map[string]any{
+		"project_id":   "42",
+		"user_id":      7,
+		"access_level": map[string]any{"padding": padding},
+	})
+	if _, validation := errors.AsType[*toolutil.ParamValidationError](err); !validation || !strings.Contains(err.Error(), "access_level is an object, "+enumGuardRefusal) {
+		t.Fatalf("project.member_add with an object for access_level error = %.300q (%T), want the enum guard's refusal naming it an object", err, err)
+	}
+	if size := len(err.Error()); size > 1024 {
+		t.Errorf("the refusal is %d bytes long, want the object left out of it", size)
+	}
+	if got := requests.Load(); got != 0 {
+		t.Errorf("project.member_add sent %d request(s) before refusing, want none", got)
+	}
+}
+
+// TestUnservableEnum_SafeMode_IsRefusedOnEverySurfaceBeforeThePreview drives
+// writes the catalog states an integer set for, under safe mode, through the
+// dynamic execute, the meta handler and the individual tool, and requires a
+// value outside the set to be refused in the enum guard's words while a value
+// in it is previewed. Safe mode answers with a preview in place of the route's
+// handler, which is where the guard sits, so each dispatcher asks the guard's
+// question first; without that the preview said a call would run that the
+// handler refuses. Nothing is sent to GitLab either way.
+func TestUnservableEnum_SafeMode_IsRefusedOnEverySurfaceBeforeThePreview(t *testing.T) {
+	var requests atomic.Int64
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		requests.Add(1)
+		testutil.RespondJSON(w, http.StatusNotFound, `{"message":"404 Not Found"}`)
+	}))
+	previewed := mustBuildActionCatalog(t, client, ActionCatalogOptions{Tier: edition.Ultimate}).WithSafeModePreviews()
+	registry := dynamictools.NewRegistryFromCatalog(previewed)
+	req := &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Name: "test", Arguments: json.RawMessage(`{}`)}}
+	for _, tc := range []struct {
+		name    string
+		id      actioncatalog.ActionID
+		params  map[string]any
+		refused string
+	}{
+		{"a group access outside the set", "project.share_with_group", map[string]any{"project_id": "42", "group_id": 7, "group_access": 99}, "group_access is 99, " + enumGuardRefusal},
+		{"a group access in the set", "project.share_with_group", map[string]any{"project_id": "42", "group_id": 7, "group_access": 30}, ""},
+		{"a null target level", "admin.broadcast_message_create", map[string]any{"message": "maintenance", "target_access_levels": []any{30, nil}}, "target_access_levels[1] is null, " + enumGuardRefusal},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			action, ok := previewed.Action(tc.id)
+			if !ok {
+				t.Fatalf("the catalog holds no %s", tc.id)
+			}
+			group, ok := previewed.Group(action.ToolName)
+			if !ok {
+				t.Fatalf("the catalog holds no group %s", action.ToolName)
+			}
+			meta := toolutil.MakeMetaHandler(action.ToolName, group.ActionMap(), nil)
+			individual := individualCatalogHandler(action.IndividualTool.Name, action, markdownForResult, IndividualCatalogRegisterOptions{SafeMode: true})
+			surfaces := map[string]func() (*mcp.CallToolResult, error){
+				"dynamic": func() (*mcp.CallToolResult, error) {
+					result, _, err := registry.Execute(context.Background(), req, dynamictools.ExecuteInput{Action: string(tc.id), Params: maps.Clone(tc.params)})
+					return result, err
+				},
+				"meta": func() (*mcp.CallToolResult, error) {
+					result, _, err := meta(context.Background(), req, toolutil.MetaToolInput{Action: action.Name, Params: maps.Clone(tc.params)})
+					return result, err
+				},
+				"individual": func() (*mcp.CallToolResult, error) {
+					result, _, err := individual(context.Background(), req, maps.Clone(tc.params))
+					return result, err
+				},
+			}
+			for _, surface := range slices.Sorted(maps.Keys(surfaces)) {
+				t.Run(surface, func(t *testing.T) {
+					requests.Store(0)
+					result, err := surfaces[surface]()
+					assertSafeModeEnumAnswer(t, result, err, tc.refused)
+					if got := requests.Load(); got != 0 {
+						t.Errorf("call sent %d request(s), want none", got)
+					}
+				})
+			}
+		})
+	}
+}
+
+// assertSafeModeEnumAnswer requires result to be the refusal that carries
+// refused, or the safe-mode preview when refused is empty. The individual
+// tool answers a preview as a tool error and the meta handler renders it as
+// JSON when given no formatter, so a preview is told by its blocked status.
+func assertSafeModeEnumAnswer(t *testing.T, result *mcp.CallToolResult, err error, refused string) {
+	t.Helper()
+	if err != nil || result == nil || len(result.Content) == 0 {
+		t.Fatalf("call = (%+v, %v), want a result", result, err)
+	}
+	text := result.Content[0].(*mcp.TextContent).Text
+	if refused != "" {
+		if !result.IsError || !strings.Contains(text, refused) {
+			t.Errorf("call = %q (IsError %t), want the refusal %q", text, result.IsError, refused)
+		}
+		return
+	}
+	if !strings.Contains(strings.ToLower(text), "blocked") || strings.Contains(text, enumGuardRefusal) {
+		t.Errorf("call = %q (IsError %t), want the safe-mode preview", text, result.IsError)
 	}
 }
 

@@ -1621,11 +1621,17 @@ var graphQLMutation = regexp.MustCompile(`\bmutation\b`)
 //
 // A field is cleared by sending its empty value or null, never by a clear_*
 // flag beside it. The one exception issue 1306 admits is clear_health_status,
-// which issue 1508 is to add to the work item and epic updates: health_status
-// is served as an enum, and Gemini's function parameters accept an enum of
+// which issue 1508 added to the work item and epic updates: health_status is
+// served as an enum, and Gemini's function parameters accept an enum of
 // non-empty strings only, so neither "" nor null can stand there for removing
-// it. The flag is to be refused beside health_status. Until it lands, the
-// enum lists "" and the empty value clears the health status like any other.
+// it. The flag is refused beside health_status, and an empty health_status is
+// refused with a pointer to it. The probe fills no field with an enum and no
+// boolean, so neither half reaches this test. Both refusals are held by
+// TestApplyWorkItemWidgets_HealthStatusRemoval_TakesTheFlagAlone in toolutil
+// and, through each update's catalog
+// route, by TestCatalogSurface_UpdateHealthStatusMisuse_IsRefusedBeforeAnyRequest
+// in the epics and workitems packages; the removal by the flag is held by
+// each package's wire tests.
 //
 // The stand-in answers with one generic object or list per request, so the
 // probe sees the first write each handler makes and nothing about GitLab's

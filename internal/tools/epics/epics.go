@@ -573,7 +573,10 @@ type UpdateInput struct {
 	// Weight tells null from absence, which a pointer cannot: null removes
 	// the weight, 0 is a weight of its own (issue 1390).
 	Weight       toolutil.Nullable[int64] `json:"weight,omitzero" tier:"premium" jsonschema:"Weight of the epic, 0 or higher. 0 is a weight of its own. Pass null to remove the weight. Omit the field to leave it untouched"`
-	HealthStatus *string                  `json:"health_status,omitempty" tier:"ultimate" jsonschema:"Health status (onTrack/needsAttention/atRisk). Pass an empty string to remove the health status. Omit the field to leave it untouched"`
+	HealthStatus *string                  `json:"health_status,omitempty" tier:"ultimate" jsonschema:"Health status: onTrack, needsAttention or atRisk. Omit the field to leave it untouched, and send clear_health_status true to remove it"`
+	// ClearHealthStatus removes the health status, which "" cannot: the
+	// served enum takes non-empty strings only (issue 1508).
+	ClearHealthStatus bool `json:"clear_health_status,omitempty" tier:"ultimate" jsonschema:"Set true to remove the health status. Refused beside health_status"`
 	// Confirm is declared so the input schema advertises the reserved confirm
 	// key and strict validation accepts it. Its value is never populated:
 	// toolutil strips reserved keys before unmarshalling, so the guard reads
@@ -1377,9 +1380,9 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 // it asks for none, refusing a date it cannot read and a negative reference.
 //
 // The parent, milestone, dates and health status follow the clearing
-// convention of [toolutil.WorkItemWidgetInputs]: 0 removes a reference and ""
-// removes a date or the health status, which client-go cannot send by itself.
-// An empty description is sent as one.
+// convention of [toolutil.WorkItemWidgetInputs]: 0 removes a reference, ""
+// removes a date and clear_health_status the health status, which client-go
+// cannot send by itself. An empty description is sent as one.
 func buildUpdateOptions(input UpdateInput) (*gl.UpdateWorkItemOptions, gl.RequestOptionFunc, error) {
 	opts := &gl.UpdateWorkItemOptions{}
 	if input.Title != "" {
@@ -1413,12 +1416,13 @@ func buildUpdateOptions(input UpdateInput) (*gl.UpdateWorkItemOptions, gl.Reques
 	// to move it (issue 1302). A null weight removes the epic's weight, which
 	// GitLab does only for weightWidget {weight: null} (issue 1390).
 	removals, err := toolutil.ApplyWorkItemWidgets(opts, toolutil.WorkItemWidgetInputs{
-		MilestoneID:  input.MilestoneID,
-		ParentID:     input.ParentID,
-		StartDate:    input.StartDate,
-		DueDate:      input.DueDate,
-		HealthStatus: input.HealthStatus,
-		Weight:       input.Weight,
+		MilestoneID:       input.MilestoneID,
+		ParentID:          input.ParentID,
+		StartDate:         input.StartDate,
+		DueDate:           input.DueDate,
+		HealthStatus:      input.HealthStatus,
+		ClearHealthStatus: input.ClearHealthStatus,
+		Weight:            input.Weight,
 	})
 	if err != nil {
 		return nil, nil, err
