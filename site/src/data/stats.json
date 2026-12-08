@@ -3,7 +3,7 @@
   "tools": {
     "free": 1143,
     "premium": 1499,
-    "ultimate_self_managed": 1613,
+    "ultimate_self_managed": 1605,
     "gitlab_com": 1636
   },
   "meta": {
@@ -17,7 +17,7 @@
   "catalog_actions": {
     "free": 1147,
     "premium": 1503,
-    "self_managed_enterprise": 1617,
+    "self_managed_enterprise": 1609,
     "gitlab_com_premium": 1526,
     "gitlab_com": 1640
   },

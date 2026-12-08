@@ -122,7 +122,7 @@ func expectDeniedWithheld(e *harness.Env, s *harness.Session, id harness.ActionI
 	}
 }
 
-// expectNotGranted asserts what a write outside the grant gets: where the
+// expectNotGranted asserts what a call outside the grant gets: where the
 // grant decides the calls (phase B) the server withholds it naming the
 // permission the grant lacks, and elsewhere it lets GitLab answer, which names
 // the same permission in its refusal.
@@ -561,19 +561,24 @@ type publicProjectFixture struct {
 // From GitLab 19.6 a request the public access rule alone admits is served as
 // an anonymous one (API::Helpers#current_user), so a route that authenticates
 // refuses it with the fine-grained permission it lacks rather than serving
-// it. The issue links, which stood here up to 19.5, are such a route: the
-// server passes the read to GitLab as before, and the session is answered
-// GitLab's own refusal naming the permission. On an older instance, which the
-// suite still runs against in phase A, the links are served with the link, as
-// they were.
+// it. The issue links, which stood here up to 19.5, are such a route: the live
+// record says their class opens with `before { authenticate! }`, so where the
+// grant decides the calls (phase B) the server withholds the read itself,
+// naming the permission the grant lacks, instead of offering it on the public
+// question (issue 1891), and elsewhere it passes the read to GitLab, whose
+// own refusal names the same permission. The issue read beside it is served in
+// every phase, since its route lets an anonymous GET through. On an older
+// instance, which the suite still runs against in phase A, the links are
+// served with the link, as they were.
 func TestFineGrained_PublicProject_ServesAReadTheGrantDoesNotHold(t *testing.T) {
 	e := harness.New(t, harness.Needs(harness.NeedAdmin))
 
 	harness.SurfacesWith(e, newPublicProjectFixture, func(e *harness.Env, surface harness.Surface, f publicProjectFixture) {
 		s := e.Session(harness.ServerConfig{Surface: surface, Token: f.token.Value})
+		judgement := expectPhase(e, s)
 		// Phase A lists every action GitLab may serve, this one included, so
 		// only a grant that decides the listing leaves it out.
-		if expectPhase(e, s).Listing && slices.Contains(s.Actions(), actionIssueGet) {
+		if judgement.Listing && slices.Contains(s.Actions(), actionIssueGet) {
 			e.T.Errorf("%s is listed for a token whose grant does not hold %s", actionIssueGet, wordsWorkItemRead)
 		}
 		read := harness.Do[issues.Output](s, actionIssueGet, map[string]any{
@@ -584,7 +589,7 @@ func TestFineGrained_PublicProject_ServesAReadTheGrantDoesNotHold(t *testing.T) 
 		}
 		links := map[string]any{"project_id": f.project.IDParam(), "issue_iid": f.source.IID}
 		if e.GitLabAtLeast(19, 6) {
-			expectRefusedByGitLab(e, s, actionIssueLinkList, links, wordsWorkItemRead)
+			expectNotGranted(e, s, judgement.Calls, actionIssueLinkList, links, wordsWorkItemRead)
 			return
 		}
 		listed := harness.Do[issuelinks.ListOutput](s, actionIssueLinkList, links)

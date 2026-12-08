@@ -234,7 +234,7 @@ The description of each action, and of each of its parameters, is the text the s
 
 ### `mr_review.discussion_note_update`
 
-> Update the body or resolved state of a note in a merge request discussion thread. Returns: the updated note. See also: [`mr_review.discussion_reply`](#mr_reviewdiscussion_reply), [`mr_review.discussion_note_delete`](#mr_reviewdiscussion_note_delete), [`mr_review.discussion_get`](#mr_reviewdiscussion_get).
+> Update the body or resolved state of a note in a merge request discussion thread. Returns: the updated note. A new body of quick actions alone makes GitLab run them and delete the note, and the answer is then the commands with deleted_note_id. See also: [`mr_review.discussion_reply`](#mr_reviewdiscussion_reply), [`mr_review.discussion_note_delete`](#mr_reviewdiscussion_note_delete), [`mr_review.discussion_get`](#mr_reviewdiscussion_get).
 
 - **Meta-tool**: `gitlab_mr_review`, action `discussion_note_update`
 - **Individual tool**: `gitlab_mr_discussion_note_update`
@@ -504,7 +504,7 @@ Also needs at least one of: `note`; `position`.
 
 ### `mr_review.note_update`
 
-> Update a merge request note's body. Returns: the updated note with new body and updated_at timestamp. See also: [`mr_review.note_get`](#mr_reviewnote_get), [`mr_review.note_list`](#mr_reviewnote_list), [`mr_review.note_delete`](#mr_reviewnote_delete).
+> Update a merge request note's body. Returns: the updated note with new body and updated_at timestamp. A new body of quick actions alone makes GitLab run them and delete the note, and the answer is then the commands with deleted_note_id. See also: [`mr_review.note_get`](#mr_reviewnote_get), [`mr_review.note_list`](#mr_reviewnote_list), [`mr_review.note_delete`](#mr_reviewnote_delete).
 
 - **Meta-tool**: `gitlab_mr_review`, action `note_update`
 - **Individual tool**: `gitlab_mr_note_update`

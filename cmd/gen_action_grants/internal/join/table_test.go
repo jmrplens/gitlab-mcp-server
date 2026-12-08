@@ -786,6 +786,59 @@ func TestJoin_NoAnonymousPolicy_IsUnknown(t *testing.T) {
 	}
 }
 
+// TestJoin_ARouteThatAuthenticates_MarksItsOperation verifies issue 1891's
+// half of the join: of two public reads, the fixture's first route, whose code
+// this test makes the record say refuses an anonymous request, as the issue
+// links' class does at 19.6.1, comes out marked, so the call guard never
+// serves it on the public question, and the epic list, which carries no
+// authentication, comes out unmarked and keeps being served there. The first
+// route is spelled as the issue list only because it is the fixture's public
+// read: GitLab's own issue list lets an anonymous GET through. The public sets
+// themselves are unchanged, since they are the anonymous policy, which no
+// route alters.
+func TestJoin_ARouteThatAuthenticates_MarksItsOperation(t *testing.T) {
+	record := fixtureRecord()
+	record.Routes[0].Authentication = &apilive.Authentication{
+		At: apilive.AuthenticatedBefore, Calls: []string{apilive.HelperAuthenticate},
+		File: "lib/api/fixture.rb", Line: 7, Text: "before { authenticate! }",
+	}
+	plain := Join(fixtureRecord(), fixtureSchema(t), fixtureActions(), fixtureDeclarations()).Table
+	table := Join(record, fixtureSchema(t), fixtureActions(), fixtureDeclarations()).Table
+
+	for name, want := range map[string]bool{
+		"GET /projects/:id/issues":  true,
+		"GET /groups/:id(/-)/epics": false,
+		"POST /projects/:id/things": false,
+		"GET /projects/:id/skipped": false,
+		"GET /projects/:id/later":   false,
+		"GET /projects/:id/nothing": false,
+		"GET /projects/:id/unknown": false,
+	} {
+		t.Run(name, func(t *testing.T) {
+			at := slices.IndexFunc(table.Operations, func(op finegrained.Operation) bool { return op.Name == name })
+			if at < 0 {
+				t.Fatalf("the table holds no operation %s", name)
+			}
+			if got := table.Operations[at].Authenticates; got != want {
+				t.Errorf("%s authenticates = %t, want %t", name, got, want)
+			}
+		})
+	}
+	t.Run("the public sets do not move", func(t *testing.T) {
+		if !slices.Equal(table.PublicAnonymous[finegrained.PublicProject], plain.PublicAnonymous[finegrained.PublicProject]) ||
+			!slices.Equal(table.PublicAnonymous[finegrained.PublicGroup], plain.PublicAnonymous[finegrained.PublicGroup]) {
+			t.Errorf("the public sets moved: %v, want %v", table.PublicAnonymous, plain.PublicAnonymous)
+		}
+	})
+	t.Run("without the record's authentication nothing is marked", func(t *testing.T) {
+		for _, op := range plain.Operations {
+			if op.Authenticates {
+				t.Errorf("%s authenticates in a record that marks no route", op.Name)
+			}
+		}
+	})
+}
+
 // classicSDL is the schema the classic fixture's documents validate against:
 // a read, a write, and the two fields GitLab answers only to api.
 const classicSDL = `
@@ -966,6 +1019,66 @@ func TestJoin_RouteDeclarationAcrossTheReadAPILine_IsAFinding(t *testing.T) {
 	if !slices.Contains(result.Findings, want) {
 		t.Errorf("findings =\n%s\nwant one to be\n%s", strings.Join(result.Findings, "\n"), want)
 	}
+}
+
+// TestJoin_RouteDeclarationStandingForARouteThatAuthenticatesOtherwise_IsAFinding
+// verifies a route declaration is held to the authentication of every record
+// route it stands for, in both directions: the operation takes its
+// Authenticates from the named route alone, so a candidate that refuses an
+// anonymous request where the named one serves it, or the reverse, would
+// have every request the declaration covers marked wrongly. Routes that all
+// authenticate alike are no finding.
+func TestJoin_RouteDeclarationStandingForARouteThatAuthenticatesOtherwise_IsAFinding(t *testing.T) {
+	const (
+		slack  = "PUT /projects/:id/integrations/slack"
+		jira   = "PUT /projects/:id/integrations/jira"
+		other  = "PUT /projects/:id/integrations/other"
+		prefix = "PUT /projects/:/integrations/: stands for "
+	)
+	for _, tc := range []struct {
+		name          string
+		authenticates []string
+		want          []string
+	}{
+		{
+			name:          "a candidate refuses what the named route serves",
+			authenticates: []string{jira},
+			want:          []string{prefix + jira + ", which refuses an anonymous request " + slack + " serves"},
+		},
+		{
+			name:          "a candidate serves what the named route refuses",
+			authenticates: []string{slack},
+			want: []string{
+				prefix + jira + ", which serves an anonymous request " + slack + " refuses",
+				prefix + other + ", which serves an anonymous request " + slack + " refuses",
+			},
+		},
+		{name: "every candidate authenticates alike", authenticates: []string{slack, jira, other}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			result := Join(withAuthentication(fixtureRecord(), tc.authenticates...), fixtureSchema(t), fixtureActions(), fixtureDeclarations())
+			got := slices.DeleteFunc(slices.Clone(result.Findings), func(finding string) bool {
+				return !strings.Contains(finding, " an anonymous request ")
+			})
+			if !slices.Equal(got, tc.want) {
+				t.Errorf("authentication findings =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(tc.want, "\n"))
+			}
+		})
+	}
+}
+
+// withAuthentication marks the named routes of record as refusing an
+// anonymous request in a `before` filter, and returns the record.
+func withAuthentication(record *apilive.Document, names ...string) *apilive.Document {
+	for i := range record.Routes {
+		if slices.Contains(names, apilive.RouteName(&record.Routes[i])) {
+			record.Routes[i].Authentication = &apilive.Authentication{
+				At: apilive.AuthenticatedBefore, Calls: []string{apilive.HelperAuthenticate},
+				File: "lib/api/integrations.rb", Line: 7, Text: "before { authenticate! }",
+			}
+		}
+	}
+	return record
 }
 
 // TestJoin_AnEdgesNodeOnTheSpine_IsACollection verifies the items of a

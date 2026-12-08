@@ -11,7 +11,7 @@ tableOfContents:
 
 Todo lo que se hace con un grupo: crearlo, leerlo, listarlo, buscarlo, actualizarlo, archivarlo, transferirlo, borrarlo y restaurarlo; sus subgrupos, proyectos e issues; sus miembros y su compartición con otros grupos; sus etiquetas, hitos, tableros e insignias; las subidas y su avatar; la exportación y la importación; sus releases; y sus cuentas de servicio con sus tokens de acceso personales. Etiquetas, hitos, tableros, miembros y el resto no tienen grupo propio: cada uno es un conjunto de acciones de este.
 
-A partir de Premium el grupo trae también webhooks, reglas de push, ramas y entornos protegidos, épicas con sus notas, discusiones, issues y tableros, wikis de grupo, vínculos de grupo LDAP y SAML, certificados SSH, miembros facturables y recuentos de actividad; a partir de Ultimate, el inventario de credenciales y los ajustes de seguridad.
+A partir de Premium el grupo trae también webhooks, reglas de push, ramas y entornos protegidos, épicas con sus notas, discusiones, issues y tableros, wikis de grupo, vínculos de grupo LDAP y SAML, certificados SSH, miembros facturables y recuentos de actividad; a partir de Ultimate, los ajustes de seguridad y, solo en GitLab.com, el inventario de credenciales.
 
 `group.transfer` necesita el rol Owner tanto en el grupo que se mueve como en su nuevo padre; `group.transfer_locations` lista los padres bajo los que puede ir. Desde GitLab 19.4 GitLab aplica la transferencia en segundo plano (GitLab 19.0 a 19.3 lo hacen cuando está activada la feature flag `groups_and_projects_async_transfer`) y responde con el grupo donde aún está, y la acción vuelve a leer el grupo cada 2 segundos durante un máximo de 45 segundos. Un traslado fallido se informa solo con una tarea pendiente (to-do) de acción `transfer_failed` para el usuario que lo pidió, que la acción convierte en un error que cita el motivo que GitLab 19.5 y posteriores guardan en la tarea; un traslado que para entonces ni se ha completado ni ha fallado se responde con `transfer_queued` activado. Vuelve a leer el grupo más tarde con `group.get`, busca esa tarea con `user.todo_list` y no envíes la transferencia otra vez, porque GitLab ejecuta también una segunda transferencia mientras la primera está en cola.
 
@@ -34,7 +34,7 @@ Cuántas de estas acciones sirve una instancia en cada nivel, de un total de 230
 
 - **Free**: 100
 - **Premium**: 221
-- **Ultimate**: 230
+- **Ultimate**: 222 en una instancia autogestionada, 230 en GitLab.com
 
 Acciones de solo lectura: 100 de 230, las que conserva un despliegue en modo de solo lectura. A un token con `read_api` y sin `api` se le sirven 100 de las 230.
 
@@ -42,238 +42,238 @@ Acciones de solo lectura: 100 de 230, las que conserva un despliegue en modo de 
 
 La descripción de cada acción, y la de cada uno de sus parámetros, es el texto que sirve el servidor para ella en la superficie predeterminada, citado tal cual; por eso está en inglés. Las líneas de token dicen lo que exige GitLab 19.6.1 a un token para las peticiones que envía cada acción; en una instancia con Admin Mode activado, una acción que solo puede ejecutar un administrador necesita además `admin_mode`. Una acción destructiva solo se ejecuta una vez confirmada, salvo que `GITLAB_MCP_YOLO_MODE` (o `AUTOPILOT`) se salte ese paso: la superficie dinámica necesita `confirm: true` en `gitlab_execute_action`, y las otras dos aceptan un parámetro `confirm` o la pregunta del cliente ([Acciones destructivas](/gitlab-mcp-server/es/operations/security/#acciones-destructivas)). Un parámetro seguido de un nivel entre paréntesis solo se sirve a partir de ese nivel.
 
-| Acción                                                                                         | Nivel    | Individual                                        |
-| ---------------------------------------------------------------------------------------------- | -------- | ------------------------------------------------- |
-| [`group.analytics_issues_count`](#groupanalytics_issues_count)                                 | Premium  | `gitlab_get_recently_created_issues_count`        |
-| [`group.analytics_members_count`](#groupanalytics_members_count)                               | Premium  | `gitlab_get_recently_added_members_count`         |
-| [`group.analytics_mr_count`](#groupanalytics_mr_count)                                         | Premium  | `gitlab_get_recently_created_mr_count`            |
-| [`group.application_create`](#groupapplication_create)                                         | Free     | `gitlab_group_application_create`                 |
-| [`group.application_delete`](#groupapplication_delete)                                         | Free     | `gitlab_group_application_delete`                 |
-| [`group.application_get`](#groupapplication_get)                                               | Free     | `gitlab_group_application_get`                    |
-| [`group.application_list`](#groupapplication_list)                                             | Free     | `gitlab_group_application_list`                   |
-| [`group.application_update`](#groupapplication_update)                                         | Free     | `gitlab_group_application_update`                 |
-| [`group.approval_rule_create`](#groupapproval_rule_create)                                     | Premium  | `gitlab_group_approval_rule_create`               |
-| [`group.approval_rule_list`](#groupapproval_rule_list)                                         | Premium  | `gitlab_group_approval_rule_list`                 |
-| [`group.approval_rule_update`](#groupapproval_rule_update)                                     | Premium  | `gitlab_group_approval_rule_update`               |
-| [`group.archive`](#grouparchive)                                                               | Free     | `gitlab_group_archive`                            |
-| [`group.avatar_download`](#groupavatar_download)                                               | Free     | `gitlab_group_avatar_download`                    |
-| [`group.badge_add`](#groupbadge_add)                                                           | Free     | `gitlab_add_group_badge`                          |
-| [`group.badge_delete`](#groupbadge_delete)                                                     | Free     | `gitlab_delete_group_badge`                       |
-| [`group.badge_edit`](#groupbadge_edit)                                                         | Free     | `gitlab_edit_group_badge`                         |
-| [`group.badge_get`](#groupbadge_get)                                                           | Free     | `gitlab_get_group_badge`                          |
-| [`group.badge_list`](#groupbadge_list)                                                         | Free     | `gitlab_list_group_badges`                        |
-| [`group.badge_preview`](#groupbadge_preview)                                                   | Free     | `gitlab_preview_group_badge`                      |
-| [`group.cert_cluster_discover`](#groupcert_cluster_discover)                                   | Free     | `gitlab_group_cert_cluster_discover`              |
-| [`group.create`](#groupcreate)                                                                 | Free     | `gitlab_group_create`                             |
-| [`group.credential_delete_ssh_key`](#groupcredential_delete_ssh_key)                           | Ultimate | `gitlab_delete_group_ssh_key`                     |
-| [`group.credential_list_pats`](#groupcredential_list_pats)                                     | Ultimate | `gitlab_list_group_personal_access_tokens`        |
-| [`group.credential_list_resource_tokens`](#groupcredential_list_resource_tokens)               | Ultimate | `gitlab_group_credential_list_resource_tokens`    |
-| [`group.credential_list_ssh_keys`](#groupcredential_list_ssh_keys)                             | Ultimate | `gitlab_list_group_ssh_keys`                      |
-| [`group.credential_revoke_pat`](#groupcredential_revoke_pat)                                   | Ultimate | `gitlab_revoke_group_personal_access_token`       |
-| [`group.credential_revoke_resource_token`](#groupcredential_revoke_resource_token)             | Ultimate | `gitlab_group_credential_revoke_resource_token`   |
-| [`group.credential_rotate_pat`](#groupcredential_rotate_pat)                                   | Ultimate | `gitlab_group_credential_rotate_pat`              |
-| [`group.credential_rotate_resource_token`](#groupcredential_rotate_resource_token)             | Ultimate | `gitlab_group_credential_rotate_resource_token`   |
-| [`group.delete`](#groupdelete)                                                                 | Free     | `gitlab_group_delete`                             |
-| [`group.emoji_epic_create`](#groupemoji_epic_create)                                           | Premium  | `gitlab_epic_emoji_create`                        |
-| [`group.emoji_epic_delete`](#groupemoji_epic_delete)                                           | Premium  | `gitlab_epic_emoji_delete`                        |
-| [`group.emoji_epic_get`](#groupemoji_epic_get)                                                 | Premium  | `gitlab_epic_emoji_get`                           |
-| [`group.emoji_epic_list`](#groupemoji_epic_list)                                               | Premium  | `gitlab_epic_emoji_list`                          |
-| [`group.emoji_epic_note_create`](#groupemoji_epic_note_create)                                 | Premium  | `gitlab_epic_note_emoji_create`                   |
-| [`group.emoji_epic_note_delete`](#groupemoji_epic_note_delete)                                 | Premium  | `gitlab_epic_note_emoji_delete`                   |
-| [`group.emoji_epic_note_get`](#groupemoji_epic_note_get)                                       | Premium  | `gitlab_epic_note_emoji_get`                      |
-| [`group.emoji_epic_note_list`](#groupemoji_epic_note_list)                                     | Premium  | `gitlab_epic_note_emoji_list`                     |
-| [`group.epic_board_get`](#groupepic_board_get)                                                 | Premium  | `gitlab_group_epic_board_get`                     |
-| [`group.epic_board_list`](#groupepic_board_list)                                               | Premium  | `gitlab_group_epic_board_list`                    |
-| [`group.epic_board_list_get`](#groupepic_board_list_get)                                       | Premium  | `gitlab_group_epic_board_list_get`                |
-| [`group.epic_board_list_list`](#groupepic_board_list_list)                                     | Premium  | `gitlab_group_epic_board_lists`                   |
-| [`group.epic_create`](#groupepic_create)                                                       | Premium  | `gitlab_epic_create`                              |
-| [`group.epic_delete`](#groupepic_delete)                                                       | Premium  | `gitlab_epic_delete`                              |
-| [`group.epic_discussion_add_note`](#groupepic_discussion_add_note)                             | Premium  | `gitlab_add_epic_discussion_note`                 |
-| [`group.epic_discussion_create`](#groupepic_discussion_create)                                 | Premium  | `gitlab_create_epic_discussion`                   |
-| [`group.epic_discussion_delete_note`](#groupepic_discussion_delete_note)                       | Premium  | `gitlab_delete_epic_discussion_note`              |
-| [`group.epic_discussion_get`](#groupepic_discussion_get)                                       | Premium  | `gitlab_get_epic_discussion`                      |
-| [`group.epic_discussion_list`](#groupepic_discussion_list)                                     | Premium  | `gitlab_list_epic_discussions`                    |
-| [`group.epic_discussion_resolve`](#groupepic_discussion_resolve)                               | Premium  | `gitlab_epic_discussion_resolve`                  |
-| [`group.epic_discussion_update_note`](#groupepic_discussion_update_note)                       | Premium  | `gitlab_update_epic_discussion_note`              |
-| [`group.epic_get`](#groupepic_get)                                                             | Premium  | `gitlab_epic_get`                                 |
-| [`group.epic_get_links`](#groupepic_get_links)                                                 | Premium  | `gitlab_epic_get_links`                           |
-| [`group.epic_issue_assign`](#groupepic_issue_assign)                                           | Premium  | `gitlab_epic_issue_assign`                        |
-| [`group.epic_issue_list`](#groupepic_issue_list)                                               | Premium  | `gitlab_epic_issue_list`                          |
-| [`group.epic_issue_remove`](#groupepic_issue_remove)                                           | Premium  | `gitlab_epic_issue_remove`                        |
-| [`group.epic_issue_update`](#groupepic_issue_update)                                           | Premium  | `gitlab_epic_issue_update`                        |
-| [`group.epic_list`](#groupepic_list)                                                           | Premium  | `gitlab_epic_list`                                |
-| [`group.epic_note_create`](#groupepic_note_create)                                             | Premium  | `gitlab_epic_note_create`                         |
-| [`group.epic_note_delete`](#groupepic_note_delete)                                             | Premium  | `gitlab_epic_note_delete`                         |
-| [`group.epic_note_get`](#groupepic_note_get)                                                   | Premium  | `gitlab_epic_note_get`                            |
-| [`group.epic_note_list`](#groupepic_note_list)                                                 | Premium  | `gitlab_epic_note_list`                           |
-| [`group.epic_note_update`](#groupepic_note_update)                                             | Premium  | `gitlab_epic_note_update`                         |
-| [`group.epic_related_create`](#groupepic_related_create)                                       | Premium  | `gitlab_epic_related_create`                      |
-| [`group.epic_related_delete`](#groupepic_related_delete)                                       | Premium  | `gitlab_epic_related_delete`                      |
-| [`group.epic_related_link_list`](#groupepic_related_link_list)                                 | Premium  | `gitlab_epic_related_link_list`                   |
-| [`group.epic_related_list`](#groupepic_related_list)                                           | Premium  | `gitlab_epic_related_list`                        |
-| [`group.epic_todo_create`](#groupepic_todo_create)                                             | Premium  | `gitlab_epic_todo_create`                         |
-| [`group.epic_update`](#groupepic_update)                                                       | Premium  | `gitlab_epic_update`                              |
-| [`group.event_epic_label_get`](#groupevent_epic_label_get)                                     | Premium  | `gitlab_get_group_epic_label_event`               |
-| [`group.event_epic_label_list`](#groupevent_epic_label_list)                                   | Premium  | `gitlab_list_group_epic_label_events`             |
-| [`group.event_epic_state_get`](#groupevent_epic_state_get)                                     | Premium  | `gitlab_epic_state_event_get`                     |
-| [`group.event_epic_state_list`](#groupevent_epic_state_list)                                   | Premium  | `gitlab_epic_state_event_list`                    |
-| [`group.get`](#groupget)                                                                       | Free     | `gitlab_group_get`                                |
-| [`group.group_billable_member_indirect_list`](#groupgroup_billable_member_indirect_list)       | Premium  | `gitlab_group_billable_member_indirect_list`      |
-| [`group.group_billable_member_memberships_list`](#groupgroup_billable_member_memberships_list) | Premium  | `gitlab_list_billable_member_memberships`         |
-| [`group.group_billable_member_remove`](#groupgroup_billable_member_remove)                     | Premium  | `gitlab_remove_billable_group_member`             |
-| [`group.group_billable_members_list`](#groupgroup_billable_members_list)                       | Premium  | `gitlab_list_billable_group_members`              |
-| [`group.group_board_create`](#groupgroup_board_create)                                         | Premium  | `gitlab_group_board_create`                       |
-| [`group.group_board_create_list`](#groupgroup_board_create_list)                               | Free     | `gitlab_group_board_list_create`                  |
-| [`group.group_board_delete`](#groupgroup_board_delete)                                         | Premium  | `gitlab_group_board_delete`                       |
-| [`group.group_board_delete_list`](#groupgroup_board_delete_list)                               | Free     | `gitlab_group_board_list_delete`                  |
-| [`group.group_board_get`](#groupgroup_board_get)                                               | Free     | `gitlab_group_board_get`                          |
-| [`group.group_board_get_list`](#groupgroup_board_get_list)                                     | Free     | `gitlab_group_board_list_get`                     |
-| [`group.group_board_list`](#groupgroup_board_list)                                             | Free     | `gitlab_group_board_list`                         |
-| [`group.group_board_list_lists`](#groupgroup_board_list_lists)                                 | Free     | `gitlab_group_board_list_lists`                   |
-| [`group.group_board_update`](#groupgroup_board_update)                                         | Free     | `gitlab_group_board_update`                       |
-| [`group.group_board_update_list`](#groupgroup_board_update_list)                               | Free     | `gitlab_group_board_list_update`                  |
-| [`group.group_export_download`](#groupgroup_export_download)                                   | Free     | `gitlab_download_group_export`                    |
-| [`group.group_export_schedule`](#groupgroup_export_schedule)                                   | Free     | `gitlab_schedule_group_export`                    |
-| [`group.group_import_file`](#groupgroup_import_file)                                           | Free     | `gitlab_import_group_from_file`                   |
-| [`group.group_label_create`](#groupgroup_label_create)                                         | Free     | `gitlab_group_label_create`                       |
-| [`group.group_label_delete`](#groupgroup_label_delete)                                         | Free     | `gitlab_group_label_delete`                       |
-| [`group.group_label_delete_by_name`](#groupgroup_label_delete_by_name)                         | Free     | `gitlab_group_label_delete_by_name`               |
-| [`group.group_label_get`](#groupgroup_label_get)                                               | Free     | `gitlab_group_label_get`                          |
-| [`group.group_label_list`](#groupgroup_label_list)                                             | Free     | `gitlab_group_label_list`                         |
-| [`group.group_label_subscribe`](#groupgroup_label_subscribe)                                   | Free     | `gitlab_group_label_subscribe`                    |
-| [`group.group_label_unsubscribe`](#groupgroup_label_unsubscribe)                               | Free     | `gitlab_group_label_unsubscribe`                  |
-| [`group.group_label_update`](#groupgroup_label_update)                                         | Free     | `gitlab_group_label_update`                       |
-| [`group.group_label_update_by_body`](#groupgroup_label_update_by_body)                         | Free     | `gitlab_group_label_update_by_body`               |
-| [`group.group_member_add`](#groupgroup_member_add)                                             | Free     | `gitlab_group_member_add`                         |
-| [`group.group_member_approve`](#groupgroup_member_approve)                                     | Premium  | `gitlab_group_member_approve`                     |
-| [`group.group_member_approve_all`](#groupgroup_member_approve_all)                             | Premium  | `gitlab_group_member_approve_all`                 |
-| [`group.group_member_edit`](#groupgroup_member_edit)                                           | Free     | `gitlab_group_member_edit`                        |
-| [`group.group_member_get`](#groupgroup_member_get)                                             | Free     | `gitlab_group_member_get`                         |
-| [`group.group_member_get_inherited`](#groupgroup_member_get_inherited)                         | Free     | `gitlab_group_member_get_inherited`               |
-| [`group.group_member_override_remove`](#groupgroup_member_override_remove)                     | Premium  | `gitlab_group_member_override_remove`             |
-| [`group.group_member_override_set`](#groupgroup_member_override_set)                           | Premium  | `gitlab_group_member_override_set`                |
-| [`group.group_member_remove`](#groupgroup_member_remove)                                       | Free     | `gitlab_group_member_remove`                      |
-| [`group.group_member_share`](#groupgroup_member_share)                                         | Free     | `gitlab_group_share`                              |
-| [`group.group_member_state_update`](#groupgroup_member_state_update)                           | Premium  | `gitlab_group_member_state_update`                |
-| [`group.group_member_unshare`](#groupgroup_member_unshare)                                     | Free     | `gitlab_group_unshare`                            |
-| [`group.group_milestone_burndown`](#groupgroup_milestone_burndown)                             | Premium  | `gitlab_group_milestone_burndown_events`          |
-| [`group.group_milestone_create`](#groupgroup_milestone_create)                                 | Free     | `gitlab_group_milestone_create`                   |
-| [`group.group_milestone_delete`](#groupgroup_milestone_delete)                                 | Free     | `gitlab_group_milestone_delete`                   |
-| [`group.group_milestone_get`](#groupgroup_milestone_get)                                       | Free     | `gitlab_group_milestone_get`                      |
-| [`group.group_milestone_issues`](#groupgroup_milestone_issues)                                 | Free     | `gitlab_group_milestone_issues`                   |
-| [`group.group_milestone_list`](#groupgroup_milestone_list)                                     | Free     | `gitlab_group_milestone_list`                     |
-| [`group.group_milestone_merge_requests`](#groupgroup_milestone_merge_requests)                 | Free     | `gitlab_group_milestone_merge_requests`           |
-| [`group.group_milestone_update`](#groupgroup_milestone_update)                                 | Free     | `gitlab_group_milestone_update`                   |
-| [`group.group_pending_member_list`](#groupgroup_pending_member_list)                           | Premium  | `gitlab_group_pending_member_list`                |
-| [`group.group_relations_download`](#groupgroup_relations_download)                             | Free     | `gitlab_group_relations_export_download`          |
-| [`group.group_relations_list_status`](#groupgroup_relations_list_status)                       | Free     | `gitlab_list_group_relations_export_status`       |
-| [`group.group_relations_schedule`](#groupgroup_relations_schedule)                             | Free     | `gitlab_schedule_group_relations_export`          |
-| [`group.group_upload`](#groupgroup_upload)                                                     | Free     | `gitlab_group_markdown_upload`                    |
-| [`group.group_upload_delete_by_id`](#groupgroup_upload_delete_by_id)                           | Free     | `gitlab_delete_group_markdown_upload_by_id`       |
-| [`group.group_upload_delete_by_secret`](#groupgroup_upload_delete_by_secret)                   | Free     | `gitlab_delete_group_markdown_upload_by_secret`   |
-| [`group.group_upload_download_by_id`](#groupgroup_upload_download_by_id)                       | Free     | `gitlab_group_markdown_upload_download_by_id`     |
-| [`group.group_upload_download_by_secret`](#groupgroup_upload_download_by_secret)               | Free     | `gitlab_group_markdown_upload_download_by_secret` |
-| [`group.group_upload_list`](#groupgroup_upload_list)                                           | Free     | `gitlab_list_group_markdown_uploads`              |
-| [`group.hook_add`](#grouphook_add)                                                             | Premium  | `gitlab_group_hook_add`                           |
-| [`group.hook_delete`](#grouphook_delete)                                                       | Premium  | `gitlab_group_hook_delete`                        |
-| [`group.hook_delete_custom_header`](#grouphook_delete_custom_header)                           | Premium  | `gitlab_group_hook_delete_custom_header`          |
-| [`group.hook_delete_url_variable`](#grouphook_delete_url_variable)                             | Premium  | `gitlab_group_hook_delete_url_variable`           |
-| [`group.hook_edit`](#grouphook_edit)                                                           | Premium  | `gitlab_group_hook_edit`                          |
-| [`group.hook_event_list`](#grouphook_event_list)                                               | Premium  | `gitlab_group_hook_event_list`                    |
-| [`group.hook_get`](#grouphook_get)                                                             | Premium  | `gitlab_group_hook_get`                           |
-| [`group.hook_list`](#grouphook_list)                                                           | Premium  | `gitlab_group_hook_list`                          |
-| [`group.hook_resend_event`](#grouphook_resend_event)                                           | Premium  | `gitlab_group_hook_resend_event`                  |
-| [`group.hook_set_custom_header`](#grouphook_set_custom_header)                                 | Premium  | `gitlab_group_hook_set_custom_header`             |
-| [`group.hook_set_url_variable`](#grouphook_set_url_variable)                                   | Premium  | `gitlab_group_hook_set_url_variable`              |
-| [`group.hook_test`](#grouphook_test)                                                           | Premium  | `gitlab_group_hook_test`                          |
-| [`group.invited_groups`](#groupinvited_groups)                                                 | Free     | `gitlab_group_invited_list`                       |
-| [`group.issues`](#groupissues)                                                                 | Free     | `gitlab_issue_list_group`                         |
-| [`group.ldap_group_list`](#groupldap_group_list)                                               | Premium  | `gitlab_group_ldap_group_list`                    |
-| [`group.ldap_group_list_for_provider`](#groupldap_group_list_for_provider)                     | Premium  | `gitlab_group_ldap_group_list_for_provider`       |
-| [`group.ldap_link_add`](#groupldap_link_add)                                                   | Premium  | `gitlab_group_ldap_link_add`                      |
-| [`group.ldap_link_delete`](#groupldap_link_delete)                                             | Premium  | `gitlab_group_ldap_link_delete`                   |
-| [`group.ldap_link_delete_by_cn`](#groupldap_link_delete_by_cn)                                 | Premium  | `gitlab_group_ldap_link_delete_by_cn`             |
-| [`group.ldap_link_delete_for_provider`](#groupldap_link_delete_for_provider)                   | Premium  | `gitlab_group_ldap_link_delete_for_provider`      |
-| [`group.ldap_link_list`](#groupldap_link_list)                                                 | Premium  | `gitlab_group_ldap_link_list`                     |
-| [`group.ldap_sync`](#groupldap_sync)                                                           | Premium  | `gitlab_group_ldap_sync`                          |
-| [`group.list`](#grouplist)                                                                     | Free     | `gitlab_group_list`                               |
-| [`group.list_provisioned_users`](#grouplist_provisioned_users)                                 | Premium  | `gitlab_group_list_provisioned_users`             |
-| [`group.member_direct_list`](#groupmember_direct_list)                                         | Free     | `gitlab_group_member_direct_list`                 |
-| [`group.members`](#groupmembers)                                                               | Free     | `gitlab_group_members_list`                       |
-| [`group.organization_create`](#grouporganization_create)                                       | Free     | `gitlab_group_organization_create`                |
-| [`group.organization_delete`](#grouporganization_delete)                                       | Free     | `gitlab_group_organization_delete`                |
-| [`group.organization_user_add`](#grouporganization_user_add)                                   | Free     | `gitlab_group_organization_user_add`              |
-| [`group.organization_user_list`](#grouporganization_user_list)                                 | Free     | `gitlab_group_organization_user_list`             |
-| [`group.organization_user_remove`](#grouporganization_user_remove)                             | Free     | `gitlab_group_organization_user_remove`           |
-| [`group.organization_user_update`](#grouporganization_user_update)                             | Free     | `gitlab_group_organization_user_update`           |
-| [`group.placeholder_reassignment_download`](#groupplaceholder_reassignment_download)           | Free     | `gitlab_group_placeholder_reassignment_download`  |
-| [`group.placeholder_reassignment_upload`](#groupplaceholder_reassignment_upload)               | Free     | `gitlab_group_placeholder_reassignment_upload`    |
-| [`group.projects`](#groupprojects)                                                             | Free     | `gitlab_group_projects`                           |
-| [`group.protected_branch_get`](#groupprotected_branch_get)                                     | Premium  | `gitlab_group_protected_branch_get`               |
-| [`group.protected_branch_list`](#groupprotected_branch_list)                                   | Premium  | `gitlab_group_protected_branch_list`              |
-| [`group.protected_branch_protect`](#groupprotected_branch_protect)                             | Premium  | `gitlab_group_protected_branch_protect`           |
-| [`group.protected_branch_unprotect`](#groupprotected_branch_unprotect)                         | Premium  | `gitlab_group_protected_branch_unprotect`         |
-| [`group.protected_branch_update`](#groupprotected_branch_update)                               | Premium  | `gitlab_group_protected_branch_update`            |
-| [`group.protected_env_get`](#groupprotected_env_get)                                           | Premium  | `gitlab_group_protected_environment_get`          |
-| [`group.protected_env_list`](#groupprotected_env_list)                                         | Premium  | `gitlab_group_protected_environment_list`         |
-| [`group.protected_env_protect`](#groupprotected_env_protect)                                   | Premium  | `gitlab_group_protected_environment_protect`      |
-| [`group.protected_env_unprotect`](#groupprotected_env_unprotect)                               | Premium  | `gitlab_group_protected_environment_unprotect`    |
-| [`group.protected_env_update`](#groupprotected_env_update)                                     | Premium  | `gitlab_group_protected_environment_update`       |
-| [`group.push_rule_add`](#grouppush_rule_add)                                                   | Premium  | `gitlab_group_add_push_rule`                      |
-| [`group.push_rule_delete`](#grouppush_rule_delete)                                             | Premium  | `gitlab_group_delete_push_rule`                   |
-| [`group.push_rule_edit`](#grouppush_rule_edit)                                                 | Premium  | `gitlab_group_edit_push_rule`                     |
-| [`group.push_rule_get`](#grouppush_rule_get)                                                   | Premium  | `gitlab_group_get_push_rules`                     |
-| [`group.release_list`](#grouprelease_list)                                                     | Free     | `gitlab_group_release_list`                       |
-| [`group.restore`](#grouprestore)                                                               | Free     | `gitlab_group_restore`                            |
-| [`group.saml_identity_delete`](#groupsaml_identity_delete)                                     | Premium  | `gitlab_group_saml_identity_delete`               |
-| [`group.saml_identity_get`](#groupsaml_identity_get)                                           | Premium  | `gitlab_group_saml_identity_get`                  |
-| [`group.saml_identity_list`](#groupsaml_identity_list)                                         | Premium  | `gitlab_group_saml_identity_list`                 |
-| [`group.saml_identity_update`](#groupsaml_identity_update)                                     | Premium  | `gitlab_group_saml_identity_update`               |
-| [`group.saml_link_add`](#groupsaml_link_add)                                                   | Premium  | `gitlab_group_saml_link_add`                      |
-| [`group.saml_link_delete`](#groupsaml_link_delete)                                             | Premium  | `gitlab_group_saml_link_delete`                   |
-| [`group.saml_link_get`](#groupsaml_link_get)                                                   | Premium  | `gitlab_group_saml_link_get`                      |
-| [`group.saml_link_list`](#groupsaml_link_list)                                                 | Premium  | `gitlab_group_saml_link_list`                     |
-| [`group.saml_users_list`](#groupsaml_users_list)                                               | Premium  | `gitlab_group_saml_users_list`                    |
-| [`group.search`](#groupsearch)                                                                 | Free     | `gitlab_group_search`                             |
-| [`group.secrets_manager_token_create`](#groupsecrets_manager_token_create)                     | Premium  | `gitlab_group_secrets_manager_token_create`       |
-| [`group.security_settings_update`](#groupsecurity_settings_update)                             | Ultimate | `gitlab_update_group_secret_push_protection`      |
-| [`group.service_account_create`](#groupservice_account_create)                                 | Free     | `gitlab_group_service_account_create`             |
-| [`group.service_account_delete`](#groupservice_account_delete)                                 | Free     | `gitlab_group_service_account_delete`             |
-| [`group.service_account_get`](#groupservice_account_get)                                       | Free     | `gitlab_group_service_account_get`                |
-| [`group.service_account_list`](#groupservice_account_list)                                     | Free     | `gitlab_group_service_account_list`               |
-| [`group.service_account_pat_create`](#groupservice_account_pat_create)                         | Free     | `gitlab_group_service_account_pat_create`         |
-| [`group.service_account_pat_list`](#groupservice_account_pat_list)                             | Free     | `gitlab_group_service_account_pat_list`           |
-| [`group.service_account_pat_revoke`](#groupservice_account_pat_revoke)                         | Free     | `gitlab_group_service_account_pat_revoke`         |
-| [`group.service_account_pat_rotate`](#groupservice_account_pat_rotate)                         | Free     | `gitlab_group_service_account_pat_rotate`         |
-| [`group.service_account_update`](#groupservice_account_update)                                 | Free     | `gitlab_group_service_account_update`             |
-| [`group.share_with_group`](#groupshare_with_group)                                             | Free     | `gitlab_group_share_with_group`                   |
-| [`group.shared_project_delete`](#groupshared_project_delete)                                   | Free     | `gitlab_group_shared_project_delete`              |
-| [`group.shared_projects`](#groupshared_projects)                                               | Free     | `gitlab_group_shared_projects_list`               |
-| [`group.shared_with`](#groupshared_with)                                                       | Free     | `gitlab_group_shared_with_list`                   |
-| [`group.ssh_cert_create`](#groupssh_cert_create)                                               | Premium  | `gitlab_create_group_ssh_certificate`             |
-| [`group.ssh_cert_delete`](#groupssh_cert_delete)                                               | Premium  | `gitlab_delete_group_ssh_certificate`             |
-| [`group.ssh_cert_list`](#groupssh_cert_list)                                                   | Premium  | `gitlab_list_group_ssh_certificates`              |
-| [`group.subgroup_direct_list`](#groupsubgroup_direct_list)                                     | Free     | `gitlab_group_subgroup_direct_list`               |
-| [`group.subgroups`](#groupsubgroups)                                                           | Free     | `gitlab_subgroups_list`                           |
-| [`group.transfer`](#grouptransfer)                                                             | Free     | `gitlab_group_transfer`                           |
-| [`group.transfer_locations`](#grouptransfer_locations)                                         | Free     | `gitlab_group_transfer_locations`                 |
-| [`group.transfer_project`](#grouptransfer_project)                                             | Free     | `gitlab_group_transfer_project`                   |
-| [`group.transfer_to_organization`](#grouptransfer_to_organization)                             | Free     | `gitlab_group_transfer_to_organization`           |
-| [`group.unarchive`](#groupunarchive)                                                           | Free     | `gitlab_group_unarchive`                          |
-| [`group.unshare_from_group`](#groupunshare_from_group)                                         | Free     | `gitlab_group_unshare_from_group`                 |
-| [`group.update`](#groupupdate)                                                                 | Free     | `gitlab_group_update`                             |
-| [`group.upload_avatar`](#groupupload_avatar)                                                   | Free     | `gitlab_group_upload_avatar`                      |
-| [`group.wiki_create`](#groupwiki_create)                                                       | Premium  | `gitlab_group_wiki_create`                        |
-| [`group.wiki_delete`](#groupwiki_delete)                                                       | Premium  | `gitlab_group_wiki_delete`                        |
-| [`group.wiki_edit`](#groupwiki_edit)                                                           | Premium  | `gitlab_group_wiki_edit`                          |
-| [`group.wiki_get`](#groupwiki_get)                                                             | Premium  | `gitlab_group_wiki_get`                           |
-| [`group.wiki_list`](#groupwiki_list)                                                           | Premium  | `gitlab_group_wiki_list`                          |
-| [`group.wiki_note_create`](#groupwiki_note_create)                                             | Premium  | `gitlab_group_wiki_note_create`                   |
-| [`group.wiki_note_delete`](#groupwiki_note_delete)                                             | Premium  | `gitlab_group_wiki_note_delete`                   |
-| [`group.wiki_note_get`](#groupwiki_note_get)                                                   | Premium  | `gitlab_group_wiki_note_get`                      |
-| [`group.wiki_note_list`](#groupwiki_note_list)                                                 | Premium  | `gitlab_group_wiki_note_list`                     |
-| [`group.wiki_note_update`](#groupwiki_note_update)                                             | Premium  | `gitlab_group_wiki_note_update`                   |
-| [`group.wiki_upload_attachment`](#groupwiki_upload_attachment)                                 | Premium  | `gitlab_group_wiki_upload_attachment`             |
+| Acción                                                                                         | Nivel                 | Individual                                        |
+| ---------------------------------------------------------------------------------------------- | --------------------- | ------------------------------------------------- |
+| [`group.analytics_issues_count`](#groupanalytics_issues_count)                                 | Premium               | `gitlab_get_recently_created_issues_count`        |
+| [`group.analytics_members_count`](#groupanalytics_members_count)                               | Premium               | `gitlab_get_recently_added_members_count`         |
+| [`group.analytics_mr_count`](#groupanalytics_mr_count)                                         | Premium               | `gitlab_get_recently_created_mr_count`            |
+| [`group.application_create`](#groupapplication_create)                                         | Free                  | `gitlab_group_application_create`                 |
+| [`group.application_delete`](#groupapplication_delete)                                         | Free                  | `gitlab_group_application_delete`                 |
+| [`group.application_get`](#groupapplication_get)                                               | Free                  | `gitlab_group_application_get`                    |
+| [`group.application_list`](#groupapplication_list)                                             | Free                  | `gitlab_group_application_list`                   |
+| [`group.application_update`](#groupapplication_update)                                         | Free                  | `gitlab_group_application_update`                 |
+| [`group.approval_rule_create`](#groupapproval_rule_create)                                     | Premium               | `gitlab_group_approval_rule_create`               |
+| [`group.approval_rule_list`](#groupapproval_rule_list)                                         | Premium               | `gitlab_group_approval_rule_list`                 |
+| [`group.approval_rule_update`](#groupapproval_rule_update)                                     | Premium               | `gitlab_group_approval_rule_update`               |
+| [`group.archive`](#grouparchive)                                                               | Free                  | `gitlab_group_archive`                            |
+| [`group.avatar_download`](#groupavatar_download)                                               | Free                  | `gitlab_group_avatar_download`                    |
+| [`group.badge_add`](#groupbadge_add)                                                           | Free                  | `gitlab_add_group_badge`                          |
+| [`group.badge_delete`](#groupbadge_delete)                                                     | Free                  | `gitlab_delete_group_badge`                       |
+| [`group.badge_edit`](#groupbadge_edit)                                                         | Free                  | `gitlab_edit_group_badge`                         |
+| [`group.badge_get`](#groupbadge_get)                                                           | Free                  | `gitlab_get_group_badge`                          |
+| [`group.badge_list`](#groupbadge_list)                                                         | Free                  | `gitlab_list_group_badges`                        |
+| [`group.badge_preview`](#groupbadge_preview)                                                   | Free                  | `gitlab_preview_group_badge`                      |
+| [`group.cert_cluster_discover`](#groupcert_cluster_discover)                                   | Free                  | `gitlab_group_cert_cluster_discover`              |
+| [`group.create`](#groupcreate)                                                                 | Free                  | `gitlab_group_create`                             |
+| [`group.credential_delete_ssh_key`](#groupcredential_delete_ssh_key)                           | Ultimate (GitLab.com) | `gitlab_delete_group_ssh_key`                     |
+| [`group.credential_list_pats`](#groupcredential_list_pats)                                     | Ultimate (GitLab.com) | `gitlab_list_group_personal_access_tokens`        |
+| [`group.credential_list_resource_tokens`](#groupcredential_list_resource_tokens)               | Ultimate (GitLab.com) | `gitlab_group_credential_list_resource_tokens`    |
+| [`group.credential_list_ssh_keys`](#groupcredential_list_ssh_keys)                             | Ultimate (GitLab.com) | `gitlab_list_group_ssh_keys`                      |
+| [`group.credential_revoke_pat`](#groupcredential_revoke_pat)                                   | Ultimate (GitLab.com) | `gitlab_revoke_group_personal_access_token`       |
+| [`group.credential_revoke_resource_token`](#groupcredential_revoke_resource_token)             | Ultimate (GitLab.com) | `gitlab_group_credential_revoke_resource_token`   |
+| [`group.credential_rotate_pat`](#groupcredential_rotate_pat)                                   | Ultimate (GitLab.com) | `gitlab_group_credential_rotate_pat`              |
+| [`group.credential_rotate_resource_token`](#groupcredential_rotate_resource_token)             | Ultimate (GitLab.com) | `gitlab_group_credential_rotate_resource_token`   |
+| [`group.delete`](#groupdelete)                                                                 | Free                  | `gitlab_group_delete`                             |
+| [`group.emoji_epic_create`](#groupemoji_epic_create)                                           | Premium               | `gitlab_epic_emoji_create`                        |
+| [`group.emoji_epic_delete`](#groupemoji_epic_delete)                                           | Premium               | `gitlab_epic_emoji_delete`                        |
+| [`group.emoji_epic_get`](#groupemoji_epic_get)                                                 | Premium               | `gitlab_epic_emoji_get`                           |
+| [`group.emoji_epic_list`](#groupemoji_epic_list)                                               | Premium               | `gitlab_epic_emoji_list`                          |
+| [`group.emoji_epic_note_create`](#groupemoji_epic_note_create)                                 | Premium               | `gitlab_epic_note_emoji_create`                   |
+| [`group.emoji_epic_note_delete`](#groupemoji_epic_note_delete)                                 | Premium               | `gitlab_epic_note_emoji_delete`                   |
+| [`group.emoji_epic_note_get`](#groupemoji_epic_note_get)                                       | Premium               | `gitlab_epic_note_emoji_get`                      |
+| [`group.emoji_epic_note_list`](#groupemoji_epic_note_list)                                     | Premium               | `gitlab_epic_note_emoji_list`                     |
+| [`group.epic_board_get`](#groupepic_board_get)                                                 | Premium               | `gitlab_group_epic_board_get`                     |
+| [`group.epic_board_list`](#groupepic_board_list)                                               | Premium               | `gitlab_group_epic_board_list`                    |
+| [`group.epic_board_list_get`](#groupepic_board_list_get)                                       | Premium               | `gitlab_group_epic_board_list_get`                |
+| [`group.epic_board_list_list`](#groupepic_board_list_list)                                     | Premium               | `gitlab_group_epic_board_lists`                   |
+| [`group.epic_create`](#groupepic_create)                                                       | Premium               | `gitlab_epic_create`                              |
+| [`group.epic_delete`](#groupepic_delete)                                                       | Premium               | `gitlab_epic_delete`                              |
+| [`group.epic_discussion_add_note`](#groupepic_discussion_add_note)                             | Premium               | `gitlab_add_epic_discussion_note`                 |
+| [`group.epic_discussion_create`](#groupepic_discussion_create)                                 | Premium               | `gitlab_create_epic_discussion`                   |
+| [`group.epic_discussion_delete_note`](#groupepic_discussion_delete_note)                       | Premium               | `gitlab_delete_epic_discussion_note`              |
+| [`group.epic_discussion_get`](#groupepic_discussion_get)                                       | Premium               | `gitlab_get_epic_discussion`                      |
+| [`group.epic_discussion_list`](#groupepic_discussion_list)                                     | Premium               | `gitlab_list_epic_discussions`                    |
+| [`group.epic_discussion_resolve`](#groupepic_discussion_resolve)                               | Premium               | `gitlab_epic_discussion_resolve`                  |
+| [`group.epic_discussion_update_note`](#groupepic_discussion_update_note)                       | Premium               | `gitlab_update_epic_discussion_note`              |
+| [`group.epic_get`](#groupepic_get)                                                             | Premium               | `gitlab_epic_get`                                 |
+| [`group.epic_get_links`](#groupepic_get_links)                                                 | Premium               | `gitlab_epic_get_links`                           |
+| [`group.epic_issue_assign`](#groupepic_issue_assign)                                           | Premium               | `gitlab_epic_issue_assign`                        |
+| [`group.epic_issue_list`](#groupepic_issue_list)                                               | Premium               | `gitlab_epic_issue_list`                          |
+| [`group.epic_issue_remove`](#groupepic_issue_remove)                                           | Premium               | `gitlab_epic_issue_remove`                        |
+| [`group.epic_issue_update`](#groupepic_issue_update)                                           | Premium               | `gitlab_epic_issue_update`                        |
+| [`group.epic_list`](#groupepic_list)                                                           | Premium               | `gitlab_epic_list`                                |
+| [`group.epic_note_create`](#groupepic_note_create)                                             | Premium               | `gitlab_epic_note_create`                         |
+| [`group.epic_note_delete`](#groupepic_note_delete)                                             | Premium               | `gitlab_epic_note_delete`                         |
+| [`group.epic_note_get`](#groupepic_note_get)                                                   | Premium               | `gitlab_epic_note_get`                            |
+| [`group.epic_note_list`](#groupepic_note_list)                                                 | Premium               | `gitlab_epic_note_list`                           |
+| [`group.epic_note_update`](#groupepic_note_update)                                             | Premium               | `gitlab_epic_note_update`                         |
+| [`group.epic_related_create`](#groupepic_related_create)                                       | Premium               | `gitlab_epic_related_create`                      |
+| [`group.epic_related_delete`](#groupepic_related_delete)                                       | Premium               | `gitlab_epic_related_delete`                      |
+| [`group.epic_related_link_list`](#groupepic_related_link_list)                                 | Premium               | `gitlab_epic_related_link_list`                   |
+| [`group.epic_related_list`](#groupepic_related_list)                                           | Premium               | `gitlab_epic_related_list`                        |
+| [`group.epic_todo_create`](#groupepic_todo_create)                                             | Premium               | `gitlab_epic_todo_create`                         |
+| [`group.epic_update`](#groupepic_update)                                                       | Premium               | `gitlab_epic_update`                              |
+| [`group.event_epic_label_get`](#groupevent_epic_label_get)                                     | Premium               | `gitlab_get_group_epic_label_event`               |
+| [`group.event_epic_label_list`](#groupevent_epic_label_list)                                   | Premium               | `gitlab_list_group_epic_label_events`             |
+| [`group.event_epic_state_get`](#groupevent_epic_state_get)                                     | Premium               | `gitlab_epic_state_event_get`                     |
+| [`group.event_epic_state_list`](#groupevent_epic_state_list)                                   | Premium               | `gitlab_epic_state_event_list`                    |
+| [`group.get`](#groupget)                                                                       | Free                  | `gitlab_group_get`                                |
+| [`group.group_billable_member_indirect_list`](#groupgroup_billable_member_indirect_list)       | Premium               | `gitlab_group_billable_member_indirect_list`      |
+| [`group.group_billable_member_memberships_list`](#groupgroup_billable_member_memberships_list) | Premium               | `gitlab_list_billable_member_memberships`         |
+| [`group.group_billable_member_remove`](#groupgroup_billable_member_remove)                     | Premium               | `gitlab_remove_billable_group_member`             |
+| [`group.group_billable_members_list`](#groupgroup_billable_members_list)                       | Premium               | `gitlab_list_billable_group_members`              |
+| [`group.group_board_create`](#groupgroup_board_create)                                         | Premium               | `gitlab_group_board_create`                       |
+| [`group.group_board_create_list`](#groupgroup_board_create_list)                               | Free                  | `gitlab_group_board_list_create`                  |
+| [`group.group_board_delete`](#groupgroup_board_delete)                                         | Premium               | `gitlab_group_board_delete`                       |
+| [`group.group_board_delete_list`](#groupgroup_board_delete_list)                               | Free                  | `gitlab_group_board_list_delete`                  |
+| [`group.group_board_get`](#groupgroup_board_get)                                               | Free                  | `gitlab_group_board_get`                          |
+| [`group.group_board_get_list`](#groupgroup_board_get_list)                                     | Free                  | `gitlab_group_board_list_get`                     |
+| [`group.group_board_list`](#groupgroup_board_list)                                             | Free                  | `gitlab_group_board_list`                         |
+| [`group.group_board_list_lists`](#groupgroup_board_list_lists)                                 | Free                  | `gitlab_group_board_list_lists`                   |
+| [`group.group_board_update`](#groupgroup_board_update)                                         | Free                  | `gitlab_group_board_update`                       |
+| [`group.group_board_update_list`](#groupgroup_board_update_list)                               | Free                  | `gitlab_group_board_list_update`                  |
+| [`group.group_export_download`](#groupgroup_export_download)                                   | Free                  | `gitlab_download_group_export`                    |
+| [`group.group_export_schedule`](#groupgroup_export_schedule)                                   | Free                  | `gitlab_schedule_group_export`                    |
+| [`group.group_import_file`](#groupgroup_import_file)                                           | Free                  | `gitlab_import_group_from_file`                   |
+| [`group.group_label_create`](#groupgroup_label_create)                                         | Free                  | `gitlab_group_label_create`                       |
+| [`group.group_label_delete`](#groupgroup_label_delete)                                         | Free                  | `gitlab_group_label_delete`                       |
+| [`group.group_label_delete_by_name`](#groupgroup_label_delete_by_name)                         | Free                  | `gitlab_group_label_delete_by_name`               |
+| [`group.group_label_get`](#groupgroup_label_get)                                               | Free                  | `gitlab_group_label_get`                          |
+| [`group.group_label_list`](#groupgroup_label_list)                                             | Free                  | `gitlab_group_label_list`                         |
+| [`group.group_label_subscribe`](#groupgroup_label_subscribe)                                   | Free                  | `gitlab_group_label_subscribe`                    |
+| [`group.group_label_unsubscribe`](#groupgroup_label_unsubscribe)                               | Free                  | `gitlab_group_label_unsubscribe`                  |
+| [`group.group_label_update`](#groupgroup_label_update)                                         | Free                  | `gitlab_group_label_update`                       |
+| [`group.group_label_update_by_body`](#groupgroup_label_update_by_body)                         | Free                  | `gitlab_group_label_update_by_body`               |
+| [`group.group_member_add`](#groupgroup_member_add)                                             | Free                  | `gitlab_group_member_add`                         |
+| [`group.group_member_approve`](#groupgroup_member_approve)                                     | Premium               | `gitlab_group_member_approve`                     |
+| [`group.group_member_approve_all`](#groupgroup_member_approve_all)                             | Premium               | `gitlab_group_member_approve_all`                 |
+| [`group.group_member_edit`](#groupgroup_member_edit)                                           | Free                  | `gitlab_group_member_edit`                        |
+| [`group.group_member_get`](#groupgroup_member_get)                                             | Free                  | `gitlab_group_member_get`                         |
+| [`group.group_member_get_inherited`](#groupgroup_member_get_inherited)                         | Free                  | `gitlab_group_member_get_inherited`               |
+| [`group.group_member_override_remove`](#groupgroup_member_override_remove)                     | Premium               | `gitlab_group_member_override_remove`             |
+| [`group.group_member_override_set`](#groupgroup_member_override_set)                           | Premium               | `gitlab_group_member_override_set`                |
+| [`group.group_member_remove`](#groupgroup_member_remove)                                       | Free                  | `gitlab_group_member_remove`                      |
+| [`group.group_member_share`](#groupgroup_member_share)                                         | Free                  | `gitlab_group_share`                              |
+| [`group.group_member_state_update`](#groupgroup_member_state_update)                           | Premium               | `gitlab_group_member_state_update`                |
+| [`group.group_member_unshare`](#groupgroup_member_unshare)                                     | Free                  | `gitlab_group_unshare`                            |
+| [`group.group_milestone_burndown`](#groupgroup_milestone_burndown)                             | Premium               | `gitlab_group_milestone_burndown_events`          |
+| [`group.group_milestone_create`](#groupgroup_milestone_create)                                 | Free                  | `gitlab_group_milestone_create`                   |
+| [`group.group_milestone_delete`](#groupgroup_milestone_delete)                                 | Free                  | `gitlab_group_milestone_delete`                   |
+| [`group.group_milestone_get`](#groupgroup_milestone_get)                                       | Free                  | `gitlab_group_milestone_get`                      |
+| [`group.group_milestone_issues`](#groupgroup_milestone_issues)                                 | Free                  | `gitlab_group_milestone_issues`                   |
+| [`group.group_milestone_list`](#groupgroup_milestone_list)                                     | Free                  | `gitlab_group_milestone_list`                     |
+| [`group.group_milestone_merge_requests`](#groupgroup_milestone_merge_requests)                 | Free                  | `gitlab_group_milestone_merge_requests`           |
+| [`group.group_milestone_update`](#groupgroup_milestone_update)                                 | Free                  | `gitlab_group_milestone_update`                   |
+| [`group.group_pending_member_list`](#groupgroup_pending_member_list)                           | Premium               | `gitlab_group_pending_member_list`                |
+| [`group.group_relations_download`](#groupgroup_relations_download)                             | Free                  | `gitlab_group_relations_export_download`          |
+| [`group.group_relations_list_status`](#groupgroup_relations_list_status)                       | Free                  | `gitlab_list_group_relations_export_status`       |
+| [`group.group_relations_schedule`](#groupgroup_relations_schedule)                             | Free                  | `gitlab_schedule_group_relations_export`          |
+| [`group.group_upload`](#groupgroup_upload)                                                     | Free                  | `gitlab_group_markdown_upload`                    |
+| [`group.group_upload_delete_by_id`](#groupgroup_upload_delete_by_id)                           | Free                  | `gitlab_delete_group_markdown_upload_by_id`       |
+| [`group.group_upload_delete_by_secret`](#groupgroup_upload_delete_by_secret)                   | Free                  | `gitlab_delete_group_markdown_upload_by_secret`   |
+| [`group.group_upload_download_by_id`](#groupgroup_upload_download_by_id)                       | Free                  | `gitlab_group_markdown_upload_download_by_id`     |
+| [`group.group_upload_download_by_secret`](#groupgroup_upload_download_by_secret)               | Free                  | `gitlab_group_markdown_upload_download_by_secret` |
+| [`group.group_upload_list`](#groupgroup_upload_list)                                           | Free                  | `gitlab_list_group_markdown_uploads`              |
+| [`group.hook_add`](#grouphook_add)                                                             | Premium               | `gitlab_group_hook_add`                           |
+| [`group.hook_delete`](#grouphook_delete)                                                       | Premium               | `gitlab_group_hook_delete`                        |
+| [`group.hook_delete_custom_header`](#grouphook_delete_custom_header)                           | Premium               | `gitlab_group_hook_delete_custom_header`          |
+| [`group.hook_delete_url_variable`](#grouphook_delete_url_variable)                             | Premium               | `gitlab_group_hook_delete_url_variable`           |
+| [`group.hook_edit`](#grouphook_edit)                                                           | Premium               | `gitlab_group_hook_edit`                          |
+| [`group.hook_event_list`](#grouphook_event_list)                                               | Premium               | `gitlab_group_hook_event_list`                    |
+| [`group.hook_get`](#grouphook_get)                                                             | Premium               | `gitlab_group_hook_get`                           |
+| [`group.hook_list`](#grouphook_list)                                                           | Premium               | `gitlab_group_hook_list`                          |
+| [`group.hook_resend_event`](#grouphook_resend_event)                                           | Premium               | `gitlab_group_hook_resend_event`                  |
+| [`group.hook_set_custom_header`](#grouphook_set_custom_header)                                 | Premium               | `gitlab_group_hook_set_custom_header`             |
+| [`group.hook_set_url_variable`](#grouphook_set_url_variable)                                   | Premium               | `gitlab_group_hook_set_url_variable`              |
+| [`group.hook_test`](#grouphook_test)                                                           | Premium               | `gitlab_group_hook_test`                          |
+| [`group.invited_groups`](#groupinvited_groups)                                                 | Free                  | `gitlab_group_invited_list`                       |
+| [`group.issues`](#groupissues)                                                                 | Free                  | `gitlab_issue_list_group`                         |
+| [`group.ldap_group_list`](#groupldap_group_list)                                               | Premium               | `gitlab_group_ldap_group_list`                    |
+| [`group.ldap_group_list_for_provider`](#groupldap_group_list_for_provider)                     | Premium               | `gitlab_group_ldap_group_list_for_provider`       |
+| [`group.ldap_link_add`](#groupldap_link_add)                                                   | Premium               | `gitlab_group_ldap_link_add`                      |
+| [`group.ldap_link_delete`](#groupldap_link_delete)                                             | Premium               | `gitlab_group_ldap_link_delete`                   |
+| [`group.ldap_link_delete_by_cn`](#groupldap_link_delete_by_cn)                                 | Premium               | `gitlab_group_ldap_link_delete_by_cn`             |
+| [`group.ldap_link_delete_for_provider`](#groupldap_link_delete_for_provider)                   | Premium               | `gitlab_group_ldap_link_delete_for_provider`      |
+| [`group.ldap_link_list`](#groupldap_link_list)                                                 | Premium               | `gitlab_group_ldap_link_list`                     |
+| [`group.ldap_sync`](#groupldap_sync)                                                           | Premium               | `gitlab_group_ldap_sync`                          |
+| [`group.list`](#grouplist)                                                                     | Free                  | `gitlab_group_list`                               |
+| [`group.list_provisioned_users`](#grouplist_provisioned_users)                                 | Premium               | `gitlab_group_list_provisioned_users`             |
+| [`group.member_direct_list`](#groupmember_direct_list)                                         | Free                  | `gitlab_group_member_direct_list`                 |
+| [`group.members`](#groupmembers)                                                               | Free                  | `gitlab_group_members_list`                       |
+| [`group.organization_create`](#grouporganization_create)                                       | Free                  | `gitlab_group_organization_create`                |
+| [`group.organization_delete`](#grouporganization_delete)                                       | Free                  | `gitlab_group_organization_delete`                |
+| [`group.organization_user_add`](#grouporganization_user_add)                                   | Free                  | `gitlab_group_organization_user_add`              |
+| [`group.organization_user_list`](#grouporganization_user_list)                                 | Free                  | `gitlab_group_organization_user_list`             |
+| [`group.organization_user_remove`](#grouporganization_user_remove)                             | Free                  | `gitlab_group_organization_user_remove`           |
+| [`group.organization_user_update`](#grouporganization_user_update)                             | Free                  | `gitlab_group_organization_user_update`           |
+| [`group.placeholder_reassignment_download`](#groupplaceholder_reassignment_download)           | Free                  | `gitlab_group_placeholder_reassignment_download`  |
+| [`group.placeholder_reassignment_upload`](#groupplaceholder_reassignment_upload)               | Free                  | `gitlab_group_placeholder_reassignment_upload`    |
+| [`group.projects`](#groupprojects)                                                             | Free                  | `gitlab_group_projects`                           |
+| [`group.protected_branch_get`](#groupprotected_branch_get)                                     | Premium               | `gitlab_group_protected_branch_get`               |
+| [`group.protected_branch_list`](#groupprotected_branch_list)                                   | Premium               | `gitlab_group_protected_branch_list`              |
+| [`group.protected_branch_protect`](#groupprotected_branch_protect)                             | Premium               | `gitlab_group_protected_branch_protect`           |
+| [`group.protected_branch_unprotect`](#groupprotected_branch_unprotect)                         | Premium               | `gitlab_group_protected_branch_unprotect`         |
+| [`group.protected_branch_update`](#groupprotected_branch_update)                               | Premium               | `gitlab_group_protected_branch_update`            |
+| [`group.protected_env_get`](#groupprotected_env_get)                                           | Premium               | `gitlab_group_protected_environment_get`          |
+| [`group.protected_env_list`](#groupprotected_env_list)                                         | Premium               | `gitlab_group_protected_environment_list`         |
+| [`group.protected_env_protect`](#groupprotected_env_protect)                                   | Premium               | `gitlab_group_protected_environment_protect`      |
+| [`group.protected_env_unprotect`](#groupprotected_env_unprotect)                               | Premium               | `gitlab_group_protected_environment_unprotect`    |
+| [`group.protected_env_update`](#groupprotected_env_update)                                     | Premium               | `gitlab_group_protected_environment_update`       |
+| [`group.push_rule_add`](#grouppush_rule_add)                                                   | Premium               | `gitlab_group_add_push_rule`                      |
+| [`group.push_rule_delete`](#grouppush_rule_delete)                                             | Premium               | `gitlab_group_delete_push_rule`                   |
+| [`group.push_rule_edit`](#grouppush_rule_edit)                                                 | Premium               | `gitlab_group_edit_push_rule`                     |
+| [`group.push_rule_get`](#grouppush_rule_get)                                                   | Premium               | `gitlab_group_get_push_rules`                     |
+| [`group.release_list`](#grouprelease_list)                                                     | Free                  | `gitlab_group_release_list`                       |
+| [`group.restore`](#grouprestore)                                                               | Free                  | `gitlab_group_restore`                            |
+| [`group.saml_identity_delete`](#groupsaml_identity_delete)                                     | Premium               | `gitlab_group_saml_identity_delete`               |
+| [`group.saml_identity_get`](#groupsaml_identity_get)                                           | Premium               | `gitlab_group_saml_identity_get`                  |
+| [`group.saml_identity_list`](#groupsaml_identity_list)                                         | Premium               | `gitlab_group_saml_identity_list`                 |
+| [`group.saml_identity_update`](#groupsaml_identity_update)                                     | Premium               | `gitlab_group_saml_identity_update`               |
+| [`group.saml_link_add`](#groupsaml_link_add)                                                   | Premium               | `gitlab_group_saml_link_add`                      |
+| [`group.saml_link_delete`](#groupsaml_link_delete)                                             | Premium               | `gitlab_group_saml_link_delete`                   |
+| [`group.saml_link_get`](#groupsaml_link_get)                                                   | Premium               | `gitlab_group_saml_link_get`                      |
+| [`group.saml_link_list`](#groupsaml_link_list)                                                 | Premium               | `gitlab_group_saml_link_list`                     |
+| [`group.saml_users_list`](#groupsaml_users_list)                                               | Premium               | `gitlab_group_saml_users_list`                    |
+| [`group.search`](#groupsearch)                                                                 | Free                  | `gitlab_group_search`                             |
+| [`group.secrets_manager_token_create`](#groupsecrets_manager_token_create)                     | Premium               | `gitlab_group_secrets_manager_token_create`       |
+| [`group.security_settings_update`](#groupsecurity_settings_update)                             | Ultimate              | `gitlab_update_group_secret_push_protection`      |
+| [`group.service_account_create`](#groupservice_account_create)                                 | Free                  | `gitlab_group_service_account_create`             |
+| [`group.service_account_delete`](#groupservice_account_delete)                                 | Free                  | `gitlab_group_service_account_delete`             |
+| [`group.service_account_get`](#groupservice_account_get)                                       | Free                  | `gitlab_group_service_account_get`                |
+| [`group.service_account_list`](#groupservice_account_list)                                     | Free                  | `gitlab_group_service_account_list`               |
+| [`group.service_account_pat_create`](#groupservice_account_pat_create)                         | Free                  | `gitlab_group_service_account_pat_create`         |
+| [`group.service_account_pat_list`](#groupservice_account_pat_list)                             | Free                  | `gitlab_group_service_account_pat_list`           |
+| [`group.service_account_pat_revoke`](#groupservice_account_pat_revoke)                         | Free                  | `gitlab_group_service_account_pat_revoke`         |
+| [`group.service_account_pat_rotate`](#groupservice_account_pat_rotate)                         | Free                  | `gitlab_group_service_account_pat_rotate`         |
+| [`group.service_account_update`](#groupservice_account_update)                                 | Free                  | `gitlab_group_service_account_update`             |
+| [`group.share_with_group`](#groupshare_with_group)                                             | Free                  | `gitlab_group_share_with_group`                   |
+| [`group.shared_project_delete`](#groupshared_project_delete)                                   | Free                  | `gitlab_group_shared_project_delete`              |
+| [`group.shared_projects`](#groupshared_projects)                                               | Free                  | `gitlab_group_shared_projects_list`               |
+| [`group.shared_with`](#groupshared_with)                                                       | Free                  | `gitlab_group_shared_with_list`                   |
+| [`group.ssh_cert_create`](#groupssh_cert_create)                                               | Premium               | `gitlab_create_group_ssh_certificate`             |
+| [`group.ssh_cert_delete`](#groupssh_cert_delete)                                               | Premium               | `gitlab_delete_group_ssh_certificate`             |
+| [`group.ssh_cert_list`](#groupssh_cert_list)                                                   | Premium               | `gitlab_list_group_ssh_certificates`              |
+| [`group.subgroup_direct_list`](#groupsubgroup_direct_list)                                     | Free                  | `gitlab_group_subgroup_direct_list`               |
+| [`group.subgroups`](#groupsubgroups)                                                           | Free                  | `gitlab_subgroups_list`                           |
+| [`group.transfer`](#grouptransfer)                                                             | Free                  | `gitlab_group_transfer`                           |
+| [`group.transfer_locations`](#grouptransfer_locations)                                         | Free                  | `gitlab_group_transfer_locations`                 |
+| [`group.transfer_project`](#grouptransfer_project)                                             | Free                  | `gitlab_group_transfer_project`                   |
+| [`group.transfer_to_organization`](#grouptransfer_to_organization)                             | Free                  | `gitlab_group_transfer_to_organization`           |
+| [`group.unarchive`](#groupunarchive)                                                           | Free                  | `gitlab_group_unarchive`                          |
+| [`group.unshare_from_group`](#groupunshare_from_group)                                         | Free                  | `gitlab_group_unshare_from_group`                 |
+| [`group.update`](#groupupdate)                                                                 | Free                  | `gitlab_group_update`                             |
+| [`group.upload_avatar`](#groupupload_avatar)                                                   | Free                  | `gitlab_group_upload_avatar`                      |
+| [`group.wiki_create`](#groupwiki_create)                                                       | Premium               | `gitlab_group_wiki_create`                        |
+| [`group.wiki_delete`](#groupwiki_delete)                                                       | Premium               | `gitlab_group_wiki_delete`                        |
+| [`group.wiki_edit`](#groupwiki_edit)                                                           | Premium               | `gitlab_group_wiki_edit`                          |
+| [`group.wiki_get`](#groupwiki_get)                                                             | Premium               | `gitlab_group_wiki_get`                           |
+| [`group.wiki_list`](#groupwiki_list)                                                           | Premium               | `gitlab_group_wiki_list`                          |
+| [`group.wiki_note_create`](#groupwiki_note_create)                                             | Premium               | `gitlab_group_wiki_note_create`                   |
+| [`group.wiki_note_delete`](#groupwiki_note_delete)                                             | Premium               | `gitlab_group_wiki_note_delete`                   |
+| [`group.wiki_note_get`](#groupwiki_note_get)                                                   | Premium               | `gitlab_group_wiki_note_get`                      |
+| [`group.wiki_note_list`](#groupwiki_note_list)                                                 | Premium               | `gitlab_group_wiki_note_list`                     |
+| [`group.wiki_note_update`](#groupwiki_note_update)                                             | Premium               | `gitlab_group_wiki_note_update`                   |
+| [`group.wiki_upload_attachment`](#groupwiki_upload_attachment)                                 | Premium               | `gitlab_group_wiki_upload_attachment`             |
 
 ### `group.analytics_issues_count`
 
@@ -669,11 +669,11 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 
 ### `group.credential_delete_ssh_key`
 
-> Delete an enterprise SSH key in a group. Returns: a success confirmation naming the key and group. See also: [`group.credential_list_ssh_keys`](#groupcredential_list_ssh_keys), [`group.get`](#groupget).
+> Delete an enterprise SSH key under a GitLab.com group's credentials inventory (Ultimate). Returns: a success confirmation naming the key and group. See also: [`group.credential_list_ssh_keys`](#groupcredential_list_ssh_keys), [`group.get`](#groupget).
 
 - **Meta-herramienta**: `gitlab_group`, acción `credential_delete_ssh_key`
 - **Herramienta individual**: `gitlab_delete_group_ssh_key`
-- **Nivel**: Ultimate
+- **Nivel**: Ultimate, solo GitLab.com
 - **Token clásico u OAuth**: `api`
 - **Token de grano fino**: SSH Key: Delete en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#group))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
@@ -685,11 +685,11 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 
 ### `group.credential_list_pats`
 
-> List a group's enterprise personal access tokens. Returns: tokens with name, scopes, owner user ID, active/revoked flags, created and last-used dates, expiry, and pagination metadata. See also: [`group.credential_revoke_pat`](#groupcredential_revoke_pat), [`group.credential_list_ssh_keys`](#groupcredential_list_ssh_keys), [`group.get`](#groupget).
+> List the enterprise personal access tokens under a GitLab.com group's credentials inventory (Ultimate). Returns: tokens with name, scopes, owner user ID, active/revoked flags, created and last-used dates, expiry, and pagination metadata. See also: [`group.credential_revoke_pat`](#groupcredential_revoke_pat), [`group.credential_list_ssh_keys`](#groupcredential_list_ssh_keys), [`group.get`](#groupget).
 
 - **Meta-herramienta**: `gitlab_group`, acción `credential_list_pats`
 - **Herramienta individual**: `gitlab_list_group_personal_access_tokens`
-- **Nivel**: Ultimate
+- **Nivel**: Ultimate, solo GitLab.com
 - **Token clásico u OAuth**: `read_api` (o `api`)
 - **Token de grano fino**: Personal Access Token: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#group))
 - **Comportamiento**: solo lectura, idempotente
@@ -715,7 +715,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 
 - **Meta-herramienta**: `gitlab_group`, acción `credential_list_resource_tokens`
 - **Herramienta individual**: `gitlab_group_credential_list_resource_tokens`
-- **Nivel**: Ultimate
+- **Nivel**: Ultimate, solo GitLab.com
 - **Token clásico u OAuth**: `read_api` (o `api`)
 - **Token de grano fino**: Resource Access Token: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#group))
 - **Comportamiento**: solo lectura, idempotente
@@ -738,11 +738,11 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 
 ### `group.credential_list_ssh_keys`
 
-> List a group's enterprise SSH keys. Returns: keys with title, owner user ID, usage type, created/expiry/last-used dates, and pagination metadata. See also: [`group.credential_delete_ssh_key`](#groupcredential_delete_ssh_key), [`group.credential_list_pats`](#groupcredential_list_pats), [`group.get`](#groupget).
+> List the enterprise SSH keys under a GitLab.com group's credentials inventory (Ultimate). Returns: keys with title, owner user ID, usage type, created/expiry/last-used dates, and pagination metadata. See also: [`group.credential_delete_ssh_key`](#groupcredential_delete_ssh_key), [`group.credential_list_pats`](#groupcredential_list_pats), [`group.get`](#groupget).
 
 - **Meta-herramienta**: `gitlab_group`, acción `credential_list_ssh_keys`
 - **Herramienta individual**: `gitlab_list_group_ssh_keys`
-- **Nivel**: Ultimate
+- **Nivel**: Ultimate, solo GitLab.com
 - **Token clásico u OAuth**: `read_api` (o `api`)
 - **Token de grano fino**: SSH Key: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#group))
 - **Comportamiento**: solo lectura, idempotente
@@ -761,11 +761,11 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 
 ### `group.credential_revoke_pat`
 
-> Revoke an enterprise personal access token in a group. Returns: a success confirmation naming the token and group. See also: [`group.credential_list_pats`](#groupcredential_list_pats), [`group.get`](#groupget).
+> Revoke an enterprise personal access token under a GitLab.com group's credentials inventory (Ultimate). Returns: a success confirmation naming the token and group. See also: [`group.credential_list_pats`](#groupcredential_list_pats), [`group.get`](#groupget).
 
 - **Meta-herramienta**: `gitlab_group`, acción `credential_revoke_pat`
 - **Herramienta individual**: `gitlab_revoke_group_personal_access_token`
-- **Nivel**: Ultimate
+- **Nivel**: Ultimate, solo GitLab.com
 - **Token clásico u OAuth**: `api`
 - **Token de grano fino**: Personal Access Token: Revoke en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#group))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
@@ -781,7 +781,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 
 - **Meta-herramienta**: `gitlab_group`, acción `credential_revoke_resource_token`
 - **Herramienta individual**: `gitlab_group_credential_revoke_resource_token`
-- **Nivel**: Ultimate
+- **Nivel**: Ultimate, solo GitLab.com
 - **Token clásico u OAuth**: `api`
 - **Token de grano fino**: Resource Access Token: Delete en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#group))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
@@ -797,7 +797,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 
 - **Meta-herramienta**: `gitlab_group`, acción `credential_rotate_pat`
 - **Herramienta individual**: `gitlab_group_credential_rotate_pat`
-- **Nivel**: Ultimate
+- **Nivel**: Ultimate, solo GitLab.com
 - **Token clásico u OAuth**: `api`
 - **Token de grano fino**: Personal Access Token: Rotate en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#group))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), no idempotente
@@ -814,7 +814,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 
 - **Meta-herramienta**: `gitlab_group`, acción `credential_rotate_resource_token`
 - **Herramienta individual**: `gitlab_group_credential_rotate_resource_token`
-- **Nivel**: Ultimate
+- **Nivel**: Ultimate, solo GitLab.com
 - **Token clásico u OAuth**: `api`
 - **Token de grano fino**: Resource Access Token: Rotate en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#group))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), no idempotente
@@ -1576,24 +1576,25 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Token de grano fino**: Namespace: Read en proyecto o grupo o usuario; Work Item: Read en proyecto o grupo; Work Item: Update en proyecto o grupo; se sirve vacío: `workItemUpdate { workItem { author } }` (sin User: Read en usuario), `workItemUpdate { workItem { features { assignees { assignees { nodes } } } } }` (sin User: Read en usuario), `workItemUpdate { workItem { features { hierarchy { parent } } } }` (sin Work Item: Read en proyecto o grupo), `workItemUpdate { workItem { features { hierarchy { parent { namespace } } } } }` (sin Namespace: Read en proyecto o grupo o usuario), `workItemUpdate { workItem { features { hierarchy { children { nodes } } } } }` (sin Work Item: Read en proyecto o grupo), `workItemUpdate { workItem { features { hierarchy { children { nodes { namespace } } } } } }` (sin Namespace: Read en proyecto o grupo o usuario), `workItemUpdate { workItem { features { iteration { iteration } } } }` (sin Work Item: Read en grupo), `workItemUpdate { workItem { features { labels { labels { nodes } } } } }` (sin Label: Read en proyecto o grupo), `workItemUpdate { workItem { features { linkedItems { linkedItems { nodes } } } } }` (sin Work Item: Read en proyecto o grupo), `workItemUpdate { workItem { features { linkedItems { linkedItems { nodes { workItem } } } } } }` (sin Work Item: Read en proyecto o grupo), `workItemUpdate { workItem { features { linkedItems { linkedItems { nodes { workItem { namespace } } } } } } }` (sin Namespace: Read en proyecto o grupo o usuario), `workItemUpdate { workItem { features { milestone { milestone } } } }` (sin Work Item: Read en proyecto o grupo) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#group))
 - **Comportamiento**: escribe, idempotente
 
-| Parámetro                  | Tipo                                                   | Requerido | Descripción                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| -------------------------- | ------------------------------------------------------ | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `epic_iid`                 | `integer`                                              | sí        | Epic IID within the group                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| `full_path`                | `string`                                               | sí        | Full path of the group (e.g. my-group)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `add_label_ids`            | `integer[]`                                            | no        | Global IDs of labels to add                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `assignee_ids`             | `integer[]`                                            | no        | Global IDs of assignees (empty array to remove all). An ID of 0 or below is refused                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `color`                    | `string`                                               | no        | Epic color (hex format)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `confirm`                  | `boolean`                                              | no        | Confirms taking the epic out of its parent epic when parent_id is 0, and removing every current assignee when assignee_ids is \[\]. Also confirms running the quick actions the description carries. Pass true only after the user approves that. Required when one of those fields removes something, or when a line of the description begins with /move, /merge, /promote, /convert_to_ticket, /add_email, /publish, /unapprove, /unlink, /remove_epic, /remove_parent, /remove_parent_epic, /remove_child, /remove_child_epic, /remove_contacts, /unassign or a /reassign that names nobody, which GitLab runs when it saves the text. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked |
-| `description`              | `string`                                               | no        | Updated description (Markdown supported). Pass an empty string to remove the description. Omit the field to leave it untouched                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `due_date`                 | `string`                                               | no        | Due date (YYYY-MM-DD). Pass an empty string to remove the due date. Omit the field to leave it untouched                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `health_status` (Ultimate) | `string` (`onTrack`, `needsAttention`, `atRisk`, `""`) | no        | Health status (onTrack/needsAttention/atRisk). Pass an empty string to remove the health status. Omit the field to leave it untouched                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `milestone_id`             | `integer`                                              | no        | Global ID of the milestone to assign to the epic. Pass 0 to remove the epic from its milestone. Omit the field to leave it untouched                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `parent_id` (Ultimate)     | `integer`                                              | no        | Global ID of the parent epic work item. Pass 0 to remove the parent. Omit the field to leave it untouched                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| `remove_label_ids`         | `integer[]`                                            | no        | Global IDs of labels to remove                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `start_date`               | `string`                                               | no        | Start date (YYYY-MM-DD). Pass an empty string to remove the start date. Omit the field to leave it untouched                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `state_event`              | `string` (`CLOSE`, `REOPEN`)                           | no        | State event: CLOSE or REOPEN                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `title`                    | `string`                                               | no        | Updated epic title                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `weight`                   | `integer`                                              | no        | Weight of the epic, 0 or higher. 0 is a weight of its own. Pass null to remove the weight. Omit the field to leave it untouched                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Parámetro                        | Tipo                                             | Requerido | Descripción                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| -------------------------------- | ------------------------------------------------ | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `epic_iid`                       | `integer`                                        | sí        | Epic IID within the group                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `full_path`                      | `string`                                         | sí        | Full path of the group (e.g. my-group)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `add_label_ids`                  | `integer[]`                                      | no        | Global IDs of labels to add                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `assignee_ids`                   | `integer[]`                                      | no        | Global IDs of assignees (empty array to remove all). An ID of 0 or below is refused                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `clear_health_status` (Ultimate) | `boolean`                                        | no        | Set true to remove the health status. Refused beside health_status                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `color`                          | `string`                                         | no        | Epic color (hex format)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `confirm`                        | `boolean`                                        | no        | Confirms taking the epic out of its parent epic when parent_id is 0, and removing every current assignee when assignee_ids is \[\]. Also confirms running the quick actions the description carries. Pass true only after the user approves that. Required when one of those fields removes something, or when a line of the description begins with /move, /merge, /promote, /convert_to_ticket, /add_email, /publish, /unapprove, /unlink, /remove_epic, /remove_parent, /remove_parent_epic, /remove_child, /remove_child_epic, /remove_contacts, /unassign or a /reassign that names nobody, which GitLab runs when it saves the text. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked |
+| `description`                    | `string`                                         | no        | Updated description (Markdown supported). Pass an empty string to remove the description. Omit the field to leave it untouched                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `due_date`                       | `string`                                         | no        | Due date (YYYY-MM-DD). Pass an empty string to remove the due date. Omit the field to leave it untouched                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `health_status` (Ultimate)       | `string` (`onTrack`, `needsAttention`, `atRisk`) | no        | Health status: onTrack, needsAttention or atRisk. Omit the field to leave it untouched, and send clear_health_status true to remove it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `milestone_id`                   | `integer`                                        | no        | Global ID of the milestone to assign to the epic. Pass 0 to remove the epic from its milestone. Omit the field to leave it untouched                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `parent_id` (Ultimate)           | `integer`                                        | no        | Global ID of the parent epic work item. Pass 0 to remove the parent. Omit the field to leave it untouched                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `remove_label_ids`               | `integer[]`                                      | no        | Global IDs of labels to remove                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `start_date`                     | `string`                                         | no        | Start date (YYYY-MM-DD). Pass an empty string to remove the start date. Omit the field to leave it untouched                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `state_event`                    | `string` (`CLOSE`, `REOPEN`)                     | no        | State event: CLOSE or REOPEN                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `title`                          | `string`                                         | no        | Updated epic title                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `weight`                         | `integer`                                        | no        | Weight of the epic, 0 or higher. 0 is a weight of its own. Pass null to remove the weight. Omit the field to leave it untouched                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 
 ### `group.event_epic_label_get`
 
@@ -1986,12 +1987,13 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Token de grano fino**: Import: Create en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#group))
 - **Comportamiento**: escribe, no idempotente
 
-| Parámetro   | Tipo      | Requerido | Descripción                                                                                                                                                                                  |
-| ----------- | --------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `file`      | `string`  | sí        | Canonical path to a local export archive (.tar.gz) under the current working directory, OS temp directory, or GITLAB_MCP_ALLOWED_IMPORT_DIRS. Symlinks are resolved and escapes are rejected |
-| `name`      | `string`  | sí        | Name for the imported group                                                                                                                                                                  |
-| `path`      | `string`  | sí        | URL path for the imported group                                                                                                                                                              |
-| `parent_id` | `integer` | no        | ID of the parent group to import into                                                                                                                                                        |
+| Parámetro         | Tipo      | Requerido | Descripción                                                                                                                                                                                  |
+| ----------------- | --------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `file`            | `string`  | sí        | Canonical path to a local export archive (.tar.gz) under the current working directory, OS temp directory, or GITLAB_MCP_ALLOWED_IMPORT_DIRS. Symlinks are resolved and escapes are rejected |
+| `name`            | `string`  | sí        | Name for the imported group                                                                                                                                                                  |
+| `path`            | `string`  | sí        | URL path for the imported group                                                                                                                                                              |
+| `organization_id` | `integer` | no        | ID of the organization the group becomes part of. Defaults to the parent group's organization when parent_id is given, otherwise the current organization                                    |
+| `parent_id`       | `integer` | no        | ID of the parent group to import into                                                                                                                                                        |
 
 ### `group.group_label_create`
 

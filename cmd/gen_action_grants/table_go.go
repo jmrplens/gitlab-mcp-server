@@ -112,6 +112,7 @@ func renderTable(table *finegrained.Table) []byte {
 		writeIndices(&b, "Spine", op.Spine)
 		writeIndices(&b, "OffSpine", op.OffSpine)
 		writeFlag(&b, "OAuthRefused", op.OAuthRefused)
+		writeFlag(&b, "Authenticates", op.Authenticates)
 		b.WriteString("},\n")
 	}
 	b.WriteString("},\n")

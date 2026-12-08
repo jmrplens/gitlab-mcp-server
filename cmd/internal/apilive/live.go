@@ -50,7 +50,15 @@ import (
 // 5 the same skip required nothing. A reader taking a version 6 record for
 // version 5 would judge those fields as checking nothing, and list actions
 // for a grant GitLab refuses.
-const SchemaVersion = 6
+//
+// Version 7 records [Route.Authentication]: where a route's code refuses an
+// anonymous request before it serves. In version 7 a route without one serves
+// an anonymous request as far as its code says, so GitLab's public bypass can
+// serve it to a fine-grained token; in version 6 the same absence meant "not
+// recorded". A reader taking a version 6 record for version 7 would count
+// every route that authenticates as a public read again, which is what issue
+// 1891 found the 19.6.1 table doing.
+const SchemaVersion = 7
 
 // DefaultDir is where the record lives, beside the other pinned records.
 const DefaultDir = "docs/development"
@@ -124,6 +132,9 @@ type Source struct {
 	// KeysetRoutes counts the routes whose code reaches a keyset paginator,
 	// from the record when it is written.
 	KeysetRoutes int `json:"keyset_routes"`
+	// AuthenticatingRoutes counts the routes whose code refuses an anonymous
+	// request on every path, from the record when it is written.
+	AuthenticatingRoutes int `json:"authenticating_routes"`
 }
 
 // Entity is one Grape entity as the loaded class describes itself.
@@ -261,6 +272,10 @@ type Route struct {
 	// reaches none, so GitLab ignores pagination=keyset there and answers an
 	// offset page.
 	Keyset []KeysetSite `json:"keyset,omitempty"`
+	// Authentication is where the route's code refuses an anonymous request
+	// on every path before it serves, nil when it does not
+	// ([Route.Authenticates]).
+	Authentication *Authentication `json:"authentication,omitempty"`
 }
 
 // Param is one declared parameter.

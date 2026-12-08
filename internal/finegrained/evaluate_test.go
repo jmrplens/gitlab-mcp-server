@@ -197,6 +197,136 @@ func TestEvaluate_NoPublicSetRecorded_LetsGitLabJudgeARESTCall(t *testing.T) {
 	}
 }
 
+// TestEvaluate_ARouteThatAuthenticates_IsServedOnTheGrantAlone verifies issue
+// 1891: from GitLab 19.6 a call the public access rule alone admits is served
+// as an anonymous one, so a route whose code refuses an anonymous request, the
+// issue links among them, refuses it. Such a route passes the call guard only
+// when the grant covers it, whatever the public set holds and whether the
+// table carries one, and the refusal names the group the grant lacks; a route
+// that does not authenticate is still served on the public question.
+func TestEvaluate_ARouteThatAuthenticates_IsServedOnTheGrantAlone(t *testing.T) {
+	type verdict struct{ listed, callable bool }
+	authenticating := func(publicKnown bool) *Table {
+		table := phaseBTable()
+		table.Operations[2].Authenticates = true
+		if !publicKnown {
+			table.PublicKnown = false
+			table.PublicAnonymous = [2][]uint64{}
+		}
+		return table
+	}
+	for _, tc := range []struct {
+		name  string
+		table *Table
+		grant Grant
+		want  map[string]verdict
+	}{
+		{
+			name:  "nothing granted: the public set no longer serves the links",
+			table: authenticating(true),
+			want: map[string]verdict{
+				"issue_link.list": {false, false},
+				"project.mixed":   {false, false},
+			},
+		},
+		{
+			name:  "nothing granted and no public set recorded: the links are still not served",
+			table: authenticating(false),
+			want: map[string]verdict{
+				"issue_link.list":       {false, false},
+				"merge_request.approve": {false, true},
+			},
+		},
+		{
+			name:  "the grant covers the links: listed and served",
+			table: authenticating(true),
+			grant: Grant{Scopes: []Scope{scope(AccessSelectedMemberships, NamespaceProject, "issue_link_read")}},
+			want: map[string]verdict{
+				"issue_link.list":               {true, true},
+				"merge_request.approve_or_read": {false, false},
+			},
+		},
+		{
+			name:  "a project read granted: the mixed route, which does not authenticate, is still served publicly",
+			table: authenticating(true),
+			grant: Grant{Scopes: []Scope{scope(AccessSelectedMemberships, NamespaceProject, "project_read")}},
+			want: map[string]verdict{
+				"issue_link.list":               {false, false},
+				"project.mixed":                 {false, true},
+				"merge_request.approve_or_read": {true, true},
+			},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			authority := Evaluate(tc.table, tc.grant)
+			for id, want := range tc.want {
+				t.Run(id, func(t *testing.T) {
+					got := authority.Decide(id)
+					if got.Listed != want.listed || got.Callable != want.callable {
+						t.Errorf("listed %v callable %v, want %v %v", got.Listed, got.Callable, want.listed, want.callable)
+					}
+				})
+			}
+		})
+	}
+
+	// An operation that opts out of the check stays out of it when its route
+	// also authenticates: GitLab skips the granular check on such a route, so
+	// there is no grant for the authentication to be judged by.
+	t.Run("an operation that skips the check and authenticates is still served with nothing granted", func(t *testing.T) {
+		table := authenticating(true)
+		table.Operations[6].Authenticates = true
+
+		got := Evaluate(table, Grant{}).Decide("skip.action")
+
+		if !got.Listed || !got.Callable || len(got.Missing) != 0 {
+			t.Errorf("Decide(skip.action) = %+v, want listed and callable with nothing missing", got)
+		}
+	})
+
+	t.Run("the refusal names the group the grant lacks", func(t *testing.T) {
+		got := Evaluate(authenticating(true), Grant{}).Decide("issue_link.list")
+		if got.Cause != CauseNotGranted || !slices.Equal(got.Missing, []uint32{2}) {
+			t.Errorf("cause %v missing %v, want %v naming group 2 (Issue Link: Read)", got.Cause, got.Missing, CauseNotGranted)
+		}
+	})
+}
+
+// TestEvaluate_APathMixingAnAuthenticatingRoute_JudgesEachOperationOnItsOwn
+// verifies issue 1891's rule is scoped to the one operation whose route
+// authenticates: a path that runs such a route and a public one, as the
+// package downloads do after GET /user, judges the first on the grant alone
+// and still serves the second on the public question, in either order, so a
+// grant holding the user read and nothing on the project is refused the
+// listing and handed the call.
+func TestEvaluate_APathMixingAnAuthenticatingRoute_JudgesEachOperationOnItsOwn(t *testing.T) {
+	table := phaseBTable()
+	table.Operations[3].Authenticates = true
+	// Appended after z.denied, in the order the lookup's binary search needs.
+	table.Actions = append(table.Actions,
+		Requirement{ID: "zz.public_then_user", Paths: [][]uint32{{2, 3}}},
+		Requirement{ID: "zz.user_then_public", Paths: [][]uint32{{3, 2}}})
+	for _, tc := range []struct {
+		name     string
+		grant    Grant
+		callable bool
+	}{
+		{name: "the user read granted", grant: Grant{Scopes: []Scope{scope(AccessUser, NamespaceNone, "user_read")}}, callable: true},
+		{name: "nothing granted", callable: false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			authority := Evaluate(table, tc.grant)
+			for _, id := range []string{"zz.public_then_user", "zz.user_then_public"} {
+				t.Run(id, func(t *testing.T) {
+					if got := authority.Decide(id); got.Listed || got.Callable != tc.callable {
+						t.Errorf("listed %v callable %v, want unlisted and callable %v", got.Listed, got.Callable, tc.callable)
+					}
+				})
+			}
+		})
+	}
+}
+
 // TestAuthority_Decide_PhaseB_NamesWhatIsMissingAndWhatIsServedEmpty verifies
 // a decision on an action the grant does not reach names the groups it fails
 // on the path it comes closest to passing, and a decision on a served action
@@ -741,11 +871,12 @@ func fuzzTable(f *fuzzBytes) *Table {
 }
 
 // fuzzOperation builds one operation: a REST route with one or two groups,
-// sometimes opting out of the check, or a GraphQL one with a group of its own
-// and positions on and off its spine.
+// sometimes opting out of the check and sometimes refusing an anonymous
+// request, or a GraphQL one with a group of its own and positions on and off
+// its spine.
 func fuzzOperation(f *fuzzBytes, t *Table) Operation {
 	if len(t.Elements) == 0 || f.pick(2) == 0 {
-		op := Operation{Name: "GET /x", Groups: []uint32{f.index(len(t.Groups))}, Skip: f.pick(8) == 0}
+		op := Operation{Name: "GET /x", Groups: []uint32{f.index(len(t.Groups))}, Skip: f.pick(8) == 0, Authenticates: f.pick(3) == 0}
 		if f.pick(2) == 1 {
 			op.Groups = append(op.Groups, f.index(len(t.Groups)))
 		}
@@ -857,9 +988,18 @@ func refAllows(t *Table, scopes []refScope, row *Requirement) bool {
 // callable. The reverse is not claimed: before a call the target is unknown,
 // and listing what some target allows is the over-approximation the design
 // accepts.
+//
+// It also holds issue 1891's rule: GitLab serves a call its public bypass
+// admits as an anonymous one, which a route that authenticates refuses, so an
+// action every one of whose checked operations authenticates is callable only
+// when the grant alone reaches it, which is when it is listed.
 func FuzzEvaluate_IsSoundAgainstGitLab(f *testing.F) {
 	f.Add([]byte{3, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12})
 	f.Add([]byte{5, 0, 14, 1, 2, 2, 1, 1, 3, 0, 1, 2, 2, 4, 1, 1, 0, 1, 2, 3})
+	// A table recording no public set whose one action runs one REST route
+	// held at a project, which authenticates, for a grant holding nothing: the
+	// call the guard would otherwise hand to GitLab, which the route refuses.
+	f.Add([]byte("00002100010001"))
 	f.Fuzz(func(t *testing.T, data []byte) {
 		input := &fuzzBytes{data: data}
 		table := fuzzTable(input)
@@ -880,8 +1020,63 @@ func FuzzEvaluate_IsSoundAgainstGitLab(f *testing.F) {
 			if decision.Listed && !decision.Callable {
 				t.Fatalf("%s is listed and not callable", row.ID)
 			}
+			if everyCheckAuthenticates(table, row) && decision.Callable != decision.Listed {
+				t.Fatalf("%s authenticates on every way and is decided %+v; table %+v", row.ID, decision, table)
+			}
+			if want := perOperationCallable(authority, row); decision.Callable != want {
+				t.Fatalf("%s is decided callable %v, and judging each operation on its own says %v; table %+v", row.ID, decision.Callable, want, table)
+			}
 		}
 	})
+}
+
+// perOperationCallable is the call guard's verdict on a row with issue 1891's
+// rule applied operation by operation: some way runs every operation that
+// does not opt out, one that authenticates on the grant alone and any other on
+// the grant or the public question. It holds the rule's scope to the one
+// operation whose route authenticates, which a verdict carried along the rest
+// of the path would break only on a path mixing the two kinds.
+func perOperationCallable(a *Authority, row *Requirement) bool {
+	if row.Denied != nil {
+		return false
+	}
+	for _, path := range row.Paths {
+		ok := true
+		for _, index := range path {
+			op := &a.table.Operations[index]
+			if op.Skip {
+				continue
+			}
+			pass := a.groupCallable
+			if op.Authenticates {
+				pass = a.groupListed
+			}
+			rest := !op.graphQL()
+			ok = ok && !slices.ContainsFunc(op.Groups, func(g uint32) bool { return !pass(g, rest) })
+			for _, element := range op.Spine {
+				e := &a.table.Elements[element]
+				ok = ok && !e.Undeclared && !slices.ContainsFunc(e.Groups, func(g uint32) bool { return !pass(g, false) })
+			}
+		}
+		if ok {
+			return true
+		}
+	}
+	return false
+}
+
+// everyCheckAuthenticates reports whether every operation of every way of a
+// row that does not opt out of the check is a route that authenticates, so
+// that the public bypass can admit none of its calls.
+func everyCheckAuthenticates(t *Table, row *Requirement) bool {
+	for _, path := range row.Paths {
+		for _, index := range path {
+			if op := &t.Operations[index]; !op.Skip && !op.Authenticates {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // FuzzEvaluate_IsMonotone holds that granting more never takes anything away:

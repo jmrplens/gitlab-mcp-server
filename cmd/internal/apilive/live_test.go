@@ -46,7 +46,8 @@ func fullRecord() Document {
 				GraphQLDeclaredMutations:        110,
 				GraphQLUndeclaredMutations:      111,
 			},
-			KeysetRoutes: 112,
+			KeysetRoutes:         112,
+			AuthenticatingRoutes: 113,
 		},
 		Entities: map[string]Entity{
 			"API::Entities::Project": {Fields: []Field{
@@ -104,6 +105,10 @@ func fullRecord() Document {
 				Cursor: []string{"id_after", "id_before"},
 				Flags:  []KeysetFlag{{Name: "projects_keyset", DefaultEnabled: new(false)}, {Name: "undefined_flag"}},
 			}},
+			Authentication: &Authentication{
+				At: AuthenticatedBefore, Calls: []string{"authenticated_as_admin!", HelperAuthenticate},
+				File: "lib/api/projects.rb", Line: 30, Text: "before { authenticated_as_admin! }",
+			},
 		}},
 		Features: map[string]string{"merge_request_approvers": TierPremium},
 		Granular: &Granular{
@@ -614,7 +619,7 @@ func TestWrite_TheRecordSpellsEveryFieldTheWayItsReadersExpect(t *testing.T) {
 	}
 
 	want := `{
- "schema_version": 6,
+ "schema_version": 7,
  "note": "taken from a booted instance, not from its source",
  "source": {
   "image": "gitlab/gitlab-ee:19.3.1-ee.0",
@@ -638,7 +643,8 @@ func TestWrite_TheRecordSpellsEveryFieldTheWayItsReadersExpect(t *testing.T) {
   "graphql_unchecked_undeclared_types": 109,
   "graphql_declared_mutations": 110,
   "graphql_undeclared_mutations": 111,
-  "keyset_routes": 112
+  "keyset_routes": 112,
+  "authenticating_routes": 113
  },
  "entities": {
   "API::Entities::Broken": {
@@ -763,7 +769,17 @@ func TestWrite_TheRecordSpellsEveryFieldTheWayItsReadersExpect(t *testing.T) {
       }
      ]
     }
-   ]
+   ],
+   "authentication": {
+    "at": "before",
+    "calls": [
+     "authenticated_as_admin!",
+     "authenticate!"
+    ],
+    "file": "lib/api/projects.rb",
+    "line": 30,
+    "text": "before { authenticated_as_admin! }"
+   }
   }
  ],
  "features": {

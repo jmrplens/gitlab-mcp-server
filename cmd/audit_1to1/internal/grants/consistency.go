@@ -38,7 +38,9 @@ const regenerate = "run `make gen-action-grants`"
 //     (issue 1242);
 //   - what every REST operation demands, which is the join's REST half read
 //     back: a re-recording at the same release that changes a route's
-//     permissions moves no other check;
+//     permissions moves no other check; and whether its route refuses an
+//     anonymous request, which the call guard reads to keep it off the
+//     public question (issue 1891);
 //   - the actions the two artifacts cover, written together and so equal, and
 //     the catalog this tree builds, which one row per action is joined for;
 //   - the classic scope of every operation, held to GitLab's general rule
@@ -350,6 +352,10 @@ func restOperations(table *finegrained.Table, live *apilive.Document) []string {
 		if want, got := demand(read, skip), demand(tableGroups(table, op), op.Skip); got != want {
 			found = append(found, fmt.Sprintf("the table says %s demands %s and the live record says %s; %s",
 				op.Name, got, want, regenerate))
+		}
+		if want := route.Authenticates(); op.Authenticates != want {
+			found = append(found, fmt.Sprintf("the table says %s refuses an anonymous request (%t) and the live record says %t; %s",
+				op.Name, op.Authenticates, want, regenerate))
 		}
 	}
 	return found

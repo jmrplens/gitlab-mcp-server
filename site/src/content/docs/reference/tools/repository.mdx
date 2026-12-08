@@ -464,7 +464,7 @@ The description of each action, and of each of its parameters, is the text the s
 
 ### `repository.commit_discussion_update_note`
 
-> Update the body of a note in a commit discussion thread. Returns: the updated note (author, body, timestamps). See also: [`repository.commit_discussion_add_note`](#repositorycommit_discussion_add_note), [`repository.commit_discussion_delete_note`](#repositorycommit_discussion_delete_note), [`repository.commit_discussion_get`](#repositorycommit_discussion_get).
+> Update the body of a note in a commit discussion thread. Returns: the updated note (author, body, timestamps). A new body of quick actions alone makes GitLab run them and delete the note, and the answer is then the commands with deleted_note_id. See also: [`repository.commit_discussion_add_note`](#repositorycommit_discussion_add_note), [`repository.commit_discussion_delete_note`](#repositorycommit_discussion_delete_note), [`repository.commit_discussion_get`](#repositorycommit_discussion_get).
 
 - **Meta-tool**: `gitlab_repository`, action `commit_discussion_update_note`
 - **Individual tool**: `gitlab_update_commit_discussion_note`

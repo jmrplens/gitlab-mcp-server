@@ -137,6 +137,13 @@ type Operation struct {
 	// scopes it carries, as the generator's declarations cite from GitLab's
 	// source ([Table.OAuthRefusal]).
 	OAuthRefused bool
+	// Authenticates is set for a REST route whose code refuses an anonymous
+	// request before it serves, as the live record says (issue 1891). From
+	// GitLab 19.6 a call the public access rule alone admits is served as an
+	// anonymous one, so such a route refuses it with the permission the grant
+	// lacks: no public project or group serves it to a grant that does not
+	// cover it.
+	Authenticates bool
 }
 
 // Element is one GraphQL object position a document selects. At an abstract

@@ -219,8 +219,10 @@ var publicBoundaries = []struct {
 
 // publicOperations lists the REST operations a public project or group serves
 // with nothing granted: every requirement GitLab checks on the route is held
-// by its anonymous policy at a boundary the requirement may be held at. A
-// table that carries no evaluated set has none to name.
+// by its anonymous policy at a boundary the requirement may be held at, and
+// the route's code does not refuse an anonymous request, which from GitLab
+// 19.6 is what such a call is served as (issue 1891). A table that carries no
+// evaluated set has none to name.
 //
 // It reads the table the way the call guard of a later phase will, permission
 // by permission against the public set; what it answers here is only which
@@ -246,7 +248,7 @@ func publicOperations(table *finegrained.Table) []PublicOperation {
 	var out []PublicOperation
 	for index := range table.Operations {
 		op := &table.Operations[index]
-		if op.Skip || len(op.Groups) == 0 || graphQLOperation(op.Name) {
+		if op.Skip || op.Authenticates || len(op.Groups) == 0 || graphQLOperation(op.Name) {
 			continue
 		}
 		at := publicAt(table, op.Groups[0])
