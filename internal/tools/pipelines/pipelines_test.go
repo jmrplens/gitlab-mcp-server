@@ -1850,7 +1850,7 @@ func TestFormatTestReportMarkdown_WithSuites(t *testing.T) {
 // reportHints is the guidance section the full test report closes with.
 const reportHints = "\n---\n💡 **Next steps:**\n" +
 	"- Use action 'job.list' to see the jobs these suites ran in\n" +
-	"- Use action 'job.trace' to read the whole log of a failing job\n"
+	"- Use action 'job.trace' to read a failing job's log, up to its last 100 KB\n"
 
 // TestFormatTestReportMarkdown_Empty checks that a report of zeros keeps every
 // count row — a zero is an answer GitLab gave — and opens no suites section.

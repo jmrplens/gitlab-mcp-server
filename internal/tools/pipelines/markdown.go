@@ -237,7 +237,7 @@ func FormatTestReportMarkdown(out TestReportOutput) string {
 	writeFailingTestCases(c, out.TestSuites)
 	c.End(
 		toolutil.HintAction(actionJobList, "see the jobs these suites ran in"),
-		toolutil.HintAction(actionJobTrace, "read the whole log of a failing job"),
+		toolutil.HintAction(actionJobTrace, "read a failing job's log, up to its last 100 KB"),
 	)
 	return b.String()
 }
