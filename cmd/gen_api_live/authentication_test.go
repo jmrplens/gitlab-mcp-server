@@ -386,7 +386,9 @@ func TestAuthenticationWalk_RubyForms_AreReadAsTheyRun(t *testing.T) {
 		"non_get on GET=nil",
 		"non_get on POST=non_get>authenticate_non_get!",
 	}
-	if got := strings.Split(strings.TrimSpace(string(out)), "\n"); !reflect.DeepEqual(got, want) {
+	// Ruby on Windows ends each line it puts with CRLF.
+	lines := strings.ReplaceAll(strings.TrimSpace(string(out)), "\r\n", "\n")
+	if got := strings.Split(lines, "\n"); !reflect.DeepEqual(got, want) {
 		t.Errorf("the walk read the fixture as\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 }
