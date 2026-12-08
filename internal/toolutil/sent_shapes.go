@@ -254,10 +254,17 @@ type PipelineExtra struct {
 // no coverage, which client-go's Job and Bridge decode as float64 and so read
 // as 0. A pointer keeps both meanings, so a job measured at 0 seconds or at
 // 0% coverage keeps its 0. Read from the captured response (ADR-0021).
+//
+// User is what the job's user carries that client-go's User does not model:
+// lib/api/entities/ci/job.rb and ci/bridge.rb render the user with
+// API::Entities::User, which sends the three counts [UserExtra] holds to a
+// caller who may read the profile. It is nil for a job GitLab rendered with
+// no user.
 type JobMeasures struct {
-	Duration       *float64 `json:"duration"`
-	QueuedDuration *float64 `json:"queued_duration"`
-	Coverage       *float64 `json:"coverage"`
+	Duration       *float64   `json:"duration"`
+	QueuedDuration *float64   `json:"queued_duration"`
+	Coverage       *float64   `json:"coverage"`
+	User           *UserExtra `json:"user"`
 }
 
 // CapturedJob reads a job's measures off the captured answer to a request

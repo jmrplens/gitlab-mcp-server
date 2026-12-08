@@ -610,6 +610,185 @@ func TestCapturedJob_AnAnswerTheReaderCannotHold_IsReported(t *testing.T) {
 	}
 }
 
+// The user of a job as GitLab renders it to a caller who may read the
+// profile, with the three counts client-go's User does not model; to one who
+// may not, without them; and a job rendered with no user.
+const (
+	countedUserJob   = `{"id":100,"name":"deploy","status":"success","user":{"id":9,"username":"ada","bot":true,"job_title":"SRE","followers":0,"following":2,"is_followed":false}}`
+	uncountedUserJob = `{"id":100,"name":"deploy","status":"success","user":{"id":9,"username":"ada","bot":true,"job_title":"SRE"}}`
+	userlessJob      = `{"id":100,"name":"deploy","status":"success","user":null}`
+)
+
+// userCounts is what a published job user says of the three counts, read
+// from its JSON so that an absent count and a zero one are told apart.
+type userCounts struct {
+	present       bool
+	followers     any
+	following     any
+	isFollowed    any
+	hasFollowers  bool
+	hasFollowing  bool
+	hasIsFollowed bool
+	bot           any
+	jobTitle      any
+}
+
+// publishedUser reads the user of one published job back from its JSON.
+func publishedUser(t *testing.T, job any) userCounts {
+	t.Helper()
+	raw, present := jobKeys(t, job)["user"]
+	if !present {
+		return userCounts{}
+	}
+	user, _ := raw.(map[string]any)
+	c := userCounts{present: true, bot: user["bot"], jobTitle: user["job_title"]}
+	c.followers, c.hasFollowers = user["followers"]
+	c.following, c.hasFollowing = user["following"]
+	c.isFollowed, c.hasIsFollowed = user["is_followed"]
+	return c
+}
+
+// assertUserCounts holds one published job's user to the fixture it came
+// from: the user's own keys and the counts as GitLab sent them, a zero
+// follower count included, and none when GitLab sent none.
+func assertUserCounts(t *testing.T, label, fixture string, job any) {
+	t.Helper()
+	got := publishedUser(t, job)
+	switch fixture {
+	case userlessJob:
+		if got.present {
+			t.Errorf("%s: user published for a job GitLab rendered with none", label)
+		}
+		return
+	case countedUserJob:
+		if !got.hasFollowers || got.followers != float64(0) || !got.hasFollowing || got.following != float64(2) ||
+			!got.hasIsFollowed || got.isFollowed != false {
+			t.Errorf("%s: counts = %+v, want followers 0, following 2, is_followed false", label, got)
+		}
+	case uncountedUserJob:
+		if got.hasFollowers || got.hasFollowing || got.hasIsFollowed {
+			t.Errorf("%s: counts = %+v, want none for a profile the caller may not read", label, got)
+		}
+	}
+	if !got.present || got.bot != true || got.jobTitle != "SRE" {
+		t.Errorf("%s: user = %+v, want the user with bot and job_title", label, got)
+	}
+}
+
+// TestJobHandlers_UserCounts_AreReadOffTheAnswer verifies that every handler
+// presenting a job, through the raw decode or through client-go and the
+// capture, publishes the job's user whole: the keys client-go's User models,
+// and the three counts as GitLab sent them, a zero count kept as zero and an
+// absent one left out.
+func TestJobHandlers_UserCounts_AreReadOffTheAnswer(t *testing.T) {
+	for name, fixture := range map[string]string{"counted": countedUserJob, "uncounted": uncountedUserJob, "userless": userlessJob} {
+		t.Run(name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if strings.HasSuffix(r.URL.Path, "/jobs") {
+					testutil.RespondJSON(w, http.StatusOK, "["+fixture+"]")
+					return
+				}
+				testutil.RespondJSON(w, http.StatusOK, fixture)
+			}))
+			ctx := context.Background()
+			for label, call := range map[string]func() (any, error){
+				"get": func() (any, error) { return Get(ctx, client, GetInput{ProjectID: "42", JobID: 100}) },
+				"list": func() (any, error) {
+					out, err := List(ctx, client, ListInput{ProjectID: "42", PipelineID: 10})
+					return firstJob(out), err
+				},
+				"list_project": func() (any, error) {
+					out, err := ListProject(ctx, client, ListProjectInput{ProjectID: "42"})
+					return firstJob(out), err
+				},
+				"cancel": func() (any, error) { return Cancel(ctx, client, CancelInput{ProjectID: "42", JobID: 100}) },
+				"retry":  func() (any, error) { return Retry(ctx, client, ActionInput{ProjectID: "42", JobID: 100}) },
+				"erase":  func() (any, error) { return Erase(ctx, client, ActionInput{ProjectID: "42", JobID: 100}) },
+				"keep":   func() (any, error) { return KeepArtifacts(ctx, client, ActionInput{ProjectID: "42", JobID: 100}) },
+				"play":   func() (any, error) { return Play(ctx, client, PlayInput{ProjectID: "42", JobID: 100}) },
+				"wait": func() (any, error) {
+					out, err := Wait(ctx, nil, client, WaitInput{ProjectID: "42", JobID: 100, IntervalSeconds: 5, TimeoutSeconds: 30})
+					return out.Job, err
+				},
+			} {
+				t.Run(label, func(t *testing.T) {
+					out, err := call()
+					if err != nil {
+						t.Fatalf("%s error: %v", label, err)
+					}
+					assertUserCounts(t, label, fixture, out)
+				})
+			}
+		})
+	}
+}
+
+// firstJob is the one job a list fixture answers with, or an empty job when
+// the list came back empty, which the assertions then report.
+func firstJob(out ListOutput) Output {
+	if len(out.Jobs) == 0 {
+		return Output{}
+	}
+	return out.Jobs[0]
+}
+
+// TestList_UserCounts_AreReadPerJob verifies a list reads each job's counts
+// off its own item, in order, so that two jobs by two users each keep their
+// own.
+func TestList_UserCounts_AreReadPerJob(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, `[{"id":1,"user":{"id":7,"followers":1}},{"id":2,"user":{"id":8,"followers":2}}]`)
+	}))
+	out, err := ListProject(context.Background(), client, ListProjectInput{ProjectID: "42"})
+	if err != nil || len(out.Jobs) != 2 {
+		t.Fatalf("ListProject() = %+v, %v", out, err)
+	}
+	for i, job := range out.Jobs {
+		if job.User == nil || job.User.Followers == nil || *job.User.Followers != int64(i+1) {
+			t.Errorf("job %d user = %+v, want followers %d", i, job.User, i+1)
+		}
+	}
+}
+
+// TestListBridges_UserCounts_AreReadOffTheCapture verifies a bridge's user
+// is published whole on both routes, the counts read per bridge off the
+// capture, since client-go's TriggerJob and Bridge decode the user into
+// client-go's User.
+func TestListBridges_UserCounts_AreReadOffTheCapture(t *testing.T) {
+	for _, route := range bridgeRoutes {
+		t.Run(route.name, func(t *testing.T) {
+			standIn := atVersion(route.version, `[{"id":5,"user":{"id":7,"bot":true,"job_title":"SRE","followers":0,"following":2,"is_followed":false}},{"id":6,"user":{"id":8}}]`)
+			client := testutil.NewTestClient(t, standIn)
+			out, err := ListBridges(context.Background(), client, BridgeListInput{ProjectID: "42", PipelineID: 10})
+			if err != nil || len(out.Bridges) != 2 {
+				t.Fatalf("ListBridges() = %+v, %v", out, err)
+			}
+			assertUserCounts(t, "first bridge", countedUserJob, out.Bridges[0])
+			if u := out.Bridges[1].User; u == nil || u.Followers != nil || u.Following != nil || u.IsFollowed != nil {
+				t.Errorf("second bridge user = %+v, want no counts", u)
+			}
+		})
+	}
+}
+
+// TestJobHandlers_UserCountsTheReaderCannotHold_AreReported verifies a job
+// answer whose user carries a count the reader cannot decode fails the call
+// rather than publishing the job without it. The raw decode refuses it as
+// the answer; the capture reader is driven directly, since the SDK decodes
+// the same bytes and does not model the counts, so it would accept them.
+func TestJobHandlers_UserCountsTheReaderCannotHold_AreReported(t *testing.T) {
+	const refused = `{"id":100,"user":{"id":9,"followers":"many"}}`
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, refused)
+	}))
+	if _, err := Get(context.Background(), client, GetInput{ProjectID: "42", JobID: 100}); err == nil {
+		t.Error("Get() error = nil, want the refused decode reported")
+	}
+	if _, err := Retry(context.Background(), client, ActionInput{ProjectID: "42", JobID: 100}); err == nil || !strings.Contains(err.Error(), "jobMeasures") {
+		t.Errorf("Retry() error = %v, want the refused capture reported", err)
+	}
+}
+
 // jobDistinctJSON is a job in which no two values agree, which is the fixture a
 // converter swap cannot survive: the shared fixtures name the job and its stage
 // "build" alike, so ToOutput reading the stage into the name passed every test.

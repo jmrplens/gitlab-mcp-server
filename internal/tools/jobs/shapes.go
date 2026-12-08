@@ -219,48 +219,76 @@ func artifactsFileObject(f gl.JobArtifactsFile) *ArtifactsFileObject {
 	return &ArtifactsFileObject{Filename: f.Filename, Size: f.Size}
 }
 
-// UserObject mirrors the `user` object embedded on a job, holding the fields
-// the Jobs API documents for that sub-object.
-//
-// Documented reference subset per doc/api/jobs.md
-// (https://docs.gitlab.com/api/jobs/#get-a-single-job — `user`):
-// id, name, username, state, avatar_url, web_url, created_at, bio, location,
-// public_email, linkedin, twitter, website_url, organization.
+// UserObject is the `user` object embedded on a job or a bridge, published
+// whole: lib/api/entities/ci/job.rb and ci/bridge.rb render it with
+// API::Entities::User, and the shape carries every key that entity sends.
+// client-go's User decodes all of them but the three counts, which are read
+// from the captured response (ADR-0021) and are sent only to a caller who may
+// read the profile, so each is a pointer: absent is not zero (see
+// toolutil.UserExtra). avatar_path and custom_attributes, which the entity
+// sends only under presenter options no job route passes, are not published.
 type UserObject struct {
-	ID           int64  `json:"id"`
-	Name         string `json:"name"`
-	Username     string `json:"username"`
-	State        string `json:"state"`
-	AvatarURL    string `json:"avatar_url"`
-	WebURL       string `json:"web_url"`
-	CreatedAt    string `json:"created_at,omitempty"`
-	Bio          string `json:"bio,omitempty"`
-	Location     string `json:"location,omitempty"`
-	PublicEmail  string `json:"public_email,omitempty"`
-	Linkedin     string `json:"linkedin,omitempty"`
-	Twitter      string `json:"twitter,omitempty"`
-	WebsiteURL   string `json:"website_url,omitempty"`
-	Organization string `json:"organization,omitempty"`
+	ID              int64  `json:"id"`
+	Name            string `json:"name"`
+	Username        string `json:"username"`
+	State           string `json:"state"`
+	Locked          bool   `json:"locked"`
+	AvatarURL       string `json:"avatar_url"`
+	WebURL          string `json:"web_url"`
+	CreatedAt       string `json:"created_at,omitempty"`
+	Bio             string `json:"bio,omitempty"`
+	Bot             bool   `json:"bot"`
+	Location        string `json:"location,omitempty"`
+	PublicEmail     string `json:"public_email,omitempty"`
+	Linkedin        string `json:"linkedin,omitempty"`
+	Twitter         string `json:"twitter,omitempty"`
+	Discord         string `json:"discord,omitempty"`
+	WebsiteURL      string `json:"website_url,omitempty"`
+	GitHub          string `json:"github,omitempty"`
+	JobTitle        string `json:"job_title,omitempty"`
+	Pronouns        string `json:"pronouns,omitempty"`
+	Organization    string `json:"organization,omitempty"`
+	WorkInformation string `json:"work_information,omitempty"`
+	LocalTime       string `json:"local_time,omitempty"`
+	Followers       *int64 `json:"followers,omitempty"`
+	Following       *int64 `json:"following,omitempty"`
+	IsFollowed      *bool  `json:"is_followed,omitempty"`
 }
 
-// userObject converts a *gl.User to its output shape, returning nil when the
-// SDK value is nil.
-func userObject(u *gl.User) *UserObject {
+// userObject converts a *gl.User to its output shape, with the counts extra
+// read off the captured answer, returning nil when the SDK value is nil. A
+// nil extra is a job whose answer carried no counts for its user.
+func userObject(u *gl.User, extra *toolutil.UserExtra) *UserObject {
 	if u == nil {
 		return nil
 	}
-	return &UserObject{
+	out := &UserObject{
 		ID: u.ID, Name: u.Name, Username: u.Username, State: u.State,
-		AvatarURL: u.AvatarURL, WebURL: u.WebURL,
-		CreatedAt:    toolutil.FormatTimePtr(u.CreatedAt),
-		Bio:          u.Bio,
-		Location:     u.Location,
-		PublicEmail:  u.PublicEmail,
-		Linkedin:     u.Linkedin,
-		Twitter:      u.Twitter,
-		WebsiteURL:   u.WebsiteURL,
-		Organization: u.Organization,
+		Locked:          u.Locked,
+		AvatarURL:       u.AvatarURL,
+		WebURL:          u.WebURL,
+		CreatedAt:       toolutil.FormatTimePtr(u.CreatedAt),
+		Bio:             u.Bio,
+		Bot:             u.Bot,
+		Location:        u.Location,
+		PublicEmail:     u.PublicEmail,
+		Linkedin:        u.Linkedin,
+		Twitter:         u.Twitter,
+		Discord:         u.Discord,
+		WebsiteURL:      u.WebsiteURL,
+		GitHub:          u.Github,
+		JobTitle:        u.JobTitle,
+		Pronouns:        u.Pronouns,
+		Organization:    u.Organization,
+		WorkInformation: u.WorkInformation,
+		LocalTime:       u.LocalTime,
 	}
+	if extra != nil {
+		out.Followers = extra.Followers
+		out.Following = extra.Following
+		out.IsFollowed = extra.IsFollowed
+	}
+	return out
 }
 
 // ProjectObject mirrors the `project` object embedded on a job, holding the
@@ -317,15 +345,25 @@ func projectObject(p *gl.Project) *ProjectObject {
 // (which shadows the embedded gl.Job.Runner during JSON decoding).
 //
 // The three measures shadow gl.Job's float64 fields of the same keys, which
-// read null as 0, so the decode keeps what GitLab sent.
+// read null as 0, so the decode keeps what GitLab sent. The user shadows
+// gl.Job's User the way the runner does, to read the three counts gl.User
+// does not model beside the user it does.
 type jobAPI struct {
 	gl.Job
 	Archived       bool              `json:"archived"`
 	Runner         *runnerAPI        `json:"runner"`
 	RunnerManager  *runnerManagerAPI `json:"runner_manager"`
+	User           *jobUserAPI       `json:"user"`
 	Duration       *float64          `json:"duration"`
 	QueuedDuration *float64          `json:"queued_duration"`
 	Coverage       *float64          `json:"coverage"`
+}
+
+// jobUserAPI is the user of a raw-fetch job: gl.User for every key it
+// models, and the counts toolutil.UserExtra reads beside it.
+type jobUserAPI struct {
+	gl.User
+	toolutil.UserExtra
 }
 
 // runnerAPI mirrors the documented `runner` object including the fields
@@ -399,12 +437,16 @@ func runnerManagerObject(r *runnerManagerAPI) *RunnerManagerObject {
 
 // toOutputAPI maps a raw-fetch [jobAPI] into the package [Output]. It reuses
 // [ToOutput] for the SDK-modeled fields, then overlays the fields only the raw
-// response carries (archived, runner_manager, and the runner extras).
+// response carries (archived, runner_manager, the runner extras, and the
+// user with its counts, which shadows gl.Job's in the decode).
 func toOutputAPI(j *jobAPI) Output {
 	out := ToOutput(&j.Job, toolutil.JobMeasures{Duration: j.Duration, QueuedDuration: j.QueuedDuration, Coverage: j.Coverage})
 	out.Archived = j.Archived
 	out.Runner = runnerAPIObject(j.Runner)
 	out.RunnerManager = runnerManagerObject(j.RunnerManager)
+	if j.User != nil {
+		out.User = userObject(&j.User.User, &j.User.UserExtra)
+	}
 	return out
 }
 

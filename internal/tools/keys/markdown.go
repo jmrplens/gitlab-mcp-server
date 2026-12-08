@@ -34,7 +34,9 @@ func FormatMarkdownString(out Output) string {
 	c.Time("Created", out.CreatedAt)
 	c.Time("Expires", out.ExpiresAt)
 	c.Time("Last Used", out.LastUsedAt)
-	if out.User != (UserOutput{}) {
+	// The card names the user; the rest of the user reaches a client through
+	// structuredContent.
+	if out.User.ID != 0 {
 		user := c.Sub("User")
 		user.Int("ID", out.User.ID)
 		user.Field("Name", out.User.Name)

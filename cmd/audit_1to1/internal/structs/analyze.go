@@ -477,6 +477,13 @@ var docAddedFields = &declarationTable{name: "docAddedFields", entries: map[stri
 	"jobs.RunnerObject.paused":      docJobsSingle,
 	"jobs.RunnerObject.runner_type": docJobsSingle,
 	"jobs.RunnerObject.status":      docJobsSingle,
+	// The three counts API::Entities::User sends on a job's or a bridge's user
+	// to a caller who may read the profile, which gl.User does not model; read
+	// beside it by the jobAPI decode and off the captured answer
+	// (toolutil.JobMeasures).
+	"jobs.UserObject.followers":   docJobsSingle,
+	"jobs.UserObject.following":   docJobsSingle,
+	"jobs.UserObject.is_followed": docJobsSingle,
 
 	// deployments — deployable.project {ci_job_token_scope_enabled} is documented in
 	// doc/api/deployments.md but absent from gl.DeploymentDeployable; fetched via raw

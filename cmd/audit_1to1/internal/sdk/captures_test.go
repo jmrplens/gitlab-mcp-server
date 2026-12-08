@@ -1078,6 +1078,9 @@ var witnessDeclared = map[string]string{
 	"toolutil.NamespaceExtra.additional_purchased_storage_size":               "kept-for-null 1",
 	"toolutil.NamespaceExtra.extra_shared_runners_minutes_limit":              "kept-for-null 1",
 	"toolutil.NamespaceExtra.shared_runners_minutes_limit":                    "kept-for-null 1",
+	"keys.keyExtra.user.extra_shared_runners_minutes_limit":                   "kept-for-null 1",
+	"keys.keyExtra.user.shared_runners_minutes_limit":                         "kept-for-null 1",
+	"keys.keyExtra.user.scim_identities.group_id":                             "kept-for-null 1",
 	"pipelines.mineExtra.duration":                                            "kept-for-null 1",
 	"pipelines.mineExtra.queued_duration":                                     "kept-for-null 1",
 	"toolutil.PipelineExtra.duration":                                         "kept-for-null 1",
@@ -1141,7 +1144,10 @@ var witnessDeclared = map[string]string{
 // kept for their presence too. A reader that hands back an object from
 // inside the answer is paired at that object's depth, and every struct a capture
 // is decoded into is paired or has no SDK half. The resource and prompt packages
-// capture too, and their pairings are read where they make them.
+// capture too, and their pairings are read where they make them. The user
+// behind a key keeps its two minute limits and each SCIM identity's group for
+// their null, which client-go's int64 fields read as 0, as a namespace's
+// limits are kept.
 //
 // It reads the report as plain JSON and spells the status it expects, so
 // copied on its own into a tree that has no such section it compiles and
