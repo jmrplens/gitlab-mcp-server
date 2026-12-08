@@ -1458,8 +1458,8 @@ const reasonTerraformStateProjectPath = "internal/tools/terraformstates reads th
 const reasonReRequestReviewProjectPath = "internal/tools/mergerequests reads the project (GET /projects/:id, in " +
 	"reviewProjectPath) only when merge_request.rerequest_review is given a numeric project_id, for the " +
 	"path_with_namespace client-go's ReRequestMergeRequestReview and GitLab's mergeRequestReviewerRereview mutation take, " +
-	"since neither takes an ID, and publishes nothing else of the answer. project.get is the action that answers with a " +
-	"project."
+	"since neither takes an ID, and publishes nothing else of the answer. project.get is the action " +
+	"that answers with a project."
 
 // reasonEventProjectLookup answers the project the two contribution listings
 // read for each event.
