@@ -89,13 +89,17 @@ func destructiveWorldCases() []worldCase {
 			sent:    []string{createProject, "POST " + projectPath(9, "/milestones")},
 			deletes: projectDeletes(9),
 			// A milestone's read is one the stub answers from its state: no
-			// state is the 404 of a milestone deleted, and state put under its
-			// path is the milestone still there.
+			// state is the 404 of a milestone deleted, state put under its
+			// path is the milestone still there, and a refusal put under it
+			// is a read GitLab refused.
 			verdicts: []verdict{
 				{script: func(*fixture.StubGitLab) {}},
 				{script: func(s *fixture.StubGitLab) {
 					s.SetState(projectPath(9, "/milestones/12"), map[string]any{"id": 12, "iid": 3, "title": "eval"})
 				}, wantHas: "milestone 3 is still there"},
+				{script: func(s *fixture.StubGitLab) {
+					s.Refuse(projectPath(9, "/milestones/12"), http.StatusForbidden)
+				}, wantHas: "reading milestone 3 back"},
 			},
 		},
 		{

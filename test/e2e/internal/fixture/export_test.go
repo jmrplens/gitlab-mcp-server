@@ -94,6 +94,17 @@ func (s *stubGitLab) SetState(path string, body any) {
 	s.configure(func() { s.state[path] = body })
 }
 
+// Refuse makes the stub refuse every request to path with status, ahead of
+// anything it would answer there.
+func (s *stubGitLab) Refuse(path string, status int) {
+	s.configure(func() {
+		if s.refusals == nil {
+			s.refusals = map[string]int{}
+		}
+		s.refusals[path] = status
+	})
+}
+
 // SetMergeStatuses sets what successive reads of a merge request answer as
 // its detailed merge status, the last repeating.
 func (s *stubGitLab) SetMergeStatuses(statuses ...string) {
