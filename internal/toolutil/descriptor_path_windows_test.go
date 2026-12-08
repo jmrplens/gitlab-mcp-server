@@ -7,6 +7,7 @@ package toolutil
 
 import (
 	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -116,6 +117,61 @@ func TestDescriptorOnRootVolume_TellsTheVolumeOfTheFileFromTheRoots(t *testing.T
 			t.Errorf("descriptorOnRootVolume(%s) = %v, %v; want the file on its directory's volume", dir, same, sameErr)
 		}
 	})
+}
+
+// TestDescriptorOnRootVolume_RootOnAnotherOrNoVolume_RefusesTheFile verifies
+// a file is not told to lie on the root's volume when the root's handle tells
+// a different volume serial number, which is what a junction swapped in above
+// the file onto a second volume leaves, or tells none at all, since only
+// matching serials accept a file whose handle could not be named.
+func TestDescriptorOnRootVolume_RootOnAnotherOrNoVolume_RefusesTheFile(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "upload.bin")
+	if err := os.WriteFile(path, []byte("on a volume"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = f.Close() }()
+	errNoVolume := errors.New("no volume to tell")
+
+	cases := []struct {
+		name    string
+		root    func() (uint32, error)
+		wantErr error
+	}{
+		{name: "a root on another volume", root: func() (uint32, error) { return 2, nil }},
+		{name: "a root with no volume to tell", root: func() (uint32, error) { return 0, errNoVolume }, wantErr: errNoVolume},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			calls := 0
+			stubVolumeSerial(t, func(*os.File) (uint32, error) {
+				calls++
+				if calls == 1 {
+					return 1, nil
+				}
+				return tc.root()
+			})
+			same, sameErr := descriptorOnRootVolume(f, dir)
+			if same || !errors.Is(sameErr, tc.wantErr) {
+				t.Errorf("descriptorOnRootVolume(%s) = %v, %v; want false, %v", dir, same, sameErr, tc.wantErr)
+			}
+			if calls != 2 {
+				t.Errorf("volume serial asked %d times, want once for the file and once for the root", calls)
+			}
+		})
+	}
+}
+
+// stubVolumeSerial replaces handleVolumeSerial with serial until the test ends.
+func stubVolumeSerial(t *testing.T, serial func(*os.File) (uint32, error)) {
+	t.Helper()
+	saved := handleVolumeSerial
+	handleVolumeSerial = serial
+	t.Cleanup(func() { handleVolumeSerial = saved })
 }
 
 // acceptedFromRootOnDrive makes allowed, a directory on a drive letter that

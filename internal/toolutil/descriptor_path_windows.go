@@ -27,7 +27,7 @@ import (
 // the file leads onto. os.SameFile reads the same call, which the checks on
 // the descriptor already depend on.
 func descriptorOnRootVolume(f *os.File, root string) (bool, error) {
-	file, err := volumeSerial(f)
+	file, err := handleVolumeSerial(f)
 	if err != nil {
 		return false, err
 	}
@@ -36,12 +36,18 @@ func descriptorOnRootVolume(f *os.File, root string) (bool, error) {
 		return false, err
 	}
 	defer func() { _ = d.Close() }()
-	dir, err := volumeSerial(d)
+	dir, err := handleVolumeSerial(d)
 	if err != nil {
 		return false, err
 	}
 	return file == dir, nil
 }
+
+// handleVolumeSerial is [volumeSerial]. A root that opens and then has no
+// volume to tell, or a file on a second volume beside it, is not something a
+// test runner can be counted on to hold (a runner may have a single volume),
+// so a test replaces it to take the branches that refuse the file there.
+var handleVolumeSerial = volumeSerial
 
 // volumeSerial is the serial number of the volume the file f holds lies on.
 func volumeSerial(f *os.File) (uint32, error) {
