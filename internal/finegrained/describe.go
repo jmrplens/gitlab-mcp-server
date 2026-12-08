@@ -56,6 +56,11 @@ type Way struct {
 type Need struct {
 	Permissions []string `json:"permissions"`
 	At          []string `json:"at"`
+	// OfferedOnly names the permissions GitLab's token creation page offers
+	// at one of those boundaries only to an administrator, only to a GitLab
+	// team member, only on GitLab.com or only off it, which a person who
+	// does not meet the condition cannot grant there.
+	OfferedOnly []Offer `json:"offered_only,omitempty"`
 }
 
 // Position is a part of an answer, written as a [Selection], and what a grant
@@ -155,9 +160,10 @@ func (t *Table) needs(groups []uint32) []Need {
 }
 
 // need words one group in the words GitLab's token page shows, falling back to
-// the raw name for a permission no assignable carries.
+// the raw name for a permission no assignable carries, with the conditions
+// that page offers each permission under at the group's boundaries.
 func (t *Table) need(group *Group) Need {
-	need := Need{At: group.Any.Names()}
+	need := Need{At: group.Any.Names(), OfferedOnly: t.OfferedOnly(group)}
 	for _, perm := range group.Perms {
 		word := t.displayOf(perm)
 		if !slices.Contains(need.Permissions, word) {
@@ -186,5 +192,6 @@ func sameWay(a, b Way) bool {
 
 // sameNeed reports whether two needs word the same.
 func sameNeed(a, b Need) bool {
-	return slices.Equal(a.Permissions, b.Permissions) && slices.Equal(a.At, b.At)
+	return slices.Equal(a.Permissions, b.Permissions) && slices.Equal(a.At, b.At) &&
+		slices.EqualFunc(a.OfferedOnly, b.OfferedOnly, sameOffer)
 }

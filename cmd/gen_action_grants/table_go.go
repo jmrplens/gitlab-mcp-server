@@ -45,9 +45,10 @@ var boundaryConstants = map[string]string{
 	"instance": "finegrained.BoundaryInstance",
 }
 
-// causeConstants and effectConstants spell each cause and effect as the
-// constant that names it, so the table reads the vocabulary finegrained
-// declares rather than repeating its values.
+// causeConstants, classicConstants, conditionConstants and effectConstants
+// spell each cause, classic scope, condition and effect as the constant that
+// names it, so the table reads the vocabulary finegrained declares rather than
+// repeating its values.
 var (
 	causeConstants = map[finegrained.Cause]string{
 		finegrained.CauseMutationUndeclared:   "finegrained.CauseMutationUndeclared",
@@ -64,6 +65,12 @@ var (
 		finegrained.ClassicOtherCredential: "finegrained.ClassicOtherCredential",
 		finegrained.ClassicReadAPI:         "finegrained.ClassicReadAPI",
 		finegrained.ClassicAPI:             "finegrained.ClassicAPI",
+	}
+	conditionConstants = map[finegrained.Condition]string{
+		finegrained.ConditionAdmin:            "finegrained.ConditionAdmin",
+		finegrained.ConditionGitLabTeamMember: "finegrained.ConditionGitLabTeamMember",
+		finegrained.ConditionSaaS:             "finegrained.ConditionSaaS",
+		finegrained.ConditionSelfManaged:      "finegrained.ConditionSelfManaged",
 	}
 	effectConstants = map[finegrained.Effect]string{
 		finegrained.EffectNull:              "finegrained.EffectNull",
@@ -85,11 +92,13 @@ func renderTable(table *finegrained.Table) []byte {
 	writeStrings(&b, "Permissions", table.Permissions)
 	writeStrings(&b, "Displays", table.Displays)
 	fmt.Fprintf(&b, "Display: %s,\n", uint16s(table.Display))
+	fmt.Fprintf(&b, "Named: %s,\n", uint16s(table.Named))
 	b.WriteString("Assignables: []finegrained.Assignable{\n")
 	for _, a := range table.Assignables {
 		fmt.Fprintf(&b, "{Name: %q, Permissions: %s, Boundaries: %s", a.Name, uint16s(a.Permissions), boundary(a.Boundaries))
 		writeFlag(&b, "Deprecated", a.Deprecated)
 		writeFlag(&b, "Grantable", a.Grantable)
+		writeOfferings(&b, a.When)
 		b.WriteString("},\n")
 	}
 	b.WriteString("},\n")
@@ -206,6 +215,18 @@ func writeFlag(b *bytes.Buffer, field string, set bool) {
 	if set {
 		fmt.Fprintf(b, ", %s: true", field)
 	}
+}
+
+// writeOfferings writes an assignable's conditions when it has any.
+func writeOfferings(b *bytes.Buffer, offerings []finegrained.Offering) {
+	if len(offerings) == 0 {
+		return
+	}
+	spelled := make([]string, len(offerings))
+	for i, offering := range offerings {
+		spelled[i] = fmt.Sprintf("{Condition: %s, At: %s}", constantOf(conditionConstants, offering.Condition), boundary(offering.At))
+	}
+	fmt.Fprintf(b, ", When: []finegrained.Offering{%s}", strings.Join(spelled, ", "))
 }
 
 // boundary spells a boundary set as an expression of the constants.

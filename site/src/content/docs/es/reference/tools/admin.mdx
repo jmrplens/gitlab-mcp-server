@@ -236,7 +236,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Herramienta individual**: `gitlab_admin_active_context_collection_update`
 - **Nivel**: Premium
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Active Context Collection: Update en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Active Context Collection: Update en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, idempotente
 
 | Parámetro           | Tipo             | Requerido | Descripción                                                                       |
@@ -254,7 +254,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Herramienta individual**: `gitlab_admin_active_context_connection_activate`
 - **Nivel**: Premium
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Active Context Connection: Update en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Active Context Connection: Update en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
 
 | Parámetro       | Tipo      | Requerido | Descripción                                                                                                                                     |
@@ -269,7 +269,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Herramienta individual**: `gitlab_admin_active_context_connection_deactivate`
 - **Nivel**: Premium
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Active Context Connection: Update en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Active Context Connection: Update en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
 
 | Parámetro       | Tipo      | Requerido | Descripción                                                           |
@@ -284,7 +284,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Herramienta individual**: `gitlab_admin_active_context_connection_list`
 - **Nivel**: Premium
 - **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Active Context Connection: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Active Context Connection: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: solo lectura, idempotente
 
 Sin parámetros.
@@ -297,7 +297,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_active_context_dead_queue_clear`
 - **Nivel**: Premium
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Active Context Dead Queue: Clear en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Active Context Dead Queue: Clear en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
 
 Sin parámetros.
@@ -310,7 +310,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_active_context_dead_queue_replay`
 - **Nivel**: Premium
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Active Context Dead Queue: Replay en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Active Context Dead Queue: Replay en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, no idempotente
 
 | Parámetro | Tipo     | Requerido | Descripción                                                                                                        |
@@ -325,7 +325,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_active_context_namespace_update`
 - **Nivel**: Premium
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Active Context Enabled Namespace: Update en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Active Context Enabled Namespace: Update en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, idempotente
 
 | Parámetro       | Tipo                          | Requerido | Descripción                                                                           |
@@ -342,7 +342,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_ai_catalog_seed_external_agents`
 - **Nivel**: Premium
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: AI Catalog External Agent: Create en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: AI Catalog External Agent: Create en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, no idempotente
 
 Sin parámetros.
@@ -432,7 +432,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_get_application_statistics`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Statistic: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Statistic: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: solo lectura, idempotente
 
 Sin parámetros.
@@ -445,7 +445,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_get_appearance`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Application Appearance: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Application Appearance: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: solo lectura, idempotente
 
 Sin parámetros.
@@ -458,7 +458,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_update_appearance`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Application Appearance: Update en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Application Appearance: Update en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, idempotente
 
 | Parámetro                         | Tipo      | Requerido | Descripción                                                                                                                               |
@@ -490,7 +490,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_create_application`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: OAuth Application: Create en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: OAuth Application: Create en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, no idempotente
 
 | Parámetro      | Tipo      | Requerido | Descripción                                                                                                                                                           |
@@ -508,7 +508,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_delete_application`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: OAuth Application: Delete en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: OAuth Application: Delete en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
 
 | Parámetro | Tipo      | Requerido | Descripción              |
@@ -523,7 +523,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_list_applications`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: OAuth Application: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: OAuth Application: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: solo lectura, idempotente
 
 | Parámetro  | Tipo                     | Requerido | Descripción                                                                                                           |
@@ -541,7 +541,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_renew_application_secret`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: OAuth Application: Renew Secret en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: OAuth Application: Renew Secret en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), no idempotente
 
 | Parámetro | Tipo      | Requerido | Descripción                                   |
@@ -556,7 +556,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_batched_background_migration_get`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Batched Background Migration: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Batched Background Migration: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: solo lectura, idempotente
 
 | Parámetro  | Tipo      | Requerido | Descripción                                                                            |
@@ -572,7 +572,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_batched_background_migration_list`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Batched Background Migration: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Batched Background Migration: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: solo lectura, idempotente
 
 | Parámetro        | Tipo     | Requerido | Descripción                                                                        |
@@ -588,7 +588,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_batched_background_migration_pause`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Batched Background Migration: Run en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Batched Background Migration: Run en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
 
 | Parámetro  | Tipo      | Requerido | Descripción                                                                            |
@@ -604,7 +604,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_batched_background_migration_resume`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Batched Background Migration: Run en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Batched Background Migration: Run en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, idempotente
 
 | Parámetro  | Tipo      | Requerido | Descripción                                                                            |
@@ -620,7 +620,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_batched_background_operation_get`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Batched Background Operation: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Batched Background Operation: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: solo lectura, idempotente
 
 | Parámetro  | Tipo      | Requerido | Descripción                                                                                                                                |
@@ -636,7 +636,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_batched_background_operation_list`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Batched Background Operation: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Batched Background Operation: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: solo lectura, idempotente
 
 | Parámetro        | Tipo     | Requerido | Descripción                                                                        |
@@ -652,7 +652,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_batched_background_operation_restart`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Batched Background Operation: Run en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Batched Background Operation: Run en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, idempotente
 
 | Parámetro  | Tipo      | Requerido | Descripción                                                                                                                                |
@@ -668,7 +668,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_batched_background_operation_stop`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Batched Background Operation: Run en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Batched Background Operation: Run en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
 
 | Parámetro  | Tipo      | Requerido | Descripción                                                                                                                                |
@@ -684,7 +684,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_create_broadcast_message`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Broadcast Message: Create en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Broadcast Message: Create en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, no idempotente
 
 | Parámetro              | Tipo                                                                                                                   | Requerido | Descripción                                                                                                                                            |
@@ -708,7 +708,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_delete_broadcast_message`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Broadcast Message: Delete en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Broadcast Message: Delete en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
 
 | Parámetro | Tipo      | Requerido | Descripción          |
@@ -756,7 +756,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_update_broadcast_message`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Broadcast Message: Update en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Broadcast Message: Update en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, idempotente
 
 | Parámetro              | Tipo                                                                                                                   | Requerido | Descripción                                                                                                                                                                                                                                 |
@@ -1108,7 +1108,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_credit_card_validation_update`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Credit Card Validation: Update en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Credit Card Validation: Update en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, idempotente
 
 | Parámetro                      | Tipo             | Requerido | Descripción                                                                                                                   |
@@ -1133,7 +1133,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_delete_custom_attribute`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: una de: Custom Attribute: Delete en instancia **o** Custom Attribute: Delete en grupo **o** Custom Attribute: Delete en proyecto. Algunas llamadas también necesitan: Group: Read en grupo; User: Read en instancia; Project: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: una de: Custom Attribute: Delete en instancia (ofrecido solo al administrador) **o** Custom Attribute: Delete en grupo (ofrecido solo al administrador) **o** Custom Attribute: Delete en proyecto (ofrecido solo al administrador). Algunas llamadas también necesitan: Group: Read en grupo; User: Read en instancia; Project: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
 
 | Parámetro       | Tipo                                  | Requerido | Descripción                                                                                 |
@@ -1150,7 +1150,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_get_custom_attribute`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: una de: Custom Attribute: Read en instancia **o** Custom Attribute: Read en grupo **o** Custom Attribute: Read en proyecto. Algunas llamadas también necesitan: Group: Read en grupo; User: Read en instancia; Project: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: una de: Custom Attribute: Read en instancia (ofrecido solo al administrador) **o** Custom Attribute: Read en grupo (ofrecido solo al administrador) **o** Custom Attribute: Read en proyecto (ofrecido solo al administrador). Algunas llamadas también necesitan: Group: Read en grupo; User: Read en instancia; Project: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: solo lectura, idempotente
 
 | Parámetro       | Tipo                                  | Requerido | Descripción                                                                                 |
@@ -1167,7 +1167,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_list_custom_attributes`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: una de: Custom Attribute: Read en instancia **o** Custom Attribute: Read en grupo **o** Custom Attribute: Read en proyecto. Algunas llamadas también necesitan: Group: Read en grupo; User: Read en instancia; Project: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: una de: Custom Attribute: Read en instancia (ofrecido solo al administrador) **o** Custom Attribute: Read en grupo (ofrecido solo al administrador) **o** Custom Attribute: Read en proyecto (ofrecido solo al administrador). Algunas llamadas también necesitan: Group: Read en grupo; User: Read en instancia; Project: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: solo lectura, idempotente
 
 | Parámetro       | Tipo                                  | Requerido | Descripción                                                                                 |
@@ -1183,7 +1183,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_set_custom_attribute`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: una de: Custom Attribute: Update en instancia **o** Custom Attribute: Update en grupo **o** Custom Attribute: Update en proyecto. Algunas llamadas también necesitan: Group: Read en grupo; User: Read en instancia; Project: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: una de: Custom Attribute: Update en instancia (ofrecido solo al administrador) **o** Custom Attribute: Update en grupo (ofrecido solo al administrador) **o** Custom Attribute: Update en proyecto (ofrecido solo al administrador). Algunas llamadas también necesitan: Group: Read en grupo; User: Read en instancia; Project: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, idempotente
 
 | Parámetro       | Tipo                                  | Requerido | Descripción                                                                                 |
@@ -1201,7 +1201,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_data_management_checksum`
 - **Nivel**: Premium
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Admin Data Management: Update en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Admin Data Management: Update en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, idempotente
 
 | Parámetro           | Tipo      | Requerido | Descripción                                                               |
@@ -1217,7 +1217,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_data_management_checksum_all`
 - **Nivel**: Premium
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Admin Data Management: Update en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Admin Data Management: Update en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, idempotente
 
 | Parámetro        | Tipo                                                    | Requerido | Descripción                                                                                          |
@@ -1234,7 +1234,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_data_management_get`
 - **Nivel**: Premium
 - **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Admin Data Management: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Admin Data Management: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: solo lectura, idempotente
 
 | Parámetro           | Tipo             | Requerido | Descripción                                                                                                          |
@@ -1250,7 +1250,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_data_management_list`
 - **Nivel**: Premium
 - **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Admin Data Management: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Admin Data Management: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: solo lectura, idempotente
 
 | Parámetro        | Tipo                                                               | Requerido | Descripción                                                                                                                                                                                                                                                                                                             |
@@ -1304,7 +1304,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_mark_migration`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Database Migration: Mark en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Database Migration: Mark en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
 
 | Parámetro  | Tipo      | Requerido | Descripción                                          |
@@ -1320,7 +1320,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_db_migration_pending_list`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Database Migration: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Database Migration: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: solo lectura, idempotente
 
 | Parámetro  | Tipo     | Requerido | Descripción                                                              |
@@ -1350,7 +1350,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_elasticsearch_namespace_rollback`
 - **Nivel**: Premium
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Elasticsearch Indexed Namespace: Update en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Elasticsearch Indexed Namespace: Update en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
 
 | Parámetro    | Tipo                                                                                                                                          | Requerido | Descripción                                                                            |
@@ -1366,7 +1366,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_elasticsearch_namespace_rollout`
 - **Nivel**: Premium
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Elasticsearch Indexed Namespace: Update en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Elasticsearch Indexed Namespace: Update en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, idempotente
 
 | Parámetro    | Tipo                                                                                                                                          | Requerido | Descripción                                                                            |
@@ -1481,7 +1481,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_experiment_assignment_create`
 - **Nivel**: Premium
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Experiment Assignment: Create en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Experiment Assignment: Create en instancia (ofrecido solo al equipo de GitLab) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, no idempotente
 
 | Parámetro         | Tipo     | Requerido | Descripción                                                      |
@@ -1498,7 +1498,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_experiment_assignment_delete`
 - **Nivel**: Premium
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Experiment Assignment: Delete en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Experiment Assignment: Delete en instancia (ofrecido solo al equipo de GitLab) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
 
 | Parámetro         | Tipo     | Requerido | Descripción                                                      |
@@ -1514,7 +1514,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_experiment_assignment_get`
 - **Nivel**: Premium
 - **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Experiment: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Experiment: Read en instancia (ofrecido solo al equipo de GitLab) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: solo lectura, idempotente
 
 | Parámetro         | Tipo     | Requerido | Descripción                                                      |
@@ -1530,7 +1530,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_experiment_cache_delete`
 - **Nivel**: Premium
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Experiment Cache: Delete en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Experiment Cache: Delete en instancia (ofrecido solo al equipo de GitLab) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
 
 | Parámetro | Tipo     | Requerido | Descripción                                                                                                                |
@@ -1545,7 +1545,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_experiment_list`
 - **Nivel**: Premium
 - **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Experiment: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Experiment: Read en instancia (ofrecido solo al equipo de GitLab) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: solo lectura, idempotente
 
 Sin parámetros.
@@ -1558,7 +1558,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_delete_feature_flag`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Feature: Delete en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Feature: Delete en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
 
 | Parámetro | Tipo     | Requerido | Descripción                 |
@@ -1573,7 +1573,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_list_features`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Feature: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Feature: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: solo lectura, idempotente
 
 Sin parámetros.
@@ -1586,7 +1586,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_list_feature_definitions`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Feature: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Feature: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: solo lectura, idempotente
 
 Sin parámetros.
@@ -1599,7 +1599,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_set_feature_flag`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Feature: Update en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Feature: Update en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, idempotente
 
 | Parámetro       | Tipo                                                    | Requerido | Descripción                                                                      |
@@ -1715,7 +1715,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_knowledge_graph_namespace_disable`
 - **Nivel**: Premium
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Knowledge Graph Enabled Namespace: Delete en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Knowledge Graph Enabled Namespace: Delete en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
 
 | Parámetro      | Tipo             | Requerido | Descripción                                             |
@@ -1730,7 +1730,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_knowledge_graph_namespace_enable`
 - **Nivel**: Premium
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Knowledge Graph Enabled Namespace: Create en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Knowledge Graph Enabled Namespace: Create en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, idempotente
 
 | Parámetro      | Tipo             | Requerido | Descripción                                             |
@@ -1745,7 +1745,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_knowledge_graph_namespace_list`
 - **Nivel**: Premium
 - **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Knowledge Graph Enabled Namespace: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Knowledge Graph Enabled Namespace: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: solo lectura, idempotente
 
 Sin parámetros.
@@ -1758,7 +1758,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_add_license`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: License: Create en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: License: Create en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, no idempotente
 
 | Parámetro | Tipo     | Requerido | Descripción                         |
@@ -1773,7 +1773,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_delete_license`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: License: Delete en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: License: Delete en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
 
 | Parámetro | Tipo      | Requerido | Descripción          |
@@ -1788,7 +1788,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_get_license`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: License: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: License: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: solo lectura, idempotente
 
 Sin parámetros.
@@ -1801,7 +1801,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_license_get_by_id`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: License: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: License: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: solo lectura, idempotente
 
 | Parámetro | Tipo      | Requerido | Descripción                         |
@@ -1816,7 +1816,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_license_list`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: License: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: License: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: solo lectura, idempotente
 
 Sin parámetros.
@@ -1829,7 +1829,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_license_refresh_billable_users`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: License Billable User: Refresh en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: License Billable User: Refresh en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, idempotente
 
 | Parámetro | Tipo      | Requerido | Descripción                         |
@@ -1844,7 +1844,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_license_usage_export`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: License: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: License: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, idempotente
 
 Sin parámetros.
@@ -1870,7 +1870,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_namespace_add_on_purchase_create`
 - **Nivel**: Premium
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Add On Purchase: Create en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Add On Purchase: Create en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, no idempotente
 
 | Parámetro      | Tipo             | Requerido | Descripción                                                    |
@@ -1891,7 +1891,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_namespace_add_on_purchase_get`
 - **Nivel**: Premium
 - **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Add On Purchase: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Add On Purchase: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: solo lectura, idempotente
 
 | Parámetro      | Tipo             | Requerido | Descripción                                                    |
@@ -1907,7 +1907,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_namespace_add_on_purchase_update`
 - **Nivel**: Premium
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Add On Purchase: Update en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Add On Purchase: Update en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, idempotente
 
 | Parámetro      | Tipo             | Requerido | Descripción                                                                    |
@@ -1928,7 +1928,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_namespace_compute_minutes_create`
 - **Nivel**: Premium
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: CI Minute: Create en grupo o usuario ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: CI Minute: Create en grupo o usuario (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, no idempotente
 
 | Parámetro      | Tipo             | Requerido | Descripción      |
@@ -1944,7 +1944,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_namespace_compute_minutes_move`
 - **Nivel**: Premium
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: CI Minute: Transfer en grupo o usuario ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: CI Minute: Transfer en grupo o usuario (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
 
 | Parámetro      | Tipo             | Requerido | Descripción                             |
@@ -1960,7 +1960,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_namespace_subscription_create`
 - **Nivel**: Premium
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: GitLab Subscription: Create en grupo o usuario ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: GitLab Subscription: Create en grupo o usuario (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, no idempotente
 
 | Parámetro              | Tipo             | Requerido | Descripción                                                  |
@@ -2000,7 +2000,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_namespace_subscription_update`
 - **Nivel**: Premium
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: GitLab Subscription: Update en grupo o usuario ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: GitLab Subscription: Update en grupo o usuario (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, idempotente
 
 | Parámetro              | Tipo             | Requerido | Descripción                                                  |
@@ -2025,7 +2025,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_namespace_update`
 - **Nivel**: Premium
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Namespace: Update en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Namespace: Update en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, idempotente
 
 | Parámetro                              | Tipo             | Requerido | Descripción                                                  |
@@ -2122,7 +2122,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_organization_restore`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Organization: Restore en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Organization: Restore en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, idempotente
 
 | Parámetro         | Tipo      | Requerido | Descripción                                                                          |
@@ -2137,7 +2137,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_organization_transfer_users`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: User: Transfer en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: User: Transfer en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
 
 | Parámetro         | Tipo        | Requerido | Descripción                                         |
@@ -2153,7 +2153,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_change_plan_limits`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Plan Limit: Update en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Plan Limit: Update en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, idempotente
 
 | Parámetro                               | Tipo      | Requerido | Descripción                                                                                                                           |
@@ -2197,7 +2197,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_get_plan_limits`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Plan Limit: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Plan Limit: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: solo lectura, idempotente
 
 | Parámetro   | Tipo     | Requerido | Descripción                                                                       |
@@ -2212,7 +2212,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_search_migration_get`
 - **Nivel**: Premium
 - **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Search Migration: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Search Migration: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: solo lectura, idempotente
 
 | Parámetro      | Tipo             | Requerido | Descripción                                                                                                       |
@@ -2227,7 +2227,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_search_migration_list`
 - **Nivel**: Premium
 - **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Search Migration: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Search Migration: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: solo lectura, idempotente
 
 Sin parámetros.
@@ -2325,7 +2325,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_get_settings`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Application Setting: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Application Setting: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: solo lectura, idempotente
 
 Sin parámetros.
@@ -2338,7 +2338,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_update_settings`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Application Setting: Update en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Application Setting: Update en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, idempotente
 
 | Parámetro  | Tipo     | Requerido | Descripción                                                                                                                                                                                                                                                                |
@@ -2353,7 +2353,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_get_sidekiq_compound_metrics`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Sidekiq Metric: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Sidekiq Metric: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: solo lectura, idempotente
 
 Sin parámetros.
@@ -2366,7 +2366,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_sidekiq_concurrency_limit_delete`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Sidekiq Concurrency Limit Override: Delete en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Sidekiq Concurrency Limit Override: Delete en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
 
 | Parámetro      | Tipo     | Requerido | Descripción                                                                                                       |
@@ -2381,7 +2381,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_sidekiq_concurrency_limit_get`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Sidekiq Concurrency Limit: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Sidekiq Concurrency Limit: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: solo lectura, idempotente
 
 | Parámetro      | Tipo     | Requerido | Descripción                                                                                                       |
@@ -2396,7 +2396,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_sidekiq_concurrency_limit_set`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Sidekiq Concurrency Limit Override: Update en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Sidekiq Concurrency Limit Override: Update en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, idempotente
 
 | Parámetro      | Tipo      | Requerido | Descripción                                                                                                       |
@@ -2413,7 +2413,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_get_sidekiq_job_stats`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Sidekiq Metric: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Sidekiq Metric: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: solo lectura, idempotente
 
 Sin parámetros.
@@ -2426,7 +2426,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_get_sidekiq_process_metrics`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Sidekiq Metric: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Sidekiq Metric: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: solo lectura, idempotente
 
 Sin parámetros.
@@ -2439,7 +2439,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_sidekiq_queue_delete`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Sidekiq Job: Drop en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Sidekiq Job: Drop en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
 
 | Parámetro                         | Tipo     | Requerido | Descripción                                                                                           |
@@ -2486,7 +2486,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_get_sidekiq_queue_metrics`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Sidekiq Metric: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Sidekiq Metric: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: solo lectura, idempotente
 
 Sin parámetros.
@@ -2499,7 +2499,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_ssh_cert_create`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: SSH Certificate: Create en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: SSH Certificate: Create en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), no idempotente
 
 | Parámetro | Tipo     | Requerido | Descripción                                                                        |
@@ -2515,7 +2515,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_ssh_cert_delete`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: SSH Certificate: Delete en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: SSH Certificate: Delete en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
 
 | Parámetro | Tipo      | Requerido | Descripción                                                  |
@@ -2530,7 +2530,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_ssh_cert_list`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: SSH Certificate: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: SSH Certificate: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: solo lectura, idempotente
 
 | Parámetro  | Tipo      | Requerido | Descripción                                                                                                           |
@@ -2546,7 +2546,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_storage_limit_exclusion_create`
 - **Nivel**: Premium
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Namespace Storage Limit Exclusion: Create en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Namespace Storage Limit Exclusion: Create en instancia (ofrecido solo al administrador y en GitLab.com) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, no idempotente
 
 | Parámetro      | Tipo             | Requerido | Descripción                                                          |
@@ -2562,7 +2562,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_storage_limit_exclusion_delete`
 - **Nivel**: Premium
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Namespace Storage Limit Exclusion: Delete en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Namespace Storage Limit Exclusion: Delete en instancia (ofrecido solo al administrador y en GitLab.com) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
 
 | Parámetro      | Tipo             | Requerido | Descripción                                |
@@ -2577,7 +2577,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_storage_limit_exclusion_list`
 - **Nivel**: Premium
 - **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Namespace Storage Limit Exclusion: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Namespace Storage Limit Exclusion: Read en instancia (ofrecido solo al administrador y en GitLab.com) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: solo lectura, idempotente
 
 | Parámetro  | Tipo      | Requerido | Descripción                                                                                                           |
@@ -2593,7 +2593,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_add_system_hook`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Webhook: Create en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Webhook: Create en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), no idempotente
 
 | Parámetro                   | Tipo      | Requerido | Descripción                                                             |
@@ -2620,7 +2620,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_delete_system_hook`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Webhook: Delete en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Webhook: Delete en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
 
 | Parámetro | Tipo      | Requerido | Descripción              |
@@ -2667,7 +2667,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_edit_system_hook`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Webhook: Update en instancia. Algunas llamadas también necesitan: Webhook: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Webhook: Update en instancia. Algunas llamadas también necesitan: Webhook: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, idempotente
 
 | Parámetro                   | Tipo      | Requerido | Descripción                                                                                                                                                                                                                                                                                                                                                                                      |
@@ -2696,7 +2696,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_get_system_hook`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Webhook: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Webhook: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: solo lectura, idempotente
 
 | Parámetro | Tipo      | Requerido | Descripción    |
@@ -2711,7 +2711,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_list_system_hooks`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Webhook: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Webhook: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: solo lectura, idempotente
 
 | Parámetro  | Tipo      | Requerido | Descripción                                                                                                           |
@@ -2727,7 +2727,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_system_hook_set_custom_header`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Webhook: Update en instancia. Algunas llamadas también necesitan: Webhook: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Webhook: Update en instancia. Algunas llamadas también necesitan: Webhook: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, idempotente
 
 | Parámetro | Tipo      | Requerido | Descripción                                                                                                                                                                                                                                                                                                                                  |
@@ -2745,7 +2745,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_set_system_hook_url_variable`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Webhook: Update en instancia. Algunas llamadas también necesitan: Webhook: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Webhook: Update en instancia. Algunas llamadas también necesitan: Webhook: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, idempotente
 
 | Parámetro | Tipo      | Requerido | Descripción                                                                                                                                                                                                                                                                                                                                                                            |
@@ -2763,7 +2763,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_test_system_hook`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Webhook: Trigger en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Webhook: Trigger en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, no idempotente
 
 | Parámetro | Tipo      | Requerido | Descripción            |
@@ -3003,7 +3003,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_token_identify`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Any Token: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Any Token: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: solo lectura, idempotente
 
 | Parámetro | Tipo     | Requerido | Descripción                                                                                                                                                |
@@ -3018,7 +3018,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_token_revoke`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Any Token: Revoke en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Any Token: Revoke en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
 
 | Parámetro | Tipo     | Requerido | Descripción                                                                                                                                                |
@@ -3033,7 +3033,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_create_topic`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Topic: Create en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Topic: Create en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, no idempotente
 
 | Parámetro         | Tipo      | Requerido | Descripción                                                                                                               |
@@ -3052,7 +3052,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_delete_topic`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Topic: Delete en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Topic: Delete en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
 
 | Parámetro  | Tipo      | Requerido | Descripción |
@@ -3103,7 +3103,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_topic_merge`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Topic: Merge en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Topic: Merge en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
 
 | Parámetro         | Tipo      | Requerido | Descripción                                                                         |
@@ -3119,7 +3119,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_update_topic`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Topic: Update en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Topic: Update en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, idempotente
 
 | Parámetro       | Tipo      | Requerido | Descripción                                                                                                          |
@@ -3182,7 +3182,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_get_non_sql_metrics`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Usage Data Metric: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Usage Data Metric: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: solo lectura, idempotente
 
 Sin parámetros.
@@ -3195,7 +3195,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_get_usage_queries`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Usage Data Query: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Usage Data Query: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: solo lectura, idempotente
 
 Sin parámetros.
@@ -3208,7 +3208,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_get_service_ping`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Service Ping: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Service Ping: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: solo lectura, idempotente
 
 Sin parámetros.
@@ -3255,7 +3255,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_zoekt_namespace_update`
 - **Nivel**: Premium
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Zoekt Namespace: Update en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Zoekt Namespace: Update en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, idempotente
 
 | Parámetro                     | Tipo             | Requerido | Descripción                                                                                                                                                    |
@@ -3271,7 +3271,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_zoekt_node_list`
 - **Nivel**: Premium
 - **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Zoekt Node: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Zoekt Node: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: solo lectura, idempotente
 
 Sin parámetros.
@@ -3284,7 +3284,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_zoekt_node_namespace_assign`
 - **Nivel**: Premium
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Zoekt Namespace: Create en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Zoekt Namespace: Create en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, idempotente
 
 | Parámetro      | Tipo      | Requerido | Descripción                                                                                                |
@@ -3301,7 +3301,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_zoekt_node_namespace_list`
 - **Nivel**: Premium
 - **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Zoekt Node: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Zoekt Node: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: solo lectura, idempotente
 
 | Parámetro | Tipo      | Requerido | Descripción                                      |
@@ -3316,7 +3316,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_zoekt_node_namespace_remove`
 - **Nivel**: Premium
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Zoekt Namespace: Delete en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Zoekt Namespace: Delete en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
 
 | Parámetro      | Tipo      | Requerido | Descripción                                                                                                 |
@@ -3332,7 +3332,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_zoekt_project_index`
 - **Nivel**: Premium
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Zoekt Index: Update en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Zoekt Index: Update en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, idempotente
 
 | Parámetro    | Tipo      | Requerido | Descripción                        |

@@ -149,7 +149,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_activate_user`
 - **Tier**: Free
 - **Classic or OAuth token**: `api`
-- **Fine-grained token**: User: Activate at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
+- **Fine-grained token**: User: Activate at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
 - **Behavior**: writes, idempotent
 
 | Parameter | Type      | Mandatory | Description        |
@@ -199,7 +199,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_add_email_for_user`
 - **Tier**: Free
 - **Classic or OAuth token**: `api`
-- **Fine-grained token**: Email: Create at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
+- **Fine-grained token**: Email: Create at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
 - **Behavior**: writes, destructive (needs confirmation), not idempotent
 
 | Parameter           | Type      | Mandatory | Description                          |
@@ -231,7 +231,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_add_gpg_key_for_user`
 - **Tier**: Free
 - **Classic or OAuth token**: `api`
-- **Fine-grained token**: GPG Key: Create at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
+- **Fine-grained token**: GPG Key: Create at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
 - **Behavior**: writes, not idempotent
 
 | Parameter | Type      | Mandatory | Description                        |
@@ -265,7 +265,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_add_ssh_key_for_user`
 - **Tier**: Free
 - **Classic or OAuth token**: `api`
-- **Fine-grained token**: SSH Key: Create at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
+- **Fine-grained token**: SSH Key: Create at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
 - **Behavior**: writes, destructive (needs confirmation), not idempotent
 
 | Parameter    | Type                                             | Mandatory | Description                                                                                                                  |
@@ -365,7 +365,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_approve_user`
 - **Tier**: Free
 - **Classic or OAuth token**: `api`
-- **Fine-grained token**: User: Approve at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
+- **Fine-grained token**: User: Approve at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
 - **Behavior**: writes, idempotent
 
 | Parameter | Type      | Mandatory | Description        |
@@ -411,7 +411,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_ban_user`
 - **Tier**: Free
 - **Classic or OAuth token**: `api`
-- **Fine-grained token**: User: Ban at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
+- **Fine-grained token**: User: Ban at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
 - **Behavior**: writes, destructive (needs confirmation), idempotent
 
 | Parameter | Type      | Mandatory | Description        |
@@ -426,7 +426,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_block_user`
 - **Tier**: Free
 - **Classic or OAuth token**: `api`
-- **Fine-grained token**: User: Block at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
+- **Fine-grained token**: User: Block at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
 - **Behavior**: writes, destructive (needs confirmation), idempotent
 
 | Parameter | Type      | Mandatory | Description        |
@@ -478,7 +478,7 @@ No parameters.
 - **Individual tool**: `gitlab_create_user`
 - **Tier**: Free
 - **Classic or OAuth token**: `api`
-- **Fine-grained token**: User: Create at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
+- **Fine-grained token**: User: Create at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
 - **Behavior**: writes, not idempotent
 
 | Parameter                                      | Type      | Mandatory | Description                                                                        |
@@ -547,7 +547,7 @@ Also needs exactly one of: `scopes`; `granular_scopes`.
 - **Individual tool**: `gitlab_create_impersonation_token`
 - **Tier**: Free
 - **Classic or OAuth token**: `api`
-- **Fine-grained token**: Impersonation Token: Create at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
+- **Fine-grained token**: Impersonation Token: Create at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
 - **Behavior**: writes, not idempotent
 
 | Parameter         | Type       | Mandatory | Description                                                                                                                                                                                                                  |
@@ -569,7 +569,7 @@ Also needs exactly one of: `scopes`; `granular_scopes`.
 - **Individual tool**: `gitlab_create_personal_access_token`
 - **Tier**: Free
 - **Classic or OAuth token**: `api`
-- **Fine-grained token**: Personal Access Token: Create at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
+- **Fine-grained token**: Personal Access Token: Create at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
 - **Behavior**: writes, not idempotent
 
 | Parameter         | Type       | Mandatory | Description                                                                                                                                                          |
@@ -616,7 +616,7 @@ Also needs exactly one of: `scopes`; `granular_scopes`.
 - **Individual tool**: `gitlab_create_service_account`
 - **Tier**: Free
 - **Classic or OAuth token**: `api`
-- **Fine-grained token**: Service Account: Create at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
+- **Fine-grained token**: Service Account: Create at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
 - **Behavior**: writes, not idempotent
 
 | Parameter  | Type      | Mandatory | Description                                                                                                           |
@@ -660,7 +660,7 @@ No parameters.
 - **Individual tool**: `gitlab_deactivate_user`
 - **Tier**: Free
 - **Classic or OAuth token**: `api`
-- **Fine-grained token**: User: Deactivate at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
+- **Fine-grained token**: User: Deactivate at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
 - **Behavior**: writes, destructive (needs confirmation), idempotent
 
 | Parameter | Type      | Mandatory | Description        |
@@ -675,7 +675,7 @@ No parameters.
 - **Individual tool**: `gitlab_delete_user`
 - **Tier**: Free
 - **Classic or OAuth token**: `api`
-- **Fine-grained token**: User: Delete at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
+- **Fine-grained token**: User: Delete at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
 - **Behavior**: writes, destructive (needs confirmation), idempotent
 
 | Parameter | Type      | Mandatory | Description                  |
@@ -705,7 +705,7 @@ No parameters.
 - **Individual tool**: `gitlab_delete_email_for_user`
 - **Tier**: Free
 - **Classic or OAuth token**: `api`
-- **Fine-grained token**: Email: Delete at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
+- **Fine-grained token**: Email: Delete at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
 - **Behavior**: writes, destructive (needs confirmation), idempotent
 
 | Parameter  | Type      | Mandatory | Description        |
@@ -736,7 +736,7 @@ No parameters.
 - **Individual tool**: `gitlab_delete_gpg_key_for_user`
 - **Tier**: Free
 - **Classic or OAuth token**: `api`
-- **Fine-grained token**: GPG Key: Delete at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
+- **Fine-grained token**: GPG Key: Delete at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
 - **Behavior**: writes, destructive (needs confirmation), idempotent
 
 | Parameter | Type      | Mandatory | Description                     |
@@ -752,7 +752,7 @@ No parameters.
 - **Individual tool**: `gitlab_delete_user_identity`
 - **Tier**: Free
 - **Classic or OAuth token**: `api`
-- **Fine-grained token**: Identity: Delete at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
+- **Fine-grained token**: Identity: Delete at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
 - **Behavior**: writes, destructive (needs confirmation), idempotent
 
 | Parameter  | Type      | Mandatory | Description                                    |
@@ -783,7 +783,7 @@ No parameters.
 - **Individual tool**: `gitlab_delete_ssh_key_for_user`
 - **Tier**: Free
 - **Classic or OAuth token**: `api`
-- **Fine-grained token**: SSH Key: Delete at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
+- **Fine-grained token**: SSH Key: Delete at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
 - **Behavior**: writes, destructive (needs confirmation), idempotent
 
 | Parameter | Type      | Mandatory | Description                     |
@@ -799,7 +799,7 @@ No parameters.
 - **Individual tool**: `gitlab_disable_two_factor`
 - **Tier**: Free
 - **Classic or OAuth token**: `api`
-- **Fine-grained token**: User: Disable Two Factor at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
+- **Fine-grained token**: User: Disable Two Factor at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
 - **Behavior**: writes, destructive (needs confirmation), idempotent
 
 | Parameter | Type      | Mandatory | Description        |
@@ -830,7 +830,7 @@ No parameters.
 - **Individual tool**: `gitlab_list_emails_for_user`
 - **Tier**: Free
 - **Classic or OAuth token**: `read_api` (or `api`)
-- **Fine-grained token**: Email: Read at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
+- **Fine-grained token**: Email: Read at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
 - **Behavior**: read-only, idempotent
 
 | Parameter  | Type                     | Mandatory | Description                                                                                                           |
@@ -1006,7 +1006,7 @@ No parameters.
 - **Individual tool**: `gitlab_get_impersonation_token`
 - **Tier**: Free
 - **Classic or OAuth token**: `read_api` (or `api`)
-- **Fine-grained token**: Impersonation Token: Read at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
+- **Fine-grained token**: Impersonation Token: Read at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
 - **Behavior**: read-only, idempotent
 
 | Parameter  | Type      | Mandatory | Description            |
@@ -1172,7 +1172,7 @@ No parameters.
 - **Individual tool**: `gitlab_list_impersonation_tokens`
 - **Tier**: Free
 - **Classic or OAuth token**: `read_api` (or `api`)
-- **Fine-grained token**: Impersonation Token: Read at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
+- **Fine-grained token**: Impersonation Token: Read at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
 - **Behavior**: read-only, idempotent
 
 | Parameter  | Type                                   | Mandatory | Description                                                                                                           |
@@ -1192,7 +1192,7 @@ No parameters.
 - **Individual tool**: `gitlab_list_service_accounts`
 - **Tier**: Free
 - **Classic or OAuth token**: `read_api` (or `api`)
-- **Fine-grained token**: Service Account: Read at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
+- **Fine-grained token**: Service Account: Read at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
 - **Behavior**: read-only, idempotent
 
 | Parameter    | Type                        | Mandatory | Description                                                                                                                                                                                                                                                                                                             |
@@ -1245,7 +1245,7 @@ No parameters.
 - **Individual tool**: `gitlab_modify_user`
 - **Tier**: Free
 - **Classic or OAuth token**: `api`
-- **Fine-grained token**: User: Update at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
+- **Fine-grained token**: User: Update at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
 - **Behavior**: writes, idempotent
 
 | Parameter                 | Type      | Mandatory | Description                                                                                                                                                                                                                                                                                                                                                                  |
@@ -1571,7 +1571,7 @@ No parameters.
 - **Individual tool**: `gitlab_reject_user`
 - **Tier**: Free
 - **Classic or OAuth token**: `api`
-- **Fine-grained token**: User: Reject at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
+- **Fine-grained token**: User: Reject at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
 - **Behavior**: writes, destructive (needs confirmation), idempotent
 
 | Parameter | Type      | Mandatory | Description        |
@@ -1601,7 +1601,7 @@ No parameters.
 - **Individual tool**: `gitlab_user_revoke_gpg_key_for_user`
 - **Tier**: Free
 - **Classic or OAuth token**: `api`
-- **Fine-grained token**: GPG Key: Revoke at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
+- **Fine-grained token**: GPG Key: Revoke at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
 - **Behavior**: writes, destructive (needs confirmation), idempotent
 
 | Parameter | Type      | Mandatory | Description                         |
@@ -1617,7 +1617,7 @@ No parameters.
 - **Individual tool**: `gitlab_revoke_impersonation_token`
 - **Tier**: Free
 - **Classic or OAuth token**: `api`
-- **Fine-grained token**: Impersonation Token: Revoke at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
+- **Fine-grained token**: Impersonation Token: Revoke at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
 - **Behavior**: writes, destructive (needs confirmation), idempotent
 
 | Parameter  | Type      | Mandatory | Description                      |
@@ -1714,7 +1714,7 @@ No parameters.
 - **Individual tool**: `gitlab_user_support_pin_get_for_user`
 - **Tier**: Free
 - **Classic or OAuth token**: `read_api` (or `api`)
-- **Fine-grained token**: Support PIN: Read at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
+- **Fine-grained token**: Support PIN: Read at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
 - **Behavior**: read-only, idempotent
 
 | Parameter | Type      | Mandatory | Description    |
@@ -1729,7 +1729,7 @@ No parameters.
 - **Individual tool**: `gitlab_user_support_pin_revoke_for_user`
 - **Tier**: Free
 - **Classic or OAuth token**: `api`
-- **Fine-grained token**: Support PIN: Revoke at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
+- **Fine-grained token**: Support PIN: Revoke at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
 - **Behavior**: writes, destructive (needs confirmation), idempotent
 
 | Parameter | Type      | Mandatory | Description    |
@@ -1796,7 +1796,7 @@ No parameters.
 - **Individual tool**: `gitlab_unban_user`
 - **Tier**: Free
 - **Classic or OAuth token**: `api`
-- **Fine-grained token**: User: Unban at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
+- **Fine-grained token**: User: Unban at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
 - **Behavior**: writes, idempotent
 
 | Parameter | Type      | Mandatory | Description        |
@@ -1811,7 +1811,7 @@ No parameters.
 - **Individual tool**: `gitlab_unblock_user`
 - **Tier**: Free
 - **Classic or OAuth token**: `api`
-- **Fine-grained token**: User: Unblock at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
+- **Fine-grained token**: User: Unblock at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
 - **Behavior**: writes, idempotent
 
 | Parameter | Type      | Mandatory | Description        |
@@ -1841,7 +1841,7 @@ No parameters.
 - **Individual tool**: `gitlab_update_instance_service_account`
 - **Tier**: Free
 - **Classic or OAuth token**: `api`
-- **Fine-grained token**: Service Account: Update at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
+- **Fine-grained token**: Service Account: Update at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
 - **Behavior**: writes, idempotent
 
 | Parameter            | Type      | Mandatory | Description                                                                                                                                       |

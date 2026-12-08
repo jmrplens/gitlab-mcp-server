@@ -68,7 +68,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_get_group_storage_move`
 - **Tier**: Premium
 - **Classic or OAuth token**: `read_api` (or `api`); this server lists the group only to a token that also carries `admin_mode`
-- **Fine-grained token**: Repository Storage Move: Read at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#storage_move))
+- **Fine-grained token**: Repository Storage Move: Read at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#storage_move))
 - **Behavior**: read-only, idempotent
 
 | Parameter | Type      | Mandatory | Description                    |
@@ -83,7 +83,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_get_group_storage_move_for_group`
 - **Tier**: Premium
 - **Classic or OAuth token**: `read_api` (or `api`); this server lists the group only to a token that also carries `admin_mode`
-- **Fine-grained token**: Repository Storage Move: Read at group. Some calls also need: Group: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#storage_move))
+- **Fine-grained token**: Repository Storage Move: Read at group (offered only to administrators). Some calls also need: Group: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#storage_move))
 - **Behavior**: read-only, idempotent
 
 | Parameter  | Type             | Mandatory | Description                    |
@@ -99,7 +99,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_get_project_storage_move`
 - **Tier**: Free
 - **Classic or OAuth token**: `read_api` (or `api`); this server lists the group only to a token that also carries `admin_mode`
-- **Fine-grained token**: Repository Storage Move: Read at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#storage_move))
+- **Fine-grained token**: Repository Storage Move: Read at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#storage_move))
 - **Behavior**: read-only, idempotent
 
 | Parameter | Type      | Mandatory | Description                    |
@@ -114,7 +114,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_get_project_storage_move_for_project`
 - **Tier**: Free
 - **Classic or OAuth token**: `read_api` (or `api`); this server lists the group only to a token that also carries `admin_mode`
-- **Fine-grained token**: Repository Storage Move: Read at project. Some calls also need: Project: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#storage_move))
+- **Fine-grained token**: Repository Storage Move: Read at project (offered only to administrators). Some calls also need: Project: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#storage_move))
 - **Behavior**: read-only, idempotent
 
 | Parameter    | Type             | Mandatory | Description                    |
@@ -130,7 +130,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_get_snippet_storage_move`
 - **Tier**: Free
 - **Classic or OAuth token**: `read_api` (or `api`); this server lists the group only to a token that also carries `admin_mode`
-- **Fine-grained token**: Repository Storage Move: Read at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#storage_move))
+- **Fine-grained token**: Repository Storage Move: Read at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#storage_move))
 - **Behavior**: read-only, idempotent
 
 | Parameter | Type      | Mandatory | Description                    |
@@ -145,7 +145,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_get_snippet_storage_move_for_snippet`
 - **Tier**: Free
 - **Classic or OAuth token**: `read_api` (or `api`); this server lists the group only to a token that also carries `admin_mode`
-- **Fine-grained token**: Repository Storage Move: Read at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#storage_move))
+- **Fine-grained token**: Repository Storage Move: Read at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#storage_move))
 - **Behavior**: read-only, idempotent
 
 | Parameter    | Type      | Mandatory | Description                    |
@@ -161,7 +161,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_retrieve_all_group_storage_moves`
 - **Tier**: Premium
 - **Classic or OAuth token**: `read_api` (or `api`); this server lists the group only to a token that also carries `admin_mode`
-- **Fine-grained token**: Repository Storage Move: Read at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#storage_move))
+- **Fine-grained token**: Repository Storage Move: Read at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#storage_move))
 - **Behavior**: read-only, idempotent
 
 | Parameter  | Type                     | Mandatory | Description                                                                                                           |
@@ -179,7 +179,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_retrieve_all_project_storage_moves`
 - **Tier**: Free
 - **Classic or OAuth token**: `read_api` (or `api`); this server lists the group only to a token that also carries `admin_mode`
-- **Fine-grained token**: Repository Storage Move: Read at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#storage_move))
+- **Fine-grained token**: Repository Storage Move: Read at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#storage_move))
 - **Behavior**: read-only, idempotent
 
 | Parameter  | Type                     | Mandatory | Description                                                                                                           |
@@ -197,7 +197,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_retrieve_all_snippet_storage_moves`
 - **Tier**: Free
 - **Classic or OAuth token**: `read_api` (or `api`); this server lists the group only to a token that also carries `admin_mode`
-- **Fine-grained token**: Repository Storage Move: Read at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#storage_move))
+- **Fine-grained token**: Repository Storage Move: Read at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#storage_move))
 - **Behavior**: read-only, idempotent
 
 | Parameter  | Type                     | Mandatory | Description                                                                                                           |
@@ -215,7 +215,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_retrieve_group_storage_moves`
 - **Tier**: Premium
 - **Classic or OAuth token**: `read_api` (or `api`); this server lists the group only to a token that also carries `admin_mode`
-- **Fine-grained token**: Repository Storage Move: Read at group. Some calls also need: Group: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#storage_move))
+- **Fine-grained token**: Repository Storage Move: Read at group (offered only to administrators). Some calls also need: Group: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#storage_move))
 - **Behavior**: read-only, idempotent
 
 | Parameter  | Type                     | Mandatory | Description                                                                                                           |
@@ -234,7 +234,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_retrieve_project_storage_moves`
 - **Tier**: Free
 - **Classic or OAuth token**: `read_api` (or `api`); this server lists the group only to a token that also carries `admin_mode`
-- **Fine-grained token**: Repository Storage Move: Read at project. Some calls also need: Project: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#storage_move))
+- **Fine-grained token**: Repository Storage Move: Read at project (offered only to administrators). Some calls also need: Project: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#storage_move))
 - **Behavior**: read-only, idempotent
 
 | Parameter    | Type                     | Mandatory | Description                                                                                                           |
@@ -253,7 +253,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_retrieve_snippet_storage_moves`
 - **Tier**: Free
 - **Classic or OAuth token**: `read_api` (or `api`); this server lists the group only to a token that also carries `admin_mode`
-- **Fine-grained token**: Repository Storage Move: Read at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#storage_move))
+- **Fine-grained token**: Repository Storage Move: Read at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#storage_move))
 - **Behavior**: read-only, idempotent
 
 | Parameter    | Type                     | Mandatory | Description                                                                                                           |
@@ -272,7 +272,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_schedule_all_group_storage_moves`
 - **Tier**: Premium
 - **Classic or OAuth token**: `api`; this server lists the group only to a token that also carries `admin_mode`
-- **Fine-grained token**: Repository Storage Move: Create at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#storage_move))
+- **Fine-grained token**: Repository Storage Move: Create at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#storage_move))
 - **Behavior**: writes, not idempotent
 
 | Parameter                  | Type     | Mandatory | Description                           |
@@ -288,7 +288,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_schedule_all_project_storage_moves`
 - **Tier**: Free
 - **Classic or OAuth token**: `api`; this server lists the group only to a token that also carries `admin_mode`
-- **Fine-grained token**: Repository Storage Move: Create at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#storage_move))
+- **Fine-grained token**: Repository Storage Move: Create at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#storage_move))
 - **Behavior**: writes, not idempotent
 
 | Parameter                  | Type     | Mandatory | Description                           |
@@ -304,7 +304,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_schedule_all_snippet_storage_moves`
 - **Tier**: Free
 - **Classic or OAuth token**: `api`; this server lists the group only to a token that also carries `admin_mode`
-- **Fine-grained token**: Repository Storage Move: Create at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#storage_move))
+- **Fine-grained token**: Repository Storage Move: Create at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#storage_move))
 - **Behavior**: writes, not idempotent
 
 | Parameter                  | Type     | Mandatory | Description                           |
@@ -320,7 +320,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_schedule_group_storage_move`
 - **Tier**: Premium
 - **Classic or OAuth token**: `api`; this server lists the group only to a token that also carries `admin_mode`
-- **Fine-grained token**: Repository Storage Move: Create at group. Some calls also need: Group: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#storage_move))
+- **Fine-grained token**: Repository Storage Move: Create at group (offered only to administrators). Some calls also need: Group: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#storage_move))
 - **Behavior**: writes, not idempotent
 
 | Parameter                  | Type             | Mandatory | Description                           |
@@ -336,7 +336,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_schedule_project_storage_move`
 - **Tier**: Free
 - **Classic or OAuth token**: `api`; this server lists the group only to a token that also carries `admin_mode`
-- **Fine-grained token**: Repository Storage Move: Create at project. Some calls also need: Project: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#storage_move))
+- **Fine-grained token**: Repository Storage Move: Create at project (offered only to administrators). Some calls also need: Project: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#storage_move))
 - **Behavior**: writes, not idempotent
 
 | Parameter                  | Type             | Mandatory | Description                           |
@@ -352,7 +352,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_schedule_snippet_storage_move`
 - **Tier**: Free
 - **Classic or OAuth token**: `api`; this server lists the group only to a token that also carries `admin_mode`
-- **Fine-grained token**: Repository Storage Move: Create at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#storage_move))
+- **Fine-grained token**: Repository Storage Move: Create at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#storage_move))
 - **Behavior**: writes, not idempotent
 
 | Parameter                  | Type      | Mandatory | Description                           |

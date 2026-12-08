@@ -54,7 +54,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_create_project_alias`
 - **Tier**: Premium
 - **Classic or OAuth token**: `api`; this server lists the group only to a token that also carries `admin_mode`
-- **Fine-grained token**: Alias: Create at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#project_alias))
+- **Fine-grained token**: Alias: Create at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#project_alias))
 - **Behavior**: writes, not idempotent
 
 | Parameter    | Type      | Mandatory | Description                     |
@@ -70,7 +70,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_delete_project_alias`
 - **Tier**: Premium
 - **Classic or OAuth token**: `api`; this server lists the group only to a token that also carries `admin_mode`
-- **Fine-grained token**: Alias: Delete at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#project_alias))
+- **Fine-grained token**: Alias: Delete at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#project_alias))
 - **Behavior**: writes, destructive (needs confirmation), idempotent
 
 | Parameter | Type     | Mandatory | Description              |
@@ -85,7 +85,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_get_project_alias`
 - **Tier**: Premium
 - **Classic or OAuth token**: `read_api` (or `api`); this server lists the group only to a token that also carries `admin_mode`
-- **Fine-grained token**: Alias: Read at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#project_alias))
+- **Fine-grained token**: Alias: Read at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#project_alias))
 - **Behavior**: read-only, idempotent
 
 | Parameter | Type     | Mandatory | Description               |
@@ -100,7 +100,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_list_project_aliases`
 - **Tier**: Premium
 - **Classic or OAuth token**: `read_api` (or `api`); this server lists the group only to a token that also carries `admin_mode`
-- **Fine-grained token**: Alias: Read at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#project_alias))
+- **Fine-grained token**: Alias: Read at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#project_alias))
 - **Behavior**: read-only, idempotent
 
 | Parameter  | Type      | Mandatory | Description                                                                                                           |

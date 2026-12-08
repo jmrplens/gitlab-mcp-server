@@ -5,6 +5,7 @@ package grantwords
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/finegrained"
@@ -43,6 +44,16 @@ type Words struct {
 	// boundaries are the words a boundary is written in where they are not
 	// GitLab's own; a boundary it does not hold is written as GitLab names it.
 	boundaries map[string]string
+	// offeredAt says at which boundaries, the first %s, GitLab's token
+	// creation page offers a permission only under the conditions of the
+	// second %s, which are each written in conditions and joined by
+	// conditionAnd; offeredOnly says the same of every boundary the need
+	// names, which it leaves out. A condition conditions does not hold is
+	// written as GitLab names it.
+	offeredAt    string
+	offeredOnly  string
+	conditions   map[string]string
+	conditionAnd string
 	// always and without close a part of the answer served empty: always, or
 	// unless the grant holds what follows without.
 	always  string
@@ -65,18 +76,27 @@ type Words struct {
 // English is the English wording.
 func English() *Words {
 	return &Words{
-		Needs:              "Needs",
-		ServedEmpty:        "Served empty",
-		notReachable:       "Not reachable at this release: ",
-		oneOf:              "one of: ",
-		or:                 " **or** ",
-		deniedWays:         ". With an input that sends another request instead, not reachable at this release: ",
-		optional:           ". Some calls also need: ",
-		optionalDenied:     ". Some calls also send a request no fine-grained token passes at this release: ",
-		notJudged:          "a request GitLab does not judge by the grant",
-		noPermission:       "no permission",
-		at:                 " at ",
-		boundaryOr:         " or ",
+		Needs:          "Needs",
+		ServedEmpty:    "Served empty",
+		notReachable:   "Not reachable at this release: ",
+		oneOf:          "one of: ",
+		or:             " **or** ",
+		deniedWays:     ". With an input that sends another request instead, not reachable at this release: ",
+		optional:       ". Some calls also need: ",
+		optionalDenied: ". Some calls also send a request no fine-grained token passes at this release: ",
+		notJudged:      "a request GitLab does not judge by the grant",
+		noPermission:   "no permission",
+		at:             " at ",
+		boundaryOr:     " or ",
+		offeredAt:      "offered at %s only %s",
+		offeredOnly:    "offered only %s",
+		conditions: map[string]string{
+			"admin":              "to administrators",
+			"gitlab_team_member": "to GitLab team members",
+			"saas":               "on GitLab.com",
+			"self_managed":       "on GitLab Self-Managed",
+		},
+		conditionAnd:       " and ",
 		always:             " (always)",
 		without:            " (without ",
 		mutationUndeclared: "GitLab declares no fine-grained permission for the mutation %s, and refuses it",
@@ -113,6 +133,20 @@ func Spanish() *Words {
 			"user":     "usuario",
 			"instance": "instancia",
 		},
+		// The notes stay within a character or two of the English ones: the
+		// site stacks a table on a phone by the length of its longest cell,
+		// in each language apart, and its facts check fails when a page and
+		// its twin disagree, which the plural "a administradores" made the
+		// project alias table do.
+		offeredAt:   "ofrecido en %s solo %s",
+		offeredOnly: "ofrecido solo %s",
+		conditions: map[string]string{
+			"admin":              "al administrador",
+			"gitlab_team_member": "al equipo de GitLab",
+			"saas":               "en GitLab.com",
+			"self_managed":       "en GitLab Self-Managed",
+		},
+		conditionAnd:       " y ",
 		always:             " (siempre)",
 		without:            " (sin ",
 		mutationUndeclared: "GitLab no declara ningún permiso de grano fino para la mutación %s, y la rechaza",
@@ -191,13 +225,73 @@ func (w *Words) wayText(way finegrained.Way) string {
 	return strings.Join(parts, needsSeparator)
 }
 
-// needText is one need: every permission, at one of the boundaries.
+// needText is one need: every permission, at one of the boundaries, and in
+// parentheses where GitLab's token creation page offers a permission there
+// only under a condition.
 func (w *Words) needText(need finegrained.Need) string {
 	boundaries := make([]string, len(need.At))
 	for i, boundary := range need.At {
 		boundaries[i] = w.boundary(boundary)
 	}
-	return strings.Join(need.Permissions, ", ") + w.at + strings.Join(boundaries, w.boundaryOr)
+	return strings.Join(need.Permissions, ", ") + w.at + strings.Join(boundaries, w.boundaryOr) + w.offeredText(need)
+}
+
+// offeredText says, in parentheses with its leading space, where GitLab's
+// token creation page offers a permission of need only under conditions, or
+// is empty when it offers every one of them to anyone. The boundaries one
+// permission is offered at under the same conditions are named together, and
+// left out when they are every boundary the need names; a need of one
+// permission leaves its name out, since the line names it just before.
+func (w *Words) offeredText(need finegrained.Need) string {
+	if len(need.OfferedOnly) == 0 {
+		return ""
+	}
+	var offers []string
+	for start := 0; start < len(need.OfferedOnly); {
+		offer := need.OfferedOnly[start]
+		end := start + 1
+		for end < len(need.OfferedOnly) && need.OfferedOnly[end].Permission == offer.Permission &&
+			slices.Equal(need.OfferedOnly[end].When, offer.When) {
+			end++
+		}
+		at := make([]string, 0, end-start)
+		for _, same := range need.OfferedOnly[start:end] {
+			at = append(at, same.At)
+		}
+		offers = append(offers, w.offerText(need, offer, at))
+		start = end
+	}
+	return " (" + strings.Join(offers, needsSeparator) + ")"
+}
+
+// offerText words one permission of need offered under the conditions of
+// offer at the boundaries in at.
+func (w *Words) offerText(need finegrained.Need, offer finegrained.Offer, at []string) string {
+	conditions := make([]string, len(offer.When))
+	for i, condition := range offer.When {
+		conditions[i] = w.condition(condition)
+	}
+	when := strings.Join(conditions, w.conditionAnd)
+	text := fmt.Sprintf(w.offeredOnly, when)
+	if !slices.Equal(at, need.At) {
+		boundaries := make([]string, len(at))
+		for i, boundary := range at {
+			boundaries[i] = w.boundary(boundary)
+		}
+		text = fmt.Sprintf(w.offeredAt, strings.Join(boundaries, w.boundaryOr), when)
+	}
+	if len(need.Permissions) > 1 {
+		text = offer.Permission + " " + text
+	}
+	return text
+}
+
+// condition is one condition in the language's words.
+func (w *Words) condition(name string) string {
+	if word, ok := w.conditions[name]; ok {
+		return word
+	}
+	return name
 }
 
 // boundary is one boundary in the language's words.

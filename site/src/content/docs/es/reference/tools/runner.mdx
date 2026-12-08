@@ -88,7 +88,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Herramienta individual**: `gitlab_runner_controller_create`
 - **Nivel**: Ultimate
 - **Token clásico u OAuth**: `api`
-- **Token de grano fino**: Runner Controller: Create en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#runner))
+- **Token de grano fino**: Runner Controller: Create en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#runner))
 - **Comportamiento**: escribe, no idempotente
 
 | Parámetro     | Tipo                                        | Requerido | Descripción                          |
@@ -104,7 +104,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Herramienta individual**: `gitlab_runner_controller_delete`
 - **Nivel**: Ultimate
 - **Token clásico u OAuth**: `api`
-- **Token de grano fino**: Runner Controller: Delete en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#runner))
+- **Token de grano fino**: Runner Controller: Delete en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#runner))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
 
 | Parámetro       | Tipo      | Requerido | Descripción          |
@@ -119,7 +119,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Herramienta individual**: `gitlab_runner_controller_get`
 - **Nivel**: Ultimate
 - **Token clásico u OAuth**: `read_api` (o `api`)
-- **Token de grano fino**: Runner Controller: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#runner))
+- **Token de grano fino**: Runner Controller: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#runner))
 - **Comportamiento**: solo lectura, idempotente
 
 | Parámetro       | Tipo      | Requerido | Descripción          |
@@ -134,7 +134,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Herramienta individual**: `gitlab_runner_controller_list`
 - **Nivel**: Ultimate
 - **Token clásico u OAuth**: `read_api` (o `api`)
-- **Token de grano fino**: Runner Controller: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#runner))
+- **Token de grano fino**: Runner Controller: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#runner))
 - **Comportamiento**: solo lectura, idempotente
 
 | Parámetro  | Tipo                     | Requerido | Descripción                                                                                                           |
@@ -152,7 +152,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Herramienta individual**: `gitlab_runner_controller_scope_add_instance`
 - **Nivel**: Ultimate
 - **Token clásico u OAuth**: `api`
-- **Token de grano fino**: Runner Controller: Update en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#runner))
+- **Token de grano fino**: Runner Controller: Update en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#runner))
 - **Comportamiento**: escribe, no idempotente
 
 | Parámetro       | Tipo      | Requerido | Descripción          |
@@ -167,7 +167,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Herramienta individual**: `gitlab_runner_controller_scope_add_runner`
 - **Nivel**: Ultimate
 - **Token clásico u OAuth**: `api`
-- **Token de grano fino**: Runner Controller: Update en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#runner))
+- **Token de grano fino**: Runner Controller: Update en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#runner))
 - **Comportamiento**: escribe, no idempotente
 
 | Parámetro       | Tipo      | Requerido | Descripción                       |
@@ -183,7 +183,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Herramienta individual**: `gitlab_runner_controller_scope_list`
 - **Nivel**: Ultimate
 - **Token clásico u OAuth**: `read_api` (o `api`)
-- **Token de grano fino**: Runner Controller: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#runner))
+- **Token de grano fino**: Runner Controller: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#runner))
 - **Comportamiento**: solo lectura, idempotente
 
 | Parámetro       | Tipo      | Requerido | Descripción          |
@@ -198,7 +198,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Herramienta individual**: `gitlab_runner_controller_scope_remove_instance`
 - **Nivel**: Ultimate
 - **Token clásico u OAuth**: `api`
-- **Token de grano fino**: Runner Controller: Update en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#runner))
+- **Token de grano fino**: Runner Controller: Update en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#runner))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
 
 | Parámetro       | Tipo      | Requerido | Descripción          |
@@ -213,7 +213,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Herramienta individual**: `gitlab_runner_controller_scope_remove_runner`
 - **Nivel**: Ultimate
 - **Token clásico u OAuth**: `api`
-- **Token de grano fino**: Runner Controller: Update en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#runner))
+- **Token de grano fino**: Runner Controller: Update en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#runner))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
 
 | Parámetro       | Tipo      | Requerido | Descripción                    |
@@ -229,7 +229,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Herramienta individual**: `gitlab_runner_controller_token_create`
 - **Nivel**: Ultimate
 - **Token clásico u OAuth**: `api`
-- **Token de grano fino**: Runner Controller Token: Create en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#runner))
+- **Token de grano fino**: Runner Controller Token: Create en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#runner))
 - **Comportamiento**: escribe, no idempotente
 
 | Parámetro       | Tipo      | Requerido | Descripción              |
@@ -245,7 +245,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Herramienta individual**: `gitlab_runner_controller_token_get`
 - **Nivel**: Ultimate
 - **Token clásico u OAuth**: `read_api` (o `api`)
-- **Token de grano fino**: Runner Controller Token: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#runner))
+- **Token de grano fino**: Runner Controller Token: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#runner))
 - **Comportamiento**: solo lectura, idempotente
 
 | Parámetro       | Tipo      | Requerido | Descripción          |
@@ -261,7 +261,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Herramienta individual**: `gitlab_runner_controller_token_list`
 - **Nivel**: Ultimate
 - **Token clásico u OAuth**: `read_api` (o `api`)
-- **Token de grano fino**: Runner Controller Token: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#runner))
+- **Token de grano fino**: Runner Controller Token: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#runner))
 - **Comportamiento**: solo lectura, idempotente
 
 | Parámetro       | Tipo                     | Requerido | Descripción                                                                                                           |
@@ -280,7 +280,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Herramienta individual**: `gitlab_runner_controller_token_revoke`
 - **Nivel**: Ultimate
 - **Token clásico u OAuth**: `api`
-- **Token de grano fino**: Runner Controller Token: Revoke en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#runner))
+- **Token de grano fino**: Runner Controller Token: Revoke en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#runner))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
 
 | Parámetro       | Tipo      | Requerido | Descripción          |
@@ -296,7 +296,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Herramienta individual**: `gitlab_runner_controller_token_rotate`
 - **Nivel**: Ultimate
 - **Token clásico u OAuth**: `api`
-- **Token de grano fino**: Runner Controller Token: Rotate en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#runner))
+- **Token de grano fino**: Runner Controller Token: Rotate en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#runner))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
 
 | Parámetro       | Tipo      | Requerido | Descripción          |
@@ -312,7 +312,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Herramienta individual**: `gitlab_runner_controller_update`
 - **Nivel**: Ultimate
 - **Token clásico u OAuth**: `api`
-- **Token de grano fino**: Runner Controller: Update en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#runner))
+- **Token de grano fino**: Runner Controller: Update en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#runner))
 - **Comportamiento**: escribe, idempotente
 
 | Parámetro       | Tipo                                        | Requerido | Descripción                                                                              |
@@ -607,7 +607,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Herramienta individual**: `gitlab_runner_reset_instance_reg_token`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`
-- **Token de grano fino**: Runner Registration Token: Reset en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#runner))
+- **Token de grano fino**: Runner Registration Token: Reset en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#runner))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
 
 Sin parámetros.

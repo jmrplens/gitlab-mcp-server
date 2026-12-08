@@ -223,7 +223,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_instance_variable_create`
 - **Tier**: Free
 - **Classic or OAuth token**: `api`
-- **Fine-grained token**: Variable: Create at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#ci_variable))
+- **Fine-grained token**: Variable: Create at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#ci_variable))
 - **Behavior**: writes, not idempotent
 
 | Parameter       | Type                         | Mandatory | Description                            |
@@ -244,7 +244,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_instance_variable_delete`
 - **Tier**: Free
 - **Classic or OAuth token**: `api`
-- **Fine-grained token**: Variable: Delete at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#ci_variable))
+- **Fine-grained token**: Variable: Delete at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#ci_variable))
 - **Behavior**: writes, destructive (needs confirmation), idempotent
 
 | Parameter | Type     | Mandatory | Description       |
@@ -259,7 +259,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_instance_variable_get`
 - **Tier**: Free
 - **Classic or OAuth token**: `read_api` (or `api`)
-- **Fine-grained token**: Variable: Read at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#ci_variable))
+- **Fine-grained token**: Variable: Read at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#ci_variable))
 - **Behavior**: read-only, idempotent
 
 | Parameter | Type     | Mandatory | Description       |
@@ -274,7 +274,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_instance_variable_list`
 - **Tier**: Free
 - **Classic or OAuth token**: `read_api` (or `api`)
-- **Fine-grained token**: Variable: Read at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#ci_variable))
+- **Fine-grained token**: Variable: Read at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#ci_variable))
 - **Behavior**: read-only, idempotent
 
 | Parameter  | Type                     | Mandatory | Description                                                                                                           |
@@ -292,7 +292,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_instance_variable_update`
 - **Tier**: Free
 - **Classic or OAuth token**: `api`
-- **Fine-grained token**: Variable: Update at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#ci_variable))
+- **Fine-grained token**: Variable: Update at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#ci_variable))
 - **Behavior**: writes, idempotent
 
 | Parameter       | Type                         | Mandatory | Description                                                                                                                                                                                                                                                                    |

@@ -149,7 +149,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Herramienta individual**: `gitlab_activate_user`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`
-- **Token de grano fino**: User: Activate en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#user))
+- **Token de grano fino**: User: Activate en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#user))
 - **Comportamiento**: escribe, idempotente
 
 | Parámetro | Tipo      | Requerido | Descripción        |
@@ -199,7 +199,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Herramienta individual**: `gitlab_add_email_for_user`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`
-- **Token de grano fino**: Email: Create en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#user))
+- **Token de grano fino**: Email: Create en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#user))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), no idempotente
 
 | Parámetro           | Tipo      | Requerido | Descripción                          |
@@ -231,7 +231,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Herramienta individual**: `gitlab_add_gpg_key_for_user`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`
-- **Token de grano fino**: GPG Key: Create en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#user))
+- **Token de grano fino**: GPG Key: Create en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#user))
 - **Comportamiento**: escribe, no idempotente
 
 | Parámetro | Tipo      | Requerido | Descripción                        |
@@ -265,7 +265,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Herramienta individual**: `gitlab_add_ssh_key_for_user`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`
-- **Token de grano fino**: SSH Key: Create en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#user))
+- **Token de grano fino**: SSH Key: Create en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#user))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), no idempotente
 
 | Parámetro    | Tipo                                             | Requerido | Descripción                                                                                                                  |
@@ -365,7 +365,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Herramienta individual**: `gitlab_approve_user`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`
-- **Token de grano fino**: User: Approve en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#user))
+- **Token de grano fino**: User: Approve en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#user))
 - **Comportamiento**: escribe, idempotente
 
 | Parámetro | Tipo      | Requerido | Descripción        |
@@ -411,7 +411,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Herramienta individual**: `gitlab_ban_user`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`
-- **Token de grano fino**: User: Ban en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#user))
+- **Token de grano fino**: User: Ban en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#user))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
 
 | Parámetro | Tipo      | Requerido | Descripción        |
@@ -426,7 +426,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Herramienta individual**: `gitlab_block_user`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`
-- **Token de grano fino**: User: Block en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#user))
+- **Token de grano fino**: User: Block en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#user))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
 
 | Parámetro | Tipo      | Requerido | Descripción        |
@@ -478,7 +478,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_create_user`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`
-- **Token de grano fino**: User: Create en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#user))
+- **Token de grano fino**: User: Create en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#user))
 - **Comportamiento**: escribe, no idempotente
 
 | Parámetro                                      | Tipo      | Requerido | Descripción                                                                        |
@@ -547,7 +547,7 @@ Además necesita exactamente uno de estos: `scopes`; `granular_scopes`.
 - **Herramienta individual**: `gitlab_create_impersonation_token`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`
-- **Token de grano fino**: Impersonation Token: Create en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#user))
+- **Token de grano fino**: Impersonation Token: Create en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#user))
 - **Comportamiento**: escribe, no idempotente
 
 | Parámetro         | Tipo       | Requerido | Descripción                                                                                                                                                                                                                  |
@@ -569,7 +569,7 @@ Además necesita exactamente uno de estos: `scopes`; `granular_scopes`.
 - **Herramienta individual**: `gitlab_create_personal_access_token`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`
-- **Token de grano fino**: Personal Access Token: Create en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#user))
+- **Token de grano fino**: Personal Access Token: Create en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#user))
 - **Comportamiento**: escribe, no idempotente
 
 | Parámetro         | Tipo       | Requerido | Descripción                                                                                                                                                          |
@@ -616,7 +616,7 @@ Además necesita exactamente uno de estos: `scopes`; `granular_scopes`.
 - **Herramienta individual**: `gitlab_create_service_account`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`
-- **Token de grano fino**: Service Account: Create en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#user))
+- **Token de grano fino**: Service Account: Create en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#user))
 - **Comportamiento**: escribe, no idempotente
 
 | Parámetro  | Tipo      | Requerido | Descripción                                                                                                           |
@@ -660,7 +660,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_deactivate_user`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`
-- **Token de grano fino**: User: Deactivate en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#user))
+- **Token de grano fino**: User: Deactivate en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#user))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
 
 | Parámetro | Tipo      | Requerido | Descripción        |
@@ -675,7 +675,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_delete_user`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`
-- **Token de grano fino**: User: Delete en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#user))
+- **Token de grano fino**: User: Delete en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#user))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
 
 | Parámetro | Tipo      | Requerido | Descripción                  |
@@ -705,7 +705,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_delete_email_for_user`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`
-- **Token de grano fino**: Email: Delete en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#user))
+- **Token de grano fino**: Email: Delete en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#user))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
 
 | Parámetro  | Tipo      | Requerido | Descripción        |
@@ -736,7 +736,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_delete_gpg_key_for_user`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`
-- **Token de grano fino**: GPG Key: Delete en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#user))
+- **Token de grano fino**: GPG Key: Delete en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#user))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
 
 | Parámetro | Tipo      | Requerido | Descripción                     |
@@ -752,7 +752,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_delete_user_identity`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`
-- **Token de grano fino**: Identity: Delete en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#user))
+- **Token de grano fino**: Identity: Delete en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#user))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
 
 | Parámetro  | Tipo      | Requerido | Descripción                                    |
@@ -783,7 +783,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_delete_ssh_key_for_user`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`
-- **Token de grano fino**: SSH Key: Delete en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#user))
+- **Token de grano fino**: SSH Key: Delete en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#user))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
 
 | Parámetro | Tipo      | Requerido | Descripción                     |
@@ -799,7 +799,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_disable_two_factor`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`
-- **Token de grano fino**: User: Disable Two Factor en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#user))
+- **Token de grano fino**: User: Disable Two Factor en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#user))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
 
 | Parámetro | Tipo      | Requerido | Descripción        |
@@ -830,7 +830,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_list_emails_for_user`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `read_api` (o `api`)
-- **Token de grano fino**: Email: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#user))
+- **Token de grano fino**: Email: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#user))
 - **Comportamiento**: solo lectura, idempotente
 
 | Parámetro  | Tipo                     | Requerido | Descripción                                                                                                           |
@@ -1006,7 +1006,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_get_impersonation_token`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `read_api` (o `api`)
-- **Token de grano fino**: Impersonation Token: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#user))
+- **Token de grano fino**: Impersonation Token: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#user))
 - **Comportamiento**: solo lectura, idempotente
 
 | Parámetro  | Tipo      | Requerido | Descripción            |
@@ -1172,7 +1172,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_list_impersonation_tokens`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `read_api` (o `api`)
-- **Token de grano fino**: Impersonation Token: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#user))
+- **Token de grano fino**: Impersonation Token: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#user))
 - **Comportamiento**: solo lectura, idempotente
 
 | Parámetro  | Tipo                                   | Requerido | Descripción                                                                                                           |
@@ -1192,7 +1192,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_list_service_accounts`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `read_api` (o `api`)
-- **Token de grano fino**: Service Account: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#user))
+- **Token de grano fino**: Service Account: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#user))
 - **Comportamiento**: solo lectura, idempotente
 
 | Parámetro    | Tipo                        | Requerido | Descripción                                                                                                                                                                                                                                                                                                             |
@@ -1245,7 +1245,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_modify_user`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`
-- **Token de grano fino**: User: Update en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#user))
+- **Token de grano fino**: User: Update en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#user))
 - **Comportamiento**: escribe, idempotente
 
 | Parámetro                 | Tipo      | Requerido | Descripción                                                                                                                                                                                                                                                                                                                                                                  |
@@ -1571,7 +1571,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_reject_user`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`
-- **Token de grano fino**: User: Reject en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#user))
+- **Token de grano fino**: User: Reject en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#user))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
 
 | Parámetro | Tipo      | Requerido | Descripción        |
@@ -1601,7 +1601,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_user_revoke_gpg_key_for_user`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`
-- **Token de grano fino**: GPG Key: Revoke en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#user))
+- **Token de grano fino**: GPG Key: Revoke en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#user))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
 
 | Parámetro | Tipo      | Requerido | Descripción                         |
@@ -1617,7 +1617,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_revoke_impersonation_token`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`
-- **Token de grano fino**: Impersonation Token: Revoke en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#user))
+- **Token de grano fino**: Impersonation Token: Revoke en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#user))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
 
 | Parámetro  | Tipo      | Requerido | Descripción                      |
@@ -1714,7 +1714,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_user_support_pin_get_for_user`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `read_api` (o `api`)
-- **Token de grano fino**: Support PIN: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#user))
+- **Token de grano fino**: Support PIN: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#user))
 - **Comportamiento**: solo lectura, idempotente
 
 | Parámetro | Tipo      | Requerido | Descripción    |
@@ -1729,7 +1729,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_user_support_pin_revoke_for_user`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`
-- **Token de grano fino**: Support PIN: Revoke en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#user))
+- **Token de grano fino**: Support PIN: Revoke en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#user))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
 
 | Parámetro | Tipo      | Requerido | Descripción    |
@@ -1796,7 +1796,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_unban_user`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`
-- **Token de grano fino**: User: Unban en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#user))
+- **Token de grano fino**: User: Unban en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#user))
 - **Comportamiento**: escribe, idempotente
 
 | Parámetro | Tipo      | Requerido | Descripción        |
@@ -1811,7 +1811,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_unblock_user`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`
-- **Token de grano fino**: User: Unblock en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#user))
+- **Token de grano fino**: User: Unblock en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#user))
 - **Comportamiento**: escribe, idempotente
 
 | Parámetro | Tipo      | Requerido | Descripción        |
@@ -1841,7 +1841,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_update_instance_service_account`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`
-- **Token de grano fino**: Service Account: Update en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#user))
+- **Token de grano fino**: Service Account: Update en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#user))
 - **Comportamiento**: escribe, idempotente
 
 | Parámetro            | Tipo      | Requerido | Descripción                                                                                                                                       |

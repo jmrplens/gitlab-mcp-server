@@ -120,7 +120,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_orbit_exclude_group`
 - **Tier**: Premium, GitLab.com only
 - **Classic or OAuth token**: `api`
-- **Fine-grained token**: Orbit Setting: Update at instance; Group: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#orbit))
+- **Fine-grained token**: Orbit Setting: Update at instance (offered only to administrators and on GitLab Self-Managed); Group: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#orbit))
 - **Behavior**: writes, destructive (needs confirmation), idempotent
 
 | Parameter    | Type     | Mandatory | Description                                                                                       |
@@ -177,7 +177,7 @@ Also needs exactly one of: `namespace_id`; `project_id`; `full_path`.
 - **Individual tool**: `gitlab_orbit_instance_start_trial`
 - **Tier**: Premium, GitLab.com only
 - **Classic or OAuth token**: `api`
-- **Fine-grained token**: Orbit Trial: Start at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#orbit))
+- **Fine-grained token**: Orbit Trial: Start at instance (offered only to administrators and on GitLab Self-Managed) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#orbit))
 - **Behavior**: writes, destructive (needs confirmation), not idempotent
 
 No parameters.
@@ -312,7 +312,7 @@ No parameters.
 - **Individual tool**: `gitlab_orbit_start_trial`
 - **Tier**: Premium, GitLab.com only
 - **Classic or OAuth token**: `api`
-- **Fine-grained token**: Orbit Trial: Start at group; Group: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#orbit))
+- **Fine-grained token**: Orbit Trial: Start at group (offered only on GitLab.com); Group: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#orbit))
 - **Behavior**: writes, destructive (needs confirmation), not idempotent
 
 | Parameter    | Type     | Mandatory | Description                                                                           |
@@ -355,7 +355,7 @@ No parameters.
 - **Individual tool**: `gitlab_orbit_unexclude_group`
 - **Tier**: Premium, GitLab.com only
 - **Classic or OAuth token**: `api`
-- **Fine-grained token**: Orbit Setting: Update at instance; Group: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#orbit))
+- **Fine-grained token**: Orbit Setting: Update at instance (offered only to administrators and on GitLab Self-Managed); Group: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#orbit))
 - **Behavior**: writes, destructive (needs confirmation), idempotent
 
 | Parameter    | Type     | Mandatory | Description                                                                               |

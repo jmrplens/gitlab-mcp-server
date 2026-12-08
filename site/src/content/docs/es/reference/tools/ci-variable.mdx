@@ -223,7 +223,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Herramienta individual**: `gitlab_instance_variable_create`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`
-- **Token de grano fino**: Variable: Create en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#ci_variable))
+- **Token de grano fino**: Variable: Create en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#ci_variable))
 - **Comportamiento**: escribe, no idempotente
 
 | Parámetro       | Tipo                         | Requerido | Descripción                            |
@@ -244,7 +244,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Herramienta individual**: `gitlab_instance_variable_delete`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`
-- **Token de grano fino**: Variable: Delete en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#ci_variable))
+- **Token de grano fino**: Variable: Delete en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#ci_variable))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
 
 | Parámetro | Tipo     | Requerido | Descripción       |
@@ -259,7 +259,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Herramienta individual**: `gitlab_instance_variable_get`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `read_api` (o `api`)
-- **Token de grano fino**: Variable: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#ci_variable))
+- **Token de grano fino**: Variable: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#ci_variable))
 - **Comportamiento**: solo lectura, idempotente
 
 | Parámetro | Tipo     | Requerido | Descripción       |
@@ -274,7 +274,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Herramienta individual**: `gitlab_instance_variable_list`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `read_api` (o `api`)
-- **Token de grano fino**: Variable: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#ci_variable))
+- **Token de grano fino**: Variable: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#ci_variable))
 - **Comportamiento**: solo lectura, idempotente
 
 | Parámetro  | Tipo                     | Requerido | Descripción                                                                                                           |
@@ -292,7 +292,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Herramienta individual**: `gitlab_instance_variable_update`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`
-- **Token de grano fino**: Variable: Update en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#ci_variable))
+- **Token de grano fino**: Variable: Update en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#ci_variable))
 - **Comportamiento**: escribe, idempotente
 
 | Parámetro       | Tipo                         | Requerido | Descripción                                                                                                                                                                                                                                                                    |
