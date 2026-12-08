@@ -7968,7 +7968,7 @@ Action guidance:
 - pipelines: Lists pipelines attached to a merge request, one page at a time with page and per_page. Use pipeline.wait with the returned pipeline_id only when the task asks to wait for CI completion.
 - rebase: Rebase a merge request's source branch onto the latest target branch. Set skip_ci to avoid triggering a pipeline after the rebase.
 - related_issues: List issues referenced by a merge request in its description, commits, or notes (a superset of issues_closed).
-- rerequest_review: Ask a user who is already a reviewer of a merge request to review it again, the Re-request review of its reviewers list. Send project_id, merge_request_iid and user_id. GitLab sets the reviewer's state back to unreviewed, removes the approval the user gave, if any, notifies the user, adds a review to-do and records a system note. Every call does all of that again, so do not repeat it to retry. Requires confirmation and permission to update the merge request.
+- rerequest_review: Ask a user who is already a reviewer of a merge request to review it again, the Re-request review of its reviewers list. Send project_id, merge_request_iid and user_id. GitLab sets the reviewer's state back to unreviewed, removes the approval the user gave unless the merge request is merged, notifies the user, adds a review to-do unless one is pending already, and records a system note. Every call does that again, so do not repeat it to retry. Requires confirmation and permission to update the merge request. A numeric project_id is first read into the project's path, which also takes read access to the project, and a path skips that read.
 - reviewers: List the assigned reviewers of a merge request along with each reviewer's review state, one page at a time with page and per_page.
 - spent_time_add: Log spent time on a merge request with a GitLab duration string. Use a leading '-' (e.g. '-1h') to subtract previously logged time.
 - spent_time_reset: Reset the total spent time logged on a merge request back to zero.
@@ -8034,8 +8034,9 @@ Parameter guidance:
 - pipelines.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - rebase.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - related_issues.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
+- rerequest_review.merge_request_iid: merge_request_iid. Source: Project-scoped MR IID from merge_request.list or merge_request.get. Avoid: Do not use the merge request's global id.
 - rerequest_review.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
-- rerequest_review.user_id: scope_user. Source: Numeric user ID (the global GitLab user ID, not a username).
+- rerequest_review.user_id: reviewer_user_id. Source: Numeric ID of a user merge_request.reviewers lists for this merge request. Avoid: Do not use a username. A user who is not a reviewer yet is added with merge_request.update and reviewer_ids first.
 - reviewers.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - spent_time_add.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - spent_time_reset.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").

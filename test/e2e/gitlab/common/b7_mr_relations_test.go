@@ -43,7 +43,15 @@ func TestMergeRequestRelations_ClosedIssuesAndReviewers(t *testing.T) {
 	e := harness.New(t)
 
 	harness.SurfacesWith(e, func(e *harness.Env) fixture.Project {
-		return fixture.NewProject(e, fixture.WithNamePrefix("mrrelations"))
+		project := fixture.NewProject(e, fixture.WithNamePrefix("mrrelations"))
+		// The run holds one credential, so the reviewer who approves below is
+		// the user that opened the request. A licensed instance refuses that
+		// with 401 unless the project says otherwise, and an unlicensed one
+		// permits it already.
+		if !fixture.AllowAuthorApproval(e, project) {
+			e.T.Fatalf("project %d still prevents approval by the author, so the review to re-request cannot be approved", project.ID)
+		}
+		return project
 	}, func(e *harness.Env, surface harness.Surface, project fixture.Project) {
 		s := e.On(surface)
 		f := newMergeRequestIn(e, project, "mrrelations")

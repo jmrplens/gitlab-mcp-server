@@ -193,6 +193,13 @@ func TestReRequestReview_EachRefusal_SaysWhatItMeans(t *testing.T) {
 			want:   "Failed to update reviewer",
 		},
 		{
+			// A gateway can fail after GitLab ran the mutation, so the
+			// caller is sent to read the reviewer's state, not to repeat it.
+			name: "a gateway failure", projectID: "top/app",
+			gitlab: &rereviewGitLab{mutationStatus: http.StatusBadGateway, mutationBody: `{"message":"502 Bad Gateway"}`},
+			want:   "502", hint: "may have made it",
+		},
+		{
 			name: "a project ID no project has", projectID: "404",
 			gitlab: &rereviewGitLab{lookupStatus: http.StatusNotFound, lookupBody: `{"message":"404 Project Not Found"}`},
 			want:   "404", hint: "no project with this ID",
@@ -204,7 +211,7 @@ func TestReRequestReview_EachRefusal_SaysWhatItMeans(t *testing.T) {
 			if err == nil || !strings.HasPrefix(err.Error(), opReRequestReview+":") || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("ReRequestReview() error = %v, want %q under the operation's label", err, tc.want)
 			}
-			for _, hint := range []string{"is not a reviewer", "no user has this user_id", "Developer role", "no project with this ID"} {
+			for _, hint := range []string{"is not a reviewer", "no user has this user_id", "Developer role", "no project with this ID", "may have made it"} {
 				if got, want := strings.Contains(err.Error(), hint), hint == tc.hint; got != want {
 					t.Errorf("the error carries %q = %t, want %t: %v", hint, got, want, err)
 				}

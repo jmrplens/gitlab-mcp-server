@@ -1289,7 +1289,7 @@ The description of each action, and of each of its parameters, is the text the s
 
 ### `merge_request.rerequest_review`
 
-> Re-request a review from a user who is already a reviewer of a merge request, which removes the approval the user gave. Requires confirmation. Returns: a success confirmation naming the reviewer and the merge request. See also: [`merge_request.reviewers`](#merge_requestreviewers), [`merge_request.update`](#merge_requestupdate).
+> Re-request a review from a user who is already a reviewer of a merge request, which removes the approval the user gave unless the merge request is merged. Requires confirmation. Returns: a success confirmation naming the reviewer and the merge request. See also: [`merge_request.reviewers`](#merge_requestreviewers), [`merge_request.update`](#merge_requestupdate).
 
 - **Meta-tool**: `gitlab_merge_request`, action `rerequest_review`
 - **Individual tool**: `gitlab_mr_rerequest_review`

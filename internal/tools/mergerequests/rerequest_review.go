@@ -32,6 +32,13 @@ const hintNotAReviewer = "user_id is not a reviewer of this merge request; list 
 // told.
 const hintNoSuchUser = "no user has this user_id; find the reviewer's ID with merge_request.reviewers"
 
+// hintMayHaveRun is what a gateway's failure of the re-request is told. A
+// gateway can fail after GitLab ran the mutation, and running it again
+// notifies the reviewer and records a system note again, so the caller is
+// sent to read the reviewer's state rather than to repeat the call.
+const hintMayHaveRun = "do not send the re-request again yet, since GitLab may have made it before the gateway failed; " +
+	"list the reviewers with merge_request.reviewers, and send it again only if the user's state is not unreviewed"
+
 // ReRequestReviewInput defines parameters for asking a reviewer of a merge
 // request to review it again.
 type ReRequestReviewInput struct {
@@ -42,9 +49,10 @@ type ReRequestReviewInput struct {
 
 // ReRequestReview asks a user who is already a reviewer of a merge request to
 // review it again, the "Re-request review" of the reviewers list. GitLab sets
-// the reviewer's state back to unreviewed, removes the approval the user gave,
-// if any, notifies the user, adds a review to-do and records a system note;
-// every call does all of that again.
+// the reviewer's state back to unreviewed, removes the approval the user gave
+// unless the merge request is merged, notifies the user, adds a review to-do
+// unless one is pending already, and records a system note. Every call does
+// that again.
 //
 // client-go's MergeRequests.ReRequestMergeRequestReview sends GitLab's
 // mergeRequestReviewerRereview mutation, which takes the project's full path,
@@ -79,6 +87,9 @@ func reRequestError(err error) error {
 		return toolutil.WrapErrWithHint(opReRequestReview, err, hintNoSuchUser)
 	case toolutil.IsPermissionRefusal(err), toolutil.ContainsAny(err, "Invalid permissions", "don't have permission"):
 		return toolutil.WrapErrWithHint(opReRequestReview, err, hintReRequestRefused)
+	case toolutil.IsHTTPStatus(err, http.StatusBadGateway), toolutil.IsHTTPStatus(err, http.StatusServiceUnavailable),
+		toolutil.IsHTTPStatus(err, http.StatusGatewayTimeout):
+		return toolutil.WrapErrWithHint(opReRequestReview, err, hintMayHaveRun)
 	default:
 		return toolutil.WrapErrWithMessage(opReRequestReview, err)
 	}

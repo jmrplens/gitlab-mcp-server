@@ -1469,7 +1469,7 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1637 tools, one per operation
 - gitlab_mr_raw_diffs: Get the raw unified-diff output for a merge request in plain-text git-apply format.
 - gitlab_mr_rebase: Rebase a merge request's source branch onto its target.
 - gitlab_mr_related_issues: List issues related to a merge request. Returns: issues with state, labels, assignees, and web URL plus pagination metadata.
-- gitlab_mr_rerequest_review: Re-request a review from a user who is already a reviewer of a merge request, which removes the approval the user gave.
+- gitlab_mr_rerequest_review: Re-request a review from a user who is already a reviewer of a merge request, which removes the approval the user gave unless the merge request is merged.
 - gitlab_mr_reset_spent_time: Reset a merge request's spent time.
 - gitlab_mr_reset_time_estimate: Clear a merge request's time estimate.
 - gitlab_mr_reviewers: List the reviewers of a merge request. Returns: reviewer users with username, name, state, locked flag, public email, review state and assignment time, with pag...
