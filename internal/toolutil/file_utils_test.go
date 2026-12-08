@@ -2173,8 +2173,10 @@ func TestOpenImportArchive_ADirectorySwappedAboveIt_IsRefused(t *testing.T) {
 				return tc.opened(f)
 			})
 			// The root is named through openedPath as well, which here answers
-			// for the archive alone.
+			// for the archive alone. A descriptor that cannot be read leaves
+			// the archive to the volume its root is on, which here is another.
 			replaceForTest(t, &openedRootPath, func(string) (string, bool) { return "", false })
+			replaceForTest(t, &onRootVolume, func(*os.File, string) (bool, error) { return false, nil })
 			f, err := OpenImportArchive(archive)
 			if tc.wantErr == "" {
 				if err != nil {
@@ -2245,8 +2247,10 @@ func TestOpenAndValidateFile_ADirectorySwappedAboveIt_IsRefused(t *testing.T) {
 				return tc.opened(f)
 			})
 			// The root is named through openedPath as well, which here answers
-			// for the upload alone.
+			// for the upload alone. A descriptor that cannot be read leaves
+			// the upload to the volume its root is on, which here is another.
 			replaceForTest(t, &openedRootPath, func(string) (string, bool) { return "", false })
+			replaceForTest(t, &onRootVolume, func(*os.File, string) (bool, error) { return false, nil })
 			f, info, err := OpenAndValidateFile(upload, 0)
 			if tc.wantErr == "" {
 				if err != nil {
@@ -2322,35 +2326,74 @@ func TestOpenedOutsideRoots_ARootTheDescriptorNamesElsewhere_IsHeldByThatName(t 
 // not implement GetFinalPathNameByHandle answers it with.
 var errVolumeCannotName = errors.New("incorrect function")
 
+// errVolumeUntoldForTest stands for a volume whose serial number cannot be
+// read for the file or the root.
+var errVolumeUntoldForTest = errors.New("the volume cannot be read")
+
 // TestOpenedOutsideRoots_AVolumeThatCannotNameAHandle_AsksTheRoot verifies a
-// file whose descriptor its volume says it cannot name is refused when an
-// allowed directory holding its path can be named, since the file then left
-// that directory's volume, and held by the checks on its path alone when none
-// can, since the file is then on the volume the root is on, which names
-// nothing. A root that does not hold the path is not asked. Only Windows
-// answers so, through a RAM disk or a virtual or network driver no runner
-// has, so the seams stand in for the volume.
+// file whose descriptor its volume cannot name is refused when an allowed
+// directory holding its path can be named, since the file then left that
+// directory's volume. When none can, the file is held by the checks on its
+// path alone only if it lies on the volume of one of them, and refused when it
+// lies on another volume that cannot name a handle either, or when the volume
+// cannot be told. A root that does not hold the path is not asked. Only
+// Windows answers the naming with an error, through a RAM disk, a virtual or
+// network driver or a volume mounted at a folder, none of which a runner has,
+// so the seams stand in for the volumes.
 func TestOpenedOutsideRoots_AVolumeThatCannotNameAHandle_AsksTheRoot(t *testing.T) {
 	base := filepath.VolumeName(t.TempDir()) + string(filepath.Separator)
 	root := filepath.Join(base, "ramdisk", "temp")
+	inner := filepath.Join(root, "inner")
 	other := filepath.Join(base, "elsewhere")
-	upload := filepath.Join(root, "upload.bin")
+	upload := filepath.Join(inner, "upload.bin")
+	unnamed := func(string) (string, bool) { return "", false }
+	onTheVolumeOf := func(want string) func(*os.File, string) (bool, error) {
+		return func(_ *os.File, r string) (bool, error) { return r == want, nil }
+	}
 	cases := []struct {
 		name       string
 		roots      []string
 		rootOpened func(string) (string, bool)
-		wantErr    bool
+		onVolume   func(*os.File, string) (bool, error)
+		wantErr    string
 	}{
 		{
-			name:       "the root holding the path cannot be named either",
+			name:       "the root holding the path cannot be named and the file is on its volume",
 			roots:      []string{root},
-			rootOpened: func(string) (string, bool) { return "", false },
+			rootOpened: unnamed,
+			onVolume:   onTheVolumeOf(root),
+		},
+		{
+			name:       "the root holding the path cannot be named and the file is on another volume",
+			roots:      []string{root},
+			rootOpened: unnamed,
+			onVolume:   onTheVolumeOf(other),
+			wantErr:    "is not on the volume of an allowed directory holding its path",
+		},
+		{
+			name:       "the root holding the path cannot be named and its volume cannot be told",
+			roots:      []string{root},
+			rootOpened: unnamed,
+			onVolume:   func(*os.File, string) (bool, error) { return false, errVolumeUntoldForTest },
+			wantErr:    "its volume cannot be told from that of the allowed directory " + root,
+		},
+		{
+			name:       "the volume of one holding root cannot be told and the file is on the other's",
+			roots:      []string{root, inner},
+			rootOpened: unnamed,
+			onVolume: func(_ *os.File, r string) (bool, error) {
+				if r == root {
+					return false, errVolumeUntoldForTest
+				}
+				return true, nil
+			},
 		},
 		{
 			name:       "the root holding the path can be named",
 			roots:      []string{root},
 			rootOpened: func(r string) (string, bool) { return r, true },
-			wantErr:    true,
+			onVolume:   onTheVolumeOf(root),
+			wantErr:    "allowed directory " + root + " holding its path can be",
 		},
 		{
 			name:  "only a root that does not hold the path can be named",
@@ -2361,25 +2404,33 @@ func TestOpenedOutsideRoots_AVolumeThatCannotNameAHandle_AsksTheRoot(t *testing.
 				}
 				return "", false
 			},
+			onVolume: onTheVolumeOf(root),
+		},
+		{
+			name:       "no root holds the path",
+			roots:      []string{other},
+			rootOpened: unnamed,
+			onVolume:   onTheVolumeOf(other),
+			wantErr:    "is not on the volume of an allowed directory holding its path",
 		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			replaceForTest(t, &openedPath, func(*os.File) (string, bool, error) { return "", false, errVolumeCannotName })
-			replaceForTest(t, &namingUnsupported, func(err error) bool { return errors.Is(err, errVolumeCannotName) })
 			replaceForTest(t, &openedRootPath, tc.rootOpened)
+			replaceForTest(t, &onRootVolume, tc.onVolume)
 			opened, outside, err := openedOutsideRoots(nil, upload, tc.roots)
 			if opened != "" || outside {
 				t.Errorf("openedOutsideRoots() = %q, %v; want nothing named and not outside", opened, outside)
 			}
-			if !tc.wantErr {
+			if tc.wantErr == "" {
 				if err != nil {
 					t.Errorf("openedOutsideRoots() error = %v, want the file held by its path", err)
 				}
 				return
 			}
-			if !errors.Is(err, errVolumeCannotName) || !strings.Contains(err.Error(), "allowed directory "+root+" holding its path can be") {
-				t.Errorf("openedOutsideRoots() error = %v, want one naming the volume's answer and %s", err, root)
+			if !errors.Is(err, errVolumeCannotName) || !strings.Contains(err.Error(), tc.wantErr) {
+				t.Errorf("openedOutsideRoots() error = %v, want one carrying the volume's answer and %q", err, tc.wantErr)
 			}
 		})
 	}
@@ -2419,7 +2470,6 @@ func TestOpenAndValidateFile_AVolumeThatCannotNameIt_IsRefusedFromANamingRoot(t 
 				t.Fatal(err)
 			}
 			replaceForTest(t, &openedPath, func(*os.File) (string, bool, error) { return "", false, errVolumeCannotName })
-			replaceForTest(t, &namingUnsupported, func(err error) bool { return errors.Is(err, errVolumeCannotName) })
 			replaceForTest(t, &openedRootPath, func(r string) (string, bool) { return r, true })
 			f, err := tc.open(path)
 			if f != nil {
@@ -2430,16 +2480,6 @@ func TestOpenAndValidateFile_AVolumeThatCannotNameIt_IsRefusedFromANamingRoot(t 
 				t.Errorf("open error = %v, want %q carrying the volume's answer", err, tc.want)
 			}
 		})
-	}
-}
-
-// TestDescriptorPathUnsupported_AnyOtherError_IsNotTheVolume verifies an
-// error that is not a volume saying it cannot name a handle is not taken for
-// one, on every platform: such an error refuses the file rather than leaving
-// it to the checks on its path.
-func TestDescriptorPathUnsupported_AnyOtherError_IsNotTheVolume(t *testing.T) {
-	if descriptorPathUnsupported(errRaced) {
-		t.Errorf("descriptorPathUnsupported(%v) = true, want false", errRaced)
 	}
 }
 

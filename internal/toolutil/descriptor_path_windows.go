@@ -9,21 +9,49 @@
 package toolutil
 
 import (
-	"errors"
 	"os"
+	"runtime"
 	"strings"
 
 	"golang.org/x/sys/windows"
 )
 
-// descriptorPathUnsupported reports whether err is GetFinalPathNameByHandle
-// saying the volume's driver does not implement it, which it says for every
-// handle on that volume: ERROR_INVALID_FUNCTION or ERROR_NOT_SUPPORTED, what a
-// RAM disk such as ImDisk and some virtual and network drivers answer. These
-// are the two that CPython's ntpath.realpath also takes for a volume that
-// cannot name a path rather than a path that is wrong.
-func descriptorPathUnsupported(err error) bool {
-	return errors.Is(err, windows.ERROR_INVALID_FUNCTION) || errors.Is(err, windows.ERROR_NOT_SUPPORTED)
+// descriptorOnRootVolume reports whether the file f holds lies on the volume
+// the allowed directory root is on, by the volume serial number
+// GetFileInformationByHandle reports for a handle of each. It is asked only
+// about a file whose handle GetFinalPathNameByHandle could not name, which a
+// volume whose driver does not implement that call answers for every handle on
+// it (a RAM disk such as ImDisk and some virtual and network drivers, with
+// ERROR_INVALID_FUNCTION or ERROR_NOT_SUPPORTED), so it is what tells the
+// volume the root is on from another such volume a junction swapped in above
+// the file leads onto. os.SameFile reads the same call, which the checks on
+// the descriptor already depend on.
+func descriptorOnRootVolume(f *os.File, root string) (bool, error) {
+	file, err := volumeSerial(f)
+	if err != nil {
+		return false, err
+	}
+	d, err := os.Open(root)
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = d.Close() }()
+	dir, err := volumeSerial(d)
+	if err != nil {
+		return false, err
+	}
+	return file == dir, nil
+}
+
+// volumeSerial is the serial number of the volume the file f holds lies on.
+func volumeSerial(f *os.File) (uint32, error) {
+	var info windows.ByHandleFileInformation
+	err := windows.GetFileInformationByHandle(windows.Handle(f.Fd()), &info)
+	runtime.KeepAlive(f)
+	if err != nil {
+		return 0, err
+	}
+	return info.VolumeSerialNumber, nil
 }
 
 // descriptorPath names the file f holds, as GetFinalPathNameByHandle resolves

@@ -7,7 +7,6 @@ package toolutil
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -72,31 +71,51 @@ func TestOpenAndValidateFile_FromAMappedNetworkDrive_IsAccepted(t *testing.T) {
 	acceptedFromRootOnDrive(t, filepath.Join(drive+dir[len(volume):], "allowed"))
 }
 
-// TestDescriptorPathUnsupported_TheVolumeCannotName_IsTold verifies the two
-// errors a volume whose driver does not implement GetFinalPathNameByHandle
-// answers it with are told from any other, wrapped or not.
-func TestDescriptorPathUnsupported_TheVolumeCannotName_IsTold(t *testing.T) {
-	t.Parallel()
+// TestDescriptorOnRootVolume_TellsTheVolumeOfTheFileFromTheRoots verifies a
+// file is told to lie on the volume of the directory that holds it, by the
+// volume serial number of a handle of each, also when it was opened through a
+// subst drive that stands for that directory, and that a root that cannot be
+// opened or a file whose handle is closed tells no volume, which refuses the
+// file.
+func TestDescriptorOnRootVolume_TellsTheVolumeOfTheFileFromTheRoots(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "upload.bin")
+	if err := os.WriteFile(path, []byte("on a volume"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = f.Close() }()
 
-	cases := []struct {
-		name string
-		err  error
-		want bool
-	}{
-		{name: "ERROR_INVALID_FUNCTION", err: windows.ERROR_INVALID_FUNCTION, want: true},
-		{name: "ERROR_NOT_SUPPORTED", err: windows.ERROR_NOT_SUPPORTED, want: true},
-		{name: "a wrapped ERROR_NOT_SUPPORTED", err: fmt.Errorf("name: %w", windows.ERROR_NOT_SUPPORTED), want: true},
-		{name: "ERROR_ACCESS_DENIED", err: windows.ERROR_ACCESS_DENIED},
-		{name: "ERROR_PATH_NOT_FOUND", err: windows.ERROR_PATH_NOT_FOUND},
+	if same, sameErr := descriptorOnRootVolume(f, dir); sameErr != nil || !same {
+		t.Errorf("descriptorOnRootVolume(%s) = %v, %v; want the file on its directory's volume", dir, same, sameErr)
 	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			if got := descriptorPathUnsupported(tc.err); got != tc.want {
-				t.Errorf("descriptorPathUnsupported(%v) = %v, want %v", tc.err, got, tc.want)
-			}
-		})
+	if same, sameErr := descriptorOnRootVolume(f, filepath.Join(dir, "missing")); sameErr == nil || same {
+		t.Errorf("descriptorOnRootVolume(missing) = %v, %v; want no volume told", same, sameErr)
 	}
+
+	closed, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = closed.Close()
+	if same, sameErr := descriptorOnRootVolume(closed, dir); sameErr == nil || same {
+		t.Errorf("descriptorOnRootVolume(closed) = %v, %v; want no volume told", same, sameErr)
+	}
+
+	t.Run("through a subst drive", func(t *testing.T) {
+		drive := substDrive(t, dir)
+		through, openErr := os.Open(drive + `\upload.bin`)
+		if openErr != nil {
+			t.Fatal(openErr)
+		}
+		defer func() { _ = through.Close() }()
+		if same, sameErr := descriptorOnRootVolume(through, dir); sameErr != nil || !same {
+			t.Errorf("descriptorOnRootVolume(%s) = %v, %v; want the file on its directory's volume", dir, same, sameErr)
+		}
+	})
 }
 
 // acceptedFromRootOnDrive makes allowed, a directory on a drive letter that
@@ -170,28 +189,33 @@ func mappedDrive(t *testing.T, share string) string {
 		})
 }
 
-// driveLetterFor runs the command mount builds for the first free drive
-// letter from Z down that it succeeds for, runs the one unmount builds for
-// that letter when the test ends, and returns the letter as "X:". The test
-// skips when no letter succeeds, since nothing else stands in for one; kind
-// names the drive in the skip.
+// driveLetterFor runs the command mount builds for the first drive letter from
+// Z down that GetLogicalDrives does not report in use, runs the one unmount
+// builds for that letter when the test ends, and returns the letter as "X:".
+// The test skips when no letter is free or the command fails for the free one:
+// the letter is not the cause then, and every other letter would fail the same
+// way (net use waiting seconds on a share it cannot map), so nothing is gained
+// by trying them; kind names the drive in the skip.
 func driveLetterFor(t *testing.T, kind string, mount, unmount func(ctx context.Context, drive string) *exec.Cmd) string {
 	t.Helper()
+	inUse, err := windows.GetLogicalDrives()
+	if err != nil {
+		t.Skipf("GetLogicalDrives: %v; cannot pick a free letter to make %s drive with", err, kind)
+	}
 	for letter := 'Z'; letter >= 'H'; letter-- {
-		drive := string(letter) + ":"
-		if _, err := os.Stat(drive + `\`); err == nil {
+		if inUse&(uint32(1)<<(letter-'A')) != 0 {
 			continue
 		}
+		drive := string(letter) + ":"
 		mounted := mount(t.Context(), drive)
-		if out, err := mounted.CombinedOutput(); err != nil {
-			t.Logf("%s: %v: %s", mounted, err, out)
-			continue
+		if out, mountErr := mounted.CombinedOutput(); mountErr != nil {
+			t.Skipf("cannot make %s drive: %s: %v: %s", kind, mounted, mountErr, out)
 		}
 		t.Cleanup(func() {
 			// t.Context() is already canceled when a cleanup runs.
 			unmounted := unmount(context.Background(), drive)
-			if out, err := unmounted.CombinedOutput(); err != nil {
-				t.Errorf("%s: %v: %s", unmounted, err, out)
+			if out, unmountErr := unmounted.CombinedOutput(); unmountErr != nil {
+				t.Errorf("%s: %v: %s", unmounted, unmountErr, out)
 			}
 		})
 		return drive

@@ -28,9 +28,3 @@ func descriptorPath(f *os.File) (name string, known bool, err error) {
 	}
 	return name, true, nil
 }
-
-// descriptorPathUnsupported reports whether err is a volume saying it cannot
-// name any handle. descriptorPath gives no error here, so none is.
-func descriptorPathUnsupported(error) bool {
-	return false
-}

@@ -68,10 +68,10 @@ var (
 	openedRootPath       = rootDescriptorPath
 )
 
-// namingUnsupported is [descriptorPathUnsupported], which only Windows answers
-// true for, so a test on another platform replaces it to take the branch of
-// [openedOutsideRoots] that a volume unable to name a handle takes.
-var namingUnsupported = descriptorPathUnsupported
+// onRootVolume is [descriptorOnRootVolume], which only Windows is asked, so a
+// test on another platform replaces it to take the branches of
+// [unnamedOnRootVolume] that a volume unable to name a handle takes.
+var onRootVolume = descriptorOnRootVolume
 
 // workingDir and absPath are os.Getwd and filepath.Abs, which fail when the
 // process's working directory cannot be read. A test can arrange that only on
@@ -526,24 +526,23 @@ func checkOpenedArchiveRoot(f *os.File, canonicalPath string) error {
 // well, and refused only when it lies outside both. Both name a directory the
 // operator allowed, so the second widens nothing.
 //
-// A Windows volume whose driver does not implement GetFinalPathNameByHandle
-// (a RAM disk such as ImDisk, some virtual and network drivers) answers it
-// with ERROR_INVALID_FUNCTION or ERROR_NOT_SUPPORTED, for every handle on it.
-// That alone is no reason to refuse a file, or a temporary directory on such
-// a disk would refuse every upload; nor is it a reason to accept one, since a
-// junction swapped in above the file can lead onto such a volume. So the
-// allowed directory canonicalPath lies in is asked the same question: when it
-// cannot be named either, the file is on the volume that root is on, which
-// can name nothing, and is held by the checks on its path and descriptor
-// alone, as it is on Linux without /proc; when it can, the file left the root
-// for a volume the root is not on, and is refused.
+// Only Windows answers the naming with an error, and a Windows volume can
+// answer it with one for every handle on it: a volume whose driver does not
+// implement GetFinalPathNameByHandle (a RAM disk such as ImDisk, some virtual
+// and network drivers) answers ERROR_INVALID_FUNCTION or ERROR_NOT_SUPPORTED,
+// and a volume mounted at a folder rather than a drive letter can answer
+// ERROR_PATH_NOT_FOUND. That alone is no reason to refuse a file, or a
+// temporary directory on such a volume would refuse every upload; nor is it a
+// reason to accept one, since a junction swapped in above the file can lead
+// onto such a volume. So whatever the error, [unnamedOnRootVolume] asks the
+// allowed directory canonicalPath lies in instead.
 func openedOutsideRoots(f *os.File, canonicalPath string, roots []string) (opened string, outside bool, err error) {
 	opened, known, err := openedPath(f)
-	if err != nil && namingUnsupported(err) {
-		return "", false, unnamedOnANamingRoot(canonicalPath, roots, err)
+	if err != nil {
+		return "", false, unnamedOnRootVolume(f, canonicalPath, roots, err)
 	}
-	if err != nil || !known {
-		return "", false, err
+	if !known {
+		return "", false, nil
 	}
 	if pathWithinAllowedDirs(opened, roots) {
 		return opened, false, nil
@@ -556,21 +555,40 @@ func openedOutsideRoots(f *os.File, canonicalPath string, roots []string) (opene
 	return opened, true, nil
 }
 
-// unnamedOnANamingRoot answers a file whose descriptor its volume cannot name,
-// for [openedOutsideRoots]: an error saying so when an allowed directory that
-// holds canonicalPath can be named, since the file then lies on a volume that
-// root is not on, and nil when none can.
-func unnamedOnANamingRoot(canonicalPath string, roots []string, unsupported error) error {
+// unnamedOnRootVolume answers a file f whose descriptor could not be named,
+// unnamed saying why, for [openedOutsideRoots]. The allowed directories that
+// hold canonicalPath are asked the same question. When one of them can be
+// named, the file lies on a volume that root is not on, and is refused. When
+// none can, the file is accepted only if it lies on the volume one of them is
+// on, by the volume serial number [onRootVolume] compares, and is then held by
+// the checks on its path and descriptor alone, as it is on Linux without
+// /proc: a swap that stays on that volume is not caught, while one onto any
+// other volume is refused, whether or not that volume can name a handle.
+func unnamedOnRootVolume(f *os.File, canonicalPath string, roots []string, unnamed error) error {
+	var holding []string
 	for _, root := range roots {
 		if !pathWithinBase(canonicalPath, root) {
 			continue
 		}
 		if _, ok := openedRootPath(root); ok {
 			return fmt.Errorf("the file opened cannot be named (%w) while the allowed directory %s holding its path can be, so it is not on that directory's volume",
-				unsupported, root)
+				unnamed, root)
+		}
+		holding = append(holding, root)
+	}
+	refusal := fmt.Errorf("the file opened cannot be named (%w) and is not on the volume of an allowed directory holding its path", unnamed)
+	for _, root := range holding {
+		same, err := onRootVolume(f, root)
+		if err != nil {
+			refusal = fmt.Errorf("the file opened cannot be named (%w), and its volume cannot be told from that of the allowed directory %s: %w",
+				unnamed, root, err)
+			continue
+		}
+		if same {
+			return nil
 		}
 	}
-	return nil
+	return refusal
 }
 
 // rootDescriptorPath names the allowed directory root as a descriptor of it
