@@ -235,17 +235,17 @@ func pipelineOptions(actionName, individualTool string) toolutil.ActionSpecOptio
 		options.ParameterGuidance = pipelineIDGuidance()
 		options.IndividualTool.Description = "List a pipeline's runtime variables. Returns: variable keys, values, types, and whether each value is raw (not expanded). See also: gitlab_pipeline_get, gitlab_pipeline_create, gitlab_job_list_project."
 	case "test_report":
-		options.Usage = "Get the full test report for a pipeline by project_id and pipeline_id. Use when the task needs per-suite test counts and timing. Requires jobs that upload JUnit artifacts."
+		options.Usage = "Get the full test report for a pipeline by project_id and pipeline_id. Use when the task needs the individual test cases, such as which tests failed and their failure output, beside per-suite counts and timing. Each suite lists its cases errored and failed first, at most 100 per suite and 250 per report, with test_cases_omitted counting the rest, and carries suite_error when GitLab could not parse its JUnit report. Requires jobs that upload JUnit artifacts."
 		options.Aliases = []string{"pipeline test report", "show test report", "get test results"}
 		options.RelatedActions = []string{"pipeline.test_report_summary", actionPipelineGet, actionJobListProject}
 		options.ParameterGuidance = pipelineIDGuidance()
-		options.IndividualTool.Description = "Get a pipeline's full test report. Returns: total/passed/failed/skipped counts and per-suite breakdown. See also: gitlab_pipeline_test_report_summary, gitlab_pipeline_get, gitlab_job_list_project."
+		options.IndividualTool.Description = "Get a pipeline's full test report. Returns: total/passed/failed/skipped counts, a per-suite breakdown with each suite's parse error, and each suite's test cases, errored and failed first with their output. See also: gitlab_pipeline_test_report_summary, gitlab_pipeline_get, gitlab_job_list_project."
 	case "test_report_summary":
-		options.Usage = "Get the summarized test report for a pipeline by project_id and pipeline_id. Use for aggregate pass/fail totals without the full per-test detail."
+		options.Usage = "Get the summarized test report for a pipeline by project_id and pipeline_id. Use for aggregate pass/fail totals and per-suite counts with their build IDs and parse errors, without the individual test cases pipeline.test_report lists."
 		options.Aliases = []string{"pipeline test report summary", "test summary", "get test report summary"}
 		options.RelatedActions = []string{"pipeline.test_report", actionPipelineGet, actionJobListProject}
 		options.ParameterGuidance = pipelineIDGuidance()
-		options.IndividualTool.Description = "Get a pipeline's test report summary. Returns: aggregate test totals and per-suite summaries with build IDs. See also: gitlab_pipeline_test_report, gitlab_pipeline_get, gitlab_job_list_project."
+		options.IndividualTool.Description = "Get a pipeline's test report summary. Returns: aggregate test totals and per-suite summaries with build IDs and parse errors. See also: gitlab_pipeline_test_report, gitlab_pipeline_get, gitlab_job_list_project."
 	case "latest":
 		options.Usage = "Get the latest pipeline of a ref, the pipeline GitLab ran for the commit at its head, using the default branch when ref is omitted. Use when the exact pipeline_id is unknown and you need the current run of a branch or tag. When that commit has no pipeline on the ref (a push still being processed, or a commit workflow:rules skipped), returns instead the newest pipeline on the same ref, or the first under any filters or ordering passed, with head_sha and fallback_note saying it ran for an earlier commit."
 		options.Aliases = []string{"latest pipeline", "most recent pipeline", "get latest pipeline"}

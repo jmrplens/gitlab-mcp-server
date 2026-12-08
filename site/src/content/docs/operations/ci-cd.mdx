@@ -561,23 +561,23 @@ Beyond running the server in pipelines, GitLab MCP Server provides comprehensive
 
 The `pipeline` domain manages the full pipeline lifecycle. Its actions are `pipeline.<action>` IDs for `gitlab_execute_action` on the default dynamic surface and the `action` values of the `gitlab_pipeline` meta-tool with `GITLAB_MCP_TOOL_SURFACE=meta`:
 
-| Action                | Description                                                                                               |
-| --------------------- | --------------------------------------------------------------------------------------------------------- |
-| `list`                | List pipelines with filtering by status, ref                                                              |
-| `get`                 | Get pipeline details and status                                                                           |
-| `create`              | Trigger a new pipeline with variables                                                                     |
-| `cancel`              | Cancel a running pipeline                                                                                 |
-| `retry`               | Retry a failed pipeline                                                                                   |
-| `delete`              | Delete a pipeline                                                                                         |
-| `variables`           | List pipeline variables                                                                                   |
-| `test_report`         | Get test report for a pipeline                                                                            |
-| `wait`                | **Wait for pipeline completion** with polling                                                             |
-| `latest`              | Get the latest pipeline of a ref (the default branch when omitted), see Latest pipeline below             |
-| `test_report_summary` | Get the test report summary for a pipeline                                                                |
-| `update_metadata`     | Update a pipeline's metadata (name)                                                                       |
-| `trigger_*`           | Pipeline trigger token management (list, get, create, update, delete, run)                                |
-| `schedule_*`          | Pipeline schedule CRUD (list, get, create, update, delete, run, take ownership, list triggered pipelines) |
-| `schedule_*_variable` | Schedule variable CRUD (create, edit, delete)                                                             |
+| Action                | Description                                                                                                                                                                                  |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `list`                | List pipelines with filtering by status, ref                                                                                                                                                 |
+| `get`                 | Get pipeline details and status                                                                                                                                                              |
+| `create`              | Trigger a new pipeline with variables                                                                                                                                                        |
+| `cancel`              | Cancel a running pipeline                                                                                                                                                                    |
+| `retry`               | Retry a failed pipeline                                                                                                                                                                      |
+| `delete`              | Delete a pipeline                                                                                                                                                                            |
+| `variables`           | List pipeline variables                                                                                                                                                                      |
+| `test_report`         | Get a pipeline's test report: per-suite counts, the reason a JUnit report did not parse, and the test cases, failing ones first with their output (at most 100 per suite and 250 per report) |
+| `wait`                | **Wait for pipeline completion** with polling                                                                                                                                                |
+| `latest`              | Get the latest pipeline of a ref (the default branch when omitted), see Latest pipeline below                                                                                                |
+| `test_report_summary` | Get the test report summary for a pipeline: the totals and per-suite counts with build IDs and parse errors, without the test cases                                                          |
+| `update_metadata`     | Update a pipeline's metadata (name)                                                                                                                                                          |
+| `trigger_*`           | Pipeline trigger token management (list, get, create, update, delete, run)                                                                                                                   |
+| `schedule_*`          | Pipeline schedule CRUD (list, get, create, update, delete, run, take ownership, list triggered pipelines)                                                                                    |
+| `schedule_*_variable` | Schedule variable CRUD (create, edit, delete)                                                                                                                                                |
 
 The schedule rows belong to the same `gitlab_pipeline` group as every other row, so on the dynamic surface their IDs read `pipeline.schedule_list`, `pipeline.schedule_run`, `pipeline.schedule_take_ownership`, `pipeline.schedule_list_triggered_pipelines`, `pipeline.schedule_create_variable`, `pipeline.schedule_edit_variable` and so on; on the meta surface they are `action` values of `gitlab_pipeline` like the rest of the table.
 

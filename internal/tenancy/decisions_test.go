@@ -179,7 +179,9 @@ func TestDecisions_OrbitReads_DeclareWhatTheyRefuseBeforeARequest(t *testing.T) 
 // gate's rule on names that read as a limit never looked there and reported
 // nothing: what one action's output or one resource read carries is RQB-010,
 // the requests an Orbit read sends following a cursor RQB-014, and what one
-// request writes into the operator's telemetry RQB-015.
+// request writes into the operator's telemetry RQB-015. The bounds of a
+// pipeline's test report (issue 1718) are pinned here too, because their
+// package holds only request-bound sites and the gate cannot see them either.
 func TestDecisions_RequestBounds_DeclareTheBoundsCheckTenancyCouldNotSee(t *testing.T) {
 	for _, tc := range []struct {
 		row, pkg, name string
@@ -189,6 +191,13 @@ func TestDecisions_RequestBounds_DeclareTheBoundsCheckTenancyCouldNotSee(t *test
 		{"RQB-010", "internal/tools/search", "maxContextLines"},
 		{"RQB-010", "internal/tools/waitpoll", "transferReasonMaxRunes"},
 		{"RQB-010", "internal/resources", "fileBlobMaxBytes"},
+		{"RQB-010", "internal/tools/pipelines", "maxSuiteTestCases"},
+		{"RQB-010", "internal/tools/pipelines", "maxReportTestCases"},
+		{"RQB-010", "internal/tools/pipelines", "maxTestCaseOutputBytes"},
+		{"RQB-010", "internal/tools/pipelines", "maxTestCaseFieldBytes"},
+		{"RQB-010", "internal/tools/pipelines", "maxSuiteErrorBytes"},
+		{"RQB-010", "internal/tools/pipelines", "maxMarkdownFailingCases"},
+		{"RQB-010", "internal/tools/pipelines", "maxMarkdownCaseOutputBytes"},
 		{"RQB-014", "internal/tools/orbit", "maxSchemaPages"},
 		{"RQB-014", "internal/tools/orbit", "maxToolPages"},
 		{"RQB-015", "internal/mcpotel", "maxTraceStateBytes"},
