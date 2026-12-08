@@ -24,6 +24,18 @@
 // public, before anything is sent and again on the group GitLab resolves the
 // namespace to.
 //
+// setup also runs as a Developer on projects somebody else created (issue
+// 2019): a project holding GitLab's README alone has it replaced by the
+// fixture's in the commit of the fixture tree, an empty repository is given
+// that tree as the first commit of main, and a visibility the project already
+// holds is not set. A step GitLab refuses the token for lack of permission (a
+// 401 or 403, or the 400 it answers a project creation in a namespace the
+// account may not create in) does not stop the run: the step is named with
+// its project and the permission it takes, the steps that depend on it are
+// not attempted, the rest goes on, and the run ends listing every step left
+// undone, with exit code 3, or 0 under -allow-refused. Any other failure
+// stops the run as before.
+//
 // wait-indexer reads the Orbit indexing state of the fixture namespace through
 // GitLab's GraphQL API every 15 seconds until it is READY with no project left
 // out and at least the two fixture projects indexed, or until the timeout
@@ -42,7 +54,7 @@
 //
 // Usage:
 //
-//	go run ./cmd/orbit_fixtures/ setup [-mirror-cli] [-skip-mirror] [-root dir]
+//	go run ./cmd/orbit_fixtures/ setup [-mirror-cli] [-skip-mirror] [-allow-refused] [-root dir]
 //	go run ./cmd/orbit_fixtures/ wait-indexer
 //
 // -root names the repository root that holds test/fixtures/orbit, the

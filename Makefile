@@ -767,7 +767,10 @@ e2e-clean-orphans:
 ## same token (orbit-graphql-documents-live). Idempotent: the setup
 ## (cmd/orbit_fixtures) reconciles an existing project (its visibility and the
 ## fixture files it lacks), merges or repairs the fixture merge request, and
-## leaves other existing resources alone, so re-running is safe.
+## leaves other existing resources alone, so re-running is safe. The setup runs
+## here with -allow-refused (ORBIT_SETUP_FLAGS), so a step GitLab refuses the
+## account for lack of permission, which the setup lists, does not stop the
+## chain: the live tests that depend on it skip with the reason, or fail.
 ##
 ## Overridable variables (make command line, then environment, then .env):
 ##   ORBIT_FIXTURES_NAMESPACE      default: jmrp-oss/orbit-fixtures
@@ -784,6 +787,7 @@ e2e-clean-orphans:
 ##   make test-e2e-gitlab-com                                # default group
 ##   make test-e2e-gitlab-com ORBIT_FIXTURES_NAMESPACE=acme
 ##   make test-e2e-gitlab-com ORBIT_FIXTURES_MIRROR=true     # also mirror
+test-e2e-gitlab-com: ORBIT_SETUP_FLAGS = -allow-refused
 test-e2e-gitlab-com: orbit-ensure-token orbit-setup-fixtures orbit-wait-indexer orbit-run-live-tests gen-orbit-record orbit-graphql-documents-live
 	@echo ""
 	@echo "=== test-e2e-gitlab-com complete ==="
@@ -817,6 +821,11 @@ orbit-ensure-token:
 ## resources are left alone. Every setting is read from the make command line,
 ## then the environment, then .env (orbit_setting), and an empty
 ## ORBIT_FIXTURES_VISIBILITY leaves the command its public default.
+## A step GitLab refuses the account for lack of permission (as a Developer on
+## projects somebody else created) is named and passed over, and the run ends
+## listing every step left undone and failing; ORBIT_SETUP_FLAGS=-allow-refused,
+## which test-e2e-gitlab-com sets, lets it end successfully all the same.
+ORBIT_SETUP_FLAGS ?=
 orbit-setup-fixtures: orbit-ensure-token
 	@. ./.env && { \
 		namespace="$(call orbit_setting,ORBIT_FIXTURES_NAMESPACE)"; \
@@ -829,7 +838,7 @@ orbit-setup-fixtures: orbit-ensure-token
 			ORBIT_FIXTURES_VISIBILITY="$(call orbit_setting,ORBIT_FIXTURES_VISIBILITY)" \
 			ORBIT_FIXTURES_NAMESPACE="$$namespace" \
 			ORBIT_FIXTURES_GITLAB_URL="$$gitlab_url"; \
-		go run ./cmd/orbit_fixtures/ setup $$mirror_flag; \
+		go run ./cmd/orbit_fixtures/ setup $$mirror_flag $(ORBIT_SETUP_FLAGS); \
 	}
 
 ## orbit-wait-indexer: poll the Orbit index of $(ORBIT_FIXTURES_NAMESPACE)

@@ -37,17 +37,19 @@ func TestFirstID_Answers_NameTheirIDOrNone(t *testing.T) {
 }
 
 // TestKGResources_ACreationWithoutAnID_StopsTheRun checks each resource that
-// cannot be created stops the run where it is refused: the milestone, an
+// cannot be created stops the run where GitLab fails it: the milestone, an
 // issue and an environment, each answered without an id, and the milestone
-// answered with a body that is not JSON.
+// answered with a body that is not JSON. A creation GitLab refuses the token
+// for lack of permission is no such stop, and the developer-refused-the-
+// project-resources golden holds it.
 func TestKGResources_ACreationWithoutAnID_StopsTheRun(t *testing.T) {
 	cases := []struct {
 		collection string
 		answer     goldenRoute
 	}{
-		{collection: "milestones", answer: jsonRoute(t, 403, map[string]string{"message": "403 Forbidden"})},
-		{collection: "issues", answer: jsonRoute(t, 403, map[string]string{"message": "403 Forbidden"})},
-		{collection: "environments", answer: jsonRoute(t, 403, map[string]string{"message": "403 Forbidden"})},
+		{collection: "milestones", answer: jsonRoute(t, 400, map[string]string{"message": "400 Bad request"})},
+		{collection: "issues", answer: jsonRoute(t, 400, map[string]string{"message": "400 Bad request"})},
+		{collection: "environments", answer: jsonRoute(t, 400, map[string]string{"message": "400 Bad request"})},
 		{collection: "milestones", answer: jsonRoute(t, 201, "<html>")},
 	}
 	for _, tc := range cases {

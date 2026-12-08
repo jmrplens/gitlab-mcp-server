@@ -46,7 +46,9 @@ var fixtureEnvironments = []struct{ name, url string }{
 
 // kgResources creates the labels, the milestone, the issues and the
 // environments of kg-fixtures that do not exist yet, each found by its name
-// or title first so a rerun appends nothing.
+// or title first so a rerun appends nothing. A creation GitLab refuses the
+// token for lack of permission is recorded as undone and the others go on,
+// since none of them depends on another.
 func (p *provisioner) kgResources(ctx context.Context) error {
 	fmt.Fprintln(p.out, "    → labels")
 	for _, label := range fixtureLabels {
@@ -58,11 +60,13 @@ func (p *provisioner) kgResources(ctx context.Context) error {
 		"title":       milestoneTitle,
 		"description": "Track the fixtures that populate each Orbit entity type. Closes when the namespace reports coverage for ci, plan-Milestone, and security domains.",
 		"due_date":    "2026-07-01",
-	})
-	if err != nil {
-		return err
+	}, "create the milestone", "the Reporter role or above in it")
+	if !p.withhold(err) {
+		if err != nil {
+			return err
+		}
+		fmt.Fprintf(p.out, "    ✓ milestone id=%d\n", milestoneID)
 	}
-	fmt.Fprintf(p.out, "    ✓ milestone id=%d\n", milestoneID)
 
 	fmt.Fprintln(p.out, "    → issues")
 	for _, issue := range fixtureIssues {
@@ -70,7 +74,7 @@ func (p *provisioner) kgResources(ctx context.Context) error {
 			"title":       issue.title,
 			"description": "Fixture issue for Knowledge Graph coverage. Used by gitlab-mcp-server Orbit tools to exercise the plan and ci domains.",
 			"labels":      issue.labels,
-		}); err != nil {
+		}, fmt.Sprintf("create the issue %q", issue.title), "the Guest role or above in it"); !p.withhold(err) && err != nil {
 			return err
 		}
 	}
@@ -80,7 +84,7 @@ func (p *provisioner) kgResources(ctx context.Context) error {
 		if _, err = p.ensureResource(ctx, fmt.Sprintf("/projects/%d/environments?name=%s", p.kgID, url.QueryEscape(environment.name)), map[string]string{
 			"name":         environment.name,
 			"external_url": environment.url,
-		}); err != nil {
+		}, "create the environment "+environment.name, "the Developer role or above in it"); !p.withhold(err) && err != nil {
 			return err
 		}
 	}
@@ -88,7 +92,8 @@ func (p *provisioner) kgResources(ctx context.Context) error {
 }
 
 // ensureLabel creates the label unless one of exactly that name exists. What
-// GitLab answers the creation is not read, as it never was: a label missing
+// GitLab answers the creation is not read, as it never was, but for a refusal
+// of the token's permission, which is recorded as undone: a label missing
 // after the run costs a fixture filter, and the next run creates it.
 func (p *provisioner) ensureLabel(ctx context.Context, name, color string) {
 	var labels []struct {
@@ -102,25 +107,30 @@ func (p *provisioner) ensureLabel(ctx context.Context, name, color string) {
 			}
 		}
 	}
-	p.api.do(ctx, "POST", fmt.Sprintf("/projects/%d/labels", p.kgID), map[string]string{
+	created := p.api.do(ctx, "POST", fmt.Sprintf("/projects/%d/labels", p.kgID), map[string]string{
 		"name":        name,
 		"color":       color,
 		"description": "Fixture label for " + name + " testing.",
 	})
+	p.withhold(p.refusedFor(created, kgPath, fmt.Sprintf("create the label %q", name), "the Reporter role or above in it"))
 }
 
 // ensureResource returns the id of the first resource getPath finds, an
 // object or the first of a list, and otherwise creates one by posting body to
 // the collection in front of the query string: the query is what finds an
 // existing resource, the collection is where a new one is made. A creation
-// GitLab answers without an id stops the run, since going on would report a
-// resource that was never created.
-func (p *provisioner) ensureResource(ctx context.Context, getPath string, body any) (int64, error) {
+// GitLab refuses the token for lack of permission is a [refusal] of step,
+// which takes needs, and one GitLab answers without an id otherwise stops the
+// run, since going on would report a resource that was never created.
+func (p *provisioner) ensureResource(ctx context.Context, getPath string, body any, step, needs string) (int64, error) {
 	if id := firstID(p.api.do(ctx, "GET", getPath, nil)); id > 0 {
 		return id, nil
 	}
 	postPath, _, _ := strings.Cut(getPath, "?")
 	created := p.api.do(ctx, "POST", postPath, body)
+	if refused := p.refusedFor(created, kgPath, step, needs); refused != nil {
+		return 0, refused
+	}
 	var object struct {
 		ID int64 `json:"id"`
 	}

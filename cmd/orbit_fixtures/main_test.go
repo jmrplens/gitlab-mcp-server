@@ -126,15 +126,16 @@ func TestRunMain_Subcommands_DispatchOrRefuse(t *testing.T) {
 // TestSetupFromArgs_Environment_FillsTheSettingsOrTheDefaults checks where
 // each setting comes from: the environment when it is set, the default
 // otherwise, the mirror only with -mirror-cli and never with -skip-mirror,
-// and an instance URL without its trailing slash.
+// exit code 0 for steps GitLab refused only with -allow-refused, and an
+// instance URL without its trailing slash.
 func TestSetupFromArgs_Environment_FillsTheSettingsOrTheDefaults(t *testing.T) {
 	var stderr bytes.Buffer
 	cfg, _, ok := setupFromArgs(nil, func(string) string { return "" }, &stderr)
 	if !ok {
 		t.Fatalf("no flags refused: %s", stderr.String())
 	}
-	if cfg.namespace != defaultNamespace || cfg.gitlabURL != defaultGitLabURL || cfg.visibility != "public" || cfg.mirror {
-		t.Errorf("defaults = %q %q %q mirror %t", cfg.namespace, cfg.gitlabURL, cfg.visibility, cfg.mirror)
+	if cfg.namespace != defaultNamespace || cfg.gitlabURL != defaultGitLabURL || cfg.visibility != "public" || cfg.mirror || cfg.allowRefused {
+		t.Errorf("defaults = %q %q %q mirror %t allow refused %t", cfg.namespace, cfg.gitlabURL, cfg.visibility, cfg.mirror, cfg.allowRefused)
 	}
 	if cfg.api.root != "https://gitlab.com/api/v4" || cfg.mergePolls != 60 || cfg.mergeInterval != 2*time.Second {
 		t.Errorf("api root %q, merge wait %d x %s", cfg.api.root, cfg.mergePolls, cfg.mergeInterval)
@@ -146,11 +147,11 @@ func TestSetupFromArgs_Environment_FillsTheSettingsOrTheDefaults(t *testing.T) {
 		"ORBIT_FIXTURES_GITLAB_URL": "https://gitlab.example.test/",
 		"ORBIT_FIXTURES_VISIBILITY": "private",
 	}
-	cfg, _, ok = setupFromArgs([]string{"--mirror-cli", "-root", "/repo"}, func(key string) string { return env[key] }, &stderr)
+	cfg, _, ok = setupFromArgs([]string{"--mirror-cli", "-allow-refused", "-root", "/repo"}, func(key string) string { return env[key] }, &stderr)
 	if !ok {
 		t.Fatalf("flags refused: %s", stderr.String())
 	}
-	if cfg.token != "glpat-x" || cfg.namespace != "acme/fixtures" || cfg.gitlabURL != "https://gitlab.example.test" || cfg.visibility != "private" || !cfg.mirror {
+	if cfg.token != "glpat-x" || cfg.namespace != "acme/fixtures" || cfg.gitlabURL != "https://gitlab.example.test" || cfg.visibility != "private" || !cfg.mirror || !cfg.allowRefused {
 		t.Errorf("settings = %+v", cfg)
 	}
 	if cfg.fixtures != filepath.Join("/repo", "test", "fixtures", "orbit") {
