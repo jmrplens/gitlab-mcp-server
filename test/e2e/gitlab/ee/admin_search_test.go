@@ -84,8 +84,10 @@ func TestAdminActiveContext_ConnectionsAndDeadQueue(t *testing.T) {
 			{action: actionAdminACNamespaceUpdate, params: withParams(missing, map[string]any{"namespace_id": "1", "state": "ready"})},
 			{action: actionAdminACDeadQueueReplay, params: map[string]any{"queue": "retry_queue"}},
 		} {
-			refusal := harness.Refused(s, call.action, call.params, harness.FailureNotFound)
-			e.T.Logf("%s naming no connection is refused: %s", call.action, firstLine(refusal))
+			e.Run(string(call.action), func(e *harness.Env) {
+				refusal := harness.Refused(s.In(e), call.action, call.params, harness.FailureNotFound)
+				e.T.Logf("%s naming no connection is refused: %s", call.action, firstLine(refusal))
+			})
 		}
 
 		cleared := harness.Do[activecontext.DeadQueueClearOutput](s, actionAdminACDeadQueueClear, nil)

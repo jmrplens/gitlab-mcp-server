@@ -24,7 +24,6 @@ package harness
 import (
 	"fmt"
 	"slices"
-	"testing"
 )
 
 // EachSurface runs fn once per surface, as a subtest named after it.
@@ -85,8 +84,8 @@ func runSurfaces[F any](e *Env, surfaces []Surface, fn func(*Env, Surface, F), f
 	e.T.Helper()
 
 	for _, surface := range surfaces {
-		e.T.Run(string(surface), func(t *testing.T) {
-			fn(newEnv(t, e.inst), surface, fixture)
+		e.Run(string(surface), func(env *Env) {
+			fn(env, surface, fixture)
 		})
 	}
 }

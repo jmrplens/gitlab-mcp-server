@@ -4,7 +4,8 @@
 //go:build e2e
 
 // env_test.go covers the cleanup ledger every test's fixtures hang off,
-// ported from the suite this replaces (resource_ledger_ce_test.go).
+// ported from the suite this replaces (resource_ledger_ce_test.go), and the
+// subtests a scenario opens with Env.Run.
 
 package harness
 
@@ -12,6 +13,8 @@ import (
 	"context"
 	"errors"
 	"os"
+	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -332,4 +335,173 @@ func TestLedger_CancelledContext_StopsAndReportsIt(t *testing.T) {
 			t.Fatalf("failures = %v, want the expired context", failures)
 		}
 	})
+}
+
+// TestEnvRun_Subtest_IsHandedAnEnvOfItsOwn checks the Env a subtest opened
+// with Run is given: bound to the subtest, named after it, on the parent's
+// run, with a context that ends with the subtest and a ledger that is undone
+// when the subtest ends rather than with the parent.
+func TestEnvRun_Subtest_IsHandedAnEnvOfItsOwn(t *testing.T) {
+	env := newEnv(t, offlineInstance())
+
+	var child *Env
+	var owners []string
+	undone := 0
+	passed := env.Run("case", func(e *Env) {
+		child = e
+		e.Defer("case object", func(context.Context) error {
+			undone++
+			return nil
+		})
+		for _, record := range e.ledger.list() {
+			owners = append(owners, record.OwnerTest)
+		}
+		if e.Ctx.Err() != nil {
+			e.T.Errorf("the subtest's context is already done: %v", e.Ctx.Err())
+		}
+	})
+
+	if !passed {
+		t.Fatal("Run() = false for a subtest that asserted nothing it failed")
+	}
+	if child.T == env.T || child.T.Name() != t.Name()+"/case" {
+		t.Errorf("the subtest's Env is bound to %q, want its own test %q", child.T.Name(), t.Name()+"/case")
+	}
+	if child.RunID() != env.RunID() {
+		t.Errorf("the subtest's run ID is %q, want the parent's %q", child.RunID(), env.RunID())
+	}
+	if child.Name("project") == env.Name("project") {
+		t.Errorf("the subtest and its parent were handed the same name %q", child.Name("project"))
+	}
+	if undone != 1 {
+		t.Errorf("%d cleanups had run when the subtest ended, want the one it registered", undone)
+	}
+	if !slices.Equal(owners, []string{t.Name() + "/case"}) {
+		t.Errorf("the subtest's ledger records owners %v, want the subtest alone", owners)
+	}
+	if len(env.ledger.list()) != 0 {
+		t.Errorf("the parent's ledger holds %d records the subtest registered", len(env.ledger.list()))
+	}
+	if child.Ctx.Err() == nil {
+		t.Error("the subtest's context outlived the subtest")
+	}
+	if env.Ctx.Err() != nil {
+		t.Errorf("the parent's context ended with its subtest: %v", env.Ctx.Err())
+	}
+}
+
+// TestEnvRun_SerialParentHoldingALock_RunsItsSubtestBesideIt checks that a
+// subtest of a test declared Serial that holds a lock enters the serial gate
+// beside its parent and takes no lock of its own: re-taking either would wait
+// for the parent, which waits for the subtest, and the run would hang.
+func TestEnvRun_SerialParentHoldingALock_RunsItsSubtestBesideIt(t *testing.T) {
+	env := newEnv(t, offlineInstance(), Serial(), Locks(LockInstanceGlobal))
+	top := topLevelTest(t.Name())
+
+	var holders int
+	var alone string
+	var lockFree bool
+	env.Run("case", func(*Env) {
+		gate.mu.Lock()
+		holders, alone = gate.shared[top], gate.alone
+		gate.mu.Unlock()
+		if lockFree = lockFor(LockInstanceGlobal).TryLock(); lockFree {
+			lockFor(LockInstanceGlobal).Unlock()
+		}
+	})
+
+	if holders != 2 {
+		t.Errorf("the test held %d slots of the gate while its subtest ran, want the parent's and the subtest's", holders)
+	}
+	if alone != top {
+		t.Errorf("the gate was held alone by %q while the subtest ran, want the serial parent %q", alone, top)
+	}
+	if lockFree {
+		t.Errorf("the %s lock was free while the subtest ran, want it held by the parent throughout", LockInstanceGlobal)
+	}
+	gate.mu.Lock()
+	after := gate.shared[top]
+	gate.mu.Unlock()
+	if after != 1 {
+		t.Errorf("the test holds %d slots of the gate after its subtest ended, want the parent's alone", after)
+	}
+}
+
+// runCaseEnv is set only by [TestEnvRun_FailedVerb_EndsOnlyItsSubtest] for the
+// child process it starts, naming nothing: its presence is the signal.
+const runCaseEnv = "E2E_HARNESS_RUN_CASE"
+
+// Lines the child process of [TestEnvRun_FailedVerb_EndsOnlyItsSubtest] logs
+// to say how far it got.
+const (
+	runCaseSecondRan    = "the case after the failed one ran"
+	runCaseParentWentOn = "the parent went on after its failed case"
+)
+
+// TestEnvRunCase_StartedByTheParent_RunsInAChildProcess runs two cases as
+// subtests of one Env, the first failing a verb of a session the parent
+// opened, and skips when no parent started it, which is every ordinary run.
+func TestEnvRunCase_StartedByTheParent_RunsInAChildProcess(t *testing.T) {
+	if os.Getenv(runCaseEnv) == "" {
+		t.Skip("runs only as the child of a test that expects its first case to fail")
+	}
+	env := newEnv(t, offlineInstance())
+	session := inProcessSession(t, env, newReadAndCompleteStub())
+
+	env.Run("refused", func(e *Env) {
+		session.In(e).ReadResource(unservedURI)
+		e.T.Log(fatalCaseReturned)
+	})
+	env.Run("after", func(e *Env) {
+		e.T.Log(runCaseSecondRan)
+	})
+	t.Log(runCaseParentWentOn)
+}
+
+// TestEnvRun_FailedVerb_EndsOnlyItsSubtest checks what the subtests a scenario
+// opens with Run are for: a verb that fails a case ends that case alone, the
+// next case still runs and the parent goes on after both, where a verb of the
+// parent's own session would have ended the parent from the subtest's
+// goroutine, which the testing package refuses with a panic.
+//
+// A failing subtest fails its parent, so the outcome is read from a child test
+// process, as the fatal cases are.
+func TestEnvRun_FailedVerb_EndsOnlyItsSubtest(t *testing.T) {
+	args := []string{"-test.run=^TestEnvRunCase_StartedByTheParent_RunsInAChildProcess$", "-test.count=1", "-test.v=true"}
+	for _, arg := range os.Args[1:] {
+		if strings.HasPrefix(arg, "-test.gocoverdir=") {
+			args = append(args, arg)
+		}
+	}
+	// #nosec G204 G702 -- the binary is this test binary, and the arguments are
+	// constants plus the coverage flag it was itself started with.
+	cmd := exec.CommandContext(t.Context(), os.Args[0], args...)
+	cmd.Env = append(os.Environ(), runCaseEnv+"=1")
+	raw, err := cmd.CombinedOutput()
+	out := string(raw)
+	if _, exited := errors.AsType[*exec.ExitError](err); !exited {
+		t.Fatalf("the child process did not fail its failed case (%v):\n%s", err, out)
+	}
+
+	const parent = "TestEnvRunCase_StartedByTheParent_RunsInAChildProcess"
+	for _, want := range []string{
+		"--- FAIL: " + parent + "/refused",
+		"resources/read " + unservedURI + ": ",
+		"--- PASS: " + parent + "/after",
+		runCaseSecondRan,
+		runCaseParentWentOn,
+	} {
+		t.Run(want, func(t *testing.T) {
+			if !strings.Contains(out, want) {
+				t.Errorf("the child printed:\n%s\nwant it to hold %q", out, want)
+			}
+		})
+	}
+	for _, unwanted := range []string{fatalCaseReturned, "FailNow on a parent test"} {
+		t.Run("not "+unwanted, func(t *testing.T) {
+			if strings.Contains(out, unwanted) {
+				t.Errorf("the child printed:\n%s\nwant nothing holding %q", out, unwanted)
+			}
+		})
+	}
 }

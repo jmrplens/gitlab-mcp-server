@@ -144,8 +144,10 @@ func TestGroupMemberOverride_WithoutLDAP_IsRefused(t *testing.T) {
 		s := e.On(surface)
 		params := map[string]any{"group_id": f.group.IDParam(), "user_id": f.member.ID}
 		for _, action := range []harness.ActionID{actionGroupMemberOverrideSet, actionGroupMemberOverrideRemove} {
-			refused := harness.ExpectToolError(s, action, params, "403")
-			assertMentions(e, string(action)+" of a member no LDAP link synced", refused, "LDAP group link")
+			e.Run(string(action), func(e *harness.Env) {
+				refused := harness.ExpectToolError(s.In(e), action, params, "403")
+				assertMentions(e, string(action)+" of a member no LDAP link synced", refused, "LDAP group link")
+			})
 		}
 	})
 }
