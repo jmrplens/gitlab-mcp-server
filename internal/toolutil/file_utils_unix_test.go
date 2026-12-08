@@ -174,11 +174,46 @@ func linkDirectory(_ *testing.T, target, link string) error {
 }
 
 // pointTempDirAt makes dir the OS temp directory for the rest of the test,
-// which is one of the allowed roots, so a directory beside it lies outside
-// them all.
+// which is one of the allowed roots, and the working directory the roots are
+// read from, the other implicit one, so a directory beside it lies outside
+// them all even when the test's temporary directories are made below the
+// working directory.
 func pointTempDirAt(t *testing.T, dir string) {
 	t.Helper()
 	t.Setenv("TMPDIR", dir)
+	replaceForTest(t, &workingDir, func() (string, error) { return dir, nil })
+}
+
+// TestRootDescriptorPath_AFIFOInARootsPlace_NamesNothingWithoutWaiting
+// verifies an allowed directory replaced by a FIFO is not named, and that
+// asking does not wait for a writer the way a plain open for reading of the
+// FIFO would, which no context could end.
+func TestRootDescriptorPath_AFIFOInARootsPlace_NamesNothingWithoutWaiting(t *testing.T) {
+	fifo := filepath.Join(t.TempDir(), "root")
+	if err := syscall.Mkfifo(fifo, 0o600); err != nil {
+		t.Skipf("mkfifo %s: %v", fifo, err)
+	}
+	type answer struct {
+		name  string
+		known bool
+	}
+	done := make(chan answer, 1)
+	go func() {
+		name, known := rootDescriptorPath(fifo)
+		done <- answer{name: name, known: known}
+	}()
+	select {
+	case got := <-done:
+		if got.known || got.name != "" {
+			t.Errorf("rootDescriptorPath(FIFO) = %q, %v; want nothing named", got.name, got.known)
+		}
+	case <-time.After(5 * time.Second):
+		// Give the blocked open its writer, so the goroutine ends with the test.
+		if w, err := os.OpenFile(fifo, os.O_WRONLY|syscall.O_NONBLOCK, 0); err == nil {
+			_ = w.Close()
+		}
+		t.Fatal("rootDescriptorPath waited on a FIFO in an allowed directory's place")
+	}
 }
 
 // changeAfterTheCheck makes the stat [checkImportArchive] runs on archive

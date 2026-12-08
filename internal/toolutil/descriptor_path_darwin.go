@@ -9,6 +9,7 @@
 package toolutil
 
 import (
+	"fmt"
 	"os"
 	"runtime"
 	"unsafe"
@@ -31,16 +32,19 @@ import (
 // its syscall number as deprecated in favor of the libSystem wrappers, which
 // cannot carry the buffer.
 //
-// A descriptor it cannot ask, which is what a closed f gives, is reported as a
-// file it cannot name rather than an error, as the Linux half does. Fd puts f
-// in blocking mode, which changes nothing for the regular file or the
-// directory it is asked about.
+// A descriptor F_GETPATH cannot name is answered with an error, unlike a link
+// the Linux half cannot read: /proc missing is a property of the whole
+// process, while every macOS descriptor can be asked, so a failure here is
+// about the one file (a vnode the kernel has no path for, a file removed
+// since the open), and the caller refuses it rather than taking it to lie
+// where its path was checked. Fd puts f in blocking mode, which changes
+// nothing for the regular file or the directory it is asked about.
 func descriptorPath(f *os.File) (name string, known bool, err error) {
 	buf := make([]byte, unix.PathMax)
 	_, _, errno := unix.Syscall(unix.SYS_FCNTL, f.Fd(), uintptr(unix.F_GETPATH), uintptr(unsafe.Pointer(&buf[0]))) //nolint:staticcheck // SA1019: the libSystem fcntl wrapper takes no buffer, as the comment says
 	runtime.KeepAlive(f)
 	if errno != 0 {
-		return "", false, nil //nolint:nilerr // a descriptor it cannot ask is a file it cannot name, as the comment says
+		return "", false, fmt.Errorf("fcntl(F_GETPATH): %w", errno)
 	}
 	return unix.ByteSliceToString(buf), true, nil
 }

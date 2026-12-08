@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -147,20 +148,21 @@ func TestDescriptorOnRootVolume_RootOnAnotherOrNoVolume_RefusesTheFile(t *testin
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			calls := 0
-			stubVolumeSerial(t, func(*os.File) (uint32, error) {
-				calls++
-				if calls == 1 {
+			var asked []string
+			stubVolumeSerial(t, func(h *os.File) (uint32, error) {
+				if h == f {
+					asked = append(asked, "file")
 					return 1, nil
 				}
+				asked = append(asked, h.Name())
 				return tc.root()
 			})
 			same, sameErr := descriptorOnRootVolume(f, dir)
 			if same || !errors.Is(sameErr, tc.wantErr) {
 				t.Errorf("descriptorOnRootVolume(%s) = %v, %v; want false, %v", dir, same, sameErr, tc.wantErr)
 			}
-			if calls != 2 {
-				t.Errorf("volume serial asked %d times, want once for the file and once for the root", calls)
+			if want := []string{"file", dir}; !slices.Equal(asked, want) {
+				t.Errorf("volume serial asked of %q, want of %q: the file's handle, then the root's", asked, want)
 			}
 		})
 	}

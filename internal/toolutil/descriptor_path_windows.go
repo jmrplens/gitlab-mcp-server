@@ -9,6 +9,7 @@
 package toolutil
 
 import (
+	"fmt"
 	"os"
 	"runtime"
 	"strings"
@@ -26,19 +27,25 @@ import (
 // volume the root is on from another such volume a junction swapped in above
 // the file leads onto. os.SameFile reads the same call, which the checks on
 // the descriptor already depend on.
+//
+// A serial number that differs proves another volume; one that matches does
+// not prove the same volume, since a volume cloned from another or formatted
+// to its serial carries it too. A handle that names nothing has no other
+// identity of its volume to offer, so a junction onto such a twin is the swap
+// this cannot catch, which SECURITY.md states.
 func descriptorOnRootVolume(f *os.File, root string) (bool, error) {
 	file, err := handleVolumeSerial(f)
 	if err != nil {
-		return false, err
+		return false, fmt.Errorf("volume of the file opened: %w", err)
 	}
-	d, err := os.Open(root)
+	d, err := openRootDir(root)
 	if err != nil {
 		return false, err
 	}
 	defer func() { _ = d.Close() }()
 	dir, err := handleVolumeSerial(d)
 	if err != nil {
-		return false, err
+		return false, fmt.Errorf("volume of the allowed directory: %w", err)
 	}
 	return file == dir, nil
 }

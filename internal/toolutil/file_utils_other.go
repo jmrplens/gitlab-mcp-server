@@ -34,6 +34,12 @@ func openLeafNoFollow(path string) (*os.File, error) {
 	return os.Open(path) // the caller resolves the path through symlinks and confines it to the allowed directories
 }
 
+// openRootDir opens the allowed directory root to name it. Nothing here waits
+// on the open the way a Unix FIFO's does, so a plain open is enough.
+func openRootDir(root string) (*os.File, error) {
+	return os.Open(root) // root is an allowed directory, resolved through symlinks
+}
+
 // createNewLeafNoFollow creates path for writing and refuses anything already
 // there.
 //

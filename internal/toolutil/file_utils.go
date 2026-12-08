@@ -526,7 +526,7 @@ func checkOpenedArchiveRoot(f *os.File, canonicalPath string) error {
 // well, and refused only when it lies outside both. Both name a directory the
 // operator allowed, so the second widens nothing.
 //
-// Only Windows answers the naming with an error, and a Windows volume can
+// Windows and macOS answer the naming with an error. A Windows volume can
 // answer it with one for every handle on it: a volume whose driver does not
 // implement GetFinalPathNameByHandle (a RAM disk such as ImDisk, some virtual
 // and network drivers) answers ERROR_INVALID_FUNCTION or ERROR_NOT_SUPPORTED,
@@ -535,7 +535,9 @@ func checkOpenedArchiveRoot(f *os.File, canonicalPath string) error {
 // temporary directory on such a volume would refuse every upload; nor is it a
 // reason to accept one, since a junction swapped in above the file can lead
 // onto such a volume. So whatever the error, [unnamedOnRootVolume] asks the
-// allowed directory canonicalPath lies in instead.
+// allowed directory canonicalPath lies in instead. On macOS the error is about
+// the one descriptor F_GETPATH could not name, and the same question refuses
+// it: the root names itself, or no volume can be told there.
 func openedOutsideRoots(f *os.File, canonicalPath string, roots []string) (opened string, outside bool, err error) {
 	opened, known, err := openedPath(f)
 	if err != nil {
@@ -562,8 +564,12 @@ func openedOutsideRoots(f *os.File, canonicalPath string, roots []string) (opene
 // none can, the file is accepted only if it lies on the volume one of them is
 // on, by the volume serial number [onRootVolume] compares, and is then held by
 // the checks on its path and descriptor alone, as it is on Linux without
-// /proc: a swap that stays on that volume is not caught, while one onto any
-// other volume is refused, whether or not that volume can name a handle.
+// /proc: a swap that stays on that volume is not caught, while one onto a
+// volume with another serial number is refused, whether or not that volume can
+// name a handle. Two volumes can share a serial number (one cloned from the
+// other, or formatted to it), and a handle that names nothing carries no other
+// identity of its volume, so a swap onto such a twin is caught only where
+// either volume can name a handle.
 func unnamedOnRootVolume(f *os.File, canonicalPath string, roots []string, unnamed error) error {
 	var holding []string
 	for _, root := range roots {
@@ -571,7 +577,7 @@ func unnamedOnRootVolume(f *os.File, canonicalPath string, roots []string, unnam
 			continue
 		}
 		if _, ok := openedRootPath(root); ok {
-			return fmt.Errorf("the file opened cannot be named (%w) while the allowed directory %s holding its path can be, so it is not on that directory's volume",
+			return fmt.Errorf("the file opened cannot be named (%w) while the allowed directory %s holding its path can be, so it is not taken to lie where its path was checked",
 				unnamed, root)
 		}
 		holding = append(holding, root)
@@ -593,10 +599,11 @@ func unnamedOnRootVolume(f *os.File, canonicalPath string, roots []string, unnam
 
 // rootDescriptorPath names the allowed directory root as a descriptor of it
 // names it, through the same [openedPath] the file is named by. A root that
-// cannot be opened, or a platform or volume that cannot name a descriptor,
-// names nothing, which leaves the file held to the root as its path resolves.
+// cannot be opened as a directory, or a platform or volume that cannot name a
+// descriptor, names nothing, which leaves the file held to the root as its
+// path resolves.
 func rootDescriptorPath(root string) (name string, known bool) {
-	d, err := os.Open(root)
+	d, err := openRootDir(root)
 	if err != nil {
 		return "", false
 	}

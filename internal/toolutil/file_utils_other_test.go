@@ -40,10 +40,13 @@ func linkDirectory(t *testing.T, target, link string) error {
 }
 
 // pointTempDirAt makes dir the OS temp directory for the rest of the test,
-// which is one of the allowed roots, so a directory beside it lies outside
-// them all. GetTempPath2 reads TMP first and TEMP after it.
+// which is one of the allowed roots, and the working directory the roots are
+// read from, the other implicit one, so a directory beside it lies outside
+// them all even when the test's temporary directories are made below the
+// working directory. GetTempPath2 reads TMP first and TEMP after it.
 func pointTempDirAt(t *testing.T, dir string) {
 	t.Helper()
 	t.Setenv("TMP", dir)
 	t.Setenv("TEMP", dir)
+	replaceForTest(t, &workingDir, func() (string, error) { return dir, nil })
 }
