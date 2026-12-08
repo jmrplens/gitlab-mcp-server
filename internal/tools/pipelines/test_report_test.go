@@ -382,22 +382,124 @@ func TestKeptTestCases_ReportBudget_GoesToFailuresFirst(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			suites := make([]*gl.PipelineTestSuites, 0, len(tt.suites))
+			suites := make([][]*gl.PipelineTestCases, 0, len(tt.suites))
 			for _, statuses := range tt.suites {
-				s := &gl.PipelineTestSuites{}
+				var cases []*gl.PipelineTestCases
 				for _, status := range statuses {
-					s.TestCases = append(s.TestCases, &gl.PipelineTestCases{Status: status})
+					cases = append(cases, &gl.PipelineTestCases{Status: status})
 				}
-				suites = append(suites, s)
+				suites = append(suites, cases)
 			}
 			if got := keptTestCases(suites); !slices.Equal(got, tt.want) {
 				t.Errorf("keptTestCases() = %v, want %v", got, tt.want)
 			}
 		})
 	}
-	t.Run("nil suites", func(t *testing.T) {
-		if got := keptTestCases([]*gl.PipelineTestSuites{nil, {TestCases: []*gl.PipelineTestCases{{Status: "success"}}}}); !slices.Equal(got, []int{0, 1}) {
+	t.Run("a suite with no cases", func(t *testing.T) {
+		if got := keptTestCases([][]*gl.PipelineTestCases{nil, {{Status: "success"}}}); !slices.Equal(got, []int{0, 1}) {
 			t.Errorf("keptTestCases() = %v, want [0 1]", got)
+		}
+	})
+}
+
+// TestGetTestReport_NullCasesAmongFailures_TakeNoSlotAndAreNotOmitted drives
+// a report whose cases hold null entries before and among the failures,
+// through the handler: a null neither ends the failing prefix, so the later
+// suite's failures are kept before the earlier suites' passing cases, nor
+// takes a slot of the report's budget, nor counts in test_cases_omitted,
+// which counts only cases GitLab sent that test_cases leaves out.
+func TestGetTestReport_NullCasesAmongFailures_TakeNoSlotAndAreNotOmitted(t *testing.T) {
+	caseJSON := func(status string, n int) string {
+		parts := make([]string, n)
+		for i := range parts {
+			parts[i] = fmt.Sprintf(`{"status":%q,"name":"c%d"}`, status, i)
+		}
+		return strings.Join(parts, ",")
+	}
+	nulls := func(n int) string { return strings.TrimSuffix(strings.Repeat("null,", n), ",") }
+	body := `{"test_suites":[` +
+		`{"name":"a","test_cases":[` + caseJSON("success", 100) + `]},` +
+		`{"name":"b","test_cases":[` + caseJSON("success", 100) + `]},` +
+		`{"name":"c","test_cases":[` + nulls(5) + `,` + caseJSON(testCaseStatusFailed, 30) + `,` + nulls(5) + `,` + caseJSON(testCaseStatusFailed, 50) + `]}` +
+		`]}`
+	client := testutil.NewTestClient(t, respondOn(t, pathPipeline10+"/test_report", body))
+
+	got, err := GetTestReport(context.Background(), client, GetInput{ProjectID: "42", PipelineID: 10})
+	if err != nil {
+		t.Fatalf("GetTestReport() error = %v", err)
+	}
+	// The 80 failures of c take their share first, a keeps its 100, and b
+	// gets the 70 the budget of 250 has left: had a null ended c's failing
+	// prefix, c would have kept 50 entries, nulls among them, and omitted 40.
+	want := []struct{ kept, omitted int }{{100, 0}, {70, 30}, {80, 0}}
+	for i, w := range want {
+		suite := got.TestSuites[i]
+		if len(suite.TestCases) != w.kept || suite.TestCasesOmitted != w.omitted {
+			t.Errorf("suite %s keeps %d cases and omits %d, want %d and %d", suite.Name, len(suite.TestCases), suite.TestCasesOmitted, w.kept, w.omitted)
+		}
+	}
+}
+
+// TestBoundedSuiteFields_Bounds_CutTheNameAndTheSuiteError holds a suite's
+// name to [maxTestCaseFieldBytes] and its suite_error to
+// [maxSuiteErrorBytes], each flagged when cut and kept whole at its bound, in
+// the report and in the summary, whose total's suite_error is bounded too.
+func TestBoundedSuiteFields_Bounds_CutTheNameAndTheSuiteError(t *testing.T) {
+	long := func(n int) *string { s := strings.Repeat("x", n); return &s }
+	tests := []struct {
+		name      string
+		suiteName string
+		err       *string
+		wantName  int
+		wantErr   int
+		truncated bool
+	}{
+		{name: "both within their bounds", suiteName: strings.Repeat("n", maxTestCaseFieldBytes), err: long(maxSuiteErrorBytes), wantName: maxTestCaseFieldBytes, wantErr: maxSuiteErrorBytes},
+		{name: "a name over its bound", suiteName: strings.Repeat("n", maxTestCaseFieldBytes+1), wantName: maxTestCaseFieldBytes, wantErr: -1, truncated: true},
+		{name: "a suite_error over its bound", suiteName: "rspec", err: long(maxSuiteErrorBytes + 1), wantName: 5, wantErr: maxSuiteErrorBytes, truncated: true},
+		{name: "no suite_error", suiteName: "rspec", wantName: 5, wantErr: -1},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			name, suiteErr, truncated := boundedSuiteFields(tt.suiteName, tt.err)
+			gotErr := -1
+			if suiteErr != nil {
+				gotErr = len(*suiteErr)
+			}
+			if len(name) != tt.wantName || gotErr != tt.wantErr || truncated != tt.truncated {
+				t.Errorf("boundedSuiteFields() = name of %d bytes, suite_error of %d, truncated %v; want %d, %d, %v",
+					len(name), gotErr, truncated, tt.wantName, tt.wantErr, tt.truncated)
+			}
+		})
+	}
+
+	longError := strings.Repeat("e", maxSuiteErrorBytes+10)
+	longName := strings.Repeat("n", maxTestCaseFieldBytes+10)
+	t.Run("through the report", func(t *testing.T) {
+		body := fmt.Sprintf(`{"test_suites":[{"name":%q,"suite_error":%q,"test_cases":[]}]}`, longName, longError)
+		client := testutil.NewTestClient(t, respondOn(t, pathPipeline10+"/test_report", body))
+		got, err := GetTestReport(context.Background(), client, GetInput{ProjectID: "42", PipelineID: 10})
+		if err != nil {
+			t.Fatalf("GetTestReport() error = %v", err)
+		}
+		suite := got.TestSuites[0]
+		if len(suite.Name) != maxTestCaseFieldBytes || suite.SuiteError == nil || len(*suite.SuiteError) != maxSuiteErrorBytes || !suite.FieldsTruncated {
+			t.Errorf("suite = name of %d bytes, suite_error %v, fields_truncated %v; want both cut and flagged", len(suite.Name), suite.SuiteError != nil, suite.FieldsTruncated)
+		}
+	})
+	t.Run("through the summary", func(t *testing.T) {
+		body := fmt.Sprintf(`{"total":{"suite_error":%q},"test_suites":[{"name":%q,"suite_error":%q}]}`, longError, longName, longError)
+		client := testutil.NewTestClient(t, respondOn(t, pathPipeline10+"/test_report_summary", body))
+		got, err := GetTestReportSummary(context.Background(), client, GetInput{ProjectID: "42", PipelineID: 10})
+		if err != nil {
+			t.Fatalf("GetTestReportSummary() error = %v", err)
+		}
+		suite := got.TestSuites[0]
+		if len(suite.Name) != maxTestCaseFieldBytes || suite.SuiteError == nil || len(*suite.SuiteError) != maxSuiteErrorBytes || !suite.FieldsTruncated {
+			t.Errorf("summary suite = name of %d bytes, fields_truncated %v; want both cut and flagged", len(suite.Name), suite.FieldsTruncated)
+		}
+		if got.Total.SuiteError == nil || len(*got.Total.SuiteError) != maxSuiteErrorBytes || !got.Total.SuiteErrorTruncated {
+			t.Errorf("summary total suite_error not cut and flagged: truncated %v", got.Total.SuiteErrorTruncated)
 		}
 	})
 }

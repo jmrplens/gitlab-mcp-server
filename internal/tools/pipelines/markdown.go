@@ -372,7 +372,7 @@ func writeFailingTestCases(c *toolutil.Card, suites []TestSuiteOutput) {
 		c.Note(fmt.Sprintf("%d of the report's %d failed or errored cases are listed.", len(shown), reported))
 	}
 	if omitted > 0 {
-		c.Note(fmt.Sprintf("test_cases leaves out %d cases GitLab sent, each suite's last ones (passed and skipped before any failing one): it carries at most %d cases per suite and %d per report.", omitted, maxSuiteTestCases, maxReportTestCases))
+		c.Note(fmt.Sprintf("test_cases leaves out %d cases GitLab sent, each suite's last ones (passed and skipped first, failed or errored ones too when a suite has more of them than the bounds): it carries at most %d cases per suite and %d per report.", omitted, maxSuiteTestCases, maxReportTestCases))
 	}
 }
 

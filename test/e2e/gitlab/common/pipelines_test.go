@@ -119,20 +119,42 @@ func TestPipeline_TestReport_PublishesCasesAndSuiteErrors(t *testing.T) {
 			e.T.Errorf("suite %s answered %+v, want its suite_error, no case and no count", junitBrokenSuite, broken)
 		}
 
+		// Polled until both rows are written and the total has caught up with
+		// them, since the background job writes one row per job and a read
+		// between the two would hold a partial total.
 		summary := harness.Eventually(s, actionPipelineTestReportSummary, byID, pipelineRetryPollInterval, pipelineRetryWait,
-			func(out pipelines.TestReportSummaryOutput) bool { return len(out.TestSuites) == 2 })
+			func(out pipelines.TestReportSummaryOutput) bool {
+				return len(out.TestSuites) == 2 && out.Total.Count == 4 && out.Total.SuiteError != nil
+			})
 		if summary.Total.Count != 4 || summary.Total.Failed != 1 || summary.Total.Error != 1 {
 			e.T.Errorf("the summary's total = %+v, want 4 cases with one failed and one errored", summary.Total)
 		}
 		if summary.Total.SuiteError == nil || *summary.Total.SuiteError == "" {
 			e.T.Errorf("the summary's total has suite_error %v, want the reason %s did not parse", summary.Total.SuiteError, junitBrokenSuite)
 		}
-		for _, suite := range summary.TestSuites {
-			if (suite.Name == junitBrokenSuite) != (suite.SuiteError != nil) {
-				e.T.Errorf("summary suite %s has suite_error %v, want one only on %s", suite.Name, suite.SuiteError, junitBrokenSuite)
-			}
-		}
+		checkJUnitSummarySuites(e, summary.TestSuites)
 	})
+}
+
+// checkJUnitSummarySuites holds the summary's rows to junitCIYAML's two
+// jobs: one row for each suite, by name, the valid suite's with its four
+// cases and no suite_error, the broken suite's with the reason it did not
+// parse and no count, so a summary that drops either suite fails here
+// rather than passing on the rows it has.
+func checkJUnitSummarySuites(e *harness.Env, suites []pipelines.TestSuiteSummaryOutput) {
+	e.T.Helper()
+	byName := make(map[string]pipelines.TestSuiteSummaryOutput, len(suites))
+	for _, suite := range suites {
+		byName[suite.Name] = suite
+	}
+	cases, ok := byName[junitCasesSuite]
+	if !ok || cases.TotalCount != 4 || cases.SuiteError != nil {
+		e.T.Errorf("summary suite %s = %+v (present %v), want 4 cases and no suite_error", junitCasesSuite, cases, ok)
+	}
+	broken, ok := byName[junitBrokenSuite]
+	if !ok || broken.SuiteError == nil || *broken.SuiteError == "" || broken.TotalCount != 0 {
+		e.T.Errorf("summary suite %s = %+v (present %v), want its suite_error and no count", junitBrokenSuite, broken, ok)
+	}
 }
 
 // checkJUnitCasesSuite holds the suite of junitCIYAML's valid report to what

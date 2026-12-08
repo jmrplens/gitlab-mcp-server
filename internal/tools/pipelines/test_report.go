@@ -45,6 +45,13 @@ const (
 	// one case publishes at most about 10 KiB of GitLab's text and the
 	// report about 2.5 MiB, the stack traces' share of it null today.
 	maxTestCaseFieldBytes = 512
+	// maxSuiteErrorBytes is the head of a suite_error that is published,
+	// 1 KiB. GitLab builds it from the parse error of a job's JUnit file,
+	// which can quote the content that broke the parser, so it is as
+	// unbounded as the file; the head names the error. A suite's name, the
+	// job's name GitLab copies from the pipeline's configuration, is cut to
+	// [maxTestCaseFieldBytes] like a case's.
+	maxSuiteErrorBytes = 1 << 10
 )
 
 // The statuses GitLab gives a test case (Gitlab::Ci::Reports::TestCase) that
@@ -89,8 +96,22 @@ type TestSuiteOutput struct {
 	SkippedCount     int64            `json:"skipped_count"`
 	ErrorCount       int64            `json:"error_count"`
 	SuiteError       *string          `json:"suite_error" jsonschema:"Why GitLab could not parse a JUnit report of the suite. Every count then reads 0 and test_cases is empty"`
+	FieldsTruncated  bool             `json:"fields_truncated,omitempty" jsonschema:"Set when name or suite_error is only the head of what GitLab sent"`
 	TestCases        []TestCaseOutput `json:"test_cases"`
-	TestCasesOmitted int              `json:"test_cases_omitted,omitempty" jsonschema:"How many of the suite's cases GitLab sent that test_cases leaves out, from its end: the passed and skipped ones go before any failed or errored one"`
+	TestCasesOmitted int              `json:"test_cases_omitted,omitempty" jsonschema:"How many of the suite's cases GitLab sent that test_cases leaves out, from its end as GitLab ordered it, errored and failed first: the passed and skipped ones go first, and failed or errored ones only when the suite has more of them than the per-suite or per-report bound"`
+}
+
+// boundedSuiteFields returns a suite's name and suite_error within
+// [maxTestCaseFieldBytes] and [maxSuiteErrorBytes], and whether either was
+// cut.
+func boundedSuiteFields(name string, suiteError *string) (boundedName string, boundedError *string, truncated bool) {
+	boundedName = textHead(name, maxTestCaseFieldBytes)
+	truncated = len(boundedName) < len(name)
+	if suiteError == nil {
+		return boundedName, nil, truncated
+	}
+	head := textHead(*suiteError, maxSuiteErrorBytes)
+	return boundedName, &head, truncated || len(head) < len(*suiteError)
 }
 
 // TestReportOutput represents a pipeline test report.
@@ -150,23 +171,31 @@ func GetTestReport(ctx context.Context, client *gitlabclient.Client, input GetIn
 	if err = captured.Decode(&extra); err != nil {
 		return TestReportOutput{}, toolutil.WrapErr("pipelineGetTestReport", err)
 	}
-	keep := keptTestCases(report.TestSuites)
+	cases := make([][]*gl.PipelineTestCases, len(report.TestSuites))
+	for i, s := range report.TestSuites {
+		if s != nil {
+			cases[i] = presentTestCases(s.TestCases)
+		}
+	}
+	keep := keptTestCases(cases)
 	suites := make([]TestSuiteOutput, len(report.TestSuites))
 	for i, s := range report.TestSuites {
 		if s == nil {
 			s = &gl.PipelineTestSuites{}
 		}
+		name, suiteError, truncated := boundedSuiteFields(s.Name, extra.suiteErrorAt(i))
 		suites[i] = TestSuiteOutput{
-			Name:             s.Name,
+			Name:             name,
 			TotalTime:        s.TotalTime,
 			TotalCount:       s.TotalCount,
 			SuccessCount:     s.SuccessCount,
 			FailedCount:      s.FailedCount,
 			SkippedCount:     s.SkippedCount,
 			ErrorCount:       s.ErrorCount,
-			SuiteError:       extra.suiteErrorAt(i),
-			TestCases:        testCaseOutputs(s.TestCases[:keep[i]]),
-			TestCasesOmitted: len(s.TestCases) - keep[i],
+			SuiteError:       suiteError,
+			FieldsTruncated:  truncated,
+			TestCases:        testCaseOutputs(cases[i][:keep[i]]),
+			TestCasesOmitted: len(cases[i]) - keep[i],
 		}
 	}
 	return TestReportOutput{
@@ -180,53 +209,59 @@ func GetTestReport(ctx context.Context, client *gitlabclient.Client, input GetIn
 	}, nil
 }
 
+// presentTestCases is a suite's cases without the null entries GitLab's
+// array could hold, which carry nothing to publish: neither the bounds nor
+// test_cases_omitted count them, so a null never takes a slot a failure
+// needs, nor stops the failing prefix early, nor reads as a case left out.
+func presentTestCases(cases []*gl.PipelineTestCases) []*gl.PipelineTestCases {
+	present := make([]*gl.PipelineTestCases, 0, len(cases))
+	for _, c := range cases {
+		if c != nil {
+			present = append(present, c)
+		}
+	}
+	return present
+}
+
 // keptTestCases says how many cases of each suite the report publishes,
-// always a prefix of the suite as GitLab ordered it. Each suite may publish
-// [maxSuiteTestCases] and the report [maxReportTestCases]; the report's
-// share goes first to every suite's leading errored and failed cases, and
-// only what is left to the passed and skipped ones, so a failure in a later
-// suite is never dropped for a passing case in an earlier one.
-func keptTestCases(suites []*gl.PipelineTestSuites) []int {
+// always a prefix of the suite's present cases as GitLab ordered them. Each
+// suite may publish [maxSuiteTestCases] and the report [maxReportTestCases];
+// the report's share goes first to every suite's leading errored and failed
+// cases, and only what is left to the passed and skipped ones, so a failure
+// in a later suite is never dropped for a passing case in an earlier one.
+func keptTestCases(suites [][]*gl.PipelineTestCases) []int {
 	keep := make([]int, len(suites))
 	budget := maxReportTestCases
-	for i, s := range suites {
-		if s == nil {
-			continue
-		}
-		n := min(failingPrefix(s.TestCases), maxSuiteTestCases, budget)
+	for i, cases := range suites {
+		n := min(failingPrefix(cases), maxSuiteTestCases, budget)
 		keep[i] = n
 		budget -= n
 	}
-	for i, s := range suites {
-		if s == nil {
-			continue
-		}
-		n := min(min(len(s.TestCases), maxSuiteTestCases)-keep[i], budget)
+	for i, cases := range suites {
+		n := min(min(len(cases), maxSuiteTestCases)-keep[i], budget)
 		keep[i] += n
 		budget -= n
 	}
 	return keep
 }
 
-// failingPrefix counts the errored and failed cases a suite leads with.
+// failingPrefix counts the errored and failed cases a suite's present cases
+// lead with.
 func failingPrefix(cases []*gl.PipelineTestCases) int {
 	for i, c := range cases {
-		if c == nil || (c.Status != testCaseStatusError && c.Status != testCaseStatusFailed) {
+		if c.Status != testCaseStatusError && c.Status != testCaseStatusFailed {
 			return i
 		}
 	}
 	return len(cases)
 }
 
-// testCaseOutputs converts the cases a suite publishes, each system_output
-// and stack_trace bounded to [maxTestCaseOutputBytes] and each name,
-// classname, file and attachment_url to [maxTestCaseFieldBytes].
+// testCaseOutputs converts the present cases a suite publishes, each
+// system_output and stack_trace bounded to [maxTestCaseOutputBytes] and each
+// name, classname, file and attachment_url to [maxTestCaseFieldBytes].
 func testCaseOutputs(cases []*gl.PipelineTestCases) []TestCaseOutput {
 	out := make([]TestCaseOutput, 0, len(cases))
 	for _, c := range cases {
-		if c == nil {
-			continue
-		}
 		output, truncated := boundedSystemOutput(c.SystemOutput)
 		tc := TestCaseOutput{
 			Status:                c.Status,
@@ -309,6 +344,9 @@ type TestReportTotalOutput struct {
 	Skipped    int64   `json:"skipped"`
 	Error      int64   `json:"error"`
 	SuiteError *string `json:"suite_error" jsonschema:"Why GitLab could not parse a JUnit report of the pipeline, when one failed to parse"`
+	// SuiteErrorTruncated is set when SuiteError is only the head of what
+	// GitLab sent.
+	SuiteErrorTruncated bool `json:"suite_error_truncated,omitempty" jsonschema:"Set when suite_error is only the head of what GitLab sent"`
 }
 
 // TestReportSummaryOutput represents a pipeline test report summary.
@@ -329,6 +367,9 @@ type TestSuiteSummaryOutput struct {
 	ErrorCount   int64   `json:"error_count"`
 	BuildIDs     []int64 `json:"build_ids"`
 	SuiteError   *string `json:"suite_error" jsonschema:"Why GitLab could not parse a JUnit report of the suite. Every count then reads 0"`
+	// FieldsTruncated is set when Name or SuiteError is only the head of
+	// what GitLab sent.
+	FieldsTruncated bool `json:"fields_truncated,omitempty" jsonschema:"Set when name or suite_error is only the head of what GitLab sent"`
 }
 
 // GetTestReportSummary retrieves the test report summary for a specific pipeline.
@@ -349,27 +390,31 @@ func GetTestReportSummary(ctx context.Context, client *gitlabclient.Client, inpu
 	}
 	suites := make([]TestSuiteSummaryOutput, len(summary.TestSuites))
 	for i, s := range summary.TestSuites {
+		name, suiteError, truncated := boundedSuiteFields(s.Name, s.SuiteError)
 		suites[i] = TestSuiteSummaryOutput{
-			Name:         s.Name,
-			TotalTime:    s.TotalTime,
-			TotalCount:   s.TotalCount,
-			SuccessCount: s.SuccessCount,
-			FailedCount:  s.FailedCount,
-			SkippedCount: s.SkippedCount,
-			ErrorCount:   s.ErrorCount,
-			BuildIDs:     s.BuildIDs,
-			SuiteError:   s.SuiteError,
+			Name:            name,
+			TotalTime:       s.TotalTime,
+			TotalCount:      s.TotalCount,
+			SuccessCount:    s.SuccessCount,
+			FailedCount:     s.FailedCount,
+			SkippedCount:    s.SkippedCount,
+			ErrorCount:      s.ErrorCount,
+			BuildIDs:        s.BuildIDs,
+			SuiteError:      suiteError,
+			FieldsTruncated: truncated,
 		}
 	}
+	_, totalError, totalTruncated := boundedSuiteFields("", summary.Total.SuiteError)
 	return TestReportSummaryOutput{
 		Total: TestReportTotalOutput{
-			Time:       summary.Total.Time,
-			Count:      summary.Total.Count,
-			Success:    summary.Total.Success,
-			Failed:     summary.Total.Failed,
-			Skipped:    summary.Total.Skipped,
-			Error:      summary.Total.Error,
-			SuiteError: summary.Total.SuiteError,
+			Time:                summary.Total.Time,
+			Count:               summary.Total.Count,
+			Success:             summary.Total.Success,
+			Failed:              summary.Total.Failed,
+			Skipped:             summary.Total.Skipped,
+			Error:               summary.Total.Error,
+			SuiteError:          totalError,
+			SuiteErrorTruncated: totalTruncated,
 		},
 		TestSuites: suites,
 	}, nil
