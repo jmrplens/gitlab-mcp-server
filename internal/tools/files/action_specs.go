@@ -70,12 +70,35 @@ func fileOptions(individualTool string) toolutil.ActionSpecOptions {
 		options.IndividualTool.Description = meta.description
 	}
 	switch individualTool {
+	case "gitlab_file_get":
+		options.ParameterGuidance = fileGetLineGuidance
+		options.InputSchemaOverrides = []toolutil.InputSchemaOverride{
+			toolutil.SchemaPropertyOverride("start_line", map[string]any{"minimum": 1}),
+			toolutil.SchemaPropertyOverride("end_line", map[string]any{"minimum": 1}),
+		}
 	case "gitlab_file_create", "gitlab_file_update":
 		options.InputSchemaOverrides = []toolutil.InputSchemaOverride{
 			toolutil.SchemaPropertyOverride("encoding", map[string]any{"enum": []any{"text", "base64"}}),
 		}
 	}
 	return options
+}
+
+// fileGetLineGuidance says how repository.file_get's line range is read: the
+// cut is made here after the whole file is read, since GitLab's files API
+// takes no range, so size and content_sha256 keep describing the whole file.
+var fileGetLineGuidance = map[string]toolutil.ParameterGuidance{
+	"start_line": {
+		SemanticRole:     "line_number",
+		ValueSource:      "First line to return, 1-based, such as a startline search.code answered. Leave it out to start at the first line. A start_line past the file's last line is refused with the file's line count.",
+		CommonConfusions: []string{"repository.file_blame takes range_start and range_end instead, and answers each block with its commit"},
+		ExampleBinding:   "params.start_line:120",
+	},
+	"end_line": {
+		SemanticRole:   "line_number",
+		ValueSource:    "Last line to return, inclusive and at or after start_line. Leave it out, or pass one past the last line, to read to the end of the file.",
+		ExampleBinding: "params.end_line:160",
+	},
 }
 
 // fileActionMeta supplies non-generic discovery metadata (natural-language
@@ -89,8 +112,8 @@ var fileActionMeta = map[string]struct {
 }{
 	"gitlab_file_get": {
 		aliases:     []string{"get file", "read file", "show file at path", "fetch file"},
-		usage:       "Read one file's content and metadata by project_id, file_path and the ref (branch, tag or commit SHA) to read it at. Use when the user wants the contents of a known file. base64 content is decoded automatically.",
-		description: "Get a single file's decoded content and metadata from a repository. Returns: file_name, file_path, size, encoding, content, content_sha256, ref, blob_id, commit_id, last_commit_id, and execute_filemode. See also: gitlab_file_raw, gitlab_file_metadata, gitlab_file_blame, gitlab_repository_tree.",
+		usage:       "Read one file's content and metadata by project_id, file_path and the ref (branch, tag or commit SHA) to read it at. Use when the user wants the contents of a known file. base64 content is decoded automatically. Pass start_line and end_line to read only those lines of a text file. The answer then states the range and the file's line count, while size and content_sha256 still describe the whole file.",
+		description: "Get a single file's decoded content and metadata from a repository, or only a range of its lines with start_line and end_line. Returns: file_name, file_path, size, encoding, content, content_sha256, ref, blob_id, commit_id, last_commit_id, and execute_filemode, plus start_line, end_line and total_lines for a line range. See also: gitlab_file_raw, gitlab_file_metadata, gitlab_file_blame, gitlab_repository_tree.",
 	},
 	"gitlab_file_create": {
 		aliases:     []string{"create file", "add file", "commit new file"},

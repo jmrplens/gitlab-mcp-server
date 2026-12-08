@@ -28,9 +28,15 @@ type GetInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	FilePath  string               `json:"file_path"  jsonschema:"Full path of the file in the repository, as written (e.g. src/main.go),required"`
 	Ref       string               `json:"ref,omitempty" jsonschema:"Branch name, tag, or commit SHA,required"`
+	StartLine int                  `json:"start_line,omitempty" jsonschema:"First line of the file to return, 1-based. Leave start_line and end_line out to read the whole file"`
+	EndLine   int                  `json:"end_line,omitempty" jsonschema:"Last line of the file to return, inclusive. A value past the file's last line ends the range there"`
 }
 
 // Output represents a file retrieved from a repository.
+//
+// When the caller asked for a line range, Content holds those lines alone and
+// StartLine, EndLine and TotalLines say which part of the file it is, while
+// Size and SHA256 still describe the whole file, as GitLab sent them.
 type Output struct {
 	toolutil.HintableOutput
 	FileName        string `json:"file_name"`
@@ -38,6 +44,9 @@ type Output struct {
 	Size            int64  `json:"size"`
 	Encoding        string `json:"encoding"`
 	Content         string `json:"content"`
+	StartLine       int    `json:"start_line,omitempty"`
+	EndLine         int    `json:"end_line,omitempty"`
+	TotalLines      int    `json:"total_lines,omitempty"`
 	ContentCategory string `json:"content_category"`
 	SHA256          string `json:"content_sha256"`
 	Ref             string `json:"ref"`
@@ -56,6 +65,10 @@ type Output struct {
 // ref (branch, tag, or commit SHA) GitLab requires. If the file content is
 // base64-encoded by the API, it is automatically decoded to plain text.
 // Returns an error if the file is not found or decoding fails.
+//
+// start_line and end_line cut the decoded text to those lines after the read
+// ([cutLines]), since GitLab's files API answers the whole file; a range no
+// file can answer is refused before the request ([checkLineRange]).
 func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (Output, error) {
 	if err := ctx.Err(); err != nil {
 		return Output{}, err
@@ -64,6 +77,9 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (Outp
 		return Output{}, errors.New("fileGet: project_id is required. Use project.list to find the ID first, then pass it as project_id")
 	}
 	input.FilePath = toolutil.PlainPath(input.FilePath)
+	if err := checkLineRange(input); err != nil {
+		return Output{}, err
+	}
 
 	opts := &gl.GetFileOptions{}
 	if input.Ref != "" {
@@ -92,12 +108,24 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (Outp
 		content, imageData = splitContent(decoded, category)
 	}
 
+	var cut lineCut
+	if input.wantsLineRange() {
+		cut, err = cutLines(content, input.StartLine, input.EndLine)
+		if err != nil {
+			return Output{}, err
+		}
+		content = cut.content
+	}
+
 	return Output{
 		FileName:        f.FileName,
 		FilePath:        f.FilePath,
 		Size:            f.Size,
 		Encoding:        f.Encoding,
 		Content:         content,
+		StartLine:       cut.start,
+		EndLine:         cut.end,
+		TotalLines:      cut.total,
 		ContentCategory: category,
 		SHA256:          f.SHA256,
 		Ref:             f.Ref,

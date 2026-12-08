@@ -71,6 +71,10 @@ func FormatOutputMarkdown(f Output) string {
 	c.Code(labelLastCommitID, f.LastCommitID)
 	c.Code("SHA-256", f.SHA256)
 	c.Bool("Executable", f.ExecuteFilemode)
+	ranged := f.TotalLines > 0
+	if ranged {
+		c.Field("Lines", lineRangeText(f))
+	}
 	switch f.ContentCategory {
 	case "image":
 		c.Field(labelContentType, "image ("+f.ImageMIMEType+")")
@@ -80,12 +84,23 @@ func FormatOutputMarkdown(f Output) string {
 	default:
 		c.Fence("Content", langFromPath(f.FilePath), f.Content)
 	}
-	c.End(
+	hints := []string{
 		toolutil.HintAction(actionFileUpdate, "modify this file"),
 		toolutil.HintAction(actionFileBlame, "see who changed each line"),
 		toolutil.HintAction(actionFileDelete, "remove this file"),
-	)
+	}
+	if ranged {
+		c.Note("The content is " + lineRangeText(f) + " of the file. The size and SHA-256 above describe the whole file.")
+		hints = append([]string{toolutil.HintAction(actionFileGet, "read another part of the file with start_line and end_line")}, hints...)
+	}
+	c.End(hints...)
 	return b.String()
+}
+
+// lineRangeText names the lines a ranged read answered and the file's line
+// count, as "lines 12 to 40 of 1800".
+func lineRangeText(f Output) string {
+	return "lines " + strconv.Itoa(f.StartLine) + " to " + strconv.Itoa(f.EndLine) + " of " + strconv.Itoa(f.TotalLines)
 }
 
 func fileGetResult(out Output) *mcp.CallToolResult {
