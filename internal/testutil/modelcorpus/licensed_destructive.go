@@ -15,7 +15,11 @@ package modelcorpus
 // is the feature around them rather than the call: a project service account
 // is a Free action on an instance whose license lets a project have one. The
 // tier a case declares is the tier its steps need and nothing else, which is
-// why some cases in this file declare none.
+// why some cases in this file declare none. MT-134 is Free for another
+// reason: it revoked through the credentials inventory, an Ultimate surface,
+// until the catalog withheld that from every self-managed instance (issue
+// 2002), and now revokes through the group's own token routes, as its reading
+// twin MT-133 in licensed_read.go does.
 //
 // Two texts changed after the port, and both change what the model is asked:
 //
@@ -83,13 +87,18 @@ func licensedDestructiveCases() []Case {
 			key:    Key{Steps: []Step{step("geo.delete", req("id", fact(FactGeoSiteID)))}},
 		},
 		{
+			// The group access token the world raises, revoked through the
+			// group's own token routes. The case named the credentials
+			// inventory until GitLab.com became the only instance it is served
+			// on (issue 2002); the evaluation runs on a self-managed instance,
+			// where group access tokens are Free.
 			ID: "MT-134",
-			Prompt: "Revoke the personal access token `{{ .Facts.group_access_token_id }}` of group " +
+			Prompt: "Revoke the access token `{{ .Facts.group_access_token_id }}` of group " +
 				"`{{ .Facts.group_path }}`.",
 			Recipe: RecipeGroupAccessToken,
-			Needs:  Needs{Tier: TierUltimate},
+			Needs:  Needs{Tier: TierFree},
 			key: Key{Steps: []Step{
-				step("group.credential_revoke_pat", group(),
+				step("access.token_group_revoke", group(),
 					req("token_id", fact(FactGroupAccessTokenID))),
 			}},
 		},

@@ -379,9 +379,18 @@ var tierRemovedGroup = groupFromActionSpecGroup
 // so each action carries the ID, the aliases, the individual tool name and the
 // edition a served one would. It is never served, so it is not validated as
 // one: it only names what was removed.
+//
+// A self-managed instance's served catalog never holds an action GitLab.com
+// alone serves, whatever the tier, so neither does this one: naming such an
+// action as withheld by the tier would send the operator to pin a tier that
+// still does not serve it (the group credentials inventory, issue 2002).
 func tierRemovedCatalog(client *gitlabclient.Client, tier edition.Tier) (*actioncatalog.Catalog, error) {
+	specGroups := CollectActionSpecs(client)
+	if !client.IsGitLabDotCom() {
+		specGroups = withoutGitLabDotComOnlyActions(specGroups)
+	}
 	catalog := actioncatalog.NewCatalog()
-	for _, specGroup := range tierRemovedSpecGroups(CollectActionSpecs(client), tier) {
+	for _, specGroup := range tierRemovedSpecGroups(specGroups, tier) {
 		group, err := tierRemovedGroup(specGroup)
 		if err != nil {
 			return nil, fmt.Errorf("build tier-removed group %q: %w", specGroup.ToolName, err)

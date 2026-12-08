@@ -837,6 +837,70 @@ func TestTierWithheld_IsEveryNameOfWhatTheTierRemoved(t *testing.T) {
 	})
 }
 
+// TestTierWithheld_SelfManaged_NamesNoGitLabDotComOnlyAction holds the
+// tier's bookkeeping to what a self-managed instance's catalog could ever
+// serve: an action GitLab.com alone serves is never named as withheld by the
+// tier, since no tier serves it there. The group credentials inventory is
+// Ultimate and GitLab.com only (issue 2002), and execute answered a call for
+// one on a self-managed Free or Premium instance as needing Ultimate. The
+// actions are read from every spec GitLab.com alone serves, the flag set on
+// the action or on its group, so a paid one added later is held to the same
+// rule without this test changing.
+func TestTierWithheld_SelfManaged_NamesNoGitLabDotComOnlyAction(t *testing.T) {
+	t.Parallel()
+	dotComOnly := gitLabDotComOnlyKeys(t)
+	for _, tier := range []edition.Tier{edition.Free, edition.Premium} {
+		t.Run(tier.String(), func(t *testing.T) {
+			t.Parallel()
+			got, err := TierWithheld(false, &config.ServerConfig{Tier: tier})
+			if err != nil {
+				t.Fatalf("TierWithheld() error = %v", err)
+			}
+			for _, entry := range got {
+				if action, found := dotComOnly[entry.ID]; found {
+					t.Errorf("TierWithheld() names %s (%s) as withheld by the tier on a self-managed instance, which no tier serves it on", entry.ID, action)
+				}
+			}
+		})
+	}
+}
+
+// gitLabDotComOnlyKeys maps every name a call can give an action GitLab.com
+// alone serves (its canonical ID, its aliases and its compatibility aliases)
+// to its canonical ID. The actions are the specs GitLab.com's spec collection
+// flags, on the action or on its group, found in the catalog built for
+// GitLab.com at Ultimate, which names them as a session would; a flagged spec
+// that catalog lacks fails the test, and so does a set without the group
+// credentials inventory, which is flagged.
+func gitLabDotComOnlyKeys(t *testing.T) map[string]actioncatalog.ActionID {
+	t.Helper()
+	catalog := mustBuildActionCatalog(t, newGitLabDotComClient(t), ActionCatalogOptions{Enterprise: true})
+	byName := map[string]actioncatalog.Action{}
+	for _, action := range catalog.Actions() {
+		byName[action.ToolName+"\x00"+action.Name] = action
+	}
+	keys := map[string]actioncatalog.ActionID{}
+	for _, group := range CollectActionSpecs(UnboundClient(true)) {
+		for _, spec := range group.Actions {
+			if !spec.GitLabDotComOnly && !group.GitLabDotComOnly {
+				continue
+			}
+			action, found := byName[group.ToolName+"\x00"+spec.Name]
+			if !found {
+				t.Errorf("the GitLab.com catalog lacks %s %s, which its spec says GitLab.com alone serves", group.ToolName, spec.Name)
+				continue
+			}
+			for _, key := range actionKeys(action) {
+				keys[key] = action.ID
+			}
+		}
+	}
+	if _, found := keys["group.credential_list_pats"]; !found {
+		t.Fatalf("no GitLab.com-only key names group.credential_list_pats, so the check would hold nothing: %v", keys)
+	}
+	return keys
+}
+
 // TestTierWithheld_NamesNoActionTheOperatorExcluded holds AUT-004 for the tier:
 // an action the operator excluded is never named back, whichever of the three
 // names the exclusion used (a group, an individual tool name, a canonical ID),

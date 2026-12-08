@@ -10,6 +10,7 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
@@ -54,9 +55,10 @@ func TestListPATs_Success(t *testing.T) {
 	}
 }
 
-// TestGroupCredential404Hints verifies that unavailable group credential
-// inventory endpoints return model-actionable guidance instead of only asking
-// the model to re-check a valid group_id.
+// TestGroupCredential404Hints verifies that a 404 from the group credential
+// inventory endpoints carries model-actionable guidance, naming GitLab.com as
+// the only instance that serves them, instead of only asking the model to
+// re-check a valid group_id.
 func TestGroupCredential404Hints(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
@@ -81,7 +83,7 @@ func TestGroupCredential404Hints(t *testing.T) {
 				_, err := ListPATs(context.Background(), client, ListPATsInput{GroupID: toolutil.StringOrInt("mygroup")})
 				return err
 			},
-			want: []string{"group credential inventory", "/groups/:id/manage", "Ultimate", "Owner or admin"},
+			want: []string{"group credential inventory", "/groups/:id/manage", "GitLab.com only"},
 		},
 		{
 			name: "list SSH keys",
@@ -89,21 +91,21 @@ func TestGroupCredential404Hints(t *testing.T) {
 				_, err := ListSSHKeys(context.Background(), client, ListSSHKeysInput{GroupID: toolutil.StringOrInt("mygroup")})
 				return err
 			},
-			want: []string{"group credential inventory", "/groups/:id/manage", "Ultimate", "Owner or admin"},
+			want: []string{"group credential inventory", "/groups/:id/manage", "GitLab.com only"},
 		},
 		{
 			name: "revoke PAT",
 			run: func() error {
 				return RevokePAT(context.Background(), client, RevokePATInput{GroupID: toolutil.StringOrInt("mygroup"), TokenID: 99})
 			},
-			want: []string{"credential_list_pats", "group credential inventory", "Ultimate", "Owner or admin"},
+			want: []string{"group.credential_list_pats", "group credential inventory", "GitLab.com only"},
 		},
 		{
 			name: "delete SSH key",
 			run: func() error {
 				return DeleteSSHKey(context.Background(), client, DeleteSSHKeyInput{GroupID: toolutil.StringOrInt("mygroup"), KeyID: 5})
 			},
-			want: []string{"credential_list_ssh_keys", "group credential inventory", "Ultimate", "Owner or admin"},
+			want: []string{"group.credential_list_ssh_keys", "group credential inventory", "GitLab.com only"},
 		},
 	}
 
@@ -119,6 +121,89 @@ func TestGroupCredential404Hints(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestGroupCredentials_Refusals_NameTheLicenseAndRoleOnlyForAPermissionRefusal
+// holds the token and SSH key handlers to the rule the resource token ones
+// follow: the license and the role are named only on an answer that leaves a
+// missing permission open (toolutil.IsPermissionRefusal), a 403 or a 401 that
+// carries no RFC 6750 error code here, since GitLab refuses a missing
+// permission with 401 at a family of REST routes, while a 404, a 401 GitLab
+// said was about the token and a conflict do not name them.
+// A 404 keeps the hint that says where GitLab serves the inventory, and the
+// 403 of the revocation, which GitLab also answers to the group's owner for a
+// token whose user is not an enterprise user or service account of the
+// group, names that cause before the license and the role.
+func TestGroupCredentials_Refusals_NameTheLicenseAndRoleOnlyForAPermissionRefusal(t *testing.T) {
+	tests := []struct {
+		name       string
+		status     int
+		body       string
+		wantRole   bool
+		wantOwner  bool
+		wantDotCom bool
+	}{
+		{name: "forbidden", status: http.StatusForbidden, body: `{"message":"403 Forbidden"}`, wantRole: true, wantOwner: true, wantDotCom: true},
+		{name: "unauthorized without a token error", status: http.StatusUnauthorized, body: `{"message":"401 Unauthorized"}`, wantRole: true, wantDotCom: true},
+		{name: "not found", status: http.StatusNotFound, body: `{"message":"404 Not Found"}`, wantDotCom: true},
+		{name: "rejected token", status: http.StatusUnauthorized, body: `{"error":"invalid_token","error_description":"Token is expired."}`},
+		{name: "conflict", status: http.StatusConflict, body: `{"message":"409 Conflict"}`},
+	}
+	calls := map[string]struct {
+		call func(context.Context, *gitlabclient.Client) error
+		// ownerHint is the second meaning the route's 403 has, empty for a
+		// route whose 403 means a missing permission alone.
+		ownerHint string
+	}{
+		"list PATs": {call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ListPATs(ctx, c, ListPATsInput{GroupID: "acme"})
+			return err
+		}},
+		"list SSH keys": {call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ListSSHKeys(ctx, c, ListSSHKeysInput{GroupID: "acme"})
+			return err
+		}},
+		"revoke PAT": {call: func(ctx context.Context, c *gitlabclient.Client) error {
+			return RevokePAT(ctx, c, RevokePATInput{GroupID: "acme", TokenID: 1})
+		}, ownerHint: personalTokenOwnerHint},
+		"delete SSH key": {call: func(ctx context.Context, c *gitlabclient.Client) error {
+			return DeleteSSHKey(ctx, c, DeleteSSHKeyInput{GroupID: "acme", KeyID: 1})
+		}},
+	}
+	for _, tt := range tests {
+		for action, route := range calls {
+			t.Run(tt.name+"/"+action, func(t *testing.T) {
+				var got atomic.Value
+				err := route.call(t.Context(), credentialClient(t, tt.status, tt.body, &got))
+				if err == nil {
+					t.Fatal("error = nil, want GitLab's refusal")
+				}
+				msg := err.Error()
+				if named := strings.Contains(msg, inventoryPermissionHint); named != tt.wantRole {
+					t.Errorf("error = %q, names the license and role: %v, want %v", msg, named, tt.wantRole)
+				}
+				if !tt.wantRole && (strings.Contains(msg, "Ultimate") || strings.Contains(msg, "Owner")) {
+					t.Errorf("error = %q names a license or a role on an answer that is not a permission refusal", msg)
+				}
+				assertTokenOwnerHint(t, msg, route.ownerHint, tt.wantOwner && route.ownerHint != "")
+				if named := strings.Contains(msg, "GitLab.com only"); named != tt.wantDotCom {
+					t.Errorf("error = %q, names GitLab.com: %v, want %v", msg, named, tt.wantDotCom)
+				}
+			})
+		}
+	}
+}
+
+// assertTokenOwnerHint holds msg to naming the token's user (ownerHint, in
+// full) exactly when want says it should.
+func assertTokenOwnerHint(t *testing.T, msg, ownerHint string, want bool) {
+	t.Helper()
+	if named := strings.Contains(msg, "enterprise user nor a service account"); named != want {
+		t.Errorf("error = %q, names the token's user: %v, want %v", msg, named, want)
+	}
+	if want && !strings.Contains(msg, ownerHint) {
+		t.Errorf("error = %q, want the hint %q", msg, ownerHint)
 	}
 }
 

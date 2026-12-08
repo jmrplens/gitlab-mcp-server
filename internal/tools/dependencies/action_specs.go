@@ -39,6 +39,9 @@ const (
 	exportPollGuidance = "poll dependency.export_get until has_finished is true, and stop and report the failure if its status is failed. " +
 		"On GitLab 17.9 the read answers an unfinished export without its status and a failed export never finishes, " +
 		"so bound the poll there and report the outcome as unknown once the bound passes."
+	// exportCreationGuidance is the sentence the usage and the description of
+	// both export creations end their summary with, written once.
+	exportCreationGuidance    = " Creation is async: " + exportPollGuidance
 	projectExportTypeGuidance = "export_type cyclonedx_1_6_json needs GitLab 17.11."
 	groupExportTypeGuidance   = "export_type csv needs GitLab 17.10, and 17.9 exports a JSON array whatever export_type says."
 )
@@ -93,8 +96,8 @@ func dependencyOptions(actionName, individualTool string) toolutil.ActionSpecOpt
 		}
 	case "project_export_create":
 		aliases = []string{"export project dependency list", "project sbom export", "project dependencies csv export"}
-		usage = "Export a project's dependency list as a JSON object, CSV or CycloneDX 1.6 SBOM. " + projectExportTypeGuidance + " Creation is async: " + exportPollGuidance
-		description = "Export a project's dependency list as a JSON object, CSV or CycloneDX 1.6 SBOM (Ultimate). " + projectExportTypeGuidance + " Creation is async: " + exportPollGuidance + " Returns: the export's ID, status, type and download URL. See also: gitlab_get_dependency_list_export, gitlab_download_dependency_list_export."
+		usage = "Export a project's dependency list as a JSON object, CSV or CycloneDX 1.6 SBOM. " + projectExportTypeGuidance + exportCreationGuidance
+		description = "Export a project's dependency list as a JSON object, CSV or CycloneDX 1.6 SBOM (Ultimate). " + projectExportTypeGuidance + exportCreationGuidance + " Returns: the export's ID, status, type and download URL. See also: gitlab_get_dependency_list_export, gitlab_download_dependency_list_export."
 		guidance["project_id"] = toolutil.ParameterGuidance{
 			SemanticRole:   "scope_project",
 			ValueSource:    "Project ID or path whose dependency list to export.",
@@ -105,8 +108,8 @@ func dependencyOptions(actionName, individualTool string) toolutil.ActionSpecOpt
 		}
 	case "group_export_create":
 		aliases = []string{"export group dependency list", "group dependencies export", "group dependencies csv export"}
-		usage = "Export a group's dependency list, across its projects and subgroups, as a JSON array or CSV. " + groupExportTypeGuidance + " Creation is async: " + exportPollGuidance
-		description = "Export a group's dependency list, across its projects and subgroups, as a JSON array or CSV (Ultimate). " + groupExportTypeGuidance + " Creation is async: " + exportPollGuidance + " Returns: the export's ID, status, type and download URL. See also: gitlab_get_dependency_list_export, gitlab_download_dependency_list_export."
+		usage = "Export a group's dependency list, across its projects and subgroups, as a JSON array or CSV. " + groupExportTypeGuidance + exportCreationGuidance
+		description = "Export a group's dependency list, across its projects and subgroups, as a JSON array or CSV (Ultimate). " + groupExportTypeGuidance + exportCreationGuidance + " Returns: the export's ID, status, type and download URL. See also: gitlab_get_dependency_list_export, gitlab_download_dependency_list_export."
 		guidance["group_id"] = toolutil.ParameterGuidance{
 			SemanticRole:   "scope_group",
 			ValueSource:    "Group ID or path whose dependency list to export.",

@@ -5,7 +5,6 @@ package groupcredentials
 
 import (
 	"context"
-	"net/http"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
@@ -13,11 +12,20 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
+// The hints a refusal carries. GitLab serves the group credential inventory,
+// every route under /groups/:id/manage, on GitLab.com only
+// (ee/lib/api/manage/groups.rb), and the catalog withholds these actions from
+// a self-managed instance, so a 404 a session sees comes from GitLab.com and
+// means the group, token or key is not there. The license and the role are
+// added by wrapInventoryErr only where GitLab's answer leaves a missing
+// permission open, as for the resource token actions, and the revocation of
+// a token names first, through wrapTokenErr, the token GitLab refuses to
+// touch even for the group's owner.
 const (
-	groupCredentialInventoryHint = "verify group_id with group.get; group credential inventory can return 404 when this GitLab instance does not expose the /groups/:id/manage endpoints; requires Ultimate and Owner or admin access"
-	groupCredentialTokenHint     = "verify token_id with credential_list_pats; if credential_list_pats returns 404, group credential inventory may be unavailable on this GitLab instance; requires Ultimate and Owner or admin access"
+	groupCredentialInventoryHint = "verify group_id with group.get; GitLab serves the group credential inventory (/groups/:id/manage) on GitLab.com only; it lists the credentials of the group's enterprise users and service accounts"
+	groupCredentialTokenHint     = "verify token_id with group.credential_list_pats; GitLab serves the group credential inventory on GitLab.com only"
 	//nolint:gosec // Error hint text only; no secret material.
-	groupCredentialSSHKeyHint = "verify key_id with credential_list_ssh_keys; if credential_list_ssh_keys returns 404, group credential inventory may be unavailable on this GitLab instance; requires Ultimate and Owner or admin access"
+	groupCredentialSSHKeyHint = "verify key_id with group.credential_list_ssh_keys; GitLab serves the group credential inventory on GitLab.com only"
 )
 
 // ListPATsInput holds parameters for listing group personal access tokens.
@@ -172,7 +180,7 @@ func ListPATs(ctx context.Context, client *gitlabclient.Client, in ListPATsInput
 	}
 	tokens, resp, err := client.GL().GroupCredentials.ListGroupPersonalAccessTokens(in.GroupID.String(), opts, gl.WithContext(ctx))
 	if err != nil {
-		return PATListOutput{}, toolutil.WrapErrWithStatusHint("list group PATs", err, http.StatusNotFound, groupCredentialInventoryHint)
+		return PATListOutput{}, wrapInventoryErr("list group PATs", err, groupCredentialInventoryHint)
 	}
 	out := PATListOutput{Tokens: make([]PATOutput, 0, len(tokens))}
 	for _, t := range tokens {
@@ -208,7 +216,7 @@ func ListSSHKeys(ctx context.Context, client *gitlabclient.Client, in ListSSHKey
 	}
 	keys, resp, err := client.GL().GroupCredentials.ListGroupSSHKeys(in.GroupID.String(), opts, gl.WithContext(ctx))
 	if err != nil {
-		return SSHKeyListOutput{}, toolutil.WrapErrWithStatusHint("list group SSH keys", err, http.StatusNotFound, groupCredentialInventoryHint)
+		return SSHKeyListOutput{}, wrapInventoryErr("list group SSH keys", err, groupCredentialInventoryHint)
 	}
 	out := SSHKeyListOutput{Keys: make([]SSHKeyOutput, 0, len(keys))}
 	for _, k := range keys {
@@ -231,7 +239,7 @@ func RevokePAT(ctx context.Context, client *gitlabclient.Client, in RevokePATInp
 	}
 	_, err := client.GL().GroupCredentials.RevokeGroupPersonalAccessToken(in.GroupID.String(), in.TokenID, gl.WithContext(ctx))
 	if err != nil {
-		return toolutil.WrapErrWithStatusHint("revoke group PAT", err, http.StatusNotFound, groupCredentialTokenHint)
+		return wrapTokenErr("revoke group PAT", err, groupCredentialTokenHint, personalTokenOwnerHint)
 	}
 	return nil
 }
@@ -249,7 +257,7 @@ func DeleteSSHKey(ctx context.Context, client *gitlabclient.Client, in DeleteSSH
 	}
 	_, err := client.GL().GroupCredentials.DeleteGroupSSHKey(in.GroupID.String(), in.KeyID, gl.WithContext(ctx))
 	if err != nil {
-		return toolutil.WrapErrWithStatusHint("delete group SSH key", err, http.StatusNotFound, groupCredentialSSHKeyHint)
+		return wrapInventoryErr("delete group SSH key", err, groupCredentialSSHKeyHint)
 	}
 	return nil
 }

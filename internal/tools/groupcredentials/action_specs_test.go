@@ -329,6 +329,30 @@ func TestDecorateGroupCredentialMeta_EmptyEntry_LeavesEveryOptionAlone(t *testin
 	}
 }
 
+// TestActionSpecs_EveryAction_IsGitLabDotComOnly holds every credentials
+// inventory action to GitLab.com: ee/lib/api/manage/groups.rb answers
+// not_found! for every route under /groups/:id/manage unless the GitLab.com
+// SaaS feature group_credentials_inventory is available, so a self-managed
+// instance answers each call with 404 and the catalog must withhold all eight
+// from it (issue 2002). The usage of each says so too, for the GitLab.com
+// session that reads it.
+func TestActionSpecs_EveryAction_IsGitLabDotComOnly(t *testing.T) {
+	specs := ActionSpecs(nil)
+	if len(specs) != 8 {
+		t.Fatalf("ActionSpecs() = %d specs, want the 8 credentials inventory actions", len(specs))
+	}
+	for _, spec := range specs {
+		t.Run(spec.Name, func(t *testing.T) {
+			if !spec.GitLabDotComOnly {
+				t.Errorf("%s is served to a self-managed instance, which answers every route under /groups/:id/manage with 404", spec.Name)
+			}
+			if !strings.Contains(spec.Usage, "GitLab.com only") {
+				t.Errorf("%s usage does not say the inventory is GitLab.com only: %q", spec.Name, spec.Usage)
+			}
+		})
+	}
+}
+
 func groupCredentialSpecsByTool(t *testing.T, specs []toolutil.ActionSpec) map[string]toolutil.ActionSpec {
 	t.Helper()
 	byTool := make(map[string]toolutil.ActionSpec, len(specs))

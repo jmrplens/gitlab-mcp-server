@@ -309,14 +309,6 @@ const (
 	actionGroupSSHCertDelete harness.ActionID = "group.ssh_cert_delete"
 )
 
-// The group credential inventory.
-const (
-	actionGroupCredentialListPATs     harness.ActionID = "group.credential_list_pats"
-	actionGroupCredentialListSSHKeys  harness.ActionID = "group.credential_list_ssh_keys"
-	actionGroupCredentialRevokePAT    harness.ActionID = "group.credential_revoke_pat"
-	actionGroupCredentialDeleteSSHKey harness.ActionID = "group.credential_delete_ssh_key"
-)
-
 // Group protected branches and protected environments.
 const (
 	actionGroupProtectedBranchProtect   harness.ActionID = "group.protected_branch_protect"
