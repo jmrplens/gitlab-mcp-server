@@ -229,9 +229,48 @@ jobs:
           script: core.info(${{ toJSON(env) }})
 `,
 			want: []string{
-				"job label step 1 writes an expression reading env.title, which env: sets from github.event, into its run: script",
-				"job label step 1 writes an expression reading env.wide, which env: sets from github.event, into its run: script",
+				"job label step 1 writes an expression reading env.TITLE, which env: sets from github.event, into its run: script",
+				"job label step 1 writes an expression reading env.WIDE, which env: sets from github.event, into its run: script",
 				"job label step 3 writes an expression reading env into its script: input of actions/github-script",
+			},
+		},
+		{
+			name: "env entries forwarded, and told apart by case, under pull_request_target",
+			workflow: `
+on:
+  pull_request_target:
+env:
+  TITLE: ${{ github.event.pull_request.title }}
+jobs:
+  label:
+    env:
+      FORWARDED: ${{ env.TITLE }}
+    steps:
+      - env:
+          title: constant
+          TITLE: ${{ env.TITLE }}
+        run: echo "${{ env.FORWARDED }} ${{ env.TITLE }}"
+`,
+			want: []string{
+				"job label step 1 writes an expression reading env.FORWARDED, which env: sets from env.TITLE, which env: sets from github.event,, into its run: script",
+				"job label step 1 writes an expression reading env.TITLE, which env: sets from env.TITLE, which env: sets from github.event,, into its run: script",
+			},
+		},
+		{
+			name: "outputs and a matrix written into scripts under pull_request_target",
+			workflow: `
+on:
+  pull_request_target:
+jobs:
+  label:
+    steps:
+      - run: echo "${{ steps.prs.outputs.numbers }}"
+      - run: echo "${{ needs.resolve.outputs.title }} ${{ matrix.name }}"
+`,
+			want: []string{
+				"job label step 1 writes an expression reading steps into its run: script",
+				"job label step 2 writes an expression reading needs into its run: script",
+				"job label step 2 writes an expression reading matrix into its run: script",
 			},
 		},
 		{
@@ -244,9 +283,10 @@ jobs:
     steps:
       - env:
           TITLE: ${{ github.event.pull_request.title }}
+          NUMBERS: ${{ steps.prs.outputs.numbers }}
           FROM_EVENT: ${{ github.event_name == 'pull_request_target' }}
         run: |
-          echo "$TITLE ${{ github.event_name }} ${{ steps.prs.outputs.numbers }} ${{ github.repository }}"
+          echo "$TITLE $NUMBERS ${{ github.event_name }} ${{ github.repository }}"
 `,
 		},
 		{
@@ -319,7 +359,8 @@ func TestCallerReferences_Expressions_NameWhatTheCallerChooses(t *testing.T) {
 		{name: "index at the end", script: `${{ github[`, want: []string{"github"}},
 		{name: "index literal never closed", script: `${{ github['event }}`, want: []string{"github"}},
 		{name: "index literal not closed by a bracket", script: `${{ github['event' }}`, want: []string{"github"}},
-		{name: "property of another context", script: `${{ steps.github.outputs.inputs }}`},
+		{name: "a context's property named like a caller context", script: `${{ steps.github.outputs.inputs }}`, want: []string{"steps"}},
+		{name: "a context nobody reads as a caller's", script: `${{ runner.os }} ${{ vars.inputs }}`},
 		{
 			name:   "one expression read twice",
 			script: `${{ github.event.a || github.event.b || inputs.x }}`,

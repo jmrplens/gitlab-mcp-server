@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"maps"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -54,10 +55,11 @@ const githubScript = "actions/github-script"
 // caller value one step further when an env: entry of the workflow, the job or
 // the step is set from it and the script reads that entry as ${{ env.NAME }},
 // which substitutes the value exactly as the original expression would. A
-// value that reaches a script through a step's outputs or a matrix is not
-// followed: what an output holds is whatever that step's script wrote at run
-// time, which the file does not say, so the rule cannot tell a list of
-// validated numbers from a copied title. No input of any other action is read.
+// step's or a job's outputs and a matrix are refused in a script outright:
+// what an output holds is whatever a script wrote at run time, which the file
+// does not say, so the rule cannot tell a list of validated numbers from a
+// title copied there through env:, and such a value reaches a script through
+// env: as safely as any other. No input of any other action is read.
 func checkTriggers(pathLabel string, doc map[string]any) []string {
 	events := workflowEvents(doc["on"])
 	jobs, _ := doc["jobs"].(map[string]any)
@@ -122,30 +124,43 @@ func inputValues(with map[string]any, name string) []string {
 	return values
 }
 
-// callerEnv returns, keyed by its lowered name, each env: entry a step sees
+// callerEnv returns, keyed by its name as written, each env: entry a step sees
 // whose value reads a caller-chosen value, with what it reads. The scopes are
 // the workflow's, the job's and the step's env: mappings in that order, and an
-// entry of a narrower scope replaces the one of a wider scope it shares a name
-// with, as GitHub resolves them, so a step that sets a name to a constant
-// clears what the job set it to. Two names of one scope that differ only in
-// case read as one entry, which a caller value in either of them taints.
+// entry of a narrower scope replaces the one of a wider scope of the same
+// name, as GitHub resolves them, so a step that sets a name to a constant
+// clears what the job set it to. Names are kept as written, since the
+// runner's environment tells TITLE from title, and a value is read against
+// the entries of the wider scopes, so TITLE: ${{ env.TITLE }} forwards what
+// the job's TITLE carries rather than clearing it.
 func callerEnv(scopes ...any) map[string]string {
 	env := map[string]string{}
 	for _, scope := range scopes {
 		entries, _ := scope.(map[string]any)
-		tainted := map[string]string{}
+		inherited := maps.Clone(env)
 		for name, raw := range entries {
-			key := strings.ToLower(name)
 			value, _ := raw.(string)
-			if references := callerReferences(value, nil); len(references) != 0 {
-				tainted[key] = strings.Join(references, ", ")
-			} else if _, seen := tainted[key]; !seen {
-				delete(env, key)
+			if references := callerReferences(value, inherited); len(references) != 0 {
+				env[name] = strings.Join(references, ", ")
+			} else {
+				delete(env, name)
 			}
 		}
-		maps.Copy(env, tainted)
 	}
 	return env
+}
+
+// taintedEnvEntry is the entry of env an expression's env.property reads,
+// matched in any letter case as GitHub matches a property, and what it was
+// set from. Of two entries that differ only in case, the first in sorted
+// order answers, so the problem reads the same on every run.
+func taintedEnvEntry(env map[string]string, property string) (name, from string, tainted bool) {
+	for _, candidate := range slices.Sorted(maps.Keys(env)) {
+		if strings.EqualFold(candidate, property) {
+			return candidate, env[candidate], true
+		}
+	}
+	return "", "", false
 }
 
 // callerValuesInScript reports each value a caller chooses that script takes
@@ -155,7 +170,7 @@ func callerValuesInScript(where, sink, reader, script string, env map[string]str
 	var problems []string
 	for _, reference := range callerReferences(script, env) {
 		problems = append(problems, fmt.Sprintf("%s writes an expression reading %s into its %s in a workflow "+
-			"triggered by %s, where the caller chooses the value and %s would parse it as code; pass it "+
+			"triggered by %s, where the caller can choose the value and %s would parse it as code; pass it "+
 			"through env: and read the variable", where, reference, sink, pullRequestTarget, reader))
 	}
 	return problems
@@ -173,10 +188,13 @@ func callerValuesInScript(where, sink, reader, script string, env map[string]str
 // property is read in the dot form and the index form alike (github['event']),
 // in any letter case, since GitHub matches context and property names so.
 // github.event_name, github.event_path and every other property of github are
-// none of them. env, the entries callerEnv found set from a caller value, adds
-// env.NAME for an expression that reads one of them, and env for one that
-// reads the whole context or indexes it by anything but a string literal
-// while any of them is set.
+// none of them. steps, needs and matrix are named whenever an expression
+// reads them: a step's or a job's outputs and a matrix's values are what a
+// script or a configuration wrote, which the file cannot vouch for. env, the
+// entries callerEnv found set from a caller value, adds env.NAME for an
+// expression that reads one of them, and env for one that reads the whole
+// context or indexes it by anything but a string literal while any of them is
+// set.
 func callerReferences(script string, env map[string]string) []string {
 	var references []string
 	for {
@@ -258,8 +276,8 @@ func expressionCallerReferences(body string, env map[string]string) []string {
 // returns "" when it reads none.
 func callerRoot(context, after string, env map[string]string) string {
 	switch context {
-	case "inputs":
-		return "inputs"
+	case "inputs", "steps", "needs", "matrix":
+		return context
 	case "env":
 		if len(env) == 0 {
 			return ""
@@ -268,8 +286,8 @@ func callerRoot(context, after string, env map[string]string) string {
 		if !named {
 			return "env"
 		}
-		if from, tainted := env[property]; tainted {
-			return "env." + property + ", which env: sets from " + from + ","
+		if name, from, tainted := taintedEnvEntry(env, property); tainted {
+			return "env." + name + ", which env: sets from " + from + ","
 		}
 	case "github":
 		property, named := firstProperty(after)
