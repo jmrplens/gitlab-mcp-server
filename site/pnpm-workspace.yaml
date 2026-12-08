@@ -88,8 +88,15 @@ overrides:
   # that line needs no pin of its own. 14.0.3 then became
   # vulnerable itself (GHSA-qxr8-q827-836c, moderate), fixed in 14.0.6 and in
   # no earlier 14.x release, so the pin moves to 14.0.6 and the range widens to
-  # catch 14.0.3 through 14.0.5.
-  "glob@>=9.0.0 <14.0.6": 14.0.6
+  # catch 14.0.3 through 14.0.5. glob's ignore bypass on a root or cwd path
+  # with braces (GHSA-c6wh-w8c3-cv3g) lists every release up to 14.0.5, so
+  # the range now starts at 0: pa11y-ci 5.0.0, the newest, reaches
+  # glob 7.2.3 through globby ~7.1.1, which calls only glob's sync and
+  # hasMagic, and 14 still exports both from its CommonJS entry. The nonull
+  # option globby passes is gone since glob 9, which matters only to URLs given
+  # on pa11y-ci's command line; the test:a11y script passes none and reads them
+  # from .pa11yci.json. Dev deps only, and pa11y runs outside CI.
+  "glob@<14.0.6": 14.0.6
   # cross-spawn regular-expression denial of service (GHSA-ghv9-86vm-4v8m,
   # critical), fixed in 7.1.0 and in no earlier 7.0.x release. Reached through
   # eslint in the dev tooling; dev deps only. Pins the 7.x line, the only major
@@ -118,19 +125,6 @@ auditConfig:
     # this exception once http-cache-semantics publishes a fixed release or
     # astro stops using it.
     - GHSA-ch52-4w7c-c8xp
-    # glob silently bypasses an absolute ignore pattern when the root or cwd
-    # path contains braces (GHSA-c6wh-w8c3-cv3g). The advisory lists every
-    # release before 14.0.6, the version the override above already pins for
-    # 9.x and later. The one 7.x copy left, 7.2.3, is reached only through
-    # globby 7.1.1, which pa11y-ci 5.0.0, the newest, asks for. Forcing glob
-    # 14 onto globby 7 is not a fix it can take: glob 14 drops the nonull
-    # option pa11y-ci passes, so a URL given on its command line would match
-    # nothing and be dropped. pa11y-ci calls globby.sync only on its command
-    # line arguments, and `pnpm run pa11y` passes none, so glob is never
-    # called, and globby passes an ignore list only for negated patterns.
-    # Remove this exception once pa11y-ci moves past globby 7 or glob 7 leaves
-    # the lockfile.
-    - GHSA-c6wh-w8c3-cv3g
 
 peerDependencyRules:
   allowedVersions:

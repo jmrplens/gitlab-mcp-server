@@ -13,9 +13,12 @@
  * pressed, and the two disagree the moment anybody uses the switch. This is the
  * same reason SiteTitle.astro inlines the mark instead of linking it.
  *
- * The dark copy is decorative: it carries the same information as the light
- * one, so it takes an empty alt and is hidden from assistive technology rather
- * than described twice.
+ * Both copies carry the same alternative text. Only one is ever displayed, and
+ * the other's `display: none` already keeps it out of the accessibility tree,
+ * so nothing is described twice. The dark copy used to take an empty alt and
+ * `aria-hidden`, which left a reader in the dark theme with no description at
+ * all, since the light copy is the hidden one there; html-validate 11.27 also
+ * refuses `aria-hidden` on an image whose empty alt gives it the role none.
  *
  * Sizing is stated on the elements so the page does not reflow when the files
  * land; the figures are all drawn on the same 900x500 canvas, whose last
@@ -50,8 +53,7 @@ const dark = `${base}/benchmarks/${lang}/${name}.dark.svg`;
 	<img
 		class="gm-chart-img gm-chart-dark"
 		src={dark}
-		alt=""
-		aria-hidden="true"
+		alt={alt}
 		width="900"
 		height="500"
 		loading="lazy"
