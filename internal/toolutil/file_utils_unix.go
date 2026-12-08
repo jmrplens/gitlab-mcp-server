@@ -35,8 +35,14 @@ func refuseWritableArchive(canonicalPath string, info os.FileInfo) (string, erro
 // read to any file this process can read. O_NOFOLLOW moves the refusal into the
 // open itself, where the kernel resolves the last component, so the check and
 // the use are one operation.
+//
+// The same swap can put a FIFO at the leaf, whose open for reading waits for a
+// writer, and no context reaches a blocked open(2). O_NONBLOCK makes that open
+// return at once, so the caller's Stat on the descriptor refuses what is not a
+// regular file; on a regular file the flag changes nothing, since reading one
+// never waits in the sense it governs.
 func openLeafNoFollow(path string) (*os.File, error) {
-	return os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW, 0) // the caller resolves the path through symlinks and confines it to the allowed directories
+	return os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0) // the caller resolves the path through symlinks and confines it to the allowed directories
 }
 
 // createNewLeafNoFollow creates path for writing, readable by the owner alone,

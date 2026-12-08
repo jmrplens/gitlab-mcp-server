@@ -15368,9 +15368,6 @@
           "classic": "api",
           "sites": [
             "groupimportexport.ImportFile"
-          ],
-          "sdk_methods": [
-            "GroupImportExport.ImportFile"
           ]
         }
       ],

@@ -14,10 +14,12 @@ import (
 	"maps"
 	"net/http"
 	"os"
+	"path/filepath"
 	"reflect"
 	"runtime"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -786,14 +788,15 @@ func TestImportFromFile_FilePathOpenError(t *testing.T) {
 }
 
 // TestImportFromFile_AnArchiveThatWillNotOpen_NamesTheOpen verifies an archive
-// that passed every check and still cannot be opened is reported as the open
-// that failed, and that nothing is sent. It reaches the branch through the
-// open seam, which is what lets it run as root, where the permission test
-// above has to skip.
+// that cannot be opened is reported under the operation with the open's
+// cause, and that nothing is sent. It reaches the branch through the open
+// seam, which is what lets it run as root, where the permission test above
+// has to skip; what the open itself says is held in toolutil.
 func TestImportFromFile_AnArchiveThatWillNotOpen_NamesTheOpen(t *testing.T) {
 	original := openArchive
 	t.Cleanup(func() { openArchive = original })
-	openArchive = func(string) (*os.File, error) { return nil, errors.New("too many open files") }
+	errOpen := errors.New("open archive project.tar.gz: too many open files")
+	openArchive = func(string) (*os.File, error) { return nil, errOpen }
 	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
 
 	archivePath := t.TempDir() + "/project.tar.gz"
@@ -801,8 +804,159 @@ func TestImportFromFile_AnArchiveThatWillNotOpen_NamesTheOpen(t *testing.T) {
 		t.Fatalf("write archive: %v", err)
 	}
 	_, err := ImportFromFile(t.Context(), client, ImportFromFileInput{FilePath: archivePath, Path: "imported"})
-	if err == nil || !strings.Contains(err.Error(), "open archive: too many open files") {
-		t.Fatalf("error = %v, want the open named with its cause", err)
+	if err == nil || !strings.HasPrefix(err.Error(), "import_from_file: ") || !errors.Is(err, errOpen) {
+		t.Fatalf("error = %v, want the open's failure under import_from_file", err)
+	}
+}
+
+// withUploadCeiling lowers the upload ceiling for one test and restores it
+// when the test ends.
+func withUploadCeiling(t *testing.T, maxSize int64) {
+	t.Helper()
+	original := toolutil.GetUploadConfig()
+	toolutil.SetUploadConfig(maxSize)
+	t.Cleanup(func() { toolutil.SetUploadConfig(original.MaxFileSize) })
+}
+
+// recordingUpload answers every request as GitLab answers an accepted
+// import, with the body given, and records by path the content of every
+// "file" part of the multipart body each one carries, so a test can tell an
+// archive that was never sent from one sent whole, and once. It runs on the
+// server's goroutine, so a body it cannot read is reported with t.Errorf.
+func recordingUpload(t *testing.T, sent *sync.Map, answer string) http.Handler {
+	t.Helper()
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer testutil.RespondJSON(w, http.StatusCreated, answer)
+		form, err := testutil.ReadMultipartForm(r, 1<<20)
+		if err != nil {
+			t.Errorf("parse multipart: %v", err)
+			return
+		}
+		var parts []string
+		for _, header := range form.File["file"] {
+			f, openErr := header.Open()
+			if openErr != nil {
+				t.Errorf("open the file part: %v", openErr)
+				return
+			}
+			content, readErr := io.ReadAll(f)
+			if err = errors.Join(readErr, f.Close()); err != nil {
+				t.Errorf("read the file part: %v", err)
+				return
+			}
+			parts = append(parts, string(content))
+		}
+		sent.Store(r.URL.Path, parts)
+	})
+}
+
+// growingArchive replaces the archive open with one that appends a byte to
+// the file first, which is a file that grows past the ceiling after its size
+// was checked and before it is read.
+func growingArchive(t *testing.T) {
+	t.Helper()
+	original := openArchive
+	t.Cleanup(func() { openArchive = original })
+	openArchive = func(name string) (*os.File, error) {
+		f, err := os.OpenFile(name, os.O_APPEND|os.O_WRONLY, 0)
+		if err != nil {
+			return nil, err
+		}
+		_, writeErr := f.WriteString("5")
+		if err = errors.Join(writeErr, f.Close()); err != nil {
+			return nil, err
+		}
+		return os.Open(name)
+	}
+}
+
+// TestImportFromFile_UploadCeiling_HoldsTheFileAndTheInlineArchive holds a
+// project import to the configured upload ceiling on both of its halves
+// (issue 2001), as a relation import is held: an archive one byte over it is
+// refused before anything is sent, whether it is named by file_path or
+// carried in content_base64, an inline archive well past it is refused by its
+// encoded length before it is decoded at all, and one at the ceiling is sent
+// whole and once.
+func TestImportFromFile_UploadCeiling_HoldsTheFileAndTheInlineArchive(t *testing.T) {
+	withUploadCeiling(t, 4)
+	dir := t.TempDir()
+	over := filepath.Join(dir, "over.tar.gz")
+	at := filepath.Join(dir, "at.tar.gz")
+	if err := errors.Join(os.WriteFile(over, []byte("12345"), 0o600), os.WriteFile(at, []byte("1234"), 0o600)); err != nil {
+		t.Fatalf("write archives: %v", err)
+	}
+	tests := []struct {
+		name    string
+		input   ImportFromFileInput
+		wantErr string
+	}{
+		{
+			name:    "an inline archive one byte over",
+			input:   ImportFromFileInput{Path: "app", ContentBase64: base64.StdEncoding.EncodeToString([]byte("12345"))},
+			wantErr: "import_from_file: decoded content is 5 bytes, exceeds maximum allowed size of 4 bytes",
+		},
+		{
+			// Sixteen base64 characters decode to as many as 12 bytes, past
+			// the slack of two the encoded length is allowed, so the payload
+			// is refused without being decoded.
+			name:    "an inline archive well past the ceiling",
+			input:   ImportFromFileInput{Path: "app", ContentBase64: base64.StdEncoding.EncodeToString([]byte("123456789012"))},
+			wantErr: "import_from_file: decoded content would exceed maximum allowed size of 4 bytes",
+		},
+		{
+			name:  "an inline archive at the ceiling",
+			input: ImportFromFileInput{Path: "app", ContentBase64: base64.StdEncoding.EncodeToString([]byte("1234"))},
+		},
+		{
+			name:    "a file one byte over",
+			input:   ImportFromFileInput{Path: "app", FilePath: over},
+			wantErr: "is 5 bytes, exceeds maximum allowed size of 4 bytes",
+		},
+		{
+			name:  "a file at the ceiling",
+			input: ImportFromFileInput{Path: "app", FilePath: at},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var sent sync.Map
+			client := testutil.NewTestClient(t, recordingUpload(t, &sent, `{"id":9,"path":"app","import_status":"scheduled"}`))
+			out, err := ImportFromFile(t.Context(), client, tt.input)
+			parts, wasSent := sent.Load("/api/v4/projects/import")
+			if tt.wantErr != "" {
+				if err == nil || !strings.HasPrefix(err.Error(), "import_from_file: ") || !strings.Contains(err.Error(), tt.wantErr) {
+					t.Fatalf("error = %v, want one of import_from_file naming %q", err, tt.wantErr)
+				}
+				if wasSent {
+					t.Fatal("the oversized archive was sent")
+				}
+				return
+			}
+			if err != nil || out.ID != 9 {
+				t.Fatalf("ImportFromFile() = %+v, %v; want the archive at the ceiling imported", out, err)
+			}
+			if !wasSent || !slices.Equal(parts.([]string), []string{"1234"}) {
+				t.Errorf("file parts sent = %q, want the whole archive once", parts)
+			}
+		})
+	}
+}
+
+// TestImportFromFile_ArchiveThatGrowsAfterItsCheck_IsRefusedBeforeAnyRequest
+// holds a file that grows past the ceiling between its size check and its
+// read to the ceiling as well: the read that crosses it fails the body
+// client-go builds, and GitLab is sent nothing.
+func TestImportFromFile_ArchiveThatGrowsAfterItsCheck_IsRefusedBeforeAnyRequest(t *testing.T) {
+	withUploadCeiling(t, 4)
+	growingArchive(t)
+	archive := filepath.Join(t.TempDir(), "project.tar.gz")
+	if err := os.WriteFile(archive, []byte("1234"), 0o600); err != nil {
+		t.Fatalf("write archive: %v", err)
+	}
+	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+	_, err := ImportFromFile(t.Context(), client, ImportFromFileInput{Path: "app", FilePath: archive})
+	if err == nil || !strings.Contains(err.Error(), "import_from_file: file exceeds maximum allowed size of 4 bytes") {
+		t.Fatalf("error = %v, want the read past the ceiling refused", err)
 	}
 }
 

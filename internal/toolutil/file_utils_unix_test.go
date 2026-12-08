@@ -9,12 +9,14 @@
 package toolutil
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 )
 
 // TestRefuseWritableArchive_GroupOrWorldWritable_IsRefused verifies an import
@@ -161,5 +163,100 @@ func TestOpenLeafNoFollow_SymlinkAtTheLeaf_Refused(t *testing.T) {
 	// readable, so they declined to follow rather than failing to find it.
 	if _, err := os.ReadFile(link); err != nil {
 		t.Errorf("the symlink target became unreadable, so the refusals above prove nothing: %v", err)
+	}
+}
+
+// changeAfterTheCheck makes the stat [checkImportArchive] runs on archive
+// report the regular file it holds and then lets change act on the path,
+// which is the window between an import archive's checks and its open that a
+// local user able to write in the archive's directory has.
+func changeAfterTheCheck(t *testing.T, archive string, change func(path string) error) {
+	t.Helper()
+	canonical, err := filepath.EvalSymlinks(archive)
+	if err != nil {
+		t.Fatal(err)
+	}
+	replaceForTest(t, &lstatResolved, func(name string) (os.FileInfo, error) {
+		info, statErr := os.Lstat(name)
+		if statErr != nil || name != canonical {
+			return info, statErr
+		}
+		if changeErr := change(name); changeErr != nil {
+			return nil, changeErr
+		}
+		return info, nil
+	})
+}
+
+// TestOpenImportArchive_ASwapAfterTheCheck_IsRefused verifies an import
+// archive changed between its checks and its open is refused, through the
+// real open, and nothing of what replaced it is handed over: a symlink to a
+// file this process can read, which the open declines to follow, a FIFO,
+// which the open does not wait on and the descriptor check refuses as
+// another file, and the same file made group-writable, which the permission
+// check on the descriptor refuses. A FIFO opened for reading would wait for
+// a writer with no deadline that reaches it, so the open is given ten
+// seconds and then the FIFO is opened for writing, which releases a blocked
+// reader, rather than hanging the suite.
+func TestOpenImportArchive_ASwapAfterTheCheck_IsRefused(t *testing.T) {
+	secret := filepath.Join(t.TempDir(), "secret.tar.gz")
+	if err := os.WriteFile(secret, []byte("not the archive"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		name   string
+		change func(path string) error
+		want   string
+	}{
+		{
+			name:   "a symlink to another file",
+			change: func(path string) error { return errors.Join(os.Remove(path), os.Symlink(secret, path)) },
+			want:   "open archive ",
+		},
+		{
+			name:   "a FIFO",
+			change: func(path string) error { return errors.Join(os.Remove(path), syscall.Mkfifo(path, 0o600)) },
+			want:   "was replaced after it was checked",
+		},
+		{
+			name:   "the same file made group-writable",
+			change: func(path string) error { return os.Chmod(path, 0o620) }, //nolint:gosec // Intentionally makes the archive group-writable for the refusal under test.
+			want:   "group/world-writable",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			archive := filepath.Join(t.TempDir(), "export.tar.gz")
+			if err := os.WriteFile(archive, []byte("1234"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			changeAfterTheCheck(t, archive, tt.change)
+			type opened struct {
+				f   *os.File
+				err error
+			}
+			done := make(chan opened, 1)
+			go func() {
+				f, err := OpenImportArchive(archive)
+				done <- opened{f: f, err: err}
+			}()
+			var got opened
+			select {
+			case got = <-done:
+			case <-time.After(10 * time.Second):
+				t.Error("OpenImportArchive() blocked on what replaced the archive")
+				if w, err := os.OpenFile(archive, os.O_WRONLY|syscall.O_NONBLOCK, 0); err == nil {
+					_ = w.Close()
+				}
+				got = <-done
+			}
+			if got.f != nil {
+				_ = got.f.Close()
+				t.Fatalf("OpenImportArchive() handed over %s, want what replaced the archive refused", got.f.Name())
+			}
+			if got.err == nil || !strings.Contains(got.err.Error(), tt.want) {
+				t.Errorf("OpenImportArchive() error = %v, want one saying %q", got.err, tt.want)
+			}
+		})
 	}
 }

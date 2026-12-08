@@ -579,8 +579,9 @@ FLAGS
                             refused
   -tier string              Force licensing tier: free|ce|premium|ultimate; omit to detect per server entry
   -ignore-scopes            Skip the scope filter and read_api narrowing; read_api is still the minimum (default false)
-  -upload-max-file-size s   Largest local file the upload and file-read tools accept: a byte count, or one
-                            with a KB, MB or GB suffix (default 2GB, at most 1024GB)
+  -upload-max-file-size s   Largest local file the upload and file-read tools accept, an import archive
+                            included: a byte count, or one with a KB, MB or GB suffix (default 2GB, at most
+                            1024GB)
 
   The GitLab token has no flag, on purpose: a token on a command line is
   visible to every user on the machine through ps and lands in shell history.
@@ -708,8 +709,9 @@ ENVIRONMENT VARIABLES (stdio mode)
                                     to exclude, on every surface (default empty)
   GITLAB_MCP_IGNORE_SCOPES          Skip the scope filter and read_api narrowing; read_api is still
                                     the minimum (default false)
-  GITLAB_MCP_UPLOAD_MAX_FILE_SIZE   Largest local file the upload and file-read tools accept: a byte
-                                    count, or one with a KB, MB or GB suffix (default 2GB, at most 1024GB)
+  GITLAB_MCP_UPLOAD_MAX_FILE_SIZE   Largest local file the upload and file-read tools accept, an import
+                                    archive included: a byte count, or one with a KB, MB or GB suffix
+                                    (default 2GB, at most 1024GB)
   GITLAB_MCP_RATE_LIMIT_RPS         Per-credential rate limit on every call that reaches GitLab, plus
                                     tools/list on a bucket refilled a tenth as fast and on the one the
                                     whole process shares (default 0, disabled)

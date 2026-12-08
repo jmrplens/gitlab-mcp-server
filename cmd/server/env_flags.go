@@ -66,7 +66,7 @@ var envBackedFlags = []struct {
 	{
 		flagName: "upload-max-file-size",
 		envName:  "GITLAB_MCP_UPLOAD_MAX_FILE_SIZE",
-		usage:    "Largest local file the upload and file-read tools accept: a byte count, or one with a KB, MB or GB suffix (default 2GB, at most 1024GB)",
+		usage:    "Largest local file the upload and file-read tools accept, an import archive included: a byte count, or one with a KB, MB or GB suffix (default 2GB, at most 1024GB)",
 	},
 	{
 		flagName: "yolo-mode",

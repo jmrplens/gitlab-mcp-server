@@ -10,6 +10,7 @@ import (
 	"bytes"
 	"encoding/base64"
 	"errors"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -140,27 +141,231 @@ func TestImportFile_Success(t *testing.T) {
 	}
 }
 
-// TestImportFile_APIError verifies that ImportFile returns a wrapped error when the GitLab API responds with an error status.
-// The test exercises the GET path of the underlying GitLab API call.
-// It asserts that the returned error is wrapped and contains a useful hint.
+// TestImportFile_APIError verifies that ImportFile wraps a GitLab refusal
+// under its operation, and that the hint about the archive follows a 400,
+// which is how GitLab refuses an archive it cannot import, and no other
+// status: a 403 is a refusal of the caller, which the archive cannot fix.
 func TestImportFile_APIError(t *testing.T) {
-	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusForbidden)
-	})
-	client := testutil.NewTestClient(t, handler)
+	const archiveHint = "verify the file path points to a valid .tar.gz group export archive"
+	tests := []struct {
+		name     string
+		status   int
+		wantHint bool
+	}{
+		{name: "a 400 names the archive", status: http.StatusBadRequest, wantHint: true},
+		{name: "a 403 does not", status: http.StatusForbidden},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, tt.status, `{"message":"refused"}`)
+			}))
+			tmpFile := filepath.Join(t.TempDir(), "export.tar.gz")
+			if err := os.WriteFile(tmpFile, []byte("fake"), 0o600); err != nil {
+				t.Fatal(err)
+			}
 
-	tmpFile := filepath.Join(t.TempDir(), "export.tar.gz")
-	if err := os.WriteFile(tmpFile, []byte("fake"), 0o600); err != nil {
+			_, err := ImportFile(t.Context(), client, ImportFileInput{Name: "test-group", Path: "test-group", File: tmpFile})
+			if err == nil || !strings.HasPrefix(err.Error(), "import_group_file: ") {
+				t.Fatalf("error = %v, want the refusal under import_group_file", err)
+			}
+			if got := strings.Contains(err.Error(), archiveHint); got != tt.wantHint {
+				t.Errorf("error = %v; carries the archive hint = %t, want %t", err, got, tt.wantHint)
+			}
+		})
+	}
+}
+
+// withUploadCeiling lowers the upload ceiling for one test and restores it
+// when the test ends.
+func withUploadCeiling(t *testing.T, maxSize int64) {
+	t.Helper()
+	original := toolutil.GetUploadConfig()
+	toolutil.SetUploadConfig(maxSize)
+	t.Cleanup(func() { toolutil.SetUploadConfig(original.MaxFileSize) })
+}
+
+// sentArchive is what one group import carried in its multipart body: the
+// content of every "file" part, and the file name of the first.
+type sentArchive struct {
+	parts    []string
+	filename string
+}
+
+// recordingImport answers the group import as GitLab accepts one and records
+// the file parts of the request, so a test can compare what was sent with the
+// archive byte for byte. It runs on the server's goroutine, so a body it
+// cannot read is reported with t.Errorf.
+func recordingImport(t *testing.T, sent *atomic.Pointer[sentArchive]) http.HandlerFunc {
+	t.Helper()
+	return func(w http.ResponseWriter, r *http.Request) {
+		defer w.WriteHeader(http.StatusAccepted)
+		form, err := testutil.ReadMultipartForm(r, 1<<20)
+		if err != nil {
+			t.Errorf("parse multipart: %v", err)
+			return
+		}
+		got := &sentArchive{}
+		for _, header := range form.File["file"] {
+			if got.filename == "" {
+				got.filename = header.Filename
+			}
+			f, openErr := header.Open()
+			if openErr != nil {
+				t.Errorf("open the file part: %v", openErr)
+				return
+			}
+			content, readErr := io.ReadAll(f)
+			if err = errors.Join(readErr, f.Close()); err != nil {
+				t.Errorf("read the file part: %v", err)
+				return
+			}
+			got.parts = append(got.parts, string(content))
+		}
+		sent.Store(got)
+	}
+}
+
+// TestImportFile_UploadCeiling_RefusesAnArchiveOverItBeforeAnyRequest holds a
+// group import to the configured upload ceiling (issue 2001): an archive one
+// byte over it is refused by its size before anything is sent, and one at the
+// ceiling is sent whole, once, under its own file name.
+func TestImportFile_UploadCeiling_RefusesAnArchiveOverItBeforeAnyRequest(t *testing.T) {
+	withUploadCeiling(t, 4)
+	tests := []struct {
+		name    string
+		content string
+		wantErr string
+	}{
+		{name: "one byte over", content: "12345", wantErr: "is 5 bytes, exceeds maximum allowed size of 4 bytes"},
+		{name: "at the ceiling", content: "1234"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var sent atomic.Pointer[sentArchive]
+			client := testutil.NewTestClient(t, recordingImport(t, &sent))
+			// Not export.tar.gz, the name a relation import sends whatever
+			// its file is called, so the archive's own name is what is held.
+			archive := filepath.Join(t.TempDir(), "group-backup.tar.gz")
+			if err := os.WriteFile(archive, []byte(tt.content), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			_, err := ImportFile(t.Context(), client, ImportFileInput{Name: "g", Path: "g", File: archive})
+			got := sent.Load()
+			if tt.wantErr != "" {
+				if err == nil || !strings.HasPrefix(err.Error(), "import_group_file: ") || !strings.Contains(err.Error(), tt.wantErr) {
+					t.Fatalf("error = %v, want the archive refused by its size", err)
+				}
+				if got != nil {
+					t.Fatal("the oversized archive was sent")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("ImportFile() error: %v", err)
+			}
+			if got == nil || !slices.Equal(got.parts, []string{tt.content}) || got.filename != "group-backup.tar.gz" {
+				t.Errorf("archive sent = %+v, want the whole archive once as group-backup.tar.gz", got)
+			}
+		})
+	}
+}
+
+// TestImportFile_ArchiveThatGrowsAfterItsCheck_IsRefusedBeforeAnyRequest
+// holds a file that grows past the ceiling after its open was checked and
+// before it is read to the ceiling as well, which client-go's own ImportFile,
+// opening the path again and reading all of it, could not: the read that
+// crosses it fails the body before it is built, and GitLab is sent nothing.
+func TestImportFile_ArchiveThatGrowsAfterItsCheck_IsRefusedBeforeAnyRequest(t *testing.T) {
+	withUploadCeiling(t, 4)
+	original := openArchive
+	t.Cleanup(func() { openArchive = original })
+	openArchive = func(name string) (*os.File, error) {
+		opened, err := original(name)
+		if err != nil {
+			return nil, err
+		}
+		w, err := os.OpenFile(opened.Name(), os.O_APPEND|os.O_WRONLY, 0)
+		if err != nil {
+			return nil, errors.Join(err, opened.Close())
+		}
+		_, writeErr := w.WriteString("5")
+		if err = errors.Join(writeErr, w.Close()); err != nil {
+			return nil, errors.Join(err, opened.Close())
+		}
+		return opened, nil
+	}
+	archive := filepath.Join(t.TempDir(), "export.tar.gz")
+	if err := os.WriteFile(archive, []byte("1234"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+	_, err := ImportFile(t.Context(), client, ImportFileInput{Name: "g", Path: "g", File: archive})
+	if err == nil || err.Error() != "import_group_file: file exceeds maximum allowed size of 4 bytes" {
+		t.Fatalf("error = %v, want the read past the ceiling refused", err)
+	}
+}
 
-	_, err := ImportFile(t.Context(), client, ImportFileInput{
-		Name: "test-group",
-		Path: "test-group",
-		File: tmpFile,
-	})
-	if err == nil {
-		t.Fatal(errExpectedErr)
+// TestImportFile_RefusesBeforeAnyRequest holds the refusals that come before
+// anything is sent: a name or a path left empty, named in words, an archive
+// that will not open, and one that opens and will not read, each carrying
+// the failure that stopped it under the operation.
+func TestImportFile_RefusesBeforeAnyRequest(t *testing.T) {
+	archive := filepath.Join(t.TempDir(), "export.tar.gz")
+	if err := os.WriteFile(archive, []byte("fake-archive"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		name    string
+		input   ImportFileInput
+		open    func(original func(string) (*os.File, error)) func(string) (*os.File, error)
+		wantErr string
+		wantIs  error
+	}{
+		{name: "no name", input: ImportFileInput{Name: " ", Path: "g", File: archive}, wantErr: "name"},
+		{name: "no path", input: ImportFileInput{Name: "g", Path: "", File: archive}, wantErr: "path"},
+		{
+			name:  "an archive that will not open",
+			input: ImportFileInput{Name: "g", Path: "g", File: archive},
+			open: func(func(string) (*os.File, error)) func(string) (*os.File, error) {
+				return func(string) (*os.File, error) { return nil, os.ErrPermission }
+			},
+			wantIs: os.ErrPermission,
+		},
+		{
+			// A file handed over already closed fails its first read on every
+			// platform, which is an archive that passed its checks and cannot
+			// be read.
+			name:  "an archive that will not read",
+			input: ImportFileInput{Name: "g", Path: "g", File: archive},
+			open: func(original func(string) (*os.File, error)) func(string) (*os.File, error) {
+				return func(name string) (*os.File, error) {
+					f, err := original(name)
+					if err != nil {
+						return nil, err
+					}
+					return f, f.Close()
+				}
+			},
+			wantIs: os.ErrClosed,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if tt.open != nil {
+				original := openArchive
+				t.Cleanup(func() { openArchive = original })
+				openArchive = tt.open(original)
+			}
+			client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+			_, err := ImportFile(t.Context(), client, tt.input)
+			if err == nil || !strings.HasPrefix(err.Error(), "import_group_file: ") || !strings.Contains(err.Error(), tt.wantErr) {
+				t.Fatalf("error = %v, want one naming %q", err, tt.wantErr)
+			}
+			if tt.wantIs != nil && !errors.Is(err, tt.wantIs) {
+				t.Errorf("error = %v, want it to carry %v", err, tt.wantIs)
+			}
+		})
 	}
 }
 
@@ -351,31 +556,42 @@ func TestImportFile_CancelledContext(t *testing.T) {
 	}
 }
 
-// TestImportFile_ParentID_IsSentOnlyWhenTheCallerNamedOne verifies that the
-// parent group a caller names reaches GitLab in the multipart body, and that a
-// caller who names none has no parent_id sent on their behalf.
+// TestImportFile_ParentAndOrganization_AreSentOnlyWhenTheCallerNamedThem
+// verifies that the parent group and the organization a caller names reach
+// GitLab in the multipart body, and that a caller who names neither has no
+// parent_id or organization_id sent on their behalf.
 //
 // parent_id is the whole difference between a group imported at the top level
-// and one nested under an existing group, and nothing in the answer says which
-// happened: GitLab acknowledges an import with an empty 202 whatever the
-// archive lands under, and the group itself is built asynchronously afterwards.
-// A handler that dropped the field would therefore report the import started,
-// truthfully, while the caller's group appeared somewhere they never asked for.
-// Asserting the request rather than the result is the only place that shows.
-func TestImportFile_ParentID_IsSentOnlyWhenTheCallerNamedOne(t *testing.T) {
-	parentID := int64(42)
+// and one nested under an existing group, and organization_id the difference
+// between the organization the caller asked for and the one GitLab defaults
+// to, and nothing in the answer says which happened: GitLab acknowledges an
+// import with an empty 202 whatever the archive lands under, and the group
+// itself is built asynchronously afterwards. A handler that dropped either
+// field would therefore report the import started, truthfully, while the
+// caller's group appeared somewhere they never asked for. Asserting the
+// request rather than the result is the only place that shows. The two IDs
+// differ, so a handler sending one under the other's name is visible.
+func TestImportFile_ParentAndOrganization_AreSentOnlyWhenTheCallerNamedThem(t *testing.T) {
+	parentID, organizationID := int64(42), int64(7)
 	tests := []struct {
-		name     string
-		parentID *int64
-		wantSent string
+		name           string
+		parentID       *int64
+		organizationID *int64
+		want           importForm
 	}{
-		{name: "a caller naming a parent group has it sent", parentID: &parentID, wantSent: "42"},
-		{name: "a caller naming no parent group has none sent", parentID: nil, wantSent: ""},
+		{name: "a caller naming a parent group has it sent", parentID: &parentID, want: importForm{parentID: "42"}},
+		{name: "a caller naming an organization has it sent", organizationID: &organizationID, want: importForm{organizationID: "7"}},
+		{
+			name:     "a caller naming both has both sent",
+			parentID: &parentID, organizationID: &organizationID,
+			want: importForm{parentID: "42", organizationID: "7"},
+		},
+		{name: "a caller naming neither has neither sent"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var served atomic.Bool
-			client := testutil.NewTestClient(t, importFormHandler(t, &served, tt.wantSent))
+			client := testutil.NewTestClient(t, importFormHandler(t, &served, tt.want))
 
 			tmpFile := filepath.Join(t.TempDir(), "export.tar.gz")
 			if err := os.WriteFile(tmpFile, []byte("fake-archive"), 0o600); err != nil {
@@ -383,10 +599,11 @@ func TestImportFile_ParentID_IsSentOnlyWhenTheCallerNamedOne(t *testing.T) {
 			}
 
 			out, err := ImportFile(t.Context(), client, ImportFileInput{
-				Name:     importedGroupName,
-				Path:     importedGroupPath,
-				File:     tmpFile,
-				ParentID: tt.parentID,
+				Name:           importedGroupName,
+				Path:           importedGroupPath,
+				File:           tmpFile,
+				ParentID:       tt.parentID,
+				OrganizationID: tt.organizationID,
 			})
 			if err != nil {
 				t.Fatalf("ImportFile() error: %v", err)
@@ -401,21 +618,29 @@ func TestImportFile_ParentID_IsSentOnlyWhenTheCallerNamedOne(t *testing.T) {
 	}
 }
 
-// The name and path TestImportFile_ParentID_IsSentOnlyWhenTheCallerNamedOne
-// asks for. They differ from each other so that a handler swapping the two
+// The name and path
+// TestImportFile_ParentAndOrganization_AreSentOnlyWhenTheCallerNamedThem asks
+// for. They differ from each other so that a handler swapping the two
 // multipart fields is visible.
 const (
 	importedGroupName = "child-group"
 	importedGroupPath = "child-path"
 )
 
+// importForm is what a group import's optional form fields should carry, each
+// empty for a caller that did not name it.
+type importForm struct {
+	parentID       string
+	organizationID string
+}
+
 // importFormHandler answers the group import endpoint and asserts the multipart
-// body carries what the caller asked for, with wantParentID empty for a caller
-// that named no parent. It records having served the request in served, so a
-// request that never arrived is a failure rather than a silently unasserted
-// pass. Assertions here run on the server's goroutine, so they report with
-// t.Errorf and answer deterministically instead of aborting it.
-func importFormHandler(t *testing.T, served *atomic.Bool, wantParentID string) http.HandlerFunc {
+// body carries what the caller asked for. It records having served the
+// request in served, so a request that never arrived is a failure rather than
+// a silently unasserted pass. Assertions here run on the server's goroutine,
+// so they report with t.Errorf and answer deterministically instead of
+// aborting it.
+func importFormHandler(t *testing.T, served *atomic.Bool, want importForm) http.HandlerFunc {
 	t.Helper()
 	return func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/api/v4/groups/import" || r.Method != http.MethodPost {
@@ -430,8 +655,11 @@ func importFormHandler(t *testing.T, served *atomic.Bool, wantParentID string) h
 			t.Errorf("parse multipart: %v", err)
 			return
 		}
-		if got := testutil.FormValue(form, "parent_id"); got != wantParentID {
-			t.Errorf("parent_id sent = %q, want %q", got, wantParentID)
+		if got := testutil.FormValue(form, "parent_id"); got != want.parentID {
+			t.Errorf("parent_id sent = %q, want %q", got, want.parentID)
+		}
+		if got := testutil.FormValue(form, "organization_id"); got != want.organizationID {
+			t.Errorf("organization_id sent = %q, want %q", got, want.organizationID)
 		}
 		if got := testutil.FormValue(form, "name"); got != importedGroupName {
 			t.Errorf("name sent = %q, want %q", got, importedGroupName)

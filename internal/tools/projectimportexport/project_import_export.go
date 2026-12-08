@@ -4,14 +4,11 @@
 package projectimportexport
 
 import (
-	"bytes"
 	"context"
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
-	"os"
 	"time"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
@@ -384,10 +381,9 @@ func importStatusToOutput(s *gl.ImportStatus) ImportStatusOutput {
 	return out
 }
 
-// openArchive opens an import archive that already passed every check. It is
-// a variable so a test can take the branch where the open fails anyway, which
-// a real file reaches only through a permission root does not lack.
-var openArchive = os.Open
+// openArchive opens and checks an import archive. It is a variable so a test
+// can make the open or the read fail, or the file grow after it was checked.
+var openArchive = toolutil.OpenImportArchive
 
 // importTarget names where an import is aimed, for the confirmation: the
 // path under the namespace the call names, or the path alone when it names
@@ -417,25 +413,15 @@ func ImportFromFile(ctx context.Context, client *gitlabclient.Client, input Impo
 		return ImportStatusOutput{}, err
 	}
 
-	var archiveReader io.Reader
-	if hasFilePath {
-		archivePath, err := toolutil.CanonicalImportArchivePath(input.FilePath)
-		if err != nil {
-			return ImportStatusOutput{}, toolutil.WrapErrWithMessage("import_from_file", err)
-		}
-		file, err := openArchive(archivePath) // archivePath is canonicalized, extension-checked, regular-file checked, and constrained to the allowed import directories by CanonicalImportArchivePath above.
-		if err != nil {
-			return ImportStatusOutput{}, toolutil.WrapErrWithMessage("import_from_file", fmt.Errorf("open archive: %w", err))
-		}
-		defer file.Close()
-		archiveReader = file
-	} else {
-		decoded, err := base64.StdEncoding.DecodeString(input.ContentBase64)
-		if err != nil {
-			return ImportStatusOutput{}, toolutil.WrapErrWithMessage("import_from_file", fmt.Errorf("invalid base64: %w", err))
-		}
-		archiveReader = bytes.NewReader(decoded)
+	// The archive is read as a relation import reads it, under the upload
+	// ceiling on both halves (issue 2001): an inline archive is measured
+	// before it is decoded, and a file is refused by the size it reports and
+	// again by the read that crosses the ceiling.
+	archiveReader, closeArchive, err := archiveContent("import_from_file", input.FilePath, input.ContentBase64)
+	if err != nil {
+		return ImportStatusOutput{}, err
 	}
+	defer closeArchive()
 
 	opts := &gl.ImportFileOptions{}
 	if input.Namespace != "" {
@@ -455,6 +441,12 @@ func ImportFromFile(ctx context.Context, client *gitlabclient.Client, input Impo
 	}
 
 	status, _, err := client.GL().ProjectImportExport.ImportFromFile(archiveReader, opts, gl.WithContext(ctx))
+	// client-go copies the archive into the body it builds before sending
+	// anything, so a file that grew past the ceiling after it was checked
+	// fails that copy and nothing reaches GitLab.
+	if tooLarge := (toolutil.ArchiveTooLargeError{}); errors.As(err, &tooLarge) {
+		return ImportStatusOutput{}, fmt.Errorf("import_from_file: %w", err)
+	}
 	if err != nil {
 		return ImportStatusOutput{}, toolutil.WrapErrWithStatusHint("import_from_file", err, http.StatusBadRequest,
 			"archive must be a valid GitLab project export (.tar.gz from project.export_download); namespace must exist and you need create-project permission there; path must be unique unless overwrite=true")

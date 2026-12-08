@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"io"
+	"strings"
 )
 
 // validateFileOrBase64 enforces the mutually-exclusive file_path /
@@ -110,10 +111,19 @@ func DecodeBase64Upload(op, contentBase64 string) ([]byte, error) {
 // limit is checked against base64.DecodedLen before decoding, so an
 // oversized payload is rejected without allocating its decoded form; the
 // exact post-decode check covers the padding slack DecodedLen overestimates.
+// The carriage returns and line feeds of a wrapped payload are left out of the
+// estimate, since DecodeString skips them and they decode to nothing, and
+// removed before decoding: DecodeString sizes its buffer from the length it
+// is handed, line breaks included, so a payload padded with megabytes of them
+// would otherwise allocate a multiple of the ceiling after passing the check.
 func decodeBase64Content(op, contentBase64 string) ([]byte, error) {
 	maxSize := GetUploadConfig().MaxFileSize
-	if maxSize > 0 && int64(base64.StdEncoding.DecodedLen(len(contentBase64))) > maxSize+2 {
+	encoded := len(contentBase64) - strings.Count(contentBase64, "\r") - strings.Count(contentBase64, "\n")
+	if maxSize > 0 && int64(base64.StdEncoding.DecodedLen(encoded)) > maxSize+2 {
 		return nil, fmt.Errorf("%s: decoded content would exceed maximum allowed size of %d bytes", op, maxSize)
+	}
+	if encoded != len(contentBase64) {
+		contentBase64 = strings.NewReplacer("\r", "", "\n", "").Replace(contentBase64)
 	}
 	decoded, err := base64.StdEncoding.DecodeString(contentBase64)
 	if err != nil {

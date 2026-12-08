@@ -27,7 +27,9 @@ func refuseWritableArchive(canonicalPath string, _ os.FileInfo) (string, error) 
 // unix is refused here only by the caller's Lstat before the open and its Stat
 // on the descriptor after it. Both still run, and both still catch a leaf that
 // is not a regular file; what is missing is the guarantee that the file opened
-// is the file that was checked.
+// is the file that was checked, which [OpenImportArchive] restores for an
+// import archive by holding the descriptor to the file its checks read with
+// [os.SameFile].
 func openLeafNoFollow(path string) (*os.File, error) {
 	return os.Open(path) // the caller resolves the path through symlinks and confines it to the allowed directories
 }
