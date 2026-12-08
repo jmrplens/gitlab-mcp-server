@@ -128,6 +128,34 @@ project's incoming neighbors fail on an answer with no row, and the
 `SKIP` and `LIMIT` page is held to the second fixture project by id and to
 its `has_more`.
 
+The four subtests that read the fixture merge request
+(`MergeRequest_in_kg_fixtures`, `Traversal_project_to_merge_requests`,
+`Aggregation_grouped_by_node_with_relationship` and
+`Traversal_merge_request_with_diff_property`) skip instead of failing on an
+answer with no row in one case alone: the setup could not make the merge
+request as the token's role (see [As a Developer](#as-a-developer)). Before
+it skips, the suite asks GitLab, outside the Orbit handlers, for the merge
+requests from `feature/restock-helper` of `kg-fixtures` itself into `main`,
+for the token's role there (`Project.maxAccessLevel`) and for `main`'s
+`developers_can_push` and `developers_can_merge`. It skips only when GitLab
+holds no such merge request, the role is Developer, and `main` does not let
+Developers push or does not let them merge. The skip names the role and what
+`main` withholds. Every other empty answer still fails, each with GitLab's
+answer beside it:
+
+- a merge request GitLab holds, in any state, whose absence from the graph
+  is then the index's;
+- a Maintainer, or a Developer whom `main` lets push and merge, either of
+  whom the setup could have made it as;
+- a role below Developer;
+- no `main`, no role, or a failure to ask.
+
+`TestMergedFixtureRun_AnAnswerWithNoRow_SkipsOnlyWhenGitLabWithheldTheMergeRequest`
+holds that decision against a stand-in, without a token. Nothing else in
+the suite needs more than the Developer role, so nothing else skips for
+it. A fixture project that is missing still fails, because a Maintainer
+creates the projects.
+
 ## Reproducing the fixtures
 
 ```bash
@@ -167,8 +195,10 @@ the first page. The merge
 is asked for once GitLab has finished checking the merge request
 (`detailed_merge_status`), read every two seconds for at most 60 reads
 (`ORBIT_FIXTURES_MERGE_POLL_SECONDS` sets the seconds between two), and
-a run whose merge GitLab refuses or answers with the merge request still
-unmerged stops with GitLab's answer. Before that fix the setup script treated a
+a run whose merge GitLab fails or answers with the merge request still
+unmerged stops with GitLab's answer, while a merge GitLab refuses the token
+for lack of permission is left undone and listed (see
+[As a Developer](#as-a-developer)). Before that fix the setup script treated a
 merge request in any state as provisioned and asked for the merge with a
 `POST`, a route GitLab does not have (the merge is a `PUT`), without
 reading the answer, which is how the first fixture merge request on
@@ -189,6 +219,70 @@ again before anything is written.
 and `make test-e2e-gitlab-com` hand this setting and the others on from
 their command line, else the environment, else `.env` (see the
 orchestrator below).
+
+### As a Developer
+
+Under `gitlab-community` the fixture projects are created by a Maintainer
+of the subgroup, and the fixture account holds the Developer role in them
+(issue 2019). The setup works on projects somebody else created:
+
+- A project holding GitLab's README alone has that README replaced by the
+  fixture's in the commit that adds the fixture tree.
+- An empty repository (`empty_repo`) is not read. The setup gives it the
+  whole fixture tree as the first commit of `main`, through the commits API.
+- A visibility the project already holds is not set again.
+
+A step GitLab refuses the token for lack of permission does not stop the
+run. The refusal is a `401` or `403`, or, for a project creation, the `400`
+GitLab answers in a namespace the account may not create projects in. The
+setup names the step, the project and the role or setting it takes, and
+skips the steps that depend on it:
+
+- A project it could not create gets none of its labels, milestone, issues
+  or environments.
+- A project whose commit of the fixture files was refused keeps its
+  visibility, since files come before visibility: a project is not made
+  public without its `LICENSE`.
+- No fixture merge request is opened when `main` lacks
+  `src/acme/orders/fulfillment.py`, the file it changes, because its commit
+  was refused. A refused commit of other files, a `LICENSE` alone, does not
+  stop it.
+
+The rest goes on: `security-fixtures` is still reconciled after a
+refusal in `kg-fixtures`. The run ends with a `Not done` list of every step
+left undone and why, and exits `3`, or `0` with `-allow-refused`. Any other
+failure stops the run with exit code `1`, as before.
+
+The refusals a Developer meets, and what each needs:
+
+| Step                                             | What GitLab asks for                                                                                              |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| Create the project                               | The role the group's *Roles allowed to create projects* setting names: an Owner creates it, with a README         |
+| Set the visibility                               | Maintainer or above in the project                                                                                |
+| Commit the fixture files to `main`               | A role `main`'s protection lists under *Allowed to push and merge*                                                |
+| First commit of an empty repository              | A role the group's default branch protection lets push the first commit; or a Maintainer creates it with a README |
+| Merge the fixture merge request into `main`      | A role `main`'s protection lists under *Allowed to merge*                                                         |
+| Labels and the milestone                         | Reporter or above                                                                                                 |
+| Environments, the branch push, the merge request | Developer or above                                                                                                |
+
+So a Developer provisions everything once a Maintainer has created the two
+projects, made them public, and let Developers push to and merge into
+`main`; the default protection of `main` lets only Maintainers do either.
+While GitLab holds no fixture merge request and the token is a Developer
+whom `main` does not let push or merge, the four live subtests that read the
+merge request skip with that reason. Once a merge request exists, in any
+state, they no longer skip: an answer with a row passes, and an empty answer
+fails (see [What the tests need](#what-the-tests-need)).
+`make test-e2e-gitlab-com` runs the setup with `-allow-refused`
+(`ORBIT_SETUP_FLAGS`) so that the chain goes on to the indexer wait, the
+live tests and the record. `make orbit-setup-fixtures` alone fails on a
+step left undone. Pass `ORBIT_SETUP_FLAGS=-allow-refused` to it to have it
+succeed all the same.
+
+`make gen-orbit-record` needs nothing a Developer lacks. It reads the six
+Orbit routes and queries `kg-fixtures` by path. It reads neither the merge
+request nor anything the merge adds, and a Developer of `community-members`
+read the `READY` index and queried it on 2026-12-07.
 
 ### What the setup creates
 
@@ -465,7 +559,7 @@ ORBIT_FIXTURES_NAMESPACE=acme-research \
 
 ## Orchestrator: `make test-e2e-gitlab-com`
 
-The `make test-e2e-gitlab-com` target chains its sub-targets in order. The first three must succeed (in order) before the live tests run; `orbit-wait-indexer` proceeds with a warning if the indexer does not catch up in time, so the live tests are the source of truth for end-to-end readiness. A `sequenceDiagram` is the right tool here because the five Orbit sub-targets share a single `.env`-driven state, the make process is the actor that runs them, and the diagram clarifies that `orbit-ensure-token` is a prerequisite of every other Orbit step (it is listed as a dependency of the four that follow it, even though it only appears once in the visible top-level chain).
+The `make test-e2e-gitlab-com` target chains its sub-targets in order. The first three must succeed (in order) before the live tests run; `orbit-wait-indexer` proceeds with a warning if the indexer does not catch up in time, so the live tests are the source of truth for end-to-end readiness. The setup runs there with `-allow-refused`, so a step GitLab refuses the account for lack of permission, which it lists, does not stop the chain either ([As a Developer](#as-a-developer)). A `sequenceDiagram` is the right tool here because the five Orbit sub-targets share a single `.env`-driven state, the make process is the actor that runs them, and the diagram clarifies that `orbit-ensure-token` is a prerequisite of every other Orbit step (it is listed as a dependency of the four that follow it, even though it only appears once in the visible top-level chain).
 
 The four sub-targets that read a fixture setting (`orbit-setup-fixtures`, `orbit-wait-indexer`, `orbit-run-live-tests` and `gen-orbit-record`) take each of `ORBIT_FIXTURES_NAMESPACE`, `ORBIT_FIXTURES_GITLAB_URL`, `ORBIT_FIXTURES_MIRROR`, `ORBIT_FIXTURES_INDEXER_TIMEOUT` and `ORBIT_FIXTURES_VISIBILITY` from the make command line, then the environment, then `.env`, and only then from the Makefile's default. Each recipe sources `.env` after make has written its text, so the `orbit_setting` function of the `Makefile` writes the shell expression that makes that choice; before issue 1535 a setting `.env` alone gave was replaced by the default, and the setup, the indexer wait, the live suite and the recording all went to `jmrp-oss/orbit-fixtures` without a word. `TestOrbitTargets_FixtureSettings_CommandLineThenEnvironmentThenDotEnv` in `cmd/gen_orbit_record` renders each recipe with `make -n` and runs it against stand-ins to hold that order.
 

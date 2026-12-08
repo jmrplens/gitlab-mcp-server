@@ -96,11 +96,13 @@ func setupCase(t *testing.T, routes map[string]goldenRoute, failGit string, chan
 // list that never ends, a list answered null, a read of the merge request
 // answered null or with no JSON, which leaves nothing to tell a check that
 // has ended from one that has not,
-// a refused reopen or one answered with the merge request still closed or with
-// no JSON, a merge answered with the merge request still open, a new merge
-// request answered without an iid or with no JSON, a git that cannot push the
-// branch, and a wait the run is cancelled during. A merge request refused
-// over a branch a failed run left stops the run without anything cloned.
+// a reopen GitLab fails with a server fault or answers with the merge request
+// still closed or with no JSON, a merge answered with the merge request still
+// open, a new merge request answered without an iid or with no JSON, a git
+// that cannot push the branch, and a wait the run is cancelled during. A merge
+// request refused over a branch a failed run left stops the run without
+// anything cloned. A refusal of the token's permission is no such stop, and is
+// held by TestSetup_AsADeveloper_RefusedStepsAreNamedAndTheRunGoesOn.
 func TestFixtureMergeRequest_WhatGitLabRefuses_StopsTheRun(t *testing.T) {
 	opened := []map[string]any{listedMR(1, "opened")}
 	closed := []map[string]any{listedMR(1, "closed")}
@@ -122,7 +124,7 @@ func TestFixtureMergeRequest_WhatGitLabRefuses_StopsTheRun(t *testing.T) {
 		{name: "a merge answered unmerged", routes: map[string]any{"GET " + kgMR: opened, "GET " + kgMR + "/1": mergeable, "PUT " + kgMR + "/1/merge": map[string]any{"iid": 1, "state": "opened"}}, want: "MR !1 is opened after the merge, not merged"},
 		{name: "a merge answered with no state", routes: map[string]any{"GET " + kgMR: opened, "GET " + kgMR + "/1": mergeable, "PUT " + kgMR + "/1/merge": map[string]any{}}, want: "MR !1 is in no state after the merge"},
 		{name: "an unreadable branch", routes: map[string]any{"GET " + kgMR: closed, "GET /api/v4/projects/10/repository/branches/feature%2Frestock-helper": "500"}, want: "cannot tell whether branch feature/restock-helper exists (HTTP 500)"},
-		{name: "a refused reopen", routes: map[string]any{"GET " + kgMR: closed, "GET /api/v4/projects/10/repository/branches/feature%2Frestock-helper": map[string]any{"name": "x"}, "PUT " + kgMR + "/1": "403"}, want: "could not reopen MR !1 (HTTP 403)"},
+		{name: "a reopen GitLab fails", routes: map[string]any{"GET " + kgMR: closed, "GET /api/v4/projects/10/repository/branches/feature%2Frestock-helper": map[string]any{"name": "x"}, "PUT " + kgMR + "/1": "500"}, want: "could not reopen MR !1 (HTTP 500)"},
 		{name: "a new merge request without an iid", routes: map[string]any{"GET " + kgMR: []any{}, "POST " + kgMR: map[string]any{"message": "conflict"}}, want: "could not open the fixture MR"},
 		{name: "a closed one replaced and refused", routes: map[string]any{"GET " + kgMR: closed, "POST " + kgMR: "409"}, want: "could not open the fixture MR (HTTP 409)"},
 		{name: "a push git refuses", routes: map[string]any{"GET " + kgMR: []any{}}, failGit: "push", want: "git push: exit status 128"},
@@ -148,7 +150,7 @@ func TestFixtureMergeRequest_WhatGitLabRefuses_StopsTheRun(t *testing.T) {
 					continue
 				}
 				if status, isStatus := body.(string); isStatus {
-					routes[key] = jsonRoute(t, map[string]int{"403": 403, "409": 409, "500": 500}[status], map[string]string{"message": status})
+					routes[key] = jsonRoute(t, map[string]int{"409": 409, "500": 500}[status], map[string]string{"message": status})
 					continue
 				}
 				routes[key] = jsonRoute(t, 200, body)

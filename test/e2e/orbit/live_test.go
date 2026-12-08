@@ -45,6 +45,16 @@
 // to a token below Owner that it serves Orbit to through a subgroup, as
 // gitlab-community does the fixture account since 2026-12-07.
 //
+// Under gitlab-community the fixture account is a Developer of projects
+// somebody else created, and cmd/orbit_fixtures setup makes the fixture merge
+// request only when main lets Developers push (the commit of the fixture
+// tree) and merge (the squash merge); a step GitLab refuses it is listed as
+// undone. So the four subtests that read that merge request run under
+// [mergedFixtureRun], which skips on an answer with no row only when GitLab,
+// asked outside the handlers, holds no such merge request, reports the
+// token's role there as Developer and reports a main that withholds the push
+// or the merge from Developers; every other empty answer still fails.
+//
 // # Build tag
 //
 // All tests are gated behind the `orbitlive` build tag so they never run
@@ -213,9 +223,10 @@ func newLiveClient(t *testing.T) *gitlabclient.Client {
 // summarize runs a single live check under a 60s timeout, logs a
 // short PASS/FAIL summary, and records the result as a subtest of t.
 // The fn is expected to return a JSON-marshalable value or an error. An
-// error wrapping [errNotServed], which only [skipUnlessServed] returns, or
-// [errNotOwner], which only [topLevelAccess] returns, skips the subtest with
-// GitLab's answer instead of failing it.
+// error wrapping [errNotServed], which only [skipUnlessServed] returns,
+// [errNotOwner], which only [topLevelAccess] returns, or [errSetupWithheld],
+// which only [mergedFixtureRun] returns, skips the subtest with GitLab's
+// answer instead of failing it.
 //
 // The 60s budget is wide enough to absorb a slow /api/v4/orbit/query
 // response (a shortest path can scan a non-trivial slice of the graph
@@ -229,7 +240,7 @@ func summarize(t *testing.T, name string, fn func(context.Context) (any, error))
 		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 		defer cancel()
 		out, err := fn(ctx)
-		if errors.Is(err, errNotServed) || errors.Is(err, errNotOwner) {
+		if errors.Is(err, errNotServed) || errors.Is(err, errNotOwner) || errors.Is(err, errSetupWithheld) {
 			t.Skipf("SKIP %s: %v", name, err)
 		}
 		if err != nil {
@@ -330,6 +341,146 @@ func provisionedRun(client *gitlabclient.Client, query string) func(context.Cont
 		}
 		return rowSummary(out), nil
 	}
+}
+
+// errSetupWithheld is what [mergeRequestWithheld] wraps its answer in when
+// cmd/orbit_fixtures setup could not make the fixture merge request because
+// GitLab withholds a step of it from the token's role in kg-fixtures, which
+// [summarize] skips on.
+var errSetupWithheld = errors.New("cmd/orbit_fixtures setup could not make what this subtest reads, since GitLab withholds a step of it from this token's role, and it lists that step as undone")
+
+// mergedFixtureRun is [provisionedRun] for a statement that reads the fixture
+// merge request, which cmd/orbit_fixtures setup makes by committing the
+// fixture tree to main of kg-fixtures and squash-merging a merge request from
+// [fixtureBranch] into it. A Developer on projects somebody else created
+// makes it only when main's protection lets Developers push and merge, so an
+// answer with no row is handed to [mergeRequestWithheld], which skips the
+// subtest only when GitLab holds no such merge request and withholds a step
+// of it from the token's role, and otherwise fails it with both answers.
+// TestMergedFixtureRun_AnAnswerWithNoRow_SkipsOnlyWhenGitLabWithheldTheMergeRequest
+// holds it able to fail.
+func mergedFixtureRun(client *gitlabclient.Client, namespace, query string) func(context.Context) (any, error) {
+	return func(ctx context.Context) (any, error) {
+		out, err := provisionedRun(client, query)(ctx)
+		if !errors.Is(err, errNoRow) {
+			return out, err
+		}
+		withheld := mergeRequestWithheld(ctx, client, namespace)
+		if errors.Is(withheld, errSetupWithheld) {
+			return nil, fmt.Errorf("%w; the statement found no row: %s", withheld, query)
+		}
+		return nil, fmt.Errorf("%w; %w", err, withheld)
+	}
+}
+
+// developerAccessLevel and maintainerAccessLevel are the integers GitLab gives
+// the Developer and Maintainer roles in AccessLevel.integerValue.
+const (
+	developerAccessLevel  = 30
+	maintainerAccessLevel = 40
+)
+
+// fixtureRoleDocument asks GitLab for the token's role in a project, the one
+// that decides what the setup may do in kg-fixtures: GitLab counts a
+// membership of the project, of a group above it and a share alike.
+const fixtureRoleDocument = `query OrbitLiveFixtureRole($fullPath: ID!) {
+  project(fullPath: $fullPath) { maxAccessLevel { integerValue stringValue } }
+}`
+
+// mergeRequestWithheld asks GitLab, outside the Orbit handlers, whether the
+// absent fixture merge request is one cmd/orbit_fixtures setup could not make
+// as this token. It returns an error wrapping [errSetupWithheld] only when
+// GitLab holds no merge request from [fixtureBranch] of kg-fixtures itself
+// into main, the token's role there is Developer, and main's protection does
+// not let Developers push to it (the setup's commit of the fixture tree) or
+// merge into it (the setup's squash merge): that is a step the setup names as
+// refused and lists undone. Every other answer is an error the subtest fails
+// on: a merge request GitLab holds, in any state, which the graph should then
+// hold too; a role of Maintainer or above, or a Developer main lets push and
+// merge, either of which the setup could have made it as; a role below
+// Developer, which is not the role the fixtures are run with; no main, no
+// role, and a failure to ask.
+func mergeRequestWithheld(ctx context.Context, client *gitlabclient.Client, namespace string) error {
+	project := projectPath(namespace, kgFixturesProjectPath)
+	op := "asking GitLab why " + project + " holds no fixture merge request"
+	held, found, err := fixtureMergeRequestHeld(ctx, client, project)
+	if err != nil {
+		return fmt.Errorf("%s: %w", op, err)
+	}
+	if found {
+		return fmt.Errorf("GitLab holds the fixture merge request !%d of %s (%s), so the graph holding none is the index's: ask GraphQL for the namespace's orbit indexing state", held.IID, project, held.State)
+	}
+
+	var answer struct {
+		Data struct {
+			Project *struct {
+				MaxAccessLevel *struct {
+					// IntegerValue is a pointer because the schema declares it
+					// nullable, and a null read as zero would be NO_ACCESS.
+					IntegerValue *int   `json:"integerValue"`
+					StringValue  string `json:"stringValue"`
+				} `json:"maxAccessLevel"`
+			} `json:"project"`
+		} `json:"data"`
+		Errors []toolutil.GraphQLError `json:"errors"`
+	}
+	query := gl.GraphQLQuery{Query: fixtureRoleDocument, Variables: map[string]any{"fullPath": project}}
+	if _, err = client.GL().GraphQL.Do(query, &answer, gl.WithContext(ctx)); err != nil {
+		return fmt.Errorf("%s: %w", op, err)
+	}
+	if err = toolutil.GraphQLTopLevelError(op, answer.Errors); err != nil {
+		return err
+	}
+	if answer.Data.Project == nil || answer.Data.Project.MaxAccessLevel == nil || answer.Data.Project.MaxAccessLevel.IntegerValue == nil {
+		return fmt.Errorf("%s: GitLab answered no project, or no role in it", op)
+	}
+	level, role := *answer.Data.Project.MaxAccessLevel.IntegerValue, answer.Data.Project.MaxAccessLevel.StringValue
+	switch {
+	case level >= maintainerAccessLevel:
+		return fmt.Errorf("this token's role in %s is %s, which may push to and merge into main, so the setup could have made the fixture merge request: run make orbit-setup-fixtures and read what it says", project, role)
+	case level < developerAccessLevel:
+		return fmt.Errorf("this token's role in %s is %s, below the Developer role the fixtures are provisioned with, which may push the fixture branch", project, role)
+	}
+
+	main, _, err := client.GL().Branches.GetBranch(project, "main", gl.WithContext(ctx))
+	if err != nil {
+		return fmt.Errorf("%s: reading main: %w", op, err)
+	}
+	if main.DevelopersCanPush && main.DevelopersCanMerge {
+		return fmt.Errorf("this token's role in %s is %s, and main lets Developers push and merge, so the setup could have made the fixture merge request: run make orbit-setup-fixtures and read what it says", project, role)
+	}
+	return fmt.Errorf("%w: this token's role in %s is %s, main there lets Developers push: %t and merge: %t, and GitLab holds no merge request from %s into it, so the setup could not commit the fixture tree to main or merge the fixture merge request (ask a Maintainer to let Developers push to and merge into main, or to merge it)",
+		errSetupWithheld, project, role, main.DevelopersCanPush, main.DevelopersCanMerge, fixtureBranch)
+}
+
+// fixtureMergeRequestHeld returns the merge request from [fixtureBranch] of
+// project itself into main that GitLab holds, in any state, and whether there
+// is one, read a hundred at a time over every page, since merge requests from
+// forks of the public project, which are passed over, can fill the first.
+func fixtureMergeRequestHeld(ctx context.Context, client *gitlabclient.Client, project string) (*gl.BasicMergeRequest, bool, error) {
+	options := &gl.ListProjectMergeRequestsOptions{
+		PerPage:      100,
+		Page:         1,
+		State:        new("all"),
+		SourceBranch: new(fixtureBranch),
+		TargetBranch: new("main"),
+	}
+	for range 100 {
+		requests, response, err := client.GL().MergeRequests.ListProjectMergeRequests(project, options, gl.WithContext(ctx))
+		if err != nil {
+			return nil, false, err
+		}
+		for _, request := range requests {
+			if request.SourceProjectID == request.TargetProjectID {
+				return request, true, nil
+			}
+		}
+		if response.NextPage == 0 {
+			return nil, false, nil
+		}
+		options.Page = response.NextPage
+	}
+	return nil, false, errors.New("the merge requests from " + fixtureBranch + " run past 100 pages")
 }
 
 // skipLimitProblem says what is wrong with the answer to the SKIP 1 LIMIT 1
@@ -1312,8 +1463,9 @@ func TestGitLabComReleaseProblem_AgainstARecordedTable_PassesItsReleaseAndTheNex
 // not caught up with what the setup made (make orbit-wait-indexer goes on
 // with a warning once its timeout passes) or the graph lost it, as it lost
 // the merge request and the issues after the move of 2026-10-26 (issue
-// 1588). The counts answer one row whatever they count, and stay
-// informational.
+// 1588). The merge request's subtest skips instead when the setup could not
+// make it as the token's role ([mergedFixtureRun]). The counts answer one row
+// whatever they count, and stay informational.
 func TestOrbitLiveGitLabCom_Fixtures(t *testing.T) {
 	testOrbitLiveFixtures(t)
 }
@@ -1817,6 +1969,155 @@ func TestProvisionedRun_AnAnswerWithNoRow_FailsNamingTheStatement(t *testing.T) 
 	}
 }
 
+// TestMergedFixtureRun_AnAnswerWithNoRow_SkipsOnlyWhenGitLabWithheldTheMergeRequest
+// holds the subtests that read the fixture merge request able to fail, the
+// way TestTopLevelAccess_AnAccessTheHandlerDoesNotReport_SkipsOnlyBelowTheOwnerRole
+// holds the access subtest: a stand-in answers the query with no row, or with
+// one, and answers the merge requests of kg-fixtures, the token's role there
+// ([fixtureRoleDocument]) and main as each case says. Only no merge request
+// from kg-fixtures itself (one from a fork is passed over, on whatever page),
+// the Developer role, and a main that does not let Developers push or merge
+// skips, naming the role and what main withholds; a merge request GitLab
+// holds, a Maintainer, a Reporter, a Developer main lets push and merge, no
+// role, no main, and a failure to ask each fail with GitLab's answer beside
+// the empty one, and an answer with a row passes without asking anything. It
+// needs no network and no token.
+func TestMergedFixtureRun_AnAnswerWithNoRow_SkipsOnlyWhenGitLabWithheldTheMergeRequest(t *testing.T) {
+	const (
+		statement  = "MATCH (mr:MergeRequest {source_branch: 'feature/restock-helper'}) RETURN mr.id"
+		developer  = `{"data":{"project":{"maxAccessLevel":{"integerValue":30,"stringValue":"DEVELOPER"}}}}`
+		ownMerged  = `[{"iid":1,"state":"merged","source_project_id":10,"target_project_id":10,"target_branch":"main"}]`
+		fromFork   = `[{"iid":7,"state":"opened","source_project_id":99,"target_project_id":10,"target_branch":"main"}]`
+		mainClosed = `{"name":"main","developers_can_push":false,"developers_can_merge":false}`
+		mainOpen   = `{"name":"main","developers_can_push":true,"developers_can_merge":true}`
+		mergeOnly  = `{"name":"main","developers_can_push":true,"developers_can_merge":false}`
+		pushOnly   = `{"name":"main","developers_can_push":false,"developers_can_merge":true}`
+	)
+	const (
+		pass = iota
+		skip
+		fail
+	)
+	tests := []struct {
+		mergedFixtureStandIn
+		name      string
+		want      int
+		wantSays  string
+		wantAsked bool
+	}{
+		{name: "a row", rows: 1, want: pass},
+		{name: "a Developer main lets neither push nor merge", requests: []string{"[]"}, role: developer, branch: mainClosed, want: skip, wantSays: "role in ns/kg-fixtures is DEVELOPER, main there lets Developers push: false and merge: false", wantAsked: true},
+		{name: "a Developer main lets push and not merge", requests: []string{"[]"}, role: developer, branch: mergeOnly, want: skip, wantSays: "push: true and merge: false", wantAsked: true},
+		{name: "a Developer main lets merge and not push", requests: []string{"[]"}, role: developer, branch: pushOnly, want: skip, wantSays: "push: false and merge: true", wantAsked: true},
+		{name: "a merge request from a fork alone, on two pages", requests: []string{fromFork, fromFork}, role: developer, branch: mainClosed, want: skip, wantSays: "DEVELOPER", wantAsked: true},
+		{name: "a merge request GitLab holds", requests: []string{ownMerged}, want: fail, wantSays: "GitLab holds the fixture merge request !1 of ns/kg-fixtures (merged)"},
+		{name: "a Developer main lets push and merge", requests: []string{"[]"}, role: developer, branch: mainOpen, want: fail, wantSays: "main lets Developers push and merge", wantAsked: true},
+		{name: "a Maintainer", requests: []string{"[]"}, role: `{"data":{"project":{"maxAccessLevel":{"integerValue":40,"stringValue":"MAINTAINER"}}}}`, want: fail, wantSays: "is MAINTAINER, which may push to and merge into main", wantAsked: true},
+		{name: "a Reporter", requests: []string{"[]"}, role: `{"data":{"project":{"maxAccessLevel":{"integerValue":20,"stringValue":"REPORTER"}}}}`, want: fail, wantSays: "is REPORTER, below the Developer role", wantAsked: true},
+		{name: "no role", requests: []string{"[]"}, role: `{"data":{"project":{"maxAccessLevel":{"integerValue":null,"stringValue":"DEVELOPER"}}}}`, want: fail, wantSays: "no project, or no role in it", wantAsked: true},
+		{name: "no project", requests: []string{"[]"}, role: `{"data":{"project":null}}`, want: fail, wantSays: "no project, or no role in it", wantAsked: true},
+		{name: "a GraphQL error", requests: []string{"[]"}, role: `{"data":null,"errors":[{"message":"Internal server error"}]}`, want: fail, wantSays: "Internal server error", wantAsked: true},
+		{name: "a role GitLab fails to answer", requests: []string{"[]"}, role: `{"message":"500 Internal Server Error"}`, roleStatus: http.StatusInternalServerError, want: fail, wantSays: "asking GitLab why ns/kg-fixtures holds no fixture merge request", wantAsked: true},
+		{name: "no main", requests: []string{"[]"}, role: developer, branch: `{"message":"404 Branch Not Found"}`, branchStatus: http.StatusNotFound, want: fail, wantSays: "reading main", wantAsked: true},
+		{name: "merge requests GitLab fails to list", requests: []string{`{"message":"500 Internal Server Error"}`}, want: fail, wantSays: "asking GitLab why ns/kg-fixtures holds no fixture merge request"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var asked atomic.Int32
+			client := testutil.NewTestClient(t, tt.handler(t, &asked))
+
+			_, err := mergedFixtureRun(client, "ns", statement)(context.Background())
+
+			got := fail
+			switch {
+			case err == nil:
+				got = pass
+			case errors.Is(err, errSetupWithheld):
+				got = skip
+			}
+			if got != tt.want {
+				t.Fatalf("mergedFixtureRun() error = %v, outcome %d, want %d (0 pass, 1 skip, 2 fail)", err, got, tt.want)
+			}
+			if err != nil && !strings.Contains(err.Error(), tt.wantSays) {
+				t.Errorf("mergedFixtureRun() error = %q, want it to say %q", err, tt.wantSays)
+			}
+			if tt.want == fail && !errors.Is(err, errNoRow) {
+				t.Errorf("mergedFixtureRun() error = %v, want the empty answer kept beside GitLab's", err)
+			}
+			if tt.want == skip && !strings.Contains(err.Error(), statement) {
+				t.Errorf("mergedFixtureRun() error = %q, want the skip to name the statement", err)
+			}
+			if (asked.Load() > 0) != tt.wantAsked {
+				t.Errorf("the token's role was asked %d times, want asked %t", asked.Load(), tt.wantAsked)
+			}
+		})
+	}
+}
+
+// mergedFixtureStandIn is what the stand-in of
+// TestMergedFixtureRun_AnAnswerWithNoRow_SkipsOnlyWhenGitLabWithheldTheMergeRequest
+// answers: rows rows to the query, one page of requests per entry to the
+// merge requests of ns/kg-fixtures (an entry holding a message is answered
+// 500), role to the token's role with roleStatus (200 when zero), and branch
+// to main with branchStatus (200 when zero).
+type mergedFixtureStandIn struct {
+	rows         int
+	requests     []string
+	role         string
+	roleStatus   int
+	branch       string
+	branchStatus int
+}
+
+// handler answers each request as the stand-in says, counting the questions
+// for the token's role in asked, and reports any other request.
+func (s mergedFixtureStandIn) handler(t *testing.T, asked *atomic.Int32) http.Handler {
+	t.Helper()
+	const (
+		mrPath     = "/api/v4/projects/ns%2Fkg-fixtures/merge_requests"
+		branchPath = "/api/v4/projects/ns%2Fkg-fixtures/repository/branches/main"
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/orbit/query"):
+			nodes := ""
+			if s.rows > 0 {
+				nodes = `{"type":"MergeRequest","id":"1"}`
+			}
+			testutil.RespondJSON(w, http.StatusOK, queryAnswer(nodes, false, s.rows))
+		case r.URL.EscapedPath() == mrPath:
+			s.answerPage(t, w, r)
+		case strings.HasSuffix(r.URL.Path, "/graphql"):
+			asked.Add(1)
+			testutil.RespondJSON(w, cmp.Or(s.roleStatus, http.StatusOK), s.role)
+		case r.URL.EscapedPath() == branchPath:
+			testutil.RespondJSON(w, cmp.Or(s.branchStatus, http.StatusOK), s.branch)
+		default:
+			t.Errorf("request %s %s, which the stand-in does not answer", r.Method, r.URL.EscapedPath())
+		}
+	})
+}
+
+// answerPage answers the page of merge requests r asks for, with the next
+// page's number while there is one.
+func (s mergedFixtureStandIn) answerPage(t *testing.T, w http.ResponseWriter, r *http.Request) {
+	t.Helper()
+	page, _ := strconv.Atoi(cmp.Or(r.URL.Query().Get("page"), "1"))
+	if page < 1 || page > len(s.requests) {
+		t.Errorf("page %d of the merge requests asked, and the stand-in has %d", page, len(s.requests))
+		testutil.RespondJSON(w, http.StatusNotFound, `{"message":"404 Not Found"}`)
+		return
+	}
+	if page < len(s.requests) {
+		w.Header().Set("X-Next-Page", strconv.Itoa(page+1))
+	}
+	status := http.StatusOK
+	if strings.HasPrefix(s.requests[page-1], `{"message"`) {
+		status = http.StatusInternalServerError
+	}
+	testutil.RespondJSON(w, status, s.requests[page-1])
+}
+
 // TestResponseFormatProblem_AnIncompleteAnswer_IsNamed holds the live
 // response format subtest to a version and a schema object with properties,
 // so an empty answer GitLab.com sends cannot pass it. It needs no network.
@@ -1946,8 +2247,9 @@ func testOrbitLiveFixtures(t *testing.T) {
 		"MATCH (f:File) WHERE f.path ENDS WITH '.py' RETURN count(f) AS python_files"))
 
 	// Fetch the squash-merged MR the setup script creates. The MR id is
-	// dynamic per instance, so it is matched by its branches.
-	summarize(t, "MergeRequest_in_kg_fixtures", provisionedRun(client,
+	// dynamic per instance, so it is matched by its branches. It skips when
+	// the setup could not make it as the token's role ([mergedFixtureRun]).
+	summarize(t, "MergeRequest_in_kg_fixtures", mergedFixtureRun(client, namespace,
 		"MATCH (mr:MergeRequest {source_branch: '"+fixtureBranch+"', target_branch: 'main'}) "+
 			"RETURN mr.id, mr.iid, mr.title, mr.state, mr.source_branch"))
 
@@ -2128,8 +2430,9 @@ func TestOrbitLiveGitLabCom_CatalogSearchAndContext(t *testing.T) {
 // long as the API accepts the statement and returns a valid envelope, even
 // if row_count=0. One that reads what the setup provisions (the fixture
 // merge request and what joins it to its project, and the project's incoming
-// neighbors) fails on an answer with no row, and the SKIP and LIMIT page is
-// held to the project it asks for (issue 1588). This is the comprehensive coverage test:
+// neighbors) fails on an answer with no row, unless the setup could not make
+// the merge request as the token's role ([mergedFixtureRun]), and the SKIP
+// and LIMIT page is held to the project it asks for (issue 1588). This is the comprehensive coverage test:
 // every documented statement pattern the API supports is exercised at least
 // once against real data.
 func TestOrbitLiveGitLabCom_FeatureCoverage(t *testing.T) {
@@ -2168,7 +2471,7 @@ func testOrbitLiveFeatureCoveragePredicatesAndTraversal(t *testing.T, client *gi
 
 	// The classic "find MRs in a project" pattern: IN_PROJECT joins
 	// MergeRequest to Project, and both nodes' properties are returned.
-	summarize(t, "Traversal_project_to_merge_requests", provisionedRun(client,
+	summarize(t, "Traversal_project_to_merge_requests", mergedFixtureRun(client, namespace,
 		"MATCH (mr:MergeRequest)-[:IN_PROJECT]->(p:Project {full_path: '"+projectPath(namespace, kgFixturesProjectPath)+"'}) "+
 			"RETURN p.id, p.full_path, mr.id, mr.iid, mr.title, mr.state LIMIT 5"))
 }
@@ -2182,7 +2485,7 @@ func testOrbitLiveFeatureCoverageAggregation(t *testing.T, client *gitlabclient.
 	summarize(t, "Aggregation_grouped_by_severity", queryRun(client,
 		"MATCH (v:Vulnerability {state: 'detected'}) RETURN v.severity, count(v) AS vuln_count ORDER BY vuln_count DESC"))
 
-	summarize(t, "Aggregation_grouped_by_node_with_relationship", provisionedRun(client,
+	summarize(t, "Aggregation_grouped_by_node_with_relationship", mergedFixtureRun(client, namespace,
 		"MATCH (mr:MergeRequest)-[:IN_PROJECT]->(p:Project) WHERE "+underNamespace(namespace)+
 			" RETURN p, count(mr) AS mr_count ORDER BY mr_count DESC"))
 
@@ -2203,7 +2506,7 @@ func testOrbitLiveFeatureCoverageVirtualAndMeta(t *testing.T, client *gitlabclie
 	summarize(t, "Traversal_order_by_name_desc", queryRun(client,
 		"MATCH (p:Project) WHERE "+underNamespace(namespace)+" RETURN p.id, p.full_path, p.name ORDER BY p.name DESC LIMIT 5"))
 
-	summarize(t, "Traversal_merge_request_with_diff_property", provisionedRun(client,
+	summarize(t, "Traversal_merge_request_with_diff_property", mergedFixtureRun(client, namespace,
 		"MATCH (mr:MergeRequest {source_branch: '"+fixtureBranch+"'}) RETURN mr.id, mr.iid, mr.title, mr.diff LIMIT 1"))
 
 	summarize(t, "Traversal_file_with_content_property", queryRun(client,

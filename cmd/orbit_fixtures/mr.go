@@ -9,8 +9,13 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 )
+
+// kgPath is the path of the fixture project the merge request lives in, under
+// the namespace.
+const kgPath = "kg-fixtures"
 
 // mergeRequest is what a run reads of a merge request.
 type mergeRequest struct {
@@ -34,6 +39,10 @@ func (r mergeRequest) fromFixture(kgID int64) bool {
 // has not finished deciding whether the merge request can be merged.
 var stillChecking = map[string]bool{"unchecked": true, "checking": true, "preparing": true, "approvals_syncing": true}
 
+// mrSourceFile is the fixture file the fixture merge request changes, as the
+// repository spells its path.
+const mrSourceFile = "src/acme/orders/fulfillment.py"
+
 // seedStock is the helper the fixture merge request adds to the fulfillment
 // module, in front of reserve_stock: a deterministic diff. It is one literal,
 // as the milestone title is, so no operator joins constant parts that a
@@ -46,7 +55,10 @@ const seedStock = "\n\ndef seed_stock(sku: str, quantity: int) -> None:\n    \"\
 // merged, and one closed without being merged is reopened and merged while
 // its branch is there, or replaced by a new one when the branch is gone. With
 // none at all, one is opened from the branch, pushed first unless a run that
-// failed after pushing it left it there.
+// failed after pushing it left it there. A step GitLab refuses the token for
+// lack of permission (a read, the push of the branch, the opening, the reopen
+// or the merge into a protected main) is returned as a [refusal], which the
+// run records as undone before it goes on to security-fixtures.
 func (p *provisioner) fixtureMergeRequest(ctx context.Context) error {
 	fmt.Fprintf(p.out, "    → squash-merged MR (%s → main)\n", mrBranch)
 	requests, err := p.branchMergeRequests(ctx)
@@ -87,6 +99,9 @@ func (p *provisioner) branchMergeRequests(ctx context.Context) ([]mergeRequest, 
 	var requests []mergeRequest
 	for index := range maxListPages {
 		listed := p.api.do(ctx, "GET", fmt.Sprintf("/projects/%d/merge_requests?source_branch=%s&state=all&per_page=100&page=%d", p.kgID, mrBranch, index+1), nil)
+		if refused := p.refusedFor(listed, kgPath, "read the merge requests from "+mrBranch, "read access to its merge requests"); refused != nil {
+			return nil, refused
+		}
 		var page []mergeRequest
 		if listed.status != 200 || !listed.decode(&page) || page == nil {
 			return nil, fmt.Errorf("    ✗ cannot list the merge requests from %s (HTTP %d): %s", mrBranch, listed.status, listed)
@@ -103,6 +118,9 @@ func (p *provisioner) branchMergeRequests(ctx context.Context) ([]mergeRequest, 
 // when GitLab answers neither that it is nor that it is not.
 func (p *provisioner) branchExists(ctx context.Context) (bool, error) {
 	branch := p.api.do(ctx, "GET", fmt.Sprintf("/projects/%d/repository/branches/%s", p.kgID, mrBranchEnc), nil)
+	if refused := p.refusedFor(branch, kgPath, "read the branch "+mrBranch, "read access to its repository"); refused != nil {
+		return false, refused
+	}
 	switch branch.status {
 	case 200:
 		return true, nil
@@ -113,8 +131,17 @@ func (p *provisioner) branchExists(ctx context.Context) (bool, error) {
 }
 
 // openAndMerge opens the fixture merge request, pushing its branch first when
-// push says the branch is not there, and merges it.
+// push says the branch is not there, and merges it. The branch is made from
+// main, and changes [mrSourceFile], so when main lacks that file because
+// GitLab refused its commit the push is not attempted, and neither is what
+// follows it; a refused commit of other files, a LICENSE alone, does not
+// stand in its way.
 func (p *provisioner) openAndMerge(ctx context.Context, push bool) error {
+	if push && p.lacksFiles[kgPath][mrSourceFile] {
+		p.skipDependent(kgPath, "push the branch "+mrBranch+" and open and merge the fixture merge request",
+			"the branch changes a fixture file main lacks, whose commit GitLab refused")
+		return nil
+	}
 	iid, err := p.openMergeRequest(ctx, push)
 	if err != nil {
 		return err
@@ -154,6 +181,9 @@ func (p *provisioner) repairClosed(ctx context.Context, iid int64) error {
 		return p.openAndMerge(ctx, true)
 	}
 	reopened := p.api.do(ctx, "PUT", fmt.Sprintf("/projects/%d/merge_requests/%d", p.kgID, iid), map[string]string{"state_event": "reopen"})
+	if refused := p.refusedFor(reopened, kgPath, fmt.Sprintf("reopen MR !%d", iid), "the Developer role or above in it, or being the merge request's author"); refused != nil {
+		return refused
+	}
 	var request mergeRequest
 	if !reopened.ok() || !reopened.decode(&request) || request.State != "opened" {
 		return fmt.Errorf("    ✗ could not reopen MR !%d (HTTP %d): %s", iid, reopened.status, reopened)
@@ -173,6 +203,10 @@ func (p *provisioner) merge(ctx context.Context, iid int64) error {
 		"should_remove_source_branch": true,
 		"squash_commit_message":       mrTitle,
 	})
+	if refused := p.refusedFor(merged, kgPath, fmt.Sprintf("merge MR !%d into main", iid),
+		"a role the protection of main lists under Allowed to merge: ask a Maintainer to let Developers merge into main, or to merge MR !"+strconv.FormatInt(iid, 10)); refused != nil {
+		return refused
+	}
 	if !merged.ok() {
 		return fmt.Errorf("    ✗ GitLab refused to merge MR !%d (HTTP %d): %s", iid, merged.status, merged)
 	}
@@ -197,6 +231,9 @@ func (p *provisioner) waitForMergeability(ctx context.Context, iid int64) error 
 	status := ""
 	for range p.mergePolls {
 		got := p.api.do(ctx, "GET", fmt.Sprintf("/projects/%d/merge_requests/%d", p.kgID, iid), nil)
+		if refused := p.refusedFor(got, kgPath, fmt.Sprintf("read MR !%d", iid), "read access to its merge requests"); refused != nil {
+			return refused
+		}
 		var request *mergeRequest
 		if got.status != 200 || !got.decode(&request) || request == nil {
 			return fmt.Errorf("    ✗ cannot read MR !%d (HTTP %d): %s", iid, got.status, got)
@@ -229,6 +266,9 @@ func (p *provisioner) openMergeRequest(ctx context.Context, push bool) (int64, e
 		"remove_source_branch": true,
 		"squash":               true,
 	})
+	if refused := p.refusedFor(opened, kgPath, "open the fixture merge request", "the Developer role or above in it"); refused != nil {
+		return 0, refused
+	}
 	var request mergeRequest
 	if !opened.ok() || !opened.decode(&request) || request.IID <= 0 {
 		return 0, fmt.Errorf("    ✗ could not open the fixture MR (HTTP %d): %s", opened.status, opened)
@@ -238,7 +278,9 @@ func (p *provisioner) openMergeRequest(ctx context.Context, push bool) (int64, e
 }
 
 // pushMergeRequestBranch clones kg-fixtures into a temporary directory,
-// commits the seed_stock helper on the fixture branch and pushes it.
+// commits the seed_stock helper on the fixture branch and pushes it. A clone
+// or a push git reports GitLab refused for lack of permission is returned as
+// a [refusal].
 func (p *provisioner) pushMergeRequestBranch(ctx context.Context) error {
 	work, err := os.MkdirTemp("", "orbit-fixture-mr-")
 	if err != nil {
@@ -248,7 +290,7 @@ func (p *provisioner) pushMergeRequestBranch(ctx context.Context) error {
 	clone := filepath.Join(work, "repository")
 	remote := p.gitlabURL + "/" + p.namespace + "/kg-fixtures.git"
 	if cloneErr := p.gitSteps(ctx, work, [][]string{{"-c", p.authHeader(), "clone", gitQuiet, remote, clone}}); cloneErr != nil {
-		return cloneErr
+		return p.gitRefusedFor(cloneErr, kgPath, "clone the repository", "read access to its repository")
 	}
 	if branchErr := p.gitSteps(ctx, clone, [][]string{
 		{"config", "--local", "http.extraHeader", "PRIVATE-TOKEN: " + p.token},
@@ -256,14 +298,14 @@ func (p *provisioner) pushMergeRequestBranch(ctx context.Context) error {
 	}); branchErr != nil {
 		return branchErr
 	}
-	if seedErr := insertSeedStock(filepath.Join(clone, "src", "acme", "orders", "fulfillment.py")); seedErr != nil {
+	if seedErr := insertSeedStock(filepath.Join(clone, filepath.FromSlash(mrSourceFile))); seedErr != nil {
 		return seedErr
 	}
-	return p.gitSteps(ctx, clone, [][]string{
+	return p.gitRefusedFor(p.gitSteps(ctx, clone, [][]string{
 		{"-c", "user.email=" + botEmail, "-c", "user.name=" + botName, "add", "-A"},
 		{"-c", "user.email=" + botEmail, "-c", "user.name=" + botName, "commit", "-m", "feat(fulfillment): add seed_stock helper for fixture test runs", gitQuiet},
 		{"push", gitQuiet, "-u", "origin", mrBranch},
-	})
+	}), kgPath, "push the branch "+mrBranch, "the Developer role or above in it")
 }
 
 // insertSeedStock adds the seed_stock helper in front of reserve_stock in the

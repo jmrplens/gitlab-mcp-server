@@ -44,6 +44,10 @@ type setupConfig struct {
 	mergeInterval time.Duration
 	// sleep waits between two reads; a test makes it return at once.
 	sleep func(context.Context, time.Duration) error
+	// allowRefused ends a run whose only gaps are steps GitLab refused the
+	// token for lack of permission, and the steps that depend on them, with
+	// exit code 0 rather than 3. The run lists them either way.
+	allowRefused bool
 }
 
 // The fixture merge request: its branch, its title and the change it makes.
@@ -79,6 +83,7 @@ func setupFromArgs(args []string, getenv func(string) string, stderr io.Writer) 
 	mirror := flags.Bool("mirror-cli", false, "also mirror gitlab-org/cli as <namespace>/glab-mirror")
 	skipMirror := flags.Bool("skip-mirror", false, "do not mirror gitlab-org/cli, whatever -mirror-cli says")
 	root := flags.String("root", ".", "the repository root, which holds "+fixturesDir)
+	allowRefused := flags.Bool("allow-refused", false, "exit 0 when the only steps left undone are ones GitLab refused the token for lack of permission, or that depend on one; the run lists them either way")
 	if err := flags.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return setupConfig{}, 0, false
@@ -108,6 +113,7 @@ func setupFromArgs(args []string, getenv func(string) string, stderr io.Writer) 
 		mergePolls:    60,
 		mergeInterval: mergeInterval,
 		sleep:         sleepContext,
+		allowRefused:  *allowRefused,
 	}, 0, true
 }
 
@@ -126,20 +132,34 @@ func mergePollInterval(getenv func(string) string) (time.Duration, error) {
 }
 
 // runSetup provisions the fixtures and returns the exit code: 0 when every
-// fixture is in place, 2 when a setting was refused, and 1 for anything else
-// that stopped the run.
+// fixture is in place, 2 when a setting was refused, 3 when the run went to
+// its end with steps left undone because GitLab refused them to the token for
+// lack of permission, or because they depend on one it refused (0 with
+// -allow-refused), and 1 for anything else that stopped the run. Every step
+// left undone is listed, whatever ended the run.
 func runSetup(ctx context.Context, cfg setupConfig, stdout, stderr io.Writer) int {
 	if cfg.token == "" {
 		fmt.Fprintf(stderr, "%s setup: GITLAB_COM_TOKEN is required\n", toolName)
 		return 1
 	}
-	run := &provisioner{setupConfig: cfg, out: stdout, errOut: stderr}
-	if err := run.provision(ctx); err != nil {
+	run := &provisioner{setupConfig: cfg, out: stdout, errOut: stderr, lacksFiles: map[string]map[string]bool{}}
+	err := run.provision(ctx)
+	if len(run.undone) > 0 {
+		run.reportUndone(stdout)
+	}
+	if err != nil {
 		fmt.Fprintln(stderr, err)
 		if errors.Is(err, errRefused) {
 			return 2
 		}
 		return 1
+	}
+	if len(run.undone) > 0 {
+		fmt.Fprintf(stderr, "%s setup: %v\n", toolName, errUndone)
+		if cfg.allowRefused {
+			return 0
+		}
+		return 3
 	}
 	return 0
 }
@@ -154,6 +174,12 @@ type provisioner struct {
 	namespaceEnc string
 	namespaceID  int64
 	kgID         int64
+	// undone is every step the run left undone so far, in order.
+	undone []undone
+	// lacksFiles holds, by project path, the fixture files a commit GitLab
+	// refused would have added to main, so a step that needs one of them is
+	// not attempted.
+	lacksFiles map[string]map[string]bool
 }
 
 // publicOnlyRoots are the top-level groups the fixtures may live under that
@@ -198,23 +224,27 @@ func (p *provisioner) provision(ctx context.Context) error {
 	}
 
 	fmt.Fprintf(p.out, "\n>>> fixture: %s/kg-fixtures\n", p.namespace)
-	kgID, err := p.createOrReconcile(ctx, "kg-fixtures", filepath.Join(p.fixtures, "kg-fixtures"),
+	kgID, err := p.createOrReconcile(ctx, kgPath, filepath.Join(p.fixtures, kgPath),
 		"Knowledge Graph fixture project: source code with imports, CI pipelines, issues, milestones, merge requests. Designed to exercise every entity type in the Orbit ontology.", "")
-	if err != nil {
-		return err
-	}
 	p.kgID = kgID
-	if resourcesErr := p.kgResources(ctx); resourcesErr != nil {
-		return resourcesErr
-	}
-	if mergeErr := p.fixtureMergeRequest(ctx); mergeErr != nil {
-		return mergeErr
+	switch {
+	case p.withhold(err):
+		p.skipDependent(kgPath, "create the labels, milestone, issues and environments and merge the fixture merge request", "GitLab refused the step that puts the project in place")
+	case err != nil:
+		return err
+	default:
+		if resourcesErr := p.kgResources(ctx); resourcesErr != nil {
+			return resourcesErr
+		}
+		if mergeErr := p.fixtureMergeRequest(ctx); !p.withhold(mergeErr) && mergeErr != nil {
+			return mergeErr
+		}
 	}
 
 	fmt.Fprintf(p.out, "\n>>> fixture: %s/security-fixtures\n", p.namespace)
 	secID, err := p.createOrReconcile(ctx, "security-fixtures", filepath.Join(p.fixtures, "security-fixtures"),
 		"Security scan fixture: intentional vulnerable patterns so SAST, Secret Detection, and Dependency Scanning report findings.", "")
-	if err != nil {
+	if !p.withhold(err) && err != nil {
 		return err
 	}
 
@@ -224,20 +254,35 @@ func (p *provisioner) provision(ctx context.Context) error {
 		mirrorID, err = p.createOrReconcile(ctx, "glab-mirror", "",
 			"Mirror of gitlab-org/cli (the glab CLI). Brings real-world data: real MRs, real CI, real code, real branches. Used as a stable, large-scale fixture for Orbit knowledge graph queries.",
 			mirrorUpstream)
-		if err != nil {
+		if !p.withhold(err) && err != nil {
 			return err
 		}
-		fmt.Fprintf(p.out, "    ✓ glab-mirror id=%d\n", mirrorID)
+		if err == nil {
+			fmt.Fprintf(p.out, "    ✓ glab-mirror id=%d\n", mirrorID)
+		}
 	}
 
-	fmt.Fprintf(p.out, "\nDone. Fixtures provisioned under %s on %s\n", p.namespace, p.gitlabURL)
-	fmt.Fprintf(p.out, "  %s/kg-fixtures        (id=%d): code, CI, milestone, MR\n", p.namespace, p.kgID)
-	fmt.Fprintf(p.out, "  %s/security-fixtures  (id=%d): SAST/secret-detection findings\n", p.namespace, secID)
+	if len(p.undone) == 0 {
+		fmt.Fprintf(p.out, "\nDone. Fixtures provisioned under %s on %s\n", p.namespace, p.gitlabURL)
+	} else {
+		fmt.Fprintf(p.out, "\nDone, with %d step(s) left undone (listed below). Fixtures under %s on %s\n", len(p.undone), p.namespace, p.gitlabURL)
+	}
+	fmt.Fprintf(p.out, "  %s/kg-fixtures        (%s): code, CI, milestone, MR\n", p.namespace, placed(p.kgID))
+	fmt.Fprintf(p.out, "  %s/security-fixtures  (%s): SAST/secret-detection findings\n", p.namespace, placed(secID))
 	if p.mirror {
-		fmt.Fprintf(p.out, "  %s/glab-mirror       (id=%d): glab CLI mirror\n", p.namespace, mirrorID)
+		fmt.Fprintf(p.out, "  %s/glab-mirror       (%s): glab CLI mirror\n", p.namespace, placed(mirrorID))
 	}
 	fmt.Fprintln(p.out, "\nThe Orbit knowledge graph indexer picks up new content within a few minutes.\nRe-run at any time: an existing project is brought into line, and any other\nexisting resource is left as it is.")
 	return nil
+}
+
+// placed is how the summary names a project: by its id, or as not in place
+// when GitLab refused the step that would have made it.
+func placed(id int64) string {
+	if id <= 0 {
+		return "not in place"
+	}
+	return fmt.Sprintf("id=%d", id)
 }
 
 // resolveNamespace finds the group the namespace names and checks the full
@@ -269,7 +314,7 @@ func (p *provisioner) createOrReconcile(ctx context.Context, path, fixtureDir, d
 	}
 	if p.api.do(ctx, "GET", "/projects/"+p.namespaceEnc+"%2F"+path, nil).decode(&existing) && existing.ID > 0 {
 		fmt.Fprintf(p.errOut, "    ✓ project exists: %s/%s (id=%d)\n", p.namespace, path, existing.ID)
-		return existing.ID, p.reconcile(ctx, existing.ID, fixtureDir)
+		return existing.ID, p.reconcile(ctx, existing.ID, path, fixtureDir)
 	}
 	return p.create(ctx, path, fixtureDir, description, mirrorFrom)
 }
@@ -278,14 +323,28 @@ func (p *provisioner) createOrReconcile(ctx context.Context, path, fixtureDir, d
 // 1533): it adds the fixture files the project lacks, then sets the
 // visibility, so that a run that stops halfway has not made public a project
 // still without its LICENSE. A read that failed stops it rather than reading
-// as a visibility to change.
-func (p *provisioner) reconcile(ctx context.Context, id int64, fixtureDir string) error {
+// as a visibility to change. A project somebody else created is reconciled
+// the same way, whatever it holds: GitLab's README alone, which the fixture's
+// replaces, or an empty repository, which the commit of the fixture tree
+// starts. A visibility it already holds is left alone, so a token that may
+// not change it is not asked to. A commit or a visibility GitLab refuses the
+// token for lack of permission is recorded as undone and the run goes on. A
+// refused commit leaves the project marked as lacking the files it would have
+// added, for the steps that need them, and the visibility is then not changed
+// either, since files come before visibility for the reason above; a token
+// that may change the visibility can still be refused the commit, by a
+// protection of main that lets no one push.
+func (p *provisioner) reconcile(ctx context.Context, id int64, path, fixtureDir string) error {
 	got := p.api.do(ctx, "GET", fmt.Sprintf("/projects/%d", id), nil)
+	if refused := p.refusedFor(got, path, "read the project", "read access to it"); refused != nil {
+		return refused
+	}
 	if got.status != 200 {
 		return fmt.Errorf("    ✗ cannot read project %d (HTTP %d); not reconciling", id, got.status)
 	}
 	var project struct {
 		Visibility string `json:"visibility"`
+		EmptyRepo  bool   `json:"empty_repo"`
 	}
 	got.decode(&project)
 	if !slices.Contains([]string{"public", "internal", "private"}, project.Visibility) {
@@ -294,14 +353,23 @@ func (p *provisioner) reconcile(ctx context.Context, id int64, fixtureDir string
 	// A mirror has no fixture files to compare, and its tree is the upstream
 	// project's: thousands of entries read for nothing.
 	if fixtureDir != "" {
-		if err := p.addMissingFiles(ctx, id, fixtureDir); err != nil {
+		if err := p.addMissingFiles(ctx, id, path, fixtureDir, project.EmptyRepo); !p.withhold(err) && err != nil {
 			return err
 		}
 	}
 	if project.Visibility == p.visibility {
 		return nil
 	}
+	if len(p.lacksFiles[path]) > 0 {
+		p.skipDependent(path, fmt.Sprintf("set the visibility from %s to %s", project.Visibility, p.visibility),
+			"the commit of the fixture files it lacks was refused, and a project is not published without them")
+		return nil
+	}
 	set := p.api.do(ctx, "PUT", fmt.Sprintf("/projects/%d", id), map[string]string{"visibility": p.visibility})
+	if p.withhold(p.refusedFor(set, path, fmt.Sprintf("set the visibility from %s to %s", project.Visibility, p.visibility),
+		"the Maintainer role or above in it: ask a Maintainer of the project to make it "+p.visibility)) {
+		return nil
+	}
 	if !set.ok() {
 		return fmt.Errorf("    ✗ could not set visibility (HTTP %d): %s", set.status, set)
 	}
@@ -321,11 +389,22 @@ type fileAction struct {
 // fixture that the project lacks. One commit and one request: the fixture's
 // .gitlab-ci.yml would start a pipeline per commit, each on a partial tree. A
 // project holding GitLab's README alone is one whose first push failed, the
-// push that replaces that README, so there it is replaced.
-func (p *provisioner) addMissingFiles(ctx context.Context, id int64, fixtureDir string) error {
-	present, err := p.repositoryFiles(ctx, id)
-	if err != nil {
-		return err
+// push that replaces that README, so there it is replaced; so is a project
+// somebody else created with GitLab's README, the way the fixtures are
+// created for an account that may not create a project. An empty repository,
+// one created without a README, has no tree to read: the commit adds every
+// file, and GitLab makes it the first commit of main. A commit GitLab refuses
+// the token for lack of permission, a push to a protected main, is returned
+// as a [refusal], with the files it would have added recorded in lacksFiles.
+func (p *provisioner) addMissingFiles(ctx context.Context, id int64, path, fixtureDir string, empty bool) error {
+	present := map[string]bool{}
+	if empty {
+		fmt.Fprintln(p.errOut, "    → the repository is empty: its first commit, on main, adds the fixture tree")
+	} else {
+		var err error
+		if present, err = p.repositoryFiles(ctx, id, path); err != nil {
+			return err
+		}
 	}
 	tracked, err := trackedFiles(ctx, p.git, fixtureDir)
 	if err != nil {
@@ -357,6 +436,18 @@ func (p *provisioner) addMissingFiles(ctx context.Context, id int64, fixtureDir 
 		"commit_message": "Add the fixture files this project lacks",
 		"actions":        actions,
 	})
+	needs := "a role the protection of main lists under Allowed to push and merge: ask a Maintainer to let Developers push to main"
+	if empty {
+		needs = "a role the group's default branch protection lets push the first commit of an empty repository: ask a Maintainer to push it, or to create the project with a README"
+	}
+	if refused := p.refusedFor(commit, path, "commit the fixture files it lacks to main", needs); refused != nil {
+		lacking := map[string]bool{}
+		for _, action := range actions {
+			lacking[action.FilePath] = true
+		}
+		p.lacksFiles[path] = lacking
+		return refused
+	}
 	if !commit.ok() {
 		return fmt.Errorf("    ✗ could not add the missing fixture files (HTTP %d): %s", commit.status, commit)
 	}
@@ -375,12 +466,16 @@ func (p *provisioner) addMissingFiles(ctx context.Context, id int64, fixtureDir 
 // would otherwise be created again on every run. A directory does not stand
 // in for a file of the same name. A tree that runs past maxListPages full
 // pages stops the run rather than paging on for ever: no fixture comes near
-// it, and a project that does is not one this command made.
-func (p *provisioner) repositoryFiles(ctx context.Context, id int64) (map[string]bool, error) {
+// it, and a project that does is not one this command made. A read GitLab
+// refuses the token for lack of permission is returned as a [refusal].
+func (p *provisioner) repositoryFiles(ctx context.Context, id int64, path string) (map[string]bool, error) {
 	present := map[string]bool{}
 	for index := range maxListPages {
 		page := index + 1
 		got := p.api.do(ctx, "GET", fmt.Sprintf("/projects/%d/repository/tree?ref=main&recursive=true&per_page=100&page=%d", id, page), nil)
+		if refused := p.refusedFor(got, path, "read the files on main", "read access to its repository"); refused != nil {
+			return nil, refused
+		}
 		if got.status != 200 {
 			return nil, fmt.Errorf("    ✗ cannot list the project's files (HTTP %d); not reconciling", got.status)
 		}
@@ -404,7 +499,10 @@ func (p *provisioner) repositoryFiles(ctx context.Context, id int64) (map[string
 }
 
 // create makes the project and pushes its content: the fixture files HEAD
-// holds, or with mirrorFrom every branch and tag of that repository.
+// holds, or with mirrorFrom every branch and tag of that repository. A
+// creation GitLab refuses the token for lack of permission is returned as a
+// [refusal]: 401 or 403, or the 400 GitLab answers a namespace the token may
+// not create a project in with ([namespaceRefused]).
 func (p *provisioner) create(ctx context.Context, path, fixtureDir, description, mirrorFrom string) (int64, error) {
 	fmt.Fprintf(p.errOut, "    → creating project %s/%s\n", p.namespace, path)
 	got := p.api.do(ctx, "POST", "/projects", map[string]any{
@@ -421,6 +519,14 @@ func (p *provisioner) create(ctx context.Context, path, fixtureDir, description,
 	})
 	var created struct {
 		ID int64 `json:"id"`
+	}
+	if permissionRefused(got) || namespaceRefused(got) {
+		return 0, &refusal{
+			project: p.namespace + "/" + path,
+			step:    "create the project",
+			needs:   "the role the group's Roles allowed to create projects setting names in " + p.namespace + ": ask an Owner of the group to create it, with a README, and to give this account the Developer role in it",
+			answer:  fmt.Sprintf("HTTP %d: %s", got.status, strings.TrimSpace(got.String())),
+		}
 	}
 	if !got.decode(&created) || created.ID <= 0 {
 		return 0, fmt.Errorf("    ✗ failed to create project: %s", got)
