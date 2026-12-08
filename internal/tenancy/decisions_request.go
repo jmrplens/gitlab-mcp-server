@@ -125,13 +125,16 @@ func requestDecisions() []Decision {
 			// suite, passing ones with their system-out, so the cases one
 			// read publishes are bounded per suite and per report, errored
 			// and failed first, each case's output and stack trace to its
-			// head and its name, classname and file to a shorter one, and
-			// the Markdown lists a bounded number of failing cases with a
-			// shorter head of each output (issue 1718).
+			// head and its name, classname and file to a shorter one, a
+			// suite's name to the same and its suite_error, built from a
+			// JUnit file's parse failure, to its own head, and the Markdown
+			// lists a bounded number of failing cases with a shorter head of
+			// each output (issue 1718).
 			enforce("internal/tools/pipelines", "maxSuiteTestCases"),
 			enforce("internal/tools/pipelines", "maxReportTestCases"),
 			enforce("internal/tools/pipelines", "maxTestCaseOutputBytes"),
 			enforce("internal/tools/pipelines", "maxTestCaseFieldBytes"),
+			enforce("internal/tools/pipelines", "maxSuiteErrorBytes"),
 			enforce("internal/tools/pipelines", "maxMarkdownFailingCases"),
 			enforce("internal/tools/pipelines", "maxMarkdownCaseOutputBytes"),
 			// The file content one read of the file blob resource carries;

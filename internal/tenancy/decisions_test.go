@@ -195,6 +195,7 @@ func TestDecisions_RequestBounds_DeclareTheBoundsCheckTenancyCouldNotSee(t *test
 		{"RQB-010", "internal/tools/pipelines", "maxReportTestCases"},
 		{"RQB-010", "internal/tools/pipelines", "maxTestCaseOutputBytes"},
 		{"RQB-010", "internal/tools/pipelines", "maxTestCaseFieldBytes"},
+		{"RQB-010", "internal/tools/pipelines", "maxSuiteErrorBytes"},
 		{"RQB-010", "internal/tools/pipelines", "maxMarkdownFailingCases"},
 		{"RQB-010", "internal/tools/pipelines", "maxMarkdownCaseOutputBytes"},
 		{"RQB-014", "internal/tools/orbit", "maxSchemaPages"},
