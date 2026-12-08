@@ -39,6 +39,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"testing"
@@ -163,6 +164,12 @@ func startDocumentedNginx(t *testing.T, cert *publicCert, page, key string, port
 // the instances on ports. Its certificate line is served as printed: HAProxy
 // reads one file holding the certificate and its key, and the case writes it
 // where the line names it.
+//
+// The case mounts the whole directory rather than the one file: the image
+// runs HAProxy as its haproxy user, and Alpine's /etc/ssl/private is root's
+// with mode 0750 since the image of 2026-12-03, so a file mounted inside it
+// cannot even be stat'ed. A host's HAProxy reads its configuration as root
+// before it drops privileges, which is why the page's path is right there.
 func startDocumentedHAProxy(t *testing.T, cert *publicCert, ports []int) balancer {
 	t.Helper()
 	return startBalancer(t, "haproxy", haproxyImage, cert.pool, func(port int) []string {
@@ -172,7 +179,7 @@ func startDocumentedHAProxy(t *testing.T, cert *publicCert, ports []int) balance
 		pem := writeContainerFile(t, dir, "private/mcp.example.com.pem", cert.combinedPEM())
 		return []string{
 			writeContainerFile(t, dir, "haproxy.cfg", block+haproxyServedBy) + ":/usr/local/etc/haproxy/haproxy.cfg:ro",
-			pem + ":/etc/ssl/private/mcp.example.com.pem:ro",
+			filepath.Dir(pem) + ":/etc/ssl/private:ro",
 		}
 	})
 }
