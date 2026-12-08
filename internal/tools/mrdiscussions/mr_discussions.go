@@ -187,12 +187,13 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 		opts.Position = buildPositionOptions(input.Position)
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	d, _, err := client.GL().Discussions.CreateMergeRequestDiscussion(string(input.ProjectID), input.MRIID, opts, gl.WithContext(ctx))
+	d, resp, err := client.GL().Discussions.CreateMergeRequestDiscussion(string(input.ProjectID), input.MRIID, opts, gl.WithContext(ctx))
 	if err != nil {
+		err = toolutil.CommandsOnlyDecodeError(resp, err)
 		return Output{}, toolutil.WrapErrWithStatusHint("mrDiscussionCreate", err, http.StatusBadRequest,
 			"for inline diff comments, position requires base_sha, start_sha and head_sha and the file's path (send old_path and new_path), and by position_type: text its line (new_line for an added line, old_line for a removed one, both for an unchanged one) and both paths on a renamed file, image width, height, x and y, file both paths; use mr_review.changes_get to fetch the diff context")
 	}
-	extra, err := toolutil.CapturedDiscussion(captured)
+	extra, err := toolutil.CapturedDiscussionWrite(resp, captured)
 	if err != nil {
 		return Output{}, toolutil.WrapErr("mrDiscussionCreate", err)
 	}
@@ -246,15 +247,16 @@ func Reply(ctx context.Context, client *gitlabclient.Client, input ReplyInput) (
 		return NoteOutput{}, askErr
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	n, _, err := client.GL().Discussions.AddMergeRequestDiscussionNote(string(input.ProjectID), input.MRIID, input.DiscussionID, &gl.AddMergeRequestDiscussionNoteOptions{
+	n, resp, err := client.GL().Discussions.AddMergeRequestDiscussionNote(string(input.ProjectID), input.MRIID, input.DiscussionID, &gl.AddMergeRequestDiscussionNoteOptions{
 		Body:      new(toolutil.NormalizeText(input.Body)),
 		CreatedAt: createdAt,
 	}, gl.WithContext(ctx))
 	if err != nil {
+		err = toolutil.CommandsOnlyDecodeError(resp, err)
 		return NoteOutput{}, toolutil.WrapErrWithStatusHint("mrDiscussionReply", err, http.StatusNotFound,
 			"verify discussion_id with mr_review.discussion_list")
 	}
-	extra, err := toolutil.CapturedNote(captured)
+	extra, err := toolutil.CapturedNoteWrite(resp, captured)
 	if err != nil {
 		return NoteOutput{}, toolutil.WrapErr("mrDiscussionReply", err)
 	}
@@ -377,8 +379,9 @@ func UpdateNote(ctx context.Context, client *gitlabclient.Client, input UpdateNo
 		opts.Resolved = input.Resolved
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	n, _, err := client.GL().Discussions.UpdateMergeRequestDiscussionNote(string(input.ProjectID), input.MRIID, input.DiscussionID, input.NoteID, opts, gl.WithContext(ctx))
+	n, resp, err := client.GL().Discussions.UpdateMergeRequestDiscussionNote(string(input.ProjectID), input.MRIID, input.DiscussionID, input.NoteID, opts, gl.WithContext(ctx))
 	if err != nil {
+		err = toolutil.CommandsOnlyEditDecodeError(resp, err, input.NoteID)
 		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
 			return NoteOutput{}, toolutil.WrapErrWithHint("mrDiscussionNoteUpdate", err,
 				"only the note author can edit body; only Maintainers can change the resolved flag on resolvable threads")
@@ -386,7 +389,7 @@ func UpdateNote(ctx context.Context, client *gitlabclient.Client, input UpdateNo
 		return NoteOutput{}, toolutil.WrapErrWithStatusHint("mrDiscussionNoteUpdate", err, http.StatusNotFound,
 			"verify note_id with mr_review.discussion_get")
 	}
-	extra, err := toolutil.CapturedNote(captured)
+	extra, err := toolutil.CapturedNoteEdit(resp, captured, input.NoteID)
 	if err != nil {
 		return NoteOutput{}, toolutil.WrapErr("mrDiscussionNoteUpdate", err)
 	}

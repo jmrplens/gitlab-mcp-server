@@ -207,7 +207,7 @@ func decorateCommitDiscussionMeta(options *toolutil.ActionSpecOptions, individua
 			ValueSource:    "New Markdown body that replaces the current note text.",
 			ExampleBinding: `params.body:"Updated: resolved in the latest push"`,
 		}
-		options.IndividualTool.Description = "Update the body of a note in a commit discussion thread. Returns: the updated note (author, body, timestamps). See also: gitlab_add_commit_discussion_note, gitlab_delete_commit_discussion_note, gitlab_get_commit_discussion."
+		options.IndividualTool.Description = "Update the body of a note in a commit discussion thread. Returns: the updated note (author, body, timestamps). A new body of quick actions alone makes GitLab run them and delete the note, and the answer is then the commands with deleted_note_id. See also: gitlab_add_commit_discussion_note, gitlab_delete_commit_discussion_note, gitlab_get_commit_discussion."
 	case "gitlab_delete_commit_discussion_note":
 		options.Usage = "Permanently delete a note from a commit discussion thread (destructive, requires confirmation). Only the note author or a Maintainer can delete a note. Identify the note with discussion_id plus note_id."
 		options.Aliases = []string{"gitlab_delete_commit_discussion_note", "delete commit discussion note", "remove commit discussion reply", "delete commit thread comment"}

@@ -650,8 +650,8 @@ func TestFormatListMarkdown_FlagColumnsFollowTheirOwnField(t *testing.T) {
 // TestFormatOutputMarkdown_Minimal verifies FormatOutputMarkdown when minimal.
 func TestFormatOutputMarkdown_Minimal(t *testing.T) {
 	md := FormatOutputMarkdown(Output{})
-	if !strings.Contains(md, "## Issue Note #0") {
-		t.Error("missing header for empty output")
+	if !strings.HasPrefix(md, "## Issue Note\n") || strings.Contains(md, "#0") {
+		t.Error("missing header for empty output, or one naming a note #0")
 	}
 	if strings.Contains(md, "**System note**") {
 		t.Error("should not contain System note for default")
@@ -1244,4 +1244,89 @@ func TestWrites_TextWithAQuickActionThatAsks_IsRefusedBeforeAnyRequest(t *testin
 			}
 		})
 	}
+}
+
+// TestWrites_CommandsOnlyBody_PublishTheCommandsAndNoNote verifies that a
+// create and an edit GitLab answers with 202, a body of quick actions alone
+// that it ran and kept as no note, publish what the commands did, and neither
+// a note with ID 0 nor its zero author; the edit also names note 100 as the
+// note GitLab deleted. A 201 still publishes the note, which
+// TestIssueNoteCreate_Success holds.
+func TestWrites_CommandsOnlyBody_PublishTheCommandsAndNoNote(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if (r.Method == http.MethodPost && r.URL.Path == pathIssueNotes) || (r.Method == http.MethodPut && r.URL.Path == pathIssueNote100) {
+			testutil.RespondJSON(w, http.StatusAccepted, testutil.NoteCommandsOnlyBody)
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	writes := []struct {
+		name    string
+		write   func() (Output, error)
+		deleted int64
+	}{
+		{name: "create", write: func() (Output, error) {
+			return Create(t.Context(), client, CreateInput{ProjectID: testProjectID, IssueIID: 10, Body: "/label ~bug"})
+		}},
+		{name: "update", deleted: 100, write: func() (Output, error) {
+			return Update(t.Context(), client, UpdateInput{ProjectID: testProjectID, IssueIID: 10, NoteID: 100, Body: "/label ~bug"})
+		}},
+	}
+	for _, tc := range writes {
+		t.Run(tc.name, func(t *testing.T) {
+			out, err := tc.write()
+			if err != nil {
+				t.Fatalf("%s() error = %v", tc.name, err)
+			}
+			testutil.AssertNoteCommandsOnly(t, out, FormatOutputMarkdown(out), tc.deleted)
+		})
+	}
+}
+
+// TestWrites_UnreadableCommandsOnlyAnswer_SayTheWriteRan verifies that a
+// create and an edit GitLab answers with 202 and a body client-go cannot
+// decode (empty, not JSON, or a mistyped object) fail as a write that ran
+// and must not be sent again, the edit naming note 100 as gone, rather than
+// as a failed write a model would retry, running its quick actions twice.
+// client-go fails the call itself on such a body, so this is the handler's
+// error branch, not the capture reader.
+func TestWrites_UnreadableCommandsOnlyAnswer_SayTheWriteRan(t *testing.T) {
+	for bodyName, body := range testutil.UnreadableCommandsOnlyBodies {
+		t.Run(bodyName, func(t *testing.T) {
+			client := testutil.NewTestClient(t, testutil.NoteAcceptedHandler(body))
+			_, err := Create(t.Context(), client, CreateInput{ProjectID: testProjectID, IssueIID: 10, Body: "/label ~bug"})
+			testutil.AssertCommandsOnlyUnreadable(t, err, 0)
+			_, err = Update(t.Context(), client, UpdateInput{ProjectID: testProjectID, IssueIID: 10, NoteID: 100, Body: "/label ~bug"})
+			testutil.AssertCommandsOnlyUnreadable(t, err, 100)
+		})
+	}
+}
+
+// TestWrites_A202CutShort_SayTheWriteRan verifies a create and an edit GitLab
+// answered 202, its commands-only answer, whose body the connection closed
+// before it arrived whole: the capture transport fails the read and the SDK
+// gets no response, so the status travels in the transport's error, and the
+// write still fails as one that ran and must not be sent again, the edit
+// naming note 100 as gone, rather than as a network failure a model would
+// retry, running the quick actions again.
+func TestWrites_A202CutShort_SayTheWriteRan(t *testing.T) {
+	cutShort := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet {
+			http.NotFound(w, r)
+			return
+		}
+		conn, buffered, err := http.NewResponseController(w).Hijack()
+		if err != nil {
+			t.Errorf("hijack the connection: %v", err)
+			return
+		}
+		defer func() { _ = conn.Close() }()
+		_, _ = buffered.WriteString("HTTP/1.1 202 Accepted\r\nContent-Type: application/json\r\nContent-Length: 200\r\n\r\n{\"commands_changes\":")
+		_ = buffered.Flush()
+	})
+	client := testutil.NewTestClient(t, cutShort)
+	_, err := Create(t.Context(), client, CreateInput{ProjectID: testProjectID, IssueIID: 10, Body: "/label ~bug"})
+	testutil.AssertCommandsOnlyUnreadable(t, err, 0)
+	_, err = Update(t.Context(), client, UpdateInput{ProjectID: testProjectID, IssueIID: 10, NoteID: 100, Body: "/label ~bug"})
+	testutil.AssertCommandsOnlyUnreadable(t, err, 100)
 }

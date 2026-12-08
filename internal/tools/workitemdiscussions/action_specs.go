@@ -227,7 +227,7 @@ var threadMeta = map[string]threadMetaEntry{
 		usage:       "Edit or resolve one note of a discussion thread of a project's work item. " + noteUpdateRule + " Only the note's author can edit its text, and a system note cannot be edited. " + flagGuidance,
 		aliases:     []string{"edit work item thread reply", "resolve work item discussion note"},
 		related:     []string{actionDiscussionNoteGet, actionDiscussionNoteDelete, actionDiscussionResolve},
-		description: "Edit the text of a note of a project work item's thread, or resolve or reopen it. Returns: the updated note. Experimental, behind the work_item_rest_api flag. See also: gitlab_issue_work_item_discussion_note_get, gitlab_issue_work_item_discussion_resolve.",
+		description: "Edit the text of a note of a project work item's thread, or resolve or reopen it. Returns: the updated note. A new text of quick actions alone makes GitLab run them and delete the note, and the answer is then the commands with deleted_note_id. Experimental, behind the work_item_rest_api flag. See also: gitlab_issue_work_item_discussion_note_get, gitlab_issue_work_item_discussion_resolve.",
 		overrides:   overrideNoteUpdate,
 	},
 	toolDiscussionNoteDelete: {
@@ -285,7 +285,7 @@ var threadMeta = map[string]threadMetaEntry{
 		usage:       "Edit or resolve one note of a discussion thread of a namespace's work item. " + noteUpdateRule + " Only the note's author can edit its text. " + namespaceGuidance + " " + flagGuidance,
 		aliases:     []string{"edit namespace work item thread reply", "resolve note of work item discussion by namespace path"},
 		related:     []string{actionNamespaceDiscussionNoteGet, actionNamespaceDiscussionNoteDelete, actionNamespaceDiscussionResolve},
-		description: "Edit the text of a note of a namespace work item's thread, or resolve or reopen it. Returns: the updated note. Experimental, behind the work_item_rest_api flag. See also: gitlab_issue_namespace_work_item_discussion_note_get, gitlab_issue_namespace_work_item_discussion_resolve.",
+		description: "Edit the text of a note of a namespace work item's thread, or resolve or reopen it. Returns: the updated note. A new text of quick actions alone makes GitLab run them and delete the note, and the answer is then the commands with deleted_note_id. Experimental, behind the work_item_rest_api flag. See also: gitlab_issue_namespace_work_item_discussion_note_get, gitlab_issue_namespace_work_item_discussion_resolve.",
 		overrides:   overrideNoteUpdate,
 	},
 	toolNamespaceDiscussionNoteDelete: {

@@ -283,8 +283,16 @@ func FormatCommentsMarkdown(out CommentsOutput) string {
 	return b.String()
 }
 
-// FormatCommentMarkdown renders one commit comment as a card.
+// FormatCommentMarkdown renders one commit comment as a card, or, for a
+// comment whose body held only quick actions, what the commands did, since
+// GitLab kept no comment to show.
 func FormatCommentMarkdown(c CommentOutput) string {
+	if toolutil.QuickActionsOnly(c.QuickActionsStatus) {
+		return toolutil.FormatQuickActionsOnlyMarkdown("Commit Comment", *c.QuickActionsStatus,
+			toolutil.HintAction(actionCommitGet, "see the commit the quick actions ran against"),
+			toolutil.HintAction(actionCommitComments, "list every comment on the commit"),
+		)
+	}
 	var b strings.Builder
 	card := toolutil.NewCard(&b, "Commit Comment")
 	card.Markdown("Author", userHandle(c.Author))

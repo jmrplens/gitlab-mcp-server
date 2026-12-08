@@ -595,15 +595,25 @@ type CommentsInput struct {
 
 // CommentOutput represents a single commit comment. It mirrors gl.CommitComment
 // (C-IMPORTS), surfacing the author as a full user object.
+//
+// `commands_changes` and `quick_actions_status` are not fields of GitLab's
+// CommitNote entity: they are set only on the answer to a comment whose body
+// held only quick actions, which GitLab runs and answers with 202 and its
+// NoteCommands entity rather than a comment
+// ([toolutil.CapturedCommandsOnly]). That answer carries no comment, so
+// `note` is left out of it rather than published empty; GitLab's CommitNote
+// entity always carries the note of a comment it keeps.
 type CommentOutput struct {
 	toolutil.HintableOutput
-	Note     string           `json:"note"`
+	Note     string           `json:"note,omitempty"`
 	Path     string           `json:"path,omitempty"`
 	Line     int64            `json:"line,omitempty"`
 	LineType string           `json:"line_type,omitempty"`
 	Author   *BasicUserOutput `json:"author,omitempty"`
 	// CreatedAt is when the comment was written.
-	CreatedAt string `json:"created_at,omitempty"`
+	CreatedAt          string                             `json:"created_at,omitempty"`
+	CommandsChanges    map[string]any                     `json:"commands_changes,omitempty"`
+	QuickActionsStatus *toolutil.QuickActionsStatusOutput `json:"quick_actions_status,omitempty"`
 }
 
 // CommentsOutput holds a paginated list of commit comments.
@@ -691,14 +701,22 @@ func PostComment(ctx context.Context, client *gitlabclient.Client, input PostCom
 		opts.LineType = new(input.LineType)
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	c, _, err := client.GL().Commits.PostCommitComment(string(input.ProjectID), input.SHA, opts, gl.WithContext(ctx))
+	c, resp, err := client.GL().Commits.PostCommitComment(string(input.ProjectID), input.SHA, opts, gl.WithContext(ctx))
 	if err != nil {
+		err = toolutil.CommandsOnlyDecodeError(resp, err)
 		if toolutil.IsHTTPStatus(err, http.StatusBadRequest) {
 			return CommentOutput{}, toolutil.WrapErrWithHint("postCommitComment", err,
 				"when line is set, line_type must be 'new' or 'old' and path must point to a file changed in the commit")
 		}
 		return CommentOutput{}, toolutil.WrapErrWithStatusHint("postCommitComment", err, http.StatusNotFound,
 			"verify SHA with repository.commit_get; commenting requires Reporter+ role")
+	}
+	changes, status, err := toolutil.CapturedCommandsOnly(resp, captured)
+	if err != nil {
+		return CommentOutput{}, toolutil.WrapErr("postCommitComment", err)
+	}
+	if status != nil {
+		return CommentOutput{CommandsChanges: changes, QuickActionsStatus: status}, nil
 	}
 	extra, err := toolutil.CapturedCommitComment(captured)
 	if err != nil {

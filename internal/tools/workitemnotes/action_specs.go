@@ -147,7 +147,7 @@ var noteMeta = map[string]noteMetaEntry{
 		usage:       "Replace the body of a note of a project's work item through the work item REST API (GitLab 19.6 and later). Only its author can edit it, and a system note cannot be edited. " + flagGuidance,
 		aliases:     []string{"edit work item comment", "update work item note"},
 		related:     []string{actionNoteGet, actionNoteDelete},
-		description: "Update the body of a note of a project's work item. Returns: the updated note. Experimental, behind the work_item_rest_api flag. See also: gitlab_issue_work_item_note_get, gitlab_issue_work_item_note_delete.",
+		description: "Update the body of a note of a project's work item. Returns: the updated note. A new body of quick actions alone makes GitLab run them and delete the note, and the answer is then the commands with deleted_note_id. Experimental, behind the work_item_rest_api flag. See also: gitlab_issue_work_item_note_get, gitlab_issue_work_item_note_delete.",
 	},
 	toolNoteDelete: {
 		usage:       "Permanently delete a note of a project's work item through the work item REST API (GitLab 19.6 and later). Destructive and irreversible: only its author or a Maintainer may, and a system note cannot be deleted. " + flagGuidance,
@@ -179,7 +179,7 @@ var noteMeta = map[string]noteMetaEntry{
 		usage:       "Replace the body of a note of a namespace's work item (GitLab 19.6 and later). Only its author can edit it, and a system note cannot be edited. " + namespaceGuidance + " " + flagGuidance,
 		aliases:     []string{"edit namespace work item comment", "update note of work item by namespace path"},
 		related:     []string{actionNamespaceNoteGet, actionNamespaceNoteDelete},
-		description: "Update the body of a note of a namespace's work item. Returns: the updated note. Experimental, behind the work_item_rest_api flag. See also: gitlab_issue_namespace_work_item_note_get, gitlab_issue_namespace_work_item_note_delete.",
+		description: "Update the body of a note of a namespace's work item. Returns: the updated note. A new body of quick actions alone makes GitLab run them and delete the note, and the answer is then the commands with deleted_note_id. Experimental, behind the work_item_rest_api flag. See also: gitlab_issue_namespace_work_item_note_get, gitlab_issue_namespace_work_item_note_delete.",
 	},
 	toolNamespaceNoteDelete: {
 		usage:       "Permanently delete a note of a namespace's work item (GitLab 19.6 and later). Destructive and irreversible: only its author or a Maintainer may, and a system note cannot be deleted. " + namespaceGuidance + " " + flagGuidance,

@@ -86,6 +86,28 @@ func (c *ResponseCapture) Decode(v any) error {
 	return nil
 }
 
+// CaptureReadError is what the capture transport returns when it could not
+// read a response's body whole: the connection closed or the caller went
+// away partway through. The SDK then sees no response at all, so the status
+// GitLab answered with travels here, for a caller to whom the status alone
+// says what happened, such as a note write GitLab answered 202, which it
+// does only after running every quick action the body held.
+type CaptureReadError struct {
+	StatusCode int
+	Err        error
+}
+
+// Error reports the read's failure.
+func (e *CaptureReadError) Error() string {
+	return "read the response to capture it: " + e.Err.Error()
+}
+
+// Unwrap answers the read's error, so errors.Is finds a cancellation or a
+// ceiling under it.
+func (e *CaptureReadError) Unwrap() error {
+	return e.Err
+}
+
 // captureTransport copies the body of every response whose request came
 // under a [ResponseCapture], and hands the SDK the same bytes to decode.
 //
@@ -108,7 +130,7 @@ func (t *captureTransport) RoundTrip(req *http.Request) (*http.Response, error) 
 	body, readErr := io.ReadAll(resp.Body)
 	closeErr := resp.Body.Close()
 	if readErr != nil {
-		return nil, fmt.Errorf("read the response to capture it: %w", readErr)
+		return nil, &CaptureReadError{StatusCode: resp.StatusCode, Err: readErr}
 	}
 	if closeErr != nil {
 		return nil, fmt.Errorf("close the captured response: %w", closeErr)

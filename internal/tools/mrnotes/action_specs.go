@@ -187,7 +187,7 @@ func decorateMRNoteMeta(options *toolutil.ActionSpecOptions, individualTool stri
 				CommonConfusions: []string{"This replaces the whole note body. It does not append to it."},
 			},
 		}
-		options.IndividualTool.Description = "Update a merge request note's body. Returns: the updated note with new body and updated_at timestamp. See also: gitlab_mr_note_get, gitlab_mr_notes_list, gitlab_mr_note_delete."
+		options.IndividualTool.Description = "Update a merge request note's body. Returns: the updated note with new body and updated_at timestamp. A new body of quick actions alone makes GitLab run them and delete the note, and the answer is then the commands with deleted_note_id. See also: gitlab_mr_note_get, gitlab_mr_notes_list, gitlab_mr_note_delete."
 	case "gitlab_mr_note_delete":
 		options.Usage = "Permanently delete a merge request note. Destructive and irreversible. Only the note author or a project Maintainer can delete a note. System notes cannot be deleted. Requires explicit confirmation."
 		options.Aliases = []string{"delete mr comment", "remove merge request note", "delete merge request note"}

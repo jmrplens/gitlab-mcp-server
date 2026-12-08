@@ -26,6 +26,14 @@ func toMarkdownNote(n NoteOutput) toolutil.NoteMarkdown {
 	return toolutil.NewNoteMarkdown(n.ID, n.Body, note.AuthorUsername(), n.CreatedAt, flags, note.ResolvedByUsername())
 }
 
+// quickActionsOnlyHints are the next steps of a write whose body held only
+// quick actions: there is no thread or note to act on, only the merge request
+// the commands changed.
+var quickActionsOnlyHints = []string{
+	toolutil.HintAction(actionMRGet, "see what the quick actions changed on the merge request"),
+	toolutil.HintAction(actionDiscussionList, "read the merge request's discussions"),
+}
+
 // toMarkdownDiscussion builds the shared thread view model, every note through
 // [toMarkdownNote].
 func toMarkdownDiscussion(d Output) toolutil.DiscussionMarkdown {
@@ -44,7 +52,14 @@ func toMarkdownDiscussion(d Output) toolutil.DiscussionMarkdown {
 //
 // It used to print "- **Resolved**: %v" on every note, resolvable or not, and
 // showed neither the internal flag nor who resolved the thread.
+//
+// A reply or an edit whose body held only quick actions renders what the
+// commands did instead, since GitLab kept no note to show, and for an edit
+// the note it deleted.
 func FormatNoteMarkdown(n NoteOutput) string {
+	if toolutil.QuickActionsOnly(n.QuickActionsStatus) {
+		return toolutil.FormatNoteCommandsOnlyMarkdown("Discussion Note", n.DeletedNoteID, *n.QuickActionsStatus, quickActionsOnlyHints...)
+	}
 	return toolutil.FormatNoteMarkdown(toMarkdownNote(n), toolutil.NoteMarkdownOptions{
 		Title:             "Discussion Note",
 		IncludeInternal:   true,
@@ -59,8 +74,13 @@ func FormatNoteMarkdown(n NoteOutput) string {
 
 // FormatOutputMarkdown renders one discussion thread through the renderer every
 // discussion family shares: the thread's heading, then each note as a list item
-// naming its author, time and ID, with the body quoted underneath.
+// naming its author, time and ID, with the body quoted underneath. A create
+// whose body held only quick actions renders what the commands did instead,
+// since GitLab opened no thread.
 func FormatOutputMarkdown(d Output) string {
+	if toolutil.QuickActionsOnly(d.QuickActionsStatus) {
+		return toolutil.FormatQuickActionsOnlyMarkdown("MR Discussion", *d.QuickActionsStatus, quickActionsOnlyHints...)
+	}
 	return toolutil.FormatDiscussionMarkdown(toMarkdownDiscussion(d),
 		toolutil.HintAction(actionDiscussionReply, "reply to this discussion"),
 		toolutil.HintAction(actionDiscussionResolve, "resolve or unresolve it"),

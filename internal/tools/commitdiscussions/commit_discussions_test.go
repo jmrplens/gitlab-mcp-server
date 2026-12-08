@@ -1148,6 +1148,16 @@ func TestFormatNoteMarkdownString_NoDate(t *testing.T) {
 	}
 }
 
+// TestFormatNoteMarkdownString_NoID pins the heading of a note card that
+// carries no ID, which no note GitLab keeps answers with: the title alone,
+// never a note #0 a model could go on to edit or delete.
+func TestFormatNoteMarkdownString_NoID(t *testing.T) {
+	got := FormatNoteMarkdownString(NoteOutput{Body: "OK"})
+	if !strings.HasPrefix(got, "## Discussion Note\n") || strings.Contains(got, "#0") {
+		t.Errorf("note card with no ID =\n%s\nwant the title alone as its heading", got)
+	}
+}
+
 // ---------------------------------------------------------------------------
 // Test helpers
 // ---------------------------------------------------------------------------.
@@ -1394,6 +1404,62 @@ func TestWrites_CreatedAtThatIsNotATimestamp_IsRefusedBeforeAnyRequest(t *testin
 			if err == nil || !strings.Contains(err.Error(), "created_at must be an ISO 8601 timestamp") || !strings.Contains(err.Error(), `"not-a-date"`) {
 				t.Errorf("%s error = %v, want the created_at refusal quoting the value", name, err)
 			}
+		})
+	}
+}
+
+// TestWrites_CommandsOnlyBody_PublishTheCommandsAndNoNote verifies that a
+// thread create, a reply and an edit GitLab answers with its commands-only
+// 202, a body of quick actions alone that it ran and kept as no note,
+// publish what the commands did rather than a thread or note with no ID, and
+// that the edit names note 1 as the note GitLab deleted.
+func TestWrites_CommandsOnlyBody_PublishTheCommandsAndNoNote(t *testing.T) {
+	client := testutil.NewTestClient(t, testutil.NoteCommandsOnlyHandler())
+	writes := []struct {
+		name    string
+		write   func() (any, string, error)
+		deleted int64
+	}{
+		{name: "create", write: func() (any, string, error) {
+			out, err := Create(t.Context(), client, CreateInput{ProjectID: testProjectID, CommitSHA: testCommitSHA, Body: "/tag v1.0.0"})
+			return out, FormatMarkdownString(out), err
+		}},
+		{name: "reply", write: func() (any, string, error) {
+			out, err := AddNote(t.Context(), client, AddNoteInput{ProjectID: testProjectID, CommitSHA: testCommitSHA, DiscussionID: testDiscussionID, Body: "/tag v1.0.0"})
+			return out, FormatNoteMarkdownString(out), err
+		}},
+		{name: "update", deleted: 1, write: func() (any, string, error) {
+			out, err := UpdateNote(t.Context(), client, UpdateNoteInput{ProjectID: testProjectID, CommitSHA: testCommitSHA, DiscussionID: testDiscussionID, NoteID: 1, Body: "/tag v1.0.0"})
+			return out, FormatNoteMarkdownString(out), err
+		}},
+	}
+	for _, tc := range writes {
+		t.Run(tc.name, func(t *testing.T) {
+			out, md, err := tc.write()
+			if err != nil {
+				t.Fatalf("%s() error = %v", tc.name, err)
+			}
+			testutil.AssertNoteCommandsOnly(t, out, md, tc.deleted)
+		})
+	}
+}
+
+// TestWrites_UnreadableCommandsOnlyAnswer_SayTheWriteRan verifies that a
+// thread create, a reply and an edit GitLab answers with 202 and a body
+// client-go cannot decode fail as a write that ran and must not be sent
+// again, the edit naming note 1 as gone, rather than as a failed write a
+// model would retry. client-go fails the call itself on such a body, so this
+// is the handler's error branch, not the capture reader.
+func TestWrites_UnreadableCommandsOnlyAnswer_SayTheWriteRan(t *testing.T) {
+	for bodyName, body := range testutil.UnreadableCommandsOnlyBodies {
+		t.Run(bodyName, func(t *testing.T) {
+			client := testutil.NewTestClient(t, testutil.NoteAcceptedHandler(body))
+			_, err := Create(t.Context(), client, CreateInput{ProjectID: testProjectID, CommitSHA: testCommitSHA, Body: "/tag v1.0.0"})
+			testutil.AssertCommandsOnlyUnreadable(t, err, 0)
+			_, err = AddNote(t.Context(), client, AddNoteInput{ProjectID: testProjectID, CommitSHA: testCommitSHA, DiscussionID: testDiscussionID, Body: "/tag v1.0.0"})
+			testutil.AssertCommandsOnlyUnreadable(t, err, 0)
+			_, err = UpdateNote(t.Context(), client, UpdateNoteInput{ProjectID: testProjectID, CommitSHA: testCommitSHA, DiscussionID: testDiscussionID, NoteID: 1, Body: "/tag v1.0.0"})
+			testutil.AssertCommandsOnlyUnreadable(t, err, 1)
 		})
 	}
 }

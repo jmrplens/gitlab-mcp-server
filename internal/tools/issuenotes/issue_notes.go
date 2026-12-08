@@ -118,12 +118,13 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 	}
 	opts.CreatedAt = createdAt
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	n, _, err := client.GL().Notes.CreateIssueNote(string(input.ProjectID), input.IssueIID, opts, gl.WithContext(ctx))
+	n, resp, err := client.GL().Notes.CreateIssueNote(string(input.ProjectID), input.IssueIID, opts, gl.WithContext(ctx))
 	if err != nil {
+		err = toolutil.CommandsOnlyDecodeError(resp, err)
 		return Output{}, toolutil.WrapErrWithStatusHint("issueNoteCreate", err, http.StatusNotFound,
 			"verify project_id and issue_iid with issue.get; creating notes requires Reporter role or higher")
 	}
-	extra, err := toolutil.CapturedNote(captured)
+	extra, err := toolutil.CapturedNoteWrite(resp, captured)
 	if err != nil {
 		return Output{}, toolutil.WrapErr("issueNoteCreate", err)
 	}
@@ -217,14 +218,15 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 		return Output{}, err
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	n, _, err := client.GL().Notes.UpdateIssueNote(string(input.ProjectID), input.IssueIID, input.NoteID, &gl.UpdateIssueNoteOptions{
+	n, resp, err := client.GL().Notes.UpdateIssueNote(string(input.ProjectID), input.IssueIID, input.NoteID, &gl.UpdateIssueNoteOptions{
 		Body: new(toolutil.NormalizeText(input.Body)),
 	}, gl.WithContext(ctx))
 	if err != nil {
+		err = toolutil.CommandsOnlyEditDecodeError(resp, err, input.NoteID)
 		return Output{}, toolutil.WrapErrWithStatusHint("issueNoteUpdate", err, http.StatusForbidden,
 			"only the note author can edit a note. System notes cannot be edited")
 	}
-	extra, err := toolutil.CapturedNote(captured)
+	extra, err := toolutil.CapturedNoteEdit(resp, captured, input.NoteID)
 	if err != nil {
 		return Output{}, toolutil.WrapErr("issueNoteUpdate", err)
 	}

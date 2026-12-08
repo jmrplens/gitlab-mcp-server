@@ -2022,7 +2022,7 @@ func TestFormatNoteMarkdownString_QuickActionsAndResolution(t *testing.T) {
 		{
 			name:  "a note with no id and no quick actions",
 			input: NoteOutput{Body: "unparseable identifiers", Author: "nobody"},
-			want: "## Discussion Note #0\n\n" +
+			want: "## Discussion Note\n\n" +
 				"- **Author**: @nobody\n" +
 				"- **Body**: unparseable identifiers\n" +
 				noteHintsBlock,

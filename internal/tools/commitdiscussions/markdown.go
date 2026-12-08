@@ -56,16 +56,32 @@ func notePosition(p *toolutil.NotePositionOutput) string {
 	return span
 }
 
+// quickActionsOnlyHints are the next steps of a write whose body held only
+// quick actions: there is no thread or note to act on, only the commit the
+// commands ran against.
+var quickActionsOnlyHints = []string{
+	toolutil.HintAction(actionCommitGet, "see the commit the quick actions ran against"),
+}
+
 // FormatNoteMarkdownString renders a single discussion note as a card: the
 // author as a handle, the time, the flags that hold, the resolution state of a
 // note that can carry one, the diff position of a note on a line, and the body
 // as the card's long text. A note that is not resolvable shows no resolution
 // state, where the card used to print "Resolved: false" for every note in a
-// domain whose notes cannot be resolved at all.
+// domain whose notes cannot be resolved at all. A reply or an edit whose body
+// held only quick actions renders what the commands did instead, since GitLab
+// kept no note to show, and for an edit the note it deleted.
 func FormatNoteMarkdownString(n NoteOutput) string {
+	if toolutil.QuickActionsOnly(n.QuickActionsStatus) {
+		return toolutil.FormatNoteCommandsOnlyMarkdown("Commit Discussion Note", n.DeletedNoteID, *n.QuickActionsStatus, quickActionsOnlyHints...)
+	}
 	var b strings.Builder
 	note := toolutil.DiscussionThreadNoteOutput(n)
-	c := toolutil.NewCard(&b, fmt.Sprintf("Discussion Note #%d", n.ID))
+	heading := "Discussion Note"
+	if n.ID != 0 {
+		heading = fmt.Sprintf("Discussion Note #%d", n.ID)
+	}
+	c := toolutil.NewCard(&b, heading)
 	c.Markdown("Author", toolutil.MdUserHandle(note.AuthorUsername()))
 	c.Time("Created", n.CreatedAt)
 	c.Flag("", "System note", n.System)
@@ -85,8 +101,13 @@ func FormatNoteMarkdownString(n NoteOutput) string {
 
 // FormatMarkdownString renders a discussion thread as a card: the thread's own
 // fields first, then one section per note, each with the author, the time, the
-// position of a diff note and the body quoted under its label.
+// position of a diff note and the body quoted under its label. A create
+// whose body held only quick actions renders what the commands did instead,
+// since GitLab opened no thread.
 func FormatMarkdownString(d Output) string {
+	if toolutil.QuickActionsOnly(d.QuickActionsStatus) {
+		return toolutil.FormatQuickActionsOnlyMarkdown("Commit Discussion", *d.QuickActionsStatus, quickActionsOnlyHints...)
+	}
 	var b strings.Builder
 	c := toolutil.NewCard(&b, "Discussion "+d.ID)
 	c.Count("Notes", int64(len(d.Notes)))

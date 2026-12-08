@@ -199,19 +199,41 @@ func listThreads(ctx context.Context, client *gitlabclient.Client, op, path stri
 }
 
 // doThread sends a request answered with one thread and decodes it, in T,
-// with what the captured answer adds.
-func doThread[T any](ctx context.Context, client *gitlabclient.Client, op, method, path string, body any) (T, error) {
+// with what the captured answer adds. A create, the one POST it sends, whose
+// body held only quick actions is answered with GitLab's commands-only 202
+// rather than a thread, and decodes to the commands it ran
+// ([toolutil.CapturedDiscussionWrite]), or, when client-go could not decode
+// that 202, fails as that answer unread
+// ([toolutil.CommandsOnlyDecodeError]). A read and a resolve run no quick
+// action and are answered with the thread alone, so they read it as one
+// ([toolutil.CapturedDiscussion]) whatever the status. Every error is
+// returned as it is, for the caller to wrap under its operation once.
+func doThread[T any](ctx context.Context, client *gitlabclient.Client, method, path string, body any) (T, error) {
 	var zero T
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	req, err := client.GL().NewRequest(method, path, body, []gl.RequestOptionFunc{gl.WithContext(ctx)})
 	if err != nil {
 		return zero, err
 	}
+	create := method == http.MethodPost
 	d := new(gl.Discussion)
-	if _, err = client.GL().Do(req, d); err != nil {
+	resp, err := client.GL().Do(req, d)
+	if err != nil {
+		if create {
+			return zero, toolutil.CommandsOnlyDecodeError(resp, err)
+		}
 		return zero, err
 	}
-	return toolutil.CapturedThread[T](op, d, captured)
+	var extra toolutil.DiscussionExtra
+	if create {
+		extra, err = toolutil.CapturedDiscussionWrite(resp, captured)
+	} else {
+		extra, err = toolutil.CapturedDiscussion(captured)
+	}
+	if err != nil {
+		return zero, err
+	}
+	return toolutil.DiscussionThreadOutputAs[T](d, extra), nil
 }
 
 // threadCreateBody validates a new thread's fields under op, asks for the
@@ -301,7 +323,7 @@ func GetProject(ctx context.Context, client *gitlabclient.Client, input GetInput
 		return Output{}, err
 	}
 	path := fmt.Sprintf(projectDiscussionPathFormat, gl.PathEscape(input.ProjectID.String()), input.WorkItemIID, gl.PathEscape(input.DiscussionID))
-	out, err := doThread[Output](ctx, client, op, http.MethodGet, path, nil)
+	out, err := doThread[Output](ctx, client, http.MethodGet, path, nil)
 	if err != nil {
 		return Output{}, wrapRead(op, err, hintProjectThread)
 	}
@@ -316,7 +338,7 @@ func GetNamespace(ctx context.Context, client *gitlabclient.Client, input Namesp
 		return NamespaceOutput{}, err
 	}
 	path := fmt.Sprintf(namespaceDiscussionPathFormat, gl.PathEscape(input.NamespaceID.String()), input.WorkItemIID, gl.PathEscape(input.DiscussionID))
-	out, err := doThread[NamespaceOutput](ctx, client, op, http.MethodGet, path, nil)
+	out, err := doThread[NamespaceOutput](ctx, client, http.MethodGet, path, nil)
 	if err != nil {
 		return NamespaceOutput{}, wrapRead(op, err, hintNamespaceThread)
 	}
@@ -336,7 +358,7 @@ func CreateProject(ctx context.Context, client *gitlabclient.Client, input Creat
 		return Output{}, err
 	}
 	path := fmt.Sprintf(projectDiscussionsPathFormat, gl.PathEscape(input.ProjectID.String()), input.WorkItemIID)
-	out, err := doThread[Output](ctx, client, op, http.MethodPost, path, body)
+	out, err := doThread[Output](ctx, client, http.MethodPost, path, body)
 	if err != nil {
 		return Output{}, wrapCreate(op, err, hintProjectWorkItem)
 	}
@@ -355,7 +377,7 @@ func CreateNamespace(ctx context.Context, client *gitlabclient.Client, input Nam
 		return NamespaceOutput{}, err
 	}
 	path := fmt.Sprintf(namespaceDiscussionsPathFormat, gl.PathEscape(input.NamespaceID.String()), input.WorkItemIID)
-	out, err := doThread[NamespaceOutput](ctx, client, op, http.MethodPost, path, body)
+	out, err := doThread[NamespaceOutput](ctx, client, http.MethodPost, path, body)
 	if err != nil {
 		return NamespaceOutput{}, wrapCreate(op, err, hintNamespaceWorkItem)
 	}
@@ -371,7 +393,7 @@ func ResolveProject(ctx context.Context, client *gitlabclient.Client, input Reso
 		return Output{}, err
 	}
 	path := fmt.Sprintf(projectDiscussionPathFormat, gl.PathEscape(input.ProjectID.String()), input.WorkItemIID, gl.PathEscape(input.DiscussionID))
-	out, err := doThread[Output](ctx, client, op, http.MethodPut, path, resolveBody{Resolved: input.Resolved})
+	out, err := doThread[Output](ctx, client, http.MethodPut, path, resolveBody{Resolved: input.Resolved})
 	if err != nil {
 		return Output{}, wrapResolve(op, err, hintProjectThread)
 	}
@@ -386,7 +408,7 @@ func ResolveNamespace(ctx context.Context, client *gitlabclient.Client, input Na
 		return NamespaceOutput{}, err
 	}
 	path := fmt.Sprintf(namespaceDiscussionPathFormat, gl.PathEscape(input.NamespaceID.String()), input.WorkItemIID, gl.PathEscape(input.DiscussionID))
-	out, err := doThread[NamespaceOutput](ctx, client, op, http.MethodPut, path, resolveBody{Resolved: input.Resolved})
+	out, err := doThread[NamespaceOutput](ctx, client, http.MethodPut, path, resolveBody{Resolved: input.Resolved})
 	if err != nil {
 		return NamespaceOutput{}, wrapResolve(op, err, hintNamespaceThread)
 	}
@@ -403,7 +425,7 @@ func ResolveGroup(ctx context.Context, client *gitlabclient.Client, input GroupR
 		return GroupOutput{}, err
 	}
 	path := fmt.Sprintf(groupDiscussionPathFormat, gl.PathEscape(input.GroupID.String()), input.WorkItemIID, gl.PathEscape(input.DiscussionID))
-	out, err := doThread[GroupOutput](ctx, client, op, http.MethodPut, path, resolveBody{Resolved: input.Resolved})
+	out, err := doThread[GroupOutput](ctx, client, http.MethodPut, path, resolveBody{Resolved: input.Resolved})
 	if err != nil {
 		return GroupOutput{}, wrapResolve(op, err, hintGroupWorkItem)
 	}

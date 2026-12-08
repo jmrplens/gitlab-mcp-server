@@ -339,6 +339,25 @@ A write answers with the object as it now stands. `issue.create` answers with th
 
 An action that leaves nothing to show answers with one line. `branch.delete` answers `✅ Action completed successfully.`, and its `structuredContent` is `{"status": "success", "message": "Action completed successfully."}`.
 
+A note whose body is quick actions alone, such as `/label ~bug`, keeps no note: GitLab runs the commands and answers HTTP 202 with what they did. That holds for a note create, a thread create or reply, a commit comment and a note edit on an issue, a merge request, a commit or a work item. The result then carries no `id`, no author, no `body` and no note times; a thread create carries no thread `id` and an empty `notes` list, and a commit comment no `note`. Its `structuredContent` holds `commands_changes`, the attributes the commands changed, and `quick_actions_status` with `commands_only: true` and GitLab's summary of each command as `messages`. A note create, reply or edit also keeps the flags its output type always publishes (`system`, `internal`, `confidential` and `imported`, and on a thread note `resolved` and `resolvable`), a thread create keeps `individual_note` and `resolvable`, and every one of them is `false`: they describe no note, and `internal: false` does not mean a public note was written. The `issue.note_create` result of `/label ~bug`:
+
+```json
+{
+  "next_steps": [
+    "Use action 'issue.get' to see what the quick actions changed on the issue",
+    "Use action 'issue.note_list' to read the issue's notes"
+  ],
+  "system": false,
+  "internal": false,
+  "confidential": false,
+  "imported": false,
+  "commands_changes": { "add_label_ids": [7] },
+  "quick_actions_status": { "commands_only": true, "messages": ["Added ~bug label."] }
+}
+```
+
+The card says the body held only quick actions and GitLab kept no note, and lists the summary. An edit whose new body is quick actions alone deletes the note it was given, so its result also names that note as `deleted_note_id`, and its card is headed by that note and says GitLab deleted it. To see what changed, read the issue, merge request or work item the note was written on. GitLab answers 202 only after every command applied, so if that answer cannot be read, whether it is not GitLab's summary or not JSON at all, the server says the commands ran and not to send the note again, rather than reporting a failed write; for an edit it also says the note it was given no longer exists.
+
 ### Not found
 
 A get whose object does not exist, or that the token cannot see, is answered with a card rather than an opaque error:

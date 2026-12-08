@@ -18,6 +18,7 @@ const (
 	hintStepEditThis   = "edit or resolve this note, given its note_id"
 	hintStepRemoveThis = "remove this note, given its note_id"
 	hintStepReadOne    = "read one note, given its note_id"
+	hintStepThreads    = "read the work item's threads"
 )
 
 // FormatListMarkdown renders a page of a project work item's threads.
@@ -39,8 +40,25 @@ func FormatNamespaceListMarkdown(out NamespaceListOutput) string {
 	)
 }
 
-// FormatMarkdown renders a thread of a project's work item with its notes.
+// formatQuickActionsOnly renders the answer to a create, a reply or an edit
+// whose body held only quick actions: GitLab ran them and kept no note or
+// thread, so the card says what the commands did, and for an edit names
+// deletedNoteID, the note GitLab deleted (0 otherwise), with next steps
+// toward the work item and listHint, the step toward its scope's thread list.
+func formatQuickActionsOnly(title string, deletedNoteID int64, status toolutil.QuickActionsStatusOutput, listHint string) string {
+	return toolutil.FormatNoteCommandsOnlyMarkdown(title, deletedNoteID, status,
+		toolutil.HintAction(actionWorkItemGet, "see what the quick actions changed on the work item"),
+		listHint,
+	)
+}
+
+// FormatMarkdown renders a thread of a project's work item with its notes,
+// or, for a create whose body held only quick actions, what the commands
+// did, since GitLab opened no thread.
 func FormatMarkdown(out Output) string {
+	if toolutil.QuickActionsOnly(out.QuickActionsStatus) {
+		return formatQuickActionsOnly("Work Item Discussion", 0, *out.QuickActionsStatus, toolutil.HintAction(actionDiscussionList, hintStepThreads))
+	}
 	return toolutil.FormatDiscussionMarkdown(toolutil.DiscussionThreadOutput(out).MarkdownDiscussion(),
 		toolutil.HintAction(actionDiscussionNoteCreate, hintStepReply),
 		toolutil.HintAction(actionDiscussionResolve, hintStepResolve),
@@ -49,8 +67,12 @@ func FormatMarkdown(out Output) string {
 	)
 }
 
-// FormatNamespaceMarkdown renders a thread of a namespace's work item.
+// FormatNamespaceMarkdown renders a thread of a namespace's work item, or
+// the commands a create whose body held only quick actions ran.
 func FormatNamespaceMarkdown(out NamespaceOutput) string {
+	if toolutil.QuickActionsOnly(out.QuickActionsStatus) {
+		return formatQuickActionsOnly("Work Item Discussion", 0, *out.QuickActionsStatus, toolutil.HintAction(actionNamespaceDiscussionList, hintStepThreads))
+	}
 	return toolutil.FormatDiscussionMarkdown(toolutil.DiscussionThreadOutput(out).MarkdownDiscussion(),
 		toolutil.HintAction(actionNamespaceDiscussionNoteCreate, hintStepReply),
 		toolutil.HintAction(actionNamespaceDiscussionResolve, hintStepResolve),
@@ -69,8 +91,13 @@ func FormatGroupMarkdown(out GroupOutput) string {
 	)
 }
 
-// FormatNoteMarkdown renders a note of a project work item's thread.
+// FormatNoteMarkdown renders a note of a project work item's thread, or, for
+// a reply or an edit whose body held only quick actions, what the commands
+// did, since GitLab kept no note to show.
 func FormatNoteMarkdown(out NoteOutput) string {
+	if toolutil.QuickActionsOnly(out.QuickActionsStatus) {
+		return formatQuickActionsOnly(resourceThreadNote, out.DeletedNoteID, *out.QuickActionsStatus, toolutil.HintAction(actionDiscussionList, hintStepThreads))
+	}
 	return formatThreadNote(toolutil.DiscussionThreadNoteOutput(out),
 		toolutil.HintAction(actionDiscussionNoteUpdate, hintStepEditThis),
 		toolutil.HintAction(actionDiscussionNoteDelete, hintStepRemoveThis),
@@ -78,8 +105,12 @@ func FormatNoteMarkdown(out NoteOutput) string {
 }
 
 // FormatNamespaceNoteMarkdown renders a note of a namespace work item's
-// thread.
+// thread, or the commands a reply or an edit whose body held only quick
+// actions ran.
 func FormatNamespaceNoteMarkdown(out NamespaceNoteOutput) string {
+	if toolutil.QuickActionsOnly(out.QuickActionsStatus) {
+		return formatQuickActionsOnly(resourceThreadNote, out.DeletedNoteID, *out.QuickActionsStatus, toolutil.HintAction(actionNamespaceDiscussionList, hintStepThreads))
+	}
 	return formatThreadNote(toolutil.DiscussionThreadNoteOutput(out),
 		toolutil.HintAction(actionNamespaceDiscussionNoteUpdate, hintStepEditThis),
 		toolutil.HintAction(actionNamespaceDiscussionNoteDelete, hintStepRemoveThis),
@@ -117,7 +148,7 @@ func formatThreadList(threads []Output, pagination toolutil.PaginationOutput, hi
 // formatThreadNote renders one thread note with the next steps given.
 func formatThreadNote(n toolutil.DiscussionThreadNoteOutput, hints ...string) string {
 	return toolutil.FormatNoteMarkdown(n.MarkdownNote(), toolutil.NoteMarkdownOptions{
-		Title:             "Work Item Discussion Note",
+		Title:             resourceThreadNote,
 		IncludeInternal:   true,
 		IncludeResolvable: true,
 		Hints:             hints,

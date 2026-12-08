@@ -4127,3 +4127,48 @@ func TestList_UntilThatIsNotATimestamp_IsRefusedBeforeAnyRequest(t *testing.T) {
 		t.Errorf("List() error = %v, want the until refusal quoting the value", err)
 	}
 }
+
+// TestPostComment_UnreadableCommandsOnlyAnswer_SaysTheCommentRan verifies
+// that a comment GitLab answers with 202 and a body client-go cannot decode
+// fails as a write that ran and must not be sent again, rather than as a
+// failed comment a model would retry, running its quick actions twice.
+// client-go fails the call itself on such a body, so this is the handler's
+// error branch, not the capture reader.
+func TestPostComment_UnreadableCommandsOnlyAnswer_SaysTheCommentRan(t *testing.T) {
+	for bodyName, body := range testutil.UnreadableCommandsOnlyBodies {
+		t.Run(bodyName, func(t *testing.T) {
+			client := testutil.NewTestClient(t, testutil.NoteAcceptedHandler(body))
+			_, err := PostComment(t.Context(), client, PostCommentInput{ProjectID: "42", SHA: "abc", Note: "/tag v1.0.0"})
+			testutil.AssertCommandsOnlyUnreadable(t, err, 0)
+		})
+	}
+}
+
+// TestPostComment_CommandsOnlyBody_PublishesTheCommandsAndNoComment verifies
+// that a comment GitLab answers with its commands-only 202, a body of quick
+// actions alone that it ran and kept as no comment, publishes what the
+// commands did rather than an empty comment (no `note` key at all, where an
+// empty one reads as a comment GitLab kept), and that a 202 whose body is not
+// GitLab's entity is an error rather than an empty comment.
+func TestPostComment_CommandsOnlyBody_PublishesTheCommandsAndNoComment(t *testing.T) {
+	client := testutil.NewTestClient(t, testutil.NoteCommandsOnlyHandler())
+	out, err := PostComment(t.Context(), client, PostCommentInput{ProjectID: "42", SHA: "abc", Note: "/tag v1.0.0"})
+	if err != nil {
+		t.Fatalf("PostComment() error = %v", err)
+	}
+	published, err := json.Marshal(out)
+	if err != nil {
+		t.Fatalf("json.Marshal(output) error = %v", err)
+	}
+	if strings.Contains(string(published), `"note":`) {
+		t.Errorf("PostComment() published %s, want no note key: GitLab kept no comment", published)
+	}
+	testutil.AssertNoteCommandsOnly(t, out, FormatCommentMarkdown(out), 0)
+
+	malformed := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusAccepted, `{"summary":7}`)
+	}))
+	if _, err = PostComment(t.Context(), malformed, PostCommentInput{ProjectID: "42", SHA: "abc", Note: "/tag v1.0.0"}); err == nil {
+		t.Error("PostComment() on a 202 that is not GitLab's entity = nil error, want a decode error")
+	}
+}

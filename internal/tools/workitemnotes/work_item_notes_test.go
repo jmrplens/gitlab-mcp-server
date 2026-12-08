@@ -10,8 +10,10 @@ package workitemnotes
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
+	"maps"
 	"net/http"
 	"strings"
 	"sync/atomic"
@@ -402,6 +404,126 @@ func TestNotes_Requests_CarryTheCallersContext(t *testing.T) {
 			})
 			if err := call(ctx, client); !errors.Is(err, context.Canceled) {
 				t.Fatalf("error = %v, want context.Canceled", err)
+			}
+		})
+	}
+}
+
+// TestWrites_CommandsOnlyBody_PublishTheCommandsAndNoNote verifies that a
+// create and an edit, at project and at namespace scope, that GitLab answers
+// with its commands-only 202, a body of quick actions alone that it ran and
+// kept as no note, publish what the commands did rather than a note with ID
+// 0 and a zero author, that each edit names note 7 as the note GitLab
+// deleted, and that a 202 whose body is not GitLab's entity is an error
+// under the write's operation rather than a zero note.
+func TestWrites_CommandsOnlyBody_PublishTheCommandsAndNoNote(t *testing.T) {
+	client := testutil.NewTestClient(t, testutil.NoteCommandsOnlyHandler())
+	writes := []struct {
+		name    string
+		write   func() (any, string, error)
+		deleted int64
+	}{
+		{name: "create", write: func() (any, string, error) {
+			out, err := CreateProject(t.Context(), client, CreateInput{ProjectID: "1", WorkItemIID: 1, Body: "/label ~bug"})
+			return out, FormatNoteMarkdown(out), err
+		}},
+		{name: "namespace create", write: func() (any, string, error) {
+			out, err := CreateNamespace(t.Context(), client, NamespaceCreateInput{NamespaceID: "1", WorkItemIID: 1, Body: "/label ~bug"})
+			return out, FormatNamespaceNoteMarkdown(out), err
+		}},
+		{name: "update", deleted: 7, write: func() (any, string, error) {
+			out, err := UpdateProject(t.Context(), client, UpdateInput{ProjectID: "1", WorkItemIID: 1, NoteID: 7, Body: "/label ~bug"})
+			return out, FormatNoteMarkdown(out), err
+		}},
+		{name: "namespace update", deleted: 7, write: func() (any, string, error) {
+			out, err := UpdateNamespace(t.Context(), client, NamespaceUpdateInput{NamespaceID: "1", WorkItemIID: 1, NoteID: 7, Body: "/label ~bug"})
+			return out, FormatNamespaceNoteMarkdown(out), err
+		}},
+	}
+	for _, tc := range writes {
+		t.Run(tc.name, func(t *testing.T) {
+			out, md, err := tc.write()
+			if err != nil {
+				t.Fatalf("%s() error = %v", tc.name, err)
+			}
+			testutil.AssertNoteCommandsOnly(t, out, md, tc.deleted)
+		})
+	}
+
+	// A 202 that is not GitLab's entity: `{}`, which client-go decodes as a
+	// zero note and the capture reader refuses, and the bodies client-go
+	// cannot decode at all, which fail the call before any reader runs.
+	bodies := map[string]string{"an empty object": `{}`}
+	maps.Copy(bodies, testutil.UnreadableCommandsOnlyBodies)
+	for bodyName, body := range bodies {
+		malformed := testutil.NewTestClient(t, testutil.NoteAcceptedHandler(body))
+		refusals := []struct {
+			name    string
+			op      string
+			deleted int64
+			write   func() error
+		}{
+			{name: "create", op: "work_item_note_create", write: func() error {
+				_, err := CreateProject(t.Context(), malformed, CreateInput{ProjectID: "1", WorkItemIID: 1, Body: "/label ~bug"})
+				return err
+			}},
+			{name: "namespace create", op: "namespace_work_item_note_create", write: func() error {
+				_, err := CreateNamespace(t.Context(), malformed, NamespaceCreateInput{NamespaceID: "1", WorkItemIID: 1, Body: "/label ~bug"})
+				return err
+			}},
+			{name: "update", op: "work_item_note_update", deleted: 7, write: func() error {
+				_, err := UpdateProject(t.Context(), malformed, UpdateInput{ProjectID: "1", WorkItemIID: 1, NoteID: 7, Body: "/label ~bug"})
+				return err
+			}},
+			{name: "namespace update", op: "namespace_work_item_note_update", deleted: 7, write: func() error {
+				_, err := UpdateNamespace(t.Context(), malformed, NamespaceUpdateInput{NamespaceID: "1", WorkItemIID: 1, NoteID: 7, Body: "/label ~bug"})
+				return err
+			}},
+		}
+		for _, tc := range refusals {
+			t.Run("202 with "+bodyName+" "+tc.name, func(t *testing.T) {
+				err := tc.write()
+				testutil.AssertCommandsOnlyUnreadable(t, err, tc.deleted)
+				if err != nil && !strings.HasPrefix(err.Error(), tc.op+": ") {
+					t.Errorf("%s() error = %v, want it under %s", tc.name, err, tc.op)
+				}
+			})
+		}
+	}
+}
+
+// TestGets_AcceptedAnswer_ReadTheNote verifies that a note read, at project
+// and at namespace scope, reads its answer as the note even under a 202:
+// only a write whose body held quick actions alone is answered with
+// GitLab's commands-only entity, so a read is never published as quick
+// actions that kept no note.
+func TestGets_AcceptedAnswer_ReadTheNote(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusAccepted, noteBody)
+	}))
+	reads := []struct {
+		name string
+		read func() (any, error)
+	}{
+		{name: "get", read: func() (any, error) {
+			return GetProject(t.Context(), client, GetInput{ProjectID: "1", WorkItemIID: 1, NoteID: 11})
+		}},
+		{name: "namespace get", read: func() (any, error) {
+			return GetNamespace(t.Context(), client, NamespaceGetInput{NamespaceID: "1", WorkItemIID: 1, NoteID: 11})
+		}},
+	}
+	for _, tc := range reads {
+		t.Run(tc.name, func(t *testing.T) {
+			out, err := tc.read()
+			if err != nil {
+				t.Fatalf("%s() error = %v", tc.name, err)
+			}
+			published, err := json.Marshal(out)
+			if err != nil {
+				t.Fatalf("json.Marshal(output) error = %v", err)
+			}
+			if !strings.Contains(string(published), `"id":11`) || strings.Contains(string(published), "quick_actions_status") {
+				t.Errorf("%s() published %s, want note 11 and no quick actions status", tc.name, published)
 			}
 		})
 	}

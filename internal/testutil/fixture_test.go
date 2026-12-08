@@ -778,3 +778,27 @@ func TestSetField_AFieldTheSetterMayNotWrite_IsLeftAlone(t *testing.T) {
 		})
 	}
 }
+
+// TestFillFixture_QuickActionsStatus_IsFilledBesideAKeptNote verifies that the
+// quick actions status is filled as the status of a note GitLab kept: every
+// field takes its sentinel but CommandsOnly, which stays false, since a
+// commands-only status stands for the whole answer and would make the
+// formatter render the commands card in place of the object it rides on.
+func TestFillFixture_QuickActionsStatus_IsFilledBesideAKeptNote(t *testing.T) {
+	type QuickActionsStatusOutput struct {
+		CommandsOnly bool     `json:"commands_only"`
+		Messages     []string `json:"messages,omitempty"`
+	}
+	type noteOutput struct {
+		ID                 int64                     `json:"id"`
+		QuickActionsStatus *QuickActionsStatusOutput `json:"quick_actions_status,omitempty"`
+	}
+	v := FillFixture(reflect.TypeFor[noteOutput](), FixtureOptions{State: FixtureMultiPage})
+	note, ok := reflect.TypeAssert[noteOutput](v)
+	if !ok {
+		t.Fatalf("FillFixture returned %T, want noteOutput", v.Interface())
+	}
+	if note.ID != 7 || note.QuickActionsStatus == nil || note.QuickActionsStatus.CommandsOnly || len(note.QuickActionsStatus.Messages) != 2 {
+		t.Errorf("FillFixture() = %+v (status %+v), want the note with a filled status that is not commands-only", note, note.QuickActionsStatus)
+	}
+}

@@ -215,18 +215,20 @@ func listNotes(ctx context.Context, client *gitlabclient.Client, path string, qu
 }
 
 // doNote sends a request answered with one note and decodes it with what the
-// captured answer adds.
-func doNote(ctx context.Context, client *gitlabclient.Client, method, path string, body any) (toolutil.NoteOutput, error) {
+// captured answer adds, as read reads it: [toolutil.ReadNote] for a read,
+// [toolutil.WriteNote] for a create and [toolutil.EditNote] for an edit.
+func doNote(ctx context.Context, client *gitlabclient.Client, method, path string, body any, read toolutil.NoteReader) (toolutil.NoteOutput, error) {
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	req, err := client.GL().NewRequest(method, path, body, []gl.RequestOptionFunc{gl.WithContext(ctx)})
 	if err != nil {
 		return toolutil.NoteOutput{}, err
 	}
 	note := new(gl.Note)
-	if _, err = client.GL().Do(req, note); err != nil {
-		return toolutil.NoteOutput{}, err
+	resp, err := client.GL().Do(req, note)
+	if err != nil {
+		return toolutil.NoteOutput{}, read.Failed(resp, err)
 	}
-	extra, err := toolutil.CapturedNote(captured)
+	extra, err := read.Extra(resp, captured)
 	if err != nil {
 		return toolutil.NoteOutput{}, err
 	}
@@ -347,7 +349,7 @@ func GetProject(ctx context.Context, client *gitlabclient.Client, input GetInput
 		return NoteOutput{}, err
 	}
 	path := fmt.Sprintf(projectNotePathFormat, gl.PathEscape(input.ProjectID.String()), input.WorkItemIID, input.NoteID)
-	out, err := doNote(ctx, client, http.MethodGet, path, nil)
+	out, err := doNote(ctx, client, http.MethodGet, path, nil, toolutil.ReadNote)
 	if err != nil {
 		return NoteOutput{}, wrapRead(op, err, "verify note_id with issue.work_item_note_list")
 	}
@@ -365,7 +367,7 @@ func GetNamespace(ctx context.Context, client *gitlabclient.Client, input Namesp
 		return NamespaceNoteOutput{}, err
 	}
 	path := fmt.Sprintf(namespaceNotePathFormat, gl.PathEscape(input.NamespaceID.String()), input.WorkItemIID, input.NoteID)
-	out, err := doNote(ctx, client, http.MethodGet, path, nil)
+	out, err := doNote(ctx, client, http.MethodGet, path, nil, toolutil.ReadNote)
 	if err != nil {
 		return NamespaceNoteOutput{}, wrapRead(op, err, "verify note_id with issue.namespace_work_item_note_list")
 	}
@@ -385,7 +387,7 @@ func CreateProject(ctx context.Context, client *gitlabclient.Client, input Creat
 		return NoteOutput{}, err
 	}
 	path := fmt.Sprintf(projectNotesPathFormat, gl.PathEscape(input.ProjectID.String()), input.WorkItemIID)
-	out, err := doNote(ctx, client, http.MethodPost, path, body)
+	out, err := doNote(ctx, client, http.MethodPost, path, body, toolutil.WriteNote)
 	if err != nil {
 		return NoteOutput{}, wrapCreate(op, err, hintProjectWorkItem)
 	}
@@ -404,7 +406,7 @@ func CreateNamespace(ctx context.Context, client *gitlabclient.Client, input Nam
 		return NamespaceNoteOutput{}, err
 	}
 	path := fmt.Sprintf(namespaceNotesPathFormat, gl.PathEscape(input.NamespaceID.String()), input.WorkItemIID)
-	out, err := doNote(ctx, client, http.MethodPost, path, body)
+	out, err := doNote(ctx, client, http.MethodPost, path, body, toolutil.WriteNote)
 	if err != nil {
 		return NamespaceNoteOutput{}, wrapCreate(op, err, hintNamespaceWorkItem)
 	}
@@ -423,7 +425,7 @@ func UpdateProject(ctx context.Context, client *gitlabclient.Client, input Updat
 		return NoteOutput{}, err
 	}
 	path := fmt.Sprintf(projectNotePathFormat, gl.PathEscape(input.ProjectID.String()), input.WorkItemIID, input.NoteID)
-	out, err := doNote(ctx, client, http.MethodPut, path, body)
+	out, err := doNote(ctx, client, http.MethodPut, path, body, toolutil.EditNote(input.NoteID))
 	if err != nil {
 		return NoteOutput{}, wrapWrite(op, err)
 	}
@@ -442,7 +444,7 @@ func UpdateNamespace(ctx context.Context, client *gitlabclient.Client, input Nam
 		return NamespaceNoteOutput{}, err
 	}
 	path := fmt.Sprintf(namespaceNotePathFormat, gl.PathEscape(input.NamespaceID.String()), input.WorkItemIID, input.NoteID)
-	out, err := doNote(ctx, client, http.MethodPut, path, body)
+	out, err := doNote(ctx, client, http.MethodPut, path, body, toolutil.EditNote(input.NoteID))
 	if err != nil {
 		return NamespaceNoteOutput{}, wrapWrite(op, err)
 	}

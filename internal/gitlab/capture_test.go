@@ -129,12 +129,16 @@ func TestCaptureTransport_ABodyThatCannotBeRead_IsAnError(t *testing.T) {
 		base http.RoundTripper
 		want error
 		says string
+		// status is the answer's status the error carries as a
+		// [CaptureReadError], zero for an error that is not one.
+		status int
 	}{
 		{
-			name: "over the ceiling",
-			base: &responseLimitTransport{base: &stubRoundTripper{body: "0123456789"}, client: client},
-			want: ErrResponseTooLarge,
-			says: "read the response to capture it",
+			name:   "over the ceiling",
+			base:   &responseLimitTransport{base: &stubRoundTripper{body: "0123456789", status: http.StatusAccepted}, client: client},
+			want:   ErrResponseTooLarge,
+			says:   "read the response to capture it",
+			status: http.StatusAccepted,
 		},
 		{
 			name: "close fails",
@@ -167,11 +171,23 @@ func TestCaptureTransport_ABodyThatCannotBeRead_IsAnError(t *testing.T) {
 			if !errors.Is(err, testCase.want) || !strings.Contains(err.Error(), testCase.says) {
 				t.Errorf("RoundTrip() error = %v; want one wrapping %v that says %q", err, testCase.want, testCase.says)
 			}
+			if gotStatus := carriedStatus(err); gotStatus != testCase.status {
+				t.Errorf("RoundTrip() error = %v carries status %d as a CaptureReadError, want %d", err, gotStatus, testCase.status)
+			}
 			if decodeErr := capture.Decode(&struct{}{}); !errors.Is(decodeErr, ErrNoResponseCaptured) {
 				t.Errorf("Decode() = %v, want nothing captured from a body that could not be read", decodeErr)
 			}
 		})
 	}
+}
+
+// carriedStatus is the status err carries as a [CaptureReadError], and 0
+// when it is not one.
+func carriedStatus(err error) int {
+	if readErr, ok := errors.AsType[*CaptureReadError](err); ok {
+		return readErr.StatusCode
+	}
+	return 0
 }
 
 // roundTripBound is how long a capture reading through a four-byte ceiling may

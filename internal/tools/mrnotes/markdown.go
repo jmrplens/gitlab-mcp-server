@@ -5,8 +5,17 @@ package mrnotes
 
 import "github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 
-// FormatOutputMarkdown renders a single MR note as a Markdown summary.
+// FormatOutputMarkdown renders a single MR note as a Markdown summary, or,
+// for a create or edit whose body held only quick actions, what the commands
+// did, since GitLab kept no note to show, and for an edit the note it
+// deleted.
 func FormatOutputMarkdown(n Output) string {
+	if toolutil.QuickActionsOnly(n.QuickActionsStatus) {
+		return toolutil.FormatNoteCommandsOnlyMarkdown("MR Note", n.DeletedNoteID, *n.QuickActionsStatus,
+			toolutil.HintAction(actionMRGet, "see what the quick actions changed on the merge request"),
+			toolutil.HintAction(actionMRNoteList, "read the merge request's notes"),
+		)
+	}
 	return toolutil.FormatNoteMarkdown(toNoteMarkdown(n), toolutil.NoteMarkdownOptions{
 		Title:             "MR Note",
 		IncludeInternal:   true,

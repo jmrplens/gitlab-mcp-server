@@ -642,10 +642,10 @@ const discussionNoteCardHints = "\n---\n\U0001F4A1 **Next steps:**\n" +
 
 // TestFormatNoteMarkdownString_Empty verifies that a zero note renders the
 // heading and the hints alone: no author, time or body row is written for a
-// value GitLab did not send.
+// value GitLab did not send, and the heading names no note #0.
 func TestFormatNoteMarkdownString_Empty(t *testing.T) {
 	md := FormatNoteMarkdownString(NoteOutput{})
-	want := "## Discussion Note #0\n\n" + strings.TrimPrefix(discussionNoteCardHints, "\n")
+	want := "## Discussion Note\n\n" + strings.TrimPrefix(discussionNoteCardHints, "\n")
 	if md != want {
 		t.Errorf("empty note card:\n got %q\nwant %q", md, want)
 	}
@@ -1217,6 +1217,62 @@ func TestWrites_TextWithAQuickActionThatAsks_IsRefusedBeforeAnyRequest(t *testin
 			if err == nil || !strings.Contains(err.Error(), "moves the item to another project or group (`/move group/app`)") || !strings.Contains(err.Error(), "confirm=true") {
 				t.Errorf("%s error = %v, want the refusal that asks about the quick action", name, err)
 			}
+		})
+	}
+}
+
+// TestWrites_CommandsOnlyBody_PublishTheCommandsAndNoNote verifies that a
+// thread create, a reply and an edit GitLab answers with its commands-only
+// 202, a body of quick actions alone that it ran and kept as no note,
+// publish what the commands did rather than a thread or note with no ID, and
+// that the edit names note 100 as the note GitLab deleted.
+func TestWrites_CommandsOnlyBody_PublishTheCommandsAndNoNote(t *testing.T) {
+	client := testutil.NewTestClient(t, testutil.NoteCommandsOnlyHandler())
+	writes := []struct {
+		name    string
+		write   func() (any, string, error)
+		deleted int64
+	}{
+		{name: "create", write: func() (any, string, error) {
+			out, err := Create(t.Context(), client, CreateInput{ProjectID: testProjectID, IssueIID: 10, Body: "/label ~bug"})
+			return out, FormatMarkdownString(out), err
+		}},
+		{name: "reply", write: func() (any, string, error) {
+			out, err := AddNote(t.Context(), client, AddNoteInput{ProjectID: testProjectID, IssueIID: 10, DiscussionID: testDiscussionID, Body: "/label ~bug"})
+			return out, FormatNoteMarkdownString(out), err
+		}},
+		{name: "update", deleted: 100, write: func() (any, string, error) {
+			out, err := UpdateNote(t.Context(), client, UpdateNoteInput{ProjectID: testProjectID, IssueIID: 10, DiscussionID: testDiscussionID, NoteID: 100, Body: "/label ~bug"})
+			return out, FormatNoteMarkdownString(out), err
+		}},
+	}
+	for _, tc := range writes {
+		t.Run(tc.name, func(t *testing.T) {
+			out, md, err := tc.write()
+			if err != nil {
+				t.Fatalf("%s() error = %v", tc.name, err)
+			}
+			testutil.AssertNoteCommandsOnly(t, out, md, tc.deleted)
+		})
+	}
+}
+
+// TestWrites_UnreadableCommandsOnlyAnswer_SayTheWriteRan verifies that a
+// thread create, a reply and an edit GitLab answers with 202 and a body
+// client-go cannot decode fail as a write that ran and must not be sent
+// again, the edit naming note 100 as gone, rather than as a failed write a
+// model would retry. client-go fails the call itself on such a body, so this
+// is the handler's error branch, not the capture reader.
+func TestWrites_UnreadableCommandsOnlyAnswer_SayTheWriteRan(t *testing.T) {
+	for bodyName, body := range testutil.UnreadableCommandsOnlyBodies {
+		t.Run(bodyName, func(t *testing.T) {
+			client := testutil.NewTestClient(t, testutil.NoteAcceptedHandler(body))
+			_, err := Create(t.Context(), client, CreateInput{ProjectID: testProjectID, IssueIID: 10, Body: "/label ~bug"})
+			testutil.AssertCommandsOnlyUnreadable(t, err, 0)
+			_, err = AddNote(t.Context(), client, AddNoteInput{ProjectID: testProjectID, IssueIID: 10, DiscussionID: testDiscussionID, Body: "/label ~bug"})
+			testutil.AssertCommandsOnlyUnreadable(t, err, 0)
+			_, err = UpdateNote(t.Context(), client, UpdateNoteInput{ProjectID: testProjectID, IssueIID: 10, DiscussionID: testDiscussionID, NoteID: 100, Body: "/label ~bug"})
+			testutil.AssertCommandsOnlyUnreadable(t, err, 100)
 		})
 	}
 }

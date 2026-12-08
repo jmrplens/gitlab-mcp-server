@@ -6,7 +6,9 @@
 // issuediscussions_test.go covers the threaded discussions of an issue
 // through the server: open a thread, find it in the listing, read it, add a
 // note, list its notes and read one, resolve and reopen it, edit the opening
-// note and delete it, once per surface on one shared issue.
+// note and delete it, once per surface on one shared issue; and open a
+// thread whose first note is quick actions alone, which GitLab runs without
+// opening a thread.
 
 package common
 
@@ -14,12 +16,54 @@ import (
 	"slices"
 	"testing"
 
+	gl "gitlab.com/gitlab-org/api/client-go/v3"
+
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/issuediscussions"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/mrdiscussions"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/snippetdiscussions"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
+	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/fixture"
 	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/harness"
 )
+
+// TestIssueDiscussions_CommandsOnlyBody_OpensNoThread opens, on every
+// surface, a thread on the fixture issue whose first note is a /label quick
+// action and nothing else. GitLab runs it, opens no thread and answers 202
+// with what the command did (issue 1999), so the answer must carry the
+// commands-only status with GitLab's summary, no thread ID and no note, the
+// label must be on the issue, and no thread may hold the command's text.
+func TestIssueDiscussions_CommandsOnlyBody_OpensNoThread(t *testing.T) {
+	e := harness.New(t)
+
+	harness.SurfacesWith(e, func(e *harness.Env) issueFixture {
+		return newIssueFixture(e, "issuedisccommands")
+	}, func(e *harness.Env, surface harness.Surface, f issueFixture) {
+		s := e.On(surface)
+		label := fixture.NewLabel(e, f.project, "thread-commands-"+string(surface))
+		body := `/label ~"` + label.Name + `"`
+
+		answer := commandsOnlyAnswer[issuediscussions.Output](e, s, actionIssueDiscussionCreate, withParams(f.params(), map[string]any{"body": body}))
+		if answer.ID != "" || len(answer.Notes) != 0 {
+			e.T.Errorf("discussion_create of a body of quick actions alone answered %+v, want no thread and no note", answer)
+		}
+
+		issue, _, err := e.Client().GL().Issues.GetIssue(f.project.ID, f.issue.IID, gl.WithContext(e.Ctx))
+		if err != nil {
+			e.T.Fatalf("reading issue %d back: %v", f.issue.IID, err)
+		}
+		if !slices.Contains(issue.Labels, label.Name) {
+			e.T.Errorf("issue %d carries labels %v, want %q the quick action added", f.issue.IID, issue.Labels, label.Name)
+		}
+		listed := harness.Do[issuediscussions.ListOutput](s, actionIssueDiscussionList, f.params())
+		for _, thread := range listed.Discussions {
+			for _, note := range toolutil.DiscussionThreadOutput(thread).Notes {
+				if note != nil && note.Body == body {
+					e.T.Errorf("thread %s holds the command's text %q, want no thread opened for it", thread.ID, body)
+				}
+			}
+		}
+	})
+}
 
 // discussionThread is the thread type of each discussion package these
 // helpers read: each is a type of its own over the one shared thread shape,

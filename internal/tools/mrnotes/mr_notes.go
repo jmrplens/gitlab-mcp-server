@@ -122,12 +122,13 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 		opts.MergeRequestDiffHeadSHA = new(input.MergeRequestDiffHeadSHA)
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	n, _, err := client.GL().Notes.CreateMergeRequestNote(string(input.ProjectID), input.MRIID, opts, gl.WithContext(ctx))
+	n, resp, err := client.GL().Notes.CreateMergeRequestNote(string(input.ProjectID), input.MRIID, opts, gl.WithContext(ctx))
 	if err != nil {
+		err = toolutil.CommandsOnlyDecodeError(resp, err)
 		return Output{}, toolutil.WrapErrWithStatusHint("mrNoteCreate", err, http.StatusNotFound,
 			"verify project_id and merge_request_iid with merge_request.get; creating notes requires Reporter role or higher")
 	}
-	extra, err := toolutil.CapturedNote(captured)
+	extra, err := toolutil.CapturedNoteWrite(resp, captured)
 	if err != nil {
 		return Output{}, toolutil.WrapErr("mrNoteCreate", err)
 	}
@@ -191,14 +192,15 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 		return Output{}, err
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	n, _, err := client.GL().Notes.UpdateMergeRequestNote(string(input.ProjectID), input.MRIID, input.NoteID, &gl.UpdateMergeRequestNoteOptions{
+	n, resp, err := client.GL().Notes.UpdateMergeRequestNote(string(input.ProjectID), input.MRIID, input.NoteID, &gl.UpdateMergeRequestNoteOptions{
 		Body: new(toolutil.NormalizeText(input.Body)),
 	}, gl.WithContext(ctx))
 	if err != nil {
+		err = toolutil.CommandsOnlyEditDecodeError(resp, err, input.NoteID)
 		return Output{}, toolutil.WrapErrWithStatusHint("mrNoteUpdate", err, http.StatusForbidden,
 			"only the note author can edit a note. System notes cannot be edited")
 	}
-	extra, err := toolutil.CapturedNote(captured)
+	extra, err := toolutil.CapturedNoteEdit(resp, captured, input.NoteID)
 	if err != nil {
 		return Output{}, toolutil.WrapErr("mrNoteUpdate", err)
 	}

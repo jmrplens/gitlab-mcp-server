@@ -173,6 +173,17 @@ type noteUpdateBody struct {
 	Resolved *bool  `json:"resolved,omitempty"`
 }
 
+// reader is the [toolutil.NoteReader] of the PUT this body sends to the note
+// noteID: an edit of its body, which GitLab can answer with the
+// commands-only 202, or a resolve, which runs no quick action and is
+// answered with the note.
+func (b *noteUpdateBody) reader(noteID int64) toolutil.NoteReader {
+	if b.Resolved != nil {
+		return toolutil.ReadNote
+	}
+	return toolutil.EditNote(noteID)
+}
+
 // listThreadNotes sends a listing of a thread's notes to path and decodes the
 // page with what the captured answer adds to each note.
 func listThreadNotes(ctx context.Context, client *gitlabclient.Client, path string, page workitemrest.CursorPage) ([]NoteOutput, toolutil.PaginationOutput, error) {
@@ -198,19 +209,22 @@ func listThreadNotes(ctx context.Context, client *gitlabclient.Client, path stri
 	return out, toolutil.PaginationFromResponse(resp), nil
 }
 
-// doThreadNote sends a request answered with one note and decodes it with
-// what the captured answer adds.
-func doThreadNote(ctx context.Context, client *gitlabclient.Client, method, path string, body any) (toolutil.DiscussionThreadNoteOutput, error) {
+// doThreadNote sends a request answered with one thread note and decodes it
+// with what the captured answer adds, as read reads it:
+// [toolutil.ReadNote] for a read or a resolve, [toolutil.WriteNote] for a
+// reply and [toolutil.EditNote] for an edit.
+func doThreadNote(ctx context.Context, client *gitlabclient.Client, method, path string, body any, read toolutil.NoteReader) (toolutil.DiscussionThreadNoteOutput, error) {
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	req, err := client.GL().NewRequest(method, path, body, []gl.RequestOptionFunc{gl.WithContext(ctx)})
 	if err != nil {
 		return toolutil.DiscussionThreadNoteOutput{}, err
 	}
 	note := new(gl.Note)
-	if _, err = client.GL().Do(req, note); err != nil {
-		return toolutil.DiscussionThreadNoteOutput{}, err
+	resp, err := client.GL().Do(req, note)
+	if err != nil {
+		return toolutil.DiscussionThreadNoteOutput{}, read.Failed(resp, err)
 	}
-	extra, err := toolutil.CapturedNote(captured)
+	extra, err := read.Extra(resp, captured)
 	if err != nil {
 		return toolutil.DiscussionThreadNoteOutput{}, err
 	}
@@ -335,7 +349,7 @@ func NoteGetProject(ctx context.Context, client *gitlabclient.Client, input Note
 		return NoteOutput{}, err
 	}
 	path := fmt.Sprintf(projectThreadNotePathFormat, gl.PathEscape(input.ProjectID.String()), input.WorkItemIID, gl.PathEscape(input.DiscussionID), input.NoteID)
-	out, err := doThreadNote(ctx, client, http.MethodGet, path, nil)
+	out, err := doThreadNote(ctx, client, http.MethodGet, path, nil, toolutil.ReadNote)
 	if err != nil {
 		return NoteOutput{}, wrapRead(op, err, hintProjectThreadNote)
 	}
@@ -350,7 +364,7 @@ func NoteGetNamespace(ctx context.Context, client *gitlabclient.Client, input Na
 		return NamespaceNoteOutput{}, err
 	}
 	path := fmt.Sprintf(namespaceThreadNotePathFormat, gl.PathEscape(input.NamespaceID.String()), input.WorkItemIID, gl.PathEscape(input.DiscussionID), input.NoteID)
-	out, err := doThreadNote(ctx, client, http.MethodGet, path, nil)
+	out, err := doThreadNote(ctx, client, http.MethodGet, path, nil, toolutil.ReadNote)
 	if err != nil {
 		return NamespaceNoteOutput{}, wrapRead(op, err, hintNamespaceThreadNote)
 	}
@@ -369,7 +383,7 @@ func NoteCreateProject(ctx context.Context, client *gitlabclient.Client, input N
 		return NoteOutput{}, err
 	}
 	path := fmt.Sprintf(projectThreadNotesPathFormat, gl.PathEscape(input.ProjectID.String()), input.WorkItemIID, gl.PathEscape(input.DiscussionID))
-	out, err := doThreadNote(ctx, client, http.MethodPost, path, body)
+	out, err := doThreadNote(ctx, client, http.MethodPost, path, body, toolutil.WriteNote)
 	if err != nil {
 		return NoteOutput{}, wrapReply(op, err, hintProjectThread)
 	}
@@ -388,7 +402,7 @@ func NoteCreateNamespace(ctx context.Context, client *gitlabclient.Client, input
 		return NamespaceNoteOutput{}, err
 	}
 	path := fmt.Sprintf(namespaceThreadNotesPathFormat, gl.PathEscape(input.NamespaceID.String()), input.WorkItemIID, gl.PathEscape(input.DiscussionID))
-	out, err := doThreadNote(ctx, client, http.MethodPost, path, body)
+	out, err := doThreadNote(ctx, client, http.MethodPost, path, body, toolutil.WriteNote)
 	if err != nil {
 		return NamespaceNoteOutput{}, wrapReply(op, err, hintNamespaceThread)
 	}
@@ -407,7 +421,7 @@ func NoteUpdateProject(ctx context.Context, client *gitlabclient.Client, input N
 		return NoteOutput{}, err
 	}
 	path := fmt.Sprintf(projectThreadNotePathFormat, gl.PathEscape(input.ProjectID.String()), input.WorkItemIID, gl.PathEscape(input.DiscussionID), input.NoteID)
-	out, err := doThreadNote(ctx, client, http.MethodPut, path, body)
+	out, err := doThreadNote(ctx, client, http.MethodPut, path, body, body.reader(input.NoteID))
 	if err != nil {
 		return NoteOutput{}, wrapNoteWrite(op, err, hintProjectThreadNote)
 	}
@@ -427,7 +441,7 @@ func NoteUpdateNamespace(ctx context.Context, client *gitlabclient.Client, input
 		return NamespaceNoteOutput{}, err
 	}
 	path := fmt.Sprintf(namespaceThreadNotePathFormat, gl.PathEscape(input.NamespaceID.String()), input.WorkItemIID, gl.PathEscape(input.DiscussionID), input.NoteID)
-	out, err := doThreadNote(ctx, client, http.MethodPut, path, body)
+	out, err := doThreadNote(ctx, client, http.MethodPut, path, body, body.reader(input.NoteID))
 	if err != nil {
 		return NamespaceNoteOutput{}, wrapNoteWrite(op, err, hintNamespaceThreadNote)
 	}
