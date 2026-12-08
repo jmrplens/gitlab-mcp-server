@@ -1,0 +1,383 @@
+// Copyright (c) 2026 José M. Requena Plens
+// SPDX-License-Identifier: MIT
+
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/config"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil/netfixture"
+)
+
+// checkGitLab is a stand-in instance for --check: it answers the requests a
+// stdio start sends, and each field turns one of them into the answer a case
+// needs.
+type checkGitLab struct {
+	// userStatus, when set, is the status GET /api/v4/user answers with, and
+	// userBody its body; unset answers the user.
+	userStatus int
+	userBody   string
+	// versionStatus, when set, is the status GET /api/v4/version answers
+	// with instead of the version.
+	versionStatus int
+	// scopes, when set, is what the token's self description reports; unset
+	// leaves it unanswered, which a start reads as detection unavailable.
+	scopes []string
+}
+
+// start serves the stand-in and returns its base URL.
+func (g *checkGitLab) start(t *testing.T) string {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set(hdrContentType, mimeJSON)
+		switch r.URL.Path {
+		case "/api/v4/user":
+			if g.userStatus != 0 {
+				w.WriteHeader(g.userStatus)
+				_, _ = w.Write([]byte(g.userBody))
+				return
+			}
+			_, _ = w.Write([]byte(`{"id":7,"username":"someone","name":"Some One"}`))
+		case "/api/v4/version":
+			if g.versionStatus != 0 {
+				w.WriteHeader(g.versionStatus)
+				_, _ = w.Write([]byte(`{"message":"unavailable"}`))
+				return
+			}
+			_, _ = w.Write([]byte(`{"version":"17.0.0","revision":"abcdef"}`))
+		case "/api/v4/personal_access_tokens/self":
+			if g.scopes == nil {
+				http.NotFound(w, r)
+				return
+			}
+			scopes, _ := json.Marshal(g.scopes)
+			_, _ = w.Write([]byte(`{"id":1,"name":"check","active":true,"scopes":` + string(scopes) + `}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	return srv.URL
+}
+
+// checkEnv points the stdio configuration at instance, with nothing a
+// developer's own environment or dotenv file could add to it.
+func checkEnv(t *testing.T, instance string) {
+	t.Helper()
+	t.Setenv(config.EnvFileVar, "")
+	t.Setenv("GITLAB_URL", instance)
+	t.Setenv("GITLAB_TOKEN", testToken)
+	t.Setenv("GITLAB_MCP_TOOL_SURFACE", "")
+	t.Setenv("GITLAB_MCP_TIER", "")
+	t.Setenv("GITLAB_MCP_LOG_LEVEL", "")
+	t.Setenv("GITLAB_MCP_READ_ONLY", "")
+	t.Setenv("GITLAB_MCP_TELEMETRY", "")
+}
+
+// deadInstance is an instance address nothing answers, in the shape the
+// failure table's instance column takes.
+func deadInstance(t *testing.T) string {
+	t.Helper()
+	return netfixture.DeadEndpoint(t)
+}
+
+// keepDefaultLogger restores the default logger and the base handler that
+// --check replaces, so a case does not leave its stderr buffer installed for
+// the next test.
+func keepDefaultLogger(t *testing.T) {
+	t.Helper()
+	originalLogger, originalBase := slog.Default(), baseLogHandler
+	t.Cleanup(func() {
+		slog.SetDefault(originalLogger)
+		baseLogHandler = originalBase
+	})
+}
+
+// TestRunCheck_AWorkingConfiguration_ReportsWhatAClientIsServed runs the check
+// against an instance that accepts the token, and asserts the report names the
+// instance, the version and user it answered, the tier and its source, the
+// surface, and the number of tools a client's tools/list is answered with.
+func TestRunCheck_AWorkingConfiguration_ReportsWhatAClientIsServed(t *testing.T) {
+	cases := []struct {
+		name string
+		env  map[string]string
+		want []string
+	}{
+		{
+			name: "the default surface and a detected tier",
+			want: []string{
+				"  version   17.0.0\n", "  user      someone (id 7)\n", "  tier      free, detected from the instance\n",
+				"  surface   dynamic\n", "  tools     2\n",
+			},
+		},
+		{
+			name: "a tier the operator pinned",
+			env:  map[string]string{"GITLAB_MCP_TIER": "premium"},
+			want: []string{"  tier      premium, pinned by GITLAB_MCP_TIER\n"},
+		},
+		{
+			name: "the meta surface",
+			env:  map[string]string{"GITLAB_MCP_TOOL_SURFACE": "meta"},
+			want: []string{"  surface   meta\n"},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			instance := (&checkGitLab{}).start(t)
+			checkEnv(t, instance)
+			for key, value := range tc.env {
+				t.Setenv(key, value)
+			}
+			keepDefaultLogger(t)
+
+			report, err := runCheck(context.Background())
+			if err != nil {
+				t.Fatalf("runCheck() error = %v, want a report", err)
+			}
+			var out bytes.Buffer
+			report.write(&out)
+			printed := out.String()
+			for _, want := range append([]string{"  instance  " + instance + "\n"}, tc.want...) {
+				if !strings.Contains(printed, want) {
+					t.Errorf("report does not carry %q:\n%s", want, printed)
+				}
+			}
+		})
+	}
+}
+
+// TestRunCheck_TheMetaSurface_CountsWhatTheGateServes holds the tool count to
+// the listing itself: the meta surface serves many more tools than the two the
+// dynamic one does, so a count that read a constant, or the dynamic surface
+// whatever was configured, fails here.
+func TestRunCheck_TheMetaSurface_CountsWhatTheGateServes(t *testing.T) {
+	instance := (&checkGitLab{}).start(t)
+	checkEnv(t, instance)
+	t.Setenv("GITLAB_MCP_TOOL_SURFACE", "meta")
+	keepDefaultLogger(t)
+
+	report, err := runCheck(context.Background())
+	if err != nil {
+		t.Fatalf("runCheck() error = %v", err)
+	}
+	if report.tools <= 2 {
+		t.Errorf("tools = %d on the meta surface, want the meta tools the listing serves", report.tools)
+	}
+}
+
+// TestRunCheck_AFailingFirstCall_NamesTheCause runs the check against each way
+// the first call of a stdio client fails, and asserts it returns an error
+// naming that cause rather than the degraded start a stdio server would make.
+func TestRunCheck_AFailingFirstCall_NamesTheCause(t *testing.T) {
+	cases := []struct {
+		name     string
+		instance func(t *testing.T) string
+		env      map[string]string
+		want     string
+	}{
+		{
+			name:     "a token the instance refuses",
+			instance: (&checkGitLab{userStatus: http.StatusUnauthorized, userBody: `{"message":"401 Unauthorized"}`}).start,
+			want:     "refused GITLAB_TOKEN with HTTP 401",
+		},
+		{
+			name: "a token below the read_api minimum",
+			instance: (&checkGitLab{
+				userStatus: http.StatusForbidden,
+				userBody:   `{"error":"insufficient_scope","error_description":"The request requires higher privileges than provided by the access token."}`,
+			}).start,
+			want: "carries none of the api, read_api and read_user scopes",
+		},
+		{
+			name:     "a token carrying read_user alone, which the start refuses",
+			instance: (&checkGitLab{scopes: []string{"read_user"}}).start,
+			want:     "the server refuses to list its tools",
+		},
+		{
+			name:     "an address that answers something other than GitLab's API",
+			instance: (&checkGitLab{userStatus: http.StatusNotFound, userBody: "not here"}).start,
+			want:     "answered GET /api/v4/user with HTTP 404",
+		},
+		{
+			name:     "an instance that accepts the token and does not answer its version",
+			instance: (&checkGitLab{versionStatus: http.StatusServiceUnavailable}).start,
+			want:     "did not answer GET /api/v4/version",
+		},
+		{
+			name:     "an instance that is gone",
+			instance: deadInstance,
+			want:     "could not be reached",
+		},
+		{
+			name:     "a configuration without a token",
+			instance: (&checkGitLab{}).start,
+			env:      map[string]string{"GITLAB_TOKEN": ""},
+			want:     "the configuration does not load",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			instance := tc.instance(t)
+			checkEnv(t, instance)
+			for key, value := range tc.env {
+				t.Setenv(key, value)
+			}
+			keepDefaultLogger(t)
+
+			report, err := runCheck(context.Background())
+			if err == nil {
+				t.Fatalf("runCheck() = %+v, want an error naming %q", report, tc.want)
+			}
+			if !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("runCheck() error = %q, want it to name %q", err, tc.want)
+			}
+		})
+	}
+}
+
+// TestRunCheck_AnInstanceThatNeverAnswers_EndsWithinTheDetectionBound points
+// the check at an instance that accepts the connection and never answers,
+// and asserts the check ends naming it as unreachable rather than holding the
+// person who ran it for as long as the SDK's retries would.
+func TestRunCheck_AnInstanceThatNeverAnswers_EndsWithinTheDetectionBound(t *testing.T) {
+	checkEnv(t, netfixture.SilentEndpoint(t))
+	keepDefaultLogger(t)
+
+	started := time.Now()
+	_, err := runCheck(context.Background())
+	if err == nil || !strings.Contains(err.Error(), "could not be reached") {
+		t.Fatalf("runCheck() error = %v, want the instance named as unreachable", err)
+	}
+	if elapsed := time.Since(started); elapsed > stdioDetectTimeout+5*time.Second {
+		t.Errorf("the check took %s, want it ended by the %s detection bound", elapsed, stdioDetectTimeout)
+	}
+}
+
+// TestRunCheckCommand_ExitStatus covers what the command line gets back: 0
+// and the report on stdout for a working configuration, 1 and the cause on
+// stderr for one that does not work, and 2 for a command line that resolves
+// to HTTP mode, which has no configured credential to check.
+func TestRunCheckCommand_ExitStatus(t *testing.T) {
+	cases := []struct {
+		name       string
+		choice     transportDecision
+		gitlab     *checkGitLab
+		wantExit   int
+		wantStdout string
+		wantStderr string
+	}{
+		{name: "a working configuration", gitlab: &checkGitLab{}, wantExit: checkExitPassed, wantStdout: "the stdio configuration reaches GitLab and serves tools"},
+		{
+			name: "a refused token", gitlab: &checkGitLab{userStatus: http.StatusUnauthorized},
+			wantExit: checkExitFailed, wantStderr: "gitlab-mcp-server --check failed: ",
+		},
+		{name: "HTTP mode", choice: transportDecision{HTTP: true}, gitlab: &checkGitLab{}, wantExit: checkExitMisusage, wantStderr: checkHTTPRefusal},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			checkEnv(t, tc.gitlab.start(t))
+			keepDefaultLogger(t)
+
+			var stdout, stderr bytes.Buffer
+			got := runCheckCommand(tc.choice, &httpConfig{}, &stdout, &stderr)
+			if got != tc.wantExit {
+				t.Errorf("exit = %d, want %d\nstderr: %s", got, tc.wantExit, stderr.String())
+			}
+			if !strings.Contains(stdout.String(), tc.wantStdout) {
+				t.Errorf("stdout = %q, want it to carry %q", stdout.String(), tc.wantStdout)
+			}
+			if !strings.Contains(stderr.String(), tc.wantStderr) {
+				t.Errorf("stderr = %q, want it to carry %q", stderr.String(), tc.wantStderr)
+			}
+			if tc.wantExit != checkExitPassed && stdout.Len() != 0 {
+				t.Errorf("a check that did not pass printed a report: %q", stdout.String())
+			}
+		})
+	}
+}
+
+// TestRunCheckCommand_LogsAtWarnUnlessALevelIsSet asserts the startup's
+// progress lines stay off stderr by default, where the report replaces them,
+// and come back when GITLAB_MCP_LOG_LEVEL asks for them.
+func TestRunCheckCommand_LogsAtWarnUnlessALevelIsSet(t *testing.T) {
+	cases := []struct {
+		name     string
+		level    string
+		wantInfo bool
+	}{
+		{name: "unset", level: "", wantInfo: false},
+		{name: "info", level: "info", wantInfo: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			checkEnv(t, (&checkGitLab{}).start(t))
+			t.Setenv("GITLAB_MCP_LOG_LEVEL", tc.level)
+			keepDefaultLogger(t)
+
+			var stdout, stderr bytes.Buffer
+			if got := runCheckCommand(transportDecision{}, &httpConfig{}, &stdout, &stderr); got != checkExitPassed {
+				t.Fatalf("exit = %d, want 0\nstderr: %s", got, stderr.String())
+			}
+			if logged := strings.Contains(stderr.String(), `"level":"INFO"`); logged != tc.wantInfo {
+				t.Errorf("INFO lines on stderr = %v, want %v:\n%s", logged, tc.wantInfo, stderr.String())
+			}
+		})
+	}
+}
+
+// TestMain_Check_ReportsTheStartupLinesAndTheirRefusals drives main with
+// --check beside flags only HTTP mode reads: one whose value is a setting is
+// named at WARN and the check still runs, and one that withholds part of what
+// the server serves refuses the check as it refuses a stdio start (issue
+// 1045), so --check never passes a command line the server would not run.
+func TestMain_Check_ReportsTheStartupLinesAndTheirRefusals(t *testing.T) {
+	cases := []struct {
+		name       string
+		args       []string
+		wantExits  []int
+		wantStderr string
+	}{
+		{name: "a setting stdio does not read", args: []string{"-check", "-rate-limit-rps", "5"}, wantExits: []int{0}, wantStderr: "--rate-limit-rps"},
+		{name: "a flag withholding tools", args: []string{"-check", "-read-only"}, wantExits: []int{1}, wantStderr: `"flag":"--read-only"`},
+		{name: "HTTP mode", args: []string{"-check", "-http"}, wantExits: []int{2}, wantStderr: "--check verifies the configuration a stdio server runs with"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			withFreshFlagSet(t)
+			checkEnv(t, (&checkGitLab{}).start(t))
+			keepDefaultLogger(t)
+
+			var exits []int
+			originalArgs, originalExit := os.Args, exitProcess
+			os.Args = append([]string{"gitlab-mcp-server"}, tc.args...)
+			exitProcess = func(code int) { exits = append(exits, code) }
+			t.Cleanup(func() { os.Args, exitProcess = originalArgs, originalExit })
+			stdout := captureStdout(t)
+			stderr := captureStderr(t)
+
+			main()
+
+			logged, printed := stderr(), stdout()
+			if !slices.Equal(exits, tc.wantExits) {
+				t.Fatalf("exit codes = %v, want %v\nstderr: %s", exits, tc.wantExits, logged)
+			}
+			if !strings.Contains(logged, tc.wantStderr) {
+				t.Errorf("stderr does not carry %s:\n%s", tc.wantStderr, logged)
+			}
+			if passed := strings.Contains(printed, "serves tools"); passed != slices.Equal(tc.wantExits, []int{0}) {
+				t.Errorf("report printed = %v for exits %v:\n%s", passed, tc.wantExits, printed)
+			}
+		})
+	}
+}

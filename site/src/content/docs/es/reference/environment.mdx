@@ -298,7 +298,7 @@ Un servidor stdio lee todas las variables salvo las de un ajuste que solo tiene 
 | `GITLAB_MCP_TELEMETRY_IDENTITY_ROTATION`                                                               | `--telemetry-identity-rotation`                                                     | Ambos transportes                                                                                                                                      |
 | `GITLAB_MCP_TELEMETRY_TOOL_NAME`                                                                       | `--telemetry-tool-name`                                                             | Ambos transportes                                                                                                                                      |
 
-Los flags que se ejecutan una vez y terminan (`--tool-search`, `--probe`, `--shutdown`, `--version`, `-h` y `--help`) no tienen variable; `--tool-search` lee `GITLAB_MCP_TOOL_SURFACE`, `GITLAB_MCP_TIER` y los ficheros dotenv, así que un despliegue stdio busca en lo que sirve. La [referencia de la línea de comandos](/gitlab-mcp-server/es/reference/cli/) cubre cada flag.
+Los flags que se ejecutan una vez y terminan (`--check`, `--tool-search`, `--probe`, `--shutdown`, `--version`, `-h` y `--help`) no tienen variable; `--tool-search` lee `GITLAB_MCP_TOOL_SURFACE`, `GITLAB_MCP_TIER` y los ficheros dotenv, así que un despliegue stdio busca en lo que sirve, y `--check` lee todas las variables que lee un servidor stdio, así que comprueba la configuración con la que un cliente arrancaría el servidor. La [referencia de la línea de comandos](/gitlab-mcp-server/es/reference/cli/) cubre cada flag.
 
 ## Rutas locales en modo HTTP
 
