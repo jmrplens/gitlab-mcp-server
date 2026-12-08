@@ -13,7 +13,7 @@ package structs
 // (a project nested in an environment, a note on an epic) was held to every
 // field of the whole one, and a field client-go models that no route sends at
 // all was reported as a gap of ours. Measured on 2026-12-08, the record
-// answered 426 of the 457 missing output fields this scope reported: 260 not
+// answered 405 of the 457 missing output fields this scope reported: 239 not
 // sent where the type is filled from and 166 declared. The verdict is
 // read from the paths scope's type grain, which holds each output type to the
 // entity GitLab's record says the routes it is filled from render (issue
@@ -26,9 +26,12 @@ const (
 	// EntityUnjudged is a field of a type the record could not judge: no route
 	// the type is filled from is described there, the type is not one the type
 	// grain compares, or the grain skipped it as a response of its own (no
-	// pairing, no route, no schema) and holds it only nested in another. The
-	// field stays a finding, since a type nothing judged is no evidence about
-	// what GitLab sends.
+	// pairing, no route, no schema) and holds it only nested in another. So is
+	// a field none of the routes searched sends when the grain held the type
+	// against only some of the routes it is filled from, the record matching
+	// no route to the others exactly or giving them no response. The field
+	// stays a finding, since a type nothing judged is no evidence about what
+	// GitLab sends.
 	EntityUnjudged EntityVerdict = "unjudged"
 	// EntityNotSent is a field no entity the type's routes render sends: the
 	// smaller entity of a nested reference, or a field client-go models that

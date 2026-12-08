@@ -29,6 +29,17 @@ type typeSite struct {
 	// the type publishes.
 	Sent      map[string]bool
 	Published map[string]bool
+	// EntityOf names, per key Sent holds, the entity the routes render it
+	// with, which is the entity a finding about the key carries. Findings
+	// name no parent type, so two types of one package nesting the same type
+	// under the same property give two findings that differ in this alone,
+	// when they differ at all.
+	EntityOf map[string]string
+	// Dropped names the routes of the type compared that were not searched,
+	// for want of an exact match or a response in the record (see
+	// [describedResponses.Dropped]). A site with any cannot say a key is not
+	// sent.
+	Dropped []string
 	// Skipped marks the place of a type the type grain met as a top-level
 	// candidate and did not hold against its own response: it had no pairing,
 	// its endpoints no route, or their responses no schema. Such a site carries
@@ -55,6 +66,7 @@ func (s *typeSites) record(candidate publishedType, described describedResponses
 	*s = append(*s, typeSite{
 		Package: candidate.Package, Type: candidate.Name,
 		Sent: described.Known, Published: fieldSet(candidate.Fields),
+		EntityOf: described.EntityOf, Dropped: described.Dropped,
 	})
 	for _, tag := range sortedKeys(candidate.Nested) {
 		sent := described.Nested[tag]
@@ -65,6 +77,7 @@ func (s *typeSites) record(candidate publishedType, described describedResponses
 		*s = append(*s, typeSite{
 			Package: candidate.Package, Type: child.Name, Under: tag,
 			Sent: sent, Published: fieldSet(child.Fields),
+			EntityOf: described.NestedEntityOf[tag], Dropped: described.Dropped,
 		})
 	}
 }
@@ -93,19 +106,30 @@ func (site typeSite) structsKey() [2]string {
 // field from the sites of one run and the classified unsurfaced findings.
 type entityIndex struct {
 	sites    map[[2]string][]typeSite
-	findings map[[4]string]UnsurfacedField
+	findings map[findingKey]UnsurfacedField
+}
+
+// findingKey names a type-grain finding by everything a declaration's
+// [sentDeclaration.covers] reads of it: the package, the type, the property
+// it sits under, the field and the entity. Two findings sharing a key are
+// answered by the same declaration or by none, so keeping either one loses
+// nothing; without the entity, the findings two parent types of one package
+// give a type both nest under one property would collide, and the one kept
+// would answer for the other parent's site.
+type findingKey struct {
+	pkg, mcpType, under, field, entity string
 }
 
 // newEntityIndex indexes the sites by the type the structs scope names and the
-// findings by the site and field they are about.
+// findings by the site, field and entity they are about.
 func newEntityIndex(sites typeSites, findings []UnsurfacedField) entityIndex {
-	index := entityIndex{sites: map[[2]string][]typeSite{}, findings: map[[4]string]UnsurfacedField{}}
+	index := entityIndex{sites: map[[2]string][]typeSite{}, findings: map[findingKey]UnsurfacedField{}}
 	for _, site := range sites {
 		key := site.structsKey()
 		index.sites[key] = append(index.sites[key], site)
 	}
 	for _, finding := range findings {
-		index.findings[[4]string{finding.Package, finding.Type, finding.Under, finding.Field}] = finding
+		index.findings[findingKey{finding.Package, finding.Type, finding.Under, finding.Field, finding.Entity}] = finding
 	}
 	return index
 }
@@ -122,17 +146,23 @@ func newEntityIndex(sites typeSites, findings []UnsurfacedField) entityIndex {
 // A type the grain skipped at the top is unjudged unless a site already makes
 // the field a gap, whatever the sites it was held at nested say: those render
 // another route's entity, and nothing asked what the type's own routes send.
+// So is a field no site answers when a site was held against only some of the
+// routes the type is filled from: a route the record could not describe may
+// be the one that sends it.
 func (index entityIndex) judge(pkg, mcpType, tag string) structs.EntityJudgment {
 	sites := index.sites[[2]string{pkg, mcpType}]
 	if len(sites) == 0 {
 		return structs.EntityJudgment{Verdict: structs.EntityUnjudged}
 	}
 	best := structs.EntityJudgment{Verdict: structs.EntityNotSent}
-	skipped := false
+	skipped, partial := false, false
 	for _, site := range sites {
 		if site.Skipped {
 			skipped = true
 			continue
+		}
+		if len(site.Dropped) > 0 {
+			partial = true
 		}
 		if !site.Sent[tag] {
 			continue
@@ -141,14 +171,14 @@ func (index entityIndex) judge(pkg, mcpType, tag string) structs.EntityJudgment 
 			best = stronger(best, structs.EntityJudgment{Verdict: structs.EntityPublished})
 			continue
 		}
-		finding := index.findings[[4]string{site.Package, site.Type, site.Under, tag}]
+		finding := index.findings[findingKey{site.Package, site.Type, site.Under, tag, site.EntityOf[tag]}]
 		if finding.declared() {
 			best = stronger(best, structs.EntityJudgment{Verdict: structs.EntityDeclared, Entity: finding.Entity, Category: finding.Category})
 			continue
 		}
-		return structs.EntityJudgment{Verdict: structs.EntitySent, Entity: finding.Entity}
+		return structs.EntityJudgment{Verdict: structs.EntitySent, Entity: site.EntityOf[tag]}
 	}
-	if skipped {
+	if skipped || (partial && best.Verdict == structs.EntityNotSent) {
 		return structs.EntityJudgment{Verdict: structs.EntityUnjudged}
 	}
 	return best

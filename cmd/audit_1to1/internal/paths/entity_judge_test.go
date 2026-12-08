@@ -5,7 +5,9 @@ package paths
 
 import (
 	"errors"
+	"maps"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -27,9 +29,17 @@ func stubEntityJudgeInputs(t *testing.T, operations map[string]response, publish
 	t.Cleanup(func() { readRecord, readPublished = previousRecord, previousPublished })
 }
 
+// approvalsAnswer is what the record says both approval routes render: four
+// keys and an approver object of two under approved_by.
+var approvalsAnswer = response{
+	Entity:   approvalEntity,
+	Response: []string{"approved", "approved_by", "user_can_approve", "user_has_approved"},
+	Nested:   map[string][]string{"approved_by": {"approved_at", "user"}},
+}
+
 // TestEntityJudge_AFieldTheStructsScopeReports_IsJudgedAgainstTheRoutesEntity
 // verifies the judge issue 1881 hands the structs scope, end to end through
-// the type grain. The approvals GET renders four keys and an approver object
+// the type grain. Both approval routes render four keys and an approver object
 // of two; ConfigOutput publishes approved and approved_by, a declaration
 // answers user_can_approve, and nothing answers user_has_approved, while the
 // approver type under approved_by leaves approved_at out. client-go's struct
@@ -41,11 +51,8 @@ func TestEntityJudge_AFieldTheStructsScopeReports_IsJudgedAgainstTheRoutesEntity
 		Category: categoryReadForItsOwnUse, Reason: "the planted declaration",
 	}}
 	stubEntityJudgeInputs(t, map[string]response{
-		"GET /api/v4/projects/{id}/merge_requests/{merge_request_iid}/approvals": {
-			Entity:   approvalEntity,
-			Response: []string{"approved", "approved_by", "user_can_approve", "user_has_approved"},
-			Nested:   map[string][]string{"approved_by": {"approved_at", "user"}},
-		},
+		"GET /api/v4/projects/{id}/merge_requests/{merge_request_iid}/approvals": approvalsAnswer,
+		"POST /api/v4/projects/{id}/merge_requests/{merge_request_iid}/approve":  approvalsAnswer,
 	}, []publishedType{{
 		Package: "internal/tools/mrapprovals", Name: "ConfigOutput", Fields: []string{"approved", "approved_by"},
 		Nested: map[string]nestedType{"approved_by": {Name: "ApproverOutput", Fields: []string{"user"}}},
@@ -151,11 +158,8 @@ func TestEntityJudge_ATypeSkippedAtTheTopAndHeldNested_IsNotJudgedFromTheNestedS
 	stubTypeGrainInputs(t, approvalPairing, nil, approvalRoutes)
 	declaredUnsurfaced = nil
 	stubEntityJudgeInputs(t, map[string]response{
-		"GET /api/v4/projects/{id}/merge_requests/{merge_request_iid}/approvals": {
-			Entity:   approvalEntity,
-			Response: []string{"approved", "approved_by"},
-			Nested:   map[string][]string{"approved_by": {"approved_at", "user"}},
-		},
+		"GET /api/v4/projects/{id}/merge_requests/{merge_request_iid}/approvals": approvalsAnswer,
+		"POST /api/v4/projects/{id}/merge_requests/{merge_request_iid}/approve":  approvalsAnswer,
 	}, []publishedType{
 		{
 			Package: "internal/tools/mrapprovals", Name: "ConfigOutput", Fields: []string{"approved", "approved_by"},
@@ -186,20 +190,150 @@ func TestEntityJudge_ATypeSkippedAtTheTopAndHeldNested_IsNotJudgedFromTheNestedS
 	}
 }
 
+// TestEntityJudge_EveryWayTheGrainSkipsATypeAtTheTop_LeavesItUnjudged
+// verifies the other three ways the type grain meets a type at the top and
+// holds it against nothing, each of which has to reach the judge as a skip:
+// an unpaired payload, a pairing whose client-go struct no route answers with,
+// and one whose routes the record gives no response. ApproverOutput is held
+// nested under ConfigOutput's approved_by, where avatar_url is not sent, so a
+// skip that never reached the judge would let that nested site call the field
+// not sent; the first case is that reading, when the type is only nested.
+func TestEntityJudge_EveryWayTheGrainSkipsATypeAtTheTop_LeavesItUnjudged(t *testing.T) {
+	const approverRoute = "GET /api/v4/projects/{id}/merge_requests/{merge_request_iid}/approvers"
+	nestingOnly := publishedType{
+		Package: "internal/tools/mrapprovals", Name: "ConfigOutput", Fields: []string{"approved", "approved_by"},
+		Nested: map[string]nestedType{"approved_by": {Name: "ApproverOutput", Fields: []string{"user"}}},
+	}
+	approver := publishedType{Package: "internal/tools/mrapprovals", Name: "ApproverOutput", Fields: []string{"user"}}
+	payload := approver
+	payload.Inner, payload.Payload = true, true
+	pairedApprover := structs.Pairings{
+		ClientGoDir: approvalPairing.ClientGoDir,
+		Outputs: append(slices.Clone(approvalPairing.Outputs),
+			structs.OutputPairing{Package: "mrapprovals", MCPType: "ApproverOutput", SDKType: "MergeRequestApprover"}),
+	}
+	withApproverRoute := maps.Clone(approvalRoutes)
+	withApproverRoute["MergeRequestApprover"] = []sdkRoute{{Method: "GET", Path: "/projects/:/merge_requests/:/approvers"}}
+
+	cases := []struct {
+		name      string
+		pairings  structs.Pairings
+		routes    map[string][]sdkRoute
+		published []publishedType
+		// withoutResponse adds the approvers route to the record with no
+		// response.
+		withoutResponse bool
+		want            structs.EntityVerdict
+	}{
+		{name: "a type held only nested", pairings: approvalPairing, routes: approvalRoutes, published: []publishedType{nestingOnly}, want: structs.EntityNotSent},
+		{name: "an unpaired payload", pairings: approvalPairing, routes: approvalRoutes, published: []publishedType{nestingOnly, payload}, want: structs.EntityUnjudged},
+		{name: "a pairing no route answers with", pairings: pairedApprover, routes: approvalRoutes, published: []publishedType{nestingOnly, approver}, want: structs.EntityUnjudged},
+		{
+			name: "a pairing whose routes the record gives no response", pairings: pairedApprover, routes: withApproverRoute,
+			published: []publishedType{nestingOnly, approver}, withoutResponse: true, want: structs.EntityUnjudged,
+		},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			stubTypeGrainInputs(t, testCase.pairings, nil, testCase.routes)
+			operations := map[string]response{
+				"GET /api/v4/projects/{id}/merge_requests/{merge_request_iid}/approvals": approvalsAnswer,
+				"POST /api/v4/projects/{id}/merge_requests/{merge_request_iid}/approve":  approvalsAnswer,
+			}
+			if testCase.withoutResponse {
+				operations[approverRoute] = response{}
+			}
+			stubEntityJudgeInputs(t, operations, testCase.published)
+
+			judge, err := EntityJudge("")
+			if err != nil {
+				t.Fatalf("EntityJudge() error = %v", err)
+			}
+
+			if got := judge("mrapprovals", "ApproverOutput", "avatar_url"); got.Verdict != testCase.want {
+				t.Errorf("verdict = %+v, want %q", got, testCase.want)
+			}
+		})
+	}
+}
+
+// TestEntityJudge_ATypeHeldAgainstSomeOfItsRoutes_IsNotCalledNotSent
+// verifies that a field none of the routes searched sends is unjudged rather
+// than not sent when the type grain could not search every route the type is
+// filled from: here the approve POST is missing from the record, or present
+// with no response, so what it sends was never asked. A field a searched route
+// sends and nothing answers is still a gap, since one route sending it is
+// enough.
+func TestEntityJudge_ATypeHeldAgainstSomeOfItsRoutes_IsNotCalledNotSent(t *testing.T) {
+	const approveRoute = "POST /api/v4/projects/{id}/merge_requests/{merge_request_iid}/approve"
+	cases := []struct {
+		name    string
+		approve *response
+		mcpType string
+		tag     string
+		want    structs.EntityVerdict
+	}{
+		{name: "a route the record does not hold", mcpType: "ConfigOutput", tag: "approvals_before_merge", want: structs.EntityUnjudged},
+		{name: "a route the record gives no response", approve: &response{}, mcpType: "ConfigOutput", tag: "approvals_before_merge", want: structs.EntityUnjudged},
+		{name: "a nested field under a type held against some of its routes", mcpType: "ApproverOutput", tag: "avatar_url", want: structs.EntityUnjudged},
+		{name: "a field a searched route sends", mcpType: "ConfigOutput", tag: "user_has_approved", want: structs.EntitySent},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			stubTypeGrainInputs(t, approvalPairing, nil, approvalRoutes)
+			operations := map[string]response{
+				"GET /api/v4/projects/{id}/merge_requests/{merge_request_iid}/approvals": approvalsAnswer,
+			}
+			if testCase.approve != nil {
+				operations[approveRoute] = *testCase.approve
+			}
+			stubEntityJudgeInputs(t, operations, []publishedType{{
+				Package: "internal/tools/mrapprovals", Name: "ConfigOutput", Fields: []string{"approved", "approved_by"},
+				Nested: map[string]nestedType{"approved_by": {Name: "ApproverOutput", Fields: []string{"user"}}},
+			}})
+
+			judge, err := EntityJudge("")
+			if err != nil {
+				t.Fatalf("EntityJudge() error = %v", err)
+			}
+
+			if got := judge("mrapprovals", testCase.mcpType, testCase.tag); got.Verdict != testCase.want {
+				t.Errorf("verdict = %+v, want %q", got, testCase.want)
+			}
+		})
+	}
+}
+
 // TestEntityIndex_Judge_TheWorstSiteDecides verifies how one type held at
 // several sites is judged: a site that sends the field with nothing answering
 // its absence makes it a gap whatever the others say, and below that a
 // declaration outranks a publication, which outranks a site that does not
 // send it. A type the type grain skipped at the top is unjudged unless a site
-// makes the field a gap.
+// makes the field a gap, and so is a field no site answers when a site was
+// held against only some of its routes. Two parent types nesting the type
+// under one property are two sites, each answered by the finding about its
+// own entity.
 func TestEntityIndex_Judge_TheWorstSiteDecides(t *testing.T) {
+	const (
+		widget      = "API::Entities::Widget"
+		parent      = "API::Entities::Parent"
+		otherParent = "API::Entities::OtherParent"
+	)
 	sends := func(published bool) typeSite {
-		return typeSite{Package: "internal/tools/widgets", Type: "Output", Sent: map[string]bool{"color": true}, Published: map[string]bool{"color": published}}
+		return typeSite{
+			Package: "internal/tools/widgets", Type: "Output",
+			Sent: map[string]bool{"color": true}, Published: map[string]bool{"color": published}, EntityOf: map[string]string{"color": widget},
+		}
 	}
 	silent := typeSite{Package: "internal/tools/widgets", Type: "Output", Sent: map[string]bool{"id": true}}
-	nested := typeSite{Package: "internal/tools/widgets", Type: "Output", Under: "parent", Sent: map[string]bool{"color": true}}
-	declared := UnsurfacedField{Package: "internal/tools/widgets", Type: "Output", Under: "parent", Field: "color", Entity: "API::Entities::Parent", Category: categoryReadForItsOwnUse}
-	gap := UnsurfacedField{Package: "internal/tools/widgets", Type: "Output", Field: "color", Entity: "API::Entities::Widget"}
+	partial := typeSite{Package: "internal/tools/widgets", Type: "Output", Sent: map[string]bool{"id": true}, Dropped: []string{"GET /widgets/:"}}
+	nestedUnder := func(entity string) typeSite {
+		return typeSite{Package: "internal/tools/widgets", Type: "Output", Under: "parent", Sent: map[string]bool{"color": true}, EntityOf: map[string]string{"color": entity}}
+	}
+	nested, nestedInOther := nestedUnder(parent), nestedUnder(otherParent)
+	declared := UnsurfacedField{Package: "internal/tools/widgets", Type: "Output", Under: "parent", Field: "color", Entity: parent, Category: categoryReadForItsOwnUse}
+	gapInOther := UnsurfacedField{Package: "internal/tools/widgets", Type: "Output", Under: "parent", Field: "color", Entity: otherParent}
+	gap := UnsurfacedField{Package: "internal/tools/widgets", Type: "Output", Field: "color", Entity: widget}
 	skippedTop := typeSite{Package: "internal/tools/widgets", Type: "Output", Skipped: true}
 
 	cases := []struct {
@@ -212,11 +346,24 @@ func TestEntityIndex_Judge_TheWorstSiteDecides(t *testing.T) {
 		{name: "a publication outranks a site that does not send it", sites: typeSites{silent, sends(true)}, want: structs.EntityJudgment{Verdict: structs.EntityPublished}},
 		{
 			name: "a declaration outranks a publication", sites: typeSites{sends(true), nested}, findings: []UnsurfacedField{declared},
-			want: structs.EntityJudgment{Verdict: structs.EntityDeclared, Entity: "API::Entities::Parent", Category: categoryReadForItsOwnUse},
+			want: structs.EntityJudgment{Verdict: structs.EntityDeclared, Entity: parent, Category: categoryReadForItsOwnUse},
 		},
 		{
 			name: "a gap at one site outranks every answer at the others", sites: typeSites{nested, sends(true), sends(false)}, findings: []UnsurfacedField{declared, gap},
-			want: structs.EntityJudgment{Verdict: structs.EntitySent, Entity: "API::Entities::Widget"},
+			want: structs.EntityJudgment{Verdict: structs.EntitySent, Entity: widget},
+		},
+		{
+			// The declared finding comes last, so a key without the entity
+			// would keep it alone and read it for both parents' sites.
+			name: "a declaration about one parent's entity does not answer another parent's site", sites: typeSites{nested, nestedInOther},
+			findings: []UnsurfacedField{gapInOther, declared},
+			want:     structs.EntityJudgment{Verdict: structs.EntitySent, Entity: otherParent},
+		},
+		{name: "a site held against some of its routes does not call a field not sent", sites: typeSites{silent, partial}, want: structs.EntityJudgment{Verdict: structs.EntityUnjudged}},
+		{name: "a publication outranks a site held against some of its routes", sites: typeSites{partial, sends(true)}, want: structs.EntityJudgment{Verdict: structs.EntityPublished}},
+		{
+			name: "a gap outranks a site held against some of its routes", sites: typeSites{partial, sends(false)}, findings: []UnsurfacedField{gap},
+			want: structs.EntityJudgment{Verdict: structs.EntitySent, Entity: widget},
 		},
 		{name: "a type skipped at the top is not judged by a nested site that does not send it", sites: typeSites{skippedTop, silent}, want: structs.EntityJudgment{Verdict: structs.EntityUnjudged}},
 		{
@@ -225,7 +372,7 @@ func TestEntityIndex_Judge_TheWorstSiteDecides(t *testing.T) {
 		},
 		{
 			name: "a gap at a nested site outranks a skip at the top", sites: typeSites{skippedTop, sends(false)}, findings: []UnsurfacedField{gap},
-			want: structs.EntityJudgment{Verdict: structs.EntitySent, Entity: "API::Entities::Widget"},
+			want: structs.EntityJudgment{Verdict: structs.EntitySent, Entity: widget},
 		},
 	}
 	for _, testCase := range cases {

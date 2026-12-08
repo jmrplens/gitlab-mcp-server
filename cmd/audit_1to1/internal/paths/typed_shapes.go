@@ -627,6 +627,13 @@ type describedResponses struct {
 	// under a property with two entities, and a key only the second sends
 	// would be read on the first, which does not expose it.
 	NestedEntityOf map[string]map[string]string
+	// Dropped names the routes the type's pairing reaches that were not
+	// searched, sorted: the record matches no route to them exactly, or gives
+	// the route it matches no response. Known and Nested say nothing about
+	// what those routes send, so a key absent from both is not sent by the
+	// routes searched and may still be sent by these, which is why
+	// [EntityJudge] calls no field of such a type not sent.
+	Dropped []string
 }
 
 // describedRoutes collects the endpoints every paired client-go struct is
@@ -672,6 +679,7 @@ func describe(lists [][]sdkRoute, index *operationIndex) describedResponses {
 		Nested: map[string]map[string]bool{}, NestedEntityOf: map[string]map[string]string{},
 	}
 	var declared []operation
+	dropped := map[string]bool{}
 	for _, list := range lists {
 		for _, route := range list {
 			described.Routed = true
@@ -683,6 +691,7 @@ func describe(lists [][]sdkRoute, index *operationIndex) describedResponses {
 			// is no fixture value in one for a loose match to be evidence about.
 			answer, quality, _ := index.lookup(route.Method, route.Path)
 			if quality != matchExact {
+				dropped[route.operation()] = true
 				continue
 			}
 			// A route GitLab annotates with no entity answers with the one a
@@ -695,6 +704,7 @@ func describe(lists [][]sdkRoute, index *operationIndex) describedResponses {
 				answer = index.as(answer, route.Entity)
 			}
 			if len(answer.Response) == 0 {
+				dropped[route.operation()] = true
 				continue
 			}
 			if name := route.operation(); !seen[name] {
@@ -712,6 +722,14 @@ func describe(lists [][]sdkRoute, index *operationIndex) describedResponses {
 		described.absorb(answer)
 	}
 	sort.Strings(described.Operations)
+	// A route one method reaches with a scope declaration and another without
+	// one can be searched once and dropped once; it was searched.
+	for name := range dropped {
+		if !seen[name] {
+			described.Dropped = append(described.Dropped, name)
+		}
+	}
+	sort.Strings(described.Dropped)
 	return described
 }
 
