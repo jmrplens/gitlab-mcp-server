@@ -111,8 +111,12 @@ func commandsOnlyUnreadableDescription(err error) string {
 // reaches the capture readers: the call itself fails. GitLab answers 202 only
 // after running every quick action the body held, so for that status the
 // error wraps [ErrCommandsOnlyAnswerUnreadable], which [ClassifyError]
-// describes as a write that ran and must not be sent again. Any other answer
-// returns err unchanged, so the caller's wrapping and hints apply as before.
+// describes as a write that ran and must not be sent again. A 202 whose body
+// could not be read whole, because the connection closed or the caller went
+// away partway through it, reaches here with no response at all, and the
+// status the capture transport carried in its error ([gitlabclient.CaptureReadError])
+// is read instead. Any other answer returns err unchanged, so the caller's
+// wrapping and hints apply as before.
 func CommandsOnlyDecodeError(resp *gl.Response, err error) error {
 	return commandsOnlyDecodeError(resp, err, 0)
 }
@@ -127,10 +131,23 @@ func CommandsOnlyEditDecodeError(resp *gl.Response, err error, noteID int64) err
 // commandsOnlyDecodeError is the two above, deletedNoteID 0 for a write that
 // deleted no note.
 func commandsOnlyDecodeError(resp *gl.Response, err error, deletedNoteID int64) error {
-	if err == nil || resp == nil || resp.StatusCode != http.StatusAccepted {
+	if err == nil || failedCallStatus(resp, err) != http.StatusAccepted {
 		return err
 	}
 	return &commandsOnlyUnreadableError{deletedNoteID: deletedNoteID, cause: err}
+}
+
+// failedCallStatus is the status GitLab answered a failed call with: the
+// response's, or, when the body could not be read and the SDK got none, the
+// one the capture transport carried in err, and 0 when neither says.
+func failedCallStatus(resp *gl.Response, err error) int {
+	if resp != nil {
+		return resp.StatusCode
+	}
+	if unread, ok := errors.AsType[*gitlabclient.CaptureReadError](err); ok {
+		return unread.StatusCode
+	}
+	return 0
 }
 
 // capturedNoteCommands reads GitLab's commands-only answer when resp is one,

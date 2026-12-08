@@ -248,6 +248,17 @@ func ClassifyError(err error) string {
 		return "unknown error"
 	}
 
+	// GitLab ran the quick actions a note held and answered 202 with a body
+	// this server could not read. The write happened, so this is not a failed
+	// write: said as one, it is retried, and the retry runs the quick actions
+	// again. Checked first, before the cancellation below too: a caller that
+	// went away while the 202's body was being read cancels a read, not the
+	// write GitLab had already run, and the network branches match the text
+	// of the error, which quotes GitLab's body.
+	if errors.Is(err, ErrCommandsOnlyAnswerUnreadable) {
+		return commandsOnlyUnreadableDescription(err)
+	}
+
 	// The caller went away. Checked before anything else because a canceled
 	// request often surfaces as a transport failure underneath — a closed
 	// connection, an aborted round trip — and every classification below would
@@ -311,15 +322,6 @@ func ClassifyError(err error) string {
 	// "connection refused" as an unreachable server (issue 1784).
 	if _, refused := errors.AsType[*gl.GraphQLResponseError](err); refused {
 		return graphQLRefusalDescription
-	}
-
-	// GitLab ran the quick actions a note held and answered 202 with a body
-	// this server could not read. The write happened, so this is not a failed
-	// write: said as one, it is retried, and the retry runs the quick actions
-	// again. Checked before the network branches, which match the text of the
-	// error, and the decode error quotes GitLab's body.
-	if errors.Is(err, ErrCommandsOnlyAnswerUnreadable) {
-		return commandsOnlyUnreadableDescription(err)
 	}
 
 	// Network-level errors (connection refused, DNS, timeout, TLS)

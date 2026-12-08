@@ -1301,3 +1301,32 @@ func TestWrites_UnreadableCommandsOnlyAnswer_SayTheWriteRan(t *testing.T) {
 		})
 	}
 }
+
+// TestWrites_A202CutShort_SayTheWriteRan verifies a create and an edit GitLab
+// answered 202, its commands-only answer, whose body the connection closed
+// before it arrived whole: the capture transport fails the read and the SDK
+// gets no response, so the status travels in the transport's error, and the
+// write still fails as one that ran and must not be sent again, the edit
+// naming note 100 as gone, rather than as a network failure a model would
+// retry, running the quick actions again.
+func TestWrites_A202CutShort_SayTheWriteRan(t *testing.T) {
+	cutShort := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet {
+			http.NotFound(w, r)
+			return
+		}
+		conn, buffered, err := http.NewResponseController(w).Hijack()
+		if err != nil {
+			t.Errorf("hijack the connection: %v", err)
+			return
+		}
+		defer func() { _ = conn.Close() }()
+		_, _ = buffered.WriteString("HTTP/1.1 202 Accepted\r\nContent-Type: application/json\r\nContent-Length: 200\r\n\r\n{\"commands_changes\":")
+		_ = buffered.Flush()
+	})
+	client := testutil.NewTestClient(t, cutShort)
+	_, err := Create(t.Context(), client, CreateInput{ProjectID: testProjectID, IssueIID: 10, Body: "/label ~bug"})
+	testutil.AssertCommandsOnlyUnreadable(t, err, 0)
+	_, err = Update(t.Context(), client, UpdateInput{ProjectID: testProjectID, IssueIID: 10, NoteID: 100, Body: "/label ~bug"})
+	testutil.AssertCommandsOnlyUnreadable(t, err, 100)
+}

@@ -4,6 +4,7 @@
 package toolutil
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -447,6 +448,7 @@ func TestCommandsOnlyDecodeError_A202TheSDKCouldNotDecode_IsTheUnreadableAnswer(
 		{name: "a 404", resp: answeredWith(http.StatusNotFound), err: cause},
 		{name: "no response", resp: nil, err: cause},
 		{name: "no error", resp: accepted, err: nil},
+		{name: "a 201 whose body could not be read", resp: nil, err: &gitlabclient.CaptureReadError{StatusCode: http.StatusCreated, Err: cause}},
 	}
 	for _, tc := range others {
 		t.Run(tc.name, func(t *testing.T) {
@@ -455,6 +457,41 @@ func TestCommandsOnlyDecodeError_A202TheSDKCouldNotDecode_IsTheUnreadableAnswer(
 			}
 			if got := CommandsOnlyEditDecodeError(tc.resp, tc.err, 100); !errors.Is(got, tc.err) || errors.Is(got, ErrCommandsOnlyAnswerUnreadable) {
 				t.Errorf("CommandsOnlyEditDecodeError() = %v, want %v unchanged", got, tc.err)
+			}
+		})
+	}
+}
+
+// TestCommandsOnlyDecodeError_A202WhoseBodyWasCutShort_IsTheUnreadableAnswer
+// verifies a 202 whose body the capture transport could not read whole, the
+// connection closing or the caller going away partway through it, which
+// reaches the handler with no response and the status in the transport's
+// error: it is the unreadable commands-only answer, described as a write that
+// ran and must not be sent again, also when the read failed because the
+// caller's context was canceled, which ClassifyError would otherwise describe
+// as a request the client canceled.
+func TestCommandsOnlyDecodeError_A202WhoseBodyWasCutShort_IsTheUnreadableAnswer(t *testing.T) {
+	cases := []struct {
+		name  string
+		cause error
+	}{
+		{name: "connection closed", cause: errors.New("unexpected EOF")},
+		{name: "caller went away", cause: context.Canceled},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			err := fmt.Errorf("Post %q: %w", "https://gitlab.example.com/api/v4/projects/1/issues/2/notes",
+				&gitlabclient.CaptureReadError{StatusCode: http.StatusAccepted, Err: tc.cause})
+			created := CommandsOnlyDecodeError(nil, err)
+			if !errors.Is(created, ErrCommandsOnlyAnswerUnreadable) || !errors.Is(created, tc.cause) {
+				t.Fatalf("CommandsOnlyDecodeError() = %v, want the sentinel and the cause", created)
+			}
+			if got := ClassifyError(created); got != CommandsOnlyAnswerUnreadableMessage {
+				t.Errorf("ClassifyError() = %q, want the create's message", got)
+			}
+			edited := CommandsOnlyEditDecodeError(nil, err, 100)
+			if got, want := ClassifyError(edited), fmt.Sprintf(commandsOnlyEditUnreadableFormat, 100, 100); got != want {
+				t.Errorf("ClassifyError() = %q, want %q", got, want)
 			}
 		})
 	}
