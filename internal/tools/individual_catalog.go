@@ -354,7 +354,7 @@ func individualCatalogHandler(toolName string, action actioncatalog.Action, form
 		if opts.SafeMode && !individualCatalogActionReadOnly(action) {
 			// safeModeHandler records the safe_mode refusal itself, as it must
 			// for the tools the server wraps after registration.
-			result, err := safeModeHandler(toolName, action.Route.InputType)(ctx, req)
+			result, err := safeModeHandler(toolName, action.Route)(ctx, req)
 			return result, nil, err
 		}
 		if action.Route.Destructive {
