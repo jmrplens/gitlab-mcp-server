@@ -1204,9 +1204,12 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/pypi-publish"
           "$RUNNER_TEMP/pypi-publish/bin/python" -m pip install --require-hashes --only-binary :all: --quiet --disable-pip-version-check -r .github/requirements/pypi-publish.txt
           "$RUNNER_TEMP/pypi-publish/bin/python" -m twine --version
-      # Still needed by the e2e suites at the end of this job, item 6 of
-      # issue 1114, whose port to Go has not landed. The auditor no longer
-      # is Python, so nothing installs a package for it any more.
+      # Needed by the e2e suites at the end of this job (item 6 of issue
+      # 1114, whose port to Go has not landed) and by go test ./scripts/,
+      # whose publish-pypi.sh cases run the script's JSON reads through
+      # python3. The runner image ships a python3 of its own, so dropping
+      # this step with item 6 leaves those cases on that one. The auditor no
+      # longer is Python, so nothing installs a package for it any more.
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.x"
@@ -1250,7 +1253,8 @@ jobs:
       # node:test inside site/, which the site lint runs (twins:test).
       # shellcheck, bash, node, jq, tar, wget and curl come from the runner
       # image, and the python3 publish-pypi.sh reads JSON with from
-      # setup-python above. Off CI a test skips when one is missing; here, where
+      # setup-python above, though the runner's own python3 would do as
+      # well. Off CI a test skips when one is missing; here, where
       # GitHub sets CI, it fails instead, so a runner image that drops one
       # turns this step red rather than letting it pass with those cases
       # unrun.
