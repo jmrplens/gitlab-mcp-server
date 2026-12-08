@@ -486,28 +486,38 @@ func TestFileGet_LineRange_ReturnsTheLinesAsked(t *testing.T) {
 // TestFileGet_LineRange_OutsideTheFile_IsRefused holds a range that starts
 // after the file's last line, an empty file included, to a refusal naming
 // start_line and the file's line count, rather than an empty answer a model
-// would read as the lines being blank.
+// would read as the lines being blank. A range given by end_line alone over
+// an empty file is refused as an empty file, without naming the start_line
+// the caller never sent, and a one-line file is counted as "1 line".
 func TestFileGet_LineRange_OutsideTheFile_IsRefused(t *testing.T) {
 	tests := []struct {
-		name     string
-		content  string
-		start    int
-		wantText string
+		name       string
+		content    string
+		start, end int
+		wantText   []string
+		notText    []string
 	}{
-		{name: "start after the last line", content: "one\ntwo\n", start: 3, wantText: "has 2 lines"},
-		{name: "empty file", content: "", start: 1, wantText: "has 0 lines"},
+		{name: "start after the last line", content: "one\ntwo\n", start: 3, wantText: []string{"start_line 3", "has 2 lines"}},
+		{name: "start after a one-line file", content: "one\n", start: 2, wantText: []string{"start_line 2", "has 1 line"}, notText: []string{"1 lines"}},
+		{name: "empty file", content: "", start: 1, wantText: []string{"start_line 1", "has 0 lines"}},
+		{name: "end only on an empty file", content: "", end: 5, wantText: []string{"file is empty (0 lines)", "Leave start_line and end_line out"}, notText: []string{"start_line 1"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var requests atomic.Int32
 			client := testutil.NewTestClient(t, fileAnswer(testFileMainGo, tt.content, &requests))
-			_, err := Get(context.Background(), client, GetInput{ProjectID: "42", FilePath: testFileMainGo, Ref: "main", StartLine: tt.start})
+			_, err := Get(context.Background(), client, GetInput{ProjectID: "42", FilePath: testFileMainGo, Ref: "main", StartLine: tt.start, EndLine: tt.end})
 			if err == nil {
 				t.Fatal("Get() error = nil, want a refusal of the range")
 			}
-			for _, want := range []string{"start_line", tt.wantText} {
+			for _, want := range tt.wantText {
 				if !strings.Contains(err.Error(), want) {
 					t.Errorf("Get() error = %q, want it to contain %q", err, want)
+				}
+			}
+			for _, unwanted := range tt.notText {
+				if strings.Contains(err.Error(), unwanted) {
+					t.Errorf("Get() error = %q, want it not to contain %q", err, unwanted)
 				}
 			}
 		})
@@ -1841,7 +1851,7 @@ func TestFormatOutputMarkdown(t *testing.T) {
 			"- **Size (bytes)**: 1024\n" +
 			"- **SHA-256**: `sha256val`\n" +
 			"- **Executable**: ❌\n" +
-			"- **Lines**: lines 3 to 3 of 40\n" +
+			"- **Lines**: 3 to 3 of 40\n" +
 			"\n### Content\n\n" +
 			"```go\nfunc main() {}\n```\n" +
 			"\nThe content is lines 3 to 3 of 40 of the file. The size and SHA-256 above describe the whole file.\n" +

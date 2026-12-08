@@ -41,14 +41,14 @@ type Output struct {
 	toolutil.HintableOutput
 	FileName        string `json:"file_name"`
 	FilePath        string `json:"file_path"`
-	Size            int64  `json:"size"`
+	Size            int64  `json:"size"                  jsonschema:"Size in bytes of the whole file, also when content holds only a line range"`
 	Encoding        string `json:"encoding"`
 	Content         string `json:"content"`
-	StartLine       int    `json:"start_line,omitempty"`
-	EndLine         int    `json:"end_line,omitempty"`
-	TotalLines      int    `json:"total_lines,omitempty"`
+	StartLine       int    `json:"start_line,omitempty"  jsonschema:"First line content holds, 1-based. Set only for a line range"`
+	EndLine         int    `json:"end_line,omitempty"    jsonschema:"Last line content holds, inclusive. Set only for a line range"`
+	TotalLines      int    `json:"total_lines,omitempty" jsonschema:"Number of lines of the whole file. Set only for a line range"`
 	ContentCategory string `json:"content_category"`
-	SHA256          string `json:"content_sha256"`
+	SHA256          string `json:"content_sha256"        jsonschema:"SHA-256 of the whole file, also when content holds only a line range"`
 	Ref             string `json:"ref"`
 	BlobID          string `json:"blob_id"`
 	CommitID        string `json:"commit_id"`

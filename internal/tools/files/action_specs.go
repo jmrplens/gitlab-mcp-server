@@ -113,7 +113,7 @@ var fileActionMeta = map[string]struct {
 	"gitlab_file_get": {
 		aliases:     []string{"get file", "read file", "show file at path", "fetch file"},
 		usage:       "Read one file's content and metadata by project_id, file_path and the ref (branch, tag or commit SHA) to read it at. Use when the user wants the contents of a known file. base64 content is decoded automatically. Pass start_line and end_line to read only those lines of a text file. The answer then states the range and the file's line count, while size and content_sha256 still describe the whole file.",
-		description: "Get a single file's decoded content and metadata from a repository, or only a range of its lines with start_line and end_line. Returns: file_name, file_path, size, encoding, content, content_sha256, ref, blob_id, commit_id, last_commit_id, and execute_filemode, plus start_line, end_line and total_lines for a line range. See also: gitlab_file_raw, gitlab_file_metadata, gitlab_file_blame, gitlab_repository_tree.",
+		description: "Get a single file's decoded content and metadata from a repository, or only a range of its lines with start_line and end_line. Returns: file_name, file_path, size, encoding, content, content_sha256, ref, blob_id, commit_id, last_commit_id, and execute_filemode, plus start_line, end_line and total_lines for a line range, where size and content_sha256 still describe the whole file. See also: gitlab_file_raw, gitlab_file_metadata, gitlab_file_blame, gitlab_repository_tree.",
 	},
 	"gitlab_file_create": {
 		aliases:     []string{"create file", "add file", "commit new file"},

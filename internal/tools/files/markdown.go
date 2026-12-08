@@ -73,7 +73,7 @@ func FormatOutputMarkdown(f Output) string {
 	c.Bool("Executable", f.ExecuteFilemode)
 	ranged := f.TotalLines > 0
 	if ranged {
-		c.Field("Lines", lineRangeText(f))
+		c.Field("Lines", lineSpanText(f))
 	}
 	switch f.ContentCategory {
 	case "image":
@@ -100,7 +100,13 @@ func FormatOutputMarkdown(f Output) string {
 // lineRangeText names the lines a ranged read answered and the file's line
 // count, as "lines 12 to 40 of 1800".
 func lineRangeText(f Output) string {
-	return "lines " + strconv.Itoa(f.StartLine) + " to " + strconv.Itoa(f.EndLine) + " of " + strconv.Itoa(f.TotalLines)
+	return "lines " + lineSpanText(f)
+}
+
+// lineSpanText is [lineRangeText] without its leading word, "12 to 40 of
+// 1800", the value of the card's Lines field.
+func lineSpanText(f Output) string {
+	return strconv.Itoa(f.StartLine) + " to " + strconv.Itoa(f.EndLine) + " of " + strconv.Itoa(f.TotalLines)
 }
 
 func fileGetResult(out Output) *mcp.CallToolResult {

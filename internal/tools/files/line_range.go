@@ -4,8 +4,10 @@
 package files
 
 import (
+	"errors"
 	"fmt"
 	"path"
+	"strconv"
 	"strings"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
@@ -58,14 +60,20 @@ func checkLineRange(input GetInput) error {
 // newline is a line; the terminator of the range's last line is left out
 // ("\r\n" as a whole), so the cut holds the lines and the breaks between
 // them. A start past the last line is refused with the file's line count,
-// since an empty answer would read as lines that exist and are blank.
+// since an empty answer would read as lines that exist and are blank; when
+// the caller passed no start, which only an empty file can leave without a
+// first line, the refusal says the file is empty rather than naming a
+// start_line the caller never sent.
 func cutLines(content string, start, end int) (lineCut, error) {
 	total := countLines(content)
+	if start == 0 && total == 0 {
+		return lineCut{}, errors.New("fileGet: the file is empty (0 lines), so no line range can be read. Leave start_line and end_line out to read it")
+	}
 	if start == 0 {
 		start = 1
 	}
 	if start > total {
-		return lineCut{}, fmt.Errorf("fileGet: start_line %d is past the end of the file, which has %d lines", start, total)
+		return lineCut{}, fmt.Errorf("fileGet: start_line %d is past the end of the file, which has %s", start, lineCount(total))
 	}
 	if end == 0 || end > total {
 		end = total
@@ -80,6 +88,14 @@ func cutLines(content string, start, end int) (lineCut, error) {
 		cut = strings.TrimSuffix(cut, "\r")
 	}
 	return lineCut{content: cut, start: start, end: end, total: total}, nil
+}
+
+// lineCount writes a number of lines as "1 line" or "n lines".
+func lineCount(n int) string {
+	if n == 1 {
+		return "1 line"
+	}
+	return strconv.Itoa(n) + " lines"
 }
 
 // countLines counts the lines of content: every "\n" ends one, and text after
