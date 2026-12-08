@@ -20,6 +20,7 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/edition"
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/mcpotel"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/telemetry"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
@@ -38,6 +39,22 @@ const (
 const checkHTTPRefusal = "--check verifies the configuration a stdio server runs with, and this command line resolves to HTTP mode, " +
 	"which takes each caller's token with the request and so has no configured credential to check: run --check without " +
 	"--http or --transport=http, and use --probe to ask a running HTTP server's /health"
+
+// The two steps of the check a test cannot make fail through GitLab, made
+// replaceable so the branches reporting their failure run. The shell is built
+// from a client the check has just made, which is never nil, and an in-memory
+// session does not fail on its own.
+//
+// The session is a client's rather than an inspection's, so it is not opened
+// through connectInspectionServer: an inspection is never narrowed to the
+// token's grant, and the count is of what a client is served.
+var (
+	newCheckShell      = newServerShell
+	newCheckTransports = func() (server, client mcp.Transport) {
+		serverEnd, clientEnd := mcp.NewInMemoryTransports()
+		return serverEnd, clientEnd
+	}
+)
 
 // checkReport is what a passed --check prints: the instance the stdio
 // configuration reaches, who the token is there, and what the server would
@@ -123,6 +140,31 @@ func runCheckCommand(choice transportDecision, hcfg *httpConfig, stdout, stderr 
 	return checkExitPassed
 }
 
+// refuseProcessSettings returns the refusal [runWithContext] makes over a
+// setting of the process rather than of either transport, or nil, without
+// starting what the setting configures: a profile listener address that is
+// not loopback ([validatePprofAddr], which [startPprofListener] asks before it
+// listens), and an identity setting telemetry cannot use
+// ([validateTelemetryIdentity], which telemetry.Start asks through
+// [startTelemetry] only when telemetry is on and OTEL_SDK_DISABLED does not
+// veto it, the condition repeated here).
+//
+// --check asks it before it loads the configuration, as a start judges these
+// before it reads anything else, so the check refuses what the start does.
+// TestRefuseProcessSettings_RefusesWhatAStartRefuses holds it to the answer
+// [runWithContext] gives for each setting either one refuses.
+func refuseProcessSettings() error {
+	if addr := pprofListenAddr(); addr != "" {
+		if err := validatePprofAddr(addr); err != nil {
+			return err
+		}
+	}
+	if telemetryEnabled() && !telemetry.SDKDisabledByEnv() {
+		return validateTelemetryIdentity()
+	}
+	return nil
+}
+
 // runCheck makes the first call a stdio client would make, in process: it
 // loads the stdio configuration, asks the instance whether it accepts the
 // token, prepares the catalog exactly as a stdio start does, and lists the
@@ -137,6 +179,10 @@ func runCheckCommand(choice transportDecision, hcfg *httpConfig, stdout, stderr 
 // start's own detection bound, so an instance that never answers ends the
 // check rather than holding it.
 func runCheck(ctx context.Context) (*checkReport, error) {
+	// Before the configuration, as a start refuses these before it reads it.
+	if err := refuseProcessSettings(); err != nil {
+		return nil, fmt.Errorf("a stdio start refuses this configuration: %w", err)
+	}
 	cfg, err := config.Load()
 	if err != nil {
 		return nil, fmt.Errorf("the configuration does not load: %w", err)
@@ -160,7 +206,7 @@ func runCheck(ctx context.Context) (*checkReport, error) {
 
 	serverCfg := cfg.ServerConfig()
 	identity := &deferredIdentity{}
-	shell, err := newServerShell(ctx, client, serverCfg,
+	shell, err := newCheckShell(ctx, client, serverCfg,
 		withTransport(mcpotel.TransportPipe), withDeferredIdentity(identity))
 	if err != nil {
 		return nil, fmt.Errorf("the MCP server could not be built: %w", err)
@@ -232,7 +278,7 @@ func checkCredential(ctx context.Context, client *gitlabclient.Client, instance 
 // as it does for a token below the minimum, answers the listing with that
 // refusal, which is returned.
 func countServedTools(ctx context.Context, server *mcp.Server) (int, error) {
-	serverTransport, clientTransport := newInspectionTransports()
+	serverTransport, clientTransport := newCheckTransports()
 	serverSession, err := server.Connect(withReadinessGate(ctx), serverTransport, nil)
 	if err != nil {
 		return 0, fmt.Errorf("server connect: %w", err)

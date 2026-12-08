@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -16,7 +17,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/config"
+	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil/netfixture"
 )
 
@@ -29,8 +33,10 @@ type checkGitLab struct {
 	userStatus int
 	userBody   string
 	// versionStatus, when set, is the status GET /api/v4/version answers
-	// with instead of the version.
+	// with instead of the version, and versionBody its body, a generic
+	// message when unset.
 	versionStatus int
+	versionBody   string
 	// scopes, when set, is what the token's self description reports; unset
 	// leaves it unanswered, which a start reads as detection unavailable.
 	scopes []string
@@ -52,7 +58,11 @@ func (g *checkGitLab) start(t *testing.T) string {
 		case "/api/v4/version":
 			if g.versionStatus != 0 {
 				w.WriteHeader(g.versionStatus)
-				_, _ = w.Write([]byte(`{"message":"unavailable"}`))
+				body := g.versionBody
+				if body == "" {
+					body = `{"message":"unavailable"}`
+				}
+				_, _ = w.Write([]byte(body))
 				return
 			}
 			_, _ = w.Write([]byte(`{"version":"17.0.0","revision":"abcdef"}`))
@@ -83,6 +93,19 @@ func checkEnv(t *testing.T, instance string) {
 	t.Setenv("GITLAB_MCP_LOG_LEVEL", "")
 	t.Setenv("GITLAB_MCP_READ_ONLY", "")
 	t.Setenv("GITLAB_MCP_TELEMETRY", "")
+	t.Setenv("GITLAB_MCP_TELEMETRY_IDENTITY", "")
+	t.Setenv("GITLAB_MCP_TELEMETRY_IDENTITY_KEY", "")
+	t.Setenv("GITLAB_MCP_TELEMETRY_IDENTITY_ROTATION", "")
+	t.Setenv("OTEL_SDK_DISABLED", "")
+	t.Setenv("GITLAB_MCP_PPROF_ADDR", "")
+	t.Setenv("GITLAB_MCP_SKIP_TLS_VERIFY", "")
+}
+
+// grantRefusal is the body GitLab answers a fine-grained token with when its
+// grant does not carry the permission the route takes, naming that permission.
+func grantRefusal(permission string) string {
+	return `{"error":"insufficient_granular_scope","error_description":"Access denied: This operation requires a ` +
+		`fine-grained personal access token with the following instance permissions: [` + permission + `]."}`
 }
 
 // deadInstance is an instance address nothing answers, in the shape the
@@ -351,6 +374,18 @@ func TestMain_Check_ReportsTheStartupLinesAndTheirRefusals(t *testing.T) {
 		{name: "a setting stdio does not read", args: []string{"-check", "-rate-limit-rps", "5"}, wantExits: []int{0}, wantStderr: "--rate-limit-rps"},
 		{name: "a flag withholding tools", args: []string{"-check", "-read-only"}, wantExits: []int{1}, wantStderr: `"flag":"--read-only"`},
 		{name: "HTTP mode", args: []string{"-check", "-http"}, wantExits: []int{2}, wantStderr: "--check verifies the configuration a stdio server runs with"},
+		{
+			name: "a profile listener on every interface", args: []string{"-check", "-pprof-addr", "0.0.0.0:6060"},
+			wantExits: []int{1}, wantStderr: "0.0.0.0 is not a loopback address",
+		},
+		{
+			name: "a telemetry identity policy the server does not know", args: []string{"-check", "-telemetry", "-telemetry-identity", "bogus"},
+			wantExits: []int{1}, wantStderr: "a stdio start refuses this configuration",
+		},
+		{
+			name: "a telemetry identity rotation that does not parse", args: []string{"-check", "-telemetry", "-telemetry-identity-rotation", "often"},
+			wantExits: []int{1}, wantStderr: "a stdio start refuses this configuration",
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -377,6 +412,190 @@ func TestMain_Check_ReportsTheStartupLinesAndTheirRefusals(t *testing.T) {
 			}
 			if passed := strings.Contains(printed, "serves tools"); passed != slices.Equal(tc.wantExits, []int{0}) {
 				t.Errorf("report printed = %v for exits %v:\n%s", passed, tc.wantExits, printed)
+			}
+		})
+	}
+}
+
+// TestRefuseProcessSettings_RefusesWhatAStartRefuses holds the refusals
+// --check makes before it loads the configuration to the ones a start makes:
+// each setting runWithContext refuses is refused here with the same error, and
+// a value telemetry would never judge, because it is off or vetoed by
+// OTEL_SDK_DISABLED, is refused by neither.
+func TestRefuseProcessSettings_RefusesWhatAStartRefuses(t *testing.T) {
+	cases := []struct {
+		name    string
+		env     map[string]string
+		refused bool
+	}{
+		{name: "a profile listener on every interface", env: map[string]string{"GITLAB_MCP_PPROF_ADDR": ":6060"}, refused: true},
+		{name: "a profile listener on a public address", env: map[string]string{"GITLAB_MCP_PPROF_ADDR": "0.0.0.0:6060"}, refused: true},
+		{
+			name:    "an identity policy telemetry does not know",
+			env:     map[string]string{"GITLAB_MCP_TELEMETRY": "true", "GITLAB_MCP_TELEMETRY_IDENTITY": "bogus"},
+			refused: true,
+		},
+		{
+			name:    "an identity rotation that does not parse",
+			env:     map[string]string{"GITLAB_MCP_TELEMETRY": "true", "GITLAB_MCP_TELEMETRY_IDENTITY_ROTATION": "often"},
+			refused: true,
+		},
+		{name: "a loopback profile listener", env: map[string]string{"GITLAB_MCP_PPROF_ADDR": "127.0.0.1:6060"}},
+		{name: "an unknown identity policy beside telemetry that is off", env: map[string]string{"GITLAB_MCP_TELEMETRY_IDENTITY": "bogus"}},
+		{
+			name: "an unknown identity policy beside telemetry the SDK switch vetoes",
+			env:  map[string]string{"GITLAB_MCP_TELEMETRY": "true", "OTEL_SDK_DISABLED": "true", "GITLAB_MCP_TELEMETRY_IDENTITY": "bogus"},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			withFreshFlagSet(t)
+			checkEnv(t, deadInstance(t))
+			for key, value := range tc.env {
+				t.Setenv(key, value)
+			}
+
+			got := refuseProcessSettings()
+			if !tc.refused {
+				if got != nil {
+					t.Fatalf("refuseProcessSettings() = %v, want nil", got)
+				}
+				return
+			}
+			if got == nil {
+				t.Fatal("refuseProcessSettings() = nil, want the start's refusal")
+			}
+			// Asked only for a refused setting: runWithContext returns it
+			// before it starts either transport.
+			if started := runWithContext(context.Background(), nil); started == nil || started.Error() != got.Error() {
+				t.Errorf("runWithContext() = %v, refuseProcessSettings() = %v, want the same refusal", started, got)
+			}
+		})
+	}
+}
+
+// TestRunCheck_AFineGrainedGrant_ReportsWhatItCannotRead runs the check with
+// a fine-grained token whose grant reads neither its own user nor the
+// instance version, which GitLab refuses each with the permission it lacks,
+// and asserts the check passes and says of both that this token cannot read
+// them, rather than failing or printing an empty line.
+func TestRunCheck_AFineGrainedGrant_ReportsWhatItCannotRead(t *testing.T) {
+	instance := (&checkGitLab{
+		userStatus:    http.StatusForbidden,
+		userBody:      grantRefusal("User: Read"),
+		versionStatus: http.StatusForbidden,
+		versionBody:   grantRefusal("Metadata: Read"),
+	}).start(t)
+	checkEnv(t, instance)
+	keepDefaultLogger(t)
+
+	report, err := runCheck(context.Background())
+	if err != nil {
+		t.Fatalf("runCheck() error = %v, want a report", err)
+	}
+	var out bytes.Buffer
+	report.write(&out)
+	const unreadable = "  version   not readable with this token\n  user      not readable with this token\n"
+	if !strings.Contains(out.String(), unreadable) {
+		t.Errorf("report does not carry %q:\n%s", unreadable, out.String())
+	}
+}
+
+// TestRunCheck_AnInstanceSignedByAnUnknownAuthority_SaysHowToTrustIt points
+// the check at an instance whose certificate no trusted authority signed,
+// and asserts the error carries the hint the degraded-mode warning gives for
+// it, which the stdio page's cause table documents.
+func TestRunCheck_AnInstanceSignedByAnUnknownAuthority_SaysHowToTrustIt(t *testing.T) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	t.Cleanup(srv.Close)
+	checkEnv(t, srv.URL)
+	keepDefaultLogger(t)
+
+	_, err := runCheck(context.Background())
+	if err == nil || !strings.Contains(err.Error(), untrustedAuthorityHint) {
+		t.Fatalf("runCheck() error = %v, want it to carry %q", err, untrustedAuthorityHint)
+	}
+}
+
+// refusedTransport is a transport whose connection is refused, standing in
+// for an in-memory session failing, which it does not on its own.
+type refusedTransport struct{}
+
+// Connect refuses the connection.
+func (refusedTransport) Connect(context.Context) (mcp.Connection, error) {
+	return nil, errors.New("transport refused")
+}
+
+// TestRunCheck_AStepThatFails_NamesTheStep makes each step of the check that
+// GitLab cannot make fail fail through its hook, and asserts the error names
+// the step: building the client, the server, the catalog, and connecting
+// either end of the session the tools are listed over.
+func TestRunCheck_AStepThatFails_NamesTheStep(t *testing.T) {
+	forced := errors.New("forced failure")
+	cases := []struct {
+		name    string
+		arrange func(t *testing.T)
+		want    string
+	}{
+		{
+			name: "the GitLab client",
+			arrange: func(t *testing.T) {
+				t.Helper()
+				replaceRegistrationHook(t, &newGitLabClient, func(*config.Config) (*gitlabclient.Client, error) { return nil, forced })
+			},
+			want: "the GitLab client could not be built: forced failure",
+		},
+		{
+			name: "the MCP server",
+			arrange: func(t *testing.T) {
+				t.Helper()
+				replaceRegistrationHook(t, &newCheckShell, func(context.Context, *gitlabclient.Client, *config.ServerConfig, ...serverOption) (*serverShell, error) {
+					return nil, forced
+				})
+			},
+			want: "the MCP server could not be built: forced failure",
+		},
+		{
+			name: "the tool catalog",
+			arrange: func(t *testing.T) {
+				t.Helper()
+				_ = failDynamicCatalog(t, nil)
+			},
+			want: "the tool catalog could not be built",
+		},
+		{
+			name: "the server end of the session",
+			arrange: func(t *testing.T) {
+				t.Helper()
+				replaceRegistrationHook(t, &newCheckTransports, func() (server, client mcp.Transport) {
+					return refusedTransport{}, refusedTransport{}
+				})
+			},
+			want: "server connect: transport refused",
+		},
+		{
+			name: "the client end of the session",
+			arrange: func(t *testing.T) {
+				t.Helper()
+				replaceRegistrationHook(t, &newCheckTransports, func() (server, client mcp.Transport) {
+					serverEnd, _ := mcp.NewInMemoryTransports()
+					return serverEnd, refusedTransport{}
+				})
+			},
+			want: "client connect: transport refused",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			checkEnv(t, (&checkGitLab{}).start(t))
+			keepDefaultLogger(t)
+			tc.arrange(t)
+
+			_, err := runCheck(context.Background())
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("runCheck() error = %v, want it to carry %q", err, tc.want)
 			}
 		})
 	}
