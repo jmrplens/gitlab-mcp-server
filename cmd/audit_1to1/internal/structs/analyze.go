@@ -1369,6 +1369,13 @@ type gap struct {
 type missingField struct {
 	Tag     string `json:"tag"`
 	SDKType string `json:"sdk_type"`
+	// Entity is the component GitLab's record says sends the field on the
+	// routes the output type is filled from, for a missing output field the
+	// record judged. See [EntityVerdict].
+	Entity string `json:"entity,omitempty"`
+	// Unjudged marks a missing output field of a type the record could not
+	// judge, which is reported for want of evidence rather than on it.
+	Unjudged bool `json:"unjudged,omitempty"`
 }
 
 type typeMismatch struct {
@@ -1427,7 +1434,12 @@ type report struct {
 	// candidate finding of the run. It is reported whatever -gaps-only says,
 	// since it is a finding rather than a package with none.
 	StaleDeclarations []staleDeclaration `json:"stale_declarations,omitempty"`
-	Packages          []packageReport    `json:"packages"`
+	// AnsweredByRecord lists the output fields a client-go struct declares
+	// that GitLab's record took off the missing list, each with its verdict.
+	// It is context rather than work, so -gaps-only leaves it out; the summary
+	// counts it either way.
+	AnsweredByRecord []entityAnswer  `json:"answered_by_gitlab_record,omitempty"`
+	Packages         []packageReport `json:"packages"`
 }
 
 type reportSummary struct {
@@ -1437,9 +1449,18 @@ type reportSummary struct {
 	OutputPairs         int `json:"output_pairs"`
 	MissingInputFields  int `json:"missing_input_fields"`
 	MissingOutputFields int `json:"missing_output_fields"`
-	ExtraOutputFields   int `json:"extra_output_fields"`
-	TypeMismatches      int `json:"type_mismatches"`
-	StaleDeclarations   int `json:"stale_declarations"`
+	// MissingOutputUnjudged counts the missing output fields of types GitLab's
+	// record could not judge, which are among MissingOutputFields.
+	MissingOutputUnjudged int `json:"missing_output_unjudged"`
+	// MissingOutputNotSent, MissingOutputPublished and MissingOutputDeclared
+	// count the fields the record took off the missing list, by verdict, and
+	// are not among MissingOutputFields. See [EntityVerdict].
+	MissingOutputNotSent   int `json:"missing_output_not_sent"`
+	MissingOutputPublished int `json:"missing_output_published"`
+	MissingOutputDeclared  int `json:"missing_output_declared"`
+	ExtraOutputFields      int `json:"extra_output_fields"`
+	TypeMismatches         int `json:"type_mismatches"`
+	StaleDeclarations      int `json:"stale_declarations"`
 }
 
 // marshalIndent is the JSON encoder, a variable so a test can reach the
@@ -1448,9 +1469,11 @@ var marshalIndent = json.MarshalIndent
 
 // Run builds the report for the given repository root and returns it as
 // indented JSON (with a trailing newline). gapsOnly filters to entries with at
-// least one finding, matching the original -gaps-only flag.
-func Run(root string, gapsOnly bool) ([]byte, error) {
-	rep, err := buildReport(root, gapsOnly)
+// least one finding, matching the original -gaps-only flag. entities judges
+// each missing output field against what GitLab's record says the type's
+// routes send (see [EntityVerdict]); nil reports every one of them, unjudged.
+func Run(root string, gapsOnly bool, entities EntityJudge) ([]byte, error) {
+	rep, err := buildReport(root, gapsOnly, entities)
 	if err != nil {
 		return nil, err
 	}
@@ -1461,12 +1484,13 @@ func Run(root string, gapsOnly bool) ([]byte, error) {
 	return append(content, '\n'), nil
 }
 
-func buildReport(root string, gapsOnly bool) (report, error) {
+func buildReport(root string, gapsOnly bool, entities EntityJudge) (report, error) {
 	pkgs, err := shared.LoadToolPackages(root)
 	if err != nil {
 		return report{}, err
 	}
 	run := newDiffRun()
+	run.entities = entities
 	analyzed := make([]packageReport, 0, len(pkgs))
 	reports := make([]packageReport, 0, len(pkgs))
 	for _, pkg := range withSharedShapes(pkgs) {
@@ -1490,11 +1514,17 @@ func buildReport(root string, gapsOnly bool) (report, error) {
 	stale := run.staleDeclarations(declarationTables)
 	summary := summarize(analyzed)
 	summary.StaleDeclarations = len(stale)
+	countAnswers(&summary, run.entityAnswers)
+	answered := run.entityAnswers
+	if gapsOnly {
+		answered = nil
+	}
 	return report{
 		SchemaVersion:     shared.SchemaVersion,
 		ClientGoPath:      shared.ClientGoPkgPath,
 		Summary:           summary,
 		StaleDeclarations: stale,
+		AnsweredByRecord:  answered,
 		Packages:          reports,
 	}, nil
 }
@@ -1731,8 +1761,17 @@ func (r *diffRun) diffOutputGroup(pkg string, group outputGroup) gap {
 			// Doc-grounded omissions intentionally drop SDK fields the endpoint does
 			// not return (the cited API doc is the 1:1 ground truth): whole nested
 			// reference subsets, and individual top-level fields.
-			if !r.isCuratedRefSubset(pkg, group.mcpName) && !r.isDocOmittedField(pkg, group.mcpName, tag) {
-				g.MissingFields = append(g.MissingFields, missingField{Tag: tag, SDKType: unionSDK[tag]})
+			if r.isCuratedRefSubset(pkg, group.mcpName) || r.isDocOmittedField(pkg, group.mcpName, tag) {
+				continue
+			}
+			// What is left is held to the entity the type's routes render, so a
+			// field client-go declares and GitLab does not send there is no gap.
+			judgment := r.judgeMissing(pkg, group.mcpName, g.SDKType, tag)
+			if judgment.Verdict.reported() {
+				g.MissingFields = append(g.MissingFields, missingField{
+					Tag: tag, SDKType: unionSDK[tag], Entity: judgment.Entity,
+					Unjudged: r.entities != nil && judgment.Verdict == EntityUnjudged,
+				})
 			}
 			continue
 		}
@@ -3099,6 +3138,11 @@ func summarize(reports []packageReport) reportSummary {
 		s.ExtraOutputFields += pr.ExtraOutputCount
 		for _, g := range pr.Gaps {
 			s.TypeMismatches += len(g.TypeMismatches)
+			for _, field := range g.MissingFields {
+				if field.Unjudged {
+					s.MissingOutputUnjudged++
+				}
+			}
 		}
 	}
 	return s

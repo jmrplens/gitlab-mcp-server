@@ -244,7 +244,7 @@ func TestRun_APlantedStaleDeclaration_IsReportedAndCounted(t *testing.T) {
 	}
 	declare(t, docAddedFields, "fixturepkg.NoSuchOutput.planted", "planted by this test")
 
-	content, err := Run(root, true)
+	content, err := Run(root, true, nil)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}

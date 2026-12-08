@@ -61,6 +61,13 @@ type staleDeclaration struct {
 // has already answered it, is stale.
 type diffRun struct {
 	answered map[*declarationTable]map[string]struct{}
+	// entities judges a missing output field against what GitLab's record
+	// says the type's routes send, and is nil for a run that has no record to
+	// ask, which then reports every such field. See [EntityVerdict].
+	entities EntityJudge
+	// entityAnswers are the missing output fields entities took off the list,
+	// in the order the diff met them.
+	entityAnswers []entityAnswer
 }
 
 // newDiffRun starts a run with nothing answered yet.

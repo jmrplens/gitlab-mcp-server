@@ -42,7 +42,9 @@ import (
 var (
 	fatalf         = cmdutil.Fatalf
 	repositoryRoot = cmdutil.RepositoryRoot
-	structsRun     = structs.Run
+	structsRun     = runStructs
+	structsJudged  = structs.Run
+	entityJudge    = paths.EntityJudge
 	actionsRun     = actions.Run
 	enumsRun       = enums.Run
 	sdkRun         = sdk.Run
@@ -317,6 +319,19 @@ func runMerged(gapsOnly bool) ([]byte, error) {
 	}
 	cmdutil.Progressf("audit_1to1: merging backlog...")
 	return merge.BuildBacklogFromBytes(structBytes, actionBytes, enumBytes)
+}
+
+// runStructs runs the structs scope with every missing output field judged
+// against the entity GitLab's record says the type's routes render, which the
+// paths scope's type grain reads (issue 1881). The structs package cannot ask
+// the paths scope itself, since the paths scope reads its pairings, so the
+// two meet here.
+func runStructs(root string, gapsOnly bool) ([]byte, error) {
+	judge, err := entityJudge(root)
+	if err != nil {
+		return nil, fmt.Errorf("judge the output fields against GitLab's record: %w", err)
+	}
+	return structsJudged(root, gapsOnly, judge)
 }
 
 // runSingle runs one analyzer and returns its native JSON shape plus whether
