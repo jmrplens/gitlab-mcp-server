@@ -54,12 +54,13 @@ const (
 )
 
 // The listings at instance and group scope, the reviewers assigned to one
-// request, the issues its merge would close, and the cancel that disarms
-// auto-merge.
+// request and the re-request of a review from one of them, the issues its
+// merge would close, and the cancel that disarms auto-merge.
 const (
 	actionMergeRequestListGlobal      harness.ActionID = "merge_request.list_global"
 	actionMergeRequestListGroup       harness.ActionID = "merge_request.list_group"
 	actionMergeRequestReviewers       harness.ActionID = "merge_request.reviewers"
+	actionMergeRequestReRequestReview harness.ActionID = "merge_request.rerequest_review"
 	actionMergeRequestIssuesClosed    harness.ActionID = "merge_request.issues_closed"
 	actionMergeRequestCancelAutoMerge harness.ActionID = "merge_request.cancel_auto_merge"
 )

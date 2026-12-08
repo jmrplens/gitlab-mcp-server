@@ -5,7 +5,8 @@
 
 // b7_mr_relations_test.go covers the two reads that answer with what a merge
 // request points at rather than with the request itself: the issues its merge
-// would close, and the reviewers assigned to it.
+// would close, and the reviewers assigned to it, with the re-request of a
+// review from one of them.
 //
 // The closing reference is written into the description through the server and
 // then waited for, because GitLab reads the reference out of the description
@@ -30,7 +31,8 @@ import (
 // its own on every surface at an issue of its own, through a closing reference
 // in its description, and waits until the closes-issues read answers with that
 // issue; then it assigns the caller as a reviewer and checks the reviewers read
-// agrees with what the update recorded.
+// agrees with what the update recorded, and last has the reviewer approve and
+// re-requests the review, which leaves the reviewer listed as unreviewed.
 //
 // The reviewer half reads the update's own answer before asserting on the
 // listing, because an instance that declined to keep the reviewer would
@@ -41,7 +43,15 @@ func TestMergeRequestRelations_ClosedIssuesAndReviewers(t *testing.T) {
 	e := harness.New(t)
 
 	harness.SurfacesWith(e, func(e *harness.Env) fixture.Project {
-		return fixture.NewProject(e, fixture.WithNamePrefix("mrrelations"))
+		project := fixture.NewProject(e, fixture.WithNamePrefix("mrrelations"))
+		// The run holds one credential, so the reviewer who approves below is
+		// the user that opened the request. A licensed instance refuses that
+		// with 401 unless the project says otherwise, and an unlicensed one
+		// permits it already.
+		if !fixture.AllowAuthorApproval(e, project) {
+			e.T.Fatalf("project %d still prevents approval by the author, so the review to re-request cannot be approved", project.ID)
+		}
+		return project
 	}, func(e *harness.Env, surface harness.Surface, project fixture.Project) {
 		s := e.On(surface)
 		f := newMergeRequestIn(e, project, "mrrelations")
@@ -75,7 +85,36 @@ func TestMergeRequestRelations_ClosedIssuesAndReviewers(t *testing.T) {
 		if !containsID(reviewerIDs(listed.Reviewers), reviewer) {
 			e.T.Errorf("the request's reviewers do not hold user %d: %v", reviewer, reviewerIDs(listed.Reviewers))
 		}
+
+		// The reviewer approves, so the re-request has an approval to take
+		// back and a review state to reset. The state the approval left is
+		// logged rather than held, since it is GitLab's to record; what the
+		// re-request leaves is what the action promises.
+		approved := harness.Do[mergerequests.ApproveOutput](s, actionMergeRequestApprove, params)
+		approvedState, _ := reviewerState(harness.Do[mergerequests.ReviewersOutput](s, actionMergeRequestReviewers, params).Reviewers, reviewer)
+		e.T.Logf("after approving (%d approval(s)), user %d reviews in state %q", approved.ApprovedBy, reviewer, approvedState)
+
+		rerequested := harness.Do[toolutil.VoidOutput](s, actionMergeRequestReRequestReview,
+			withParams(params, map[string]any{"user_id": reviewer}))
+		if rerequested.Status != "success" {
+			e.T.Errorf("the re-request answered %+v, want status success", rerequested)
+		}
+		state, ok := reviewerState(harness.Do[mergerequests.ReviewersOutput](s, actionMergeRequestReviewers, params).Reviewers, reviewer)
+		if !ok || state != "unreviewed" {
+			e.T.Errorf("after the re-request, user %d is listed %t in state %q, want listed in state unreviewed", reviewer, ok, state)
+		}
 	})
+}
+
+// reviewerState returns the review state the listing gives a user, and
+// whether the listing holds the user at all.
+func reviewerState(reviewers []mergerequests.ReviewerOutput, id int64) (string, bool) {
+	for _, r := range reviewers {
+		if r.ID == id {
+			return r.Review, true
+		}
+	}
+	return "", false
 }
 
 // closedIssueListed reports whether a closes-issues answer holds the issue.

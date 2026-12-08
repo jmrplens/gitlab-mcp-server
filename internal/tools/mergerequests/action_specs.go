@@ -124,6 +124,8 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		mergeRequestReadSpec("participants", toolutil.RouteAction(client, Participants), "gitlab_mr_participants"),
 		// gitlab_mr_reviewers — list MR reviewers.
 		mergeRequestReadSpec("reviewers", toolutil.RouteAction(client, Reviewers), "gitlab_mr_reviewers"),
+		// gitlab_mr_rerequest_review: ask a reviewer for a new review.
+		mergeRequestConfirmedAdditiveSpec("rerequest_review", toolutil.RouteAction(client, ReRequestReviewOutput), "gitlab_mr_rerequest_review"),
 		// gitlab_mr_create_pipeline — trigger a new pipeline for the MR.
 		mergeRequestCreateSpec("create_pipeline", toolutil.RouteAction(client, CreatePipeline), "gitlab_mr_create_pipeline"),
 		// gitlab_mr_issues_closed — list issues closed by the MR.
@@ -233,6 +235,18 @@ func mergeRequestAdditiveSpec(name string, route toolutil.ActionRoute, individua
 	return toolutil.NewAdditiveActionSpec(name, route, mergeRequestOptions(name, individualTool))
 }
 
+// mergeRequestConfirmedAdditiveSpec is mergeRequestAdditiveSpec for a write
+// that asks for confirmation. rerequest_review takes it: GitLab removes the
+// approval the reviewer gave on a merge request not yet merged, which
+// unapprove and approval_reset ask confirmation for, and every call notifies
+// the reviewer and records a system note again, so it is not idempotent
+// either.
+func mergeRequestConfirmedAdditiveSpec(name string, route toolutil.ActionRoute, individualTool string) toolutil.ActionSpec {
+	options := mergeRequestOptions(name, individualTool)
+	options.Destructive = true
+	return toolutil.NewAdditiveActionSpec(name, route, options)
+}
+
 // mergeRequestDeleteSpec builds a destructive [toolutil.ActionSpec]
 // for a merge request action using the package's default
 // [mergeRequestOptions].
@@ -339,8 +353,14 @@ func mergeRequestActionMetadataTable() map[string]mergeRequestActionMetadata {
 		"reviewers": {
 			usage:       "List the assigned reviewers of a merge request along with each reviewer's review state, one page at a time with page and per_page.",
 			aliases:     []string{"list merge request reviewers", "list mr reviewers", "show reviewers"},
-			related:     []string{actionMRParticipants, actionMRUpdate, actionMRApprove},
+			related:     []string{actionMRParticipants, actionMRUpdate, actionMRApprove, "merge_request.rerequest_review"},
 			description: "List the reviewers of a merge request. Returns: reviewer users with username, name, state, locked flag, public email, review state and assignment time, with pagination metadata. See also: gitlab_mr_participants, gitlab_mr_update.",
+		},
+		"rerequest_review": {
+			usage:       "Ask a user who is already a reviewer of a merge request to review it again, the Re-request review of its reviewers list. Send project_id, merge_request_iid and user_id. GitLab sets the reviewer's state back to unreviewed, removes the approval the user gave unless the merge request is merged, notifies the user, adds a review to-do unless one is pending already, and records a system note. Every call does that again, so do not repeat it to retry. Requires confirmation and permission to update the merge request. A numeric project_id is first read into the project's path, which also takes read access to the project, and a path skips that read.",
+			aliases:     []string{"re-request review", "request review again", "ask reviewer to review again", "rerequest merge request review"},
+			related:     []string{"merge_request.reviewers", actionMRUpdate, actionApprovalState},
+			description: "Re-request a review from a user who is already a reviewer of a merge request, which removes the approval the user gave unless the merge request is merged. Requires confirmation. Returns: a success confirmation naming the reviewer and the merge request. See also: gitlab_mr_reviewers, gitlab_mr_update.",
 		},
 		"issues_closed": {
 			usage:       "List issues that will be closed when this merge request is merged (issues referenced via 'Closes #N' in the MR description or commits).",
@@ -514,6 +534,20 @@ func mergeRequestOptions(actionName, individualTool string) toolutil.ActionSpecO
 	case "update":
 		options.InputSchemaOverrides = []toolutil.InputSchemaOverride{
 			toolutil.SchemaPropertyOverride("state_event", map[string]any{"enum": []any{"close", "reopen"}}),
+		}
+	case "rerequest_review":
+		options.ParameterGuidance = map[string]toolutil.ParameterGuidance{
+			"merge_request_iid": {
+				SemanticRole:     "merge_request_iid",
+				ValueSource:      "Project-scoped MR IID from merge_request.list or merge_request.get.",
+				CommonConfusions: []string{"Do not use the merge request's global id."},
+			},
+			"user_id": {
+				SemanticRole:     "reviewer_user_id",
+				ValueSource:      "Numeric ID of a user merge_request.reviewers lists for this merge request.",
+				CommonConfusions: []string{"Do not use a username. A user who is not a reviewer yet is added with merge_request.update and reviewer_ids first."},
+				ExampleBinding:   "ask reviewer 9 to review !7 again => merge_request_iid=7, user_id=9.",
+			},
 		}
 	case "merge":
 		options.Usage = "Use to merge a merge request now, or set params.auto_merge=true when the task asks to merge when pipeline succeeds. Do not use " + pipelineWaitAction + " unless the task only asks to wait for an existing pipeline."

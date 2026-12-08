@@ -1,6 +1,6 @@
 # gitlab-mcp-server. Full Reference
 
-> Version 3.8.0 | up to 1636 tools | 34 base meta-tools; 53 self-managed enterprise meta-tools; 54 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
+> Version 3.8.0 | up to 1637 tools | 34 base meta-tools; 53 self-managed enterprise meta-tools; 54 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
 
 ## Dynamic Toolset
 
@@ -7968,6 +7968,7 @@ Action guidance:
 - pipelines: Lists pipelines attached to a merge request, one page at a time with page and per_page. Use pipeline.wait with the returned pipeline_id only when the task asks to wait for CI completion.
 - rebase: Rebase a merge request's source branch onto the latest target branch. Set skip_ci to avoid triggering a pipeline after the rebase.
 - related_issues: List issues referenced by a merge request in its description, commits, or notes (a superset of issues_closed).
+- rerequest_review: Ask a user who is already a reviewer of a merge request to review it again, the Re-request review of its reviewers list. Send project_id, merge_request_iid and user_id. GitLab sets the reviewer's state back to unreviewed, removes the approval the user gave unless the merge request is merged, notifies the user, adds a review to-do unless one is pending already, and records a system note. Every call does that again, so do not repeat it to retry. Requires confirmation and permission to update the merge request. A numeric project_id is first read into the project's path, which also takes read access to the project, and a path skips that read.
 - reviewers: List the assigned reviewers of a merge request along with each reviewer's review state, one page at a time with page and per_page.
 - spent_time_add: Log spent time on a merge request with a GitLab duration string. Use a leading '-' (e.g. '-1h') to subtract previously logged time.
 - spent_time_reset: Reset the total spent time logged on a merge request back to zero.
@@ -8033,6 +8034,9 @@ Parameter guidance:
 - pipelines.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - rebase.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - related_issues.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
+- rerequest_review.merge_request_iid: merge_request_iid. Source: Project-scoped MR IID from merge_request.list or merge_request.get. Avoid: Do not use the merge request's global id.
+- rerequest_review.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
+- rerequest_review.user_id: reviewer_user_id. Source: Numeric ID of a user merge_request.reviewers lists for this merge request. Avoid: Do not use a username. A user who is not a reviewer yet is added with merge_request.update and reviewer_ids first.
 - reviewers.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - spent_time_add.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - spent_time_reset.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
@@ -8568,6 +8572,14 @@ Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
 
 ```json
 {"additionalProperties":false,"properties":{"external_issues":{"items":{"additionalProperties":false,"properties":{"id":{"type":"string"},"title":{"type":"string"}},"required":["title","id"],"type":"object"},"type":["null","array"]},"issues":{"items":{"additionalProperties":false,"properties":{"assignee":{"additionalProperties":false,"properties":{"avatar_url":{"type":"string"},"id":{"type":"integer"},"name":{"type":"string"},"state":{"type":"string"},"username":{"type":"string"},"web_url":{"type":"string"}},"required":["id","state","web_url","name","avatar_url","username"],"type":["null","object"]},"assignees":{"items":{"additionalProperties":false,"properties":{"avatar_url":{"type":"string"},"id":{"type":"integer"},"name":{"type":"string"},"state":{"type":"string"},"username":{"type":"string"},"web_url":{"type":"string"}},"required":["id","state","web_url","name","avatar_url","username"],"type":["null","object"]},"type":["null","array"]},"author":{"additionalProperties":false,"properties":{"avatar_url":{"type":"string"},"id":{"type":"integer"},"name":{"type":"string"},"state":{"type":"string"},"username":{"type":"string"},"web_url":{"type":"string"}},"required":["id","state","web_url","name","avatar_url","username"],"type":["null","object"]},"blocking_issues_count":{"type":["null","integer"]},"closed_at":{"type":"string"},"closed_by":{"additionalProperties":false,"properties":{"avatar_url":{"type":"string"},"id":{"type":"integer"},"name":{"type":"string"},"state":{"type":"string"},"username":{"type":"string"},"web_url":{"type":"string"}},"required":["id","state","web_url","name","avatar_url","username"],"type":["null","object"]},"confidential":{"type":"boolean"},"created_at":{"type":"string"},"description":{"type":"string"},"discussion_locked":{"type":"boolean"},"downvotes":{"type":"integer"},"due_date":{"type":"string"},"id":{"type":"integer"},"iid":{"description":"Project-scoped internal ID (the #N shown in GitLab). Pass this value as issue_iid to other issue operations. Distinct from the global id.","type":"integer"},"issue_type":{"type":"string"},"labels":{"items":{"type":"string"},"type":["null","array"]},"merge_requests_count":{"type":"integer"},"milestone":{"additionalProperties":false,"properties":{"created_at":{"type":"string"},"description":{"type":"string"},"due_date":{"type":"string"},"expired":{"type":["null","boolean"]},"group_id":{"type":"integer"},"id":{"type":"integer"},"iid":{"type":"integer"},"project_id":{"type":"integer"},"start_date":{"type":"string"},"state":{"type":"string"},"title":{"type":"string"},"updated_at":{"type":"string"},"web_url":{"type":"string"}},"required":["id","iid","group_id","project_id","title","description","state","web_url"],"type":["null","object"]},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"project_id":{"type":"integer"},"start_date":{"type":"string"},"state":{"type":"string"},"task_completion_status":{"additionalProperties":false,"properties":{"completed_count":{"type":"integer"},"count":{"type":"integer"}},"required":["count","completed_count"],"type":["null","object"]},"time_stats":{"additionalProperties":false,"properties":{"human_time_estimate":{"type":"string"},"human_total_time_spent":{"type":"string"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"time_estimate":{"type":"integer"},"total_time_spent":{"type":"integer"}},"required":["human_time_estimate","human_total_time_spent","time_estimate","total_time_spent"],"type":["null","object"]},"title":{"type":"string"},"type":{"type":"string"},"updated_at":{"type":"string"},"upvotes":{"type":"integer"},"user_notes_count":{"type":"integer"},"web_url":{"type":"string"},"weight":{"type":["null","integer"]}},"required":["id","iid","title","description","state","labels","assignees","web_url","created_at","updated_at","closed_at","due_date","confidential","discussion_locked","project_id"],"type":"object"},"type":["null","array"]},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"pagination":{"additionalProperties":false,"properties":{"has_more":{"type":"boolean"},"next_page":{"type":"integer"},"next_page_token":{"type":"string"},"page":{"type":"integer"},"per_page":{"type":"integer"},"prev_page":{"type":"integer"},"total_items":{"type":"integer"},"total_pages":{"type":"integer"}},"required":["page","per_page","total_items","total_pages","next_page","prev_page","has_more"],"type":"object"}},"required":["issues","pagination"],"type":"object"}
+```
+
+</details>
+
+<details><summary>rerequest_review</summary>
+
+```json
+{"additionalProperties":false,"properties":{"message":{"type":"string"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"status":{"type":"string"}},"required":["status","message"],"type":"object"}
 ```
 
 </details>
@@ -18679,7 +18691,7 @@ Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
 
 ## Individual Tools
 
-When `GITLAB_MCP_TOOL_SURFACE=individual`, up to 1636 individual tools are registered on GitLab.com Enterprise/Premium; self-managed Enterprise/Premium registers 1605.
+When `GITLAB_MCP_TOOL_SURFACE=individual`, up to 1637 individual tools are registered on GitLab.com Enterprise/Premium; self-managed Enterprise/Premium registers 1606.
 Grouped by domain:
 
 ### access (8 tools)
@@ -31435,7 +31447,7 @@ Modify an existing user. Replacing the password, the email address or the extern
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
-### mr (87 tools)
+### mr (88 tools)
 
 #### gitlab_mr_add_spent_time
 
@@ -32579,6 +32591,19 @@ List issues related to a merge request. Returns: issues with state, labels, assi
 - `sort` (string): Sort direction (asc, desc)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_mr_rerequest_review
+
+Re-request a review from a user who is already a reviewer of a merge request, which removes the approval the user gave unless the merge request is merged. Requires confirmation. Returns: a success confirmation naming the reviewer and the merge request. See also: gitlab_mr_reviewers, gitlab_mr_update.
+
+**Parameters:**
+
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `merge_request_iid` (integer) (required): Merge request IID (project-scoped, not 'merge_request_id')
+- `project_id` (string or integer) (required): Project ID or URL-encoded path
+- `user_id` (integer) (required): ID of the user to ask for a new review, who must already be a reviewer of the merge request
+
+Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
 
 #### gitlab_mr_reset_spent_time
 

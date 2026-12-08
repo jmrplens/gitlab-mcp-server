@@ -19,6 +19,7 @@ const jointMergeRequest = "gitlab-org/api/client-go!3063 (closed unmerged on 202
 // The client-go services whose findings these tables answer.
 var (
 	achievementsService       = sdkService("Achievements")
+	mergeRequestsService      = sdkService("MergeRequests")
 	scanProfilesService       = sdkService("SecurityScanProfiles")
 	securityAttributesService = sdkService("SecurityAttributes")
 	securityCategoriesService = sdkService("SecurityCategories")
@@ -94,6 +95,7 @@ func workItemThirdPartyFeature(feature, what string) sentDeclaration {
 func declaredSDKSent() []sentDeclaration {
 	return slices.Concat(
 		achievementsSDKSent(),
+		mergeRequestsSDKSent(),
 		scanProfilesSDKSent(),
 		securitySDKSent(),
 		terraformSDKSent(),
@@ -128,6 +130,23 @@ func achievementsSDKSent() []sentDeclaration {
 				"creation time; the award and revoke documents select the id until that client-go change)",
 			"the users surface, which gitlab_user publishes"),
 	)
+}
+
+// mergeRequestsSDKSent answers the merge request service, whose one document,
+// the reviewer re-request mutation client-go v3.62.0 added, selects only the
+// payload's errors.
+func mergeRequestsSDKSent() []sentDeclaration {
+	return []sentDeclaration{
+		{
+			Package: mergeRequestsService, SchemaType: "MergeRequestReviewerRereviewPayload", Field: "mergeRequest",
+			Category: categoryRestated,
+			Reason: "The whole MergeRequest the caller named by project_id and merge_request_iid, handed back by " +
+				"Mutations::MergeRequests::ReviewerRereview beside the errors client-go reads. What the call answers " +
+				"is whether the re-request ran, which the confirmation names; the merge request's own fields are the " +
+				"merge request domain's surface, published by merge_request.get, and the reviewer's reset state by " +
+				"merge_request.reviewers.",
+		},
+	}
 }
 
 // securitySDKSent answers the security attribute and category services, whose

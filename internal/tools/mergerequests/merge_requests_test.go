@@ -5099,11 +5099,12 @@ func TestActionSpecs_Metadata(t *testing.T) {
 	specs := ActionSpecs(client)
 	byTool := mergeRequestSpecsByTool(t, specs)
 
-	// 36 = 30 + the six R-ROUTE added: create_ci_config (issue 1604), and
+	// 37 = 30 + the six R-ROUTE added: create_ci_config (issue 1604), and
 	// dependency_get, blockees_list, legacy_changes, merge_ref and
-	// code_review_analytics (issue 1608).
-	if len(specs) != 36 {
-		t.Fatalf("len(ActionSpecs) = %d, want 36", len(specs))
+	// code_review_analytics (issue 1608), + rerequest_review (client-go
+	// v3.62.0).
+	if len(specs) != 37 {
+		t.Fatalf("len(ActionSpecs) = %d, want 37", len(specs))
 	}
 	if len(byTool) != len(specs) {
 		t.Fatalf("unique individual tools = %d, want %d", len(byTool), len(specs))
