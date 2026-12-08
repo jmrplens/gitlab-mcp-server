@@ -15,6 +15,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"go/build"
 	"io"
 	"maps"
 	"os"
@@ -49,6 +50,45 @@ func TestMain(m *testing.M) {
 		os.Exit(role(os.Args[3], os.Args[4:]))
 	}
 	os.Exit(m.Run())
+}
+
+// TestHarness_EveryTestFile_IsBuiltOnLinux fails on a test file of this
+// package that go test leaves out on Linux. Go reads the segment of a file
+// name before _test.go as a build constraint when it names an operating
+// system or an architecture, so the npm launcher's suite, once named after
+// cli.js as npm_cli_js_test.go, was built for GOOS=js alone and, with its
+// linux constraint, on no platform at all: its tests never ran, and go vet
+// and golangci-lint skipped it too. Both architectures the runners and the
+// release binaries use are asked, so a name ending in one of them is caught
+// on the other's runner as well.
+func TestHarness_EveryTestFile_IsBuiltOnLinux(t *testing.T) {
+	names, err := filepath.Glob("*_test.go")
+	if err != nil {
+		t.Fatalf("listing the test files: %v", err)
+	}
+	if !slices.Contains(names, "harness_test.go") {
+		t.Fatalf("the test files listed, %v, leave out harness_test.go, so the test is not running in scripts/", names)
+	}
+	for _, arch := range []string{"amd64", "arm64"} {
+		t.Run(arch, func(t *testing.T) {
+			ctx := build.Default
+			ctx.GOOS = "linux"
+			ctx.GOARCH = arch
+			var ignored []string
+			for _, name := range names {
+				built, matchErr := ctx.MatchFile(".", name)
+				if matchErr != nil {
+					t.Fatalf("reading the build constraints of %s: %v", name, matchErr)
+				}
+				if !built {
+					ignored = append(ignored, name)
+				}
+			}
+			if len(ignored) > 0 {
+				t.Errorf("go test leaves out %v on linux/%s, so their tests never run; rename each so the segment before _test.go names no GOOS or GOARCH", ignored, arch)
+			}
+		})
+	}
 }
 
 // rootPath returns the absolute path of a file of the repository. go test

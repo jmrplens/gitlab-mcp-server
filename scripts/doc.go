@@ -23,7 +23,10 @@
 //     run it;
 //   - mcpb_launch_sh_test.go: mcpb/linux/launch.sh, the Linux entry point of
 //     the Claude Desktop bundle;
-//   - npm_cli_js_test.go: npm/gitlab-mcp-server/cli.js, the npm launcher.
+//   - npm_launcher_test.go: npm/gitlab-mcp-server/cli.js, the npm launcher,
+//     whose suite cannot be named after the file as the others are, since
+//     Go reads a name ending in _js_test.go as built for GOOS=js alone
+//     (TestHarness_EveryTestFile_IsBuiltOnLinux fails on any such name).
 //
 // Every test file is built on Linux alone: the shells, coreutils and tools
 // the programs drive are what an ubuntu runner carries, and CI runs this

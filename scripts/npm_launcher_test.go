@@ -3,8 +3,10 @@
 
 //go:build linux
 
-// npm_cli_js_test.go tests npm/gitlab-mcp-server/cli.js, the launcher the
-// npm package runs.
+// npm_launcher_test.go tests npm/gitlab-mcp-server/cli.js, the launcher the
+// npm package runs. It is not named after cli.js as the other suites are
+// named after their script: Go would read the js of npm_cli_js_test.go as
+// GOOS=js and build the file on no platform this package is built for.
 //
 // The launcher resolves the platform package's binary and runs it with stdio
 // inherited, so a client talking MCP to the launcher is talking to the
@@ -21,13 +23,14 @@
 // package whose binary is a stand-in shell script. The stand-in records its
 // own PID and its parent's, the arguments it was given and every signal it
 // traps, so the cases read what the server saw rather than what the launcher
-// printed. What the launcher holds here is POSIX behaviour: on Windows it
+// printed. What the launcher holds here is POSIX behavior: on Windows it
 // forwards nothing and watches nothing.
 
 package scripts
 
 import (
 	"errors"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -141,7 +144,7 @@ type npmTree struct {
 func newNpmTree(t *testing.T) *npmTree {
 	t.Helper()
 	node := requireTool(t, "node")
-	out, err := exec.Command(node, "-p", "process.platform + '-' + process.arch").Output()
+	out, err := exec.CommandContext(t.Context(), node, "-p", "process.platform + '-' + process.arch").Output()
 	if err != nil {
 		t.Fatalf("asking node for its platform key: %v", err)
 	}
@@ -168,9 +171,7 @@ func (n *npmTree) env(mode string, npm bool, extra map[string]string) []string {
 	if npm {
 		set["npm_lifecycle_event"] = "npx"
 	}
-	for name, value := range extra {
-		set[name] = value
-	}
+	maps.Copy(set, extra)
 	return environ(set, func(name string) bool { return strings.HasPrefix(name, "npm_") })
 }
 
@@ -214,7 +215,7 @@ type background struct {
 // ends if it is still running.
 func startBackground(t *testing.T, argv, env []string) *background {
 	t.Helper()
-	cmd := exec.Command(argv[0], argv[1:]...)
+	cmd := exec.Command(argv[0], argv[1:]...) //nolint:gosec,noctx // G204: running the program under test is what the test is for; the cleanup below kills it, and a context would kill it before the case had read how it ended
 	cmd.Env = env
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	if err := cmd.Start(); err != nil {
@@ -309,7 +310,7 @@ func TestNpmCLI_SignalToTheLauncher_ReachesTheServer(t *testing.T) {
 				t.Fatalf("the server's parent is %d, the launcher is %d", launcher, proc.cmd.Process.Pid)
 			}
 			if err := proc.cmd.Process.Signal(tc.signal); err != nil {
-				t.Fatalf("signalling the launcher: %v", err)
+				t.Fatalf("signaling the launcher: %v", err)
 			}
 			if code := proc.wait(t, npmSoon); code != 0 {
 				t.Errorf("the launcher exited %d, want the server's 0", code)
@@ -341,7 +342,7 @@ func TestNpmCLI_ShellNpmRunsItThroughDies_StopsTheServer(t *testing.T) {
 	tree := newNpmTree(t)
 	shell, server, launcher := tree.shellAroundTheLauncher(t, true)
 	if err := shell.cmd.Process.Signal(syscall.SIGTERM); err != nil {
-		t.Fatalf("signalling the shell: %v", err)
+		t.Fatalf("signaling the shell: %v", err)
 	}
 	shell.wait(t, npmSoon)
 	if !waitFor(npmWatchPeriod+npmSoon, func() bool { return !alive(server) }) {
@@ -364,7 +365,7 @@ func TestNpmCLI_ParentDiesOutsideNpm_LeavesTheServerRunning(t *testing.T) {
 	tree := newNpmTree(t)
 	shell, server, launcher := tree.shellAroundTheLauncher(t, false)
 	if err := shell.cmd.Process.Signal(syscall.SIGTERM); err != nil {
-		t.Fatalf("signalling the shell: %v", err)
+		t.Fatalf("signaling the shell: %v", err)
 	}
 	shell.wait(t, npmSoon)
 	// Two and a half periods of the watch, which a launcher that wrongly
@@ -377,7 +378,7 @@ func TestNpmCLI_ParentDiesOutsideNpm_LeavesTheServerRunning(t *testing.T) {
 		t.Errorf("the server was sent TERM: %q", logged)
 	}
 	if err := syscall.Kill(launcher, syscall.SIGTERM); err != nil {
-		t.Fatalf("signalling the launcher: %v", err)
+		t.Fatalf("signaling the launcher: %v", err)
 	}
 	if !waitFor(npmSoon, func() bool { return !alive(server) }) {
 		t.Error("a SIGTERM to the launcher did not reach the server")
@@ -393,11 +394,13 @@ func TestNpmCLI_BinaryOrPackageMissing_IsReported(t *testing.T) {
 		said   string
 	}{
 		{name: "a binary it cannot start", said: "gitlab-mcp-server: failed to start the binary:", remove: func(t *testing.T, tree *npmTree) {
-			if err := os.Chmod(tree.binary, 0o644); err != nil {
+			t.Helper()
+			if err := os.Chmod(tree.binary, 0o600); err != nil {
 				t.Fatalf("clearing the execute bit: %v", err)
 			}
 		}},
 		{name: "a platform package that is not installed", said: "package is not installed", remove: func(t *testing.T, tree *npmTree) {
+			t.Helper()
 			if err := os.RemoveAll(tree.platformDir); err != nil {
 				t.Fatalf("removing the platform package: %v", err)
 			}
