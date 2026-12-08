@@ -39,6 +39,10 @@ func (r mergeRequest) fromFixture(kgID int64) bool {
 // has not finished deciding whether the merge request can be merged.
 var stillChecking = map[string]bool{"unchecked": true, "checking": true, "preparing": true, "approvals_syncing": true}
 
+// mrSourceFile is the fixture file the fixture merge request changes, as the
+// repository spells its path.
+const mrSourceFile = "src/acme/orders/fulfillment.py"
+
 // seedStock is the helper the fixture merge request adds to the fulfillment
 // module, in front of reserve_stock: a deterministic diff. It is one literal,
 // as the milestone title is, so no operator joins constant parts that a
@@ -128,11 +132,12 @@ func (p *provisioner) branchExists(ctx context.Context) (bool, error) {
 
 // openAndMerge opens the fixture merge request, pushing its branch first when
 // push says the branch is not there, and merges it. The branch is made from
-// main, and changes a fixture file main holds, so when GitLab refused the
-// commit of the fixture files to main the push is not attempted, and neither
-// is what follows it.
+// main, and changes [mrSourceFile], so when main lacks that file because
+// GitLab refused its commit the push is not attempted, and neither is what
+// follows it; a refused commit of other files, a LICENSE alone, does not
+// stand in its way.
 func (p *provisioner) openAndMerge(ctx context.Context, push bool) error {
-	if push && p.lacksFiles[kgPath] {
+	if push && p.lacksFiles[kgPath][mrSourceFile] {
 		p.skipDependent(kgPath, "push the branch "+mrBranch+" and open and merge the fixture merge request",
 			"the branch changes a fixture file main lacks, whose commit GitLab refused")
 		return nil
@@ -293,7 +298,7 @@ func (p *provisioner) pushMergeRequestBranch(ctx context.Context) error {
 	}); branchErr != nil {
 		return branchErr
 	}
-	if seedErr := insertSeedStock(filepath.Join(clone, "src", "acme", "orders", "fulfillment.py")); seedErr != nil {
+	if seedErr := insertSeedStock(filepath.Join(clone, filepath.FromSlash(mrSourceFile))); seedErr != nil {
 		return seedErr
 	}
 	return p.gitRefusedFor(p.gitSteps(ctx, clone, [][]string{

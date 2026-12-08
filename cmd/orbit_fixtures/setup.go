@@ -142,7 +142,7 @@ func runSetup(ctx context.Context, cfg setupConfig, stdout, stderr io.Writer) in
 		fmt.Fprintf(stderr, "%s setup: GITLAB_COM_TOKEN is required\n", toolName)
 		return 1
 	}
-	run := &provisioner{setupConfig: cfg, out: stdout, errOut: stderr, lacksFiles: map[string]bool{}}
+	run := &provisioner{setupConfig: cfg, out: stdout, errOut: stderr, lacksFiles: map[string]map[string]bool{}}
 	err := run.provision(ctx)
 	if len(run.undone) > 0 {
 		run.reportUndone(stdout)
@@ -176,10 +176,10 @@ type provisioner struct {
 	kgID         int64
 	// undone is every step the run left undone so far, in order.
 	undone []undone
-	// lacksFiles holds the fixture projects, by path, whose commit of the
-	// fixture files GitLab refused, so a step that needs those files on main
-	// is not attempted.
-	lacksFiles map[string]bool
+	// lacksFiles holds, by project path, the fixture files a commit GitLab
+	// refused would have added to main, so a step that needs one of them is
+	// not attempted.
+	lacksFiles map[string]map[string]bool
 }
 
 // publicOnlyRoots are the top-level groups the fixtures may live under that
@@ -328,9 +328,12 @@ func (p *provisioner) createOrReconcile(ctx context.Context, path, fixtureDir, d
 // replaces, or an empty repository, which the commit of the fixture tree
 // starts. A visibility it already holds is left alone, so a token that may
 // not change it is not asked to. A commit or a visibility GitLab refuses the
-// token for lack of permission is recorded as undone and the run goes on: the
-// two do not depend on each other, and a refused commit leaves the project
-// marked as lacking its files for the steps that need them.
+// token for lack of permission is recorded as undone and the run goes on. A
+// refused commit leaves the project marked as lacking the files it would have
+// added, for the steps that need them, and the visibility is then not changed
+// either, since files come before visibility for the reason above; a token
+// that may change the visibility can still be refused the commit, by a
+// protection of main that lets no one push.
 func (p *provisioner) reconcile(ctx context.Context, id int64, path, fixtureDir string) error {
 	got := p.api.do(ctx, "GET", fmt.Sprintf("/projects/%d", id), nil)
 	if refused := p.refusedFor(got, path, "read the project", "read access to it"); refused != nil {
@@ -350,15 +353,16 @@ func (p *provisioner) reconcile(ctx context.Context, id int64, path, fixtureDir 
 	// A mirror has no fixture files to compare, and its tree is the upstream
 	// project's: thousands of entries read for nothing.
 	if fixtureDir != "" {
-		err := p.addMissingFiles(ctx, id, path, fixtureDir, project.EmptyRepo)
-		switch {
-		case p.withhold(err):
-			p.lacksFiles[path] = true
-		case err != nil:
+		if err := p.addMissingFiles(ctx, id, path, fixtureDir, project.EmptyRepo); !p.withhold(err) && err != nil {
 			return err
 		}
 	}
 	if project.Visibility == p.visibility {
+		return nil
+	}
+	if len(p.lacksFiles[path]) > 0 {
+		p.skipDependent(path, fmt.Sprintf("set the visibility from %s to %s", project.Visibility, p.visibility),
+			"the commit of the fixture files it lacks was refused, and a project is not published without them")
 		return nil
 	}
 	set := p.api.do(ctx, "PUT", fmt.Sprintf("/projects/%d", id), map[string]string{"visibility": p.visibility})
@@ -391,7 +395,7 @@ type fileAction struct {
 // one created without a README, has no tree to read: the commit adds every
 // file, and GitLab makes it the first commit of main. A commit GitLab refuses
 // the token for lack of permission, a push to a protected main, is returned
-// as a [refusal].
+// as a [refusal], with the files it would have added recorded in lacksFiles.
 func (p *provisioner) addMissingFiles(ctx context.Context, id int64, path, fixtureDir string, empty bool) error {
 	present := map[string]bool{}
 	if empty {
@@ -437,6 +441,11 @@ func (p *provisioner) addMissingFiles(ctx context.Context, id int64, path, fixtu
 		needs = "a role the group's default branch protection lets push the first commit of an empty repository: ask a Maintainer to push it, or to create the project with a README"
 	}
 	if refused := p.refusedFor(commit, path, "commit the fixture files it lacks to main", needs); refused != nil {
+		lacking := map[string]bool{}
+		for _, action := range actions {
+			lacking[action.FilePath] = true
+		}
+		p.lacksFiles[path] = lacking
 		return refused
 	}
 	if !commit.ok() {

@@ -559,6 +559,18 @@ func goldenNamed(t *testing.T, name string) goldenSetup {
 // refused before it and ends with exit code 1.
 func TestSetup_AsADeveloper_RefusedStepsAreNamedAndTheRunGoesOn(t *testing.T) {
 	forbidden := jsonRoute(t, 403, map[string]string{"message": "403 Forbidden"})
+	// lackingLicense is kg-fixtures with every fixture file on main but the
+	// LICENSE, whose commit GitLab refuses.
+	lackingLicense := func(routes map[string]goldenRoute) {
+		const tree = "GET /api/v4/projects/10/repository/tree"
+		var entries []map[string]string
+		if err := json.Unmarshal(routes[tree].Body, &entries); err != nil {
+			t.Fatalf("decoding the in-line tree: %v", err)
+		}
+		entries = slices.DeleteFunc(entries, func(entry map[string]string) bool { return entry["path"] == "LICENSE" })
+		routes[tree] = jsonRoute(t, 200, entries)
+		routes["POST /api/v4/projects/10/repository/commits"] = forbidden
+	}
 	cases := []struct {
 		name      string
 		scenario  string
@@ -567,7 +579,35 @@ func TestSetup_AsADeveloper_RefusedStepsAreNamedAndTheRunGoesOn(t *testing.T) {
 		flag      string
 		wantCode  int
 		want      []string
+		wantNot   []string
 	}{
+		{
+			name:     "a commit refused before the visibility changes",
+			scenario: "in-line",
+			change: func(routes map[string]goldenRoute) {
+				lackingLicense(routes)
+				routes["GET /api/v4/projects/10"] = jsonRoute(t, 200, map[string]any{"id": 10, "visibility": "private"})
+			},
+			wantCode: 3,
+			want: []string{
+				"to commit the fixture files it lacks to main: GitLab refused it (HTTP 403",
+				"  - plens1/kg-fixtures: to set the visibility from private to public: not attempted, since the commit of the fixture files it lacks was refused",
+			},
+			wantNot: []string{"visibility private → public"},
+		},
+		{
+			name:     "a refused commit of a file the merge request does not change",
+			scenario: "in-line",
+			change: func(routes map[string]goldenRoute) {
+				lackingLicense(routes)
+				routes["GET "+kgMR] = jsonRoute(t, 200, []any{})
+				routes["GET /api/v4/projects/10/repository/branches/feature%2Frestock-helper"] = jsonRoute(t, 404, map[string]string{"message": "404 Branch Not Found"})
+				routes["POST "+kgMR] = forbidden
+			},
+			wantCode: 3,
+			want:     []string{"to commit the fixture files it lacks to main: GitLab refused it", "to open the fixture merge request: GitLab refused it (HTTP 403"},
+			wantNot:  []string{"not attempted"},
+		},
 		{
 			name:     "a project the account may not create",
 			scenario: "developer-refused-the-project-creation",
@@ -710,6 +750,7 @@ func TestSetup_AsADeveloper_RefusedStepsAreNamedAndTheRunGoesOn(t *testing.T) {
 			code, stdout, stderr := setupAgainst(t, golden, server, pushRefusedWith(git, tc.pushWords))
 
 			assertRunSays(t, code, stdout, stderr, tc.wantCode, tc.want)
+			assertRunDoesNotSay(t, stdout+stderr, tc.wantNot)
 			if !slices.ContainsFunc(fake.requests(), func(request goldenRequest) bool { return request.Path == "/api/v4/projects/20" }) {
 				t.Error("security-fixtures was not reconciled after the refusal")
 			}
@@ -741,6 +782,17 @@ func assertRunSays(t *testing.T, code int, stdout, stderr string, wantCode int, 
 	for _, said := range want {
 		if !strings.Contains(stdout+stderr, said) {
 			t.Errorf("the run does not say %q\nstdout:\n%s\nstderr:\n%s", said, stdout, stderr)
+		}
+	}
+}
+
+// assertRunDoesNotSay fails the test for every one of absent a setup run's
+// output holds.
+func assertRunDoesNotSay(t *testing.T, output string, absent []string) {
+	t.Helper()
+	for _, said := range absent {
+		if strings.Contains(output, said) {
+			t.Errorf("the run says %q, and should not\n%s", said, output)
 		}
 	}
 }

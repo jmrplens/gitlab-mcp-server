@@ -236,10 +236,19 @@ A step GitLab refuses the token for lack of permission does not stop the
 run. The refusal is a `401` or `403`, or, for a project creation, the `400`
 GitLab answers in a namespace the account may not create projects in. The
 setup names the step, the project and the role or setting it takes, and
-skips the steps that depend on it. A project it could not create gets none
-of its labels, milestone, issues or environments, and no fixture merge
-request is opened when `main` lacks a fixture file the setup could not
-commit. The rest goes on: `security-fixtures` is still reconciled after a
+skips the steps that depend on it:
+
+- A project it could not create gets none of its labels, milestone, issues
+  or environments.
+- A project whose commit of the fixture files was refused keeps its
+  visibility, since files come before visibility: a project is not made
+  public without its `LICENSE`.
+- No fixture merge request is opened when `main` lacks
+  `src/acme/orders/fulfillment.py`, the file it changes, because its commit
+  was refused. A refused commit of other files, a `LICENSE` alone, does not
+  stop it.
+
+The rest goes on: `security-fixtures` is still reconciled after a
 refusal in `kg-fixtures`. The run ends with a `Not done` list of every step
 left undone and why, and exits `3`, or `0` with `-allow-refused`. Any other
 failure stops the run with exit code `1`, as before.
@@ -259,8 +268,11 @@ The refusals a Developer meets, and what each needs:
 So a Developer provisions everything once a Maintainer has created the two
 projects, made them public, and let Developers push to and merge into
 `main`; the default protection of `main` lets only Maintainers do either.
-The four live subtests that read the merge request skip, with that reason,
-until it is merged (see [What the tests need](#what-the-tests-need)).
+While GitLab holds no fixture merge request and the token is a Developer
+whom `main` does not let push or merge, the four live subtests that read the
+merge request skip with that reason. Once a merge request exists, in any
+state, they no longer skip: an answer with a row passes, and an empty answer
+fails (see [What the tests need](#what-the-tests-need)).
 `make test-e2e-gitlab-com` runs the setup with `-allow-refused`
 (`ORBIT_SETUP_FLAGS`) so that the chain goes on to the indexer wait, the
 live tests and the record. `make orbit-setup-fixtures` alone fails on a
