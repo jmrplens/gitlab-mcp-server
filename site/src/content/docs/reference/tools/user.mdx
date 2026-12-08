@@ -1095,7 +1095,7 @@ No parameters.
 
 ### `user.key_get_by_fingerprint`
 
-> Look up an SSH key or deploy key by fingerprint and return the owning user. Returns: the key ID, title, public key, creation time, and the owning user (ID, username, name). See also: [`user.get_ssh_key`](#userget_ssh_key), [`user.ssh_keys`](#userssh_keys), [`user.ssh_keys_for_user`](#userssh_keys_for_user).
+> Look up an SSH key or deploy key by fingerprint and return the owning user. Returns: the key ID, title, public key, creation time, expiry, last use and usage type, and the whole owning user (profile, sign-in and confirmation times, limits and permissions, identities, and the followers counts when the profile is readable). See also: [`user.get_ssh_key`](#userget_ssh_key), [`user.ssh_keys`](#userssh_keys), [`user.ssh_keys_for_user`](#userssh_keys_for_user).
 
 - **Meta-tool**: `gitlab_user`, action `key_get_by_fingerprint`
 - **Individual tool**: `gitlab_get_key_by_fingerprint`
@@ -1110,7 +1110,7 @@ No parameters.
 
 ### `user.key_get_with_user`
 
-> Look up an SSH key by its global ID and return the owning user. Returns: the key ID, title, public key, creation time, and the owning user (ID, username, name). See also: [`user.get_ssh_key`](#userget_ssh_key), [`user.ssh_keys`](#userssh_keys), [`user.ssh_keys_for_user`](#userssh_keys_for_user).
+> Look up an SSH key by its global ID and return the owning user. Returns: the key ID, title, public key, creation time, expiry, last use and usage type, and the whole owning user (profile, sign-in and confirmation times, limits and permissions, identities, and the followers counts when the profile is readable). See also: [`user.get_ssh_key`](#userget_ssh_key), [`user.ssh_keys`](#userssh_keys), [`user.ssh_keys_for_user`](#userssh_keys_for_user).
 
 - **Meta-tool**: `gitlab_user`, action `key_get_with_user`
 - **Individual tool**: `gitlab_get_key_with_user`

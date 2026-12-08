@@ -33589,7 +33589,13 @@
             "id": {
               "type": "integer"
             },
+            "locked": {
+              "type": "boolean"
+            },
             "name": {
+              "type": "string"
+            },
+            "public_email": {
               "type": "string"
             },
             "state": {
@@ -33625,7 +33631,13 @@
               "id": {
                 "type": "integer"
               },
+              "locked": {
+                "type": "boolean"
+              },
               "name": {
+                "type": "string"
+              },
+              "public_email": {
                 "type": "string"
               },
               "state": {
@@ -33665,7 +33677,13 @@
             "id": {
               "type": "integer"
             },
+            "locked": {
+              "type": "boolean"
+            },
             "name": {
+              "type": "string"
+            },
+            "public_email": {
               "type": "string"
             },
             "state": {
@@ -33709,7 +33727,13 @@
             "id": {
               "type": "integer"
             },
+            "locked": {
+              "type": "boolean"
+            },
             "name": {
+              "type": "string"
+            },
+            "public_email": {
               "type": "string"
             },
             "state": {
@@ -33765,7 +33789,13 @@
                 "id": {
                   "type": "integer"
                 },
+                "locked": {
+                  "type": "boolean"
+                },
                 "name": {
+                  "type": "string"
+                },
+                "public_email": {
                   "type": "string"
                 },
                 "state": {
@@ -34299,13 +34329,16 @@
             "avatar_url": {
               "type": "string"
             },
-            "created_at": {
-              "type": "string"
-            },
             "id": {
               "type": "integer"
             },
+            "locked": {
+              "type": "boolean"
+            },
             "name": {
+              "type": "string"
+            },
+            "public_email": {
               "type": "string"
             },
             "state": {
@@ -34338,13 +34371,16 @@
               "avatar_url": {
                 "type": "string"
               },
-              "created_at": {
-                "type": "string"
-              },
               "id": {
                 "type": "integer"
               },
+              "locked": {
+                "type": "boolean"
+              },
               "name": {
+                "type": "string"
+              },
+              "public_email": {
                 "type": "string"
               },
               "state": {
@@ -34381,13 +34417,19 @@
             "avatar_url": {
               "type": "string"
             },
-            "created_at": {
-              "type": "string"
+            "bot": {
+              "type": "boolean"
             },
             "id": {
               "type": "integer"
             },
+            "locked": {
+              "type": "boolean"
+            },
             "name": {
+              "type": "string"
+            },
+            "public_email": {
               "type": "string"
             },
             "state": {
@@ -34428,13 +34470,16 @@
             "avatar_url": {
               "type": "string"
             },
-            "created_at": {
-              "type": "string"
-            },
             "id": {
               "type": "integer"
             },
+            "locked": {
+              "type": "boolean"
+            },
             "name": {
+              "type": "string"
+            },
+            "public_email": {
               "type": "string"
             },
             "state": {
@@ -34649,13 +34694,16 @@
                 "avatar_url": {
                   "type": "string"
                 },
-                "created_at": {
-                  "type": "string"
-                },
                 "id": {
                   "type": "integer"
                 },
+                "locked": {
+                  "type": "boolean"
+                },
                 "name": {
+                  "type": "string"
+                },
+                "public_email": {
                   "type": "string"
                 },
                 "state": {
@@ -34795,13 +34843,16 @@
             "avatar_url": {
               "type": "string"
             },
-            "created_at": {
-              "type": "string"
-            },
             "id": {
               "type": "integer"
             },
+            "locked": {
+              "type": "boolean"
+            },
             "name": {
+              "type": "string"
+            },
+            "public_email": {
               "type": "string"
             },
             "state": {
@@ -34839,13 +34890,16 @@
             "avatar_url": {
               "type": "string"
             },
-            "created_at": {
-              "type": "string"
-            },
             "id": {
               "type": "integer"
             },
+            "locked": {
+              "type": "boolean"
+            },
             "name": {
+              "type": "string"
+            },
+            "public_email": {
               "type": "string"
             },
             "state": {
@@ -35036,13 +35090,16 @@
               "avatar_url": {
                 "type": "string"
               },
-              "created_at": {
-                "type": "string"
-              },
               "id": {
                 "type": "integer"
               },
+              "locked": {
+                "type": "boolean"
+              },
               "name": {
+                "type": "string"
+              },
+              "public_email": {
                 "type": "string"
               },
               "state": {
@@ -35842,8 +35899,27 @@
             "avatar_url": {
               "type": "string"
             },
-            "created_at": {
-              "type": "string"
+            "custom_attributes": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  },
+                  "value": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "key",
+                  "value"
+                ],
+                "type": "object"
+              },
+              "type": [
+                "null",
+                "array"
+              ]
             },
             "id": {
               "type": "integer"
@@ -36412,7 +36488,13 @@
             "id": {
               "type": "integer"
             },
+            "locked": {
+              "type": "boolean"
+            },
             "name": {
+              "type": "string"
+            },
+            "public_email": {
               "type": "string"
             },
             "state": {
