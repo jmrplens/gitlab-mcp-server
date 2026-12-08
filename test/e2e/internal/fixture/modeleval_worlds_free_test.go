@@ -93,6 +93,11 @@ func freeWorldCases() []worldCase {
 				modelcorpus.FactGroupID:       {"1", "e2e-world-group-run"},
 			},
 			sent: sharedWorldSent,
+			// The shared World's board is created over GraphQL in its project.
+			graphql: []graphqlRequest{{
+				document:  "createBoard(",
+				variables: map[string]any{"projectPath": "e2e-world-group-run/e2e-world-project-run"},
+			}},
 			// The world's interactive case creates a project, so the flow's
 			// every answer names something that does not exist yet and none
 			// comes from the world.

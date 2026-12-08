@@ -26,6 +26,7 @@ package fixture_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"maps"
 	"net/http"
@@ -69,6 +70,11 @@ type worldCase struct {
 	// verdicts are successive answers to the read the world's Verify sends,
 	// each with what Verify must say of it.
 	verdicts []verdict
+	// graphql is every GraphQL request the build and the verdicts sent, in
+	// order, before any cleanup. The stub answers each from its queue
+	// whatever the document asks and whatever it names, so this is what
+	// holds a world to reading the object it made rather than another.
+	graphql []graphqlRequest
 	// respond is what the world's responder must answer, by property, when
 	// a flow asks for those properties.
 	respond map[string]string
@@ -81,6 +87,19 @@ type verdict struct {
 	script  func(*fixture.StubGitLab)
 	wantHas string
 }
+
+// graphqlRequest is one GraphQL request a case expects: text its document
+// carries, the field it mutates or reads, and the variables it carries, each
+// a value or a factOf naming the fact whose value it is. A variable the case
+// does not name is not looked at.
+type graphqlRequest struct {
+	document  string
+	variables map[string]any
+}
+
+// factOf names the fact whose first value a GraphQL variable carries, for a
+// name the builder made up from the run's own scoping.
+type factOf string
 
 // TestBuildWorld_EveryRecipe_BuildsItsWorldAgainstTheStub builds each recipe's
 // world against the stub and holds it to its facts, its requests, its
@@ -105,6 +124,7 @@ func TestBuildWorld_EveryRecipe_BuildsItsWorldAgainstTheStub(t *testing.T) {
 			}
 			assertFacts(t, world.Facts, tc.facts, tc.named)
 			assertVerdicts(t, e, stub, world, tc.verdicts)
+			assertGraphQL(t, stub.GraphQLSent(), tc.graphql, world.Facts)
 			assertResponds(t, world, tc.respond)
 		})
 	}
@@ -321,6 +341,72 @@ func assertVerdicts(t *testing.T, e *harness.Env, stub *fixture.StubGitLab, worl
 			t.Errorf("verdict %d: Verify() = %v, want it to mention %q", i, err, v.wantHas)
 		}
 	}
+}
+
+// assertGraphQL holds the GraphQL requests a world sent to the ones its case
+// expects, in order: the document by the text it must carry, and each
+// variable the case names as variableMismatch reads it. A case that expects
+// none holds its world to sending none.
+func assertGraphQL(t *testing.T, got []fixture.StubGraphQL, want []graphqlRequest, facts map[string][]string) {
+	t.Helper()
+	if len(got) != len(want) {
+		documents := make([]string, len(got))
+		for i, sent := range got {
+			documents[i] = sent.Document
+		}
+		t.Errorf("the world sent %d GraphQL requests, want %d: %q", len(got), len(want), documents)
+		return
+	}
+	for i, expected := range want {
+		if !strings.Contains(got[i].Document, expected.document) {
+			t.Errorf("GraphQL request %d sent %q, want a document carrying %q", i, got[i].Document, expected.document)
+		}
+		for _, name := range slices.Sorted(maps.Keys(expected.variables)) {
+			sent := got[i].Variables[name]
+			if mismatch := variableMismatch(sent, expected.variables[name], facts); mismatch != "" {
+				encoded, err := json.Marshal(sent)
+				if err != nil {
+					t.Fatalf("encoding the variable %s the world sent: %v", name, err)
+				}
+				t.Errorf("GraphQL request %d carried %s = %s: %s", i, name, encoded, mismatch)
+			}
+		}
+	}
+}
+
+// variableMismatch says how a variable the stub decoded differs from what a
+// case expects of it, and is empty when it does not. An expected object is
+// held only to the members it names, so an input object is checked by the
+// names it must carry and not by everything else the builder put in it; a
+// factOf is the fact's first value; any other value is compared as JSON.
+func variableMismatch(got, want any, facts map[string][]string) string {
+	switch want := want.(type) {
+	case map[string]any:
+		object, isObject := got.(map[string]any)
+		if !isObject {
+			return "want an object"
+		}
+		for _, member := range slices.Sorted(maps.Keys(want)) {
+			if mismatch := variableMismatch(object[member], want[member], facts); mismatch != "" {
+				return member + ": " + mismatch
+			}
+		}
+		return ""
+	case factOf:
+		if len(facts[string(want)]) == 0 {
+			return "the case names fact " + string(want) + ", which the world did not produce"
+		}
+		return variableMismatch(got, facts[string(want)][0], facts)
+	}
+	wantJSON, wantErr := json.Marshal(want)
+	gotJSON, gotErr := json.Marshal(got)
+	if wantErr != nil || gotErr != nil {
+		return "cannot be encoded: " + errors.Join(wantErr, gotErr).Error()
+	}
+	if string(gotJSON) != string(wantJSON) {
+		return "want " + string(wantJSON)
+	}
+	return ""
 }
 
 // assertResponds asks an interactive world's responder for the properties the

@@ -13,6 +13,7 @@ package fixture_test
 
 import (
 	"net/http"
+	"slices"
 	"testing"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil/modelcorpus"
@@ -308,6 +309,12 @@ func destructiveWorldCases() []worldCase {
 				{script: func(*fixture.StubGitLab) {}, wantHas: "custom emoji gid://gitlab/CustomEmoji/3 is still there"},
 				{script: func(*fixture.StubGitLab) {}, wantHas: "forbidden"},
 			},
+			// The queue answers whatever group a read names, so the group
+			// each one names is what holds Verify to the world's own.
+			graphql: slices.Concat(
+				[]graphqlRequest{{document: "createCustomEmoji(", variables: map[string]any{"groupPath": stubGroupPath(4)}}},
+				slices.Repeat([]graphqlRequest{{document: "group(fullPath: $groupPath)", variables: map[string]any{"groupPath": stubGroupPath(4)}}}, 3),
+			),
 		},
 		{
 			recipe:   modelcorpus.RecipeWikiPage,
@@ -412,6 +419,10 @@ func destructiveWorldCases() []worldCase {
 				{script: func(*fixture.StubGitLab) {}, wantHas: "is still there"},
 				{script: func(*fixture.StubGitLab) {}, wantHas: "forbidden"},
 			},
+			graphql: slices.Repeat([]graphqlRequest{{
+				document:  "terraformState(name: $name)",
+				variables: map[string]any{"projectPath": stubProjectPath(9), "name": factOf(modelcorpus.FactTerraformStateName)},
+			}}, 3),
 		},
 		{
 			recipe:   modelcorpus.RecipeDatabaseMigration,

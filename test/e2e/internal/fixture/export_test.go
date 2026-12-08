@@ -31,9 +31,6 @@ type StubGitLab = stubGitLab
 // StubAnswer is one answer the stub was told to give.
 type StubAnswer = scriptedAnswer
 
-// StubRequest is a request the scripted route was sent.
-type StubRequest = stubRequest
-
 // NewStubEnv starts a stub and hands back a detached Env pointed at it that
 // carries the given probe answers and settings, for a test that drives a
 // builder whole.
@@ -86,9 +83,6 @@ func (s *stubGitLab) ExpectDeletes(want ...string) { s.expectDeletes(want...) }
 // answered, in order.
 func (s *stubGitLab) Sent() []string { return sentPaths(s) }
 
-// Requests returns every request the scripted route answered, in order.
-func (s *stubGitLab) Requests() []StubRequest { return s.recordedRequests() }
-
 // SetState puts what a stateful read answers under its request path.
 func (s *stubGitLab) SetState(path string, body any) {
 	s.configure(func() { s.state[path] = body })
@@ -123,22 +117,24 @@ func (s *stubGitLab) QueueGraphQL(bodies ...string) {
 	s.configure(func() { s.graphqlAnswers = slices.Clone(bodies) })
 }
 
-// GraphQLDocuments returns every GraphQL document the stub was sent.
-func (s *stubGitLab) GraphQLDocuments() []string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return slices.Clone(s.graphqlDocuments)
+// StubGraphQL is one GraphQL request the stub was sent: the document and the
+// variables it carried.
+type StubGraphQL struct {
+	Document  string
+	Variables map[string]any
 }
 
-// Deletes returns what the stub was asked to delete of the objects it keeps
-// in state, in order.
-func (s *stubGitLab) Deletes() []string { return s.recordedDeletes() }
-
-// StateKeys lists the request paths a test put state under, for a message.
-func (s *stubGitLab) StateKeys() []string {
+// GraphQLSent returns every GraphQL request the stub was sent, in order.
+// The stub answers each from its queue whatever it asks, so this is what
+// holds a builder or a Verify to the document it sent and to what it named.
+func (s *stubGitLab) GraphQLSent() []StubGraphQL {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return slices.Sorted(maps.Keys(s.state))
+	sent := make([]StubGraphQL, len(s.graphqlDocuments))
+	for i, document := range s.graphqlDocuments {
+		sent[i] = StubGraphQL{Document: document, Variables: maps.Clone(s.graphqlVariables[i])}
+	}
+	return sent
 }
 
 // ScriptSharedWorld readies the stub for a build of the process's shared

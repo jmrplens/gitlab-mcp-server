@@ -72,6 +72,12 @@ func licensedWorldCases() []worldCase {
 			}),
 			sent:    []string{createGroup},
 			deletes: groupDeletes(4),
+			// The note is written on the epic the creation answered, in the
+			// group the world made.
+			graphql: []graphqlRequest{
+				{document: "workItemCreate(", variables: map[string]any{"input": map[string]any{"namespacePath": stubGroupPath(4)}}},
+				{document: "createNote(", variables: map[string]any{"noteableId": "gid://gitlab/WorkItem/77"}},
+			},
 		},
 		{
 			recipe: modelcorpus.RecipeEpicIssue,
@@ -87,6 +93,15 @@ func licensedWorldCases() []worldCase {
 			}),
 			sent:    []string{createGroup, createProject, "POST " + projectPath(9, "/issues")},
 			deletes: concat(projectDeletes(9), groupDeletes(4)),
+			// The issue is read as a work item in the project the world made,
+			// and assigned to the epic the creation answered.
+			graphql: []graphqlRequest{
+				{document: "workItemCreate(", variables: map[string]any{"input": map[string]any{"namespacePath": stubGroupPath(4)}}},
+				{document: "namespace(fullPath: $fullPath)", variables: map[string]any{"fullPath": stubProjectPath(9), "iid": "4"}},
+				{document: "workItemUpdate(", variables: map[string]any{
+					"id": "gid://gitlab/WorkItem/77", "childrenIds": []string{"gid://gitlab/WorkItem/88"},
+				}},
+			},
 		},
 		{
 			recipe:  modelcorpus.RecipePushRule,
@@ -351,6 +366,11 @@ func licensedWorldCases() []worldCase {
 				"POST /api/v4/projects/2/repository/commits", "POST /api/v4/projects/2/pipeline",
 			},
 			deletes: []string{"project 2 ", "project 2 full_path=e2e%2Fvuln-run-deletion_scheduled-2&permanently_remove=true"},
+			// The finding is looked for in the project the scan ran in.
+			graphql: []graphqlRequest{{
+				document:  "vulnerabilities(first: $first)",
+				variables: map[string]any{"projectPath": fixture.VulnerableProjectPath},
+			}},
 		},
 		{
 			recipe:  modelcorpus.RecipeEnterpriseUser,
