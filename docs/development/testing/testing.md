@@ -20,11 +20,11 @@
 
 | Metric                                                |  Value |
 | ----------------------------------------------------- | -----: |
-| Total test functions                                  | 25,913 |
-| Unit test functions                                   | 23,876 |
+| Total test functions                                  | 25,926 |
+| Unit test functions                                   | 23,889 |
 | E2E test functions                                    |  2,037 |
-| cmd test functions                                    |  6,281 |
-| Test files (internal/)                                |    964 |
+| cmd test functions                                    |  6,284 |
+| Test files (internal/)                                |    965 |
 | Test files (cmd/)                                     |    532 |
 | Test files (test/e2e/)                                |    523 |
 | Tool sub-packages tested                              |    205 |
@@ -37,9 +37,9 @@
 
 | Pattern                                |  Count |     % |
 | -------------------------------------- | -----: | ----: |
-| `TestFunc_Scenario` (2-part)           | 14,446 | 55.7% |
+| `TestFunc_Scenario` (2-part)           | 14,449 | 55.7% |
 | `TestFunc` (no underscore)             |    962 |  3.7% |
-| `TestFunc_Scenario_Expected` (3+ part) | 10,505 | 40.5% |
+| `TestFunc_Scenario_Expected` (3+ part) | 10,515 | 40.6% |
 
 ## Test Distribution
 
@@ -47,12 +47,12 @@
 
 | Layer                   | Test Functions | Test Files | Description                                                                                     |
 | ----------------------- | -------------: | ---------: | ----------------------------------------------------------------------------------------------- |
-| Core packages           |          4,454 |        277 | shared runtime packages such as config, GitLab client, OAuth, resources, prompts, and utilities |
-| Tools orchestration     |            470 |         17 | registration, meta-tool dispatch, safe mode, validation, markdown, and routing tests            |
-| Tool sub-packages (205) |         12,671 |        670 | domain-specific GitLab tool handlers                                                            |
+| Core packages           |          4,460 |        278 | shared runtime packages such as config, GitLab client, OAuth, resources, prompts, and utilities |
+| Tools orchestration     |            471 |         17 | registration, meta-tool dispatch, safe mode, validation, markdown, and routing tests            |
+| Tool sub-packages (205) |         12,674 |        670 | domain-specific GitLab tool handlers                                                            |
 | E2E integration         |          2,037 |        523 | build-tagged; only test/e2e/gitlab and test/e2e/orbit need a real instance                      |
-| cmd packages            |          6,281 |        532 | server entry point and developer command utilities                                              |
-| **Total**               |     **25,913** |  **2,019** |                                                                                                 |
+| cmd packages            |          6,284 |        532 | server entry point and developer command utilities                                              |
+| **Total**               |     **25,926** |  **2,020** |                                                                                                 |
 
 ### Core Packages
 
@@ -93,8 +93,8 @@
 | testutil/netfixture      |        12 |   100.0% | Package netfixture gives a test an HTTP address that stops answering without giving its port away.                                                                                                                                                                                                                                  |
 | testutil/serialtypecheck |         6 |   100.0% | Package serialtypecheck makes golang.org/x/tools/go/packages type-check one package at a time in a race build, and does nothing in any other build.                                                                                                                                                                                 |
 | testutil/shardio         |        32 |   100.0% | Package shardio is the shard mechanism the records written by a test process and read back by a command are built on: one shard file per process, one JSON line per record, a directory tree read in one pass, and a line nobody can read reported rather than dropped.                                                             |
-| toolutil                 |     1,503 |   100.0% | Package toolutil provides shared utilities for MCP tool handler sub-packages.                                                                                                                                                                                                                                                       |
-| **Subtotal**             | **4,454** |          |                                                                                                                                                                                                                                                                                                                                     |
+| toolutil                 |     1,509 |   100.0% | Package toolutil provides shared utilities for MCP tool handler sub-packages.                                                                                                                                                                                                                                                       |
+| **Subtotal**             | **4,460** |          |                                                                                                                                                                                                                                                                                                                                     |
 
 ### Tool Sub-Packages (Top Domains by Test Count)
 
@@ -109,7 +109,7 @@
 | search            |   197 |   100.0% |    13 |
 | jobs              |   194 |   100.0% |    18 |
 | packages          |   189 |   100.0% |    12 |
-| pipelines         |   182 |   100.0% |    13 |
+| pipelines         |   184 |   100.0% |    13 |
 | orbit             |   176 |    99.9% |    21 |
 | commits           |   166 |   100.0% |    15 |
 | runners           |   150 |   100.0% |    22 |
@@ -237,7 +237,7 @@
 | invites                  |         69 |          3 |   100.0% |         8 |
 | issuediscussions         |         50 |          4 |   100.0% |         9 |
 | issuelinks               |         78 |          4 |   100.0% |         4 |
-| issuenotes               |         58 |          2 |   100.0% |         5 |
+| issuenotes               |         59 |          2 |   100.0% |         5 |
 | issues                   |        327 |          8 |   100.0% |        27 |
 | issuestatistics          |         55 |          2 |   100.0% |         3 |
 | iterationdata            |         12 |          1 |   100.0% |         0 |
@@ -270,7 +270,7 @@
 | packageformats           |         24 |          7 |      n/a |        40 |
 | packages                 |        189 |          8 |   100.0% |        12 |
 | pages                    |         71 |          3 |   100.0% |        11 |
-| pipelines                |        182 |          7 |   100.0% |        13 |
+| pipelines                |        184 |          7 |   100.0% |        13 |
 | pipelineschedules        |        117 |          4 |   100.0% |        12 |
 | pipelinetriggers         |         71 |          2 |   100.0% |         6 |
 | placeholderreassignments |          7 |          1 |      n/a |         2 |
@@ -338,7 +338,7 @@
 | workitems                |        148 |          6 |   100.0% |         6 |
 | workitemsavedviews       |         63 |          4 |   100.0% |         7 |
 | zoekt                    |         11 |          2 |      n/a |         6 |
-| **Total**                | **12,671** |    **670** |          | **1,640** |
+| **Total**                | **12,674** |    **670** |          | **1,640** |
 
 </details>
 

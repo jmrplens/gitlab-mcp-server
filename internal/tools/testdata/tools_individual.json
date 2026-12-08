@@ -237168,6 +237168,10 @@
               "failed_count": {
                 "type": "integer"
               },
+              "fields_truncated": {
+                "description": "Set when name or suite_error is only the head of what GitLab sent",
+                "type": "boolean"
+              },
               "name": {
                 "type": "string"
               },
@@ -237261,7 +237265,7 @@
                 ]
               },
               "test_cases_omitted": {
-                "description": "How many of the suite's cases GitLab sent that test_cases leaves out, from its end: the passed and skipped ones go before any failed or errored one",
+                "description": "How many of the suite's cases GitLab sent that test_cases leaves out, from its end as GitLab ordered it, errored and failed first: the passed and skipped ones go first, and failed or errored ones only when the suite has more of them than the per-suite or per-report bound",
                 "type": "integer"
               },
               "total_count": {
@@ -237369,6 +237373,10 @@
               "failed_count": {
                 "type": "integer"
               },
+              "fields_truncated": {
+                "description": "Set when name or suite_error is only the head of what GitLab sent",
+                "type": "boolean"
+              },
               "name": {
                 "type": "string"
               },
@@ -237434,6 +237442,10 @@
                 "null",
                 "string"
               ]
+            },
+            "suite_error_truncated": {
+              "description": "Set when suite_error is only the head of what GitLab sent",
+              "type": "boolean"
             },
             "time": {
               "type": "number"
