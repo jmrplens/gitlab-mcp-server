@@ -123,7 +123,7 @@ env:
   # Pinned exactly, not by range: goreleaser-action and sbom-action download
   # these binaries at run time into a job that holds the signing identity, so
   # SHA-pinning the action alone leaves the code that actually runs unpinned.
-  GORELEASER_VERSION: "v2.20.4"
+  GORELEASER_VERSION: "v2.20.5"
   SYFT_VERSION: "v1.57.2"
   # Fetched by hand in the docker job, never through an action (see Install
   # Trivy there). A test of cmd/audit_image_vulns holds it to the weekly scan
@@ -2200,8 +2200,8 @@ jobs:
           # Pin to a specific version of the mcp-publisher tool for supply-chain integrity.
           # Bump when a new mcp-publisher release is verified. Server version published comes from
           # the git tag (handled in the previous step by `release_packages stamp`).
-          MCP_PUBLISHER_VERSION: "v1.8.21"
-          MCP_PUBLISHER_SHA256: "ca2e5b24e8fc2718be4bb58ab086b39b7d60c79840c24b2057bc3f36d6ab2a59"
+          MCP_PUBLISHER_VERSION: "v1.8.23"
+          MCP_PUBLISHER_SHA256: "d338561760933e87af6dfce4673b0b9e76d2bb7b954f8d090a9285a77a2d449c"
         run: |
           set -euo pipefail
           TARBALL="mcp-publisher_linux_amd64.tar.gz"
@@ -2241,7 +2241,7 @@ jobs:
             # only errors the registry itself labels transient, plus a
             # not-yet-visible npm, PyPI or NuGet version, which is
             # indistinguishable from registry-side propagation lag. Strings
-            # are quoted from the v1.8.21 validators
+            # are quoted from the v1.8.23 validators
             # (internal/validators/registries/{npm,pypi,nuget,oci}.go); a
             # genuine "not found (status: 404)" is deliberately absent, so a
             # truly unpublished package fails fast. "wait for validation to
