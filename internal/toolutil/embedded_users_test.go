@@ -150,9 +150,10 @@ func describeFixture(f embeddedUsersFixture) string {
 // TestFillEmbeddedUsers_AnswersThatFillNothing pins the answers that leave the
 // output as the handler built it: a capture no request filled, a body that is
 // not JSON, a body with no value at all, a scalar body, and a body without a
-// single user, where an id that is a string or a fraction, a missing id and a
-// username that is not a string each disqualify an object. A body the SDK
-// accepted with bytes after its value is read as the SDK read it.
+// single user, where an id that is a string, a fraction or beyond int64, a
+// missing id and a username that is not a string each disqualify an object.
+// A body the SDK accepted with bytes after its value is read as the SDK read
+// it.
 func TestFillEmbeddedUsers_AnswersThatFillNothing(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -166,6 +167,7 @@ func TestFillEmbeddedUsers_AnswersThatFillNothing(t *testing.T) {
 		{
 			"no_user",
 			gitlabclient.CapturedBody([]byte(`[{"id":"1","username":"a","locked":true},{"id":1.5,"username":"a","locked":true},` +
+				`{"id":100000000000000000001,"username":"a","locked":true},` +
 				`{"id":1,"locked":true},{"id":1,"username":null,"locked":true},{"id":1,"username":7,"locked":true}]`)),
 			BasicUserOutput{ID: 1, Username: "a"},
 		},
@@ -183,6 +185,24 @@ func TestFillEmbeddedUsers_AnswersThatFillNothing(t *testing.T) {
 				t.Errorf("user = %+v, want %+v", user, tt.want)
 			}
 		})
+	}
+}
+
+// TestFillEmbeddedUsers_IDBeyondFloatPrecision_MatchesItsOwnUser pins that the
+// answer's IDs are read with every digit: 9007199254740993 and
+// 9007199254740992 are one number as a float64, so a reader that decoded the
+// answer's numbers as floats would hand the keys of one user to the other.
+func TestFillEmbeddedUsers_IDBeyondFloatPrecision_MatchesItsOwnUser(t *testing.T) {
+	capture := gitlabclient.CapturedBody([]byte(`[{"id":9007199254740993,"username":"a","locked":true},` +
+		`{"id":9007199254740992,"username":"b","public_email":"b@example.com"}]`))
+	out := []BasicUserOutput{{ID: 9007199254740993, Username: "a"}, {ID: 9007199254740992, Username: "b"}}
+	FillEmbeddedUsers(capture, &out)
+	want := []BasicUserOutput{
+		{ID: 9007199254740993, Username: "a", Locked: true},
+		{ID: 9007199254740992, Username: "b", PublicEmail: "b@example.com"},
+	}
+	if !reflect.DeepEqual(out, want) {
+		t.Errorf("filled = %+v, want %+v", out, want)
 	}
 }
 

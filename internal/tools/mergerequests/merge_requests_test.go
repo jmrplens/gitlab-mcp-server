@@ -9059,3 +9059,27 @@ func TestMergeRequest_EmbeddedUsers_ArePublishedWhole(t *testing.T) {
 		{Name: "list", Users: 4, Bots: 1, Call: func() (any, error) { return List(t.Context(), client, ListInput{ProjectID: "42"}) }},
 	})
 }
+
+// TestMergeRequestIssues_EmbeddedUsers_ArePublishedWhole pins that the author
+// and assignees of an issue a merge request closes or relates to, which
+// GitLab renders with UserBasic, carry the public_email and locked
+// client-go's IssueAuthor and IssueAssignee do not model.
+func TestMergeRequestIssues_EmbeddedUsers_ArePublishedWhole(t *testing.T) {
+	issues := `[{"id":1,"iid":1,"project_id":42,"author":` + testutil.EmbeddedUserJSON + `,"assignees":[` + testutil.EmbeddedUserJSON + `]}]`
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v4/projects/42/merge_requests/1/closes_issues", "/api/v4/projects/42/merge_requests/1/related_issues":
+			testutil.RespondJSON(w, http.StatusOK, issues)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	testutil.AssertEmbeddedUsersWhole(t, []testutil.EmbeddedUserCase{
+		{Name: "issues closed", Users: 2, Call: func() (any, error) {
+			return IssuesClosed(t.Context(), client, IssuesClosedInput{ProjectID: "42", MRIID: 1})
+		}},
+		{Name: "related issues", Users: 2, Call: func() (any, error) {
+			return RelatedIssues(t.Context(), client, RelatedIssuesInput{ProjectID: "42", MRIID: 1})
+		}},
+	})
+}

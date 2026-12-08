@@ -2474,14 +2474,16 @@ func TestList_DateFilterThatIsNotATimestamp_IsRefusedBeforeAnyRequest(t *testing
 // TestDeployments_EmbeddedUsers_ArePublishedWhole pins that the user of a
 // deployment, which GitLab renders with UserBasic, carries the public_email
 // and locked client-go's BasicUser does not model, read off the captured
-// answer of the list and the get alike.
+// answer of the list, the get, the create and the update alike.
 func TestDeployments_EmbeddedUsers_ArePublishedWhole(t *testing.T) {
 	deployment := `{"id":1,"iid":1,"ref":"main","user":` + testutil.EmbeddedUserJSON + `}`
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case "/api/v4/projects/42/deployments":
+		switch r.Method + " " + r.URL.Path {
+		case "GET /api/v4/projects/42/deployments":
 			testutil.RespondJSON(w, http.StatusOK, "["+deployment+"]")
-		case "/api/v4/projects/42/deployments/1":
+		case "POST /api/v4/projects/42/deployments":
+			testutil.RespondJSON(w, http.StatusCreated, deployment)
+		case "GET /api/v4/projects/42/deployments/1", "PUT /api/v4/projects/42/deployments/1":
 			testutil.RespondJSON(w, http.StatusOK, deployment)
 		default:
 			http.NotFound(w, r)
@@ -2490,6 +2492,12 @@ func TestDeployments_EmbeddedUsers_ArePublishedWhole(t *testing.T) {
 	testutil.AssertEmbeddedUsersWhole(t, []testutil.EmbeddedUserCase{
 		{Name: "list", Users: 1, Call: func() (any, error) { return List(t.Context(), client, ListInput{ProjectID: "42"}) }},
 		{Name: "get", Users: 1, Call: func() (any, error) { return Get(t.Context(), client, GetInput{ProjectID: "42", DeploymentID: 1}) }},
+		{Name: "create", Users: 1, Call: func() (any, error) {
+			return Create(t.Context(), client, CreateInput{ProjectID: "42", Environment: "production", Ref: "main", SHA: "abc123", Status: "running"})
+		}},
+		{Name: "update", Users: 1, Call: func() (any, error) {
+			return Update(t.Context(), client, UpdateInput{ProjectID: "42", DeploymentID: 1, Status: "success"})
+		}},
 	})
 }
 

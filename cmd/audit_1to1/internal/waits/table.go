@@ -137,9 +137,10 @@ var upstreamWaits = []Entry{
 			lacksKeys("IssueAssignee", "public_email", "locked"),
 			lacksKeys("IssueCloser", "public_email", "locked"),
 			lacksKeys("SnippetAuthor", "public_email", "locked", "avatar_url", "web_url"),
+			lacksKeys("Author", "public_email", "locked", "avatar_url", "web_url"),
 			lacksKeys("BoardListAssignee", "public_email"),
 		),
-		Reason: "a user GitLab embeds in another object is UserBasic (UserSafe in a board list), whose public_email and locked, and the bot a merge request's author adds and the custom_attributes an administrator is answered with, client-go's user structs do not model: toolutil.FillEmbeddedUsers reads them off the captured answer into every embedded user the output publishes, matched by its id, so each key a struct comes to model is one a converter reads instead",
+		Reason: "a user GitLab embeds in another object is UserBasic (UserSafe in a board list), whose public_email and locked, and the bot a merge request's author adds and the custom_attributes an administrator is answered with, client-go's user structs do not model, nor the avatar_url and web_url the author of a snippet, a commit comment or a commit status is decoded without (SnippetAuthor, Author): toolutil.FillEmbeddedUsers reads them off the captured answer into every embedded user the output publishes, matched by its id, so each key a struct comes to model is one a converter reads instead",
 	},
 	{
 		Category:   CategoryUpstream,

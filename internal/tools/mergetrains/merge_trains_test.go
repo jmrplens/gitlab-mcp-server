@@ -1340,18 +1340,25 @@ func TestFormatOutputMarkdown(t *testing.T) {
 
 // TestListProjectMergeTrains_EmbeddedUser_IsPublishedWhole pins that the user
 // who added a merge request to a train, which GitLab renders with UserBasic,
-// carries the public_email and locked client-go's BasicUser does not model.
+// carries the public_email and locked client-go's BasicUser does not model,
+// in a list of cars and in the one car of a merge request.
 func TestListProjectMergeTrains_EmbeddedUser_IsPublishedWhole(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api/v4/projects/42/merge_trains" {
+		switch r.URL.Path {
+		case "/api/v4/projects/42/merge_trains":
+			testutil.RespondJSON(w, http.StatusOK, `[{"id":1,"status":"idle","user":`+testutil.EmbeddedUserJSON+`}]`)
+		case "/api/v4/projects/42/merge_trains/merge_requests/9":
+			testutil.RespondJSON(w, http.StatusOK, `{"id":1,"status":"idle","user":`+testutil.EmbeddedUserJSON+`}`)
+		default:
 			http.NotFound(w, r)
-			return
 		}
-		testutil.RespondJSON(w, http.StatusOK, `[{"id":1,"status":"idle","user":`+testutil.EmbeddedUserJSON+`}]`)
 	}))
 	testutil.AssertEmbeddedUsersWhole(t, []testutil.EmbeddedUserCase{
 		{Name: "list", Users: 1, Call: func() (any, error) {
 			return ListProjectMergeTrains(t.Context(), client, ListProjectInput{ProjectID: "42"})
+		}},
+		{Name: "get", Users: 1, Call: func() (any, error) {
+			return GetMergeRequestOnMergeTrain(t.Context(), client, GetInput{ProjectID: "42", MergeRequestID: 9})
 		}},
 	})
 }

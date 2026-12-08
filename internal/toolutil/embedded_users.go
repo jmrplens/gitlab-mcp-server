@@ -45,29 +45,25 @@ import (
 var embeddedUserKeyNames = []string{"public_email", "locked", "bot", "avatar_url", "web_url", "custom_attributes"} //nolint:gochecknoglobals // a fixed list of GitLab key names
 
 // embeddedUserIndex holds, per user ID, the keys a captured answer sent on
-// that user, each kept as the bytes GitLab sent.
+// that user, each kept as JSON re-encoded from the one decode of the answer,
+// in which a number is a [json.Number] and so keeps every digit GitLab sent.
 type embeddedUserIndex map[int64]map[string]json.RawMessage
 
-// jsonNull is the one value of a captured key that says the key carries
-// nothing.
-const jsonNull = "null"
-
-// collect walks one JSON value and records every user it holds. An object is
-// a user when it carries an integer id and a string username, which no other
-// object GitLab renders does: a project and a group name themselves by path,
-// and a namespace by its path and kind.
-func (index embeddedUserIndex) collect(value json.RawMessage) {
-	var object map[string]json.RawMessage
-	if json.Unmarshal(value, &object) == nil {
-		index.record(object)
-		for _, child := range object {
+// collect walks the decoded answer in memory and records every user it holds.
+// The answer is decoded once, by [FillEmbeddedUsers], so a subtree is never
+// decoded again at each level it is nested under. An object is a user when it
+// carries an integer id and a string username, which no other object GitLab
+// renders does: a project and a group name themselves by path, and a
+// namespace by its path and kind.
+func (index embeddedUserIndex) collect(value any) {
+	switch node := value.(type) {
+	case map[string]any:
+		index.record(node)
+		for _, child := range node {
 			index.collect(child)
 		}
-		return
-	}
-	var list []json.RawMessage
-	if json.Unmarshal(value, &list) == nil {
-		for _, child := range list {
+	case []any:
+		for _, child := range node {
 			index.collect(child)
 		}
 	}
@@ -78,12 +74,16 @@ func (index embeddedUserIndex) collect(value json.RawMessage) {
 // carries fewer keys than a UserBasic one of the same user; two renderings of
 // one answer read the same record, so they never disagree on a key, and the
 // value kept is whichever was read first.
-func (index embeddedUserIndex) record(object map[string]json.RawMessage) {
-	var id int64
-	if json.Unmarshal(object["id"], &id) != nil {
+func (index embeddedUserIndex) record(object map[string]any) {
+	number, isNumber := object["id"].(json.Number)
+	if !isNumber {
 		return
 	}
-	if username := object["username"]; len(username) == 0 || username[0] != '"' {
+	id, err := number.Int64()
+	if err != nil {
+		return
+	}
+	if _, isString := object["username"].(string); !isString {
 		return
 	}
 	keys := index[id]
@@ -93,11 +93,14 @@ func (index embeddedUserIndex) record(object map[string]json.RawMessage) {
 	}
 	for _, name := range embeddedUserKeyNames {
 		value, present := object[name]
-		if !present || string(value) == jsonNull {
+		if !present || value == nil {
 			continue
 		}
-		if _, kept := keys[name]; !kept {
-			keys[name] = value
+		if _, kept := keys[name]; kept {
+			continue
+		}
+		if encoded, encodeErr := json.Marshal(value); encodeErr == nil {
+			keys[name] = encoded
 		}
 	}
 }
@@ -125,7 +128,7 @@ func FillEmbeddedUsers[T any](capture *gitlabclient.ResponseCapture, out *T) {
 	if out == nil {
 		return
 	}
-	var body json.RawMessage
+	var body any
 	if capture.DecodeValue(&body) != nil {
 		return
 	}

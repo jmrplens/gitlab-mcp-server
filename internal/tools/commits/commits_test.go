@@ -3790,6 +3790,25 @@ func assertNoGitIdentityKeys(t *testing.T, author *BasicUserOutput) {
 	}
 }
 
+// TestListMRsByCommit_EmbeddedAuthor_IsPublishedWhole pins that the author of
+// each merge request a commit belongs to, which GitLab renders with
+// MergeRequestAuthor, carries the public_email and locked client-go's
+// BasicUser does not model and the bot that entity adds to UserBasic.
+func TestListMRsByCommit_EmbeddedAuthor_IsPublishedWhole(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v4/projects/42/repository/commits/abc/merge_requests" {
+			http.NotFound(w, r)
+			return
+		}
+		testutil.RespondJSON(w, http.StatusOK, `[{"id":1,"iid":1,"project_id":42,"title":"t","author":`+testutil.EmbeddedUserJSON+`}]`)
+	}))
+	testutil.AssertEmbeddedUsersWhole(t, []testutil.EmbeddedUserCase{
+		{Name: "merge requests by commit", Users: 1, Bots: 1, Call: func() (any, error) {
+			return ListMRsByCommit(t.Context(), client, MRsByCommitInput{ProjectID: "42", SHA: "abc"})
+		}},
+	})
+}
+
 // TestCommitHandlers_CancelledContext_ReachesTheCapturedRequest proves the
 // handlers that now read the captured answer still send their request with
 // the caller's context.
