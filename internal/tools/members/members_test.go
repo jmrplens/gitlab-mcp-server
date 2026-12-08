@@ -361,7 +361,7 @@ func TestMembersList_RoleAndSeatFields(t *testing.T) {
 	if out.Members[0].MemberRole.BaseAccessLevel != 40 {
 		t.Errorf("out.Members[0].MemberRole.BaseAccessLevel = %d, want 40", out.Members[0].MemberRole.BaseAccessLevel)
 	}
-	if !out.Members[0].MemberRole.ReadVulnerability {
+	if rv := out.Members[0].MemberRole.ReadVulnerability; rv == nil || !*rv {
 		t.Error("out.Members[0].MemberRole.ReadVulnerability = false, want true")
 	}
 	if out.Members[0].CreatedBy == nil {
@@ -459,6 +459,74 @@ func TestProjectMembersList_ReadsWhatTheSDKDoesNotModel(t *testing.T) {
 	}
 }
 
+// TestHandlers_PublishTheWholeMemberRole verifies that the custom role a
+// project member holds is published whole (issue 1603): the permissions
+// gl.MemberRole models, from the SDK's decode, and the customizable ones it
+// has no field for, from the capture beside it. A denied permission stays
+// false rather than vanishing, from either half, one the instance never sent
+// stays absent, and on a list each member is paired with its own role, so a
+// member without one is not handed its neighbor's.
+func TestHandlers_PublishTheWholeMemberRole(t *testing.T) {
+	const role = `"member_role":{"id":7,"name":"Auditor","base_access_level":30,` +
+		`"read_code":true,"read_runners":false,"admin_runners":true,"read_admin_users":false}`
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case pathProjectMember10:
+			testutil.RespondJSON(w, http.StatusOK, `{"id":10,"username":"alice","access_level":30,`+role+`}`)
+		case pathProjectMembers:
+			testutil.RespondJSON(w, http.StatusOK, `[{"id":10,"username":"alice","access_level":30,`+role+`},`+
+				`{"id":11,"username":"bob","access_level":30}]`)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+
+	get, err := Get(t.Context(), client, GetInput{ProjectID: testProjectID, UserID: 10})
+	if err != nil {
+		t.Fatalf("Get() unexpected error: %v", err)
+	}
+	list, err := List(t.Context(), client, ListInput{ProjectID: testProjectID})
+	if err != nil {
+		t.Fatalf(fmtMembersListErr, err)
+	}
+	if len(list.Members) != 2 {
+		t.Fatalf("len(List().Members) = %d, want 2", len(list.Members))
+	}
+	if list.Members[1].MemberRole != nil {
+		t.Errorf("List().Members[1].MemberRole = %+v, want none for a member GitLab sent without a role", list.Members[1].MemberRole)
+	}
+
+	for name, out := range map[string]Output{"get": get, "list": list.Members[0]} {
+		t.Run(name, func(t *testing.T) {
+			assertWholeMemberRole(t, out.MemberRole)
+		})
+	}
+}
+
+// assertWholeMemberRole checks the role [TestHandlers_PublishTheWholeMemberRole]
+// sends: read_code and admin_runners granted, read_runners (which
+// gl.MemberRole models) and read_admin_users (which only the capture reads)
+// denied and published as false, and archive_subgroup, never sent, absent.
+func assertWholeMemberRole(t *testing.T, r *MemberRoleOutput) {
+	t.Helper()
+	if r == nil {
+		t.Fatal("MemberRole = nil, want the custom role")
+	}
+	if r.ReadCode == nil || !*r.ReadCode || r.AdminRunners == nil || !*r.AdminRunners ||
+		r.ReadRunners == nil || *r.ReadRunners ||
+		r.ReadAdminUsers == nil || *r.ReadAdminUsers || r.ArchiveSubgroup != nil {
+		t.Errorf("MemberRole = %+v, want read_code and admin_runners granted, read_runners and read_admin_users denied, archive_subgroup unsent", r)
+	}
+	published, err := json.Marshal(r)
+	if err != nil {
+		t.Fatalf("encode member_role: %v", err)
+	}
+	if !strings.Contains(string(published), `"read_runners":false`) ||
+		!strings.Contains(string(published), `"read_admin_users":false`) {
+		t.Errorf("member_role publishes %s, want read_runners and read_admin_users as false", published)
+	}
+}
+
 // TestMemberGet_MapsEveryValueGitLabSent_ToItsOwnField verifies that a member
 // GitLab answered in full reaches the caller as one whole object, every value
 // under the field it belongs to.
@@ -516,9 +584,20 @@ func TestMemberGet_MapsEveryValueGitLabSent_ToItsOwnField(t *testing.T) {
 		GroupSCIMIdentity: &SCIMIdentityOutput{ExternUID: "scim-uid", GroupID: 9, Active: true},
 		Override:          new(false),
 		MembershipState:   "awaiting",
+		// The fixture sends one permission; every other one gl.MemberRole
+		// models reads as denied, which GitLab never leaves out of a role.
 		MemberRole: &MemberRoleOutput{
 			ID: 7, Name: "Role Name", Description: "Role description",
-			GroupID: 11, BaseAccessLevel: 40, ReadVulnerability: true,
+			GroupID: 11, BaseAccessLevel: 40,
+			AdminCICDVariables: new(false), AdminComplianceFramework: new(false),
+			AdminGroupMembers: new(false), AdminMergeRequests: new(false),
+			AdminPushRules: new(false), AdminTerraformState: new(false),
+			AdminVulnerability: new(false), AdminWebHook: new(false),
+			ArchiveProject: new(false), ManageDeployTokens: new(false),
+			ManageGroupAccessTokens: new(false), ManageMergeRequestSettings: new(false),
+			ManageProjectAccessTokens: new(false), ManageSecurityPolicyLink: new(false),
+			ReadCode: new(false), ReadRunners: new(false), ReadDependency: new(false),
+			ReadVulnerability: new(true), RemoveGroup: new(false), RemoveProject: new(false),
 		},
 		AvatarPath:       "/uploads/avatar-path.png",
 		CustomAttributes: []toolutil.CustomAttributeOutput{{Key: "attribute-key", Value: "attribute-value"}},

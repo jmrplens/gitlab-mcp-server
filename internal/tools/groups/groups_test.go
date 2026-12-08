@@ -315,6 +315,59 @@ func TestGroupMembersList_ReadsWhatTheSDKDoesNotModel(t *testing.T) {
 	assertCapturedGroupMembers(t, out.Members[0], out.Members[1])
 }
 
+// TestMemberLists_PublishTheWholeMemberRole verifies that both group member
+// lists publish a member's custom role whole (issue 1603): the permissions
+// gl.MemberRole models, from the SDK's decode, and the customizable ones it
+// has no field for, from the capture beside it, each role paired with its own
+// member by position, so a member GitLab sent without a role is not handed
+// its neighbor's. A denied permission is published as false from either half.
+func TestMemberLists_PublishTheWholeMemberRole(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, `[{"id":11,"username":"plain","access_level":30},`+
+			`{"id":10,"username":"auditor","access_level":30,"member_role":{"id":7,"name":"Auditor",`+
+			`"base_access_level":30,"read_code":false,"read_dependency":true,"read_compliance_dashboard":true,"admin_integrations":false}}]`)
+	}))
+
+	for name, list := range map[string]func() (MemberListOutput, error){
+		"members": func() (MemberListOutput, error) {
+			return MembersList(t.Context(), client, MembersListInput{GroupID: "99"})
+		},
+		"direct members": func() (MemberListOutput, error) {
+			return MemberDirectList(t.Context(), client, MemberDirectListInput{GroupID: "99"})
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			out, err := list()
+			if err != nil {
+				t.Fatalf("%s: %v", name, err)
+			}
+			if len(out.Members) != 2 {
+				t.Fatalf("len(out.Members) = %d, want 2", len(out.Members))
+			}
+			if out.Members[0].MemberRole != nil {
+				t.Errorf("Members[0].MemberRole = %+v, want none for a member GitLab sent without a role", out.Members[0].MemberRole)
+			}
+			r := out.Members[1].MemberRole
+			if r == nil {
+				t.Fatal("Members[1].MemberRole = nil, want the custom role")
+			}
+			if r.ReadDependency == nil || !*r.ReadDependency || r.ReadComplianceDashboard == nil || !*r.ReadComplianceDashboard ||
+				r.ReadCode == nil || *r.ReadCode ||
+				r.AdminIntegrations == nil || *r.AdminIntegrations || r.ArchiveSubgroup != nil {
+				t.Errorf("Members[1].MemberRole = %+v, want read_dependency and read_compliance_dashboard granted, read_code and admin_integrations denied, archive_subgroup unsent", r)
+			}
+			published, err := json.Marshal(r)
+			if err != nil {
+				t.Fatalf("encode member_role: %v", err)
+			}
+			if !strings.Contains(string(published), `"read_code":false`) ||
+				!strings.Contains(string(published), `"admin_integrations":false`) {
+				t.Errorf("member_role publishes %s, want read_code and admin_integrations as false", published)
+			}
+		})
+	}
+}
+
 // ---------------------------------------------------------------------------
 // The optional filters and fields the request carries, asserted on the request
 // ---------------------------------------------------------------------------.
@@ -3269,7 +3322,8 @@ func TestMemberToOutput_FullObjects(t *testing.T) {
 	if m.GroupSAMLIdentity == nil || m.GroupSAMLIdentity.ExternUID != "x" || m.GroupSAMLIdentity.SAMLProviderID != 3 {
 		t.Errorf("group_saml_identity not mapped: %+v", m.GroupSAMLIdentity)
 	}
-	if m.MemberRole == nil || m.MemberRole.ID != 2 || m.MemberRole.BaseAccessLevel != 30 || !m.MemberRole.ReadCode {
+	if m.MemberRole == nil || m.MemberRole.ID != 2 || m.MemberRole.BaseAccessLevel != 30 ||
+		m.MemberRole.ReadCode == nil || !*m.MemberRole.ReadCode {
 		t.Errorf("member_role not mapped: %+v", m.MemberRole)
 	}
 }
@@ -4385,7 +4439,20 @@ func TestMembersList_PublishesEachFieldGitLabSent(t *testing.T) {
 		GroupSAMLIdentity: &SAMLIdentityOutput{ExternUID: "x1", Provider: "okta", SAMLProviderID: 3},
 		GroupSCIMIdentity: &SCIMIdentityOutput{ExternUID: "s1", GroupID: 99, Active: true},
 		MembershipState:   "awaiting",
-		MemberRole:        &MemberRoleOutput{ID: 2, Name: "Role"},
+		// Every permission gl.MemberRole models is published, as false when
+		// the role carries none, the way GitLab renders a denied one.
+		MemberRole: &MemberRoleOutput{
+			ID: 2, Name: "Role",
+			AdminCICDVariables: new(false), AdminComplianceFramework: new(false),
+			AdminGroupMembers: new(false), AdminMergeRequests: new(false),
+			AdminPushRules: new(false), AdminTerraformState: new(false),
+			AdminVulnerability: new(false), AdminWebHook: new(false),
+			ArchiveProject: new(false), ManageDeployTokens: new(false),
+			ManageGroupAccessTokens: new(false), ManageMergeRequestSettings: new(false),
+			ManageProjectAccessTokens: new(false), ManageSecurityPolicyLink: new(false),
+			ReadCode: new(false), ReadRunners: new(false), ReadDependency: new(false),
+			ReadVulnerability: new(false), RemoveGroup: new(false), RemoveProject: new(false),
+		},
 	}
 	if !reflect.DeepEqual(out, want) {
 		t.Errorf("MembersList() published\n%+v\nwant\n%+v", out, want)

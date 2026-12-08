@@ -102,10 +102,11 @@ type Permissions struct {
 // The block after [Permissions] is what ee/lib/api/entities/member_role.rb
 // sends and client-go's MemberRole declares on no field, read from the
 // captured response beside the SDK's decode (ADR-0021) and described on
-// [roleExtra]. The entity exposes every customizable permission with
-// `default: false` and no condition, so all of them are on every response of
-// every member role route, and each stays nil when the instance sent no key
-// for it.
+// [toolutil.MemberRoleExtra], the one declaration of them that the member
+// role a membership nests shares. The entity exposes every customizable
+// permission with `default: false` and no condition, so all of them are on
+// every response of every member role route, and each stays nil when the
+// instance sent no key for it.
 type Output struct {
 	toolutil.HintableOutput
 	ID              int64  `json:"id"`
@@ -114,35 +115,7 @@ type Output struct {
 	GroupID         int64  `json:"group_id,omitempty"`
 	BaseAccessLevel int    `json:"base_access_level"`
 	Permissions
-
-	AdminAICatalogItem          *bool `json:"admin_ai_catalog_item,omitempty"`
-	AdminAICatalogItemConsumer  *bool `json:"admin_ai_catalog_item_consumer,omitempty"`
-	AdminIntegrations           *bool `json:"admin_integrations,omitempty"`
-	AdminProtectedBranch        *bool `json:"admin_protected_branch,omitempty"`
-	AdminProtectedEnvironments  *bool `json:"admin_protected_environments,omitempty"`
-	AdminRunners                *bool `json:"admin_runners,omitempty"`
-	AdminSecurityAttributes     *bool `json:"admin_security_attributes,omitempty"`
-	ApplySecurityScanProfiles   *bool `json:"apply_security_scan_profiles,omitempty"`
-	CreateSecurityScanProfiles  *bool `json:"create_security_scan_profiles,omitempty"`
-	DeleteSecurityScanProfiles  *bool `json:"delete_security_scan_profiles,omitempty"`
-	DestroyPackage              *bool `json:"destroy_package,omitempty"`
-	ReadAdminCICD               *bool `json:"read_admin_cicd,omitempty"`
-	ReadAdminGroups             *bool `json:"read_admin_groups,omitempty"`
-	ReadAdminMonitoring         *bool `json:"read_admin_monitoring,omitempty"`
-	ReadAdminProjects           *bool `json:"read_admin_projects,omitempty"`
-	ReadAdminSubscription       *bool `json:"read_admin_subscription,omitempty"`
-	ReadAdminUsers              *bool `json:"read_admin_users,omitempty"`
-	ReadAgentArtifacts          *bool `json:"read_agent_artifacts,omitempty"`
-	ReadComplianceDashboard     *bool `json:"read_compliance_dashboard,omitempty"`
-	ReadCRMContact              *bool `json:"read_crm_contact,omitempty"`
-	ReadSecurityAttribute       *bool `json:"read_security_attribute,omitempty"`
-	ReadSecurityScanProfiles    *bool `json:"read_security_scan_profiles,omitempty"`
-	ReadVirtualRegistry         *bool `json:"read_virtual_registry,omitempty"`
-	UpdateSecAIWorkflowSettings *bool `json:"update_sec_ai_workflow_settings,omitempty"`
-	UpdateSecurityScanProfiles  *bool `json:"update_security_scan_profiles,omitempty"`
-	ArchiveSubgroup             *bool `json:"archive_subgroup,omitempty"`
-	PullContainerImage          *bool `json:"pull_container_image,omitempty"`
-	PushContainerImage          *bool `json:"push_container_image,omitempty"`
+	toolutil.MemberRoleExtra
 }
 
 // ListOutput holds the list response of a group's roles.
@@ -168,7 +141,7 @@ func toOutput(r *gl.MemberRole, extra roleExtra) Output {
 	if r == nil {
 		return Output{}
 	}
-	out := withCapturedPermissions(Output{
+	return Output{
 		ID:                         r.ID,
 		Name:                       r.Name,
 		Description:                r.Description,
@@ -194,47 +167,8 @@ func toOutput(r *gl.MemberRole, extra roleExtra) Output {
 		ReadVulnerability:          new(r.ReadVulnerability),
 		RemoveGroup:                new(r.RemoveGroup),
 		RemoveProject:              new(r.RemoveProject),
-	}, extra)
-	return out
-}
-
-// withCapturedPermissions places the twenty-eight permissions the capture read
-// onto the output.
-//
-// It is a function of its own rather than twenty-eight more lines in the
-// literal above because the two halves answer different questions: everything
-// in the literal comes from the SDK's decode, and everything here from the
-// bytes beside it.
-func withCapturedPermissions(out Output, extra roleExtra) Output {
-	out.AdminAICatalogItem = extra.AdminAICatalogItem
-	out.AdminAICatalogItemConsumer = extra.AdminAICatalogItemConsumer
-	out.AdminIntegrations = extra.AdminIntegrations
-	out.AdminProtectedBranch = extra.AdminProtectedBranch
-	out.AdminProtectedEnvironments = extra.AdminProtectedEnvironments
-	out.AdminRunners = extra.AdminRunners
-	out.AdminSecurityAttributes = extra.AdminSecurityAttributes
-	out.ApplySecurityScanProfiles = extra.ApplySecurityScanProfiles
-	out.CreateSecurityScanProfiles = extra.CreateSecurityScanProfiles
-	out.DeleteSecurityScanProfiles = extra.DeleteSecurityScanProfiles
-	out.DestroyPackage = extra.DestroyPackage
-	out.ReadAdminCICD = extra.ReadAdminCICD
-	out.ReadAdminGroups = extra.ReadAdminGroups
-	out.ReadAdminMonitoring = extra.ReadAdminMonitoring
-	out.ReadAdminProjects = extra.ReadAdminProjects
-	out.ReadAdminSubscription = extra.ReadAdminSubscription
-	out.ReadAdminUsers = extra.ReadAdminUsers
-	out.ReadAgentArtifacts = extra.ReadAgentArtifacts
-	out.ReadComplianceDashboard = extra.ReadComplianceDashboard
-	out.ReadCRMContact = extra.ReadCRMContact
-	out.ReadSecurityAttribute = extra.ReadSecurityAttribute
-	out.ReadSecurityScanProfiles = extra.ReadSecurityScanProfiles
-	out.ReadVirtualRegistry = extra.ReadVirtualRegistry
-	out.UpdateSecAIWorkflowSettings = extra.UpdateSecAIWorkflowSettings
-	out.UpdateSecurityScanProfiles = extra.UpdateSecurityScanProfiles
-	out.ArchiveSubgroup = extra.ArchiveSubgroup
-	out.PullContainerImage = extra.PullContainerImage
-	out.PushContainerImage = extra.PushContainerImage
-	return out
+		MemberRoleExtra:            extra,
+	}
 }
 
 // buildCreateOpts assembles a [gl.CreateMemberRoleOptions] from a

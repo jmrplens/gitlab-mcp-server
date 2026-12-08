@@ -125,7 +125,7 @@ const (
 	// `default: false` and no condition. The names are in no source a scan
 	// could read, which is why the committed live record is where they came
 	// from.
-	docMemberRolePermissions = "member_roles.md (ee/lib/api/entities/member_role.rb exposes every ::MemberRole.all_customizable_permissions entry with default: false and no condition; the page prints four of the forty-five in its examples and refers to user/custom_roles/abilities.md for the rest)"
+	docMemberRolePermissions = "member_roles.md (ee/lib/api/entities/member_role.rb exposes every ::MemberRole.all_customizable_permissions entry with default: false and no condition; the page prints four of the forty-eight in its examples and refers to user/custom_roles/abilities.md for the rest)"
 	// The twelve keys API::Entities::Ci::Pipeline adds to the basic entity
 	// reach pipelines.Output through one route, the merge request pipeline
 	// creation, so its section on doc/api/merge_requests.md is the citation
@@ -467,7 +467,7 @@ func (r *diffRun) isDocOmittedField(pkg, mcpType, tag string) bool {
 // them. Each entry cites the doc/api/<file>. Key = "<pkg>.<MCPType>.<tag>". These
 // fields carry `omitempty` so they degrade gracefully on older GitLab versions that
 // don't return them.
-var docAddedFields = &declarationTable{name: "docAddedFields", entries: map[string]string{
+var docAddedFields = &declarationTable{name: "docAddedFields", entries: withMemberRolePermissions(map[string]string{
 	// jobs — documented in doc/api/jobs.md but absent from gl.Job / gl.JobRunner;
 	// fetched via raw REST (rawGetJob/rawListJobs into the jobAPI superset).
 	"jobs.Output.archived":          docJobsSingle,
@@ -800,37 +800,6 @@ var docAddedFields = &declarationTable{name: "docAddedFields", entries: map[stri
 	"issuelinks.IssueRefOutput.start_date":            docIssuesList,
 	"issuelinks.IssueRefOutput.type":                  docIssuesList,
 
-	// memberroles: the twenty-five customizable permissions
-	// API::Entities::MemberRole sends that client-go's MemberRole declares no
-	// field for, read from the captured response (ADR-0021,
-	// memberroles.capturedRole and capturedRoles). All twenty-five are on
-	// every response of all four member role routes.
-	"memberroles.Output.admin_ai_catalog_item":           docMemberRolePermissions,
-	"memberroles.Output.admin_ai_catalog_item_consumer":  docMemberRolePermissions,
-	"memberroles.Output.admin_integrations":              docMemberRolePermissions,
-	"memberroles.Output.admin_protected_branch":          docMemberRolePermissions,
-	"memberroles.Output.admin_protected_environments":    docMemberRolePermissions,
-	"memberroles.Output.admin_runners":                   docMemberRolePermissions,
-	"memberroles.Output.admin_security_attributes":       docMemberRolePermissions,
-	"memberroles.Output.apply_security_scan_profiles":    docMemberRolePermissions,
-	"memberroles.Output.create_security_scan_profiles":   docMemberRolePermissions,
-	"memberroles.Output.delete_security_scan_profiles":   docMemberRolePermissions,
-	"memberroles.Output.destroy_package":                 docMemberRolePermissions,
-	"memberroles.Output.read_admin_cicd":                 docMemberRolePermissions,
-	"memberroles.Output.read_admin_groups":               docMemberRolePermissions,
-	"memberroles.Output.read_admin_monitoring":           docMemberRolePermissions,
-	"memberroles.Output.read_admin_projects":             docMemberRolePermissions,
-	"memberroles.Output.read_admin_subscription":         docMemberRolePermissions,
-	"memberroles.Output.read_admin_users":                docMemberRolePermissions,
-	"memberroles.Output.read_agent_artifacts":            docMemberRolePermissions,
-	"memberroles.Output.read_compliance_dashboard":       docMemberRolePermissions,
-	"memberroles.Output.read_crm_contact":                docMemberRolePermissions,
-	"memberroles.Output.read_security_attribute":         docMemberRolePermissions,
-	"memberroles.Output.read_security_scan_profiles":     docMemberRolePermissions,
-	"memberroles.Output.read_virtual_registry":           docMemberRolePermissions,
-	"memberroles.Output.update_sec_ai_workflow_settings": docMemberRolePermissions,
-	"memberroles.Output.update_security_scan_profiles":   docMemberRolePermissions,
-
 	// pipelines: the twelve keys API::Entities::Ci::Pipeline adds to
 	// API::Entities::Ci::PipelineBasic, which is what gl.PipelineInfo models.
 	// Read from the captured response (ADR-0021, pipelines.CapturedOutput) on
@@ -850,7 +819,54 @@ var docAddedFields = &declarationTable{name: "docAddedFields", entries: map[stri
 	"pipelines.Output.coverage":        docMRCreatePipeline,
 	"pipelines.Output.detailed_status": docMRCreatePipeline,
 	"pipelines.Output.archived":        docMRCreatePipeline,
-}}
+})}
+
+// memberRolePermissionTypes are the output types that publish the customizable
+// permissions API::Entities::MemberRole sends and client-go's MemberRole
+// declares no field for, every one of them through toolutil.MemberRoleExtra:
+// the member role routes' own output, which reads them off the capture
+// (memberroles.capturedRole and capturedRoles), and the member_role a
+// membership nests, published whole since issue 1603 and read off the capture
+// of the member beside the SDK's decode (toolutil.CapturedMember and
+// CapturedMembers, and the approved access request's ApprovedMemberExtra). The
+// three packages' MemberRoleOutput are aliases of the shared shape, and the
+// diff reports each under its own package.
+var memberRolePermissionTypes = []string{
+	"memberroles.Output",
+	"toolutil.MemberRoleOutput",
+	"members.MemberRoleOutput",
+	"groupmembers.MemberRoleOutput",
+	"groups.MemberRoleOutput",
+}
+
+// memberRolePermissions are those permissions as the pinned live record lists
+// them. The entity exposes each with `default: false` and no condition, so all
+// of them are on every role it renders, wherever it is nested.
+var memberRolePermissions = []string{
+	"admin_ai_catalog_item", "admin_ai_catalog_item_consumer", "admin_integrations",
+	"admin_protected_branch", "admin_protected_environments", "admin_runners",
+	"admin_security_attributes", "apply_security_scan_profiles", "archive_subgroup",
+	"create_security_scan_profiles", "delete_security_scan_profiles", "destroy_package",
+	"pull_container_image", "push_container_image", "read_admin_cicd", "read_admin_groups",
+	"read_admin_monitoring", "read_admin_projects", "read_admin_subscription", "read_admin_users",
+	"read_agent_artifacts", "read_compliance_dashboard", "read_crm_contact",
+	"read_security_attribute", "read_security_scan_profiles", "read_virtual_registry",
+	"update_sec_ai_workflow_settings", "update_security_scan_profiles",
+}
+
+// withMemberRolePermissions adds to entries one declaration for each pair of
+// [memberRolePermissionTypes] and [memberRolePermissions], all citing
+// docMemberRolePermissions, and returns entries. They are generated rather
+// than spelled out because they are one fact, the entity's permission list,
+// said of five types, and a list written five times is a list that drifts.
+func withMemberRolePermissions(entries map[string]string) map[string]string {
+	for _, typ := range memberRolePermissionTypes {
+		for _, key := range memberRolePermissions {
+			entries[typ+"."+key] = docMemberRolePermissions
+		}
+	}
+	return entries
+}
 
 // isDocAddedField reports whether an MCP output field is a doc-justified field we
 // surface via raw-API fetch despite the SDK struct lacking it.

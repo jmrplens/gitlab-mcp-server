@@ -38,6 +38,35 @@ func TestCapturedMember_ReadsWhatTheSDKDoesNotModel(t *testing.T) {
 	}
 }
 
+// TestCapturedMember_ReadsTheRolePermissionsTheSDKDoesNotModel verifies the
+// member_role half the capture reads: the customizable permissions
+// gl.MemberRole has no field for, a granted one true, a denied one false and
+// one an older instance never sent left nil, so a published role can tell
+// "denied" from "unknown here". A member with no custom role carries none.
+func TestCapturedMember_ReadsTheRolePermissionsTheSDKDoesNotModel(t *testing.T) {
+	got, err := CapturedMember(gitlabclient.CapturedBody([]byte(`{"id":1,"member_role":{"id":3,"name":"Auditor",` +
+		`"read_code":true,"admin_runners":true,"read_admin_users":false,"push_container_image":true}}`)))
+	if err != nil {
+		t.Fatalf("CapturedMember() error = %v", err)
+	}
+	role := got.MemberRole
+	if role == nil {
+		t.Fatal("CapturedMember().MemberRole = nil, want the permissions the role carries")
+	}
+	if role.AdminRunners == nil || !*role.AdminRunners || role.PushContainerImage == nil || !*role.PushContainerImage ||
+		role.ReadAdminUsers == nil || *role.ReadAdminUsers || role.ArchiveSubgroup != nil {
+		t.Errorf("CapturedMember().MemberRole = %+v, want admin_runners and push_container_image true, read_admin_users false, archive_subgroup nil", role)
+	}
+
+	none, err := CapturedMember(gitlabclient.CapturedBody([]byte(`{"id":1}`)))
+	if err != nil {
+		t.Fatalf("CapturedMember() error = %v", err)
+	}
+	if none.MemberRole != nil {
+		t.Errorf("CapturedMember() of a member with no role = %+v, want no role", none.MemberRole)
+	}
+}
+
 // TestCapturedMember_AConditionalFieldNotSent_StaysNil verifies that a
 // member GitLab sent without the conditional fields converts to nil pointers
 // rather than false values, so an output cannot claim a member has no second

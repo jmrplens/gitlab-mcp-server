@@ -120,6 +120,43 @@ func TestGetMember_ReadsWhatTheSDKDoesNotModel(t *testing.T) {
 	}
 }
 
+// TestGetMember_PublishesTheWholeMemberRole verifies that the custom role a
+// group member holds is published whole (issue 1603): the permissions
+// gl.MemberRole models, from the SDK's decode, and the customizable ones it
+// has no field for, from the capture beside it, a denied one false from
+// either half and one the instance never sent absent.
+func TestGetMember_PublishesTheWholeMemberRole(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/v4/groups/5/members/10", func(w http.ResponseWriter, r *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, `{"id":10,"username":"dev","access_level":30,`+
+			`"member_role":{"id":7,"name":"Auditor","base_access_level":30,"read_code":false,`+
+			`"admin_vulnerability":true,"admin_protected_branch":true,"destroy_package":false}}`)
+	})
+	client := testutil.NewTestClient(t, mux)
+
+	out, err := GetMember(t.Context(), client, GetInput{GroupID: "5", UserID: 10})
+	if err != nil {
+		t.Fatalf(fmtUnexpErr, err)
+	}
+	r := out.MemberRole
+	if r == nil {
+		t.Fatal("GetMember().MemberRole = nil, want the custom role")
+	}
+	if r.AdminVulnerability == nil || !*r.AdminVulnerability || r.AdminProtectedBranch == nil || !*r.AdminProtectedBranch ||
+		r.ReadCode == nil || *r.ReadCode ||
+		r.DestroyPackage == nil || *r.DestroyPackage || r.PullContainerImage != nil {
+		t.Errorf("GetMember().MemberRole = %+v, want admin_vulnerability and admin_protected_branch granted, read_code and destroy_package denied, pull_container_image unsent", r)
+	}
+	published, err := json.Marshal(r)
+	if err != nil {
+		t.Fatalf("encode member_role: %v", err)
+	}
+	if !strings.Contains(string(published), `"read_code":false`) ||
+		!strings.Contains(string(published), `"destroy_package":false`) {
+		t.Errorf("member_role publishes %s, want read_code and destroy_package as false", published)
+	}
+}
+
 // TestHandlers_ACapturedFieldTheTypeCannotHold_IsReported verifies the one
 // failure the captured response adds to every handler that presents a
 // member: GitLab's answer decodes for the SDK and not for the fields read
@@ -1364,7 +1401,8 @@ func assertFullSubObjects(t *testing.T, out Output) {
 		t.Fatal("member_role should not be nil")
 	}
 	if out.MemberRole.ID != 7 || out.MemberRole.Name != "Custom Role" || out.MemberRole.GroupID != 5 ||
-		out.MemberRole.BaseAccessLevel != 30 || !out.MemberRole.ReadCode || !out.MemberRole.ManageDeployTokens {
+		out.MemberRole.BaseAccessLevel != 30 || out.MemberRole.ReadCode == nil || !*out.MemberRole.ReadCode ||
+		out.MemberRole.ManageDeployTokens == nil || !*out.MemberRole.ManageDeployTokens {
 		t.Errorf("member_role mismatch: %+v", out.MemberRole)
 	}
 }

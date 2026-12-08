@@ -90,71 +90,141 @@ type MemberExtra struct {
 	// them receives. Both come from the user object merged into the member.
 	AvatarPath       string                  `json:"avatar_path"`
 	CustomAttributes []CustomAttributeOutput `json:"custom_attributes"`
+	// MemberRole is the half of the member's custom role client-go's
+	// MemberRole does not model, nil when the member holds none. The other
+	// half is what the SDK decoded into the member's own MemberRole.
+	MemberRole *MemberRoleExtra `json:"member_role"`
 }
 
-// MemberRoleOutput mirrors gl.MemberRole (the member_role object). Custom
-// member roles are an Enterprise Ultimate feature; the object is nil
-// on instances or members without a custom role. All permission flags are
-// surfaced for 1:1 SDK fidelity.
+// MemberRoleExtra is what ee/lib/api/entities/member_role.rb sends on a member
+// role that client-go's MemberRole does not carry, read from the captured
+// response beside the SDK's own decode (ADR-0021). It is one declaration for
+// every place a role arrives: the member role routes, which answer with the
+// role itself, and the member, access request and group member routes, which
+// nest it under member_role.
+//
+// These are not a subset anybody chose. The entity exposes its permissions by
+// looping over `::MemberRole.all_customizable_permissions`, so the names exist
+// only in a constant the running application assembles and no scan of the Ruby
+// can read them; the committed live record, taken from a booted GitLab, is the
+// only oracle that has them. Every one is exposed with `default: false` and no
+// condition, so a member role carries all of them wherever it is rendered.
+//
+// Each is a pointer rather than a bool because absent and false are different
+// answers here: GitLab adds customizable permissions most releases, and an
+// instance older than one of these sends no key for it. A value would tell the
+// caller the permission was denied when the instance never had it.
+type MemberRoleExtra struct {
+	AdminAICatalogItem          *bool `json:"admin_ai_catalog_item,omitempty"`
+	AdminAICatalogItemConsumer  *bool `json:"admin_ai_catalog_item_consumer,omitempty"`
+	AdminIntegrations           *bool `json:"admin_integrations,omitempty"`
+	AdminProtectedBranch        *bool `json:"admin_protected_branch,omitempty"`
+	AdminProtectedEnvironments  *bool `json:"admin_protected_environments,omitempty"`
+	AdminRunners                *bool `json:"admin_runners,omitempty"`
+	AdminSecurityAttributes     *bool `json:"admin_security_attributes,omitempty"`
+	ApplySecurityScanProfiles   *bool `json:"apply_security_scan_profiles,omitempty"`
+	CreateSecurityScanProfiles  *bool `json:"create_security_scan_profiles,omitempty"`
+	DeleteSecurityScanProfiles  *bool `json:"delete_security_scan_profiles,omitempty"`
+	DestroyPackage              *bool `json:"destroy_package,omitempty"`
+	ReadAdminCICD               *bool `json:"read_admin_cicd,omitempty"`
+	ReadAdminGroups             *bool `json:"read_admin_groups,omitempty"`
+	ReadAdminMonitoring         *bool `json:"read_admin_monitoring,omitempty"`
+	ReadAdminProjects           *bool `json:"read_admin_projects,omitempty"`
+	ReadAdminSubscription       *bool `json:"read_admin_subscription,omitempty"`
+	ReadAdminUsers              *bool `json:"read_admin_users,omitempty"`
+	ReadAgentArtifacts          *bool `json:"read_agent_artifacts,omitempty"`
+	ReadComplianceDashboard     *bool `json:"read_compliance_dashboard,omitempty"`
+	ReadCRMContact              *bool `json:"read_crm_contact,omitempty"`
+	ReadSecurityAttribute       *bool `json:"read_security_attribute,omitempty"`
+	ReadSecurityScanProfiles    *bool `json:"read_security_scan_profiles,omitempty"`
+	ReadVirtualRegistry         *bool `json:"read_virtual_registry,omitempty"`
+	UpdateSecAIWorkflowSettings *bool `json:"update_sec_ai_workflow_settings,omitempty"`
+	UpdateSecurityScanProfiles  *bool `json:"update_security_scan_profiles,omitempty"`
+	// The three customizable permissions 19.6 adds.
+	ArchiveSubgroup    *bool `json:"archive_subgroup,omitempty"`
+	PullContainerImage *bool `json:"pull_container_image,omitempty"`
+	PushContainerImage *bool `json:"push_container_image,omitempty"`
+}
+
+// MemberRoleOutput mirrors the member_role object a member carries. Custom
+// member roles are an Enterprise Ultimate feature; the object is nil on
+// instances or members without a custom role. It is published whole: the
+// permission flags gl.MemberRole models, and after them [MemberRoleExtra], the
+// ones it does not, read from the captured response.
+//
+// The flags gl.MemberRole models are pointers too, the shape the member role
+// routes' own output gives them, and [NewMemberRoleOutput] always sets them,
+// so a denied one is published as false beside a denied one from the capture.
+// The SDK decodes them into plain bools, which cannot tell an unsent key from
+// a false one, and needs not to: all twenty predate every instance the server
+// supports, so every role GitLab renders carries them. An absent key therefore
+// means one thing in the whole object, a permission the instance never sent.
 type MemberRoleOutput struct {
 	ID                         int64  `json:"id"`
 	Name                       string `json:"name"`
 	Description                string `json:"description,omitempty"`
 	GroupID                    int64  `json:"group_id"`
 	BaseAccessLevel            int    `json:"base_access_level"`
-	AdminCICDVariables         bool   `json:"admin_cicd_variables,omitempty"`
-	AdminComplianceFramework   bool   `json:"admin_compliance_framework,omitempty"`
-	AdminGroupMembers          bool   `json:"admin_group_member,omitempty"`
-	AdminMergeRequests         bool   `json:"admin_merge_request,omitempty"`
-	AdminPushRules             bool   `json:"admin_push_rules,omitempty"`
-	AdminTerraformState        bool   `json:"admin_terraform_state,omitempty"`
-	AdminVulnerability         bool   `json:"admin_vulnerability,omitempty"`
-	AdminWebHook               bool   `json:"admin_web_hook,omitempty"`
-	ArchiveProject             bool   `json:"archive_project,omitempty"`
-	ManageDeployTokens         bool   `json:"manage_deploy_tokens,omitempty"`
-	ManageGroupAccessTokens    bool   `json:"manage_group_access_tokens,omitempty"`
-	ManageMergeRequestSettings bool   `json:"manage_merge_request_settings,omitempty"`
-	ManageProjectAccessTokens  bool   `json:"manage_project_access_tokens,omitempty"`
-	ManageSecurityPolicyLink   bool   `json:"manage_security_policy_link,omitempty"`
-	ReadCode                   bool   `json:"read_code,omitempty"`
-	ReadRunners                bool   `json:"read_runners,omitempty"`
-	ReadDependency             bool   `json:"read_dependency,omitempty"`
-	ReadVulnerability          bool   `json:"read_vulnerability,omitempty"`
-	RemoveGroup                bool   `json:"remove_group,omitempty"`
-	RemoveProject              bool   `json:"remove_project,omitempty"`
+	AdminCICDVariables         *bool  `json:"admin_cicd_variables,omitempty"`
+	AdminComplianceFramework   *bool  `json:"admin_compliance_framework,omitempty"`
+	AdminGroupMembers          *bool  `json:"admin_group_member,omitempty"`
+	AdminMergeRequests         *bool  `json:"admin_merge_request,omitempty"`
+	AdminPushRules             *bool  `json:"admin_push_rules,omitempty"`
+	AdminTerraformState        *bool  `json:"admin_terraform_state,omitempty"`
+	AdminVulnerability         *bool  `json:"admin_vulnerability,omitempty"`
+	AdminWebHook               *bool  `json:"admin_web_hook,omitempty"`
+	ArchiveProject             *bool  `json:"archive_project,omitempty"`
+	ManageDeployTokens         *bool  `json:"manage_deploy_tokens,omitempty"`
+	ManageGroupAccessTokens    *bool  `json:"manage_group_access_tokens,omitempty"`
+	ManageMergeRequestSettings *bool  `json:"manage_merge_request_settings,omitempty"`
+	ManageProjectAccessTokens  *bool  `json:"manage_project_access_tokens,omitempty"`
+	ManageSecurityPolicyLink   *bool  `json:"manage_security_policy_link,omitempty"`
+	ReadCode                   *bool  `json:"read_code,omitempty"`
+	ReadRunners                *bool  `json:"read_runners,omitempty"`
+	ReadDependency             *bool  `json:"read_dependency,omitempty"`
+	ReadVulnerability          *bool  `json:"read_vulnerability,omitempty"`
+	RemoveGroup                *bool  `json:"remove_group,omitempty"`
+	RemoveProject              *bool  `json:"remove_project,omitempty"`
+	MemberRoleExtra
 }
 
 // NewMemberRoleOutput mirrors a gl.MemberRole into the shared output shape,
-// returning nil when the SDK value is nil.
-func NewMemberRoleOutput(r *gl.MemberRole) *MemberRoleOutput {
+// with extra, the permissions the capture read beside it, placed after the
+// SDK's. It returns nil when the SDK value is nil. Every flag the SDK models
+// is set, false included, and a nil extra leaves the captured ones unset.
+func NewMemberRoleOutput(r *gl.MemberRole, extra *MemberRoleExtra) *MemberRoleOutput {
 	if r == nil {
 		return nil
 	}
-	return &MemberRoleOutput{
+	out := &MemberRoleOutput{
 		ID:                         r.ID,
 		Name:                       r.Name,
 		Description:                r.Description,
 		GroupID:                    r.GroupID,
 		BaseAccessLevel:            int(r.BaseAccessLevel),
-		AdminCICDVariables:         r.AdminCICDVariables,
-		AdminComplianceFramework:   r.AdminComplianceFramework,
-		AdminGroupMembers:          r.AdminGroupMembers,
-		AdminMergeRequests:         r.AdminMergeRequests,
-		AdminPushRules:             r.AdminPushRules,
-		AdminTerraformState:        r.AdminTerraformState,
-		AdminVulnerability:         r.AdminVulnerability,
-		AdminWebHook:               r.AdminWebHook,
-		ArchiveProject:             r.ArchiveProject,
-		ManageDeployTokens:         r.ManageDeployTokens,
-		ManageGroupAccessTokens:    r.ManageGroupAccessTokens,
-		ManageMergeRequestSettings: r.ManageMergeRequestSettings,
-		ManageProjectAccessTokens:  r.ManageProjectAccessTokens,
-		ManageSecurityPolicyLink:   r.ManageSecurityPolicyLink,
-		ReadCode:                   r.ReadCode,
-		ReadRunners:                r.ReadRunners,
-		ReadDependency:             r.ReadDependency,
-		ReadVulnerability:          r.ReadVulnerability,
-		RemoveGroup:                r.RemoveGroup,
-		RemoveProject:              r.RemoveProject,
+		AdminCICDVariables:         new(r.AdminCICDVariables),
+		AdminComplianceFramework:   new(r.AdminComplianceFramework),
+		AdminGroupMembers:          new(r.AdminGroupMembers),
+		AdminMergeRequests:         new(r.AdminMergeRequests),
+		AdminPushRules:             new(r.AdminPushRules),
+		AdminTerraformState:        new(r.AdminTerraformState),
+		AdminVulnerability:         new(r.AdminVulnerability),
+		AdminWebHook:               new(r.AdminWebHook),
+		ArchiveProject:             new(r.ArchiveProject),
+		ManageDeployTokens:         new(r.ManageDeployTokens),
+		ManageGroupAccessTokens:    new(r.ManageGroupAccessTokens),
+		ManageMergeRequestSettings: new(r.ManageMergeRequestSettings),
+		ManageProjectAccessTokens:  new(r.ManageProjectAccessTokens),
+		ManageSecurityPolicyLink:   new(r.ManageSecurityPolicyLink),
+		ReadCode:                   new(r.ReadCode),
+		ReadRunners:                new(r.ReadRunners),
+		ReadDependency:             new(r.ReadDependency),
+		ReadVulnerability:          new(r.ReadVulnerability),
+		RemoveGroup:                new(r.RemoveGroup),
+		RemoveProject:              new(r.RemoveProject),
 	}
+	if extra != nil {
+		out.MemberRoleExtra = *extra
+	}
+	return out
 }

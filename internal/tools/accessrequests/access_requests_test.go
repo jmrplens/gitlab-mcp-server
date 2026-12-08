@@ -1265,7 +1265,8 @@ const sentAccessRequestJSON = `{"id":1,"username":"alice","public_email":"alice@
 	`"expires_at":"2027-01-31","group_saml_identity":{"extern_uid":"saml-1","provider":"group_saml","saml_provider_id":4},` +
 	`"group_scim_identity":{"extern_uid":"scim-1","group_id":7,"active":true},` +
 	`"email":"alice@example.com","is_using_seat":true,"override":true,"membership_state":"active",` +
-	`"member_role":{"id":3,"name":"Auditor","base_access_level":30},` +
+	`"member_role":{"id":3,"name":"Auditor","base_access_level":30,` +
+	`"read_code":true,"read_runners":false,"admin_runners":true,"read_admin_users":false},` +
 	`"requested_at":"2026-06-16T08:00:00Z"}`
 
 // minimalAccessRequestJSON is the same request rendered to a caller none of
@@ -1519,6 +1520,33 @@ func assertSentApprovedMemberObjects(t *testing.T, out MemberOutput) {
 			t.Errorf("member_role = %+v, want the custom role", out.MemberRole)
 		}
 	})
+	t.Run("member_role permissions", func(t *testing.T) {
+		assertSentMemberRolePermissions(t, out.MemberRole)
+	})
+}
+
+// assertSentMemberRolePermissions checks that the approved member's role is
+// published whole (issue 1603): a permission gl.MemberRole models and one it
+// does not both arrive, a denied one from either half stays false and one the
+// instance never sent stays absent.
+func assertSentMemberRolePermissions(t *testing.T, r *toolutil.MemberRoleOutput) {
+	t.Helper()
+	if r == nil {
+		t.Fatal("member_role = nil, want the custom role")
+	}
+	if r.ReadCode == nil || !*r.ReadCode || r.AdminRunners == nil || !*r.AdminRunners ||
+		r.ReadRunners == nil || *r.ReadRunners ||
+		r.ReadAdminUsers == nil || *r.ReadAdminUsers || r.ArchiveSubgroup != nil {
+		t.Errorf("member_role = %+v, want read_code and admin_runners granted, read_runners and read_admin_users denied, archive_subgroup unsent", r)
+	}
+	published, err := json.Marshal(r)
+	if err != nil {
+		t.Fatalf("encode member_role: %v", err)
+	}
+	if !strings.Contains(string(published), `"read_runners":false`) ||
+		!strings.Contains(string(published), `"read_admin_users":false`) {
+		t.Errorf("member_role publishes %s, want read_runners and read_admin_users as false", published)
+	}
 }
 
 // TestApprovedMembers_ConditionalFieldsAbsentWhenGitLabOmitsThem verifies the
