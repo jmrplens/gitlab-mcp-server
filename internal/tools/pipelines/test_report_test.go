@@ -434,9 +434,11 @@ func TestGetTestReport_NullCasesAmongFailures_TakeNoSlotAndAreNotOmitted(t *test
 	want := []struct{ kept, omitted int }{{100, 0}, {70, 30}, {80, 0}}
 	for i, w := range want {
 		suite := got.TestSuites[i]
-		if len(suite.TestCases) != w.kept || suite.TestCasesOmitted != w.omitted {
-			t.Errorf("suite %s keeps %d cases and omits %d, want %d and %d", suite.Name, len(suite.TestCases), suite.TestCasesOmitted, w.kept, w.omitted)
-		}
+		t.Run(suite.Name, func(t *testing.T) {
+			if len(suite.TestCases) != w.kept || suite.TestCasesOmitted != w.omitted {
+				t.Errorf("keeps %d cases and omits %d, want %d and %d", len(suite.TestCases), suite.TestCasesOmitted, w.kept, w.omitted)
+			}
+		})
 	}
 }
 
