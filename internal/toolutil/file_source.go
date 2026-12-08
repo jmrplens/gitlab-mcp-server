@@ -112,12 +112,18 @@ func DecodeBase64Upload(op, contentBase64 string) ([]byte, error) {
 // oversized payload is rejected without allocating its decoded form; the
 // exact post-decode check covers the padding slack DecodedLen overestimates.
 // The carriage returns and line feeds of a wrapped payload are left out of the
-// estimate, since DecodeString skips them and they decode to nothing.
+// estimate, since DecodeString skips them and they decode to nothing, and
+// removed before decoding: DecodeString sizes its buffer from the length it
+// is handed, line breaks included, so a payload padded with megabytes of them
+// would otherwise allocate a multiple of the ceiling after passing the check.
 func decodeBase64Content(op, contentBase64 string) ([]byte, error) {
 	maxSize := GetUploadConfig().MaxFileSize
 	encoded := len(contentBase64) - strings.Count(contentBase64, "\r") - strings.Count(contentBase64, "\n")
 	if maxSize > 0 && int64(base64.StdEncoding.DecodedLen(encoded)) > maxSize+2 {
 		return nil, fmt.Errorf("%s: decoded content would exceed maximum allowed size of %d bytes", op, maxSize)
+	}
+	if encoded != len(contentBase64) {
+		contentBase64 = strings.NewReplacer("\r", "", "\n", "").Replace(contentBase64)
 	}
 	decoded, err := base64.StdEncoding.DecodeString(contentBase64)
 	if err != nil {

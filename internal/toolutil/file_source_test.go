@@ -222,6 +222,26 @@ func TestFileOrBase64_Base64SizeLimit(t *testing.T) {
 			t.Errorf("DecodeBase64Upload(wrapped) = %q, %v, want \"1234\", nil", decoded, err)
 		}
 	})
+
+	// A payload padded with line breaks passes the estimate on its few
+	// characters of base64, and is decoded with the breaks removed, so the
+	// decode allocates for those characters rather than for the two megabytes
+	// of padding, which DecodeString handed the padded text would size its
+	// buffer from (some 1.5 MiB). The test runs alone, its parent not being
+	// parallel, so the heap's growth over the call is the call's.
+	t.Run("a payload padded with line breaks decodes without allocating for them", func(t *testing.T) {
+		padded := strings.Repeat("\n", 1<<20) + "MTIz" + strings.Repeat("\r\n", 1<<19)
+		var before, after runtime.MemStats
+		runtime.ReadMemStats(&before)
+		decoded, err := DecodeBase64Upload("op", padded)
+		runtime.ReadMemStats(&after)
+		if err != nil || string(decoded) != "123" {
+			t.Fatalf("DecodeBase64Upload(padded) = %q, %v, want \"123\", nil", decoded, err)
+		}
+		if grown := after.TotalAlloc - before.TotalAlloc; grown > 256<<10 {
+			t.Errorf("DecodeBase64Upload(padded) allocated %d bytes, want well under the padding's size", grown)
+		}
+	})
 }
 
 // TestFileOrBase64_NoLimitConfigured_DecodesWhateverArrives verifies that a
