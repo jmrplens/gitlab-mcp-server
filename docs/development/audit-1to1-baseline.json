@@ -4755,6 +4755,7 @@
     ],
     "required.fields_unjudged": [
       "group.epic_list | full_path",
+      "merge_request.rerequest_review | project_id",
       "project.clear_runner_cache | project_id",
       "security_finding.list | project_path",
       "vulnerability.list | project_path"
@@ -5207,6 +5208,8 @@
       "merge_request.pipelines | per_page",
       "merge_request.related_issues | order_by",
       "merge_request.related_issues | sort",
+      "merge_request.rerequest_review | merge_request_iid",
+      "merge_request.rerequest_review | user_id",
       "merge_request.reviewers | page",
       "merge_request.reviewers | per_page",
       "merge_request.spent_time_add | summary",

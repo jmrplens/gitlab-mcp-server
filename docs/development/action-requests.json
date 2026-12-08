@@ -27013,6 +27013,56 @@
       ]
     },
     {
+      "id": "merge_request.rerequest_review",
+      "handlers": [
+        "mergerequests.ReRequestReviewOutput"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id",
+          "placeholders": {
+            "id": "project_id"
+          },
+          "class": "optional",
+          "classic": "read_api",
+          "sites": [
+            "mergerequests.reviewProjectPath"
+          ],
+          "sdk_methods": [
+            "Projects.GetProject"
+          ],
+          "directives": [
+            "optional: a numeric project_id is read into its path only when the caller names the project by its ID, since the mutation takes the full path"
+          ]
+        },
+        {
+          "kind": "graphql",
+          "operation": "mutation mergeRequestReviewerRereview (mergeRequestReviewerRereviewMutation)",
+          "root_fields": [
+            "mergeRequestReviewerRereview"
+          ],
+          "positions": [
+            "mergeRequestReviewerRereview"
+          ],
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "mergerequests.ReRequestReview"
+          ],
+          "sdk_methods": [
+            "MergeRequests.ReRequestMergeRequestReview"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          1
+        ]
+      ]
+    },
+    {
       "id": "merge_request.reviewers",
       "handlers": [
         "mergerequests.Reviewers"

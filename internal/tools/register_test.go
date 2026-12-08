@@ -358,7 +358,8 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 		if err != nil {
 			t.Fatalf(fmtListToolsErr, err)
 		}
-		// 1605 = 1613 - the eight group.credential_* tools of the group
+		// 1606 = 1605 + merge_request.rerequest_review (Free, client-go
+		// v3.62.0). The 1605 = 1613 - the eight group.credential_* tools of the group
 		// credentials inventory, which GitLab.com alone serves and the catalog
 		// withholds from a self-managed instance since issue 2002
 		// (GitLabDotComOnly). The 1613 = 1615 - project.google_cloud_integration_script and
@@ -420,7 +421,7 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 		// 1073 was 1065 + 7 work item saved view actions (get/list/create/
 		// update/delete/subscribe/unsubscribe, Free, client-go v2.62.0)
 		// + 1 Dependency Firewall package evaluation (Premium).
-		const expectedTools = 1605
+		const expectedTools = 1606
 		if len(result.Tools) != expectedTools {
 			t.Errorf("tool count = %d, want %d", len(result.Tools), expectedTools)
 			for _, tool := range result.Tools {
@@ -436,7 +437,8 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 			t.Fatalf(fmtListToolsErr, err)
 		}
 		t.Logf("CE tool count: %d", len(result.Tools))
-		// 1143 = 1124 + the nineteen Free actions of R-ROUTE layer S7
+		// 1144 = 1143 + merge_request.rerequest_review (Free, client-go
+		// v3.62.0). The 1143 was 1124 + the nineteen Free actions of R-ROUTE layer S7
 		// (issues 1952 and 1950). The 1124 was 1100 + the twenty-four Free admin actions of R-ROUTE layer
 		// S6 (issues 1954 and 1948). The 1100 was 1080 + the twenty Free actions of R-ROUTE layer S5 (issue
 		// 1942). The 1080 was 1052 + the twenty-eight Free actions of R-ROUTE layer S4
@@ -473,7 +475,7 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 		// (group_webhooks.md and merge request dependencies are
 		// Premium/Ultimate). See cmd/audit_edition_tier. The base moved from
 		// 861 with the 7 work item saved view actions, which are Free.
-		const expectedTools = 1143
+		const expectedTools = 1144
 		if len(result.Tools) != expectedTools {
 			t.Errorf("tool count = %d, want %d", len(result.Tools), expectedTools)
 			for _, tool := range result.Tools {
@@ -1581,6 +1583,10 @@ var knownNonKeywordDestructive = map[string]struct{}{
 	"merge": {}, "erase": {}, "stop": {}, "ban": {},
 	"block": {}, "deactivate": {}, "reject": {}, "unapprove": {},
 	"approval_reset": {}, "disable_two_factor": {}, "disable_2fa": {},
+	// rerequest_review removes the approval the reviewer gave, as unapprove
+	// removes the caller's. See mergeRequestConfirmedAdditiveSpec in
+	// internal/tools/mergerequests/action_specs.go.
+	"rerequest_review":     {},
 	"disable_project":      {},
 	"group_member_unshare": {}, "unshare_from_group": {},
 	"mirror_force_push": {},

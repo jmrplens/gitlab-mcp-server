@@ -15842,6 +15842,18 @@
     },
     {
       "package": "internal/tools/mergerequests",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
+      "operation": "mutation MergeRequestReviewerRereview mergeRequestReviewerRereview",
+      "variables": [
+        "iid",
+        "projectPath",
+        "userId"
+      ]
+    },
+    {
+      "package": "internal/tools/mergerequests",
       "kind": "rest",
       "method": "GET",
       "path": "/groups/:group_id/merge_requests",
@@ -15953,6 +15965,15 @@
         "with_labels_details",
         "with_merge_status_recheck"
       ]
+    },
+    {
+      "package": "internal/tools/mergerequests",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id",
+      "identifiers": {
+        ":project_id": 2
+      }
     },
     {
       "package": "internal/tools/mergerequests",

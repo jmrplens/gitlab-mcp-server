@@ -1,6 +1,6 @@
 # gitlab-mcp-server. Medium Reference
 
-> Version 3.8.0 | up to 1636 tools | 34 base meta-tools; 53 self-managed enterprise meta-tools; 54 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
+> Version 3.8.0 | up to 1637 tools | 34 base meta-tools; 53 self-managed enterprise meta-tools; 54 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
 
 Every tool and action with its description, without the per-action JSON schemas.
 Fetch the exact schema for one action from `gitlab://tools/{id}`, or read llms-full.txt for the complete schemas.
@@ -173,7 +173,7 @@ Actions (26): artifacts, artifacts_tree, cancel, delete_artifacts, delete_projec
 
 Manage GitLab merge request lifecycle plus approval rules and settings, time tracking, subscriptions, context commits, MR dependencies (blocking MRs), todos, related issues, award emoji, and resource events.
 
-Actions (67): approval_config, approval_reset, approval_rule_create, approval_rule_delete, approval_rule_get, approval_rule_update, approval_rules, approval_settings_group_get, approval_settings_group_update, approval_settings_mr_get, approval_settings_project_get, approval_settings_project_update, approval_state, approve, blockees_list, cancel_auto_merge, code_review_analytics, commits, context_commits_create, context_commits_delete, context_commits_list, create, create_ci_config, create_pipeline, create_todo, delete, dependencies_list, dependency_create, dependency_delete, dependency_get, emoji_mr_create, emoji_mr_delete, emoji_mr_get, emoji_mr_list, emoji_mr_note_create, emoji_mr_note_delete, emoji_mr_note_get, emoji_mr_note_list, event_mr_label_get, event_mr_label_list, event_mr_milestone_get, event_mr_milestone_list, event_mr_state_get, event_mr_state_list, get, issues_closed, legacy_approvals_required_set, legacy_changes, list, list_global, list_group, merge, merge_ref, participants, pipelines, rebase, related_issues, reviewers, spent_time_add, spent_time_reset, subscribe, time_estimate_reset, time_estimate_set, time_stats, unapprove, unsubscribe, update
+Actions (68): approval_config, approval_reset, approval_rule_create, approval_rule_delete, approval_rule_get, approval_rule_update, approval_rules, approval_settings_group_get, approval_settings_group_update, approval_settings_mr_get, approval_settings_project_get, approval_settings_project_update, approval_state, approve, blockees_list, cancel_auto_merge, code_review_analytics, commits, context_commits_create, context_commits_delete, context_commits_list, create, create_ci_config, create_pipeline, create_todo, delete, dependencies_list, dependency_create, dependency_delete, dependency_get, emoji_mr_create, emoji_mr_delete, emoji_mr_get, emoji_mr_list, emoji_mr_note_create, emoji_mr_note_delete, emoji_mr_note_get, emoji_mr_note_list, event_mr_label_get, event_mr_label_list, event_mr_milestone_get, event_mr_milestone_list, event_mr_state_get, event_mr_state_list, get, issues_closed, legacy_approvals_required_set, legacy_changes, list, list_global, list_group, merge, merge_ref, participants, pipelines, rebase, related_issues, rerequest_review, reviewers, spent_time_add, spent_time_reset, subscribe, time_estimate_reset, time_estimate_set, time_stats, unapprove, unsubscribe, update
 
 ### gitlab_model_registry
 
@@ -463,7 +463,7 @@ Actions (28): ai_detection_update, archive_export_create, archive_export_downloa
 
 ## Individual Tools
 
-Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1636 tools, one per operation.
+Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1637 tools, one per operation.
 
 - gitlab_access_request_approve_group: Approve a pending group access request, granting the user membership at access_level, or Developer when it is left out.
 - gitlab_access_request_approve_project: Approve a pending project access request, granting the user membership at access_level, or Developer when it is left out.
@@ -1469,6 +1469,7 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1636 tools, one per operation
 - gitlab_mr_raw_diffs: Get the raw unified-diff output for a merge request in plain-text git-apply format.
 - gitlab_mr_rebase: Rebase a merge request's source branch onto its target.
 - gitlab_mr_related_issues: List issues related to a merge request. Returns: issues with state, labels, assignees, and web URL plus pagination metadata.
+- gitlab_mr_rerequest_review: Re-request a review from a user who is already a reviewer of a merge request, which removes the approval the user gave.
 - gitlab_mr_reset_spent_time: Reset a merge request's spent time.
 - gitlab_mr_reset_time_estimate: Clear a merge request's time estimate.
 - gitlab_mr_reviewers: List the reviewers of a merge request. Returns: reviewer users with username, name, state, locked flag, public email, review state and assignment time, with pag...

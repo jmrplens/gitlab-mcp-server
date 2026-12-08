@@ -20,11 +20,11 @@
 
 | Metric                                                |  Value |
 | ----------------------------------------------------- | -----: |
-| Total test functions                                  | 25,927 |
-| Unit test functions                                   | 23,890 |
+| Total test functions                                  | 25,932 |
+| Unit test functions                                   | 23,895 |
 | E2E test functions                                    |  2,037 |
 | cmd test functions                                    |  6,284 |
-| Test files (internal/)                                |    966 |
+| Test files (internal/)                                |    967 |
 | Test files (cmd/)                                     |    532 |
 | Test files (test/e2e/)                                |    523 |
 | Tool sub-packages tested                              |    205 |
@@ -39,7 +39,7 @@
 | -------------------------------------- | -----: | ----: |
 | `TestFunc_Scenario` (2-part)           | 14,449 | 55.7% |
 | `TestFunc` (no underscore)             |    962 |  3.7% |
-| `TestFunc_Scenario_Expected` (3+ part) | 10,516 | 40.6% |
+| `TestFunc_Scenario_Expected` (3+ part) | 10,521 | 40.6% |
 
 ## Test Distribution
 
@@ -49,10 +49,10 @@
 | ----------------------- | -------------: | ---------: | ----------------------------------------------------------------------------------------------- |
 | Core packages           |          4,461 |        279 | shared runtime packages such as config, GitLab client, OAuth, resources, prompts, and utilities |
 | Tools orchestration     |            471 |         17 | registration, meta-tool dispatch, safe mode, validation, markdown, and routing tests            |
-| Tool sub-packages (205) |         12,674 |        670 | domain-specific GitLab tool handlers                                                            |
+| Tool sub-packages (205) |         12,679 |        671 | domain-specific GitLab tool handlers                                                            |
 | E2E integration         |          2,037 |        523 | build-tagged; only test/e2e/gitlab and test/e2e/orbit need a real instance                      |
 | cmd packages            |          6,284 |        532 | server entry point and developer command utilities                                              |
-| **Total**               |     **25,927** |  **2,021** |                                                                                                 |
+| **Total**               |     **25,932** |  **2,022** |                                                                                                 |
 
 ### Core Packages
 
@@ -101,7 +101,7 @@
 | Sub-package       | Tests | Coverage | Tools |
 | ----------------- | ----: | -------: | ----: |
 | projects          |   569 |    99.9% |    68 |
-| mergerequests     |   381 |    99.3% |    36 |
+| mergerequests     |   386 |    99.3% |    37 |
 | groups            |   365 |    99.8% |    44 |
 | users             |   347 |    99.6% |    62 |
 | dynamic           |   329 |    99.9% |     2 |
@@ -251,7 +251,7 @@
 | markdown                 |         10 |          1 |   100.0% |         1 |
 | memberroles              |         70 |          5 |    99.0% |         9 |
 | members                  |         81 |          4 |    99.6% |         7 |
-| mergerequests            |        381 |         11 |    99.3% |        36 |
+| mergerequests            |        386 |         12 |    99.3% |        37 |
 | mergetrains              |         27 |          2 |   100.0% |         4 |
 | metadata                 |         11 |          1 |   100.0% |         1 |
 | milestones               |        100 |          2 |   100.0% |         9 |
@@ -338,7 +338,7 @@
 | workitems                |        148 |          6 |   100.0% |         6 |
 | workitemsavedviews       |         63 |          4 |   100.0% |         7 |
 | zoekt                    |         11 |          2 |   100.0% |         6 |
-| **Total**                | **12,674** |    **670** |          | **1,640** |
+| **Total**                | **12,679** |    **671** |          | **1,641** |
 
 </details>
 

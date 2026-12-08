@@ -1251,6 +1251,7 @@ var declaredUnsurfaced = slices.Concat([]sentDeclaration{ //nolint:gochecknoglob
 	{Package: repositorySubmodulesPkg, Entity: "API::Entities::TreeObject", Field: declaredSegment, Category: categoryReadForItsOwnUse, Reason: reasonSubmoduleTreeLookup},
 	{Package: repositorySubmodulesPkg, Entity: projectWithAccessEntity, Field: declaredSegment, Category: categoryReadForItsOwnUse, Reason: reasonSubmoduleSuperproject},
 	{Package: toolsDir + "/terraformstates", Entity: projectWithAccessEntity, Field: declaredSegment, Category: categoryReadForItsOwnUse, Reason: reasonTerraformStateProjectPath},
+	{Package: mergeRequestsPkg, Entity: projectWithAccessEntity, Field: declaredSegment, Category: categoryReadForItsOwnUse, Reason: reasonReRequestReviewProjectPath},
 	{Package: eventsPkg, Entity: projectWithAccessEntity, Field: declaredSegment, Category: categoryReadForItsOwnUse, Reason: reasonEventProjectLookup},
 	{Package: usersPkg, Entity: projectWithAccessEntity, Field: declaredSegment, Category: categoryReadForItsOwnUse, Reason: reasonEventProjectLookup},
 
@@ -1450,6 +1451,14 @@ const reasonDraftNotePositionVersion = "mr_review.draft_note_update sends a body
 const reasonTerraformStateProjectPath = "internal/tools/terraformstates reads the project (GET /projects/:id, in " +
 	"stateProjectPath) only when project_id is numeric, for the path_with_namespace GitLab's GraphQL project field needs, " +
 	"since that field takes no ID, and publishes nothing else of the answer. project.get is the action that answers with a " +
+	"project."
+
+// reasonReRequestReviewProjectPath answers the project the merge request
+// package reads to name it to client-go's re-request of a review.
+const reasonReRequestReviewProjectPath = "internal/tools/mergerequests reads the project (GET /projects/:id, in " +
+	"reviewProjectPath) only when merge_request.rerequest_review is given a numeric project_id, for the " +
+	"path_with_namespace client-go's ReRequestMergeRequestReview and GitLab's mergeRequestReviewerRereview mutation take, " +
+	"since neither takes an ID, and publishes nothing else of the answer. project.get is the action that answers with a " +
 	"project."
 
 // reasonEventProjectLookup answers the project the two contribution listings

@@ -873,7 +873,9 @@ func assertCatalogMissingAction(t *testing.T, catalog *actioncatalog.Catalog, ac
 
 const (
 	// expectedBaseDynamicCatalogActions identifies the expected base (Free tier)
-	// dynamic catalog actions. 1147 = 1128 + the nineteen Free actions of
+	// dynamic catalog actions. 1148 = 1147 +
+	// merge_request.rerequest_review (Free, client-go v3.62.0). The 1147
+	// was 1128 + the nineteen Free actions of
 	// R-ROUTE layer S7: admin.ssh_cert_list, ssh_cert_create, ssh_cert_delete,
 	// token_identify, token_revoke, system_hook_set_custom_header,
 	// system_hook_delete_custom_header, topic_merge,
@@ -981,9 +983,10 @@ const (
 	// 858 was 872 −11 group webhooks −3 MR dependencies gated to Premium
 	// (group_webhooks.md and merge request dependencies are
 	// Premium/Ultimate). See cmd/audit_edition_tier.
-	expectedBaseDynamicCatalogActions = 1147
+	expectedBaseDynamicCatalogActions = 1148
 	// expectedEnterpriseDynamicCatalogActions identifies the expected enterprise dynamic catalog actions constant used by this package.
-	// 1609 = 1617 - the eight group.credential_* actions of the group
+	// 1610 = 1609 + merge_request.rerequest_review (Free, client-go
+	// v3.62.0). The 1609 = 1617 - the eight group.credential_* actions of the group
 	// credentials inventory, which GitLab.com alone serves
 	// (ee/lib/api/manage/groups.rb) and the catalog withholds from a
 	// self-managed instance since issue 2002 (GitLabDotComOnly; the GitLab.com
@@ -1102,9 +1105,10 @@ const (
 	// 1069 + 7 work item saved view actions (get/list/create/update/
 	// delete/subscribe/unsubscribe, Free, client-go v2.62.0)
 	// + 1 Dependency Firewall package evaluation (Premium).
-	expectedEnterpriseDynamicCatalogActions = 1609
+	expectedEnterpriseDynamicCatalogActions = 1610
 	// expectedGitLabComEnterpriseCatalogActions identifies the expected GitLab com enterprise catalog actions constant used by this package.
-	// 1640 = 1620 + the twenty admin actions of search and indexing in
+	// 1641 = 1640 + merge_request.rerequest_review (Free, client-go
+	// v3.62.0). The 1640 = 1620 + the twenty admin actions of search and indexing in
 	// R-ROUTE layer S8 (see the self-managed enterprise count). The 1620 was
 	// 1583 + the thirty-seven actions of R-ROUTE layer S7 (see the
 	// self-managed enterprise count). The 1583 was 1551 + the thirty-two
@@ -1154,7 +1158,7 @@ const (
 	// + 12 achievement actions (Free, client-go v2.64.0), and the 1083 was
 	// 1075 + 7 work item saved view actions (Free, client-go v2.62.0)
 	// + 1 Dependency Firewall package evaluation (Premium).
-	expectedGitLabComEnterpriseCatalogActions = 1640
+	expectedGitLabComEnterpriseCatalogActions = 1641
 )
 
 // TestActionCatalog_BaselineCountsDoNotRegress covers ActionCatalog with table-driven subtests for baseline counts do not regress.
