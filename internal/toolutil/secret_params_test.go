@@ -623,6 +623,62 @@ func embedSideBySide(first, second reflect.Type) reflect.Type {
 	})
 }
 
+// TestRedactSecretParams_URLListsAndNamedURLs verifies the URL readings the
+// tag modes share: a by_name value under a name that says it is a URL has its
+// credentials redacted though the name is not a credential's, a
+// comma-separated list of URLs is redacted address by address, a comma with
+// an @ after it that is not such a list is redacted whole, and a comma inside
+// a query value leaves the URL read as one.
+func TestRedactSecretParams_URLListsAndNamedURLs(t *testing.T) {
+	rt := reflect.TypeFor[secretModesInput]()
+	tests := []struct {
+		name   string
+		params map[string]any
+		want   map[string]any
+	}{
+		{
+			name: "by name redacts the credentials of a URL whose name says it is one",
+			params: map[string]any{"inputs": []any{
+				map[string]any{"name": "remote_url", "value": "https://user:secret@example.com/repo.git"},
+				map[string]any{"name": "home_page_url", "value": "https://example.com"},
+				map[string]any{"name": "settings", "value": map[string]any{"token": "t", "region": "eu"}},
+			}},
+			want: map[string]any{"inputs": []any{
+				map[string]any{"name": "remote_url", "value": "https://REDACTED@example.com/repo.git"},
+				map[string]any{"name": "home_page_url", "value": "https://example.com"},
+				map[string]any{"name": "settings", "value": map[string]any{"token": RedactedSecretValue, "region": "eu"}},
+			}},
+		},
+		{
+			name:   "url list redacts each address",
+			params: map[string]any{"remote": "https://a.example.com/, https://user:secret@b.example.com/?k=v"},
+			want:   map[string]any{"remote": "https://a.example.com/, https://REDACTED@b.example.com/?k=REDACTED"},
+		},
+		{
+			name:   "url list with no credential",
+			params: map[string]any{"remote": "https://a.example.com/,https://b.example.com/"},
+			want:   map[string]any{"remote": "https://a.example.com/,https://b.example.com/"},
+		},
+		{
+			name:   "url with a comma and an at sign after it that is not a list",
+			params: map[string]any{"remote": "https://a.example.com/,user:secret@b.example.com/"},
+			want:   map[string]any{"remote": RedactedSecretValue},
+		},
+		{
+			name:   "url with a comma in a query value",
+			params: map[string]any{"remote": "https://a.example.com/r?ids=1,2"},
+			want:   map[string]any{"remote": "https://a.example.com/r?ids=REDACTED"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := RedactSecretParams(rt, tt.params); !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("RedactSecretParams() = %#v, want %#v", got, tt.want)
+			}
+		})
+	}
+}
+
 // TestRedactSecretParams_PromotedNames_FollowDominance verifies a JSON name
 // is redacted as the field encoding/json decodes it into: the shallowest one,
 // so a tagged field of the struct itself is redacted whole even when a deeper

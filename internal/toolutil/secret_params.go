@@ -595,15 +595,21 @@ func redactSecretValue(value any, node *secretNode) (any, bool) {
 // redactStructMembers redacts the members of an object the struct node
 // describes: a declared member as its field's node describes it, one tagged
 // [SecretTagByName] whole when the object's name member reads as a
-// credential, and a member the struct does not declare as a free-form
-// object's member ([redactNamedMember]).
+// credential and otherwise as a free-form member under that name, so a
+// remote_url's user information is redacted as it would be in a free-form
+// map, and a member the struct does not declare as a free-form object's
+// member ([redactNamedMember]).
 func redactStructMembers(object map[string]any, node *secretNode) (any, bool) {
 	return redactSecretMembers(object, func(key string, item any) (any, bool) {
 		child := node.member(key)
 		switch {
 		case child != nil && child.byName:
-			if emptySecretValue(item) || !IsCredentialName(objectMemberText(object, secretNameMember)) {
+			if emptySecretValue(item) {
 				return item, false
+			}
+			name := objectMemberText(object, secretNameMember)
+			if !IsCredentialName(name) {
+				return redactNamedMember(name, item)
 			}
 			return RedactedSecretValue, true
 		case child != nil:
@@ -726,7 +732,61 @@ func credentialCarrierValue(name string, value any) bool {
 // oauth2:glpat-...@gitlab.com/g/r.git whose token lands in the opaque part,
 // and one with no host whose text holds an @, such as glpat-...@gitlab.com/r
 // or https:/user:token@host/r, whose user information lands in the path.
+//
+// A comma-separated list of URLs, which GitLab takes for a setting such as
+// elasticsearch_url, would parse as one URL whose path holds the rest, so a
+// second address's user information would pass. A value whose comma-separated
+// parts each name a scheme (://) is redacted part by part; one with a comma
+// and an @ after it that is not such a list is redacted whole, since where its
+// credential ends cannot be told; and any other value with a comma, such as a
+// query value 1,2, is read as the one URL it is.
 func redactURLCredentials(raw string) (any, bool) {
+	if _, after, listed := strings.Cut(raw, ","); listed {
+		parts := strings.Split(raw, ",")
+		if everyPartNamesAScheme(parts) {
+			return redactURLList(raw, parts)
+		}
+		if strings.Contains(after, "@") {
+			return RedactedSecretValue, true
+		}
+	}
+	return redactOneURL(raw)
+}
+
+// everyPartNamesAScheme reports whether every part of a comma-separated
+// value names a scheme, which is what makes it a list of URLs.
+func everyPartNamesAScheme(parts []string) bool {
+	for _, part := range parts {
+		if !strings.Contains(part, "://") {
+			return false
+		}
+	}
+	return true
+}
+
+// redactURLList redacts each URL of raw, the comma-separated list parts
+// splits, keeping the white space around each, and joins them back.
+func redactURLList(raw string, parts []string) (any, bool) {
+	changed := false
+	for i, part := range parts {
+		trimmed := strings.TrimSpace(part)
+		redacted, did := redactOneURL(trimmed)
+		if !did {
+			continue
+		}
+		start := strings.Index(part, trimmed)
+		parts[i] = part[:start] + redacted + part[start+len(trimmed):]
+		changed = true
+	}
+	if !changed {
+		return raw, false
+	}
+	return strings.Join(parts, ","), true
+}
+
+// redactOneURL redacts the credentials of one URL as [redactURLCredentials]
+// describes.
+func redactOneURL(raw string) (string, bool) {
 	parsed, err := url.Parse(raw)
 	if err != nil || parsed.Opaque != "" || (parsed.Host == "" && strings.Contains(raw, "@")) {
 		return RedactedSecretValue, true

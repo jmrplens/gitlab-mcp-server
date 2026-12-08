@@ -85,7 +85,7 @@ type UpstreamListInput struct {
 // the credentials it would use.
 type UpstreamTestURLInput struct {
 	GroupID  toolutil.StringOrInt `json:"group_id" jsonschema:"Top-level group ID or URL-encoded full path,required"`
-	URL      string               `json:"url" jsonschema:"URL of the upstream registry to test,required"`
+	URL      string               `json:"url" jsonschema:"URL of the upstream registry to test,required" secret:"url"`
 	Username string               `json:"username,omitempty" jsonschema:"Username for the upstream, sent with password"`
 	Password string               `json:"password,omitempty" jsonschema:"Password or token for the upstream, sent with username" secret:"true"`
 }
@@ -94,7 +94,7 @@ type UpstreamTestURLInput struct {
 // its stored URL and credentials.
 type UpstreamTestInput struct {
 	UpstreamID int64  `json:"upstream_id" jsonschema:"Upstream ID,required"`
-	URL        string `json:"url,omitempty" jsonschema:"URL to test in place of the stored one"`
+	URL        string `json:"url,omitempty" jsonschema:"URL to test in place of the stored one" secret:"url"`
 	Username   string `json:"username,omitempty" jsonschema:"Username to test in place of the stored one"`
 	Password   string `json:"password,omitempty" jsonschema:"Password to test in place of the stored one" secret:"true"`
 }
@@ -104,7 +104,7 @@ type UpstreamTestInput struct {
 type ContainerUpstreamCreateInput struct {
 	RegistryID         int64  `json:"registry_id" jsonschema:"Container virtual registry ID,required"`
 	Name               string `json:"name" jsonschema:"Name of the upstream,required"`
-	URL                string `json:"url" jsonschema:"URL of the upstream container registry,required"`
+	URL                string `json:"url" jsonschema:"URL of the upstream container registry,required" secret:"url"`
 	Description        string `json:"description,omitempty" jsonschema:"Description of the upstream"`
 	Username           string `json:"username,omitempty" jsonschema:"Username for the upstream, sent with password"`
 	Password           string `json:"password,omitempty" jsonschema:"Password or token for the upstream, sent with username" secret:"true"`
@@ -117,7 +117,7 @@ type ContainerUpstreamUpdateInput struct {
 	UpstreamID         int64   `json:"upstream_id" jsonschema:"Upstream ID,required"`
 	Name               *string `json:"name,omitempty" jsonschema:"New name, not blank"`
 	Description        *string `json:"description,omitempty" jsonschema:"New description"`
-	URL                *string `json:"url,omitempty" jsonschema:"New URL, not blank"`
+	URL                *string `json:"url,omitempty" jsonschema:"New URL, not blank" secret:"url"`
 	Username           *string `json:"username,omitempty" jsonschema:"New username"`
 	Password           *string `json:"password,omitempty" jsonschema:"New password or token" secret:"true"`
 	CacheValidityHours *int64  `json:"cache_validity_hours,omitempty" jsonschema:"New cache validity in hours"`
@@ -128,7 +128,7 @@ type ContainerUpstreamUpdateInput struct {
 type MavenUpstreamCreateInput struct {
 	RegistryID                 int64  `json:"registry_id" jsonschema:"Maven virtual registry ID,required"`
 	Name                       string `json:"name" jsonschema:"Name of the upstream,required"`
-	URL                        string `json:"url" jsonschema:"URL of the upstream Maven repository,required"`
+	URL                        string `json:"url" jsonschema:"URL of the upstream Maven repository,required" secret:"url"`
 	Description                string `json:"description,omitempty" jsonschema:"Description of the upstream"`
 	Username                   string `json:"username,omitempty" jsonschema:"Username for the upstream, sent with password"`
 	Password                   string `json:"password,omitempty" jsonschema:"Password or token for the upstream, sent with username" secret:"true"`
@@ -141,7 +141,7 @@ type MavenUpstreamUpdateInput struct {
 	UpstreamID                 int64   `json:"upstream_id" jsonschema:"Upstream ID,required"`
 	Name                       *string `json:"name,omitempty" jsonschema:"New name, not blank"`
 	Description                *string `json:"description,omitempty" jsonschema:"New description"`
-	URL                        *string `json:"url,omitempty" jsonschema:"New URL, not blank"`
+	URL                        *string `json:"url,omitempty" jsonschema:"New URL, not blank" secret:"url"`
 	Username                   *string `json:"username,omitempty" jsonschema:"New username"`
 	Password                   *string `json:"password,omitempty" jsonschema:"New password or token" secret:"true"`
 	CacheValidityHours         *int64  `json:"cache_validity_hours,omitempty" jsonschema:"New cache validity in hours"`

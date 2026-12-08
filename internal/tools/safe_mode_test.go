@@ -696,11 +696,13 @@ var secretDescriptionPhrases = []string{
 // secretURLDeclarers are the words of an input type's package-qualified name
 // (systemhooks.AddInput, projects.ConfigurePullMirrorInput) that make a URL it
 // takes one that can authenticate: a mirror's remote, an import's source, an
-// export's upload destination and a webhook's receiver, which GitLab stores
+// export's upload destination, a webhook's receiver, which GitLab stores
 // encrypted because its user, query or path often carries the receiver's
-// token. The package counts, since a package such as bulkimports or
-// systemhooks is about the one thing its types' names leave unsaid.
-var secretURLDeclarers = []string{"mirror", "import", "export", "upload", "hook"}
+// token, and a virtual registry's upstream, the remote registry GitLab pulls
+// from with whatever credentials its URL holds. The package counts, since a
+// package such as bulkimports or systemhooks is about the one thing its types'
+// names leave unsaid.
+var secretURLDeclarers = []string{"mirror", "import", "export", "upload", "hook", "upstream"}
 
 // credentialFieldReason returns why the field of declaring, spelt jsonName,
 // reads as carrying a credential, and "" when it does not. A field that cannot
