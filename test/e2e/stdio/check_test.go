@@ -136,22 +136,32 @@ func TestCheck_AFailingFirstCall_ExitsOneNamingTheCause(t *testing.T) {
 	}))
 	t.Cleanup(refusing.Close)
 
+	// Every exit 1 names its cause after this prefix, which a script matches.
+	const failed = "gitlab-mcp-server --check failed: "
+	const startRefusal = failed + "a stdio start refuses this command line or environment"
+	retired := baseEnv(startFakeGitLab(t).URL)
+	retired["GITLAB_READ_ONLY"] = "true"
 	cases := []struct {
 		name string
 		env  map[string]string
 		args []string
-		want string
+		want []string
 	}{
-		{name: "a token the instance refuses", env: baseEnv(refusing.URL), want: "refused GITLAB_TOKEN with HTTP 401"},
+		{name: "a token the instance refuses", env: baseEnv(refusing.URL), want: []string{failed, "refused GITLAB_TOKEN with HTTP 401"}},
 		{
 			name: "no token at all",
 			env:  map[string]string{"GITLAB_URL": refusing.URL},
-			want: "the configuration does not load",
+			want: []string{failed + "the configuration does not load"},
 		},
 		{
 			name: "a flag withholding tools, which a stdio start refuses",
 			env:  baseEnv(startFakeGitLab(t).URL), args: []string{"--read-only"},
-			want: `"flag":"--read-only"`,
+			want: []string{`"flag":"--read-only"`, startRefusal},
+		},
+		{
+			name: "a retired variable withholding tools, which a stdio start refuses",
+			env:  retired,
+			want: []string{"GITLAB_READ_ONLY", startRefusal},
 		},
 	}
 	for _, tc := range cases {
@@ -160,8 +170,10 @@ func TestCheck_AFailingFirstCall_ExitsOneNamingTheCause(t *testing.T) {
 			if run.code != 1 {
 				t.Fatalf("exit = %d, want 1\nstdout: %s\nstderr: %s", run.code, run.stdout, run.stderr)
 			}
-			if !strings.Contains(run.stderr, tc.want) {
-				t.Errorf("stderr does not name %q:\n%s", tc.want, run.stderr)
+			for _, want := range tc.want {
+				if !strings.Contains(run.stderr, want) {
+					t.Errorf("stderr does not name %q:\n%s", want, run.stderr)
+				}
 			}
 			if run.stdout != "" {
 				t.Errorf("a check that failed printed on stdout:\n%s", run.stdout)

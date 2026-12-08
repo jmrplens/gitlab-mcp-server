@@ -290,8 +290,10 @@ func TestRunCheck_AnInstanceThatNeverAnswers_EndsWithinTheDetectionBound(t *test
 // TestRunCheckCommand_ExitStatus covers what the command line gets back: 0
 // and the report on stdout for a working configuration, 1 and the cause on
 // stderr for one that does not work, and 2 for a command line that resolves
-// to HTTP mode, which has no configured credential to check.
+// to HTTP mode, which has no configured credential to check, with advice that
+// names what made it HTTP: a flag, or --transport=auto reading stdin.
 func TestRunCheckCommand_ExitStatus(t *testing.T) {
+	const nullStdin = "stdin is /dev/null, so no client is speaking to this process"
 	cases := []struct {
 		name       string
 		choice     transportDecision
@@ -305,7 +307,15 @@ func TestRunCheckCommand_ExitStatus(t *testing.T) {
 			name: "a refused token", gitlab: &checkGitLab{userStatus: http.StatusUnauthorized},
 			wantExit: checkExitFailed, wantStderr: "gitlab-mcp-server --check failed: ",
 		},
-		{name: "HTTP mode", choice: transportDecision{HTTP: true}, gitlab: &checkGitLab{}, wantExit: checkExitMisusage, wantStderr: checkHTTPRefusal},
+		{
+			name: "HTTP mode a flag asked for", choice: transportDecision{HTTP: true}, gitlab: &checkGitLab{},
+			wantExit: checkExitMisusage, wantStderr: "run --check without --http or --transport=http, and use --probe",
+		},
+		{
+			name: "HTTP mode --transport=auto inferred", choice: transportDecision{HTTP: true, Inference: nullStdin}, gitlab: &checkGitLab{},
+			wantExit:   checkExitMisusage,
+			wantStderr: "--transport=auto chose HTTP because " + nullStdin + ", so run --check with --transport=stdio or with a stdin, and use --probe",
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -363,34 +373,45 @@ func TestRunCheckCommand_LogsAtWarnUnlessALevelIsSet(t *testing.T) {
 // --check beside flags only HTTP mode reads: one whose value is a setting is
 // named at WARN and the check still runs, and one that withholds part of what
 // the server serves refuses the check as it refuses a stdio start (issue
-// 1045), so --check never passes a command line the server would not run.
+// 1045), so --check never passes a command line the server would not run. A
+// refusal of the start's names the flag or variable in its ERROR line and the
+// cause after the prefix every exit 1 carries, which a script matches.
 func TestMain_Check_ReportsTheStartupLinesAndTheirRefusals(t *testing.T) {
+	const startRefusal = checkFailedPrefix + checkStartupRefusal
 	cases := []struct {
 		name       string
 		args       []string
+		env        map[string]string
 		wantExits  []int
-		wantStderr string
+		wantStderr []string
 	}{
-		{name: "a setting stdio does not read", args: []string{"-check", "-rate-limit-rps", "5"}, wantExits: []int{0}, wantStderr: "--rate-limit-rps"},
-		{name: "a flag withholding tools", args: []string{"-check", "-read-only"}, wantExits: []int{1}, wantStderr: `"flag":"--read-only"`},
-		{name: "HTTP mode", args: []string{"-check", "-http"}, wantExits: []int{2}, wantStderr: "--check verifies the configuration a stdio server runs with"},
+		{name: "a setting stdio does not read", args: []string{"-check", "-rate-limit-rps", "5"}, wantExits: []int{0}, wantStderr: []string{"--rate-limit-rps"}},
+		{name: "a flag withholding tools", args: []string{"-check", "-read-only"}, wantExits: []int{1}, wantStderr: []string{`"flag":"--read-only"`, startRefusal}},
+		{
+			name: "a retired variable withholding tools", args: []string{"-check"}, env: map[string]string{"GITLAB_READ_ONLY": "true"},
+			wantExits: []int{1}, wantStderr: []string{"GITLAB_READ_ONLY", startRefusal},
+		},
+		{name: "HTTP mode", args: []string{"-check", "-http"}, wantExits: []int{2}, wantStderr: []string{"--check verifies the configuration a stdio server runs with"}},
 		{
 			name: "a profile listener on every interface", args: []string{"-check", "-pprof-addr", "0.0.0.0:6060"},
-			wantExits: []int{1}, wantStderr: "0.0.0.0 is not a loopback address",
+			wantExits: []int{1}, wantStderr: []string{"0.0.0.0 is not a loopback address"},
 		},
 		{
 			name: "a telemetry identity policy the server does not know", args: []string{"-check", "-telemetry", "-telemetry-identity", "bogus"},
-			wantExits: []int{1}, wantStderr: "a stdio start refuses this configuration",
+			wantExits: []int{1}, wantStderr: []string{"a stdio start refuses this configuration"},
 		},
 		{
 			name: "a telemetry identity rotation that does not parse", args: []string{"-check", "-telemetry", "-telemetry-identity-rotation", "often"},
-			wantExits: []int{1}, wantStderr: "a stdio start refuses this configuration",
+			wantExits: []int{1}, wantStderr: []string{"a stdio start refuses this configuration"},
 		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			withFreshFlagSet(t)
 			checkEnv(t, (&checkGitLab{}).start(t))
+			for key, value := range tc.env {
+				t.Setenv(key, value)
+			}
 			keepDefaultLogger(t)
 
 			var exits []int
@@ -407,8 +428,10 @@ func TestMain_Check_ReportsTheStartupLinesAndTheirRefusals(t *testing.T) {
 			if !slices.Equal(exits, tc.wantExits) {
 				t.Fatalf("exit codes = %v, want %v\nstderr: %s", exits, tc.wantExits, logged)
 			}
-			if !strings.Contains(logged, tc.wantStderr) {
-				t.Errorf("stderr does not carry %s:\n%s", tc.wantStderr, logged)
+			for _, want := range tc.wantStderr {
+				if !strings.Contains(logged, want) {
+					t.Errorf("stderr does not carry %s:\n%s", want, logged)
+				}
 			}
 			if passed := strings.Contains(printed, "serves tools"); passed != slices.Equal(tc.wantExits, []int{0}) {
 				t.Errorf("report printed = %v for exits %v:\n%s", passed, tc.wantExits, printed)

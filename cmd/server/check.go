@@ -32,13 +32,36 @@ const (
 	checkExitMisusage = 2
 )
 
+// checkFailedPrefix opens every cause an exit 1 of --check names on stderr,
+// the prefix the documentation tells a script to match.
+const checkFailedPrefix = "gitlab-mcp-server --check failed: "
+
+// checkStartupRefusal is the cause --check names when a stdio start refuses
+// the command line or the environment before it reads the configuration: a
+// flag only HTTP mode reads that withholds part of what the server serves, or
+// a retired variable that did. The ERROR line written just before it names the
+// flag or the variable, which the cause does not repeat.
+const checkStartupRefusal = "a stdio start refuses this command line or environment: the ERROR line above names the flag or variable"
+
 // checkHTTPRefusal is what --check answers when the transport resolves to
 // HTTP. An HTTP deployment takes each caller's token with the request, so it
 // has no configured credential for a first call to be made with, and its
 // listener is checked from outside with --probe.
-const checkHTTPRefusal = "--check verifies the configuration a stdio server runs with, and this command line resolves to HTTP mode, " +
-	"which takes each caller's token with the request and so has no configured credential to check: run --check without " +
-	"--http or --transport=http, and use --probe to ask a running HTTP server's /health"
+//
+// The advice names what made the command line HTTP: --http or
+// --transport=http, or --transport=auto reading the null device on stdin, in
+// which case the observation it decided on is given, so a script that runs
+// --check that way is not told to drop a flag it never passed.
+func checkHTTPRefusal(choice transportDecision) string {
+	const refusal = "--check verifies the configuration a stdio server runs with, and this command line resolves to HTTP mode, " +
+		"which takes each caller's token with the request and so has no configured credential to check: "
+	const probe = ", and use --probe to ask a running HTTP server's /health"
+	if choice.Inference != "" {
+		return refusal + "--transport=auto chose HTTP because " + choice.Inference +
+			", so run --check with --transport=stdio or with a stdin" + probe
+	}
+	return refusal + "run --check without --http or --transport=http" + probe
+}
 
 // The two steps of the check a test cannot make fail through GitLab, made
 // replaceable so the branches reporting their failure run. The shell is built
@@ -114,7 +137,7 @@ func orUnreadable(value, fallback string) string {
 // startup's progress, which the report on stdout replaces.
 func runCheckCommand(choice transportDecision, hcfg *httpConfig, stdout, stderr io.Writer) int {
 	if choice.HTTP {
-		fmt.Fprintln(stderr, checkHTTPRefusal)
+		fmt.Fprintln(stderr, checkHTTPRefusal(choice))
 		return checkExitMisusage
 	}
 
@@ -126,6 +149,7 @@ func runCheckCommand(choice transportDecision, hcfg *httpConfig, stdout, stderr 
 	slog.SetDefault(slog.New(baseLogHandler))
 
 	if !reportStartupConfiguration(choice, hcfg) {
+		fmt.Fprintln(stderr, checkFailedPrefix+checkStartupRefusal)
 		return checkExitFailed
 	}
 
@@ -133,7 +157,7 @@ func runCheckCommand(choice transportDecision, hcfg *httpConfig, stdout, stderr 
 	defer stop()
 	report, err := runCheck(ctx)
 	if err != nil {
-		fmt.Fprintf(stderr, "gitlab-mcp-server --check failed: %v\n", err)
+		fmt.Fprintf(stderr, "%s%v\n", checkFailedPrefix, err)
 		return checkExitFailed
 	}
 	report.write(stdout)
