@@ -760,7 +760,10 @@ func accessWithheldBelowOwner(ctx context.Context, client *gitlabclient.Client, 
 		Data struct {
 			Group *struct {
 				MaxAccessLevel *struct {
-					IntegerValue int    `json:"integerValue"`
+					// IntegerValue is a pointer because the schema declares it
+					// nullable, and a null read as zero would be NO_ACCESS: an
+					// unknown role must fail rather than skip as below Owner.
+					IntegerValue *int   `json:"integerValue"`
 					StringValue  string `json:"stringValue"`
 				} `json:"maxAccessLevel"`
 				Orbit *struct {
@@ -781,7 +784,7 @@ func accessWithheldBelowOwner(ctx context.Context, client *gitlabclient.Client, 
 		return err
 	}
 	group := answer.Data.Group
-	if group == nil || group.MaxAccessLevel == nil {
+	if group == nil || group.MaxAccessLevel == nil || group.MaxAccessLevel.IntegerValue == nil {
 		return fmt.Errorf("%s: GitLab answered no group, or no role in it", op)
 	}
 	role := group.MaxAccessLevel.StringValue
@@ -794,7 +797,7 @@ func accessWithheldBelowOwner(ctx context.Context, client *gitlabclient.Client, 
 	if group.Orbit.Access != nil {
 		return fmt.Errorf("GitLab, asked again, answered the Orbit access %s for the top-level group %s where the handler reported none: the absent access is the handler's reading", group.Orbit.Access.State, topLevel)
 	}
-	if group.MaxAccessLevel.IntegerValue >= ownerAccessLevel {
+	if *group.MaxAccessLevel.IntegerValue >= ownerAccessLevel {
 		return fmt.Errorf("GitLab.com answered no Orbit access for the top-level group %s to a token with the role %s there, which it reports the access to", topLevel, role)
 	}
 	return fmt.Errorf("%w: this token's role in %s is %s, and Orbit is turned on there", errNotOwner, topLevel, role)
@@ -1656,7 +1659,8 @@ func TestFixtureNamespaceServed_AnIndexTheHandlerDoesNotReport_IsAskedOfGitLabAg
 // gitlab-community answered the fixture account on 2026-12-07 (NO_ACCESS at the
 // root, which a share from a subgroup does not count); an Owner answered no
 // access, an access GitLab answers where the handler reported none, no enabled,
-// Orbit turned off, no group, a server fault and a GraphQL error fail, and an
+// Orbit turned off, no group, a role answered without its integer (which read
+// as zero would pass for NO_ACCESS), a server fault and a GraphQL error fail, and an
 // access the handler reports passes without a second ask. It needs no network
 // and no token.
 func TestTopLevelAccess_AnAccessTheHandlerDoesNotReport_SkipsOnlyBelowTheOwnerRole(t *testing.T) {
@@ -1671,6 +1675,7 @@ func TestTopLevelAccess_AnAccessTheHandlerDoesNotReport_SkipsOnlyBelowTheOwnerRo
 		noEnabled   = `{"data":{"group":{"maxAccessLevel":{"integerValue":30,"stringValue":"DEVELOPER"},"orbit":{"enabled":null,"access":null}}}}`
 		orbitNull   = `{"data":{"group":{"maxAccessLevel":{"integerValue":30,"stringValue":"DEVELOPER"},"orbit":null}}}`
 		turnedOff   = `{"data":{"group":{"maxAccessLevel":{"integerValue":30,"stringValue":"DEVELOPER"},"orbit":{"enabled":false,"access":null}}}}`
+		roleNull    = `{"data":{"group":{"maxAccessLevel":{"integerValue":null,"stringValue":"DEVELOPER"},"orbit":{"enabled":true,"access":null}}}}`
 	)
 	// What the subtest makes of an answer: it passes, skips or fails.
 	const (
@@ -1696,6 +1701,7 @@ func TestTopLevelAccess_AnAccessTheHandlerDoesNotReport_SkipsOnlyBelowTheOwnerRo
 		{name: "no Orbit setting", handler: belowOwner, again: orbitNull, want: fail, wantAsked: true},
 		{name: "Orbit turned off", handler: belowOwner, again: turnedOff, want: fail, wantAsked: true},
 		{name: "no group", handler: belowOwner, again: `{"data":{"group":null}}`, want: fail, wantAsked: true},
+		{name: "a role GitLab answers no integer for", handler: belowOwner, again: roleNull, want: fail, wantAsked: true},
 		{name: "asking GitLab again meets a server fault", handler: belowOwner, againStatus: http.StatusInternalServerError, again: `{"message":"500 Internal Server Error"}`, want: fail, wantAsked: true},
 		{name: "asking GitLab again meets a GraphQL error", handler: belowOwner, again: `{"data":null,"errors":[{"message":"Internal server error"}]}`, want: fail, wantAsked: true},
 		{name: "the access the handler reports to an Owner", handler: withAccess, want: pass},
