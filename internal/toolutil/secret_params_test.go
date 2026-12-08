@@ -655,6 +655,16 @@ func TestRedactSecretParams_URLListsAndNamedURLs(t *testing.T) {
 			want:   map[string]any{"remote": "https://a.example.com/, https://REDACTED@b.example.com/?k=REDACTED"},
 		},
 		{
+			name:   "url whose query value holds a comma and an address",
+			params: map[string]any{"remote": "https://storage.example.com/archive?token=first,https://example.com/SECRET"},
+			want:   map[string]any{"remote": RedactedSecretValue},
+		},
+		{
+			name:   "url whose fragment holds a comma and an address",
+			params: map[string]any{"remote": "https://example.com/cb#t=a,https://example.com/SECRET"},
+			want:   map[string]any{"remote": RedactedSecretValue},
+		},
+		{
 			name:   "url list with no credential",
 			params: map[string]any{"remote": "https://a.example.com/,https://b.example.com/"},
 			want:   map[string]any{"remote": "https://a.example.com/,https://b.example.com/"},

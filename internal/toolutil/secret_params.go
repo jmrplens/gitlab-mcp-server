@@ -736,14 +736,23 @@ func credentialCarrierValue(name string, value any) bool {
 // A comma-separated list of URLs, which GitLab takes for a setting such as
 // elasticsearch_url, would parse as one URL whose path holds the rest, so a
 // second address's user information would pass. A value whose comma-separated
-// parts each name a scheme (://) is redacted part by part; one with a comma
-// and an @ after it that is not such a list is redacted whole, since where its
-// credential ends cannot be told; and any other value with a comma, such as a
-// query value 1,2, is read as the one URL it is.
+// parts each name a scheme (://) is redacted part by part, unless a query or a
+// fragment opens before its last comma, which may be that query's value
+// running on, and then it is redacted whole; one with a comma and an @ after
+// it that is not such a list is redacted whole too, since where its credential
+// ends cannot be told; and any other value with a comma, such as a query value
+// 1,2, is read as the one URL it is.
 func redactURLCredentials(raw string) (any, bool) {
 	if _, after, listed := strings.Cut(raw, ","); listed {
 		parts := strings.Split(raw, ",")
 		if everyPartNamesAScheme(parts) {
+			// A query or a fragment before the last comma may hold that comma
+			// itself, as ?token=a,https://b/c does, so which part is an address
+			// and which the rest of a value cannot be told, and the whole is
+			// redacted rather than split where a value may continue.
+			if strings.ContainsAny(raw[:strings.LastIndex(raw, ",")], "?#") {
+				return RedactedSecretValue, true
+			}
 			return redactURLList(raw, parts)
 		}
 		if strings.Contains(after, "@") {
