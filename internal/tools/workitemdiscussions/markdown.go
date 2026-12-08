@@ -96,7 +96,7 @@ func FormatGroupMarkdown(out GroupOutput) string {
 // did, since GitLab kept no note to show.
 func FormatNoteMarkdown(out NoteOutput) string {
 	if toolutil.QuickActionsOnly(out.QuickActionsStatus) {
-		return formatQuickActionsOnly("Work Item Discussion Note", out.DeletedNoteID, *out.QuickActionsStatus, toolutil.HintAction(actionDiscussionList, hintStepThreads))
+		return formatQuickActionsOnly(resourceThreadNote, out.DeletedNoteID, *out.QuickActionsStatus, toolutil.HintAction(actionDiscussionList, hintStepThreads))
 	}
 	return formatThreadNote(toolutil.DiscussionThreadNoteOutput(out),
 		toolutil.HintAction(actionDiscussionNoteUpdate, hintStepEditThis),
@@ -109,7 +109,7 @@ func FormatNoteMarkdown(out NoteOutput) string {
 // actions ran.
 func FormatNamespaceNoteMarkdown(out NamespaceNoteOutput) string {
 	if toolutil.QuickActionsOnly(out.QuickActionsStatus) {
-		return formatQuickActionsOnly("Work Item Discussion Note", out.DeletedNoteID, *out.QuickActionsStatus, toolutil.HintAction(actionNamespaceDiscussionList, hintStepThreads))
+		return formatQuickActionsOnly(resourceThreadNote, out.DeletedNoteID, *out.QuickActionsStatus, toolutil.HintAction(actionNamespaceDiscussionList, hintStepThreads))
 	}
 	return formatThreadNote(toolutil.DiscussionThreadNoteOutput(out),
 		toolutil.HintAction(actionNamespaceDiscussionNoteUpdate, hintStepEditThis),
@@ -148,7 +148,7 @@ func formatThreadList(threads []Output, pagination toolutil.PaginationOutput, hi
 // formatThreadNote renders one thread note with the next steps given.
 func formatThreadNote(n toolutil.DiscussionThreadNoteOutput, hints ...string) string {
 	return toolutil.FormatNoteMarkdown(n.MarkdownNote(), toolutil.NoteMarkdownOptions{
-		Title:             "Work Item Discussion Note",
+		Title:             resourceThreadNote,
 		IncludeInternal:   true,
 		IncludeResolvable: true,
 		Hints:             hints,
