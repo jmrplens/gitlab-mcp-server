@@ -400,6 +400,11 @@ root. Read with `GITLAB_COM_TOKEN` that day:
   role it reports, `maxAccessLevel`, counts only a membership of the
   group itself, and the account holds none at the root).
 
+By 2026-12-09 the share of `community-projects` no longer held: the account
+read Guest there, inherited from the root, and that group's index answered
+`null`, while `community-members` and `gitlab-org` still read Developer and
+`READY`.
+
 With `ORBIT_FIXTURES_NAMESPACE=gitlab-community/community-members` the
 `FixtureNamespace` group of `TestOrbitLiveGitLabCom` passes 10 of 10, and
 the subtests that read what the setup provisions fail, since no fixture
