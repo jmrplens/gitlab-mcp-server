@@ -749,8 +749,9 @@ func (s *stubGitLab) pipeline(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"id": pathID(r, "pipeline"), "status": nextStatus(&s.pipelineStatuses)})
 }
 
-// stateAnswer answers whatever the test put under the request path, and an
-// update from the script, like a merge request.
+// stateAnswer answers the refusal a test asked for on the request path,
+// otherwise whatever the test put under it, and an update from the script,
+// like a merge request.
 func (s *stubGitLab) stateAnswer(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodPut {
 		s.scriptedRoute(w, r)
@@ -758,6 +759,9 @@ func (s *stubGitLab) stateAnswer(w http.ResponseWriter, r *http.Request) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.refuse(w, r) {
+		return
+	}
 	if answer, ok := s.state[r.URL.Path]; ok {
 		writeJSON(w, http.StatusOK, answer)
 		return

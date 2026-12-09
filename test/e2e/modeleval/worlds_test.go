@@ -28,6 +28,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"os/exec"
 	"slices"
 	"strconv"
 	"strings"
@@ -523,5 +525,92 @@ func assertVerdict(t *testing.T, helper string, err error, wantHas string) {
 	}
 	if !strings.Contains(err.Error(), wantHas) {
 		t.Errorf("%s() = %v, want it to mention %q", helper, err, wantHas)
+	}
+}
+
+// buildWorldFatalEnv names the broken builder [TestBuildWorld_BrokenBuilder_RunsInAChildProcess]
+// builds with, and is set only by a parent test that expects that child to
+// fail.
+const buildWorldFatalEnv = "E2E_MODELEVAL_BUILD_WORLD_FATAL_CASE"
+
+// buildWorldReturned is what a child prints when BuildWorld handed a broken
+// world back instead of ending its test.
+const buildWorldReturned = "BuildWorld returned a world that disagrees with its recipe"
+
+// brokenBuilders are builders that disagree with what their recipe declares,
+// one per promise BuildWorld holds a world to. The recipe asks for its one
+// reserved name and declares neither a Verify nor an interactive world.
+var brokenBuilders = map[string]builder{
+	"facts": {build: func(*harness.Env) World {
+		return World{Facts: map[string][]string{modelcorpus.FactProjectID: {"1"}}}
+	}},
+	"verify": {build: func(*harness.Env) World {
+		return World{
+			Facts:  map[string][]string{modelcorpus.FactServiceAccountUsername: {"svcacct"}},
+			Verify: func(*harness.Env) error { return nil },
+		}
+	}},
+	"interactive": {build: func(*harness.Env) World {
+		return World{
+			Facts:   map[string][]string{modelcorpus.FactServiceAccountUsername: {"svcacct"}},
+			Respond: elicitationResponder("svcacct", nil),
+		}
+	}},
+}
+
+// TestBuildWorld_BrokenBuilder_RunsInAChildProcess builds a recipe with the
+// broken builder a parent test named, and skips when none did, which is every
+// ordinary run.
+func TestBuildWorld_BrokenBuilder_RunsInAChildProcess(t *testing.T) {
+	name := os.Getenv(buildWorldFatalEnv)
+	if name == "" {
+		t.Skip("runs only as the child of a test that expects it to fail")
+	}
+	broken, known := brokenBuilders[name]
+	if !known {
+		t.Fatalf("no broken builder is named %q", name)
+	}
+	builders[modelcorpus.RecipeServiceAccountName] = broken
+	client, _ := commitRecorder(t, 1)
+	BuildWorld(harness.NewDetached(t, client), modelcorpus.RecipeServiceAccountName)
+	t.Error(buildWorldReturned)
+}
+
+// TestBuildWorld_BrokenBuilder_FailsTheTestNamingThePromise holds BuildWorld
+// to each promise it checks a world against: the facts the corpus names, a
+// Verify exactly when the recipe is declared verified, and a responder
+// exactly when it is declared interactive. Each broken builder breaks one,
+// and the failure ends the test that built it, so it runs in a child process,
+// the coverage directory this process was given handed on.
+func TestBuildWorld_BrokenBuilder_FailsTheTestNamingThePromise(t *testing.T) {
+	cases := map[string]string{
+		"facts":       "does not match what the corpus promises: produces nothing for " + modelcorpus.FactServiceAccountUsername,
+		"verify":      "is declared verified=false and built a world with Verify=true",
+		"interactive": "is declared interactive=false and built a world with Respond=true",
+	}
+	for name, want := range cases {
+		t.Run(name, func(t *testing.T) {
+			args := []string{"-test.run=^TestBuildWorld_BrokenBuilder_RunsInAChildProcess$", "-test.count=1"}
+			for _, arg := range os.Args[1:] {
+				if strings.HasPrefix(arg, "-test.gocoverdir=") {
+					args = append(args, arg)
+				}
+			}
+			// #nosec G204 G702 -- the binary is this test binary, and the
+			// arguments are constants plus the coverage flag it was itself
+			// started with.
+			cmd := exec.CommandContext(t.Context(), os.Args[0], args...)
+			cmd.Env = append(os.Environ(), buildWorldFatalEnv+"="+name)
+			out, err := cmd.CombinedOutput()
+			if _, exited := errors.AsType[*exec.ExitError](err); !exited {
+				t.Fatalf("the %q builder did not fail its child test (%v):\n%s", name, err, out)
+			}
+			if strings.Contains(string(out), buildWorldReturned) || !strings.Contains(string(out), want) {
+				t.Errorf("the child printed:\n%s\nwant it to say %q", out, want)
+			}
+		})
+	}
+	if len(cases) != len(brokenBuilders) {
+		t.Errorf("%d cases are checked of the %d broken builders a child can run", len(cases), len(brokenBuilders))
 	}
 }
