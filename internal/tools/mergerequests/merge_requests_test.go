@@ -3152,7 +3152,7 @@ func TestFormatMarkdown_Populated(t *testing.T) {
 		IID: 1, Title: "feat: new login", State: testStateOpened,
 		SourceBranch: testFeatureBranch, TargetBranch: testBranchMain,
 		DetailedMergeStatus: "can_be_merged", Draft: true, HasConflicts: true,
-		Author:    &toolutil.BasicUserOutput{Username: testAuthorAlice},
+		Author:    &toolutil.MergeRequestAuthorOutput{Username: testAuthorAlice},
 		Assignees: []*toolutil.BasicUserOutput{{Username: testAuthorBob}, {Username: testAuthorCarol}},
 		Reviewers: []*toolutil.BasicUserOutput{{Username: "dave"}}, Labels: []string{testLabelBug, "enhancement"},
 		CreatedAt: testCreatedAt, UserNotesCount: 5,
@@ -3226,8 +3226,8 @@ func TestFormatMarkdown_Merged(t *testing.T) {
 func TestFormatListMarkdown_Populated(t *testing.T) {
 	got := FormatListMarkdown(ListOutput{
 		MergeRequests: []Output{
-			{IID: 1, Title: "MR1", State: testStateOpened, Draft: true, Author: &toolutil.BasicUserOutput{Username: testAuthorAlice}, SourceBranch: "a", TargetBranch: "b"},
-			{IID: 2, Title: "MR2", State: testStateMerged, Author: &toolutil.BasicUserOutput{Username: testAuthorBob}, SourceBranch: "c", TargetBranch: "d"},
+			{IID: 1, Title: "MR1", State: testStateOpened, Draft: true, Author: &toolutil.MergeRequestAuthorOutput{Username: testAuthorAlice}, SourceBranch: "a", TargetBranch: "b"},
+			{IID: 2, Title: "MR2", State: testStateMerged, Author: &toolutil.MergeRequestAuthorOutput{Username: testAuthorBob}, SourceBranch: "c", TargetBranch: "d"},
 		},
 		Pagination: toolutil.PaginationOutput{TotalItems: 2},
 	})
@@ -3771,7 +3771,7 @@ func TestFormatListMarkdown_ClickableMRLinks(t *testing.T) {
 	md := FormatListMarkdown(ListOutput{
 		MergeRequests: []Output{
 			{
-				IID: 7, Title: "MR7", State: testStateOpened, Author: &toolutil.BasicUserOutput{Username: testAuthorAlice},
+				IID: 7, Title: "MR7", State: testStateOpened, Author: &toolutil.MergeRequestAuthorOutput{Username: testAuthorAlice},
 				WebURL: "https://gitlab.example.com/mr/7", SourceBranch: "a", TargetBranch: "b",
 			},
 		},
@@ -8785,7 +8785,7 @@ func TestToOutput_EachScalarReadsItsOwnKey(t *testing.T) {
 		{"diverged_commits_count", out.DivergedCommitsCount, int64(8)},
 		{"changes_count", out.ChangesCount, "9"},
 		{"merge_error", out.MergeError, "the error"},
-		{"author", userName(out.Author), "u-author"},
+		{"author", authorName(out.Author), "u-author"},
 		{"assignee", userName(out.Assignee), "u-assignee"},
 		{"merge_user", userName(out.MergeUser), "u-merge-user"},
 		{"merged_by", userName(out.MergedBy), "u-merged-by"},
@@ -9035,4 +9035,51 @@ func TestWrites_TextWithAQuickActionThatAsks_IsRefusedBeforeAnyRequest(t *testin
 			}
 		})
 	}
+}
+
+// TestMergeRequest_EmbeddedUsers_ArePublishedWhole pins that the author,
+// assignees, reviewers and merge user of a merge request, which GitLab renders
+// with UserBasic and MergeRequestAuthor, carry the public_email and locked
+// client-go's BasicUser does not model, on the get and the list alike.
+func TestMergeRequest_EmbeddedUsers_ArePublishedWhole(t *testing.T) {
+	mr := `{"id":1,"iid":1,"project_id":42,"author":` + testutil.EmbeddedUserJSON + `,"assignees":[` + testutil.EmbeddedUserJSON +
+		`],"reviewers":[` + testutil.EmbeddedUserJSON + `],"merge_user":` + testutil.EmbeddedUserJSON + `}`
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v4/projects/42/merge_requests/1":
+			testutil.RespondJSON(w, http.StatusOK, mr)
+		case "/api/v4/projects/42/merge_requests":
+			testutil.RespondJSON(w, http.StatusOK, "["+mr+"]")
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	testutil.AssertEmbeddedUsersWhole(t, []testutil.EmbeddedUserCase{
+		{Name: "get", Users: 4, Bots: 1, Call: func() (any, error) { return Get(t.Context(), client, GetInput{ProjectID: "42", MRIID: 1}) }},
+		{Name: "list", Users: 4, Bots: 1, Call: func() (any, error) { return List(t.Context(), client, ListInput{ProjectID: "42"}) }},
+	})
+}
+
+// TestMergeRequestIssues_EmbeddedUsers_ArePublishedWhole pins that the author
+// and assignees of an issue a merge request closes or relates to, which
+// GitLab renders with UserBasic, carry the public_email and locked
+// client-go's IssueAuthor and IssueAssignee do not model.
+func TestMergeRequestIssues_EmbeddedUsers_ArePublishedWhole(t *testing.T) {
+	issues := `[{"id":1,"iid":1,"project_id":42,"author":` + testutil.EmbeddedUserJSON + `,"assignees":[` + testutil.EmbeddedUserJSON + `]}]`
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v4/projects/42/merge_requests/1/closes_issues", "/api/v4/projects/42/merge_requests/1/related_issues":
+			testutil.RespondJSON(w, http.StatusOK, issues)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	testutil.AssertEmbeddedUsersWhole(t, []testutil.EmbeddedUserCase{
+		{Name: "issues closed", Users: 2, Call: func() (any, error) {
+			return IssuesClosed(t.Context(), client, IssuesClosedInput{ProjectID: "42", MRIID: 1})
+		}},
+		{Name: "related issues", Users: 2, Call: func() (any, error) {
+			return RelatedIssues(t.Context(), client, RelatedIssuesInput{ProjectID: "42", MRIID: 1})
+		}},
+	})
 }

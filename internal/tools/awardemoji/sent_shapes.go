@@ -32,6 +32,7 @@ func capturedOutput(operation string, emoji *gl.AwardEmoji, capture *gitlabclien
 	}
 	out := toOutput(emoji)
 	out.URL = extra.URL
+	toolutil.FillEmbeddedUsers(capture, &out)
 	return out, nil
 }
 
@@ -58,5 +59,6 @@ func capturedListOutput(operation string, emojis []*gl.AwardEmoji, resp *gl.Resp
 	for i := range out.AwardEmoji {
 		out.AwardEmoji[i].URL = extras[i].URL
 	}
+	toolutil.FillEmbeddedUsers(capture, &out)
 	return out, nil
 }

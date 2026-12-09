@@ -148,15 +148,22 @@ type CustomAttributeOutput struct {
 	Value string `json:"value"`
 }
 
-// BasicUserOutput mirrors gl.BasicUser for the created_by reference.
+// BasicUserOutput is the created_by reference, which GitLab renders with
+// lib/api/entities/user_basic.rb: gl.BasicUser's created_at is a key that
+// entity never sends, so it is not published. public_email, locked and the
+// custom_attributes a request with with_custom_attributes is answered with
+// are keys gl.BasicUser does not model, read off the captured response by
+// [toolutil.FillEmbeddedUsers].
 type BasicUserOutput struct {
-	ID        int64  `json:"id"`
-	Username  string `json:"username"`
-	Name      string `json:"name"`
-	State     string `json:"state,omitempty"`
-	AvatarURL string `json:"avatar_url,omitempty"`
-	WebURL    string `json:"web_url,omitempty"`
-	CreatedAt string `json:"created_at,omitempty"`
+	ID               int64                            `json:"id"`
+	Username         string                           `json:"username"`
+	PublicEmail      string                           `json:"public_email,omitempty"`
+	Name             string                           `json:"name"`
+	State            string                           `json:"state,omitempty"`
+	Locked           bool                             `json:"locked,omitempty"`
+	AvatarURL        string                           `json:"avatar_url,omitempty"`
+	WebURL           string                           `json:"web_url,omitempty"`
+	CustomAttributes []toolutil.CustomAttributeOutput `json:"custom_attributes,omitempty"`
 }
 
 // toSAMLUserOutput maps a GitLab API user into the MCP output, carrying every
@@ -251,7 +258,7 @@ func toSAMLUserOutput(u *gl.User, extra toolutil.UserExtra) SAMLUserOutput {
 		})
 	}
 	if u.CreatedBy != nil {
-		created := &BasicUserOutput{
+		out.CreatedBy = &BasicUserOutput{
 			ID:        u.CreatedBy.ID,
 			Username:  u.CreatedBy.Username,
 			Name:      u.CreatedBy.Name,
@@ -259,10 +266,6 @@ func toSAMLUserOutput(u *gl.User, extra toolutil.UserExtra) SAMLUserOutput {
 			AvatarURL: u.CreatedBy.AvatarURL,
 			WebURL:    u.CreatedBy.WebURL,
 		}
-		if u.CreatedBy.CreatedAt != nil {
-			created.CreatedAt = u.CreatedBy.CreatedAt.Format(time.RFC3339)
-		}
-		out.CreatedBy = created
 	}
 	return out
 }
@@ -335,6 +338,7 @@ func SAMLUsersList(ctx context.Context, client *gitlabclient.Client, input SAMLU
 	for i, u := range users {
 		out.Users[i] = toSAMLUserOutput(u, extras[i])
 	}
+	toolutil.FillEmbeddedUsers(captured, &out)
 	return out, nil
 }
 

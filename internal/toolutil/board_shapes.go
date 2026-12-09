@@ -7,18 +7,21 @@ import (
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 )
 
-// BoardUserOutput is the documented 6-field board assignee object shared by
-// the project boards and group boards APIs (doc/api/boards.md and
-// doc/api/group_boards.md). The documented update-board responses show only
-// id, name, username, state, avatar_url, and web_url; gl.BasicUser's
-// created_at is not part of the documented board assignee shape.
+// BoardUserOutput is the board assignee object shared by the project boards
+// and group boards APIs, which GitLab renders with
+// lib/api/entities/user_basic.rb. gl.BasicUser's created_at is not part of
+// that entity, and the public_email and locked it does send are keys
+// gl.BasicUser does not model, read off the captured response by
+// [FillEmbeddedUsers].
 type BoardUserOutput struct {
-	ID        int64  `json:"id"`
-	Username  string `json:"username"`
-	Name      string `json:"name"`
-	State     string `json:"state"`
-	AvatarURL string `json:"avatar_url"`
-	WebURL    string `json:"web_url"`
+	ID          int64  `json:"id"`
+	Username    string `json:"username"`
+	PublicEmail string `json:"public_email,omitempty"`
+	Name        string `json:"name"`
+	State       string `json:"state"`
+	Locked      bool   `json:"locked,omitempty"`
+	AvatarURL   string `json:"avatar_url"`
+	WebURL      string `json:"web_url"`
 }
 
 // NewBoardUserOutput converts a gl.BasicUser into the documented board
@@ -34,13 +37,15 @@ func NewBoardUserOutput(u *gl.BasicUser) *BoardUserOutput {
 }
 
 // BoardListAssigneeOutput is the compact assignee object on a board list
-// (Premium/Ultimate assignee list type), matching gl.BoardListAssignee. The
-// documented response examples cover only label and milestone lists, so this
-// premium list-type sub-object has no fuller documented shape to trim against.
+// (Premium/Ultimate assignee list type), which GitLab renders with
+// lib/api/entities/user_safe.rb: id, name and username, which
+// gl.BoardListAssignee models, and public_email, which it does not and
+// [FillEmbeddedUsers] reads off the captured response.
 type BoardListAssigneeOutput struct {
-	ID       int64  `json:"id"`
-	Name     string `json:"name"`
-	Username string `json:"username"`
+	ID          int64  `json:"id"`
+	Name        string `json:"name"`
+	Username    string `json:"username"`
+	PublicEmail string `json:"public_email,omitempty"`
 }
 
 // NewBoardListAssigneeOutput converts a gl.BoardListAssignee into the shared

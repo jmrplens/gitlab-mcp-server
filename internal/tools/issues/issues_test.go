@@ -2329,7 +2329,7 @@ func TestFormatRelatedMRsMarkdown_Populated(t *testing.T) {
 	md := FormatRelatedMRsMarkdown(RelatedMRsOutput{
 		MergeRequests: []RelatedMROutput{
 			{
-				IID: 3, Title: "Fix MR", State: "merged", Author: &toolutil.BasicUserOutput{Username: "carol"},
+				IID: 3, Title: "Fix MR", State: "merged", Author: &toolutil.MergeRequestAuthorOutput{Username: "carol"},
 				SourceBranch: "fix", TargetBranch: "main", WebURL: "https://gitlab.example.com/mr/3",
 			},
 		},
@@ -3015,8 +3015,8 @@ func TestBasicMRToOutput(t *testing.T) {
 	})
 
 	assertRelatedMRCapturedKeys(t, out)
-	if out.Author == nil || out.Author.Username != "alice" || out.Author.ID != 11 || out.Author.CreatedAt == "" {
-		t.Errorf("Author = %+v, want full alice user with created_at", out.Author)
+	if out.Author == nil || out.Author.Username != "alice" || out.Author.ID != 11 {
+		t.Errorf("Author = %+v, want the alice user", out.Author)
 	}
 	if out.IID != 2 {
 		t.Errorf("IID = %d, want 2", out.IID)
@@ -6773,4 +6773,46 @@ func TestWrites_TextWithAQuickActionThatAsks_IsRefusedBeforeAnyRequest(t *testin
 			}
 		})
 	}
+}
+
+// TestIssue_EmbeddedUsers_ArePublishedWhole pins that the author and
+// assignees of an issue, which GitLab renders with UserBasic, carry the
+// public_email and locked client-go's BasicUser does not model, on the get,
+// the list and a page converted by [ToBasicOutputs] alike, and that the users
+// of a merge request closing or related to an issue carry them too, with the
+// bot MergeRequestAuthor adds on the author alone.
+func TestIssue_EmbeddedUsers_ArePublishedWhole(t *testing.T) {
+	user := testutil.EmbeddedUserJSON
+	issue := `{"id":1,"iid":1,"project_id":42,"author":` + user + `,"assignees":[` + user + `]}`
+	mr := `[{"id":3,"iid":3,"project_id":42,"author":` + user + `,"assignees":[` + user + `],"reviewers":[` + user + `]}]`
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v4/projects/42/issues/1":
+			testutil.RespondJSON(w, http.StatusOK, issue)
+		case "/api/v4/projects/42/issues":
+			testutil.RespondJSON(w, http.StatusOK, "["+issue+"]")
+		case "/api/v4/projects/42/issues/1/closed_by", "/api/v4/projects/42/issues/1/related_merge_requests":
+			testutil.RespondJSON(w, http.StatusOK, mr)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	testutil.AssertEmbeddedUsersWhole(t, []testutil.EmbeddedUserCase{
+		{Name: "get", Users: 2, Call: func() (any, error) { return Get(t.Context(), client, GetInput{ProjectID: "42", IssueIID: 1}) }},
+		{Name: "list", Users: 2, Call: func() (any, error) { return List(t.Context(), client, ListInput{ProjectID: "42"}) }},
+		{Name: "basic outputs", Users: 2, Call: func() (any, error) {
+			ctx, captured := gitlabclient.WithResponseCapture(t.Context())
+			list, _, err := client.GL().Issues.ListProjectIssues("42", nil, gl.WithContext(ctx))
+			if err != nil {
+				return nil, err
+			}
+			return ToBasicOutputs(list, captured)
+		}},
+		{Name: "merge requests closing", Users: 3, Bots: 1, Call: func() (any, error) {
+			return ListMRsClosing(t.Context(), client, ListMRsClosingInput{ProjectID: "42", IssueIID: 1})
+		}},
+		{Name: "merge requests related", Users: 3, Bots: 1, Call: func() (any, error) {
+			return ListMRsRelated(t.Context(), client, ListMRsRelatedInput{ProjectID: "42", IssueIID: 1})
+		}},
+	})
 }

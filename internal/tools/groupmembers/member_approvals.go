@@ -146,7 +146,9 @@ func doOverride(ctx context.Context, client *gitlabclient.Client, method, path s
 	if err != nil {
 		return Output{}, err
 	}
-	return convertMember(member, extra), nil
+	out := convertMember(member, extra)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // overrideWrap wraps a refused override with the hint that names the members

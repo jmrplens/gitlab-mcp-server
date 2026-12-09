@@ -2224,3 +2224,32 @@ func TestReleaseOptionsForAction_UnknownNameKeepsTheSharedDefaults(t *testing.T)
 		t.Errorf("fallback metadata incomplete: usage=%q aliases=%v tags=%v", options.Usage, options.Aliases, options.Tags)
 	}
 }
+
+// TestReleaseHandlers_EmbeddedAuthor_IsPublishedWhole pins that a release's
+// author, which GitLab renders with UserBasic, carries the public_email and
+// locked client-go's BasicUser does not model, on every handler that answers
+// with a release.
+func TestReleaseHandlers_EmbeddedAuthor_IsPublishedWhole(t *testing.T) {
+	release := `{"tag_name":"v1.0.0","name":"v1.0.0","author":` + testutil.EmbeddedUserJSON + `}`
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/releases") {
+			testutil.RespondJSON(w, http.StatusOK, "["+release+"]")
+			return
+		}
+		testutil.RespondJSON(w, http.StatusOK, release)
+	}))
+	testutil.AssertEmbeddedUsersWhole(t, []testutil.EmbeddedUserCase{
+		{Name: "list", Users: 1, Call: func() (any, error) { return List(t.Context(), client, ListInput{ProjectID: "10"}) }},
+		{Name: "get", Users: 1, Call: func() (any, error) { return Get(t.Context(), client, GetInput{ProjectID: "10", TagName: "v1.0.0"}) }},
+		{Name: "get latest", Users: 1, Call: func() (any, error) { return GetLatest(t.Context(), client, GetLatestInput{ProjectID: "10"}) }},
+		{Name: "create", Users: 1, Call: func() (any, error) {
+			return Create(t.Context(), client, CreateInput{ProjectID: "10", TagName: "v1.0.0"})
+		}},
+		{Name: "update", Users: 1, Call: func() (any, error) {
+			return Update(t.Context(), client, UpdateInput{ProjectID: "10", TagName: "v1.0.0", Name: new("renamed")})
+		}},
+		{Name: "delete", Users: 1, Call: func() (any, error) {
+			return Delete(t.Context(), client, DeleteInput{ProjectID: "10", TagName: "v1.0.0"})
+		}},
+	})
+}

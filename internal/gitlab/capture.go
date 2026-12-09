@@ -86,6 +86,27 @@ func (c *ResponseCapture) Decode(v any) error {
 	return nil
 }
 
+// DecodeValue decodes the captured body the way client-go decodes a
+// response: the first JSON value it holds, with whatever bytes follow that
+// value left unread, which [ResponseCapture.Decode] refuses. A number decoded
+// into an interface value is kept as a [json.Number], so an identifier keeps
+// every digit. It is for a reader that runs after the SDK decoded the same
+// answer and reads it with no type of its own: every body the SDK accepted is
+// one it accepts too, so after a successful SDK call it cannot fail.
+func (c *ResponseCapture) DecodeValue(v any) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !c.seen {
+		return ErrNoResponseCaptured
+	}
+	decoder := json.NewDecoder(bytes.NewReader(c.body))
+	decoder.UseNumber()
+	if err := decoder.Decode(v); err != nil {
+		return fmt.Errorf("decode the captured response: %w", err)
+	}
+	return nil
+}
+
 // CaptureReadError is what the capture transport returns when it could not
 // read a response's body whole: the connection closed or the caller went
 // away partway through. The SDK then sees no response at all, so the status

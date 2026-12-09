@@ -251,6 +251,7 @@ func ListBoards(ctx context.Context, client *gitlabclient.Client, input ListBoar
 	for i, b := range boards {
 		out.Boards = append(out.Boards, convertBoard(b, extras[i]))
 	}
+	toolutil.FillEmbeddedUsers(captured, &out)
 	return out, nil
 }
 
@@ -278,7 +279,9 @@ func GetBoard(ctx context.Context, client *gitlabclient.Client, input GetBoardIn
 	if err != nil {
 		return BoardOutput{}, toolutil.WrapErr("board_get", err)
 	}
-	return convertBoard(board, extra), nil
+	out := convertBoard(board, extra)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // CreateBoardInput represents input for creating a board.
@@ -308,7 +311,9 @@ func CreateBoard(ctx context.Context, client *gitlabclient.Client, input CreateB
 	if err != nil {
 		return BoardOutput{}, toolutil.WrapErr("board_create", err)
 	}
-	return convertBoard(board, extra), nil
+	out := convertBoard(board, extra)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // UpdateBoardInput represents input for updating a board. The four scope
@@ -373,7 +378,9 @@ func UpdateBoard(ctx context.Context, client *gitlabclient.Client, input UpdateB
 	if err != nil {
 		return BoardOutput{}, toolutil.WrapErr("board_update", err)
 	}
-	return convertBoard(board, extra), nil
+	out := convertBoard(board, extra)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // DeleteBoardInput represents input for deleting a board.
@@ -425,6 +432,7 @@ func ListBoardLists(ctx context.Context, client *gitlabclient.Client, input List
 	opts := &gl.GetIssueBoardListsOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
 	applyOrderSort(&opts.ListOptions, input.OrderBy, input.Sort)
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	lists, resp, err := client.GL().Boards.GetIssueBoardLists(string(input.ProjectID), input.BoardID, opts, gl.WithContext(ctx))
 	if err != nil {
 		return ListBoardListsOutput{}, boardRefusal("board_list_list", err, boardsAccessHint,
@@ -434,6 +442,7 @@ func ListBoardLists(ctx context.Context, client *gitlabclient.Client, input List
 	for _, l := range lists {
 		out.Lists = append(out.Lists, convertBoardList(l))
 	}
+	toolutil.FillEmbeddedUsers(captured, &out)
 	return out, nil
 }
 
@@ -455,12 +464,15 @@ func GetBoardList(ctx context.Context, client *gitlabclient.Client, input GetBoa
 	if input.ListID == 0 {
 		return BoardListOutput{}, toolutil.WrapErrWithMessage("board_list_get", toolutil.ErrFieldRequired("list_id"))
 	}
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	list, _, err := client.GL().Boards.GetIssueBoardList(string(input.ProjectID), input.BoardID, input.ListID, gl.WithContext(ctx))
 	if err != nil {
 		return BoardListOutput{}, boardRefusal("board_list_get", err, boardsAccessHint,
 			"verify board_id and list_id with project.board_list_list")
 	}
-	return convertBoardList(list), nil
+	out := convertBoardList(list)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // CreateBoardListInput represents input for creating a board list. The
@@ -503,12 +515,15 @@ func CreateBoardList(ctx context.Context, client *gitlabclient.Client, input Cre
 	if input.StatusID != 0 {
 		opts.StatusID = new(input.StatusID)
 	}
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	list, _, err := client.GL().Boards.CreateIssueBoardList(string(input.ProjectID), input.BoardID, opts, gl.WithContext(ctx))
 	if err != nil {
 		licensedType := input.AssigneeID != 0 || input.MilestoneID != 0 || input.IterationID != 0 || input.StatusID != 0
 		return BoardListOutput{}, createBoardListError(err, licensedType)
 	}
-	return convertBoardList(list), nil
+	out := convertBoardList(list)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // createBoardListError wraps GitLab's refusal of a column creation with the
@@ -559,12 +574,15 @@ func UpdateBoardList(ctx context.Context, client *gitlabclient.Client, input Upd
 	opts := &gl.UpdateIssueBoardListOptions{
 		Position: new(input.Position),
 	}
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	list, _, err := client.GL().Boards.UpdateIssueBoardList(string(input.ProjectID), input.BoardID, input.ListID, opts, gl.WithContext(ctx))
 	if err != nil {
 		return BoardListOutput{}, boardRefusal("board_list_update", err, boardsManageHint,
 			"verify board_id and list_id with project.board_list_list. Position is 0-based and must be within the current list count")
 	}
-	return convertBoardList(list), nil
+	out := convertBoardList(list)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // DeleteBoardListInput represents input for deleting a board list.

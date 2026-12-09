@@ -10,6 +10,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -2701,7 +2702,7 @@ func TestFormatMRsByCommitMarkdown(t *testing.T) {
 		MergeRequests: []BasicMROutput{
 			{
 				IID: 1, Title: "Feature", State: "merged",
-				SourceBranch: "feat", TargetBranch: "main", Author: &toolutil.BasicUserOutput{Username: "dev"},
+				SourceBranch: "feat", TargetBranch: "main", Author: &toolutil.MergeRequestAuthorOutput{Username: "dev"},
 				WebURL: "https://gitlab.example.com/-/merge_requests/1", MergedAt: "2026-03-03T00:00:00Z",
 			},
 		},
@@ -2726,7 +2727,7 @@ func TestFormatMRsByCommitMarkdown_APageOfALongerList(t *testing.T) {
 		MergeRequests: []BasicMROutput{
 			{
 				IID: 1, Title: "Feature", State: "merged",
-				SourceBranch: "feat", TargetBranch: "main", Author: &toolutil.BasicUserOutput{Username: "dev"},
+				SourceBranch: "feat", TargetBranch: "main", Author: &toolutil.MergeRequestAuthorOutput{Username: "dev"},
 				WebURL: "https://gitlab.example.com/-/merge_requests/1",
 			},
 		},
@@ -3272,10 +3273,10 @@ func TestAuthorToOutput(t *testing.T) {
 	if got := authorToOutput(gl.Author{}); got != nil {
 		t.Errorf("authorToOutput(empty) = %+v, want nil", got)
 	}
-	ts := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	out := authorToOutput(gl.Author{ID: 7, Username: "dev", Name: "Dev", Email: "d@e", State: "active", Blocked: true, CreatedAt: &ts})
-	if out == nil || out.ID != 7 || out.Username != "dev" || out.Email != "d@e" || out.State != "active" || !out.Blocked || out.CreatedAt == "" {
-		t.Errorf("authorToOutput full = %+v, want fully mapped", out)
+	out := authorToOutput(gl.Author{ID: 7, Username: "dev", Name: "Dev", State: "active"})
+	want := &BasicUserOutput{ID: 7, Username: "dev", Name: "Dev", State: "active"}
+	if out == nil || *out != *want {
+		t.Errorf("authorToOutput full = %+v, want %+v", out, want)
 	}
 }
 
@@ -3679,7 +3680,7 @@ func TestListMRsByCommit_ARow_CarriesWhatTheCompactRowKeeps(t *testing.T) {
 	want := []BasicMROutput{{
 		ID: 100, IID: 1, ProjectID: 42, Title: "Feature: add login", State: "merged", Draft: true,
 		SourceBranch: "feature/login", TargetBranch: "main", MergeCommitSHA: "c0ffee", Labels: []string{"auth"},
-		Author: &toolutil.BasicUserOutput{
+		Author: &toolutil.MergeRequestAuthorOutput{
 			ID: 7, Username: "dev1", Name: "Dev One", State: "active",
 			AvatarURL: "https://a/7.png", WebURL: "https://gitlab.example.com/dev1",
 		},
@@ -3705,33 +3706,137 @@ func TestListMRsByCommit_ARow_CarriesWhatTheCompactRowKeeps(t *testing.T) {
 	}
 }
 
-// TestGetComments_AuthorKnownOnlyByEmail_IsStillPublished pins the one shape
-// that decides whether an author object is published at all: a commit comment
-// whose author GitLab identifies by address alone, which is what an unregistered
-// committer looks like. Treating that as an empty author drops the only thing
-// the reader has to go on.
-func TestGetComments_AuthorKnownOnlyByEmail_IsStillPublished(t *testing.T) {
+// TestCommitUsers_UserBasicKeys_ArePublishedWhole pins that the author of a
+// commit comment and of a commit status, which GitLab renders with UserBasic,
+// is published with the four keys gl.Author does not model (public_email,
+// locked, avatar_url, web_url) read off the captured answer, and with none of
+// the keys of a commit's git identity (email, blocked, created_at) that
+// UserBasic never sends.
+func TestCommitUsers_UserBasicKeys_ArePublishedWhole(t *testing.T) {
+	const user = `{"id":7,"username":"dev","public_email":"dev@example.com","name":"Dev","state":"active","locked":true,` +
+		`"avatar_url":"https://gitlab.example.com/a.png","avatar_path":"/a.png","web_url":"https://gitlab.example.com/dev"}`
+	want := BasicUserOutput{
+		ID: 7, Username: "dev", PublicEmail: "dev@example.com", Name: "Dev", State: "active", Locked: true,
+		AvatarURL: "https://gitlab.example.com/a.png", WebURL: "https://gitlab.example.com/dev",
+	}
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodGet && r.URL.Path == "/api/v4/projects/42/repository/commits/abc/comments" {
-			testutil.RespondJSON(w, http.StatusOK, `[{"note":"n","author":{"email":"nobody@example.com"}}]`)
+		switch {
+		case r.Method == http.MethodGet && r.URL.Path == "/api/v4/projects/42/repository/commits/abc/comments":
+			testutil.RespondJSON(w, http.StatusOK, `[{"note":"n","author":`+user+`}]`)
+		case r.Method == http.MethodPost && r.URL.Path == "/api/v4/projects/42/repository/commits/abc/comments":
+			testutil.RespondJSON(w, http.StatusCreated, `{"note":"n","author":`+user+`}`)
+		case r.Method == http.MethodGet && r.URL.Path == "/api/v4/projects/42/repository/commits/abc/statuses":
+			testutil.RespondJSON(w, http.StatusOK, `[{"id":1,"status":"success","author":`+user+`}]`)
+		case r.Method == http.MethodPost && r.URL.Path == "/api/v4/projects/42/statuses/abc":
+			testutil.RespondJSON(w, http.StatusCreated, `{"id":1,"status":"success","author":`+user+`}`)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	ctx := context.Background()
+	tests := []struct {
+		name   string
+		author func() (*BasicUserOutput, error)
+	}{
+		{"comment_list", func() (*BasicUserOutput, error) {
+			out, err := GetComments(ctx, client, CommentsInput{ProjectID: "42", SHA: "abc"})
+			if err != nil || len(out.Comments) != 1 {
+				return nil, fmt.Errorf("GetComments() = %+v, %w", out, err)
+			}
+			return out.Comments[0].Author, nil
+		}},
+		{"comment_post", func() (*BasicUserOutput, error) {
+			out, err := PostComment(ctx, client, PostCommentInput{ProjectID: "42", SHA: "abc", Note: "n"})
+			return out.Author, err
+		}},
+		{"status_list", func() (*BasicUserOutput, error) {
+			out, err := GetStatuses(ctx, client, StatusesInput{ProjectID: "42", SHA: "abc"})
+			if err != nil || len(out.Statuses) != 1 {
+				return nil, fmt.Errorf("GetStatuses() = %+v, %w", out, err)
+			}
+			return out.Statuses[0].Author, nil
+		}},
+		{"status_set", func() (*BasicUserOutput, error) {
+			out, err := SetStatus(ctx, client, SetStatusInput{ProjectID: "42", SHA: "abc", State: "success"})
+			return out.Author, err
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := tt.author()
+			if err != nil {
+				t.Fatalf("handler: %v", err)
+			}
+			if got == nil || *got != want {
+				t.Fatalf("author = %+v, want %+v", got, want)
+			}
+			assertNoGitIdentityKeys(t, got)
+		})
+	}
+}
+
+// assertNoGitIdentityKeys fails the test when a UserBasic author, marshaled,
+// carries a key of a commit's git identity that UserBasic never sends.
+func assertNoGitIdentityKeys(t *testing.T, author *BasicUserOutput) {
+	t.Helper()
+	raw, err := json.Marshal(author)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	for _, key := range []string{`"email"`, `"blocked"`, `"created_at"`} {
+		if strings.Contains(string(raw), key) {
+			t.Errorf("author %s publishes %s, which UserBasic never sends", raw, key)
+		}
+	}
+}
+
+// TestListMRsByCommit_EmbeddedAuthor_IsPublishedWhole pins that the author of
+// each merge request a commit belongs to, which GitLab renders with
+// MergeRequestAuthor, carries the public_email and locked client-go's
+// BasicUser does not model and the bot that entity adds to UserBasic.
+func TestListMRsByCommit_EmbeddedAuthor_IsPublishedWhole(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v4/projects/42/repository/commits/abc/merge_requests" {
+			http.NotFound(w, r)
 			return
 		}
-		http.NotFound(w, r)
+		testutil.RespondJSON(w, http.StatusOK, `[{"id":1,"iid":1,"project_id":42,"title":"t","author":`+testutil.EmbeddedUserJSON+`}]`)
 	}))
+	testutil.AssertEmbeddedUsersWhole(t, []testutil.EmbeddedUserCase{
+		{Name: "merge requests by commit", Users: 1, Bots: 1, Call: func() (any, error) {
+			return ListMRsByCommit(t.Context(), client, MRsByCommitInput{ProjectID: "42", SHA: "abc"})
+		}},
+	})
+}
 
-	out, err := GetComments(context.Background(), client, CommentsInput{ProjectID: "42", SHA: "abc"})
-	if err != nil {
-		t.Fatalf("GetComments() unexpected error: %v", err)
+// TestCommitHandlers_CancelledContext_ReachesTheCapturedRequest proves the
+// handlers that now read the captured answer still send their request with
+// the caller's context.
+func TestCommitHandlers_CancelledContext_ReachesTheCapturedRequest(t *testing.T) {
+	tests := []struct {
+		name string
+		call func(ctx context.Context, client *gitlabclient.Client) error
+	}{
+		{"status_list", func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := GetStatuses(ctx, c, StatusesInput{ProjectID: "42", SHA: "abc"})
+			return err
+		}},
+		{"status_set", func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := SetStatus(ctx, c, SetStatusInput{ProjectID: "42", SHA: "abc", State: "success"})
+			return err
+		}},
+		{"mrs_by_commit", func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ListMRsByCommit(ctx, c, MRsByCommitInput{ProjectID: "42", SHA: "abc"})
+			return err
+		}},
 	}
-	if len(out.Comments) != 1 {
-		t.Fatalf("len(Comments) = %d, want 1", len(out.Comments))
-	}
-	author := out.Comments[0].Author
-	if author == nil {
-		t.Fatal("author dropped for a comment GitLab identified by email alone")
-	}
-	if author.Email != "nobody@example.com" {
-		t.Errorf("Email = %q, want %q", author.Email, "nobody@example.com")
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx, client := testutil.CancelOnArrival(t, http.NotFound)
+			if err := tt.call(ctx, client); !errors.Is(err, context.Canceled) {
+				t.Fatalf("err = %v, want context.Canceled", err)
+			}
+		})
 	}
 }
 

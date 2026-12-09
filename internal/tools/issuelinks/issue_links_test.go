@@ -1195,3 +1195,29 @@ func TestFormatListMarkdown_SpecialChars(t *testing.T) {
 		t.Error("pipe character in title should be escaped in table cell")
 	}
 }
+
+// TestList_EmbeddedUsers_ArePublishedWhole pins that the author and assignees
+// of a related issue, and the authors of one link's source and target
+// issues, which GitLab renders with UserBasic, carry the public_email and
+// locked client-go's IssueAuthor and IssueAssignee do not model.
+func TestList_EmbeddedUsers_ArePublishedWhole(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v4/projects/42/issues/1/links":
+			testutil.RespondJSON(w, http.StatusOK, `[{"id":2,"iid":2,"project_id":42,"issue_link_id":5,"link_type":"relates_to",`+
+				`"author":`+testutil.EmbeddedUserJSON+`,"assignees":[`+testutil.EmbeddedUserJSON+`]}]`)
+		case "/api/v4/projects/42/issues/1/links/5":
+			testutil.RespondJSON(w, http.StatusOK, `{"id":5,"link_type":"relates_to",`+
+				`"source_issue":{"id":50,"iid":1,"project_id":42,"author":`+testutil.EmbeddedUserJSON+`},`+
+				`"target_issue":{"id":51,"iid":2,"project_id":42,"author":`+testutil.EmbeddedUserJSON+`}}`)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	testutil.AssertEmbeddedUsersWhole(t, []testutil.EmbeddedUserCase{
+		{Name: "list", Users: 2, Call: func() (any, error) { return List(t.Context(), client, ListInput{ProjectID: "42", IssueIID: 1}) }},
+		{Name: "get", Users: 2, Call: func() (any, error) {
+			return Get(t.Context(), client, GetInput{ProjectID: "42", IssueIID: 1, IssueLinkID: 5})
+		}},
+	})
+}

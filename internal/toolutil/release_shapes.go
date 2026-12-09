@@ -214,16 +214,20 @@ func timeToRFC3339(t *time.Time) string {
 	return t.UTC().Format(time.RFC3339)
 }
 
-// AuthorOutput mirrors gl.BasicUser for the release author (per the
-// documented release-by-tag response; the author object is the compact
-// BasicUser shape, not the full User shape).
+// AuthorOutput is the release author, which GitLab renders with
+// lib/api/entities/user_basic.rb, the compact shape rather than the full
+// User. client-go decodes it into gl.BasicUser, which carries neither
+// public_email nor locked, so [FillEmbeddedUsers] reads those two off the
+// captured response.
 type AuthorOutput struct {
-	ID        int64  `json:"id"`
-	Username  string `json:"username"`
-	Name      string `json:"name"`
-	State     string `json:"state,omitempty"`
-	AvatarURL string `json:"avatar_url"`
-	WebURL    string `json:"web_url"`
+	ID          int64  `json:"id"`
+	Username    string `json:"username"`
+	PublicEmail string `json:"public_email,omitempty"`
+	Name        string `json:"name"`
+	State       string `json:"state,omitempty"`
+	Locked      bool   `json:"locked,omitempty"`
+	AvatarURL   string `json:"avatar_url"`
+	WebURL      string `json:"web_url"`
 }
 
 // NewAuthorOutputFromBasicUser converts a gl.BasicUser into the

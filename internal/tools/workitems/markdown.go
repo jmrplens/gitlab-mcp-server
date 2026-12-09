@@ -75,7 +75,7 @@ func writeChildren(c *toolutil.Card, wi WorkItemItem) {
 
 // authorName is the handle the rendered text names an author by, and the empty
 // string for a work item whose author the query did not ask for.
-func authorName(author *toolutil.BasicUserOutput) string {
+func authorName(author *toolutil.UserCoreOutput) string {
 	if author == nil {
 		return ""
 	}
@@ -88,7 +88,7 @@ func authorName(author *toolutil.BasicUserOutput) string {
 // The JSON keeps the whole objects, which is what the 1:1 norm asks for; a
 // reader of the rendered text wants the handles, and seven fields per assignee
 // on one bullet line would bury the item they belong to.
-func assigneeNames(assignees []*toolutil.BasicUserOutput) []string {
+func assigneeNames(assignees []*toolutil.UserCoreOutput) []string {
 	names := make([]string, 0, len(assignees))
 	for _, assignee := range assignees {
 		names = append(names, assignee.Username)

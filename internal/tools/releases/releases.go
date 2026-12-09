@@ -191,6 +191,7 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 	}
 	out := ToOutput(r)
 	out.Warnings = extra.Warnings
+	toolutil.FillEmbeddedUsers(captured, &out)
 	return out, nil
 }
 
@@ -260,13 +261,16 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 	if input.Milestones != nil {
 		opts.Milestones = &input.Milestones
 	}
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	r, _, err := client.GL().Releases.UpdateRelease(string(input.ProjectID), input.TagName, opts, gl.WithContext(ctx),
 		toolutil.EditJSONBody(toolutil.BodyEdit{Drop: unset}))
 	if err != nil {
 		return Output{}, toolutil.WrapErrWithStatusHint("releaseUpdate", err, http.StatusNotFound,
 			"verify tag_name with release.list; updating releases requires Developer role or higher")
 	}
-	return ToOutput(r), nil
+	out := ToOutput(r)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // Delete removes a release from a GitLab project by tag name.
@@ -278,12 +282,15 @@ func Delete(ctx context.Context, client *gitlabclient.Client, input DeleteInput)
 	if input.ProjectID == "" {
 		return Output{}, errors.New("releaseDelete: project_id is required. Use project.list to find the ID first, then pass it as project_id")
 	}
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	r, _, err := client.GL().Releases.DeleteRelease(string(input.ProjectID), input.TagName, gl.WithContext(ctx))
 	if err != nil {
 		return Output{}, toolutil.WrapErrWithStatusHint("releaseDelete", err, http.StatusForbidden,
 			"deleting releases requires Maintainer role or higher; verify tag_name with release.list")
 	}
-	return ToOutput(r), nil
+	out := ToOutput(r)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // Get retrieves a single release from a GitLab project by tag name.
@@ -294,12 +301,15 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (Outp
 	if input.ProjectID == "" {
 		return Output{}, errors.New("releaseGet: project_id is required. Use project.list to find the ID first, then pass it as project_id")
 	}
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	r, _, err := client.GL().Releases.GetRelease(string(input.ProjectID), input.TagName, gl.WithContext(ctx))
 	if err != nil {
 		return Output{}, toolutil.WrapErrWithStatusHint("releaseGet", err, http.StatusNotFound,
 			"verify tag_name with release.list; tag_name is case-sensitive")
 	}
-	return ToOutput(r), nil
+	out := ToOutput(r)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // GetLatest retrieves the latest release for a GitLab project.
@@ -310,12 +320,15 @@ func GetLatest(ctx context.Context, client *gitlabclient.Client, input GetLatest
 	if input.ProjectID == "" {
 		return Output{}, errors.New("releaseGetLatest: project_id is required. Use project.list to find the ID first, then pass it as project_id")
 	}
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	r, _, err := client.GL().Releases.GetLatestRelease(string(input.ProjectID), gl.WithContext(ctx))
 	if err != nil {
 		return Output{}, toolutil.WrapErrWithStatusHint("releaseGetLatest", err, http.StatusNotFound,
 			"the project has no releases; create one with release.create")
 	}
-	return ToOutput(r), nil
+	out := ToOutput(r)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // List returns a paginated list of releases for a GitLab project.
@@ -338,6 +351,7 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 		opts.IncludeHTMLDescription = new(true)
 	}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	releases, resp, err := client.GL().Releases.ListReleases(string(input.ProjectID), opts, gl.WithContext(ctx))
 	if err != nil {
 		return ListOutput{}, toolutil.WrapErrWithStatusHint("releaseList", err, http.StatusNotFound,
@@ -347,5 +361,7 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	for i, r := range releases {
 		out[i] = ToOutput(r)
 	}
-	return ListOutput{Releases: out, Pagination: toolutil.PaginationFromResponse(resp)}, nil
+	listed := ListOutput{Releases: out, Pagination: toolutil.PaginationFromResponse(resp)}
+	toolutil.FillEmbeddedUsers(captured, &listed)
+	return listed, nil
 }

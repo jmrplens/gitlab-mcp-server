@@ -235,3 +235,38 @@ func TestFormatBlockeesMarkdown_RendersTheBlockedEnd(t *testing.T) {
 		t.Errorf("empty markdown = %q", got)
 	}
 }
+
+// TestDependencies_EmbeddedUsers_ArePublishedWhole pins that the author of
+// either end of a merge request dependency, which GitLab renders with
+// UserBasic, carries the public_email and locked client-go's BasicUser does
+// not model, on every handler that answers with a dependency.
+func TestDependencies_EmbeddedUsers_ArePublishedWhole(t *testing.T) {
+	end := `{"id":2,"iid":2,"project_id":42,"author":` + testutil.EmbeddedUserJSON + `}`
+	dependency := `{"id":5,"blocking_merge_request":` + end + `,"blocked_merge_request":` + end + `,"project_id":42}`
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method + " " + r.URL.Path {
+		case "GET /api/v4/projects/42/merge_requests/1/blockees", "GET /api/v4/projects/42/merge_requests/1/blocks":
+			testutil.RespondJSON(w, http.StatusOK, "["+dependency+"]")
+		case "POST /api/v4/projects/42/merge_requests/1/blocks":
+			testutil.RespondJSON(w, http.StatusCreated, dependency)
+		case "GET /api/v4/projects/42/merge_requests/1/blocks/5":
+			testutil.RespondJSON(w, http.StatusOK, dependency)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	testutil.AssertEmbeddedUsersWhole(t, []testutil.EmbeddedUserCase{
+		{Name: "blockees", Users: 2, Call: func() (any, error) {
+			return ListBlockees(t.Context(), client, BlockeesInput{ProjectID: "42", MRIID: 1})
+		}},
+		{Name: "dependency", Users: 2, Call: func() (any, error) {
+			return GetDependency(t.Context(), client, GetDependencyInput{ProjectID: "42", MRIID: 1, BlockID: 5})
+		}},
+		{Name: "dependencies", Users: 2, Call: func() (any, error) {
+			return GetDependencies(t.Context(), client, GetDependenciesInput{ProjectID: "42", MRIID: 1})
+		}},
+		{Name: "create dependency", Users: 2, Call: func() (any, error) {
+			return CreateDependency(t.Context(), client, DependencyInput{ProjectID: "42", MRIID: 1, BlockingMergeRequestID: 2})
+		}},
+	})
+}

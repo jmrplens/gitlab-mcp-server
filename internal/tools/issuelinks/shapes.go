@@ -16,14 +16,19 @@ import (
 
 // UserOutput mirrors gitlab.IssueAuthor / gitlab.IssueAssignee (they share the
 // same shape). It surfaces the full user sub-object referenced by an issue
-// relation's author and assignees.
+// relation's author and assignees. GitLab renders it with
+// lib/api/entities/user_basic.rb, whose public_email and locked the SDK
+// structs do not model; [toolutil.FillEmbeddedUsers] reads them off the
+// captured response.
 type UserOutput struct {
-	ID        int64  `json:"id"`
-	State     string `json:"state"`
-	WebURL    string `json:"web_url"`
-	Name      string `json:"name"`
-	AvatarURL string `json:"avatar_url"`
-	Username  string `json:"username"`
+	ID          int64  `json:"id"`
+	State       string `json:"state"`
+	WebURL      string `json:"web_url"`
+	Name        string `json:"name"`
+	AvatarURL   string `json:"avatar_url"`
+	Username    string `json:"username"`
+	PublicEmail string `json:"public_email,omitempty"`
+	Locked      bool   `json:"locked,omitempty"`
 }
 
 // authorOutput converts a *gitlab.IssueAuthor to a *UserOutput, or nil when the

@@ -53,7 +53,7 @@ func FormatMarkdown(mr Output) string {
 	c.Field("Target", mr.TargetBranch)
 	c.Field("Merge Status", mr.DetailedMergeStatus)
 	c.Warn("Has conflicts", mr.HasConflicts)
-	c.Markdown("Author", toolutil.MdUserHandle(userName(mr.Author)))
+	c.Markdown("Author", toolutil.MdUserHandle(authorName(mr.Author)))
 	c.Markdown("Assignees", handleList(userNames(mr.Assignees)))
 	c.Markdown("Reviewers", handleList(userNames(mr.Reviewers)))
 	if mr.Milestone != nil {
@@ -151,7 +151,7 @@ func writeTerminalActor(c *toolutil.Card, mr Output) {
 // author object is absent. Exported for downstream consumers (e.g. search)
 // that render the author after the 1:1 object migration.
 func AuthorName(mr Output) string {
-	return userName(mr.Author)
+	return authorName(mr.Author)
 }
 
 // ProjectPath returns the "group/project" path derived from the MR references
@@ -172,6 +172,14 @@ func mrProjectPath(mr Output) string {
 	// both carry no path before the suffix, so both slice to nothing.
 	full := mr.References.Full
 	return full[:max(strings.LastIndex(full, "!"), 0)]
+}
+
+// authorName returns the username of a merge request's author, or "" when nil.
+func authorName(u *toolutil.MergeRequestAuthorOutput) string {
+	if u == nil {
+		return ""
+	}
+	return u.Username
 }
 
 // userName returns the username of a basic-user object, or "" when nil.
@@ -243,7 +251,7 @@ func FormatListMarkdown(out ListOutput) string {
 			toolutil.MdTitleLink(fmt.Sprintf("!%d", mr.IID), mr.WebURL),
 			title,
 			mrStateCell(mr.State),
-			toolutil.MdUserHandle(userName(mr.Author)),
+			toolutil.MdUserHandle(authorName(mr.Author)),
 			toolutil.EscapeMdTableCell(mrProjectPath(mr)),
 			toolutil.EscapeMdTableCell(mr.SourceBranch)+" -> "+toolutil.EscapeMdTableCell(mr.TargetBranch),
 		))

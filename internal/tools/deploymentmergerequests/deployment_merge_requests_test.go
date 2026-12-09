@@ -242,7 +242,7 @@ func TestFormatListMarkdown_Empty(t *testing.T) {
 func TestFormatListMarkdown_WithData(t *testing.T) {
 	out := ListOutput{
 		MergeRequests: []Output{
-			{IID: 1, Title: "MR One", State: "merged", Author: &toolutil.BasicUserOutput{Username: "dev"}, SourceBranch: "feat", TargetBranch: "main"},
+			{IID: 1, Title: "MR One", State: "merged", Author: &toolutil.MergeRequestAuthorOutput{Username: "dev"}, SourceBranch: "feat", TargetBranch: "main"},
 		},
 	}
 	want := "## Deployment Merge Requests (1)\n\n" + tableHead +
@@ -669,7 +669,7 @@ func assertFullPayload(t *testing.T, mr Output) {
 		name string
 		ok   bool
 	}{
-		{"author.created_at", mr.Author != nil && mr.Author.CreatedAt != ""},
+		{"author", mr.Author != nil && mr.Author.Username != ""},
 		{"assignees (nil skipped)", len(mr.Assignees) == 1},
 		{"labels", len(mr.Labels) == 2},
 		{"label_details", mr.LabelDetails != nil},
@@ -746,9 +746,9 @@ func TestList_SparsePayload(t *testing.T) {
 func TestFormatListMarkdown_MultipleItems(t *testing.T) {
 	out := ListOutput{
 		MergeRequests: []Output{
-			{IID: 10, Title: "Feature A", State: "merged", Author: &toolutil.BasicUserOutput{Username: "dev1"}, SourceBranch: "feat-a", TargetBranch: "main"},
-			{IID: 11, Title: "Fix B", State: "opened", Author: &toolutil.BasicUserOutput{Username: "dev2"}, SourceBranch: "fix-b", TargetBranch: "develop"},
-			{IID: 12, Title: "Hotfix C", State: "closed", Author: &toolutil.BasicUserOutput{Username: "dev3"}, SourceBranch: "hotfix-c", TargetBranch: "main"},
+			{IID: 10, Title: "Feature A", State: "merged", Author: &toolutil.MergeRequestAuthorOutput{Username: "dev1"}, SourceBranch: "feat-a", TargetBranch: "main"},
+			{IID: 11, Title: "Fix B", State: "opened", Author: &toolutil.MergeRequestAuthorOutput{Username: "dev2"}, SourceBranch: "fix-b", TargetBranch: "develop"},
+			{IID: 12, Title: "Hotfix C", State: "closed", Author: &toolutil.MergeRequestAuthorOutput{Username: "dev3"}, SourceBranch: "hotfix-c", TargetBranch: "main"},
 		},
 		Pagination: toolutil.PaginationOutput{TotalItems: 3, Page: 1, PerPage: 20, TotalPages: 1},
 	}
@@ -768,7 +768,7 @@ func TestFormatListMarkdown_MultipleItems(t *testing.T) {
 func TestFormatListMarkdown_SpecialCharacters(t *testing.T) {
 	out := ListOutput{
 		MergeRequests: []Output{
-			{IID: 1, Title: "Title with | pipe", State: "merged", Author: &toolutil.BasicUserOutput{Username: "user"}, SourceBranch: "src", TargetBranch: "tgt"},
+			{IID: 1, Title: "Title with | pipe", State: "merged", Author: &toolutil.MergeRequestAuthorOutput{Username: "user"}, SourceBranch: "src", TargetBranch: "tgt"},
 		},
 	}
 	want := "## Deployment Merge Requests (1)\n\n" + tableHead +
@@ -1251,7 +1251,7 @@ func wantDistinctRow() Output {
 		SquashCommitSHA:     "squash-commit-sha-value",
 		Upvotes:             106, Downvotes: 107, UserNotesCount: 108, DivergedCommitsCount: 109,
 		MergeError: "merge-error-value", ChangesCount: "changes-count-value",
-		Author:    &toolutil.BasicUserOutput{ID: 110, Username: "author-username"},
+		Author:    &toolutil.MergeRequestAuthorOutput{ID: 110, Username: "author-username"},
 		Assignee:  &toolutil.BasicUserOutput{ID: 111, Username: "assignee-username"},
 		MergeUser: &toolutil.BasicUserOutput{ID: 112, Username: "merge-user-username"},
 		ClosedBy:  &toolutil.BasicUserOutput{ID: 113, Username: "closed-by-username"},
@@ -1380,7 +1380,7 @@ func TestList_EveryFlag_ComesFromItsOwnKey(t *testing.T) {
 // which tells a reader the state is unknown rather than absent.
 func TestFormatListMarkdown_RowWithoutState_LeavesTheStateCellEmpty(t *testing.T) {
 	got := FormatListMarkdownString(ListOutput{MergeRequests: []Output{{
-		IID: 10, Title: "Add feature X", Author: &toolutil.BasicUserOutput{Username: "dev"},
+		IID: 10, Title: "Add feature X", Author: &toolutil.MergeRequestAuthorOutput{Username: "dev"},
 		SourceBranch: "feature-x", TargetBranch: "main",
 	}}})
 	want := "## Deployment Merge Requests (1)\n\n" + tableHead +
@@ -1518,4 +1518,24 @@ func TestList_MergeAndDeploymentTimeThatDoesNotParse_IsRefusedBeforeAnyRequest(t
 			}
 		})
 	}
+}
+
+// TestList_EmbeddedUsers_ArePublishedWhole pins that the author, assignees
+// and reviewers of a deployment's merge requests, which GitLab renders with
+// UserBasic, carry the public_email and locked client-go's BasicUser does not
+// model.
+func TestList_EmbeddedUsers_ArePublishedWhole(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v4/projects/42/deployments/1/merge_requests" {
+			http.NotFound(w, r)
+			return
+		}
+		testutil.RespondJSON(w, http.StatusOK, `[{"id":1,"iid":1,"project_id":42,"author":`+testutil.EmbeddedUserJSON+
+			`,"assignees":[`+testutil.EmbeddedUserJSON+`],"reviewers":[`+testutil.EmbeddedUserJSON+`]}]`)
+	}))
+	testutil.AssertEmbeddedUsersWhole(t, []testutil.EmbeddedUserCase{
+		{Name: "list", Users: 3, Bots: 1, Call: func() (any, error) {
+			return List(t.Context(), client, ListInput{ProjectID: "42", DeploymentID: 1})
+		}},
+	})
 }

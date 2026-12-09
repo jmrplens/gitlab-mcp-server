@@ -90,6 +90,7 @@ func LegacyApprovalsRequiredSet(ctx context.Context, client *gitlabclient.Client
 	out.ID, out.IID, out.ProjectID = new(mr.ID), new(mr.IID), new(mr.ProjectID)
 	out.Title, out.Description, out.State = new(mr.Title), new(mr.Description), new(mr.State)
 	out.CreatedAt, out.UpdatedAt = toolutil.RFC3339Ptr(mr.CreatedAt), toolutil.RFC3339Ptr(mr.UpdatedAt)
+	toolutil.FillEmbeddedUsers(captured, &out)
 	return out, nil
 }
 

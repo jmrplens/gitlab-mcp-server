@@ -513,7 +513,7 @@ func TestToOutput_EveryField_ComesFromItsOwnSource(t *testing.T) {
 		Author: &BasicUserOut{
 			ID: 11, Username: "author-username", Name: "Author Name", State: "active",
 			AvatarURL: "https://gitlab.example.com/avatar/author.png",
-			WebURL:    "https://gitlab.example.com/author-username", CreatedAt: "2026-01-03T03:00:00Z",
+			WebURL:    "https://gitlab.example.com/author-username",
 		},
 		ActionName: gl.TodoAssigned,
 		TargetType: gl.TodoTargetIssue,
@@ -1037,4 +1037,20 @@ func TestActionSpecs_CallRoutes(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestList_EmbeddedUser_IsPublishedWhole pins that the author of a to-do,
+// which GitLab renders with UserBasic, carries the public_email and locked
+// client-go's BasicUser does not model.
+func TestList_EmbeddedUser_IsPublishedWhole(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v4/todos" {
+			http.NotFound(w, r)
+			return
+		}
+		testutil.RespondJSON(w, http.StatusOK, `[{"id":1,"action_name":"assigned","target_type":"Issue","author":`+testutil.EmbeddedUserJSON+`}]`)
+	}))
+	testutil.AssertEmbeddedUsersWhole(t, []testutil.EmbeddedUserCase{
+		{Name: "list", Users: 1, Call: func() (any, error) { return List(t.Context(), client, ListInput{}) }},
+	})
 }

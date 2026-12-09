@@ -7,19 +7,20 @@ import (
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 )
 
-// IssueUserOutput is the documented 6-field user object that appears
-// inside issue resources (author / assignees[] / closed_by) and inside
-// the nested epic.author pointer. The fields mirror the per-resource
-// JSON shape documented for issues (the full BasicUser shape omits
-// `state` on this resource, so IssueUserOutput intentionally omits it
-// too — see the package-local shapes.go history for the audit notes).
+// IssueUserOutput is the user object that appears inside issue resources
+// (author / assignees[] / closed_by) and inside the nested epic.author
+// pointer, which GitLab renders with lib/api/entities/user_basic.rb.
+// public_email and locked are keys client-go's issue user structs do not
+// model, read off the captured response by [FillEmbeddedUsers].
 type IssueUserOutput struct {
-	ID        int64  `json:"id"`
-	State     string `json:"state"`
-	WebURL    string `json:"web_url"`
-	Name      string `json:"name"`
-	AvatarURL string `json:"avatar_url"`
-	Username  string `json:"username"`
+	ID          int64  `json:"id"`
+	State       string `json:"state"`
+	WebURL      string `json:"web_url"`
+	Name        string `json:"name"`
+	AvatarURL   string `json:"avatar_url"`
+	Username    string `json:"username"`
+	PublicEmail string `json:"public_email,omitempty"`
+	Locked      bool   `json:"locked,omitempty"`
 }
 
 // NewIssueUserOutputFromBasicUser converts a gl.BasicUser into the

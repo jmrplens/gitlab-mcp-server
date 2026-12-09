@@ -326,7 +326,9 @@ func MergeRequests(ctx context.Context, client *gitlabclient.Client, input Merge
 	for i, mr := range mrs {
 		out[i] = mergerequests.ToOutput(mr, extras[i])
 	}
-	return MergeRequestsOutput{MergeRequests: out, Pagination: searchPagination(resp, len(out))}, nil
+	found := MergeRequestsOutput{MergeRequests: out, Pagination: searchPagination(resp, len(out))}
+	toolutil.FillEmbeddedUsers(captured, &found)
+	return found, nil
 }
 
 // ---------------------------------------------------------------------------

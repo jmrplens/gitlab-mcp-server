@@ -288,7 +288,9 @@ func mergeRequestOutput(op string, mr *gl.MergeRequest, capture *gitlabclient.Re
 	if err != nil {
 		return Output{}, toolutil.WrapErr(op, err)
 	}
-	return ToOutput(mr, extra), nil
+	out := ToOutput(mr, extra)
+	toolutil.FillEmbeddedUsers(capture, &out)
+	return out, nil
 }
 
 // mergeRequestListOutput does the same for a page of merge requests, one extra
@@ -302,6 +304,7 @@ func mergeRequestListOutput(op string, mrs []*gl.BasicMergeRequest, resp *gl.Res
 	for i, m := range mrs {
 		out[i] = BasicToOutput(m, extras[i])
 	}
+	toolutil.FillEmbeddedUsers(capture, &out)
 	return ListOutput{MergeRequests: out, Pagination: toolutil.PaginationFromResponse(resp)}, nil
 }
 
@@ -646,7 +649,7 @@ func populatePeople(out *Output, m *gl.BasicMergeRequest) {
 	out.SquashCommitSHA = m.SquashCommitSHA
 	out.Upvotes = m.Upvotes
 	out.Downvotes = m.Downvotes
-	out.Author = toolutil.NewBasicUserOutput(m.Author)
+	out.Author = toolutil.NewMergeRequestAuthorOutput(m.Author)
 	out.Assignee = toolutil.NewBasicUserOutput(m.Assignee)
 	out.MergeUser = toolutil.NewBasicUserOutput(m.MergeUser)
 	out.ClosedBy = toolutil.NewBasicUserOutput(m.ClosedBy)
@@ -2694,7 +2697,9 @@ func CreateDependency(ctx context.Context, client *gitlabclient.Client, input De
 	if decodeErr := captured.Decode(&extra); decodeErr != nil {
 		return DependencyOutput{}, toolutil.WrapErr("mrCreateDependency", decodeErr)
 	}
-	return dependencyToOutput(dep, extra), nil
+	out := dependencyToOutput(dep, extra)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // dependencyOptions builds the create options from the one way the caller
@@ -2801,6 +2806,7 @@ func GetDependencies(ctx context.Context, client *gitlabclient.Client, input Get
 	for i := range deps {
 		out[i] = dependencyToOutput(&deps[i], extras[i])
 	}
+	toolutil.FillEmbeddedUsers(captured, &out)
 	return DependenciesOutput{Dependencies: out, Pagination: toolutil.PaginationFromResponse(resp)}, nil
 }
 

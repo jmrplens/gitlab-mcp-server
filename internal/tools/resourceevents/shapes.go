@@ -20,16 +20,21 @@ import (
 // (gl.Iteration). The previously flattened user_id/username/milestone_* scalars
 // are removed in favor of these full nested objects.
 
-// EventUserOutput mirrors gl.BasicUser, the user object embedded on every
-// resource event (the actor that performed the change).
+// EventUserOutput is the user object embedded on every resource event (the
+// actor that performed the change), which GitLab renders with
+// lib/api/entities/user_basic.rb: gl.BasicUser's created_at is a key that
+// entity never sends, so it is not published, and public_email and locked,
+// which it does send and gl.BasicUser does not model, are read off the
+// captured response by [toolutil.FillEmbeddedUsers].
 type EventUserOutput struct {
-	ID        int64  `json:"id"`
-	Username  string `json:"username"`
-	Name      string `json:"name"`
-	State     string `json:"state"`
-	AvatarURL string `json:"avatar_url"`
-	WebURL    string `json:"web_url"`
-	CreatedAt string `json:"created_at,omitempty"`
+	ID          int64  `json:"id"`
+	Username    string `json:"username"`
+	PublicEmail string `json:"public_email,omitempty"`
+	Name        string `json:"name"`
+	State       string `json:"state"`
+	Locked      bool   `json:"locked,omitempty"`
+	AvatarURL   string `json:"avatar_url"`
+	WebURL      string `json:"web_url"`
 }
 
 // eventUserOutput converts a *gl.BasicUser to its output shape, returning nil
@@ -40,7 +45,7 @@ func eventUserOutput(u *gl.BasicUser) *EventUserOutput {
 	}
 	return &EventUserOutput{
 		ID: u.ID, Username: u.Username, Name: u.Name, State: u.State,
-		AvatarURL: u.AvatarURL, WebURL: u.WebURL, CreatedAt: toolutil.FormatTimePtr(u.CreatedAt),
+		AvatarURL: u.AvatarURL, WebURL: u.WebURL,
 	}
 }
 

@@ -282,7 +282,7 @@ func TestFormatReorderOutputMarkdown(t *testing.T) {
 func TestFormatUniqueUsersMarkdown(t *testing.T) {
 	t.Run("with users", func(t *testing.T) {
 		assertRendered(t, FormatUniqueUsersMarkdown(UniqueUsersOutput{
-			Users: []*toolutil.BasicUserOutput{
+			Users: []*toolutil.UserCoreOutput{
 				{ID: 2, Username: "octocat", Name: "Octo Cat", State: "active", WebURL: "https://example.com/octocat"},
 				{ID: 3, Username: "hubot", Name: "Hubot", State: "active"},
 				nil,
@@ -301,7 +301,7 @@ func TestFormatUniqueUsersMarkdown(t *testing.T) {
 	})
 	t.Run("no row carries a link", func(t *testing.T) {
 		assertRendered(t, FormatUniqueUsersMarkdown(UniqueUsersOutput{
-			Users: []*toolutil.BasicUserOutput{
+			Users: []*toolutil.UserCoreOutput{
 				{ID: 4, Username: "hubot", Name: "Hubot", State: "active"},
 				{ID: 5, Username: "ashgrey", Name: "Ash Grey", State: "active"},
 			},
@@ -318,7 +318,7 @@ func TestFormatUniqueUsersMarkdown(t *testing.T) {
 	})
 	t.Run("recipient without a username", func(t *testing.T) {
 		assertRendered(t, FormatUniqueUsersMarkdown(UniqueUsersOutput{
-			Users: []*toolutil.BasicUserOutput{
+			Users: []*toolutil.UserCoreOutput{
 				{ID: 6, Name: "Ghost", State: "blocked", WebURL: "https://example.com/ghost"},
 			},
 		}),
@@ -355,7 +355,7 @@ func TestFormattersAreRegistered(t *testing.T) {
 		{name: "ListOutput", output: ListOutput{Achievements: []Achievement{fullAchievement}}, rendered: FormatListMarkdown(ListOutput{Achievements: []Achievement{fullAchievement}})},
 		{name: "UserAchievementListOutput", output: UserAchievementListOutput{UserAchievements: []UserAchievement{fullUserAchievement}}, rendered: FormatUserAchievementListMarkdown(UserAchievementListOutput{UserAchievements: []UserAchievement{fullUserAchievement}})},
 		{name: "ReorderOutput", output: ReorderOutput{UserAchievements: []UserAchievement{fullUserAchievement}}, rendered: FormatReorderOutputMarkdown(ReorderOutput{UserAchievements: []UserAchievement{fullUserAchievement}})},
-		{name: "UniqueUsersOutput", output: UniqueUsersOutput{Users: []*toolutil.BasicUserOutput{{ID: 2, Username: "octocat"}}}, rendered: FormatUniqueUsersMarkdown(UniqueUsersOutput{Users: []*toolutil.BasicUserOutput{{ID: 2, Username: "octocat"}}})},
+		{name: "UniqueUsersOutput", output: UniqueUsersOutput{Users: []*toolutil.UserCoreOutput{{ID: 2, Username: "octocat"}}}, rendered: FormatUniqueUsersMarkdown(UniqueUsersOutput{Users: []*toolutil.UserCoreOutput{{ID: 2, Username: "octocat"}}})},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -436,7 +436,7 @@ func TestMarkdownFormatters_PipeAndNewlineInText_StayInOneCell(t *testing.T) {
 		{name: "ListOutput", rendered: FormatListMarkdown(ListOutput{Achievements: []Achievement{hostileAchievement}})},
 		{name: "UserAchievementListOutput", rendered: FormatUserAchievementListMarkdown(UserAchievementListOutput{UserAchievements: []UserAchievement{hostileUserAchievement}})},
 		{name: "ReorderOutput", rendered: FormatReorderOutputMarkdown(ReorderOutput{UserAchievements: []UserAchievement{hostileUserAchievement}, Message: "reordered"})},
-		{name: "UniqueUsersOutput", rendered: FormatUniqueUsersMarkdown(UniqueUsersOutput{Users: []*toolutil.BasicUserOutput{{ID: 3, Username: "jdoe", Name: hostileText, State: "active"}}})},
+		{name: "UniqueUsersOutput", rendered: FormatUniqueUsersMarkdown(UniqueUsersOutput{Users: []*toolutil.UserCoreOutput{{ID: 3, Username: "jdoe", Name: hostileText, State: "active"}}})},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

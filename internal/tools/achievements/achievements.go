@@ -141,7 +141,7 @@ type ReorderOutput struct {
 // achievement, deduplicated across repeat awards.
 type UniqueUsersOutput struct {
 	toolutil.HintableOutput
-	Users      []*toolutil.BasicUserOutput      `json:"users"`
+	Users      []*toolutil.UserCoreOutput       `json:"users"`
 	Pagination toolutil.GraphQLPaginationOutput `json:"pagination"`
 }
 
@@ -594,7 +594,7 @@ func UniqueUsers(ctx context.Context, client *gitlabclient.Client, input UniqueU
 		return UniqueUsersOutput{}, wrapErr(opUniqueUsers, err, hintAchievementID)
 	}
 	return UniqueUsersOutput{
-		Users:      toolutil.NewBasicUserOutputs(users),
+		Users:      toolutil.NewUserCoreOutputs(users),
 		Pagination: pagination(resp),
 	}, nil
 }

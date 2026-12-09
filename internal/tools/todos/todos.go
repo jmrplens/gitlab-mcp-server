@@ -197,6 +197,7 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	for i, t := range todos {
 		out[i] = toOutput(t, extras[i])
 	}
+	toolutil.FillEmbeddedUsers(captured, &out)
 	return ListOutput{
 		Todos:      out,
 		Pagination: toolutil.PaginationFromResponse(resp),

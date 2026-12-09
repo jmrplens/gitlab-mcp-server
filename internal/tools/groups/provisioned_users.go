@@ -122,15 +122,22 @@ type ProvisionedUserCustomAttribute struct {
 	Value string `json:"value"`
 }
 
-// ProvisionedUserBasicUser mirrors gl.BasicUser (the created_by object).
+// ProvisionedUserBasicUser is the created_by object, which GitLab renders
+// with lib/api/entities/user_basic.rb: gl.BasicUser's created_at is a key
+// that entity never sends, so it is not published. public_email, locked and
+// the custom_attributes a request with with_custom_attributes is answered
+// with are keys gl.BasicUser does not model, read off the captured response
+// by [toolutil.FillEmbeddedUsers].
 type ProvisionedUserBasicUser struct {
-	ID        int64  `json:"id"`
-	Username  string `json:"username"`
-	Name      string `json:"name"`
-	State     string `json:"state,omitempty"`
-	CreatedAt string `json:"created_at,omitempty"`
-	AvatarURL string `json:"avatar_url,omitempty"`
-	WebURL    string `json:"web_url,omitempty"`
+	ID               int64                            `json:"id"`
+	Username         string                           `json:"username"`
+	PublicEmail      string                           `json:"public_email,omitempty"`
+	Name             string                           `json:"name"`
+	State            string                           `json:"state,omitempty"`
+	Locked           bool                             `json:"locked,omitempty"`
+	AvatarURL        string                           `json:"avatar_url,omitempty"`
+	WebURL           string                           `json:"web_url,omitempty"`
+	CustomAttributes []ProvisionedUserCustomAttribute `json:"custom_attributes,omitempty"`
 }
 
 // ProvisionedUsersListOutput holds a paginated list of provisioned users.
@@ -256,7 +263,7 @@ func provisionedUserBasicUser(u *gl.BasicUser) *ProvisionedUserBasicUser {
 	if u == nil {
 		return nil
 	}
-	out := &ProvisionedUserBasicUser{
+	return &ProvisionedUserBasicUser{
 		ID:        u.ID,
 		Username:  u.Username,
 		Name:      u.Name,
@@ -264,10 +271,6 @@ func provisionedUserBasicUser(u *gl.BasicUser) *ProvisionedUserBasicUser {
 		AvatarURL: u.AvatarURL,
 		WebURL:    u.WebURL,
 	}
-	if u.CreatedAt != nil {
-		out.CreatedAt = u.CreatedAt.Format(time.RFC3339)
-	}
-	return out
 }
 
 // ListProvisionedUsers lists the users provisioned for a group through SAML/SCIM
@@ -304,6 +307,7 @@ func ListProvisionedUsers(ctx context.Context, client *gitlabclient.Client, inpu
 	for i, u := range users {
 		out.Users[i] = ProvisionedUserToOutput(u, extras[i])
 	}
+	toolutil.FillEmbeddedUsers(captured, &out)
 	return out, nil
 }
 

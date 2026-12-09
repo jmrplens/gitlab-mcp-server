@@ -103,9 +103,6 @@ func assertProvisionedUser(t *testing.T, u ProvisionedUserOutput) {
 	if u.CreatedBy == nil || u.CreatedBy.Username != "admin" {
 		t.Fatalf("created_by = %#v, want admin", u.CreatedBy)
 	}
-	if u.CreatedBy.CreatedAt != "2023-01-02T03:04:05Z" {
-		t.Fatalf("created_by.created_at = %q, want 2023-01-02T03:04:05Z", u.CreatedBy.CreatedAt)
-	}
 }
 
 // TestListProvisionedUsers_Validation covers required-field and timestamp errors.
@@ -192,8 +189,8 @@ func TestProvisionedUserToOutput_AllFields(t *testing.T) {
 		out.LastSignInAt == "" || out.ConfirmedAt == "" {
 		t.Fatalf("timestamp fields not fully mapped: %#v", out)
 	}
-	if out.CreatedBy == nil || out.CreatedBy.CreatedAt == "" {
-		t.Fatalf("created_by.created_at not mapped: %#v", out.CreatedBy)
+	if out.CreatedBy == nil || out.CreatedBy.Username != "admin" {
+		t.Fatalf("created_by not mapped: %#v", out.CreatedBy)
 	}
 	if !out.Bot || !out.IsAdmin || out.JobTitle != "jt" || out.ProjectsLimit != 5 || out.NamespaceID != 9 {
 		t.Fatalf("scalar fields not fully mapped: %#v", out)
@@ -243,15 +240,9 @@ func TestProvisionedUserToOutput_NilTimes(t *testing.T) {
 	if out.Followers != nil || out.Following != nil || out.IsFollowed != nil {
 		t.Fatalf("follow counts = %v/%v/%v, want all nil", out.Followers, out.Following, out.IsFollowed)
 	}
-	// The creator object carries a date of its own, and GitLab leaves it out
-	// for a user created before it recorded one, so the nested branch has a
-	// side of its own to answer for.
 	nested := ProvisionedUserToOutput(&gl.User{ID: 1, Username: "u", CreatedBy: &gl.BasicUser{ID: 2, Username: "admin"}}, toolutil.UserExtra{})
 	if nested.CreatedBy == nil {
 		t.Fatal("created_by was dropped")
-	}
-	if nested.CreatedBy.CreatedAt != "" {
-		t.Errorf("created_by.created_at = %q, want empty", nested.CreatedBy.CreatedAt)
 	}
 }
 
@@ -371,7 +362,7 @@ func TestListProvisionedUsers_PublishesEachFieldGitLabSent(t *testing.T) {
 		CustomAttributes: []ProvisionedUserCustomAttribute{{Key: "dept", Value: "eng"}},
 		NamespaceID:      9,
 		CreatedBy: &ProvisionedUserBasicUser{
-			ID: 1, Username: "admin", Name: "Admin", State: "blocked", CreatedAt: "2023-01-02T03:04:05Z",
+			ID: 1, Username: "admin", Name: "Admin", State: "blocked",
 			AvatarURL: "https://gl.example.com/uploads/1.png", WebURL: "https://gl.example.com/admin",
 		},
 		CommitEmail: "commit@acme.example", Discord: "scim#1", GitHub: "scim-gh", LocalTime: "2:30 PM",

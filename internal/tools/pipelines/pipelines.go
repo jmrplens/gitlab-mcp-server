@@ -275,13 +275,16 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (Deta
 }
 
 // capturedDetail converts one pipeline with what its captured answer carries
-// beside the SDK's decode, or reports the answer the type cannot hold.
+// beside the SDK's decode, the user's UserBasic keys among them, or reports
+// the answer the type cannot hold.
 func capturedDetail(op string, p *gl.Pipeline, captured *gitlabclient.ResponseCapture) (DetailOutput, error) {
 	extra, err := toolutil.CapturedPipeline(captured)
 	if err != nil {
 		return DetailOutput{}, toolutil.WrapErr(op, err)
 	}
-	return DetailToOutput(p, extra), nil
+	out := DetailToOutput(p, extra)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // DetailToOutput converts a GitLab API [gl.Pipeline] to MCP output, and

@@ -2393,7 +2393,23 @@ func TestDetailedStatusOutput_Illustration(t *testing.T) {
 	if out.DetailedStatus == nil || out.DetailedStatus.Illustration == nil || out.DetailedStatus.Illustration.Image != "err.svg" {
 		t.Errorf("illustration not mirrored: %+v", out.DetailedStatus)
 	}
-	if out.User == nil || out.User.CreatedAt == "" || out.User.ID != 7 {
+	if out.User == nil || out.User.ID != 7 {
 		t.Errorf("user not fully mirrored: %+v", out.User)
 	}
+}
+
+// TestGet_EmbeddedUser_IsPublishedWhole pins that the user who ran a pipeline,
+// which GitLab renders with UserBasic, carries the public_email and locked
+// client-go's BasicUser does not model.
+func TestGet_EmbeddedUser_IsPublishedWhole(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v4/projects/42/pipelines/1" {
+			http.NotFound(w, r)
+			return
+		}
+		testutil.RespondJSON(w, http.StatusOK, `{"id":1,"iid":1,"status":"success","user":`+testutil.EmbeddedUserJSON+`}`)
+	}))
+	testutil.AssertEmbeddedUsersWhole(t, []testutil.EmbeddedUserCase{
+		{Name: "get", Users: 1, Call: func() (any, error) { return Get(t.Context(), client, GetInput{ProjectID: "42", PipelineID: 1}) }},
+	})
 }

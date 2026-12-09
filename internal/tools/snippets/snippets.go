@@ -23,29 +23,32 @@ import (
 // Shared output types
 // ---------------------------------------------------------------------------.
 
-// SnippetAuthorOutput mirrors gl.SnippetAuthor, the full author object embedded
-// in snippet payloads. Per the 1:1 audit policy it is a full nested object
-// surfaced on the canonical "author" key, replacing the previously flattened
-// author scalars. It is replicated here rather than imported from a sibling
-// package to preserve the zero-import-cycle constraint (C-IMPORTS).
+// SnippetAuthorOutput is the author object embedded in snippet payloads,
+// which GitLab renders with lib/api/entities/user_basic.rb. gl.SnippetAuthor's
+// email and created_at are keys that entity never sends, so they are not
+// published, and public_email, locked, avatar_url and web_url, which it does
+// send and gl.SnippetAuthor does not model, are read off the captured
+// response by [toolutil.FillEmbeddedUsers]. It is replicated here rather than
+// imported from a sibling package to preserve the zero-import-cycle
+// constraint (C-IMPORTS).
 type SnippetAuthorOutput struct {
-	ID        int64      `json:"id"`
-	Username  string     `json:"username"`
-	Email     string     `json:"email"`
-	Name      string     `json:"name"`
-	State     string     `json:"state"`
-	CreatedAt *time.Time `json:"created_at,omitempty"`
+	ID          int64  `json:"id"`
+	Username    string `json:"username"`
+	PublicEmail string `json:"public_email,omitempty"`
+	Name        string `json:"name"`
+	State       string `json:"state"`
+	Locked      bool   `json:"locked,omitempty"`
+	AvatarURL   string `json:"avatar_url,omitempty"`
+	WebURL      string `json:"web_url,omitempty"`
 }
 
 // snippetAuthorOutput maps a gl.SnippetAuthor into its output shape.
 func snippetAuthorOutput(a gl.SnippetAuthor) *SnippetAuthorOutput {
 	return &SnippetAuthorOutput{
-		ID:        a.ID,
-		Username:  a.Username,
-		Email:     a.Email,
-		Name:      a.Name,
-		State:     a.State,
-		CreatedAt: a.CreatedAt,
+		ID:       a.ID,
+		Username: a.Username,
+		Name:     a.Name,
+		State:    a.State,
 	}
 }
 
@@ -344,12 +347,15 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	opts := &gl.ListSnippetsOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
 	applyOrderSort(&opts.ListOptions, input.OrderBy, input.Sort)
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	snippets, resp, err := client.GL().Snippets.ListSnippets(opts, gl.WithContext(ctx))
 	if err != nil {
 		return ListOutput{}, toolutil.WrapErrWithStatusHint("snippet_list", err, http.StatusUnauthorized,
 			"this endpoint lists snippets owned by the authenticated user; ensure the access token has the 'api' scope")
 	}
-	return snippetListOutput(snippets, resp), nil
+	out := snippetListOutput(snippets, resp)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // ListAllInput carries admin-only snippet listing filters, ordering, and
@@ -387,13 +393,16 @@ func ListAll(ctx context.Context, client *gitlabclient.Client, input ListAllInpu
 	); err != nil {
 		return ListOutput{}, fmt.Errorf("snippet_list_all: %w", err)
 	}
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	snippets, resp, err := client.GL().Snippets.ListAllSnippets(opts, gl.WithContext(ctx),
 		toolutil.TimestampParam("created_after", createdAfter), toolutil.TimestampParam("created_before", createdBefore))
 	if err != nil {
 		return ListOutput{}, toolutil.WrapErrWithStatusHint("snippet_list_all", err, http.StatusForbidden,
 			"listing all public snippets across the instance requires admin privileges")
 	}
-	return snippetListOutput(snippets, resp), nil
+	out := snippetListOutput(snippets, resp)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // GetInput identifies a personal snippet by global snippet ID.
@@ -406,12 +415,15 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (Outp
 	if input.SnippetID == 0 {
 		return Output{}, toolutil.ErrFieldRequired("snippet_id")
 	}
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	snippet, _, err := client.GL().Snippets.GetSnippet(input.SnippetID, gl.WithContext(ctx))
 	if err != nil {
 		return Output{}, toolutil.WrapErrWithStatusHint("snippet_get", err, http.StatusNotFound,
 			"verify snippet_id with snippet.list; private snippets are only accessible to the author")
 	}
-	return convertSnippet(snippet), nil
+	out := convertSnippet(snippet)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // ContentInput identifies the single-file snippet content to retrieve.
@@ -497,12 +509,15 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 	if files := createSnippetFiles(input.Files); files != nil {
 		opts.Files = files
 	}
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	snippet, _, err := client.GL().Snippets.CreateSnippet(opts, gl.WithContext(ctx))
 	if err != nil {
 		return Output{}, toolutil.WrapErrWithStatusHint("snippet_create", err, http.StatusBadRequest,
 			"title and content are required; visibility must be 'private', 'internal', or 'public'; instance may have disabled snippet creation")
 	}
-	return convertSnippet(snippet), nil
+	out := convertSnippet(snippet)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // UpdateInput identifies a personal snippet and the metadata or file operations to apply.
@@ -522,12 +537,15 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 		return Output{}, toolutil.ErrFieldRequired("snippet_id")
 	}
 	opts := buildUpdateOpts(input)
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	snippet, _, err := client.GL().Snippets.UpdateSnippet(input.SnippetID, opts, gl.WithContext(ctx))
 	if err != nil {
 		return Output{}, toolutil.WrapErrWithStatusHint("snippet_update", err, http.StatusForbidden,
 			"updating a snippet requires being the author or having admin privileges; verify snippet_id with snippet.list")
 	}
-	return convertSnippet(snippet), nil
+	out := convertSnippet(snippet)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // buildUpdateOpts constructs the request parameters from the input.
@@ -604,10 +622,13 @@ func Explore(ctx context.Context, client *gitlabclient.Client, input ExploreInpu
 	opts := &gl.ExploreSnippetsOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
 	applyOrderSort(&opts.ListOptions, input.OrderBy, input.Sort)
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	snippets, resp, err := client.GL().Snippets.ExploreSnippets(opts, gl.WithContext(ctx))
 	if err != nil {
 		return ListOutput{}, toolutil.WrapErrWithStatusHint("snippet_explore", err, http.StatusForbidden,
 			"exploring all public snippets may be restricted by instance configuration")
 	}
-	return snippetListOutput(snippets, resp), nil
+	out := snippetListOutput(snippets, resp)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }

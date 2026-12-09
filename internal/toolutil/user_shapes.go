@@ -36,18 +36,23 @@ func NewCustomAttributeOutputs(attrs []*gl.CustomAttribute) []CustomAttributeOut
 	return out
 }
 
-// UserRefOutput mirrors gl.BasicUser as surfaced on user resources (the
-// created_by object): identity fields always present, avatar/web URL and
-// created_at omitted when empty. It differs from BasicUserOutput (pipeline
-// sub-objects), whose avatar_url and web_url are always serialized.
+// UserRefOutput is the created_by object of a user resource, which GitLab
+// renders with lib/api/entities/user_basic.rb: identity fields always
+// present, avatar and web URL omitted when empty. gl.BasicUser's created_at
+// is a key that entity never sends, so it is not published. public_email,
+// locked and, on a request that asked with with_custom_attributes, the
+// custom_attributes are keys gl.BasicUser does not model, read off the
+// captured response by [FillEmbeddedUsers].
 type UserRefOutput struct {
-	ID        int64  `json:"id"`
-	Username  string `json:"username"`
-	Name      string `json:"name"`
-	State     string `json:"state"`
-	AvatarURL string `json:"avatar_url,omitempty"`
-	WebURL    string `json:"web_url,omitempty"`
-	CreatedAt string `json:"created_at,omitempty"`
+	ID               int64                   `json:"id"`
+	Username         string                  `json:"username"`
+	PublicEmail      string                  `json:"public_email,omitempty"`
+	Name             string                  `json:"name"`
+	State            string                  `json:"state"`
+	Locked           bool                    `json:"locked,omitempty"`
+	AvatarURL        string                  `json:"avatar_url,omitempty"`
+	WebURL           string                  `json:"web_url,omitempty"`
+	CustomAttributes []CustomAttributeOutput `json:"custom_attributes,omitempty"`
 }
 
 // NewUserRefOutput converts a *gl.BasicUser into the user-resource reference
@@ -56,7 +61,7 @@ func NewUserRefOutput(u *gl.BasicUser) *UserRefOutput {
 	if u == nil {
 		return nil
 	}
-	o := &UserRefOutput{
+	return &UserRefOutput{
 		ID:        u.ID,
 		Username:  u.Username,
 		Name:      u.Name,
@@ -64,10 +69,48 @@ func NewUserRefOutput(u *gl.BasicUser) *UserRefOutput {
 		AvatarURL: u.AvatarURL,
 		WebURL:    u.WebURL,
 	}
-	if u.CreatedAt != nil {
-		o.CreatedAt = u.CreatedAt.Format(time.RFC3339)
+}
+
+// UserCoreOutput is a user as GitLab's GraphQL UserCore type answers it
+// through client-go's UserCoreBasic fragment, which selects createdAt beside
+// the identity fields. It is the shape of the GraphQL-backed work items and
+// achievements; a REST answer embeds lib/api/entities/user_basic.rb, which
+// carries no created_at, and is published as [BasicUserOutput].
+type UserCoreOutput struct {
+	ID        int64  `json:"id"`
+	Username  string `json:"username"`
+	Name      string `json:"name"`
+	State     string `json:"state"`
+	AvatarURL string `json:"avatar_url"`
+	WebURL    string `json:"web_url"`
+	CreatedAt string `json:"created_at,omitempty"`
+}
+
+// NewUserCoreOutput converts a *gl.BasicUser client-go unwrapped from a
+// GraphQL UserCore, returning nil when the SDK value is nil.
+func NewUserCoreOutput(u *gl.BasicUser) *UserCoreOutput {
+	if u == nil {
+		return nil
 	}
-	return o
+	return &UserCoreOutput{
+		ID: u.ID, Username: u.Username, Name: u.Name, State: u.State,
+		AvatarURL: u.AvatarURL, WebURL: u.WebURL, CreatedAt: FormatTimePtr(u.CreatedAt),
+	}
+}
+
+// NewUserCoreOutputs converts a []*gl.BasicUser slice, skipping nil elements
+// and returning nil when none remain.
+func NewUserCoreOutputs(users []*gl.BasicUser) []*UserCoreOutput {
+	out := make([]*UserCoreOutput, 0, len(users))
+	for _, u := range users {
+		if converted := NewUserCoreOutput(u); converted != nil {
+			out = append(out, converted)
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
 }
 
 // ResolveProjectWebURLs fetches the web URL for each unique project ID.

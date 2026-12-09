@@ -242,19 +242,22 @@ type SnippetDeleteOnNoteInput struct {
 	AwardID   int64                `json:"award_id" jsonschema:"Award emoji ID,required"`
 }
 
-// UserOutput mirrors gl.BasicUser (the AwardEmoji.User field): the user who
-// awarded the emoji. Per the 1:1 audit policy (full nested objects) it surfaces
-// every field of the SDK struct and is replicated here rather than imported
-// from a sibling package to preserve the zero-import-cycle constraint
-// (C-IMPORTS).
+// UserOutput is the user who awarded the emoji, which GitLab renders with
+// lib/api/entities/user_basic.rb. gl.BasicUser's created_at is a key that
+// entity never sends, so it is not published, and public_email and locked,
+// which it does send and gl.BasicUser does not model, are read off the
+// captured response by [toolutil.FillEmbeddedUsers]. The struct is replicated
+// here rather than imported from a sibling package to preserve the
+// zero-import-cycle constraint (C-IMPORTS).
 type UserOutput struct {
-	ID        int64  `json:"id"`
-	Username  string `json:"username"`
-	Name      string `json:"name"`
-	State     string `json:"state,omitempty"`
-	CreatedAt string `json:"created_at,omitempty"`
-	AvatarURL string `json:"avatar_url,omitempty"`
-	WebURL    string `json:"web_url,omitempty"`
+	ID          int64  `json:"id"`
+	Username    string `json:"username"`
+	PublicEmail string `json:"public_email,omitempty"`
+	Name        string `json:"name"`
+	State       string `json:"state,omitempty"`
+	Locked      bool   `json:"locked,omitempty"`
+	AvatarURL   string `json:"avatar_url,omitempty"`
+	WebURL      string `json:"web_url,omitempty"`
 }
 
 // Output represents a single award emoji.
@@ -737,7 +740,6 @@ func userOutput(u gl.BasicUser) *UserOutput {
 		Username:  u.Username,
 		Name:      u.Name,
 		State:     u.State,
-		CreatedAt: toolutil.FormatTimePtr(u.CreatedAt),
 		AvatarURL: u.AvatarURL,
 		WebURL:    u.WebURL,
 	}

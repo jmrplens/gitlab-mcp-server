@@ -266,6 +266,7 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	// surfaced 1:1 with the Deployments API. A single unmarshal is naturally
 	// tolerant of older instances that omit the field.
 	path := fmt.Sprintf("projects/%s/deployments", gitlab.PathEscape(string(input.ProjectID)))
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	deployments, resp, err := rawListDeployments(ctx, client, path, opts)
 	if err != nil {
 		return ListOutput{}, toolutil.WrapErrWithStatusHint("list deployments", err, http.StatusNotFound,
@@ -276,6 +277,7 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	for _, d := range deployments {
 		items = append(items, toOutputAPI(d))
 	}
+	toolutil.FillEmbeddedUsers(captured, &items)
 
 	return ListOutput{
 		Deployments: items,
@@ -300,13 +302,16 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (Outp
 	// surfaced 1:1 with the Deployments API. A single unmarshal is naturally
 	// tolerant of older instances that omit the field.
 	path := fmt.Sprintf("projects/%s/deployments/%d", gitlab.PathEscape(string(input.ProjectID)), input.DeploymentID)
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	d, err := rawGetDeployment(ctx, client, path)
 	if err != nil {
 		return Output{}, toolutil.WrapErrWithStatusHint("get deployment", err, http.StatusNotFound,
 			"verify deployment_id with environment.deployment_list. Deployment IDs are project-scoped")
 	}
 
-	return toOutputAPI(d), nil
+	out := toOutputAPI(d)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // Create creates resources for the deployments package.
@@ -368,7 +373,9 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 		return Output{}, toolutil.WrapErr(opCreateDeployment, err)
 	}
 
-	return toOutput(d, extra), nil
+	out := toOutput(d, extra)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // Update updates resources for the deployments package.
@@ -406,7 +413,9 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 		return Output{}, toolutil.WrapErr(opUpdateDeployment, err)
 	}
 
-	return toOutput(d, extra), nil
+	out := toOutput(d, extra)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // Delete deletes resources for the deployments package.

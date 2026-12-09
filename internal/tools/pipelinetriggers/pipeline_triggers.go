@@ -324,7 +324,9 @@ func RunTrigger(ctx context.Context, client *gitlabclient.Client, input RunInput
 	if err != nil {
 		return RunOutput{}, toolutil.WrapErr("pipeline_trigger_run", err)
 	}
-	return convertPipeline(p, extra), nil
+	out := convertPipeline(p, extra)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // ──────────────────────────────────────────────

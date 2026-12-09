@@ -235,24 +235,24 @@ type MilestoneIssuesOutput struct {
 // returns; repeating them on every row of a milestone is a cost this row does
 // not pay.
 type MergeRequestItem struct {
-	ID                  int64                       `json:"id"`
-	IID                 int64                       `json:"iid"`
-	ProjectID           int64                       `json:"project_id"`
-	Title               string                      `json:"title"`
-	State               string                      `json:"state"`
-	Draft               bool                        `json:"draft,omitempty"`
-	DetailedMergeStatus string                      `json:"detailed_merge_status,omitempty"`
-	SourceBranch        string                      `json:"source_branch"`
-	TargetBranch        string                      `json:"target_branch"`
-	Labels              []string                    `json:"labels,omitempty"`
-	Author              *toolutil.BasicUserOutput   `json:"author,omitempty"`
-	Assignees           []*toolutil.BasicUserOutput `json:"assignees,omitempty"`
-	Reviewers           []*toolutil.BasicUserOutput `json:"reviewers,omitempty"`
-	WebURL              string                      `json:"web_url"`
-	CreatedAt           string                      `json:"created_at"`
-	UpdatedAt           string                      `json:"updated_at,omitempty"`
-	MergedAt            string                      `json:"merged_at,omitempty"`
-	ClosedAt            string                      `json:"closed_at,omitempty"`
+	ID                  int64                              `json:"id"`
+	IID                 int64                              `json:"iid"`
+	ProjectID           int64                              `json:"project_id"`
+	Title               string                             `json:"title"`
+	State               string                             `json:"state"`
+	Draft               bool                               `json:"draft,omitempty"`
+	DetailedMergeStatus string                             `json:"detailed_merge_status,omitempty"`
+	SourceBranch        string                             `json:"source_branch"`
+	TargetBranch        string                             `json:"target_branch"`
+	Labels              []string                           `json:"labels,omitempty"`
+	Author              *toolutil.MergeRequestAuthorOutput `json:"author,omitempty"`
+	Assignees           []*toolutil.BasicUserOutput        `json:"assignees,omitempty"`
+	Reviewers           []*toolutil.BasicUserOutput        `json:"reviewers,omitempty"`
+	WebURL              string                             `json:"web_url"`
+	CreatedAt           string                             `json:"created_at"`
+	UpdatedAt           string                             `json:"updated_at,omitempty"`
+	MergedAt            string                             `json:"merged_at,omitempty"`
+	ClosedAt            string                             `json:"closed_at,omitempty"`
 }
 
 // MilestoneMergeRequestsOutput holds a paginated list of merge requests for a milestone.
@@ -481,6 +481,7 @@ func GetIssues(ctx context.Context, client *gitlabclient.Client, input GetIssues
 			ClosedAt:     toolutil.RFC3339Ptr(issue.ClosedAt),
 		}
 	}
+	toolutil.FillEmbeddedUsers(captured, &items)
 	return MilestoneIssuesOutput{Issues: items, Pagination: toolutil.PaginationFromResponse(resp)}, nil
 }
 
@@ -510,6 +511,7 @@ func GetMergeRequests(ctx context.Context, client *gitlabclient.Client, input Ge
 		opts.Sort = input.Sort
 	}
 
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	mrs, resp, err := client.GL().Milestones.GetMilestoneMergeRequests(string(input.ProjectID), globalID, opts, gl.WithContext(ctx))
 	if err != nil {
 		return MilestoneMergeRequestsOutput{}, toolutil.WrapErrWithStatusHint("milestoneGetMergeRequests", err, http.StatusNotFound,
@@ -529,7 +531,7 @@ func GetMergeRequests(ctx context.Context, client *gitlabclient.Client, input Ge
 			SourceBranch:        mr.SourceBranch,
 			TargetBranch:        mr.TargetBranch,
 			Labels:              []string(mr.Labels),
-			Author:              toolutil.NewBasicUserOutput(mr.Author),
+			Author:              toolutil.NewMergeRequestAuthorOutput(mr.Author),
 			Assignees:           toolutil.NewBasicUserOutputs(mr.Assignees),
 			Reviewers:           toolutil.NewBasicUserOutputs(mr.Reviewers),
 			WebURL:              mr.WebURL,
@@ -539,6 +541,7 @@ func GetMergeRequests(ctx context.Context, client *gitlabclient.Client, input Ge
 			ClosedAt:            toolutil.RFC3339Ptr(mr.ClosedAt),
 		}
 	}
+	toolutil.FillEmbeddedUsers(captured, &items)
 	return MilestoneMergeRequestsOutput{MergeRequests: items, Pagination: toolutil.PaginationFromResponse(resp)}, nil
 }
 

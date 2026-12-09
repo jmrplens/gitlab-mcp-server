@@ -69,7 +69,7 @@ type MergeRequestOutput struct {
 	AllowMaintainerToPush       bool                        `json:"allow_maintainer_to_push,omitempty"`
 	DiscussionLocked            bool                        `json:"discussion_locked"`
 	RebaseInProgress            bool                        `json:"rebase_in_progress,omitempty"`
-	Author                      *BasicUserOutput            `json:"author,omitempty"`
+	Author                      *MergeRequestAuthorOutput   `json:"author,omitempty"`
 	Assignee                    *BasicUserOutput            `json:"assignee,omitempty"`
 	MergeUser                   *BasicUserOutput            `json:"merge_user,omitempty"`
 	MergedBy                    *BasicUserOutput            `json:"merged_by,omitempty"`

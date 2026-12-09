@@ -22,16 +22,19 @@ import (
 // is documented but absent from the SDK, so it is surfaced via a raw REST superset
 // fetch (see rawGetDeployment/rawListDeployments in deployments.go).
 
-// UserOutput is the documented reference subset of the deployment-level user
-// object (sourced from gl.ProjectUser). Documented reference subset per
-// doc/api/deployments.md.
+// UserOutput is the deployment-level user object, which GitLab renders with
+// lib/api/entities/user_basic.rb. gl.ProjectUser carries neither
+// public_email nor locked, which [toolutil.FillEmbeddedUsers] reads off the
+// captured response.
 type UserOutput struct {
-	ID        int64  `json:"id"`
-	Name      string `json:"name"`
-	Username  string `json:"username"`
-	State     string `json:"state"`
-	AvatarURL string `json:"avatar_url,omitempty"`
-	WebURL    string `json:"web_url,omitempty"`
+	ID          int64  `json:"id"`
+	Name        string `json:"name"`
+	Username    string `json:"username"`
+	PublicEmail string `json:"public_email,omitempty"`
+	State       string `json:"state"`
+	Locked      bool   `json:"locked,omitempty"`
+	AvatarURL   string `json:"avatar_url,omitempty"`
+	WebURL      string `json:"web_url,omitempty"`
 }
 
 func projectUserOutput(u *gitlab.ProjectUser) *UserOutput {

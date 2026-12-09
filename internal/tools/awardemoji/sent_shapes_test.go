@@ -203,3 +203,29 @@ func TestAwardMarkdown_ACustomEmoji_LinksToItsImage(t *testing.T) {
 		t.Errorf("table = %q, want the hint that keeps its links", table)
 	}
 }
+
+// TestAwardHandlers_EmbeddedUser_IsPublishedWhole pins that the user who
+// awarded an emoji, which GitLab renders with UserBasic, carries the
+// public_email and locked client-go's BasicUser does not model, on the
+// handlers that answer with one award and on the list.
+func TestAwardHandlers_EmbeddedUser_IsPublishedWhole(t *testing.T) {
+	award := `{"id":7,"name":"thumbsup","user":` + testutil.EmbeddedUserJSON + `,"awardable_id":5,"awardable_type":"Issue"}`
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/award_emoji") {
+			testutil.RespondJSON(w, http.StatusOK, "["+award+"]")
+			return
+		}
+		testutil.RespondJSON(w, http.StatusOK, award)
+	}))
+	testutil.AssertEmbeddedUsersWhole(t, []testutil.EmbeddedUserCase{
+		{Name: "list", Users: 1, Call: func() (any, error) {
+			return ListIssueAwardEmoji(t.Context(), client, IssueListInput{ProjectID: testProjectID, IID: 5})
+		}},
+		{Name: "get", Users: 1, Call: func() (any, error) {
+			return GetIssueAwardEmoji(t.Context(), client, IssueGetInput{ProjectID: testProjectID, IID: 5, AwardID: 7})
+		}},
+		{Name: "create", Users: 1, Call: func() (any, error) {
+			return CreateIssueAwardEmoji(t.Context(), client, IssueCreateInput{ProjectID: testProjectID, IID: 5, Name: "thumbsup"})
+		}},
+	})
+}

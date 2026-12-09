@@ -108,6 +108,7 @@ func ListBlockees(ctx context.Context, client *gitlabclient.Client, input Blocke
 	for i := range deps {
 		out[i] = dependencyToOutput(&deps[i], extras[i])
 	}
+	toolutil.FillEmbeddedUsers(captured, &out)
 	return BlockeesOutput{Blockees: out, Pagination: toolutil.PaginationFromResponse(resp)}, nil
 }
 
@@ -134,7 +135,9 @@ func GetDependency(ctx context.Context, client *gitlabclient.Client, input GetDe
 	if err = captured.Decode(&extra); err != nil {
 		return DependencyOutput{}, toolutil.WrapErr(opGetDependency, err)
 	}
-	return dependencyToOutput(&dep, extra), nil
+	out := dependencyToOutput(&dep, extra)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // wrapDependencyReadErr names what the caller can do about a refused read: a

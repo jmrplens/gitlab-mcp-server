@@ -83,7 +83,6 @@ func TestToSAMLUserOutput_AllFields(t *testing.T) {
 		CreatedBy: &BasicUserOutput{
 			ID: 1, Username: "admin", Name: "Admin", State: "active",
 			AvatarURL: "https://x/admin.png", WebURL: "https://x/admin",
-			CreatedAt: creatorCreated.Format(time.RFC3339),
 		},
 		CommitEmail: "commit@example.com", Discord: "jdoe#1", GitHub: "jdoe",
 		LocalTime: "2:30 PM", PreferredLanguage: "en", Pronouns: "she/her",
@@ -157,7 +156,7 @@ func TestToSAMLUserOutput_CreatedByWithoutCreatedAt_KeepsTheCreator(t *testing.T
 		ID: 1, Username: "admin", Name: "Admin", State: "active",
 		AvatarURL: "https://x/admin.png", WebURL: "https://x/admin",
 	}
-	if *out.CreatedBy != want {
+	if !reflect.DeepEqual(*out.CreatedBy, want) {
 		t.Errorf("CreatedBy = %+v, want %+v", *out.CreatedBy, want)
 	}
 }
@@ -834,5 +833,29 @@ func TestToOutput_AllFields(t *testing.T) {
 				t.Errorf("Provider = %q, want %q", out.Provider, tt.provider)
 			}
 		})
+	}
+}
+
+// TestSAMLUsersList_EmbeddedCreator_IsPublishedWhole pins that the user who
+// created a SAML-provisioned account carries the public_email, locked and
+// custom_attributes client-go's BasicUser does not model.
+func TestSAMLUsersList_EmbeddedCreator_IsPublishedWhole(t *testing.T) {
+	const attributes = `"custom_attributes":[{"key":"team","value":"infra"}]`
+	creator := strings.TrimSuffix(testutil.EmbeddedUserJSON, "}") + "," + attributes + "}"
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, `[{"id":42,"username":"jdoe","created_by":`+creator+`}]`)
+	}))
+	call := func() (any, error) { return SAMLUsersList(t.Context(), client, SAMLUsersListInput{GroupID: "mygroup"}) }
+	testutil.AssertEmbeddedUsersWhole(t, []testutil.EmbeddedUserCase{{Name: "saml users", Users: 1, Call: call}})
+	out, err := call()
+	if err != nil {
+		t.Fatalf("SAMLUsersList() error = %v", err)
+	}
+	raw, err := json.Marshal(out)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	if got := strings.Count(string(raw), attributes); got != 1 {
+		t.Errorf("output %s carries the creator's custom attributes %d times, want 1", raw, got)
 	}
 }

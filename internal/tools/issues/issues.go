@@ -356,7 +356,9 @@ func issueOutput(op string, issue *gl.Issue, captured *gitlabclient.ResponseCapt
 	if err != nil {
 		return Output{}, toolutil.WrapErr(op, err)
 	}
-	return ToOutput(issue, extra), nil
+	out := ToOutput(issue, extra)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	return out, nil
 }
 
 // issueListOutput finishes a handler that answers with a page of issues, one
@@ -370,6 +372,7 @@ func issueListOutput(op string, issues []*gl.Issue, resp *gl.Response, captured 
 	for i, issue := range issues {
 		out[i] = ToOutput(issue, extras[i])
 	}
+	toolutil.FillEmbeddedUsers(captured, &out)
 	return ListOutput{Issues: out, Pagination: toolutil.PaginationFromResponse(resp)}, nil
 }
 
@@ -387,6 +390,7 @@ func ToBasicOutputs(list []*gl.Issue, captured *gitlabclient.ResponseCapture) ([
 	for i, issue := range list {
 		out[i] = ToBasicOutput(issue, extras[i])
 	}
+	toolutil.FillEmbeddedUsers(captured, &out)
 	return out, nil
 }
 
@@ -1561,7 +1565,7 @@ type RelatedMROutput struct {
 	TargetBranch                string                               `json:"target_branch"`
 	SourceProjectID             int64                                `json:"source_project_id"`
 	TargetProjectID             int64                                `json:"target_project_id"`
-	Author                      *toolutil.BasicUserOutput            `json:"author"`
+	Author                      *toolutil.MergeRequestAuthorOutput   `json:"author"`
 	Assignee                    *toolutil.BasicUserOutput            `json:"assignee"`
 	Assignees                   []*toolutil.BasicUserOutput          `json:"assignees"`
 	Reviewers                   []*toolutil.BasicUserOutput          `json:"reviewers"`
@@ -1636,7 +1640,7 @@ func basicMRToOutput(mr *gl.BasicMergeRequest, extra toolutil.MergeRequestExtra)
 		TargetBranch:    mr.TargetBranch,
 		SourceProjectID: mr.SourceProjectID,
 		TargetProjectID: mr.TargetProjectID,
-		Author:          toolutil.NewBasicUserOutput(mr.Author),
+		Author:          toolutil.NewMergeRequestAuthorOutput(mr.Author),
 		Assignee:        toolutil.NewBasicUserOutput(mr.Assignee),
 		Assignees:       toolutil.NewBasicUserOutputs(mr.Assignees),
 		Reviewers:       toolutil.NewBasicUserOutputs(mr.Reviewers),
@@ -1698,6 +1702,7 @@ func relatedMRsOutput(op string, mrs []*gl.BasicMergeRequest, resp *gl.Response,
 	for i, mr := range mrs {
 		out[i] = basicMRToOutput(mr, extras[i])
 	}
+	toolutil.FillEmbeddedUsers(capture, &out)
 	return RelatedMRsOutput{MergeRequests: out, Pagination: toolutil.PaginationFromResponse(resp)}, nil
 }
 

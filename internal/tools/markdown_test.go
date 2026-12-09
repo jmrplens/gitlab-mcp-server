@@ -351,7 +351,7 @@ func TestFormatMR_Markdown(t *testing.T) {
 		SourceBranch: "feature", TargetBranch: "main",
 		DetailedMergeStatus: "can_be_merged", Description: "Adds a feature",
 		WebURL: "https://gitlab.example.com/mr/15",
-		Author: &toolutil.BasicUserOutput{Username: "dev1"}, Labels: []string{"enhancement"},
+		Author: &toolutil.MergeRequestAuthorOutput{Username: "dev1"}, Labels: []string{"enhancement"},
 		Assignees: []*toolutil.BasicUserOutput{{Username: "dev2"}},
 		Reviewers: []*toolutil.BasicUserOutput{{Username: "dev3"}},
 		CreatedAt: "2026-01-01T00:00:00Z",
@@ -398,7 +398,7 @@ func TestFormatMRMarkdownDraft_Conflicts(t *testing.T) {
 func TestFormatMR_ListMarkdown(t *testing.T) {
 	out := mergerequests.ListOutput{
 		MergeRequests: []mergerequests.Output{
-			{IID: 1, Title: testTitleFixBug, State: "merged", SourceBranch: "fix", TargetBranch: "main", Author: &toolutil.BasicUserOutput{Username: "dev"}},
+			{IID: 1, Title: testTitleFixBug, State: "merged", SourceBranch: "fix", TargetBranch: "main", Author: &toolutil.MergeRequestAuthorOutput{Username: "dev"}},
 		},
 		Pagination: toolutil.PaginationOutput{Page: 1, TotalPages: 1, TotalItems: 1, PerPage: 20},
 	}
@@ -2009,7 +2009,7 @@ func TestMarkdownForResult_QualityPatterns(t *testing.T) {
 			name: "mergerequests.Output",
 			result: mergerequests.Output{
 				ID: 20, IID: 3, Title: "Feature branch", State: "opened",
-				SourceBranch: "feature/x", TargetBranch: "main", Author: &toolutil.BasicUserOutput{Username: "alice"},
+				SourceBranch: "feature/x", TargetBranch: "main", Author: &toolutil.MergeRequestAuthorOutput{Username: "alice"},
 				WebURL:    "https://gitlab.example.com/group/project/-/merge_requests/3",
 				CreatedAt: "2026-03-10 14:00",
 			},
@@ -2019,7 +2019,7 @@ func TestMarkdownForResult_QualityPatterns(t *testing.T) {
 			name: "mergerequests.ListOutput",
 			result: mergerequests.ListOutput{
 				MergeRequests: []mergerequests.Output{
-					{ID: 20, IID: 3, Title: "MR 1", State: "opened", Author: &toolutil.BasicUserOutput{Username: "alice"}, SourceBranch: "f1", TargetBranch: "main"},
+					{ID: 20, IID: 3, Title: "MR 1", State: "opened", Author: &toolutil.MergeRequestAuthorOutput{Username: "alice"}, SourceBranch: "f1", TargetBranch: "main"},
 				},
 			},
 		},

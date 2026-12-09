@@ -3015,6 +3015,43 @@ func TestSearchActionSpecs_MetaTags_ReachTheSpec(t *testing.T) {
 	}
 }
 
+// TestMergeRequests_EmbeddedUsers_ArePublishedWhole pins that the users a
+// merge request search result embeds, which GitLab renders with UserBasic and
+// with MergeRequestAuthor for the author, carry the public_email and locked
+// client-go's BasicUser does not model, and the author the bot it adds, at
+// every scope the search runs at.
+func TestMergeRequests_EmbeddedUsers_ArePublishedWhole(t *testing.T) {
+	user := testutil.EmbeddedUserJSON
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, `[{"id":1,"iid":2,"project_id":42,"title":"Fix","author":`+user+`,"assignees":[`+user+`]}]`)
+	}))
+	testutil.AssertEmbeddedUsersWhole(t, []testutil.EmbeddedUserCase{
+		{Name: "global", Users: 2, Bots: 1, Call: func() (any, error) {
+			return MergeRequests(t.Context(), client, MergeRequestsInput{Query: "Fix"})
+		}},
+		{Name: "group", Users: 2, Bots: 1, Call: func() (any, error) {
+			return MergeRequests(t.Context(), client, MergeRequestsInput{GroupID: "3", Query: "Fix"})
+		}},
+		{Name: "project", Users: 2, Bots: 1, Call: func() (any, error) {
+			return MergeRequests(t.Context(), client, MergeRequestsInput{ProjectID: "42", Query: "Fix"})
+		}},
+	})
+}
+
+// TestIssues_EmbeddedUsers_ArePublishedWhole pins that the author and
+// assignees of an issue search result, which GitLab renders with UserBasic,
+// carry the public_email and locked client-go's IssueAuthor and IssueAssignee
+// do not model.
+func TestIssues_EmbeddedUsers_ArePublishedWhole(t *testing.T) {
+	user := testutil.EmbeddedUserJSON
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, `[{"id":1,"iid":3,"project_id":42,"title":"t","author":`+user+`,"assignees":[`+user+`]}]`)
+	}))
+	testutil.AssertEmbeddedUsersWhole(t, []testutil.EmbeddedUserCase{
+		{Name: "issues", Users: 2, Call: func() (any, error) { return Issues(t.Context(), client, IssuesInput{Query: "t"}) }},
+	})
+}
+
 // TestIssues_ReadsTheBasicIssueKeysOffTheCapture verifies the issue search
 // answers with the basic issue entity, its three keys client-go does not
 // model read from the captured page, and that a page those keys do not decode

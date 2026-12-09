@@ -682,3 +682,63 @@ func TestFormatListApprovalRulesMarkdown_NonEmpty(t *testing.T) {
 		t.Errorf("FormatListApprovalRulesMarkdown()\n got: %q\nwant: %q", md, want)
 	}
 }
+
+// TestApprovals_EmbeddedUsers_ArePublishedWhole pins that the approvers of a
+// project's approval configuration and rules, which GitLab renders with
+// UserBasic, carry the public_email and locked client-go's BasicUser does not
+// model, on every handler that answers with a configuration, a rule or the
+// approval settings, the writes included.
+func TestApprovals_EmbeddedUsers_ArePublishedWhole(t *testing.T) {
+	user := testutil.EmbeddedUserJSON
+	rule := `{"id":1,"name":"r","users":[` + user + `],"eligible_approvers":[` + user + `]}`
+	settingRule := `{"id":1,"name":"r","users":[` + user + `],"approvers":[` + user + `]}`
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v4/projects/42/approvals":
+			testutil.RespondJSON(w, http.StatusOK, `{"approvers":[{"user":`+user+`}]}`)
+		case "/api/v4/projects/42/approval_rules":
+			if r.Method == http.MethodGet {
+				testutil.RespondJSON(w, http.StatusOK, "["+rule+"]")
+				return
+			}
+			testutil.RespondJSON(w, http.StatusCreated, rule)
+		case "/api/v4/projects/42/approval_rules/1":
+			testutil.RespondJSON(w, http.StatusOK, rule)
+		case "/api/v4/projects/42/approval_settings":
+			testutil.RespondJSON(w, http.StatusOK, `{"rules":[`+settingRule+`],"fallback_approvals_required":0}`)
+		case "/api/v4/projects/42/approval_settings/rules", "/api/v4/projects/42/approval_settings/rules/1":
+			testutil.RespondJSON(w, http.StatusOK, settingRule)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	testutil.AssertEmbeddedUsersWhole(t, []testutil.EmbeddedUserCase{
+		{Name: "configuration", Users: 1, Call: func() (any, error) {
+			return GetApprovalConfig(t.Context(), client, GetApprovalConfigInput{ProjectID: "42"})
+		}},
+		{Name: "configuration change", Users: 1, Call: func() (any, error) {
+			return ChangeApprovalConfig(t.Context(), client, ChangeApprovalConfigInput{ProjectID: "42", ApprovalsBeforeMerge: new(int64(1))})
+		}},
+		{Name: "rules", Users: 2, Call: func() (any, error) {
+			return ListApprovalRules(t.Context(), client, ListApprovalRulesInput{ProjectID: "42"})
+		}},
+		{Name: "rule", Users: 2, Call: func() (any, error) {
+			return GetApprovalRule(t.Context(), client, GetApprovalRuleInput{ProjectID: "42", RuleID: 1})
+		}},
+		{Name: "rule create", Users: 2, Call: func() (any, error) {
+			return CreateApprovalRule(t.Context(), client, CreateApprovalRuleInput{ProjectID: "42", Name: "r", ApprovalsRequired: 1})
+		}},
+		{Name: "rule update", Users: 2, Call: func() (any, error) {
+			return UpdateApprovalRule(t.Context(), client, UpdateApprovalRuleInput{ProjectID: "42", RuleID: 1, Name: "r"})
+		}},
+		{Name: "settings", Users: 2, Call: func() (any, error) {
+			return GetApprovalSettings(t.Context(), client, ApprovalSettingGetInput{ProjectID: "42"})
+		}},
+		{Name: "setting rule create", Users: 2, Call: func() (any, error) {
+			return CreateApprovalSettingRule(t.Context(), client, ApprovalSettingRuleCreateInput{ProjectID: "42", Name: "r", ApprovalsRequired: 1})
+		}},
+		{Name: "setting rule update", Users: 2, Call: func() (any, error) {
+			return UpdateApprovalSettingRule(t.Context(), client, ApprovalSettingRuleUpdateInput{ProjectID: "42", ApprovalRuleID: 1, Name: "r"})
+		}},
+	})
+}

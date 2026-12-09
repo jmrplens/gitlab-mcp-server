@@ -25,22 +25,22 @@ import (
 // gl.Group / gl.ProjectApprovalRule surface, which embeds large nested
 // statistics, deprecated project lists, and LDAP/SAML links).
 
-// BasicUserOutput is the documented reference subset of the compact user object
-// embedded in approval payloads (suggested_approvers, eligible_approvers, users,
-// and the approved_by list on approval rules).
-//
-// Documented reference subset per doc/api/merge_request_approvals.md: the rule
-// users[]/eligible_approvers[]/approved_by[] examples surface only id, name,
-// username, state, avatar_url, and web_url. gl.BasicUser additionally carries
-// created_at, which the documented reference object omits; it is therefore not
-// projected here.
+// BasicUserOutput is the compact user object embedded in approval payloads
+// (suggested_approvers, eligible_approvers, users, and the approved_by list on
+// approval rules), which GitLab renders with lib/api/entities/user_basic.rb.
+// gl.BasicUser's created_at is a key that entity never sends, so it is not
+// published, and public_email and locked, which it does send and gl.BasicUser
+// does not model, are read off the captured response by
+// [toolutil.FillEmbeddedUsers].
 type BasicUserOutput struct {
-	ID        int64  `json:"id"`
-	Username  string `json:"username"`
-	Name      string `json:"name"`
-	State     string `json:"state,omitempty"`
-	AvatarURL string `json:"avatar_url,omitempty"`
-	WebURL    string `json:"web_url,omitempty"`
+	ID          int64  `json:"id"`
+	Username    string `json:"username"`
+	PublicEmail string `json:"public_email,omitempty"`
+	Name        string `json:"name"`
+	State       string `json:"state,omitempty"`
+	Locked      bool   `json:"locked,omitempty"`
+	AvatarURL   string `json:"avatar_url,omitempty"`
+	WebURL      string `json:"web_url,omitempty"`
 }
 
 // basicUserOutput converts a single gl.BasicUser to its output shape, returning

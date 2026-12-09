@@ -606,6 +606,33 @@ func TestUnshareGroup_MissingShareGroupID(t *testing.T) {
 	}
 }
 
+// TestGroupMemberHandlers_EmbeddedCreator_IsPublishedWhole pins that the user
+// who created a group membership, which GitLab renders with UserBasic,
+// carries the public_email and locked client-go's MemberCreatedBy does not
+// model, on every handler that answers with one member, the override's
+// included.
+func TestGroupMemberHandlers_EmbeddedCreator_IsPublishedWhole(t *testing.T) {
+	member := `{"id":10,"username":"alice","access_level":30,"created_by":` + testutil.EmbeddedUserJSON + `}`
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, member)
+	}))
+	testutil.AssertEmbeddedUsersWhole(t, []testutil.EmbeddedUserCase{
+		{Name: "get", Users: 1, Call: func() (any, error) { return GetMember(t.Context(), client, GetInput{GroupID: "5", UserID: 10}) }},
+		{Name: "get inherited", Users: 1, Call: func() (any, error) {
+			return GetInheritedMember(t.Context(), client, GetInput{GroupID: "5", UserID: 10})
+		}},
+		{Name: "add", Users: 1, Call: func() (any, error) {
+			return AddMember(t.Context(), client, AddInput{GroupID: "5", UserID: 10, AccessLevel: 30})
+		}},
+		{Name: "edit", Users: 1, Call: func() (any, error) {
+			return EditMember(t.Context(), client, EditInput{GroupID: "5", UserID: 10, AccessLevel: 30})
+		}},
+		{Name: "set override", Users: 1, Call: func() (any, error) {
+			return SetOverride(t.Context(), client, OverrideInput{GroupID: "5", UserID: 10})
+		}},
+	})
+}
+
 // ----------------------------------------------
 // Markdown formatters
 // ----------------------------------------------.

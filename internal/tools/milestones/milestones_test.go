@@ -940,7 +940,10 @@ func TestGetMergeRequests_ARow_CarriesWhatTheCompactRowKeeps(t *testing.T) {
 		ID: 20, IID: 1, ProjectID: 42, Title: "Add feature X", State: "merged",
 		Draft: true, DetailedMergeStatus: "mergeable",
 		SourceBranch: "feature-x", TargetBranch: "main", Labels: []string{"feature"},
-		Author:    user(3, "Alice"),
+		Author: &toolutil.MergeRequestAuthorOutput{
+			ID: 3, Username: "alice", Name: "Alice", State: "active",
+			AvatarURL: "https://a/3.png", WebURL: "https://gitlab.example.com/alice",
+		},
 		Assignees: []*toolutil.BasicUserOutput{user(4, "Bob")},
 		Reviewers: []*toolutil.BasicUserOutput{user(5, "Carol")},
 		WebURL:    "https://gitlab.example.com/-/merge_requests/1",
@@ -1539,7 +1542,7 @@ func TestFormatMergeRequestsMarkdownString_WithMRs(t *testing.T) {
 		MergeRequests: []MergeRequestItem{
 			{
 				IID: 1, Title: "Feature X", State: "merged", SourceBranch: "feat-x", TargetBranch: "main", CreatedAt: "2026-02-01T00:00:00Z",
-				WebURL: "https://gitlab.example.com/-/merge_requests/1", Author: &toolutil.BasicUserOutput{Username: "carol"},
+				WebURL: "https://gitlab.example.com/-/merge_requests/1", Author: &toolutil.MergeRequestAuthorOutput{Username: "carol"},
 			},
 			{IID: 2, Title: "Fix Y", State: "opened", SourceBranch: "fix-y", TargetBranch: "main"},
 		},
@@ -2344,4 +2347,31 @@ func TestFormatBurndownChartEventsMarkdownString(t *testing.T) {
 	if got := FormatBurndownChartEventsMarkdownString(BurndownChartEventsOutput{}); got != wantEmpty {
 		t.Errorf("FormatBurndownChartEventsMarkdownString(empty) = %q, want %q", got, wantEmpty)
 	}
+}
+
+// TestMilestoneItems_EmbeddedUsers_ArePublishedWhole pins that the author,
+// assignees and reviewers of a milestone's issues and merge requests, which
+// GitLab renders with UserBasic, carry the public_email and locked
+// client-go's BasicUser does not model.
+func TestMilestoneItems_EmbeddedUsers_ArePublishedWhole(t *testing.T) {
+	item := `{"id":1,"iid":1,"project_id":42,"title":"t","state":"opened","author":` + testutil.EmbeddedUserJSON +
+		`,"assignees":[` + testutil.EmbeddedUserJSON + `],"reviewers":[` + testutil.EmbeddedUserJSON + `]}`
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v4/projects/42/milestones":
+			testutil.RespondJSON(w, http.StatusOK, `[{"id":10,"iid":1}]`)
+		case "/api/v4/projects/42/milestones/10/issues", "/api/v4/projects/42/milestones/10/merge_requests":
+			testutil.RespondJSON(w, http.StatusOK, "["+item+"]")
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	testutil.AssertEmbeddedUsersWhole(t, []testutil.EmbeddedUserCase{
+		{Name: "issues", Users: 2, Call: func() (any, error) {
+			return GetIssues(t.Context(), client, GetIssuesInput{ProjectID: "42", MilestoneIID: 1})
+		}},
+		{Name: "merge requests", Users: 3, Bots: 1, Call: func() (any, error) {
+			return GetMergeRequests(t.Context(), client, GetMergeRequestsInput{ProjectID: "42", MilestoneIID: 1})
+		}},
+	})
 }

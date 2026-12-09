@@ -1486,8 +1486,8 @@ func TestGet_WithAllTimestamps(t *testing.T) {
 }
 
 // TestGetTrigger_Owner_MapsEveryFieldToItsOwnKey pins the whole owner object a
-// get answers with, from a payload in which no two values agree. Only the id
-// and the name were ever read, so the other seven were free to carry each
+// get answers with, from a UserBasic payload in which no two values agree. Only
+// the id and the name were ever read, so the others were free to carry each
 // other's values: an avatar address published as the profile address, or an
 // e-mail published as a display name, would have passed.
 func TestGetTrigger_Owner_MapsEveryFieldToItsOwnKey(t *testing.T) {
@@ -1495,10 +1495,9 @@ func TestGetTrigger_Owner_MapsEveryFieldToItsOwnKey(t *testing.T) {
 		testutil.RespondJSON(w, http.StatusOK, `{
 			"id":10,"description":"deploy","token":"abc",
 			"owner":{
-				"id":7,"username":"release-bot","name":"Release Bot","state":"active",
-				"avatar_url":"https://gl/avatar.png","web_url":"https://gl/release-bot",
-				"email":"bot@example.com","created_at":"2025-05-04T09:08:07Z",
-				"bot":true,"locked":false
+				"id":7,"username":"release-bot","public_email":"bot@example.com",
+				"name":"Release Bot","state":"active","locked":true,
+				"avatar_url":"https://gl/avatar.png","web_url":"https://gl/release-bot"
 			}
 		}`)
 	}))
@@ -1507,12 +1506,29 @@ func TestGetTrigger_Owner_MapsEveryFieldToItsOwnKey(t *testing.T) {
 		t.Fatalf(fmtUnexpErr, err)
 	}
 	want := &UserOutput{
-		ID: 7, Username: "release-bot", Name: "Release Bot", State: "active",
+		ID: 7, Username: "release-bot", PublicEmail: "bot@example.com",
+		Name: "Release Bot", State: "active", Locked: true,
 		AvatarURL: "https://gl/avatar.png", WebURL: "https://gl/release-bot",
-		Email: "bot@example.com", CreatedAt: "2025-05-04T09:08:07Z",
-		Bot: true, Locked: false,
 	}
 	if !reflect.DeepEqual(out.Owner, want) {
 		t.Errorf("owner = %+v, want %+v", out.Owner, want)
 	}
+}
+
+// TestRunTrigger_EmbeddedUser_IsPublishedWhole pins that the user of the
+// pipeline a trigger creates, which GitLab renders with UserBasic, carries the
+// public_email and locked client-go's BasicUser does not model.
+func TestRunTrigger_EmbeddedUser_IsPublishedWhole(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/api/v4/projects/42/trigger/pipeline" {
+			http.NotFound(w, r)
+			return
+		}
+		testutil.RespondJSON(w, http.StatusCreated, `{"id":1,"iid":1,"status":"created","user":`+testutil.EmbeddedUserJSON+`}`)
+	}))
+	testutil.AssertEmbeddedUsersWhole(t, []testutil.EmbeddedUserCase{
+		{Name: "run", Users: 1, Call: func() (any, error) {
+			return RunTrigger(t.Context(), client, RunInput{ProjectID: "42", Ref: "main", Token: "glptt-x"})
+		}},
+	})
 }
