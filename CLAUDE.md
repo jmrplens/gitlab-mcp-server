@@ -69,8 +69,8 @@
 | Completion argument names | 18                                                                                                           |
 | MCP Capabilities          | 4 (progress, elicitation, completions, resource subscriptions)                     |
 | MCP Icons                 | 52 icons (51 domain + brand mark), each a 3-entry `[]mcp.Icon`: one SVG (base64 data URI, `Sizes: ["any"]`, `currentColor`) plus light/dark 16×16 lossless WebP fallbacks (`Theme`-tagged, `cmd/gen_icon_webp`) for clients that reject SVG. The brand mark is the generated "fan-out" (`cmd/gen_brand` → `brandmark_gen.go`), original artwork replacing the former tanuki |
-| Source files (tools)      | 1031 non-test Go files under `internal/tools/`                                                               |
-| Test files (tools)        | 686 test files under `internal/tools/`                                                                       |
+| Source files (tools)      | 1034 non-test Go files under `internal/tools/`                                                               |
+| Test files (tools)        | 689 test files under `internal/tools/`                                                                       |
 | Go packages               | 362 in the module (`go list ./...`); 403 directories hold tracked `.go` files, the forty-one more being what `go list` leaves out: forty `testdata` fixture packages (the three stand-in programs, the model evaluation's stand-in server among them, the coverage audit's planted trees, the closed-server audit's planted module, the stand-in module the SDK route reader's tests read, the platform module the condition measurement's discovery lists and the four-package module its condition count reads, the escaping audit's two catalog fixtures and the person-facing text gate's two planted modules) and `test/e2e/modeleval/internal/provider`, whose every file sits behind a build tag. 206 under `internal/tools/...` (the root package plus 205 sub-packages) |
 
 ### Orbit live tests

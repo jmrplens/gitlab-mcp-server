@@ -61078,10 +61078,15 @@
   },
   {
     "name": "gitlab_file_get",
-    "description": "Get a single file's decoded content and metadata from a repository. Returns: file_name, file_path, size, encoding, content, content_sha256, ref, blob_id, commit_id, last_commit_id, and execute_filemode. See also: gitlab_file_raw, gitlab_file_metadata, gitlab_file_blame, gitlab_repository_tree.",
+    "description": "Get a single file's decoded content and metadata from a repository, or only a range of its lines with start_line and end_line. Returns: file_name, file_path, size, encoding, content, content_sha256, ref, blob_id, commit_id, last_commit_id, and execute_filemode, plus start_line, end_line and total_lines for a line range, where size and content_sha256 still describe the whole file. See also: gitlab_file_raw, gitlab_file_metadata, gitlab_file_blame, gitlab_repository_tree.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "end_line": {
+          "description": "Last line of the file to return, inclusive. A value past the file's last line ends the range there",
+          "minimum": 1,
+          "type": "integer"
+        },
         "file_path": {
           "description": "Full path of the file in the repository, as written (e.g. src/main.go)",
           "type": "string"
@@ -61096,6 +61101,11 @@
         "ref": {
           "description": "Branch name, tag, or commit SHA",
           "type": "string"
+        },
+        "start_line": {
+          "description": "First line of the file to return, 1-based. Leave start_line and end_line out to read the whole file",
+          "minimum": 1,
+          "type": "integer"
         }
       },
       "required": [
@@ -61121,10 +61131,15 @@
           "type": "string"
         },
         "content_sha256": {
+          "description": "SHA-256 of the whole file, also when content holds only a line range",
           "type": "string"
         },
         "encoding": {
           "type": "string"
+        },
+        "end_line": {
+          "description": "Last line content holds, inclusive. Set only for a line range",
+          "type": "integer"
         },
         "execute_filemode": {
           "type": "boolean"
@@ -61151,6 +61166,15 @@
           "type": "string"
         },
         "size": {
+          "description": "Size in bytes of the whole file, also when content holds only a line range",
+          "type": "integer"
+        },
+        "start_line": {
+          "description": "First line content holds, 1-based. Set only for a line range",
+          "type": "integer"
+        },
+        "total_lines": {
+          "description": "Number of lines of the whole file. Set only for a line range",
           "type": "integer"
         }
       },
