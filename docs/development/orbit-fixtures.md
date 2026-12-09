@@ -289,6 +289,13 @@ the projects. GitLab builds the namespaces a token reaches in the graph from
 its group memberships at Reporter or above, direct or through a group share
 (`Analytics::Orbit::MemberGroups` reads `Search::GroupsFinder` with
 `min_access_level: REPORTER`), so a membership of a project does not count.
+Reporter reaches the index and the nodes `kg-fixtures` populates, but not
+those of `security-fixtures`: every node under `config/ontology/nodes/security/`
+in `gitlab-org/orbit/knowledge-graph` (`Vulnerability`, `Finding`,
+`SecurityScan` and the identifier, occurrence and scanner nodes) declares
+`required_role: security_manager`, the Security Manager role (25), which sits
+between Reporter (20) and Developer (30). The fixture group therefore needs
+Security Manager or above, which is Developer in practice.
 On 2026-12-09 the fixture account was a Developer of both projects of
 `gitlab-community/community-projects/jmrp` and a Guest of that group,
 inherited from the root: the group's index read `null`, a query bounded to its
@@ -296,8 +303,9 @@ path or naming a project's id returned no row, and the live suite skipped
 every test that needs the fixture namespace, while `community-members`, where
 the account is a Developer of the group, still read `READY` and answered. The
 setup is unaffected, since every step it takes is a REST or git call the
-project role allows; the indexer wait, the live suite and the recorder need
-the Reporter role or above in the fixture group or one of its ancestors.
+project role allows. The indexer wait and the recorder need Reporter or
+above in the fixture group or one of its ancestors, and the live suite, whose
+vulnerability queries read the security nodes, needs Developer there.
 
 ### What the setup creates
 
