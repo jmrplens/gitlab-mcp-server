@@ -284,6 +284,21 @@ Orbit routes and queries `kg-fixtures` by path. It reads neither the merge
 request nor anything the merge adds, and a Developer of `community-members`
 read the `READY` index and queried it on 2026-12-07.
 
+Reading the fixtures through Orbit takes a role in their **group**, not in
+the projects. GitLab builds the namespaces a token reaches in the graph from
+its group memberships at Reporter or above, direct or through a group share
+(`Analytics::Orbit::MemberGroups` reads `Search::GroupsFinder` with
+`min_access_level: REPORTER`), so a membership of a project does not count.
+On 2026-12-09 the fixture account was a Developer of both projects of
+`gitlab-community/community-projects/jmrp` and a Guest of that group,
+inherited from the root: the group's index read `null`, a query bounded to its
+path or naming a project's id returned no row, and the live suite skipped
+every test that needs the fixture namespace, while `community-members`, where
+the account is a Developer of the group, still read `READY` and answered. The
+setup is unaffected, since every step it takes is a REST or git call the
+project role allows; the indexer wait, the live suite and the recorder need
+the Reporter role or above in the fixture group or one of its ancestors.
+
 ### What the setup creates
 
 | Project                  | Content                                                                                                                                                                                                             | Why                                                                                                                                                                                      |
