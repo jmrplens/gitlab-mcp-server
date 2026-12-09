@@ -1043,7 +1043,9 @@ func TestActionSpecs_CallRoutes(t *testing.T) {
 // which GitLab renders with UserBasic, carries the public_email and locked
 // client-go's BasicUser does not model, and that the author of a merge
 // request target, which GitLab renders with MergeRequestAuthor, carries bot
-// as well.
+// as well. The author of an issue target never carries bot, even when the
+// same user authors a merge request target on the same page, whose bot the
+// fill reads by user ID.
 func TestList_EmbeddedUser_IsPublishedWhole(t *testing.T) {
 	todosAnswering := func(body string) *gitlabclient.Client {
 		return testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -1057,10 +1059,18 @@ func TestList_EmbeddedUser_IsPublishedWhole(t *testing.T) {
 	issueTodo := todosAnswering(`[{"id":1,"action_name":"assigned","target_type":"Issue","author":` + testutil.EmbeddedUserJSON + `}]`)
 	mergeRequestTodo := todosAnswering(`[{"id":1,"action_name":"assigned","target_type":"MergeRequest","author":` + testutil.EmbeddedUserJSON +
 		`,"target":{"id":3,"iid":3,"author":` + testutil.EmbeddedUserJSON + `}}]`)
+	sharedAuthor := todosAnswering(`[{"id":1,"action_name":"assigned","target_type":"Issue","author":` + testutil.EmbeddedUserJSON +
+		`,"target":{"id":2,"iid":2,"author":` + testutil.EmbeddedUserJSON + `}},` +
+		`{"id":4,"action_name":"assigned","target_type":"MergeRequest","author":` + testutil.EmbeddedUserJSON +
+		`,"target":{"id":3,"iid":3,"author":` + testutil.EmbeddedUserJSON + `}},` +
+		`{"id":5,"action_name":"assigned","target_type":"Issue","author":` + testutil.EmbeddedUserJSON + `,"target":{"id":6,"iid":6}}]`)
 	testutil.AssertEmbeddedUsersWhole(t, []testutil.EmbeddedUserCase{
 		{Name: "list", Users: 1, Call: func() (any, error) { return List(t.Context(), issueTodo, ListInput{}) }},
 		{Name: "merge request target", Users: 2, Bots: 1, Call: func() (any, error) {
 			return List(t.Context(), mergeRequestTodo, ListInput{})
+		}},
+		{Name: "issue and merge request targets sharing an author", Users: 5, Bots: 1, Call: func() (any, error) {
+			return List(t.Context(), sharedAuthor, ListInput{})
 		}},
 	})
 }
