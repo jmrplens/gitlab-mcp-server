@@ -92,10 +92,10 @@ func TestCompletions_ProjectID_AFullPathCompletesThroughTheNamespace(t *testing.
 	acrossTheSlash := project.Path[max(slash-2, 0):]
 
 	for _, typed := range []string{project.Path, acrossTheSlash} {
-		t.Run(typed, func(t *testing.T) {
-			values := s.CompletePrompt(completionPrompt, "project_id", typed)
+		e.Run(typed, func(e *harness.Env) {
+			values := s.In(e).CompletePrompt(completionPrompt, "project_id", typed)
 			if !slices.Contains(values, project.Path) {
-				t.Errorf("project_id completion of %q offered %v, want it to hold %s", typed, values, project.Path)
+				e.T.Errorf("project_id completion of %q offered %v, want it to hold %s", typed, values, project.Path)
 			}
 		})
 	}

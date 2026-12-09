@@ -16,7 +16,8 @@
 //
 // Each surface runs as a subtest with an Env of its own, because an Env is one
 // test's handle: its context ends with that subtest, its cleanups run when
-// that subtest ends, and its names carry that subtest's name. The parent's Env
+// that subtest ends, and its names carry that subtest's name as far as the
+// 40-character slug of a test name reaches. The parent's Env
 // stays the owner of anything built before the split.
 
 package harness
@@ -24,7 +25,6 @@ package harness
 import (
 	"fmt"
 	"slices"
-	"testing"
 )
 
 // EachSurface runs fn once per surface, as a subtest named after it.
@@ -85,8 +85,8 @@ func runSurfaces[F any](e *Env, surfaces []Surface, fn func(*Env, Surface, F), f
 	e.T.Helper()
 
 	for _, surface := range surfaces {
-		e.T.Run(string(surface), func(t *testing.T) {
-			fn(newEnv(t, e.inst), surface, fixture)
+		e.Run(string(surface), func(env *Env) {
+			fn(env, surface, fixture)
 		})
 	}
 }

@@ -127,24 +127,24 @@ func TestAnnotations_EveryToolIsAnnotated(t *testing.T) {
 	e := harness.New(t)
 
 	for _, surface := range []harness.Surface{harness.SurfaceIndividual, harness.SurfaceMeta} {
-		t.Run(string(surface), func(t *testing.T) {
+		e.Run(string(surface), func(e *harness.Env) {
 			tools := e.On(surface).ToolDefinitions()
 			if len(tools) == 0 {
-				t.Fatalf("the %s surface served no tools", surface)
+				e.T.Fatalf("the %s surface served no tools", surface)
 			}
 			for _, tool := range tools {
 				if tool.Annotations == nil {
-					t.Errorf("%s tool %s has no annotations", surface, tool.Name)
+					e.T.Errorf("%s tool %s has no annotations", surface, tool.Name)
 					continue
 				}
 				if tool.Annotations.DestructiveHint == nil {
-					t.Errorf("%s tool %s has no destructiveHint", surface, tool.Name)
+					e.T.Errorf("%s tool %s has no destructiveHint", surface, tool.Name)
 				}
 				if tool.Annotations.OpenWorldHint == nil {
-					t.Errorf("%s tool %s has no openWorldHint", surface, tool.Name)
+					e.T.Errorf("%s tool %s has no openWorldHint", surface, tool.Name)
 				}
 			}
-			t.Logf("checked %d %s tools for complete annotations", len(tools), surface)
+			e.T.Logf("checked %d %s tools for complete annotations", len(tools), surface)
 		})
 	}
 }

@@ -83,18 +83,33 @@ func TestWorkItemRelations_ProjectAndNamespace_ListWhatSurroundsTheIssue(t *test
 	harness.SurfacesWith(e, newWorkItemRelationsFixture, func(e *harness.Env, surface harness.Surface, f workItemRelationsFixture) {
 		s := e.On(surface)
 		scopes := f.scopes()
+		// Each half moves one child after the other and holds the order that
+		// results, whichever order the other half left, so neither depends on
+		// the other having run.
 		for _, scope := range []struct {
-			name   string
-			params map[string]any
-			ids    relationActions
+			name               string
+			params             map[string]any
+			ids                relationActions
+			childList, reorder harness.ActionID
+			move, afterSibling int64
 		}{
-			{name: "project", params: scopes.project, ids: projectRelationActions},
-			{name: "namespace", params: scopes.namespace, ids: namespaceRelationActions},
+			{
+				name: "project", params: scopes.project, ids: projectRelationActions,
+				childList: actionWorkItemChildList, reorder: actionWorkItemChildReorder,
+				move: f.children[1], afterSibling: f.children[0],
+			},
+			{
+				name: "namespace", params: scopes.namespace, ids: namespaceRelationActions,
+				childList: actionNamespaceWorkItemChildList, reorder: actionNamespaceWorkItemChildReorder,
+				move: f.children[0], afterSibling: f.children[1],
+			},
 		} {
-			assertRelationLists(e, s, scope.ids, scope.params, f)
+			e.Run(scope.name, func(e *harness.Env) {
+				session := s.In(e)
+				assertRelationLists(e, session, scope.ids, scope.params, f)
+				assertChildren(e, session, scope.childList, scope.reorder, scope.params, f, scope.move, scope.afterSibling)
+			})
 		}
-		assertChildren(e, s, actionWorkItemChildList, actionWorkItemChildReorder, scopes.project, f, f.children[1], f.children[0])
-		assertChildren(e, s, actionNamespaceWorkItemChildList, actionNamespaceWorkItemChildReorder, scopes.namespace, f, f.children[0], f.children[1])
 	})
 }
 

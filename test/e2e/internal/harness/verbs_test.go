@@ -204,6 +204,11 @@ var fatalCases = map[string]func(t *testing.T){
 		session := inProcessSession(t, newEnv(t, offlineInstance()), newSubscriptionStub(nil, declinedURI).server)
 		session.Subscribe(declinedURI)
 	},
+	"session handed to another instance": func(t *testing.T) {
+		t.Helper()
+		session := inProcessSession(t, newEnv(t, offlineInstance()), newReadAndCompleteStub())
+		session.In(newEnv(t, offlineInstance()))
+	},
 	"reprobe license never answers": reprobeLicenseNeverAnswers,
 	"reprobe license hangs":         reprobeLicenseHangs,
 }

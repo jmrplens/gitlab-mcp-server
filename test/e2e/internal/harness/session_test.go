@@ -29,6 +29,7 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/edition"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/finegrained"
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil/e2ecalls"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil/e2erelease"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/actiongrants"
 )
@@ -1118,6 +1119,48 @@ func TestSession_FineGrainedPhase_HoldsThePhaseTheReleaseDecides(t *testing.T) {
 				t.Errorf("problem = %q, want one mentioning %q", problem, tc.problem)
 			}
 		})
+	}
+}
+
+// TestSession_In_SubtestEnv_AttributesTheCallsToTheSubtest checks the handle a
+// subtest is given on its parent's session: the same server, with the calls
+// made through it recorded under the subtest and none under the parent.
+func TestSession_In_SubtestEnv_AttributesTheCallsToTheSubtest(t *testing.T) {
+	env := newEnv(t, offlineInstance())
+	session := inProcessSession(t, env, newReadAndCompleteStub())
+
+	var sameServer bool
+	var tests []string
+	env.Run("case", func(e *Env) {
+		in := session.In(e)
+		sameServer = in.conn == session.conn
+		in.ReadResource(watchedURI)
+		for _, line := range e.recorder.finish(&capturedReporter{}, e2ecalls.StatusPassed) {
+			if call, isCall := line.(*e2ecalls.Call); isCall && call.Method == methodReadResource {
+				tests = append(tests, call.Test)
+			}
+		}
+	})
+
+	if !sameServer {
+		t.Error("In() handed the subtest a handle on another server than the parent's")
+	}
+	if !slices.Equal(tests, []string{t.Name() + "/case"}) {
+		t.Errorf("the subtest recorded reads attributed to %v, want one attributed to the subtest", tests)
+	}
+	if lines := env.recorder.finish(&capturedReporter{}, e2ecalls.StatusPassed); len(lines) != 0 {
+		t.Errorf("the parent recorded %d lines for a call its subtest made", len(lines))
+	}
+}
+
+// TestSession_In_AnotherInstancesEnv_FailsTheTest checks the refusal of a
+// handle on a server for a test of another instance, whose calls would be
+// recorded against a GitLab the server never talks to.
+func TestSession_In_AnotherInstancesEnv_FailsTheTest(t *testing.T) {
+	out := runFatalCase(t, "session handed to another instance")
+
+	if !strings.Contains(out, "belongs to another instance than the test it was handed to") {
+		t.Errorf("the child printed:\n%s\nwant the refusal naming the other instance", out)
 	}
 }
 

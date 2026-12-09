@@ -211,6 +211,34 @@ func (e *Env) Skipf(format string, args ...any) {
 	e.T.Skip(reason)
 }
 
+// Run runs fn as a subtest of this test named name, handing it an Env bound to
+// the subtest, and reports whether the subtest passed, as [testing.T.Run]
+// does.
+//
+// It is how a scenario runs the cases of a loop as named subtests. A harness
+// verb reports through the test of the Env its session belongs to and ends that
+// test on a failed assertion, so a case run under e.T.Run with the parent's
+// session would end the parent from the subtest's goroutine, which the testing
+// package refuses. The subtest's Env is its own in every way a test observes:
+// its context ends with the subtest, what it defers is undone when the subtest
+// ends (while the parent still holds every lock it declared), its names carry
+// the subtest's name as far as the 40-character slug of a test name reaches
+// (a parent with a long name fills the slug before the subtest's part) and its
+// calls are recorded under it. What it shares with
+// the parent is the instance and the test's place in the serial gate, which is
+// counted per top-level test, so a subtest of a test declared [Serial] enters
+// beside its parent rather than waiting for the parent to leave. It declares no
+// needs and takes no locks of its own: the parent already passed the first and
+// holds the second for as long as the subtest runs.
+//
+// A session the parent opened is handed to the subtest with [Session.In].
+func (e *Env) Run(name string, fn func(*Env)) bool {
+	e.T.Helper()
+	return e.T.Run(name, func(t *testing.T) {
+		fn(newEnv(t, e.inst))
+	})
+}
+
 // RunID returns the identifier every name this test hands out carries.
 func (e *Env) RunID() string { return e.runID }
 

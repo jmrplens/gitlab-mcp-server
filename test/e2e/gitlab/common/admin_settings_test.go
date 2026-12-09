@@ -522,25 +522,26 @@ func TestAdmin_CustomAttributes_ByName(t *testing.T) {
 		{"project", project.Path, "e2e-no-such-namespace/no-such-project", project.ID},
 		{"group", group.Path, "e2e-no-such-namespace/no-such-group", group.ID},
 	} {
-		t.Run(resource.resourceType, func(t *testing.T) {
+		e.Run(resource.resourceType, func(e *harness.Env) {
+			session := s.In(e)
 			byName := map[string]any{"resource_type": resource.resourceType, "resource_id": resource.name, "key": key}
-			set := harness.Do[customattributes.SetOutput](s, actionAdminCustomAttrSet, withParams(byName, map[string]any{"value": "by-name"}))
+			set := harness.Do[customattributes.SetOutput](session, actionAdminCustomAttrSet, withParams(byName, map[string]any{"value": "by-name"}))
 			if set.Key != key || set.Value != "by-name" {
-				t.Fatalf("custom_attr_set by name answered key=%q value=%q, want %q by-name", set.Key, set.Value, key)
+				e.T.Fatalf("custom_attr_set by name answered key=%q value=%q, want %q by-name", set.Key, set.Value, key)
 			}
-			adminDeferDelete(e, s, "custom attribute of "+resource.name, actionAdminCustomAttrDelete, byName)
+			adminDeferDelete(e, session, "custom attribute of "+resource.name, actionAdminCustomAttrDelete, byName)
 
 			byID := map[string]any{"resource_type": resource.resourceType, "resource_id": resource.id, "key": key}
-			if got := harness.Do[customattributes.GetOutput](s, actionAdminCustomAttrGet, byID); got.Value != "by-name" {
-				t.Errorf("custom_attr_get by ID answered value=%q, want what the set by name wrote", got.Value)
+			if got := harness.Do[customattributes.GetOutput](session, actionAdminCustomAttrGet, byID); got.Value != "by-name" {
+				e.T.Errorf("custom_attr_get by ID answered value=%q, want what the set by name wrote", got.Value)
 			}
-			list := harness.Do[customattributes.ListOutput](s, actionAdminCustomAttrList, map[string]any{"resource_type": resource.resourceType, "resource_id": resource.name})
+			list := harness.Do[customattributes.ListOutput](session, actionAdminCustomAttrList, map[string]any{"resource_type": resource.resourceType, "resource_id": resource.name})
 			if len(list.Attributes) == 0 {
-				t.Errorf("custom_attr_list by name answered no attributes after the set")
+				e.T.Errorf("custom_attr_list by name answered no attributes after the set")
 			}
-			harness.DoVoid(s, actionAdminCustomAttrDelete, byName)
+			harness.DoVoid(session, actionAdminCustomAttrDelete, byName)
 
-			refused := harness.Refused(s, actionAdminCustomAttrGet, map[string]any{
+			refused := harness.Refused(session, actionAdminCustomAttrGet, map[string]any{
 				"resource_type": resource.resourceType, "resource_id": resource.missing, "key": key,
 			}, harness.FailureNotFound)
 			assertMentions(e, "a name that names nothing", refused, resource.missing)

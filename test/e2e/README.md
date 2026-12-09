@@ -466,6 +466,19 @@ runner's logs can be read after a failure. Remove it afterwards with
 
 A scenario names each action by its typed `harness.ActionID` and runs once per surface: `harness.SurfacesWith` builds the fixture once on the parent test and runs the body again on the dynamic, meta and individual surfaces as subtests, so the three are held to the same assertions.
 
+The cases of a loop inside a surface run as named subtests too, through `Env.Run` rather than `e.T.Run`. A harness verb fails the test of the `Env` its session belongs to, so a case that called it on the surface's session under `e.T.Run` would end the surface's test from the case's goroutine, which the testing package refuses with a panic. `Env.Run` hands the case an `Env` bound to its own test, and `Session.In` hands it the surface's session reporting through that test: the same server, with the case's own context, ledger and record. The case shares its parent's place in the serial gate, which is counted per top-level test, and takes no lock of its own, since the parent holds every lock it declared until the case ends. A failed case ends that case alone, and the next one still runs:
+
+```go
+for _, action := range []harness.ActionID{actionGroupMemberOverrideSet, actionGroupMemberOverrideRemove} {
+	e.Run(string(action), func(e *harness.Env) {
+		refused := harness.ExpectToolError(s.In(e), action, params, "403")
+		assertMentions(e, string(action)+" of a member no LDAP link synced", refused, "LDAP group link")
+	})
+}
+```
+
+`-run 'TestGroupMemberOverride_WithoutLDAP_IsRefused/meta/group.group_member_override_set'` then reruns one case on one surface.
+
 ### Sessions
 
 A test asks its `Env` for a session by `harness.ServerConfig`: a tool surface, a protective mode (default, read-only or safe), a capability surface (full or minimal), a meta parameter-schema mode, and when it needs one a token, an exclusion list, an elicitation policy, a tier pin or the HTTP transport. Every field the server sees is a variable or a flag the released binary reads, and there is no way to hand the server a catalog of the test's own. Three fields configure the harness rather than the server: the elicitation policy, which is what the harness client advertises and does with a request, its `Responder`, which answers a scripted one, and `Private`, which is the session's lifetime. Sessions of one configuration are shared by the tests of a package, since nothing one test calls changes what the next is served; `Private: true` gives a test a server nobody else touches, stopped when the test ends.

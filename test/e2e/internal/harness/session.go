@@ -481,6 +481,26 @@ type Session struct {
 	conn *sessionConn
 }
 
+// In returns a handle on the same server for env, so that the calls made
+// through it are attributed to env's test, run under its context and fail it
+// rather than the test the session was opened for.
+//
+// It is what a subtest [Env.Run] opened is handed its parent's session with:
+// asking the subtest's Env for the session again would find a pooled server
+// too, but not a private one, whose key no later caller can name. The handle
+// is all that changes, so no second server is started and nothing about the
+// one behind it is closed when env's test ends.
+//
+// An Env of another instance is refused, since a call attributed to it would be
+// recorded against a GitLab the server never talks to.
+func (s *Session) In(env *Env) *Session {
+	env.T.Helper()
+	if env.inst != s.env.inst {
+		env.T.Fatalf("the %s session belongs to another instance than the test it was handed to", s.conn.label)
+	}
+	return &Session{env: env, conn: s.conn}
+}
+
 // Label returns the name this session is recorded under.
 func (s *Session) Label() string { return s.conn.label }
 

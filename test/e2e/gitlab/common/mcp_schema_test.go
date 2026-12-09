@@ -31,29 +31,29 @@ func TestSchema_ToolsLockDownAdditionalProperties(t *testing.T) {
 	e := harness.New(t)
 
 	for _, surface := range []harness.Surface{harness.SurfaceIndividual, harness.SurfaceMeta} {
-		t.Run(string(surface), func(t *testing.T) {
+		e.Run(string(surface), func(e *harness.Env) {
 			tools := e.On(surface).ToolDefinitions()
 			if len(tools) == 0 {
-				t.Fatalf("the %s surface served no tools", surface)
+				e.T.Fatalf("the %s surface served no tools", surface)
 			}
 			checked := 0
 			for _, tool := range tools {
 				schema, ok := tool.InputSchema.(map[string]any)
 				if !ok {
-					t.Errorf("%s tool %s has an input schema of type %T, not a JSON object", surface, tool.Name, tool.InputSchema)
+					e.T.Errorf("%s tool %s has an input schema of type %T, not a JSON object", surface, tool.Name, tool.InputSchema)
 					continue
 				}
 				value, present := schema["additionalProperties"]
 				if !present {
-					t.Errorf("%s tool %s input schema does not set additionalProperties", surface, tool.Name)
+					e.T.Errorf("%s tool %s input schema does not set additionalProperties", surface, tool.Name)
 					continue
 				}
 				if value != false {
-					t.Errorf("%s tool %s input schema has additionalProperties %v, want false", surface, tool.Name, value)
+					e.T.Errorf("%s tool %s input schema has additionalProperties %v, want false", surface, tool.Name, value)
 				}
 				checked++
 			}
-			t.Logf("checked %d %s tools for the input-schema lockdown", checked, surface)
+			e.T.Logf("checked %d %s tools for the input-schema lockdown", checked, surface)
 		})
 	}
 }

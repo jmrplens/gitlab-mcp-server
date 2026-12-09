@@ -67,25 +67,25 @@ func TestAchievement_Lifecycle_CreateAwardReorderRevokeDelete(t *testing.T) {
 	}
 	achievementID := created.Achievement.ID
 
-	t.Run("update changes the definition", func(t *testing.T) {
-		updated := harness.Do[achievements.Output](s, actionAchievementUpdate, map[string]any{
+	e.Run("update changes the definition", func(e *harness.Env) {
+		updated := harness.Do[achievements.Output](s.In(e), actionAchievementUpdate, map[string]any{
 			"achievement_id": achievementID,
 			"description":    "Awarded by the e2e suite, renamed",
 		})
 		if updated.Achievement.ID != achievementID {
-			t.Errorf("update answered achievement %d, want %d", updated.Achievement.ID, achievementID)
+			e.T.Errorf("update answered achievement %d, want %d", updated.Achievement.ID, achievementID)
 		}
 		if updated.Achievement.Description != "Awarded by the e2e suite, renamed" {
-			t.Errorf("the description is %q, want the updated one", updated.Achievement.Description)
+			e.T.Errorf("the description is %q, want the updated one", updated.Achievement.Description)
 		}
 	})
 
-	t.Run("the namespace lists it", func(t *testing.T) {
-		listed := harness.Do[achievements.ListOutput](s, actionAchievementList, map[string]any{
+	e.Run("the namespace lists it", func(e *harness.Env) {
+		listed := harness.Do[achievements.ListOutput](s.In(e), actionAchievementList, map[string]any{
 			"full_path": group.Path,
 		})
 		if !listsAchievement(listed.Achievements, achievementID) {
-			t.Errorf("the namespace listing does not carry achievement %d: %+v", achievementID, listed.Achievements)
+			e.T.Errorf("the namespace listing does not carry achievement %d: %+v", achievementID, listed.Achievements)
 		}
 	})
 
@@ -94,77 +94,78 @@ func TestAchievement_Lifecycle_CreateAwardReorderRevokeDelete(t *testing.T) {
 	firstAward := awardAchievement(t, s, achievementID, userID, "first")
 	secondAward := awardAchievement(t, s, achievementID, userID, "second")
 
-	t.Run("the recipients carry both awards", func(t *testing.T) {
-		recipients := harness.Do[achievements.UserAchievementListOutput](s, actionAchievementRecipients, map[string]any{
+	e.Run("the recipients carry both awards", func(e *harness.Env) {
+		recipients := harness.Do[achievements.UserAchievementListOutput](s.In(e), actionAchievementRecipients, map[string]any{
 			"full_path": group.Path, "achievement_id": achievementID,
 		})
 		if len(recipients.UserAchievements) < 2 {
-			t.Errorf("the recipients list carries %d awards, want the two just made", len(recipients.UserAchievements))
+			e.T.Errorf("the recipients list carries %d awards, want the two just made", len(recipients.UserAchievements))
 		}
 	})
 
-	t.Run("the unique users deduplicate the repeat award", func(t *testing.T) {
+	e.Run("the unique users deduplicate the repeat award", func(e *harness.Env) {
 		// The point of this action rather than the recipients one: two awards
 		// to one person are two recipients and one user, and a caller asking
 		// how many people hold an achievement wants the second number.
-		unique := harness.Do[achievements.UniqueUsersOutput](s, actionAchievementUniqueUsers, map[string]any{
+		unique := harness.Do[achievements.UniqueUsersOutput](s.In(e), actionAchievementUniqueUsers, map[string]any{
 			"full_path": group.Path, "achievement_id": achievementID,
 		})
 		if len(unique.Users) != 1 {
-			t.Errorf("the unique recipients are %d, want one person holding two awards", len(unique.Users))
+			e.T.Errorf("the unique recipients are %d, want one person holding two awards", len(unique.Users))
 		}
 	})
 
-	t.Run("the user's own awards list", func(t *testing.T) {
-		assertUserListing(t, s, username, userID, firstAward, secondAward)
+	e.Run("the user's own awards list", func(e *harness.Env) {
+		assertUserListing(e.T, s.In(e), username, userID, firstAward, secondAward)
 	})
 
-	t.Run("an award is shown and hidden again", func(t *testing.T) {
-		assertVisibilityRoundTrip(t, s, firstAward)
+	e.Run("an award is shown and hidden again", func(e *harness.Env) {
+		assertVisibilityRoundTrip(e.T, s.In(e), firstAward)
 	})
 
-	t.Run("the awards are reordered", func(t *testing.T) {
+	e.Run("the awards are reordered", func(e *harness.Env) {
 		// The order asked for is the assertion, not the count: a handler that
 		// dropped user_achievement_ids on the floor would answer the same two
 		// awards in the order they were made, and a cardinality check would
 		// pass on it. The two positions are compared rather than the whole
 		// list, since the answer is the user's awards and this scenario is
 		// not the only thing that may have given them one.
-		reordered := harness.Do[achievements.ReorderOutput](s, actionAchievementUserAchievementReord,
+		reordered := harness.Do[achievements.ReorderOutput](s.In(e), actionAchievementUserAchievementReord,
 			map[string]any{"user_achievement_ids": []int64{secondAward, firstAward}})
-		assertAwardOrder(t, reordered.UserAchievements, secondAward, firstAward)
+		assertAwardOrder(e.T, reordered.UserAchievements, secondAward, firstAward)
 	})
 
-	t.Run("an award is revoked and kept", func(t *testing.T) {
+	e.Run("an award is revoked and kept", func(e *harness.Env) {
 		// Revoking and deleting are different endings and this asserts the
 		// first: the record survives, marked revoked, which is what a history
 		// of who held what depends on.
-		revoked := harness.Do[achievements.UserAchievementMutationOutput](s, actionAchievementRevoke,
+		revoked := harness.Do[achievements.UserAchievementMutationOutput](s.In(e), actionAchievementRevoke,
 			map[string]any{"user_achievement_id": firstAward})
 		if revoked.UserAchievement.ID != firstAward {
-			t.Errorf("revoke answered award %d, want %d", revoked.UserAchievement.ID, firstAward)
+			e.T.Errorf("revoke answered award %d, want %d", revoked.UserAchievement.ID, firstAward)
 		}
 	})
 
-	t.Run("the other award is deleted outright", func(t *testing.T) {
-		deleted := harness.Do[achievements.UserAchievementMutationOutput](s, actionAchievementUserAchievementDelete,
+	e.Run("the other award is deleted outright", func(e *harness.Env) {
+		deleted := harness.Do[achievements.UserAchievementMutationOutput](s.In(e), actionAchievementUserAchievementDelete,
 			map[string]any{"user_achievement_id": secondAward})
 		if deleted.UserAchievement.ID != secondAward {
-			t.Errorf("delete answered award %d, want %d", deleted.UserAchievement.ID, secondAward)
+			e.T.Errorf("delete answered award %d, want %d", deleted.UserAchievement.ID, secondAward)
 		}
 	})
 
-	t.Run("the definition is deleted", func(t *testing.T) {
-		deleted := harness.Do[achievements.DeleteOutput](s, actionAchievementDelete,
+	e.Run("the definition is deleted", func(e *harness.Env) {
+		session := s.In(e)
+		deleted := harness.Do[achievements.DeleteOutput](session, actionAchievementDelete,
 			map[string]any{"achievement_id": achievementID})
 		if deleted.Achievement.ID != achievementID {
-			t.Errorf("delete answered achievement %d, want %d", deleted.Achievement.ID, achievementID)
+			e.T.Errorf("delete answered achievement %d, want %d", deleted.Achievement.ID, achievementID)
 		}
 
-		remaining := harness.Do[achievements.ListOutput](s, actionAchievementList,
+		remaining := harness.Do[achievements.ListOutput](session, actionAchievementList,
 			map[string]any{"full_path": group.Path})
 		if listsAchievement(remaining.Achievements, achievementID) {
-			t.Errorf("achievement %d is still listed after being deleted", achievementID)
+			e.T.Errorf("achievement %d is still listed after being deleted", achievementID)
 		}
 	})
 }
