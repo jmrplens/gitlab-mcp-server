@@ -1531,6 +1531,37 @@ func TestPrintHelp_ContainsExpectedSections(t *testing.T) {
 	}
 }
 
+// TestPrintHelp_ListsEverySetting holds the curated -h text to the settings
+// table, which it is the one hand-written copy of: every row's flag opens an
+// entry of FLAGS (a short form such as "-h, " may come first), and every row's
+// variable opens an entry of one of the ENVIRONMENT VARIABLES sections. A
+// setting added to the table without a line in the help fails here, so the
+// help cannot fall behind the two generated references.
+func TestPrintHelp_ListsEverySetting(t *testing.T) {
+	stdout := captureStdout(t)
+	printHelp()
+	output := stdout()
+
+	for _, row := range config.Settings() {
+		if row.Flag != "" {
+			t.Run("flag "+row.Flag, func(t *testing.T) {
+				entry := regexp.MustCompile(`(?m)^ {2}(-\S+, )?-` + regexp.QuoteMeta(row.Flag) + `(\s|$)`)
+				if !entry.MatchString(output) {
+					t.Errorf("printHelp lists no entry for -%s; add one to FLAGS", row.Flag)
+				}
+			})
+		}
+		if row.Variable != "" {
+			t.Run("variable "+row.Variable, func(t *testing.T) {
+				entry := regexp.MustCompile(`(?m)^ {2}` + regexp.QuoteMeta(row.Variable) + `(\s|$)`)
+				if !entry.MatchString(output) {
+					t.Errorf("printHelp lists no entry for %s; add one to ENVIRONMENT VARIABLES", row.Variable)
+				}
+			})
+		}
+	}
+}
+
 // TestPrintHelp_Transport_NamesEverySelectorAndThePrecedence verifies that
 // -transport is documented in the curated help, with all three values it
 // accepts and the rule that settles a run passing both selectors.
@@ -17807,4 +17838,111 @@ func toolAnswer(t *testing.T, session *mcp.ClientSession, tool string, args map[
 		}
 	}
 	return text.String()
+}
+
+// TestFlags_AreTheSettingsTable holds the flags main registers to the
+// settings table in internal/config, in both directions (issue 1108).
+//
+// The table is what the command-line reference is generated from, so a flag
+// registered without a row is a flag no page documents, and a row whose flag
+// is not registered documents one the binary refuses. The type and default the
+// reference prints are the row's, not the registration's, so both are
+// compared here: a default changed in main and not in the row would publish
+// the old one. The usage -h prints is the row's too, with its verbs filled.
+func TestFlags_AreTheSettingsTable(t *testing.T) {
+	withFreshFlagSet(t)
+	originalArgs := os.Args
+	os.Args = []string{"gitlab-mcp-server", "-version"}
+	t.Cleanup(func() { os.Args = originalArgs })
+	captureStdout(t)
+
+	main()
+
+	registered := map[string]*flag.Flag{}
+	flag.CommandLine.VisitAll(func(f *flag.Flag) { registered[f.Name] = f })
+	if len(registered) < 60 {
+		t.Fatalf("main registered %d flags; the test is not seeing its registrations", len(registered))
+	}
+
+	for _, name := range slices.Sorted(maps.Keys(registered)) {
+		t.Run(name, func(t *testing.T) {
+			checkRegisteredFlagHasItsRow(t, registered[name])
+		})
+	}
+
+	t.Run("every row's flag is registered", func(t *testing.T) {
+		for _, row := range config.Settings() {
+			checkRowFlagIsRegistered(t, registered, row.Flag)
+			checkRowFlagIsRegistered(t, registered, row.ShortFlag)
+		}
+	})
+}
+
+// checkRowFlagIsRegistered reports a flag name a row of the settings table
+// declares that main does not register. An empty name is a row without that
+// spelling and passes.
+func checkRowFlagIsRegistered(t *testing.T, registered map[string]*flag.Flag, name string) {
+	t.Helper()
+	if name != "" && registered[name] == nil {
+		t.Errorf("the settings table describes -%s, which main does not register", name)
+	}
+}
+
+// checkRegisteredFlagHasItsRow holds one registered flag to its row of the
+// settings table: the row exists, and its type, default and usage are the
+// registration's.
+func checkRegisteredFlagHasItsRow(t *testing.T, f *flag.Flag) {
+	t.Helper()
+	row, ok := config.SettingForFlag(f.Name)
+	if !ok {
+		t.Fatalf("-%s is registered, but no row of the settings table describes it, so no page documents it", f.Name)
+	}
+	if got := settingsFlagType(f.Value); got != row.FlagType {
+		t.Errorf("-%s is registered as %s, the settings table says %s", f.Name, got, row.FlagType)
+	}
+	if !sameFlagDefault(row.FlagType, f.DefValue, row.FlagDefault) {
+		t.Errorf("-%s is registered with the default %q, the settings table says %q", f.Name, f.DefValue, row.FlagDefault)
+	}
+	if strings.Contains(f.Usage, "%!") || (!strings.Contains(row.Usage, "%") && f.Usage != row.Usage) {
+		t.Errorf("-%s is registered with the usage %q, which is not the settings table's %q", f.Name, f.Usage, row.Usage)
+	}
+}
+
+// settingsFlagType names a registered flag's value type the way the settings
+// table and the command-line reference spell it.
+func settingsFlagType(value flag.Value) string {
+	switch value.(type) {
+	case *repeatedFlag:
+		return "list"
+	case *plaintextHTTP:
+		return "bool"
+	}
+	switch fmt.Sprintf("%T", value) {
+	case "*flag.boolValue":
+		return "bool"
+	case "*flag.stringValue":
+		return "string"
+	case "*flag.durationValue":
+		return "duration"
+	case "*flag.float64Value":
+		return "float"
+	case "*flag.intValue":
+		return "int"
+	case "*flag.int64Value":
+		return "int64"
+	default:
+		return fmt.Sprintf("%T", value)
+	}
+}
+
+// sameFlagDefault reports whether a registered default and the table's agree.
+// A duration is compared as a duration, since the table writes 15m where the
+// flag package writes 15m0s.
+func sameFlagDefault(flagType, registered, documented string) bool {
+	if flagType != "duration" {
+		return registered == documented
+	}
+	a, errA := time.ParseDuration(registered)
+	b, errB := time.ParseDuration(documented)
+	return errA == nil && errB == nil && a == b
 }

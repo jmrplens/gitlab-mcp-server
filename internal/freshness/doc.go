@@ -35,6 +35,7 @@
 //   - cmd/gen_lhm_manifest
 //   - cmd/gen_llms
 //   - cmd/gen_model_corpus
+//   - cmd/gen_settings_reference
 //   - cmd/gen_tool_reference
 //
 // The list is a claim about the tree rather than a note, so

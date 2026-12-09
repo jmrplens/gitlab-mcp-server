@@ -13,6 +13,12 @@ other spelling, apart from the three groups below that stay bare. The rule
 for a new setting is that it is added to
 `prefixedNames` in `internal/config/env_name.go` and read through
 `config.Getenv` or `config.TrimmedGetenv` there, never through `os.Getenv`.
+It is also given a row in the settings table, `internal/config/settings_table.go`
+(issue 1108): the row is what the site's variable and flag reference tables are
+generated from (`make gen-settings-reference`), it carries the help text the
+flag is registered with, and the tests of `internal/config` and `cmd/server`
+fail on a name in `prefixedNames`, a flag registered or a variable a reader
+spells as a constant that no row describes.
 Every variable the server defines follows it but one, `ENV_FILE`, which names
 the dotenv file to load and is read once from the process environment before
 any file is loaded (`internal/config/env_file.go`), so a file this server

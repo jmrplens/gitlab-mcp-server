@@ -285,6 +285,47 @@ func TestEnvBackedFlags_NoTokenFlag(t *testing.T) {
 	}
 }
 
+// TestEnvBackedFlags_NameTheVariablesTheirReadersRead holds the variables the
+// settings table names to the constants their readers read, for the settings
+// whose readers spell the name as a constant of their own. envBackedFlags is
+// built from the table since issue 1108, so a row whose variable drifted from
+// its reader's would have the flag write a variable nothing reads, and the
+// flag would parse and change nothing.
+func TestEnvBackedFlags_NameTheVariablesTheirReadersRead(t *testing.T) {
+	for _, tc := range []struct {
+		name, reader string
+	}{
+		{name: "allow-private-instances", reader: gitlabclient.AllowPrivateInstancesEnv},
+		{name: "max-listen-streams", reader: maxListenStreamsEnv},
+		{name: "env-file", reader: config.EnvFileVar},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			row, ok := config.SettingForFlag(tc.name)
+			if !ok {
+				t.Fatalf("no row of the settings table describes -%s", tc.name)
+			}
+			if row.Variable != tc.reader {
+				t.Errorf("the settings table pairs -%s with %s, but its reader reads %s", tc.name, row.Variable, tc.reader)
+			}
+		})
+	}
+
+	t.Run("stdio line limit", func(t *testing.T) {
+		if _, ok := config.SettingForVariable(stdioMaxLineBytesEnv); !ok {
+			t.Errorf("the stdio transport reads %s, which no row of the settings table describes", stdioMaxLineBytesEnv)
+		}
+	})
+
+	t.Run("every env-backed flag writes its row's variable", func(t *testing.T) {
+		for _, entry := range envBackedFlags {
+			row, ok := config.SettingForFlag(entry.flagName)
+			if !ok || row.Variable != entry.envName || !row.FlagWritesVariable {
+				t.Errorf("-%s writes %s, which is not the variable its settings row says it writes", entry.flagName, entry.envName)
+			}
+		}
+	})
+}
+
 // settingOutcome is what a reader made of the value it was given.
 type settingOutcome int
 

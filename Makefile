@@ -30,7 +30,7 @@
 	gen-api-live check-api-live gen-api-doc-endpoints check-meta-descriptions \
 	gen-action-grants check-action-grants check-action-grants-derivation \
 	record-request-inventory gen-request-inventory check-request-inventory audit-request-inventory \
-	gen-tool-reference check-tool-reference \
+	gen-tool-reference check-tool-reference gen-settings-reference check-settings-reference \
 	gen-action-catalog-manifest check-action-catalog-manifest gen-llms check-llms gen-lhm-manifest check-lhm-manifest gen-model-corpus check-model-corpus gen-model-results model-results-record model-results-refold model-results-dry-run check-model-results gen-icon-webp check-icon-webp check-server-json check-server-json-packages check-openplugin audit-doc-tool-names check-doc-tool-names check-install-buttons check-mcpb mcpb release-packages-tool release-packages-tool-linux gen-npm sync-npm-version validate-npm validate-npm-local publish-npm-dry publish-npm gen-pypi validate-pypi validate-pypi-local publish-pypi-dry publish-pypi gen-nuget validate-nuget validate-nuget-local publish-nuget-dry publish-nuget publish-lobehub gen-footprint check-footprint gen-site-stats check-site-stats gen-testing-docs check-testing-docs update-all \
 	bench-resources bench-resources-render check-bench-resources bench-fairness bench-held bench-sessions \
 	docs-local-go \
@@ -1405,8 +1405,8 @@ check-md-tables:
 
 ## audit-docs: run documentation checks in one pass: markdownlint over the top-level
 ## Markdown files, docs/, test/e2e/ and the site pages; the pipe tables; the freshness
-## of the llms files, the LobeHub manifest, the tool reference, the testing reference
-## and the site statistics; the links; the Go doc comment gate; the surface quality
+## of the llms files, the LobeHub manifest, the tool reference, the settings tables,
+## the testing reference and the site statistics; the links; the Go doc comment gate; the surface quality
 ## and dynamic alias audits; and the site's check, build and lint. Not every
 ## documentation gate: check-doc-tool-names, for one, is a target and a CI step of its own.
 audit-docs:
@@ -1415,6 +1415,7 @@ audit-docs:
 	go run ./cmd/gen_llms/ --check
 	go run ./cmd/gen_lhm_manifest/ --check
 	$(MAKE) check-tool-reference
+	$(MAKE) check-settings-reference
 	$(MAKE) check-testing-docs
 	go run ./cmd/audit_metrics/ -site-stats site/src/data/stats.json -check
 	$(MAKE) check-doc-links
@@ -1632,6 +1633,20 @@ gen-tool-reference:
 ## every other committed-artifact gate.
 check-tool-reference:
 	go run ./cmd/gen_tool_reference/ -check
+
+# ─── Settings Reference ──────────────────────────────────────────────────────
+
+## gen-settings-reference: write the environment variable and command-line flag
+## tables of the site's reference pages, in English and Spanish, and the figures
+## that count them, from the settings table in internal/config/settings_table.go.
+gen-settings-reference:
+	go run ./cmd/gen_settings_reference/
+
+## check-settings-reference: fail when a settings table or figure of those pages
+## is not what the settings table generates now. Deferred on a stacked layer in
+## CI like every other committed-artifact gate.
+check-settings-reference:
+	go run ./cmd/gen_settings_reference/ -check
 
 ## gen-model-corpus: regenerate the model evaluation corpus breadth ledger.
 gen-model-corpus:
@@ -2049,7 +2064,7 @@ publish-lobehub: check-lhm-manifest
 # request inventory too, which no generator here writes (gen-request-inventory
 # needs a suite run), so after one it is run again.
 update-all:
-	@for target in brand gen-action-grants gen-audit-1to1-baseline gen-footprint gen-site-stats gen-llms gen-tool-reference gen-lhm-manifest gen-model-corpus gen-model-results gen-testing-docs gen-action-catalog-manifest bench-resources-render e2e-coverage-record-render; do \
+	@for target in brand gen-action-grants gen-audit-1to1-baseline gen-footprint gen-site-stats gen-llms gen-tool-reference gen-settings-reference gen-lhm-manifest gen-model-corpus gen-model-results gen-testing-docs gen-action-catalog-manifest bench-resources-render e2e-coverage-record-render; do \
 		$(MAKE) --no-print-directory $$target || exit 1; \
 	done
 	go run ./cmd/format_md_tables/

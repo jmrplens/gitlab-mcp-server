@@ -112,6 +112,7 @@ make inspector-stop
 | Tests, after a test phase                             | `go run ./cmd/gen_testing_docs/` (and `--check`)                                                                                                         |
 | Tool surface (registered tools, resources, prompts)   | `go run ./cmd/gen_llms/` (and `--check` via `make check-llms`), plus `go run ./cmd/gen_lhm_manifest/` (and `--check` via `make check-lhm-manifest`)      |
 | Catalog actions or groups (the site's tool reference) | `make gen-tool-reference` (and `make check-tool-reference`); a new group needs its entry in `cmd/gen_tool_reference/domains.json`                        |
+| A setting: an environment variable or a flag          | Its row in `internal/config/settings_table.go`, then `make gen-settings-reference` (and `make check-settings-reference`) for the site's reference tables |
 | `server.json`                                         | `make check-server-json` (uses MCP publisher)                                                                                                            |
 
 `make audit-docs` runs the combined documentation gate locally. **CI does not

@@ -182,6 +182,12 @@ jobs:
       - name: Check the per-domain tool reference
         if: env.FRESHNESS == 'checked'
         run: make check-tool-reference
+      # The environment variable and flag tables of the reference pages are
+      # written from the settings table in internal/config; a row that changes
+      # leaves its table stale here.
+      - name: Check the settings reference tables
+        if: env.FRESHNESS == 'checked'
+        run: make check-settings-reference
       - name: Check LobeHub manifest
         if: env.FRESHNESS == 'checked'
         run: make check-lhm-manifest
