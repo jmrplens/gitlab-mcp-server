@@ -279,7 +279,11 @@ which writes rather than reads.
   write in a root (the temporary directory always is one) could otherwise use
   to have another file read in its place. A root
   reached through a subst or mapped drive is compared under the name its own
-  handle gives as well, so a file that never left it is not refused. When a
+  handle gives as well, so a file that never left it is not refused. The roots
+  are read, and each one named from a handle of it, before the file's path
+  resolves, and the file opened is compared with those names: a root swapped
+  for a link after that reading is not named again, so the file the link leads
+  to lies outside it. When a
   Windows volume cannot name the file's handle (a RAM disk such as ImDisk and
   some virtual and network drivers answer `ERROR_INVALID_FUNCTION` or
   `ERROR_NOT_SUPPORTED` for every handle, and a volume mounted at a folder
