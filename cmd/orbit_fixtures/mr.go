@@ -293,7 +293,7 @@ func (p *provisioner) pushMergeRequestBranch(ctx context.Context) error {
 		return p.gitRefusedFor(cloneErr, kgPath, "clone the repository", "read access to its repository")
 	}
 	if branchErr := p.gitSteps(ctx, clone, [][]string{
-		{"config", "--local", "http.extraHeader", "PRIVATE-TOKEN: " + p.token},
+		{"config", "--local", "http.extraHeader", gitAuthorization(p.token)},
 		{"checkout", "-q", "-b", mrBranch},
 	}); branchErr != nil {
 		return branchErr
