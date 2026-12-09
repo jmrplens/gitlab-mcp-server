@@ -70,6 +70,7 @@ func TestParseListenerFlags_ReadsEverySpelling(t *testing.T) {
 		{name: "a lone dash is positional", args: []string{"-", "--http-addr=:7070"}, want: listenerFlags{addr: ":7070"}},
 		{name: "a probe is not a server", args: []string{"--probe"}, want: listenerFlags{addr: ":8080", utility: true}},
 		{name: "a shutdown is not a server", args: []string{"-shutdown"}, want: listenerFlags{addr: ":8080", utility: true}},
+		{name: "a first-call check is not a server", args: []string{"--check"}, want: listenerFlags{addr: ":8080", utility: true}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

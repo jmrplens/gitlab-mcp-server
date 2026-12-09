@@ -1,0 +1,132 @@
+---
+title: stdio Server Mode
+description: Run GitLab MCP Server the way an MCP client starts it, what a stdio server reads and what it ignores, which local directories its tools may use, and the --check command that makes the first call before any client does.
+datePublished: "2026-12-08"
+---
+
+:::tip[At a glance]
+
+- **stdio is the default transport.** The MCP client starts the server as a child process and speaks JSON-RPC over its stdin and stdout, one process per client.
+- **The configuration is the environment**: what the client passes, then the file `--env-file` or `GITLAB_MCP_ENV_FILE` names, then `~/.gitlab-mcp-server.env`. A `.env` in the working directory is never read.
+- **`gitlab-mcp-server --check` makes the first call before a client does.** It reads the same configuration, asks the instance about the token, builds the catalog, lists its tools and prints the instance, version, user, tier, surface and tool count, or exits `1` naming why the first call would fail.
+- **A flag only HTTP mode reads is named at startup and ignored**, and one whose being ignored would serve what it withholds, or send the token to an instance it did not name, refuses the start.
+
+:::
+
+In stdio mode nobody starts the server by hand. The MCP client runs the binary with the environment its configuration entry gives it, connects pipes to its standard input and output, and stops it when the client closes. Every user has a process of their own, with the token of their own environment, and nothing listens on the network. [HTTP Server Mode](/gitlab-mcp-server/operations/http-server/) is the other transport, where one process serves many clients.
+
+Because the client starts the process, a stdio server that cannot reach its instance does not fail where anyone sees it: it answers the client's handshake, writes a warning to a stderr the client may never show, and serves in degraded mode. The check below is how to find that out first.
+
+## Checking the configuration
+
+`--check` makes the first call a client would make, in a single process that then exits:
+
+```bash
+gitlab-mcp-server --check
+```
+
+```text
+gitlab-mcp-server %%VERSION%%: the stdio configuration reaches GitLab and serves tools
+
+  instance  https://gitlab.example.com
+  version   19.6.1-ee
+  user      jdoe (id 42)
+  tier      premium, detected from the instance
+  surface   dynamic
+  tools     2
+```
+
+It loads the configuration exactly as a stdio server does, from the environment and the dotenv files, and writes the same startup lines about it to stderr. It then asks the instance whether it accepts `GITLAB_TOKEN` (`GET /api/v4/user`, sent once and never retried, and given at most ten seconds), prepares the catalog with the same requests a stdio start sends (the version, the token's description, the user, the tier and, for a fine-grained token, its grant), and lists the tools over an in-memory session held to the same readiness gate a client's connection is. Everything it sends is a read.
+
+The report goes to stdout and nothing else does. `version` and `user` say `not readable with this token` when a fine-grained grant does not reach them; `tier` says whether `GITLAB_MCP_TIER` pinned it or the instance was asked; `tools` is what a client's `tools/list` is answered with, which on the default dynamic surface is `2`. The log goes to stderr at `WARN` unless `GITLAB_MCP_LOG_LEVEL` asks for another level, so what is written there by default is what went wrong or what the configuration carries that a stdio server would not act on.
+
+Run it with the environment the client's entry gives the server, since that is the environment the server is started with, which is not always your shell's:
+
+```bash
+GITLAB_URL=https://gitlab.example.com gitlab-mcp-server --check
+gitlab-mcp-server --check --env-file=/etc/gitlab-mcp/team.env
+```
+
+When the first call would fail, `--check` exits `1`, prints no report, and names the cause on stderr after `gitlab-mcp-server --check failed:`:
+
+| What stderr names                                        | What it means                                                                                                                                                                                                                                                                                                                                                                                                       |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `a stdio start refuses this configuration`               | A setting a start refuses before it reads anything else: a `--pprof-addr` or `GITLAB_MCP_PPROF_ADDR` that is not a loopback address, or, with telemetry on, a telemetry identity policy or rotation it cannot use. The rest of the line names the flag or variable                                                                                                                                                  |
+| `a stdio start refuses this command line or environment` | A flag only HTTP mode reads that would withhold tools if a stdio server ignored it (`--read-only`, `--safe-mode`, an `--exclude-tools` that names something, a `--gitlab-url` that does not name the instance `GITLAB_URL` does), or a retired variable that withheld them (`GITLAB_READ_ONLY`, `GITLAB_SAFE_MODE`, `EXCLUDE_TOOLS`). The `ERROR` line before it names the flag or variable and what to set instead |
+| `the configuration does not load`                        | A required value is missing, `GITLAB_TOKEN` most often, or a value does not parse. The rest of the line names which                                                                                                                                                                                                                                                                                                 |
+| `could not be reached`                                   | No answer from the address `GITLAB_URL` names: a refused or dropped connection, a name that does not resolve, a TLS failure, or nothing within ten seconds. An unknown certificate authority is named with what to install                                                                                                                                                                                          |
+| `refused GITLAB_TOKEN with HTTP 401` (or `403`)          | The instance does not accept the token: wrong, expired or revoked, created on another instance, or its account is blocked                                                                                                                                                                                                                                                                                           |
+| `carries none of the api, read_api and read_user scopes` | GitLab accepted the token and it reaches no tool. Create one with `read_api`, or `api` to write as well                                                                                                                                                                                                                                                                                                             |
+| `answered GET /api/v4/user with HTTP <status>`           | Something answered that is not GitLab's API, such as a sign-in page or a proxy in front of the instance: check that `GITLAB_URL` is the instance's own address                                                                                                                                                                                                                                                      |
+| `did not answer GET /api/v4/version`                     | The instance accepted the token and did not report its version, so a stdio server would start in degraded mode; the `WARN` line before it says what the instance answered                                                                                                                                                                                                                                           |
+| `the server refuses to list its tools`                   | The start refused the catalog, as it does a token that carries `read_user` and neither `read_api` nor `api`; the refusal says what to do                                                                                                                                                                                                                                                                            |
+
+A command line that resolves to HTTP mode (`--http`, `--transport=http`, or `--transport=auto` with stdin on the null device) exits `2`: an HTTP deployment takes each caller's token with the request, so it has no configured credential to check, and its listener is asked with [`--probe`](/gitlab-mcp-server/reference/cli/#probe-mode) instead.
+
+## What a stdio server reads
+
+Its settings come from the environment, in this order, highest first:
+
+1. A flag passed explicitly that stdio reads: `--env-file`, the [environment-backed flags](/gitlab-mcp-server/reference/cli/#environment-backed-flags), which write their variable, and the telemetry flags.
+2. The environment the client starts the process with.
+3. The one dotenv file `--env-file` or `GITLAB_MCP_ENV_FILE` names. Give it an absolute path: a relative one is resolved against the working directory, which the client changes with every workspace it opens.
+4. `~/.gitlab-mcp-server.env`.
+
+A file never overwrites a variable that is already set, an empty one included. A `.env` in the working directory is not read, since that directory is whatever repository the client opened; one that exists is named at `WARN` with the keys it wanted to set. `GITLAB_URL` defaults to `https://gitlab.com`, so a GitLab.com user needs only `GITLAB_TOKEN`. Every variable is in the [environment variable reference](/gitlab-mcp-server/reference/environment/), and the files in [Dotenv files](/gitlab-mcp-server/reference/environment/#dotenv-files).
+
+Keeping the token in `~/.gitlab-mcp-server.env` rather than in the client's entry keeps it out of a configuration file that may be committed with a repository ([Security](/gitlab-mcp-server/operations/security/)).
+
+## What it ignores, and says so
+
+The flags are registered for both transports, so a stdio server accepts every one, and most of them configure what only HTTP mode has: the listener, the credential pool, the authentication gate. A stdio run given one of those names it once at startup, at `WARN`, with the variable to set instead where stdio has the setting; under `--transport=auto` a flag stdio has no setting for at all is named at `INFO`, since that command line was written for either transport. The variables of a setting only HTTP mode has are named the same way and never read.
+
+Two kinds refuse the start instead, with exit `1` and the setting to use in their place, because ignoring them would cost more than a setting:
+
+- `--read-only`, `--safe-mode` or an `--exclude-tools` that asks to withhold something: ignored, it would serve what it withholds. Set `GITLAB_MCP_READ_ONLY`, `GITLAB_MCP_SAFE_MODE` or `GITLAB_MCP_EXCLUDE_TOOLS`.
+- `--gitlab-url` naming an instance other than the one stdio connects to: ignored, `GITLAB_TOKEN` would be sent to an instance the command line did not name. Set `GITLAB_URL`.
+
+`--check` writes these lines and applies these refusals as a start does, so it never passes a command line the server would refuse. [Which flags each transport reads](/gitlab-mcp-server/reference/cli/#which-flags-each-transport-reads) lists them all.
+
+## How a client starts it
+
+A client's entry names the command, its arguments and the environment to start it with. In the shape most clients read:
+
+```json
+{
+  "mcpServers": {
+    "gitlab": {
+      "command": "gitlab-mcp-server",
+      "env": {
+        "GITLAB_URL": "https://gitlab.example.com"
+      }
+    }
+  }
+}
+```
+
+With the token in `~/.gitlab-mcp-server.env`, the entry carries nothing secret. The file each client reads and the key it keeps servers under are on [Client configuration](/gitlab-mcp-server/install/clients/).
+
+What the process does with the pipes the client connects:
+
+- **stdout carries JSON-RPC and nothing else**, one message per line; every log line goes to stderr, in JSON.
+- **The handshake is answered at once.** The catalog is built behind it, and a `tools/list` that arrives first waits for it rather than being answered with an empty list.
+- **A line that is not a JSON-RPC message is answered with an error and dropped**, instead of ending the session. A line longer than 4 MiB is refused the same way; `GITLAB_MCP_STDIO_MAX_LINE_BYTES` raises it for a client that sends larger messages.
+- **The process ends when the client closes stdin**, or on `SIGINT` or `SIGTERM`, and exits `0` for either.
+
+## Local files
+
+A stdio server runs on the machine of the person using it, so its tools may read a local file to upload and write a download to disk. Where they may do so is bounded:
+
+- The working directory, unless it is a filesystem root or exactly your home directory, and the operating system's temporary directory are always allowed. The working directory is whatever the client chose, usually the workspace it opened.
+- `GITLAB_MCP_ALLOWED_UPLOAD_DIRS` adds directories a tool may read from, `GITLAB_MCP_ALLOWED_DOWNLOAD_DIRS` ones it may write a download into, and `GITLAB_MCP_ALLOWED_IMPORT_DIRS` ones an import archive may be read from.
+- A path is resolved through every symlink before it is checked, and a listed directory that does not exist is skipped with a `WARN`.
+- `GITLAB_MCP_UPLOAD_MAX_FILE_SIZE` bounds the largest file read, `2GB` by default.
+
+The variables and their exact rules are in [Local files](/gitlab-mcp-server/reference/environment/#local-files). HTTP mode refuses every local path, whatever they say.
+
+## Related pages
+
+- [Getting Started](/gitlab-mcp-server/getting-started/): from a token to the first prompt in one client.
+- [Command Line](/gitlab-mcp-server/reference/cli/): every flag, `--check` among them, and the exit codes.
+- [Environment variable reference](/gitlab-mcp-server/reference/environment/): every variable a stdio server reads.
+- [Troubleshooting](/gitlab-mcp-server/operations/troubleshooting/): what to do when a client shows an error.

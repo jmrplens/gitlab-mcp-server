@@ -284,6 +284,7 @@ func main() {
 	var showVersion bool
 	var shutdownPeers bool
 	var probeHealth bool
+	var checkStdio bool
 	var envFile string
 	var useHTTP bool
 	var transport string
@@ -294,6 +295,7 @@ func main() {
 	flag.BoolVar(&shutdownPeers, "shutdown", false, "Terminate all running instances and exit")
 	flag.BoolVar(&probeHealth, "probe", false, "Ask the running instance's /health and exit 0 when it answers (the container HEALTHCHECK); reads the listener off that instance's flags, or probes the URL, unix:<path> or host:port given after the flag, an https one pinned to --tls-cert when that is given too")
 	flag.BoolVar(&showVersion, "version", false, "Print version and exit")
+	flag.BoolVar(&checkStdio, "check", false, "Make the first call a stdio client would make and exit: load the stdio configuration, ask the instance whether it accepts GITLAB_TOKEN, build the catalog and list its tools, then print the instance, version, user, tier, surface and tool count, or exit 1 naming why the call would fail")
 	flag.StringVar(&envFile, "env-file", "", "Dotenv file to load besides ~/.gitlab-mcp-server.env; the same setting as GITLAB_MCP_ENV_FILE, and wins over it")
 	flag.StringVar(&toolSearch, "tool-search", "", "Search the action catalog by name, alias, tag or description and exit; prints each canonical action ID beside the tool the configured surface names it")
 	flag.BoolVar(&useHTTP, "http", false, "Run MCP server in HTTP mode")
@@ -453,6 +455,13 @@ func main() {
 	// exact outcome this screen exists to prevent, reached by a path that used
 	// to bypass it.
 	config.LoadEnvFiles()
+	// After the dotenv files, which configure a stdio server as much as its
+	// environment does, and before the first-run screen: a person who runs
+	// --check without a token is told that by the check. See check.go.
+	if checkStdio {
+		exitProcess(runCheckCommand(transportChoice, &hcfg, os.Stdout, os.Stderr))
+		return
+	}
 	if needsFirstRunGuidance(useHTTP, isInteractiveTerminal, os.Getenv) {
 		firstRunGuidance(os.Stderr, os.Stdin, version)
 		return
@@ -524,6 +533,11 @@ FLAGS
  General
   -h, -help                 Show this help message
   -version                  Print version and exit
+  -check                    Make the first call a stdio client would make and exit: load the stdio
+                            configuration, ask the instance whether it accepts GITLAB_TOKEN, build the
+                            catalog and list its tools, then print the instance, version, user, tier,
+                            surface and tool count. Exits 1 naming why the call would fail, and 2 when
+                            the command line resolves to HTTP mode
   -shutdown                 Terminate all running instances and exit
   -env-file path            Dotenv file to load besides ~/.gitlab-mcp-server.env; the same setting as
                             GITLAB_MCP_ENV_FILE, and wins over it

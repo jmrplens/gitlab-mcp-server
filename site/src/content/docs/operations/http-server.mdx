@@ -1156,6 +1156,8 @@ The **GitLab token** always varies per client. The **GitLab URL** varies per cli
 | Network                   | None (stdio pipes)                     | TCP, or a unix socket                                                  |
 | Session management        | The SDK                                | The SDK and the credential pool                                        |
 
+[stdio Server Mode](/gitlab-mcp-server/operations/stdio-server/) covers the other column: what a stdio server reads and ignores, and how `gitlab-mcp-server --check` validates its configuration before any client starts it, which is the counterpart of the [health check](#health-check) for a transport with no listener to ask.
+
 ## Server logs
 
 The server logs to stderr in JSON. Durations are `slog`'s rendering of a Go `time.Duration`, an integer count of nanoseconds rather than a string, and the startup line carries `version`, `commit`, `build` and `config_digest` as well, left out here for width:
@@ -1182,7 +1184,7 @@ Every line the pool writes about one entry ends with `gitlab_url`, `enterprise` 
 
 ## Health check
 
-`GET /health` needs no credentials. It answers `200` with a JSON body while the process is serving, and `503` with the same body once shutdown has been requested:
+`GET /health` needs no credentials. It answers `200` with a JSON body while the process is serving, and `503` with the same body once shutdown has been requested (a stdio server has no listener to ask, and is checked with [`--check`](/gitlab-mcp-server/operations/stdio-server/#checking-the-configuration) instead):
 
 ```bash run
 curl -s http://localhost:8080/health

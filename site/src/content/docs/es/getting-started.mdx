@@ -361,6 +361,16 @@ GITLAB_TOKEN=glpat-xxxx
 Una variable de entorno explícita tiene prioridad sobre él, igual que un archivo nombrado en `GITLAB_MCP_ENV_FILE`. Un `.env` en el directorio de trabajo no se lee en absoluto: ese directorio viene del repositorio que abrió tu editor, así que su contenido lo eligió otra persona. Si existe uno, el arranque lo nombra a nivel `WARN` junto con las claves que pretendía definir.
 :::
 
+### Comprobar la configuración antes de configurar un cliente
+
+Con el token en su sitio, pide al binario que haga la primera llamada que haría un cliente, antes de que lo haga ninguno:
+
+```bash
+gitlab-mcp-server --check
+```
+
+Lee el mismo entorno y los mismos archivos dotenv que lee un servidor stdio, pregunta a la instancia si acepta el token, construye el catálogo y lista sus herramientas, e imprime la instancia, su versión, tu usuario, el tier, la superficie de herramientas y el número de herramientas, y sale con `0`. Cuando la primera llamada fallaría, sale con `1` y nombra la causa en stderr: un token que falta, una instancia que no alcanza, un token que la instancia rechaza o uno sin el scope `read_api` o `api`. Ejecútalo con el entorno que la entrada de tu cliente dará al servidor, así que también con `GITLAB_URL` para una instancia autogestionada. El [Modo servidor stdio](/gitlab-mcp-server/es/operations/stdio-server/#comprobar-la-configuración) tiene el informe y cada causa que nombra.
+
 ## Instalar como Agent Plugin (Cursor / Claude Code / VS Code)
 
 Este repositorio incluye un manifest [Agent Plugins](https://agent-plugins.org/) 1.0 (`plugin.json` en la raíz y la configuración MCP `mcp.json`), más el manifest legado de Open Plugins (`.plugin/plugin.json`) para hosts antiguos, para que el servidor se instale en un solo paso en un host compatible (Cursor, Claude Code, VS Code, OpenCode). Suministrar el token es un paso aparte, explicado más abajo:
@@ -724,7 +734,7 @@ Tanto GitLab CE (gratuito) como EE (Premium/Ultimate) son totalmente compatibles
 
 ## Verificar la configuración
 
-Tu cliente MCP arranca el servidor por su cuenta cuando se conecta, así que no hay nada que lanzar antes; un cliente que liste sus servidores MCP muestra ahí `gitlab` en cuanto está en marcha. Una vez configurado, abre tu cliente de IA y pregunta:
+Tu cliente MCP arranca el servidor por su cuenta cuando se conecta, así que no hay nada que lanzar antes; un cliente que liste sus servidores MCP muestra ahí `gitlab` en cuanto está en marcha. Si no lo muestra, o el primer prompt falla, ejecuta [`gitlab-mcp-server --check`](#comprobar-la-configuración-antes-de-configurar-un-cliente) con el mismo entorno: nombra lo que encontró el servidor del cliente. Una vez configurado, abre tu cliente de IA y pregunta:
 
 ```text translated
 ¿Quién soy en GitLab?

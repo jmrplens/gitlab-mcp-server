@@ -1,0 +1,132 @@
+---
+title: Modo servidor stdio
+description: Ejecuta GitLab MCP Server como lo arranca un cliente MCP, qué lee un servidor stdio y qué ignora, qué directorios locales pueden usar sus herramientas, y el comando --check que hace la primera llamada antes que ningún cliente.
+datePublished: "2026-12-08"
+---
+
+:::tip[De un vistazo]
+
+- **stdio es el transporte predeterminado.** El cliente MCP arranca el servidor como proceso hijo y habla JSON-RPC por su entrada y su salida estándar, un proceso por cliente.
+- **La configuración es el entorno**: lo que pasa el cliente, luego el archivo que nombran `--env-file` o `GITLAB_MCP_ENV_FILE`, luego `~/.gitlab-mcp-server.env`. Nunca se lee un `.env` del directorio de trabajo.
+- **`gitlab-mcp-server --check` hace la primera llamada antes que un cliente.** Lee la misma configuración, pregunta a la instancia por el token, construye el catálogo, lista sus herramientas e imprime la instancia, la versión, el usuario, el tier, la superficie y el número de herramientas, o sale con `1` nombrando por qué fallaría la primera llamada.
+- **Un flag que solo lee el modo HTTP se nombra al arrancar y se ignora**, y uno que, ignorado, serviría lo que retira o enviaría el token a una instancia que no nombró, impide el arranque.
+
+:::
+
+En modo stdio nadie arranca el servidor a mano. El cliente MCP ejecuta el binario con el entorno que le da su entrada de configuración, conecta tuberías a su entrada y su salida estándar, y lo detiene cuando el cliente se cierra. Cada usuario tiene su propio proceso, con el token de su propio entorno, y nada escucha en la red. El [Modo servidor HTTP](/gitlab-mcp-server/es/operations/http-server/) es el otro transporte, en el que un solo proceso atiende a muchos clientes.
+
+Como es el cliente quien arranca el proceso, un servidor stdio que no alcanza su instancia no falla donde alguien lo vea: responde al saludo del cliente, escribe un aviso en un stderr que el cliente quizá nunca muestre y sirve en modo degradado. La comprobación de abajo es la forma de saberlo antes.
+
+## Comprobar la configuración
+
+`--check` hace la primera llamada que haría un cliente, en un único proceso que después termina:
+
+```bash
+gitlab-mcp-server --check
+```
+
+```text
+gitlab-mcp-server %%VERSION%%: the stdio configuration reaches GitLab and serves tools
+
+  instance  https://gitlab.example.com
+  version   19.6.1-ee
+  user      jdoe (id 42)
+  tier      premium, detected from the instance
+  surface   dynamic
+  tools     2
+```
+
+Carga la configuración exactamente como lo hace un servidor stdio, del entorno y de los archivos dotenv, y escribe en stderr las mismas líneas de arranque sobre ella. Después pregunta a la instancia si acepta `GITLAB_TOKEN` (`GET /api/v4/user`, enviada una vez, nunca reintentada y con diez segundos como mucho), prepara el catálogo con las mismas peticiones que envía un arranque stdio (la versión, la descripción del token, el usuario, el tier y, para un token de grano fino, su concesión) y lista las herramientas por una sesión en memoria sujeta a la misma puerta de disponibilidad que la conexión de un cliente. Todo lo que envía es una lectura.
+
+El informe va a stdout y nada más va allí. `version` y `user` dicen `not readable with this token` cuando una concesión de grano fino no los alcanza; `tier` dice si lo fijó `GITLAB_MCP_TIER` o se preguntó a la instancia; `tools` es lo que se responde al `tools/list` de un cliente, que en la superficie dinámica predeterminada es `2`. El registro va a stderr con nivel `WARN` salvo que `GITLAB_MCP_LOG_LEVEL` pida otro, así que lo que se escribe allí por defecto es lo que salió mal o lo que la configuración lleva y un servidor stdio no aplicaría.
+
+Ejecútalo con el entorno que la entrada del cliente da al servidor, porque es el entorno con el que se arranca el servidor, que no siempre es el de tu shell:
+
+```bash
+GITLAB_URL=https://gitlab.example.com gitlab-mcp-server --check
+gitlab-mcp-server --check --env-file=/etc/gitlab-mcp/team.env
+```
+
+Cuando la primera llamada fallaría, `--check` sale con `1`, no imprime informe y nombra la causa en stderr tras `gitlab-mcp-server --check failed:`:
+
+| Lo que nombra stderr                                     | Qué significa                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `a stdio start refuses this configuration`               | Un ajuste que un arranque rechaza antes de leer nada más: un `--pprof-addr` o `GITLAB_MCP_PPROF_ADDR` que no es una dirección de loopback o, con la telemetría activa, una política o una rotación de identidad de telemetría que no puede usar. El resto de la línea nombra el flag o la variable                                                                                                                            |
+| `a stdio start refuses this command line or environment` | Un flag que solo lee el modo HTTP y que retendría herramientas si un servidor stdio lo ignorara (`--read-only`, `--safe-mode`, un `--exclude-tools` que nombra algo, un `--gitlab-url` que no nombra la instancia que nombra `GITLAB_URL`), o una variable retirada que las retenía (`GITLAB_READ_ONLY`, `GITLAB_SAFE_MODE`, `EXCLUDE_TOOLS`). La línea `ERROR` anterior nombra el flag o la variable y qué fijar en su lugar |
+| `the configuration does not load`                        | Falta un valor obligatorio, casi siempre `GITLAB_TOKEN`, o un valor no se puede interpretar. El resto de la línea dice cuál                                                                                                                                                                                                                                                                                                   |
+| `could not be reached`                                   | No hay respuesta de la dirección que nombra `GITLAB_URL`: una conexión rechazada o cortada, un nombre que no resuelve, un fallo de TLS, o nada en diez segundos. Una autoridad de certificación desconocida se nombra con qué instalar                                                                                                                                                                                        |
+| `refused GITLAB_TOKEN with HTTP 401` (o `403`)           | La instancia no acepta el token: erróneo, caducado o revocado, creado en otra instancia, o su cuenta está bloqueada                                                                                                                                                                                                                                                                                                           |
+| `carries none of the api, read_api and read_user scopes` | GitLab aceptó el token y no alcanza ninguna herramienta. Crea uno con `read_api`, o con `api` para escribir también                                                                                                                                                                                                                                                                                                           |
+| `answered GET /api/v4/user with HTTP <status>`           | Respondió algo que no es la API de GitLab, como una página de inicio de sesión o un proxy delante de la instancia: comprueba que `GITLAB_URL` es la dirección propia de la instancia                                                                                                                                                                                                                                          |
+| `did not answer GET /api/v4/version`                     | La instancia aceptó el token y no informó de su versión, así que un servidor stdio arrancaría en modo degradado; la línea `WARN` anterior dice qué respondió la instancia                                                                                                                                                                                                                                                     |
+| `the server refuses to list its tools`                   | El arranque rechazó el catálogo, como hace con un token que lleva `read_user` y ni `read_api` ni `api`; el rechazo dice qué hacer                                                                                                                                                                                                                                                                                             |
+
+Una línea de comandos que se resuelve en modo HTTP (`--http`, `--transport=http`, o `--transport=auto` con stdin en el dispositivo nulo) sale con `2`: un despliegue HTTP recibe el token de cada llamante con la petición, así que no tiene credencial configurada que comprobar, y a su listener se le pregunta con [`--probe`](/gitlab-mcp-server/es/reference/cli/#modo-sonda-probe).
+
+## Qué lee un servidor stdio
+
+Sus ajustes salen del entorno, en este orden, de mayor a menor prioridad:
+
+1. Un flag pasado explícitamente que stdio lee: `--env-file`, los [flags respaldados por variables de entorno](/gitlab-mcp-server/es/reference/cli/#flags-respaldados-por-variables-de-entorno), que escriben su variable, y los flags de telemetría.
+2. El entorno con el que el cliente arranca el proceso.
+3. El único archivo dotenv que nombran `--env-file` o `GITLAB_MCP_ENV_FILE`. Dale una ruta absoluta: una relativa se resuelve contra el directorio de trabajo, que el cliente cambia con cada espacio de trabajo que abre.
+4. `~/.gitlab-mcp-server.env`.
+
+Un archivo nunca sobrescribe una variable ya definida, aunque esté vacía. No se lee un `.env` del directorio de trabajo, porque ese directorio es el repositorio que haya abierto el cliente; si existe uno, se nombra en `WARN` con las claves que quería fijar. `GITLAB_URL` vale `https://gitlab.com` por defecto, así que a un usuario de GitLab.com le basta con `GITLAB_TOKEN`. Todas las variables están en la [referencia de variables de entorno](/gitlab-mcp-server/es/reference/environment/), y los ficheros en [Ficheros dotenv](/gitlab-mcp-server/es/reference/environment/#ficheros-dotenv).
+
+Guardar el token en `~/.gitlab-mcp-server.env` en lugar de en la entrada del cliente lo mantiene fuera de un archivo de configuración que puede acabar confirmado en un repositorio ([Seguridad](/gitlab-mcp-server/es/operations/security/)).
+
+## Qué ignora, y lo dice
+
+Los flags se registran para los dos transportes, así que un servidor stdio acepta todos, y la mayoría configura lo que solo tiene el modo HTTP: el listener, el pool de credenciales, la puerta de autenticación. Una ejecución stdio que recibe uno de ellos lo nombra una vez al arrancar, en `WARN`, con la variable que hay que fijar en su lugar cuando stdio tiene el ajuste; con `--transport=auto`, un flag para el que stdio no tiene ningún ajuste se nombra en `INFO`, porque esa línea de comandos se escribió para cualquiera de los dos transportes. Las variables de un ajuste que solo tiene el modo HTTP se nombran igual y nunca se leen.
+
+Dos tipos impiden el arranque, con salida `1` y el ajuste que usar en su lugar, porque ignorarlos costaría más que un ajuste:
+
+- `--read-only`, `--safe-mode` o un `--exclude-tools` que pide retirar algo: ignorado, serviría lo que retira. Fija `GITLAB_MCP_READ_ONLY`, `GITLAB_MCP_SAFE_MODE` o `GITLAB_MCP_EXCLUDE_TOOLS`.
+- `--gitlab-url` que nombra una instancia distinta de aquella a la que se conecta stdio: ignorado, `GITLAB_TOKEN` se enviaría a una instancia que la línea de comandos no nombró. Fija `GITLAB_URL`.
+
+`--check` escribe estas líneas y aplica estos rechazos igual que un arranque, así que nunca da por buena una línea de comandos que el servidor rechazaría. [Qué flags lee cada transporte](/gitlab-mcp-server/es/reference/cli/#qué-flags-lee-cada-transporte) los enumera todos.
+
+## Cómo lo arranca un cliente
+
+La entrada de un cliente nombra el comando, sus argumentos y el entorno con el que arrancarlo. Con la forma que leen la mayoría de los clientes:
+
+```json
+{
+  "mcpServers": {
+    "gitlab": {
+      "command": "gitlab-mcp-server",
+      "env": {
+        "GITLAB_URL": "https://gitlab.example.com"
+      }
+    }
+  }
+}
+```
+
+Con el token en `~/.gitlab-mcp-server.env`, la entrada no lleva nada secreto. El archivo que lee cada cliente y la clave bajo la que guarda los servidores están en [Configuración de clientes](/gitlab-mcp-server/es/install/clients/).
+
+Lo que hace el proceso con las tuberías que conecta el cliente:
+
+- **stdout lleva JSON-RPC y nada más**, un mensaje por línea; cada línea de registro va a stderr, en JSON.
+- **El saludo se responde al momento.** El catálogo se construye detrás, y un `tools/list` que llega antes lo espera en lugar de recibir una lista vacía.
+- **Una línea que no es un mensaje JSON-RPC se responde con un error y se descarta**, en lugar de terminar la sesión. Una línea de más de 4 MiB se rechaza igual; `GITLAB_MCP_STDIO_MAX_LINE_BYTES` la amplía para un cliente que envía mensajes mayores.
+- **El proceso termina cuando el cliente cierra stdin**, o con `SIGINT` o `SIGTERM`, y sale con `0` en ambos casos.
+
+## Ficheros locales
+
+Un servidor stdio se ejecuta en la máquina de quien lo usa, así que sus herramientas pueden leer un archivo local para subirlo y escribir una descarga en disco. Dónde pueden hacerlo está acotado:
+
+- El directorio de trabajo, salvo que sea la raíz de un sistema de archivos o exactamente tu directorio personal, y el directorio temporal del sistema operativo siempre están permitidos. El directorio de trabajo es el que eligió el cliente, normalmente el espacio de trabajo que abrió.
+- `GITLAB_MCP_ALLOWED_UPLOAD_DIRS` añade directorios de los que una herramienta puede leer, `GITLAB_MCP_ALLOWED_DOWNLOAD_DIRS` otros en los que puede escribir una descarga, y `GITLAB_MCP_ALLOWED_IMPORT_DIRS` otros de los que se puede leer un archivo de importación.
+- Una ruta se resuelve a través de todos sus enlaces simbólicos antes de comprobarse, y un directorio de la lista que no existe se omite con un `WARN`.
+- `GITLAB_MCP_UPLOAD_MAX_FILE_SIZE` acota el mayor archivo que se lee, `2GB` por defecto.
+
+Las variables y sus reglas exactas están en [Ficheros locales](/gitlab-mcp-server/es/reference/environment/#ficheros-locales). El modo HTTP rechaza toda ruta local, digan lo que digan.
+
+## Páginas relacionadas
+
+- [Primeros pasos](/gitlab-mcp-server/es/getting-started/): de un token al primer prompt en un cliente.
+- [Línea de comandos](/gitlab-mcp-server/es/reference/cli/): todos los flags, `--check` entre ellos, y los códigos de salida.
+- [Referencia de variables de entorno](/gitlab-mcp-server/es/reference/environment/): todas las variables que lee un servidor stdio.
+- [Solución de problemas](/gitlab-mcp-server/es/operations/troubleshooting/): qué hacer cuando un cliente muestra un error.

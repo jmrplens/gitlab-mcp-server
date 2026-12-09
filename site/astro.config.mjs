@@ -850,6 +850,11 @@ export default defineConfig({
 							translations: { es: "OpenTelemetry" },
 						},
 						{
+							slug: "operations/stdio-server",
+							label: "stdio Server",
+							translations: { es: "Servidor stdio" },
+						},
+						{
 							slug: "operations/http-server",
 							label: "HTTP Server",
 							translations: { es: "Servidor HTTP" },

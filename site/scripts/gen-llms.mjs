@@ -215,6 +215,7 @@ const SECTIONS = [
 			"operations/fine-grained-tokens",
 			"operations/privacy",
 			"operations/telemetry",
+			"operations/stdio-server",
 			"operations/http-server",
 			"operations/oauth-app",
 			"operations/remote-deployment",

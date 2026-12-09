@@ -99,8 +99,8 @@ type listenerFlags struct {
 	transport string
 	http      bool
 	httpSet   bool
-	// utility is set when the command line is a probe, a shutdown, a version
-	// or a help invocation rather than a server.
+	// utility is set when the command line is a probe, a shutdown, a check, a
+	// version or a help invocation rather than a server.
 	utility bool
 }
 
@@ -146,7 +146,7 @@ func parseListenerFlags(args []string) listenerFlags {
 		case "http":
 			f.httpSet = true
 			f.http = !hasValue || !strings.EqualFold(value, "false")
-		case "probe", "shutdown", "version", "h", "help":
+		case "probe", "shutdown", "check", "version", "h", "help":
 			f.utility = true
 		}
 	}

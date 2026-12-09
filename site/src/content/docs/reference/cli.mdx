@@ -1,12 +1,12 @@
 ---
 title: Command Line
-description: Every gitlab-mcp-server command-line flag with its type, default and environment variable, the tool search, shutdown and probe modes, examples and exit codes.
+description: Every gitlab-mcp-server command-line flag with its type, default and environment variable, the first-call check, the tool search, shutdown and probe modes, examples and exit codes.
 datePublished: "2026-10-05"
 ---
 
 :::tip[At a glance]
 
-- **66 flags in four groups**: 9 general flags, 8 environment-backed flags, 4 telemetry flags, and 45 flags read only in HTTP mode.
+- **67 flags in four groups**: 10 general flags, 8 environment-backed flags, 4 telemetry flags, and 45 flags read only in HTTP mode.
 - **A stdio server reads the first three groups.** Given an HTTP-mode flag, it names the flag at startup with the variable to set instead, and refuses to start where ignoring it would serve something the flag withholds or send the token to an instance the flag did not name. A variable of a setting only HTTP mode has is named the same way and never read.
 - **An explicitly passed flag wins** over its environment variable, which wins over the built-in default. Every variable is listed in the [environment variable reference](/gitlab-mcp-server/reference/environment/).
 - **`GITLAB_TOKEN` has no flag**, on purpose: a token on a command line is readable by every user on the machine.
@@ -17,6 +17,7 @@ datePublished: "2026-10-05"
 
 ```text
 gitlab-mcp-server [flags]
+gitlab-mcp-server --check [flags]
 gitlab-mcp-server --probe [flags] [target]
 ```
 
@@ -53,18 +54,19 @@ In the tables below, the **Variable** column names the environment variable a fl
 
 ## General flags
 
-| Flag            | Type   | Default   | Variable                   | Description                                                                                                                                                                                                                                                                                                             |
-| --------------- | ------ | --------- | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `-h`, `--help`  | bool   | `false`   | _none_                     | Print the curated help: every flag grouped by what it configures, the environment variables, and JSON configuration examples. Both spellings print the same text                                                                                                                                                        |
-| `--version`     | bool   | `false`   | _none_                     | Print `gitlab-mcp-server <version> (commit: <commit>)` and exit                                                                                                                                                                                                                                                         |
-| `--shutdown`    | bool   | `false`   | _none_                     | Terminate every other running instance of this binary and exit; see [Shutdown mode](#shutdown-mode)                                                                                                                                                                                                                     |
-| `--probe`       | bool   | `false`   | _none_                     | Ask the running instance's `/health` and exit `0` when it answers `200`: the container image's `HEALTHCHECK`. An optional target after the flags (a URL, `unix:<path>` or `host:port`) is probed instead of the discovered listener; see [Probe mode](#probe-mode)                                                      |
-| `--tool-search` | string | _(empty)_ | _none_                     | Search the canonical action catalog and exit; see [Tool search](#tool-search). Reads `--tool-surface` and `--tier` when passed, and otherwise `GITLAB_MCP_TOOL_SURFACE` and `GITLAB_MCP_TIER`. Needs no GitLab credentials                                                                                              |
-| `--env-file`    | string | _(empty)_ | Sets `GITLAB_MCP_ENV_FILE` | One dotenv file to load besides `~/.gitlab-mcp-server.env`. The same setting as `GITLAB_MCP_ENV_FILE`, and wins over it. Give an absolute path: a relative one follows the client into whatever directory it starts the server in, and startup says so                                                                  |
-| `--transport`   | string | _(empty)_ | _none_                     | Transport to serve: `stdio`, `http` or `auto`. Empty defers to `--http`; given both, `--transport` wins and says so at startup. `auto` reads file descriptor 0 and serves HTTP only when stdin is the null device, which is what a container started without `-i` gives, and stdio otherwise. Any other value exits `2` |
-| `--http`        | bool   | `false`   | _none_                     | Serve HTTP instead of stdio                                                                                                                                                                                                                                                                                             |
+| Flag            | Type   | Default   | Variable                   | Description                                                                                                                                                                                                                                                                                                                   |
+| --------------- | ------ | --------- | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `-h`, `--help`  | bool   | `false`   | _none_                     | Print the curated help: every flag grouped by what it configures, the environment variables, and JSON configuration examples. Both spellings print the same text                                                                                                                                                              |
+| `--version`     | bool   | `false`   | _none_                     | Print `gitlab-mcp-server <version> (commit: <commit>)` and exit                                                                                                                                                                                                                                                               |
+| `--shutdown`    | bool   | `false`   | _none_                     | Terminate every other running instance of this binary and exit; see [Shutdown mode](#shutdown-mode)                                                                                                                                                                                                                           |
+| `--probe`       | bool   | `false`   | _none_                     | Ask the running instance's `/health` and exit `0` when it answers `200`: the container image's `HEALTHCHECK`. An optional target after the flags (a URL, `unix:<path>` or `host:port`) is probed instead of the discovered listener; see [Probe mode](#probe-mode)                                                            |
+| `--tool-search` | string | _(empty)_ | _none_                     | Search the canonical action catalog and exit; see [Tool search](#tool-search). Reads `--tool-surface` and `--tier` when passed, and otherwise `GITLAB_MCP_TOOL_SURFACE` and `GITLAB_MCP_TIER`. Needs no GitLab credentials                                                                                                    |
+| `--check`       | bool   | `false`   | _none_                     | Make the first call a stdio client would make and exit: load the stdio configuration, ask the instance whether it accepts `GITLAB_TOKEN`, build the catalog and list its tools, then print the instance, version, user, tier, surface and tool count, or exit `1` naming the cause; see [First-call check](#first-call-check) |
+| `--env-file`    | string | _(empty)_ | Sets `GITLAB_MCP_ENV_FILE` | One dotenv file to load besides `~/.gitlab-mcp-server.env`. The same setting as `GITLAB_MCP_ENV_FILE`, and wins over it. Give an absolute path: a relative one follows the client into whatever directory it starts the server in, and startup says so                                                                        |
+| `--transport`   | string | _(empty)_ | _none_                     | Transport to serve: `stdio`, `http` or `auto`. Empty defers to `--http`; given both, `--transport` wins and says so at startup. `auto` reads file descriptor 0 and serves HTTP only when stdin is the null device, which is what a container started without `-i` gives, and stdio otherwise. Any other value exits `2`       |
+| `--http`        | bool   | `false`   | _none_                     | Serve HTTP instead of stdio                                                                                                                                                                                                                                                                                                   |
 
-A run given more than one of the one-shot flags runs the first of `-h`/`--help`, `--version`, `--shutdown`, `--probe` and `--tool-search`, in that order, and ignores the rest. An invalid `--transport` is refused before any of them, `--help` included.
+A run given more than one of the one-shot flags runs the first of `-h`/`--help`, `--version`, `--shutdown`, `--probe`, `--tool-search` and `--check`, in that order, and ignores the rest. An invalid `--transport` is refused before any of them, `--help` included.
 
 ## Environment-backed flags
 
@@ -211,6 +213,17 @@ gitlab-mcp-server --http --gitlab-url=https://gitlab.com --stateless=false --max
 gitlab-mcp-server --http --gitlab-url=https://gitlab.com,https://gitlab.example.com
 ```
 
+### First-call check
+
+`--check` makes the first call a stdio client would make, then exits. It reads the configuration a stdio server reads, writes the same startup lines about it to stderr and applies the same refusals, asks the instance whether it accepts `GITLAB_TOKEN`, builds the catalog with the requests a stdio start sends, and lists its tools over an in-memory session. Everything it sends is a read.
+
+```bash
+gitlab-mcp-server --check
+gitlab-mcp-server --check --env-file=/etc/gitlab-mcp/team.env
+```
+
+On success it prints the instance, its version, the token's user, the tier and whether it was pinned or detected, the tool surface and the number of tools a client's `tools/list` is answered with, to stdout, and exits `0`. When the first call would fail it prints no report, names the cause on stderr after `gitlab-mcp-server --check failed:` and exits `1`: a flag only HTTP mode reads or a retired variable that would withhold tools, which the `ERROR` line before it names, a `--pprof-addr` or telemetry identity setting a start refuses, a configuration that does not load, an instance it cannot reach within ten seconds, a token the instance refuses or that carries no scope this server serves, an answer that is not GitLab's API, or a catalog the start refuses. The log goes to stderr at `WARN` unless `GITLAB_MCP_LOG_LEVEL` asks for another level. A command line that resolves to HTTP mode exits `2`, since an HTTP deployment has no configured credential to check; `--probe` asks its listener instead. [stdio Server Mode](/gitlab-mcp-server/operations/stdio-server/#checking-the-configuration) shows the report and what each cause means.
+
 ### First run without configuration
 
 Started by hand in a terminal, or double-clicked, in stdio mode with `GITLAB_TOKEN` or `GITLAB_URL` still unset once the dotenv files are read (either one missing is enough), the server prints to stderr what it is and what it needs, then waits for Enter and exits `0`. The wait matters on Windows, where a double-clicked console program closes its window the instant it returns, so a message printed and returned from is a message nobody reads.
@@ -274,7 +287,7 @@ gitlab-mcp-server --probe 127.0.0.1:9090
 
 Without a target:
 
-1. Finds the other instances of this binary with the lookup `--shutdown` uses, and skips probe, shutdown, version and help invocations and any process whose command line it cannot read.
+1. Finds the other instances of this binary with the lookup `--shutdown` uses, and skips probe, shutdown, check, version and help invocations and any process whose command line it cannot read.
 2. Reads `--http-addr`, `--tls-cert`, `--transport` and `--http` off each instance's command line, lowest pid first. An argument after a bare `--` is not read, since it was not a flag to that process either.
 3. Settles `--transport auto` the way the server did, by reading the instance's file descriptor 0 from procfs: `/dev/null` means HTTP, anything else stdio. Where procfs cannot be read, HTTP is assumed and the connection decides.
 4. An instance serving stdio has nothing to probe, and says nothing about an HTTP listener beside it.
@@ -332,15 +345,16 @@ See [Dynamic Tools](/gitlab-mcp-server/tools/dynamic-tools/) for what the defaul
 
 ## Exit codes
 
-| Code | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `0`  | A normal end: a shutdown by signal (`SIGINT` or `SIGTERM`), `--version`, `-h`/`--help`, a completed `--tool-search`, `--shutdown` whether or not it found anything to stop, a `--probe` that was answered or found only instances serving stdio, and the first-run screen once Enter is pressed                                                                                                                           |
-| `1`  | A configuration error (among them a stdio run given `--read-only`, `--safe-mode` or `--exclude-tools` asking to withhold something or a `--gitlab-url` naming another instance, and an HTTP run naming no instance without `--allow-any-gitlab-url`), an error the server stops on, a `--tool-search` whose surface or tier does not parse, a `--shutdown` that could not list processes, or a `--probe` nothing answered |
-| `2`  | A flag the binary does not define or a value its type cannot parse, `--transport` given a value other than `stdio`, `http` or `auto`, or `--probe` given a target that is not a URL, a socket path or `host:port`                                                                                                                                                                                                         |
+| Code | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `0`  | A normal end: a shutdown by signal (`SIGINT` or `SIGTERM`), `--version`, `-h`/`--help`, a completed `--tool-search`, a `--check` that reached the instance and listed its tools, `--shutdown` whether or not it found anything to stop, a `--probe` that was answered or found only instances serving stdio, and the first-run screen once Enter is pressed                                                                                                        |
+| `1`  | A configuration error (among them a stdio run given `--read-only`, `--safe-mode` or `--exclude-tools` asking to withhold something or a `--gitlab-url` naming another instance, and an HTTP run naming no instance without `--allow-any-gitlab-url`), an error the server stops on, a `--tool-search` whose surface or tier does not parse, a `--check` whose first call would fail, a `--shutdown` that could not list processes, or a `--probe` nothing answered |
+| `2`  | A flag the binary does not define or a value its type cannot parse, `--transport` given a value other than `stdio`, `http` or `auto`, `--probe` given a target that is not a URL, a socket path or `host:port`, or `--check` on a command line that resolves to HTTP mode                                                                                                                                                                                          |
 
 ## Related pages
 
 - [Configuration](/gitlab-mcp-server/configuration/): the options most deployments set, and how they combine.
 - [Environment variable reference](/gitlab-mcp-server/reference/environment/): every variable the server reads.
+- [stdio Server Mode](/gitlab-mcp-server/operations/stdio-server/): what a stdio server reads and ignores, and what `--check` reports.
 - [HTTP Server Mode](/gitlab-mcp-server/operations/http-server/): the HTTP deployment, its authentication and its limits.
 - [Getting Started](/gitlab-mcp-server/getting-started/): the first run, step by step.
