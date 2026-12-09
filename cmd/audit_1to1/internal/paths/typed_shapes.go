@@ -259,16 +259,28 @@ type typeJoin struct {
 	projected    map[[2]string][]structs.ProjectionPairing
 	sdkFields    map[string]map[string]bool
 	sdkNested    map[string]map[string]map[string]bool
+	// sites collects, for [EntityJudge], every place a type was held against
+	// what the record says, and is nil when nothing asks for them.
+	sites *typeSites
 }
 
 // typedShapeCheck compares each output type with the responses of the
 // operations its client-go struct models.
 func typedShapeCheck(root string, index *operationIndex, conditions *conditionIndex, published []publishedType) TypedShapeCheck {
+	check, _ := judgeTypes(root, index, conditions, published)
+	return check
+}
+
+// judgeTypes is [typedShapeCheck] with the sites it compared each type at,
+// which is what the structs scope's missing output fields are judged by.
+func judgeTypes(root string, index *operationIndex, conditions *conditionIndex, published []publishedType) (TypedShapeCheck, typeSites) {
 	pairings, err := collectPairings(root)
 	if err != nil || pairings.ClientGoDir == "" {
-		return TypedShapeCheck{}
+		return TypedShapeCheck{}, nil
 	}
+	sites := typeSites{}
 	join := typeJoin{
+		sites:        &sites,
 		index:        index,
 		conditions:   conditions,
 		routes:       readRoutes(pairings.ClientGoDir),
@@ -304,7 +316,7 @@ func typedShapeCheck(root string, index *operationIndex, conditions *conditionIn
 	}
 	check.Unpublished, check.Nested, check.UnusedDeclarations = classifyShapeFindings(check.Unpublished, check.Nested)
 	check.UnusedScopeDeclarations = scopeDeclarationProblems(scopedEntities, capturedPairings, join.methodRoutes, index, published)
-	return check
+	return check, sites
 }
 
 // typeOutcome is what the type grain did with one output type, which is what
@@ -341,10 +353,13 @@ func (join typeJoin) judge(c *TypedShapeCheck, candidate publishedType) typeOutc
 	if candidate.Payload {
 		// Wrapped and unpaired: the envelope is counted a skip under its own
 		// name, and counting the payload again would double one response.
+		// It is still a response nothing held, which the judge has to know.
+		join.skip(candidate)
 		return outcomePassedOver
 	}
 	c.SkippedNoPairing++
 	c.Skipped.NoPairing = append(c.Skipped.NoPairing, named)
+	join.skip(candidate)
 	return outcomeNoPairing
 }
 
@@ -410,11 +425,13 @@ func (join typeJoin) compare(c *TypedShapeCheck, candidate publishedType, named 
 	if !described.Routed {
 		c.SkippedNoRoute++
 		c.Skipped.NoRoute = append(c.Skipped.NoRoute, named)
+		join.skip(candidate)
 		return outcomeNoRoute
 	}
 	if len(described.Known) == 0 {
 		c.SkippedNoSchema++
 		c.Skipped.NoSchema = append(c.Skipped.NoSchema, named)
+		join.skip(candidate)
 		return outcomeNoSchema
 	}
 	c.Compared++
@@ -437,7 +454,18 @@ func (join typeJoin) compare(c *TypedShapeCheck, candidate publishedType, named 
 	c.NestedCompared += compared
 	c.Unsurfaced = append(c.Unsurfaced, unsurfacedAtTypeGrain(candidate, paired, join.sdkFields, described, join.conditions)...)
 	c.NestedUnsurfaced = append(c.NestedUnsurfaced, unsurfacedNested(candidate, paired, join.sdkNested, described, join.conditions)...)
+	if join.sites != nil {
+		join.sites.record(candidate, described)
+	}
 	return outcomeCompared
+}
+
+// skip tells the judge's sites, when a run collects them, that a top-level
+// candidate was not held against its own response.
+func (join typeJoin) skip(candidate publishedType) {
+	if join.sites != nil {
+		join.sites.skip(candidate)
+	}
 }
 
 // sdkNestedByType indexes what the structs each client-go struct nests
@@ -599,6 +627,13 @@ type describedResponses struct {
 	// under a property with two entities, and a key only the second sends
 	// would be read on the first, which does not expose it.
 	NestedEntityOf map[string]map[string]string
+	// Dropped names the routes the type's pairing reaches that were not
+	// searched, sorted: the record matches no route to them exactly, or gives
+	// the route it matches no response. Known and Nested say nothing about
+	// what those routes send, so a key absent from both is not sent by the
+	// routes searched and may still be sent by these, which is why
+	// [EntityJudge] calls no field of such a type not sent.
+	Dropped []string
 }
 
 // describedRoutes collects the endpoints every paired client-go struct is
@@ -644,6 +679,7 @@ func describe(lists [][]sdkRoute, index *operationIndex) describedResponses {
 		Nested: map[string]map[string]bool{}, NestedEntityOf: map[string]map[string]string{},
 	}
 	var declared []operation
+	dropped := map[string]bool{}
 	for _, list := range lists {
 		for _, route := range list {
 			described.Routed = true
@@ -655,6 +691,7 @@ func describe(lists [][]sdkRoute, index *operationIndex) describedResponses {
 			// is no fixture value in one for a loose match to be evidence about.
 			answer, quality, _ := index.lookup(route.Method, route.Path)
 			if quality != matchExact {
+				dropped[route.operation()] = true
 				continue
 			}
 			// A route GitLab annotates with no entity answers with the one a
@@ -667,6 +704,7 @@ func describe(lists [][]sdkRoute, index *operationIndex) describedResponses {
 				answer = index.as(answer, route.Entity)
 			}
 			if len(answer.Response) == 0 {
+				dropped[route.operation()] = true
 				continue
 			}
 			if name := route.operation(); !seen[name] {
@@ -684,6 +722,14 @@ func describe(lists [][]sdkRoute, index *operationIndex) describedResponses {
 		described.absorb(answer)
 	}
 	sort.Strings(described.Operations)
+	// A route one method reaches with a scope declaration and another without
+	// one can be searched once and dropped once; it was searched.
+	for name := range dropped {
+		if !seen[name] {
+			described.Dropped = append(described.Dropped, name)
+		}
+	}
+	sort.Strings(described.Dropped)
 	return described
 }
 

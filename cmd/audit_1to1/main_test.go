@@ -21,6 +21,7 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/audit_1to1/internal/paths"
 	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/audit_1to1/internal/required"
 	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/audit_1to1/internal/routes"
+	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/audit_1to1/internal/structs"
 	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/internal/apidocs"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/cmdutil"
 	_ "github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil/serialtypecheck" // serial type-checking under -race, golang/go#81122
@@ -1068,6 +1069,51 @@ func TestRunSingle_UnknownScope(t *testing.T) {
 	}
 	if clean {
 		t.Error("an unknown scope reported a clean gate")
+	}
+}
+
+// TestRunStructs_TheEntityJudge_ReachesTheStructsScopeOrFailsTheRun verifies
+// the seam issue 1881 added: the structs scope is run with the judge the paths
+// scope builds from GitLab's record, and a judge that cannot be built fails
+// the run rather than leaving every missing field unjudged.
+func TestRunStructs_TheEntityJudge_ReachesTheStructsScopeOrFailsTheRun(t *testing.T) {
+	answer := structs.EntityJudgment{Verdict: structs.EntityNotSent}
+	cases := []struct {
+		name     string
+		judgeErr error
+		wantErr  string
+	}{
+		{name: "a judge built from the record", wantErr: ""},
+		{name: "a record that cannot be read", judgeErr: errors.New("no record"), wantErr: "judge the output fields against GitLab's record: no record"},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			originalJudge, originalJudged := entityJudge, structsJudged
+			t.Cleanup(func() { entityJudge, structsJudged = originalJudge, originalJudged })
+			entityJudge = func(string) (structs.EntityJudge, error) {
+				if testCase.judgeErr != nil {
+					return nil, testCase.judgeErr
+				}
+				return func(string, string, string) structs.EntityJudgment { return answer }, nil
+			}
+			var got structs.EntityJudgment
+			structsJudged = func(root string, gapsOnly bool, judge structs.EntityJudge) ([]byte, error) {
+				got = judge("pkg", "Output", "field")
+				return []byte(fmt.Sprintf("%s %t", root, gapsOnly)), nil
+			}
+
+			content, err := runStructs("/root", true)
+
+			if testCase.wantErr != "" {
+				if err == nil || err.Error() != testCase.wantErr || content != nil {
+					t.Fatalf("runStructs() = (%q, %v), want no report and %q", content, err, testCase.wantErr)
+				}
+				return
+			}
+			if err != nil || string(content) != "/root true" || got != answer {
+				t.Errorf("runStructs() = (%q, %v) with the judge answering %+v; want the scope run on /root, gaps only, with the judge", content, err, got)
+			}
+		})
 	}
 }
 

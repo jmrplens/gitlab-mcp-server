@@ -34,7 +34,7 @@ func TestRun_MarshalFailure_IsReported(t *testing.T) {
 	if err != nil {
 		t.Fatalf("repository root: %v", err)
 	}
-	if _, err = Run(root, true); err == nil || !strings.Contains(err.Error(), "marshal report: boom") {
+	if _, err = Run(root, true, nil); err == nil || !strings.Contains(err.Error(), "marshal report: boom") {
 		t.Fatalf("Run = %v, want the marshal failure", err)
 	}
 }
@@ -242,7 +242,7 @@ func cachedBuildReport(t *testing.T, gapsOnly bool) report {
 			cachedReportErrs[idx] = err
 			return
 		}
-		cachedReports[idx], cachedReportErrs[idx] = buildReport(root, gapsOnly)
+		cachedReports[idx], cachedReportErrs[idx] = buildReport(root, gapsOnly, nil)
 	})
 	if cachedReportErrs[idx] != nil {
 		t.Fatalf("buildReport: %v", cachedReportErrs[idx])
@@ -290,7 +290,7 @@ func TestBuildReport_Deterministic(t *testing.T) {
 		t.Fatalf("repository root: %v", err)
 	}
 	first := cachedBuildReport(t, true)
-	second, err := buildReport(root, true)
+	second, err := buildReport(root, true, nil)
 	if err != nil {
 		t.Fatalf("second buildReport: %v", err)
 	}
@@ -1799,14 +1799,16 @@ func TestSummarize_Reports_CountPackagesWithGaps(t *testing.T) {
 		{Package: "clean", InputPairs: 4, OutputPairs: 2},
 		{Package: "also_clean", InputPairs: 6, OutputPairs: 3},
 		{Package: "missing_input", InputPairs: 1, MissingInputCount: 4},
-		{Package: "missing_output", OutputPairs: 1, MissingOutputCount: 6},
+		{Package: "missing_output", OutputPairs: 1, MissingOutputCount: 6, Gaps: []gap{
+			{Kind: "output", MissingFields: []missingField{{Tag: "color", Unjudged: true}, {Tag: "size", Entity: "API::Entities::Widget"}}},
+		}},
 		{Package: "extra_output", OutputPairs: 1, ExtraOutputCount: 1, Gaps: []gap{
 			{Kind: "output", TypeMismatches: []typeMismatch{{Tag: "id"}, {Tag: "iid"}}},
 		}},
 	})
 	want := reportSummary{
 		Packages: 5, PackagesWithGaps: 3, InputPairs: 11, OutputPairs: 7,
-		MissingInputFields: 4, MissingOutputFields: 6, ExtraOutputFields: 1, TypeMismatches: 2,
+		MissingInputFields: 4, MissingOutputFields: 6, MissingOutputUnjudged: 1, ExtraOutputFields: 1, TypeMismatches: 2,
 	}
 	if s != want {
 		t.Errorf("summarize = %+v, want %+v", s, want)
@@ -1818,7 +1820,7 @@ func TestSummarize_Reports_CountPackagesWithGaps(t *testing.T) {
 // the report as indented JSON naming the SDK path, with gaps-only keeping only
 // the packages that carry a finding.
 func TestRun_Roots_EmitsJSONOrLoadError(t *testing.T) {
-	if _, err := Run(filepath.Join(t.TempDir(), "absent"), true); err == nil || !strings.Contains(err.Error(), "load packages") {
+	if _, err := Run(filepath.Join(t.TempDir(), "absent"), true, nil); err == nil || !strings.Contains(err.Error(), "load packages") {
 		t.Fatalf("Run on a missing root = %v, want a load error", err)
 	}
 
@@ -1826,7 +1828,7 @@ func TestRun_Roots_EmitsJSONOrLoadError(t *testing.T) {
 	if err != nil {
 		t.Fatalf("repository root: %v", err)
 	}
-	content, err := Run(root, true)
+	content, err := Run(root, true, nil)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}

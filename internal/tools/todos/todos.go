@@ -198,10 +198,25 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 		out[i] = toOutput(t, extras[i])
 	}
 	toolutil.FillEmbeddedUsers(captured, &out)
+	keepBotOnMergeRequestTargets(out)
 	return ListOutput{
 		Todos:      out,
 		Pagination: toolutil.PaginationFromResponse(resp),
 	}, nil
+}
+
+// keepBotOnMergeRequestTargets clears bot on the author of every target that
+// is not a merge request. FillEmbeddedUsers reads a user's keys off the whole
+// answer by user ID, so the author of an issue target would otherwise take the
+// bot a merge request target on the same page sent for the same user, while
+// GitLab renders an issue's author with UserBasic, which sends no bot.
+func keepBotOnMergeRequestTargets(todos []Output) {
+	for i := range todos {
+		target := todos[i].Target
+		if todos[i].TargetType != gl.TodoTargetMergeRequest && target != nil && target.Author != nil {
+			target.Author.Bot = false
+		}
+	}
 }
 
 // MarkDone marks a single pending to-do item as done.

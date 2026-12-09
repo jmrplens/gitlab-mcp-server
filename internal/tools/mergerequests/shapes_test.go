@@ -104,7 +104,7 @@ func TestBlockingMergeRequestOutput_EachScalarReadsItsOwnKey(t *testing.T) {
 		{"downvotes", got.Downvotes, int64(7)},
 		{"user_notes_count", got.UserNotesCount, int64(5)},
 		{"approvals_before_merge", got.ApprovalsBeforeMerge, new(int64(8))},
-		{"author", userName(got.Author), "u-author"},
+		{"author", authorName(got.Author), "u-author"},
 		{"assignee", userName(got.Assignee), "u-assignee"},
 		{"assignees", userNames(got.Assignees), []string{"u-assignee-1", "u-assignee-2"}},
 		{"reviewers", userNames(got.Reviewers), []string{"u-reviewer"}},

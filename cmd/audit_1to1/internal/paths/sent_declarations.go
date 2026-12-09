@@ -606,6 +606,20 @@ const reasonVulnerabilityStartDate = reasonVulnerabilityRetiredKeys + " The same
 	"date: vulnerabilities.RelatedIssueOutput is a compact row that leaves it to issue.get, which returns the whole issue, " +
 	"as it leaves the issue's other counts and links (see reasonVulnerabilityRelatedIssueRow)."
 
+// reasonVulnerabilityProjectFlattened answers the project the creation from a
+// finding answers with, which the output publishes as two keys of its own.
+const reasonVulnerabilityProjectFlattened = "ee/lib/api/entities/vulnerability.rb exposes project through " +
+	"Entities::ProjectIdentity. vulnerabilities.CreateFromFindingOutput publishes it flattened, the project's id as " +
+	"project_id and its path_with_namespace as project_path, and project.get returns the whole project."
+
+// reasonLicenseActiveUsersOnTheDetailItem answers the active user count held
+// against the item the license listing fills.
+const reasonLicenseActiveUsersOnTheDetailItem = "ee/lib/api/license.rb presents GET /licenses with " +
+	"Entities::GitlabLicense, which carries no active_users; only GET /license, GET /license/:id and POST /license present " +
+	"Entities::GitlabLicenseWithActiveUsers. license.ListItem is held against those three as well only because client-go " +
+	"answers them with the same License struct the listing decodes; they fill license.Item, which publishes active_users, " +
+	"and ListItem leaves it out so the listing never reports a count of 0 GitLab did not send."
+
 // reasonGroupApplicationOptionsNeverPassed answers the granular scopes and
 // warnings of a group's OAuth application.
 const reasonGroupApplicationOptionsNeverPassed = "lib/api/entities/application.rb exposes granular_scopes only when the " +
@@ -1025,6 +1039,12 @@ var declaredUnsurfaced = slices.Concat([]sentDeclaration{ //nolint:gochecknoglob
 	{Package: vulnerabilitiesPkg, Entity: vulnerabilityEntity, Field: "last_edited_by_id", Category: categoryConstantEmpty, Reason: reasonVulnerabilityRetiredKeys},
 	{Package: vulnerabilitiesPkg, Entity: vulnerabilityEntity, Field: "start_date", Category: categoryConstantEmpty, Reason: reasonVulnerabilityStartDate},
 	{Package: vulnerabilitiesPkg, Entity: vulnerabilityEntity, Field: "updated_by_id", Category: categoryConstantEmpty, Reason: reasonVulnerabilityRetiredKeys},
+	{Package: vulnerabilitiesPkg, Entity: vulnerabilityEntity, Field: "due_date", Category: categoryConstantEmpty, Reason: reasonVulnerabilityRetiredKeys},
+	// The project the same creation answers with, published flattened.
+	{
+		Package: vulnerabilitiesPkg, Type: "CreateFromFindingOutput", Entity: vulnerabilityEntity, Field: "project",
+		Category: categoryEntityPublishedElsewhere, Reason: reasonVulnerabilityProjectFlattened,
+	},
 
 	// The two keys of a group's OAuth application that only the instance
 	// route's presenter is handed the options for.
@@ -1061,6 +1081,12 @@ var declaredUnsurfaced = slices.Concat([]sentDeclaration{ //nolint:gochecknoglob
 	// the group listing's item, which no request for one package fills.
 	{Package: packagesPkg, Type: "ListItem", Entity: packageEntity, Field: "versions", Category: categorySDKRouteFillsAnotherType, Reason: reasonPackageVersionsOnTheDetailItem},
 	{Package: packagesPkg, Type: "GroupListItem", Entity: packageEntity, Field: "versions", Category: categoryOptionTurnedOff, Reason: reasonGroupPackageVersionsOnACollection},
+
+	// The active user count on the item only the license listing fills.
+	{
+		Package: toolsDir + "/license", Type: "ListItem", Entity: "API::Entities::GitlabLicenseWithActiveUsers", Field: "active_users",
+		Category: categorySDKRouteFillsAnotherType, Reason: reasonLicenseActiveUsersOnTheDetailItem,
+	},
 
 	// The variable keys a pipeline variable and a schedule variable cannot
 	// answer to.

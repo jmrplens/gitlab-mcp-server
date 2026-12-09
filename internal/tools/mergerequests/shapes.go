@@ -47,7 +47,9 @@ func timeStatsPtr(t *gl.TimeStats) *toolutil.TimeStatsOutput {
 
 // BlockingMergeRequestOutput mirrors gl.BlockingMergeRequest (the
 // blocking_merge_request object on a merge-request dependency). It is a
-// BasicMergeRequest-shaped object surfaced 1:1 with the SDK field set.
+// BasicMergeRequest-shaped object surfaced 1:1 with the SDK field set. Its
+// author is rendered with lib/api/entities/merge_request_author.rb, as on
+// every MergeRequestBasic, so it carries bot; its other users are UserBasic.
 type BlockingMergeRequestOutput struct {
 	ID                          int64                                `json:"id"`
 	IID                         int64                                `json:"iid"`
@@ -60,7 +62,7 @@ type BlockingMergeRequestOutput struct {
 	UpdatedAt                   string                               `json:"updated_at,omitempty"`
 	Upvotes                     int64                                `json:"upvotes"`
 	Downvotes                   int64                                `json:"downvotes"`
-	Author                      *toolutil.BasicUserOutput            `json:"author,omitempty"`
+	Author                      *toolutil.MergeRequestAuthorOutput   `json:"author,omitempty"`
 	Assignee                    *toolutil.BasicUserOutput            `json:"assignee,omitempty"`
 	Assignees                   []*toolutil.BasicUserOutput          `json:"assignees,omitempty"`
 	Reviewers                   []*toolutil.BasicUserOutput          `json:"reviewers,omitempty"`
@@ -112,7 +114,7 @@ func blockingMergeRequestOutput(b gl.BlockingMergeRequest) *BlockingMergeRequest
 		ProjectID: b.ProjectID, Title: b.Title, State: b.State,
 		CreatedAt: formatTimeValue(b.CreatedAt), UpdatedAt: formatTimeValue(b.UpdatedAt),
 		Upvotes: b.Upvotes, Downvotes: b.Downvotes,
-		Author: toolutil.NewBasicUserOutput(b.Author), Assignee: toolutil.NewBasicUserOutput(b.Assignee),
+		Author: toolutil.NewMergeRequestAuthorOutput(b.Author), Assignee: toolutil.NewBasicUserOutput(b.Assignee),
 		Assignees: toolutil.NewBasicUserOutputs(b.Assignees), Reviewers: toolutil.NewBasicUserOutputs(b.Reviewers),
 		SourceProjectID: b.SourceProjectID, TargetProjectID: b.TargetProjectID,
 		Labels: labelOptionsToStrings(b.Labels), Description: b.Description, Draft: b.Draft,

@@ -9527,7 +9527,7 @@
       "identifiers": {
         ":board_id": 1,
         ":group_id": 1,
-        ":list_id": 2
+        ":list_id": 3
       }
     },
     {
@@ -9541,7 +9541,7 @@
       "identifiers": {
         ":board_id": 1,
         ":group_id": 1,
-        ":list_id": 1
+        ":list_id": 2
       }
     },
     {
@@ -10359,8 +10359,8 @@
       "method": "POST",
       "path": "/groups/:group_id/members/:member_id/override",
       "identifiers": {
-        ":group_id": 1,
-        ":member_id": 1
+        ":group_id": 2,
+        ":member_id": 2
       }
     },
     {
@@ -10514,7 +10514,7 @@
         "updated_before"
       ],
       "identifiers": {
-        ":group_id": 4
+        ":group_id": 5
       }
     },
     {
@@ -10591,8 +10591,8 @@
         "sort"
       ],
       "identifiers": {
-        ":group_id": 1,
-        ":milestone_id": 1
+        ":group_id": 2,
+        ":milestone_id": 2
       }
     },
     {
@@ -10607,8 +10607,8 @@
         "sort"
       ],
       "identifiers": {
-        ":group_id": 1,
-        ":milestone_id": 1
+        ":group_id": 2,
+        ":milestone_id": 2
       }
     },
     {
@@ -11583,7 +11583,7 @@
         "user_ids[]"
       ],
       "identifiers": {
-        ":group_id": 2
+        ":group_id": 3
       }
     },
     {
@@ -14029,7 +14029,7 @@
       "path": "/projects/:project_id/issues/:issue_id/links/:link_id",
       "identifiers": {
         ":issue_id": 3,
-        ":link_id": 4,
+        ":link_id": 5,
         ":project_id": 3
       }
     },
@@ -14296,7 +14296,7 @@
       "method": "GET",
       "path": "/projects/:project_id/issues/:issue_id",
       "identifiers": {
-        ":issue_id": 5,
+        ":issue_id": 6,
         ":project_id": 2
       }
     },
@@ -14370,7 +14370,7 @@
         "sort"
       ],
       "identifiers": {
-        ":issue_id": 1,
+        ":issue_id": 2,
         ":project_id": 1
       }
     },
@@ -14463,7 +14463,7 @@
         "sort"
       ],
       "identifiers": {
-        ":issue_id": 1,
+        ":issue_id": 2,
         ":project_id": 1
       }
     },
@@ -16163,7 +16163,7 @@
         "per_page"
       ],
       "identifiers": {
-        ":merge_request_id": 1,
+        ":merge_request_id": 2,
         ":project_id": 1
       }
     },
@@ -16214,7 +16214,7 @@
       "path": "/projects/:project_id/merge_requests/:merge_request_id/blocks/:block_id",
       "identifiers": {
         ":block_id": 1,
-        ":merge_request_id": 1,
+        ":merge_request_id": 2,
         ":project_id": 1
       }
     },
@@ -16528,7 +16528,7 @@
       "method": "GET",
       "path": "/projects/:project_id/merge_trains/merge_requests/:merge_request_id",
       "identifiers": {
-        ":merge_request_id": 3,
+        ":merge_request_id": 4,
         ":project_id": 1
       }
     },
@@ -16649,7 +16649,7 @@
         "sort"
       ],
       "identifiers": {
-        ":milestone_id": 1,
+        ":milestone_id": 2,
         ":project_id": 1
       }
     },
@@ -16665,7 +16665,7 @@
         "sort"
       ],
       "identifiers": {
-        ":milestone_id": 1,
+        ":milestone_id": 2,
         ":project_id": 1
       }
     },
@@ -16858,7 +16858,7 @@
         "per_page"
       ],
       "identifiers": {
-        ":merge_request_id": 1,
+        ":merge_request_id": 2,
         ":project_id": 1
       }
     },
@@ -16875,7 +16875,7 @@
         "user_ids"
       ],
       "identifiers": {
-        ":merge_request_id": 1,
+        ":merge_request_id": 2,
         ":project_id": 1
       }
     },
@@ -16913,8 +16913,8 @@
         "user_ids"
       ],
       "identifiers": {
-        ":approval_rule_id": 1,
-        ":merge_request_id": 1,
+        ":approval_rule_id": 2,
+        ":merge_request_id": 2,
         ":project_id": 1
       }
     },
@@ -16937,7 +16937,7 @@
       "method": "GET",
       "path": "/projects/:project_id/merge_requests/:merge_request_id/approval_state",
       "identifiers": {
-        ":merge_request_id": 1,
+        ":merge_request_id": 2,
         ":project_id": 1
       }
     },
@@ -16947,7 +16947,7 @@
       "method": "GET",
       "path": "/projects/:project_id/merge_requests/:merge_request_id/approvals",
       "identifiers": {
-        ":merge_request_id": 2,
+        ":merge_request_id": 3,
         ":project_id": 1
       }
     },
@@ -19334,7 +19334,7 @@
         "variables"
       ],
       "identifiers": {
-        ":project_id": 1
+        ":project_id": 2
       }
     },
     {
@@ -20161,7 +20161,7 @@
         "target_branch"
       ],
       "identifiers": {
-        ":project_id": 2
+        ":project_id": 3
       }
     },
     {
@@ -20177,7 +20177,7 @@
         "user_ids"
       ],
       "identifiers": {
-        ":project_id": 1
+        ":project_id": 2
       }
     },
     {
@@ -20197,12 +20197,13 @@
       "path": "/projects/:project_id/approval_settings/rules/:rule_id",
       "body": [
         "approvals_required",
+        "name",
         "remove_hidden_groups",
         "user_ids"
       ],
       "identifiers": {
-        ":project_id": 1,
-        ":rule_id": 1
+        ":project_id": 2,
+        ":rule_id": 2
       }
     },
     {
@@ -21689,7 +21690,7 @@
         "sort"
       ],
       "identifiers": {
-        ":project_id": 1
+        ":project_id": 2
       }
     },
     {
@@ -21708,7 +21709,7 @@
         "tag_name"
       ],
       "identifiers": {
-        ":project_id": 1
+        ":project_id": 2
       }
     },
     {
@@ -21717,7 +21718,7 @@
       "method": "DELETE",
       "path": "/projects/:project_id/releases/:tag_name",
       "identifiers": {
-        ":project_id": 1,
+        ":project_id": 2,
         ":tag_name": 2
       }
     },
@@ -21727,7 +21728,7 @@
       "method": "GET",
       "path": "/projects/:project_id/releases/:tag_name",
       "identifiers": {
-        ":project_id": 2,
+        ":project_id": 3,
         ":tag_name": 4
       }
     },
@@ -21743,7 +21744,7 @@
         "released_at"
       ],
       "identifiers": {
-        ":project_id": 1,
+        ":project_id": 2,
         ":tag_name": 3
       }
     },
@@ -21843,7 +21844,7 @@
       "method": "GET",
       "path": "/projects/:project_id/releases/permalink/latest",
       "identifiers": {
-        ":project_id": 1
+        ":project_id": 2
       }
     },
     {
@@ -22234,7 +22235,7 @@
       "package": "internal/tools/resourceevents",
       "kind": "rest",
       "method": "GET",
-      "path": "/groups/:group_id/epics/:epic_id/resource_state_events",
+      "path": "/groups/:group_id/epics/:epic_id/resource_label_events",
       "identifiers": {
         ":epic_id": 1,
         ":group_id": 1
@@ -22244,11 +22245,32 @@
       "package": "internal/tools/resourceevents",
       "kind": "rest",
       "method": "GET",
-      "path": "/groups/:group_id/epics/:epic_id/resource_state_events/:resource_state_event_id",
+      "path": "/groups/:group_id/epics/:epic_id/resource_label_events/:resource_label_event_id",
       "identifiers": {
         ":epic_id": 1,
         ":group_id": 1,
-        ":resource_state_event_id": 1
+        ":resource_label_event_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/resourceevents",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/:group_id/epics/:epic_id/resource_state_events",
+      "identifiers": {
+        ":epic_id": 2,
+        ":group_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/resourceevents",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/groups/:group_id/epics/:epic_id/resource_state_events/:resource_state_event_id",
+      "identifiers": {
+        ":epic_id": 2,
+        ":group_id": 2,
+        ":resource_state_event_id": 2
       }
     },
     {
@@ -22295,8 +22317,8 @@
       "method": "GET",
       "path": "/projects/:project_id/issues/:issue_id/resource_iteration_events",
       "identifiers": {
-        ":issue_id": 1,
-        ":project_id": 1
+        ":issue_id": 2,
+        ":project_id": 2
       }
     },
     {
@@ -22305,8 +22327,8 @@
       "method": "GET",
       "path": "/projects/:project_id/issues/:issue_id/resource_iteration_events/:resource_iteration_event_id",
       "identifiers": {
-        ":issue_id": 1,
-        ":project_id": 1,
+        ":issue_id": 2,
+        ":project_id": 2,
         ":resource_iteration_event_id": 1
       }
     },
@@ -22316,8 +22338,8 @@
       "method": "GET",
       "path": "/projects/:project_id/issues/:issue_id/resource_label_events",
       "identifiers": {
-        ":issue_id": 1,
-        ":project_id": 1
+        ":issue_id": 2,
+        ":project_id": 2
       }
     },
     {
@@ -22326,8 +22348,8 @@
       "method": "GET",
       "path": "/projects/:project_id/issues/:issue_id/resource_label_events/:resource_label_event_id",
       "identifiers": {
-        ":issue_id": 1,
-        ":project_id": 1,
+        ":issue_id": 2,
+        ":project_id": 2,
         ":resource_label_event_id": 2
       }
     },
@@ -22337,8 +22359,8 @@
       "method": "GET",
       "path": "/projects/:project_id/issues/:issue_id/resource_milestone_events",
       "identifiers": {
-        ":issue_id": 2,
-        ":project_id": 1
+        ":issue_id": 3,
+        ":project_id": 2
       }
     },
     {
@@ -22347,8 +22369,8 @@
       "method": "GET",
       "path": "/projects/:project_id/issues/:issue_id/resource_milestone_events/:resource_milestone_event_id",
       "identifiers": {
-        ":issue_id": 2,
-        ":project_id": 1,
+        ":issue_id": 3,
+        ":project_id": 2,
         ":resource_milestone_event_id": 2
       }
     },
@@ -22358,8 +22380,8 @@
       "method": "GET",
       "path": "/projects/:project_id/issues/:issue_id/resource_state_events",
       "identifiers": {
-        ":issue_id": 2,
-        ":project_id": 1
+        ":issue_id": 3,
+        ":project_id": 2
       }
     },
     {
@@ -22368,8 +22390,8 @@
       "method": "GET",
       "path": "/projects/:project_id/issues/:issue_id/resource_state_events/:resource_state_event_id",
       "identifiers": {
-        ":issue_id": 2,
-        ":project_id": 1,
+        ":issue_id": 3,
+        ":project_id": 2,
         ":resource_state_event_id": 2
       }
     },
@@ -22379,8 +22401,8 @@
       "method": "GET",
       "path": "/projects/:project_id/issues/:issue_id/resource_weight_events",
       "identifiers": {
-        ":issue_id": 1,
-        ":project_id": 1
+        ":issue_id": 2,
+        ":project_id": 2
       }
     },
     {
@@ -22389,9 +22411,9 @@
       "method": "GET",
       "path": "/projects/:project_id/issues/:issue_id/resource_weight_events/:resource_weight_event_id",
       "identifiers": {
-        ":issue_id": 1,
-        ":project_id": 2,
-        ":resource_weight_event_id": 2
+        ":issue_id": 2,
+        ":project_id": 3,
+        ":resource_weight_event_id": 3
       }
     },
     {
@@ -22401,7 +22423,7 @@
       "path": "/projects/:project_id/merge_requests/:merge_request_id/resource_label_events",
       "identifiers": {
         ":merge_request_id": 2,
-        ":project_id": 1
+        ":project_id": 2
       }
     },
     {
@@ -22410,8 +22432,8 @@
       "method": "GET",
       "path": "/projects/:project_id/merge_requests/:merge_request_id/resource_label_events/:resource_label_event_id",
       "identifiers": {
-        ":merge_request_id": 1,
-        ":project_id": 1,
+        ":merge_request_id": 2,
+        ":project_id": 2,
         ":resource_label_event_id": 2
       }
     },
@@ -22421,8 +22443,8 @@
       "method": "GET",
       "path": "/projects/:project_id/merge_requests/:merge_request_id/resource_milestone_events",
       "identifiers": {
-        ":merge_request_id": 2,
-        ":project_id": 1
+        ":merge_request_id": 3,
+        ":project_id": 2
       }
     },
     {
@@ -22431,8 +22453,8 @@
       "method": "GET",
       "path": "/projects/:project_id/merge_requests/:merge_request_id/resource_milestone_events/:resource_milestone_event_id",
       "identifiers": {
-        ":merge_request_id": 2,
-        ":project_id": 1,
+        ":merge_request_id": 3,
+        ":project_id": 2,
         ":resource_milestone_event_id": 2
       }
     },
@@ -22443,7 +22465,7 @@
       "path": "/projects/:project_id/merge_requests/:merge_request_id/resource_state_events",
       "identifiers": {
         ":merge_request_id": 3,
-        ":project_id": 1
+        ":project_id": 2
       }
     },
     {
@@ -22452,8 +22474,8 @@
       "method": "GET",
       "path": "/projects/:project_id/merge_requests/:merge_request_id/resource_state_events/:resource_state_event_id",
       "identifiers": {
-        ":merge_request_id": 2,
-        ":project_id": 1,
+        ":merge_request_id": 3,
+        ":project_id": 2,
         ":resource_state_event_id": 2
       }
     },
@@ -22992,7 +23014,7 @@
         "search"
       ],
       "identifiers": {
-        ":group_id": 1
+        ":group_id": 2
       }
     },
     {
@@ -25450,7 +25472,7 @@
         "with_custom_attributes"
       ],
       "identifiers": {
-        ":user_id": 3
+        ":user_id": 4
       }
     },
     {
@@ -25569,7 +25591,7 @@
         "target_type"
       ],
       "identifiers": {
-        ":user_id": 2
+        ":user_id": 3
       }
     },
     {

@@ -238,8 +238,9 @@ func TestFormatBlockeesMarkdown_RendersTheBlockedEnd(t *testing.T) {
 
 // TestDependencies_EmbeddedUsers_ArePublishedWhole pins that the author of
 // either end of a merge request dependency, which GitLab renders with
-// UserBasic, carries the public_email and locked client-go's BasicUser does
-// not model, on every handler that answers with a dependency.
+// MergeRequestAuthor as on every MergeRequestBasic, carries the public_email,
+// locked and bot client-go's BasicUser does not model, on every handler that
+// answers with a dependency.
 func TestDependencies_EmbeddedUsers_ArePublishedWhole(t *testing.T) {
 	end := `{"id":2,"iid":2,"project_id":42,"author":` + testutil.EmbeddedUserJSON + `}`
 	dependency := `{"id":5,"blocking_merge_request":` + end + `,"blocked_merge_request":` + end + `,"project_id":42}`
@@ -256,16 +257,16 @@ func TestDependencies_EmbeddedUsers_ArePublishedWhole(t *testing.T) {
 		}
 	}))
 	testutil.AssertEmbeddedUsersWhole(t, []testutil.EmbeddedUserCase{
-		{Name: "blockees", Users: 2, Call: func() (any, error) {
+		{Name: "blockees", Users: 2, Bots: 2, Call: func() (any, error) {
 			return ListBlockees(t.Context(), client, BlockeesInput{ProjectID: "42", MRIID: 1})
 		}},
-		{Name: "dependency", Users: 2, Call: func() (any, error) {
+		{Name: "dependency", Users: 2, Bots: 2, Call: func() (any, error) {
 			return GetDependency(t.Context(), client, GetDependencyInput{ProjectID: "42", MRIID: 1, BlockID: 5})
 		}},
-		{Name: "dependencies", Users: 2, Call: func() (any, error) {
+		{Name: "dependencies", Users: 2, Bots: 2, Call: func() (any, error) {
 			return GetDependencies(t.Context(), client, GetDependenciesInput{ProjectID: "42", MRIID: 1})
 		}},
-		{Name: "create dependency", Users: 2, Call: func() (any, error) {
+		{Name: "create dependency", Users: 2, Bots: 2, Call: func() (any, error) {
 			return CreateDependency(t.Context(), client, DependencyInput{ProjectID: "42", MRIID: 1, BlockingMergeRequestID: 2})
 		}},
 	})
