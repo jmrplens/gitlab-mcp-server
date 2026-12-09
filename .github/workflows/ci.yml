@@ -1204,8 +1204,12 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/pypi-publish"
           "$RUNNER_TEMP/pypi-publish/bin/python" -m pip install --require-hashes --only-binary :all: --quiet --disable-pip-version-check -r .github/requirements/pypi-publish.txt
           "$RUNNER_TEMP/pypi-publish/bin/python" -m twine --version
-      # Still needed by the script tests below. The auditor no longer is
-      # Python, so nothing installs a package for it any more.
+      # Needed by the e2e suites at the end of this job (item 6 of issue
+      # 1114, whose port to Go has not landed) and by go test ./scripts/,
+      # whose publish-pypi.sh cases run the script's JSON reads through
+      # python3. The runner image ships a python3 of its own, so dropping
+      # this step with item 6 leaves those cases on that one. The auditor no
+      # longer is Python, so nothing installs a package for it any more.
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.x"
@@ -1214,63 +1218,50 @@ jobs:
         run: make check-supply-chain
       - name: Test the auditor itself
         run: go test ./cmd/audit_supply_chain/ -count=1
-      # The Claude Desktop bundle's tests are among them.
-      # scripts/mcpb_launch_sh_test.py drives its Linux launcher
-      # (mcpb/linux/launch.sh) under /bin/sh, dash, busybox sh and
-      # bash --posix, whichever the runner has, and runs shellcheck on it.
-      # The runner's busybox is busybox-static, whose own uname and chmod run
-      # whatever PATH says, so under it the cases that need a stub assert the
-      # real machine's binary or are skipped with the reason; and
-      # scripts/mcpb_manifest_test.py pins mcpb/manifest.json. What the bundle
-      # build packs and refuses is held by cmd/release_packages' own tests,
-      # which run with every Go package.
-      # scripts/smoke_test_image_sh_test.py runs the image smoke test against
-      # a stand-in docker, and holds it to refusing an image without this
-      # repository's LICENSE or without third-party notices for its platform.
-      # scripts/npm_cli_js_test.py runs the npm launcher against a stand-in
-      # server and holds it to passing signals on, and to stopping the server
-      # when the shell npm runs it through dies, with the runner's node.
-      # scripts/site_normalize_html_test.py runs the site's post-build pass,
-      # site/scripts/normalize-html.mjs, over a stand-in dist/ tree, and holds
-      # it to failing the build on a redirect page whose target the site does
-      # not serve and to putting a Spanish redirect page in Spanish
-      # (issue 1109).
-      # scripts/ensure_playwright_chromium_sh_test.py runs the site builds'
-      # Chromium step, scripts/ensure-playwright-chromium.sh, against a
-      # stand-in pnpm, node, sudo and dpkg, and holds it to leaving apt alone
-      # when the browser launches, to running install-deps as root inside its
-      # timeout, to finishing what dpkg was left doing before a retry, to
-      # failing within its bounds when apt hangs, and the two workflows to
-      # capping the step above those bounds.
-      # scripts/site_version_token_test.py hands the site's remark plugin,
-      # site/src/lib/version-token.mjs, a Markdown tree carrying %%VERSION%%
-      # in every kind of node a page can hold it in, and runs the site's gate,
-      # site/scripts/check-version-token.mjs, and gen-llms.mjs in a stand-in
-      # site, holding them to the published release in server.json rather
-      # than VERSION, and to refusing the token in frontmatter or in the built
-      # site and a release written by hand where the token belongs.
-      # scripts/site_check_i18n_code_test.py runs the site's code block gate,
-      # site/scripts/check-i18n-code.mjs, over a stand-in site, and holds it
-      # to letting a Spanish block differ from its English twin only in
-      # comments and to refusing a translated placeholder, a block one
-      # language lacks, a `translated` marker that excuses nothing and a
-      # translated block that changes the code it quotes (issue 1110).
-      # scripts/publish_npm_sh_test.py holds scripts/publish-npm.sh, run
-      # against a stand-in npm, to publishing every package under the
-      # dist-tag the release's preflight decision hands it (issue 1323).
-      # scripts/publish_pypi_sh_test.py runs scripts/publish-pypi.sh against a
-      # stand-in python3, curl, dirname and venv, and holds it to installing
-      # from the hash-pinned requirements, attesting each wheel before it
-      # mints the upload token from the job's identity, handing each
-      # credential to the one process that needs it, and stopping a rehearsal
-      # before the mint (issue 1243).
-      # shellcheck, bash, git, jq, zip, unzip and wget come from the runner
-      # image.
-      # Off CI a test skips when one is missing; here, where GitHub sets CI,
-      # it fails instead, so a runner image that drops one turns this step red
-      # rather than letting it pass with those cases unrun.
+      # The package scripts/ holds tests alone, one file per program, each
+      # running the real program with os/exec against stand-ins first on PATH
+      # (the test binary itself, or a shell script), or against a fixture
+      # release served by httptest. They build on Linux alone, since what
+      # they hold is how these programs behave where CI and the release run
+      # them:
+      # - mcpb/linux/launch.sh, the Claude Desktop bundle's Linux entry point,
+      #   under /bin/sh, dash, busybox sh and bash --posix, whichever the
+      #   runner has, and shellcheck on it. The runner's busybox is
+      #   busybox-static, whose own uname and chmod run whatever PATH says,
+      #   so under it the cases that need a stub assert the real machine's
+      #   binary or are skipped with the reason. mcpb/manifest.json and what
+      #   the bundle build packs are held by cmd/release_packages' own tests,
+      #   which run with every Go package;
+      # - scripts/install.sh against a fixture release: the checksum, the
+      #   Sigstore bundle, the attestation, the retries and DESTDIR;
+      # - scripts/fetch-release-assets.sh against a stand-in gh and cosign,
+      #   every bundle held to the release's provenance;
+      # - scripts/smoke-test-image.sh against a stand-in docker, refusing an
+      #   image without this repository's LICENSE or without third-party
+      #   notices for its platform;
+      # - npm/gitlab-mcp-server/cli.js under the runner's node, passing
+      #   signals on and stopping the server when the shell npm runs it
+      #   through dies;
+      # - scripts/ensure-playwright-chromium.sh against a stand-in pnpm,
+      #   node, sudo and dpkg, and the two workflows capping its step above
+      #   its bounds;
+      # - scripts/publish-npm.sh, publish-nuget.sh and publish-pypi.sh, each
+      #   publishing what the release hands it and each credential reaching
+      #   the one process that needs it (issues 1243 and 1323).
+      # The site's own scripts (normalize-html.mjs, check-i18n-code.mjs,
+      # check-version-token.mjs and version-token.mjs) are tested with
+      # node:test inside site/, which the site lint runs (twins:test).
+      # shellcheck, bash, node, jq, tar, wget and curl come from the runner
+      # image, and the python3 publish-pypi.sh reads JSON with from
+      # setup-python above, though the runner's own python3 would do as
+      # well. Off CI a test skips when one is missing; here, where
+      # GitHub sets CI, it fails instead, so a runner image that drops one
+      # turns this step red rather than letting it pass with those cases
+      # unrun.
       - name: Test the repository scripts
-        run: python3 -m unittest discover -s scripts -p "*_test.py" -v
+        run: go test ./scripts/ -count=1
+      - name: Test the e2e suites still in Python
+        run: python3 -m unittest discover -s scripts -p "e2e_*_test.py" -v
 
   # Nothing written in this repository uses an em dash (U+2014), and until this
   # job existed nothing noticed. Eleven of the forty-two commits of one sweep

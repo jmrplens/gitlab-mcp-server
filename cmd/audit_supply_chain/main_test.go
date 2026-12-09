@@ -4045,7 +4045,7 @@ var hashedRequirement = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*==[^\s=]+
 // installs the lock as the script does, with the runner's own python3, so a
 // lock that does not install under the release job's interpreter fails on
 // its pull request rather than in that job.
-// scripts/publish_pypi_sh_test.py holds what the script does with each flag.
+// scripts/publish_pypi_sh_test.go holds what the script does with each flag.
 func TestLoadWorkflows_PyPIJob_PublishesThroughItsOwnSteps(t *testing.T) {
 	t.Parallel()
 
