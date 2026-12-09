@@ -1039,6 +1039,11 @@ func CapturedAccessRequesters(capture *gitlabclient.ResponseCapture, decoded int
 // to ask for, and no access-request route declares show_seat_info, only_path
 // or with_custom_attributes, so GitLab never sends them here. The first is
 // absent from this shape and the other two arrive through the embed unread.
+//
+// The custom role is read whole here, since AccessRequest models no part of
+// it: MemberRole is the role with every permission GitLab sends, and it
+// shadows the embed's member_role, which holds only the permissions a
+// member's SDK half lacks.
 type ApprovedMemberExtra struct {
 	MemberExtra
 	AvatarURL string            `json:"avatar_url"`

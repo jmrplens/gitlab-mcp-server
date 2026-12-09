@@ -75,9 +75,9 @@ type SAMLIdentityOutput = toolutil.SAMLIdentityOutput
 // does not model; canonical shape shared via toolutil.
 type SCIMIdentityOutput = toolutil.SCIMIdentityOutput
 
-// MemberRoleOutput mirrors [gl.MemberRole], the custom member role attached
-// to a membership (Ultimate). All permission flags are surfaced for
-// 1:1 SDK fidelity. Canonical shape shared via toolutil.
+// MemberRoleOutput is the custom member role attached to a membership
+// (Ultimate), published whole: the permissions [gl.MemberRole] models and the
+// ones the capture reads beside it. Canonical shape shared via toolutil.
 type MemberRoleOutput = toolutil.MemberRoleOutput
 
 // createdByOutput converts [gl.MemberCreatedBy] into the shared mirror, or nil.
@@ -85,9 +85,10 @@ func createdByOutput(c *gl.MemberCreatedBy) *CreatedByOutput {
 	return toolutil.NewMemberUserOutput(c)
 }
 
-// memberRoleOutput converts [gl.MemberRole] into the shared mirror, or nil.
-func memberRoleOutput(r *gl.MemberRole) *MemberRoleOutput {
-	return toolutil.NewMemberRoleOutput(r)
+// memberRoleOutput converts [gl.MemberRole] and the permissions the capture
+// read beside it into the shared mirror, or nil.
+func memberRoleOutput(r *gl.MemberRole, extra *toolutil.MemberRoleExtra) *MemberRoleOutput {
+	return toolutil.NewMemberRoleOutput(r, extra)
 }
 
 // ListOutput holds a paginated list of members.
@@ -126,7 +127,7 @@ func ToOutput(m *gl.ProjectMember, extra toolutil.MemberExtra) Output {
 		GroupSCIMIdentity: extra.GroupSCIMIdentity,
 		Override:          extra.Override,
 		MembershipState:   extra.MembershipState,
-		MemberRole:        memberRoleOutput(m.MemberRole),
+		MemberRole:        memberRoleOutput(m.MemberRole, extra.MemberRole),
 		AvatarPath:        extra.AvatarPath,
 		CustomAttributes:  extra.CustomAttributes,
 	}

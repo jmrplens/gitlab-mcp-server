@@ -332,10 +332,11 @@ type SAMLIdentityOutput = toolutil.SAMLIdentityOutput
 // does not model; canonical shape shared via toolutil.
 type SCIMIdentityOutput = toolutil.SCIMIdentityOutput
 
-// MemberRoleOutput mirrors gl.MemberRole (the member_role object). Custom member
-// roles are an Enterprise (Premium/Ultimate) feature; the object is nil on
-// instances or members without a custom role. Canonical shape shared via
-// toolutil.
+// MemberRoleOutput is the member_role object, published whole: the
+// permissions gl.MemberRole models and the ones the capture reads beside it.
+// Custom member roles are an Enterprise (Premium/Ultimate) feature; the object
+// is nil on instances or members without a custom role. Canonical shape
+// shared via toolutil.
 type MemberRoleOutput = toolutil.MemberRoleOutput
 
 // MemberListOutput holds a paginated list of group members.
@@ -728,7 +729,7 @@ func MemberToOutput(m *gl.GroupMember, extra toolutil.MemberExtra) MemberOutput 
 		GroupSCIMIdentity: extra.GroupSCIMIdentity,
 		Override:          extra.Override,
 		MembershipState:   extra.MembershipState,
-		MemberRole:        memberRoleOutput(m.MemberRole),
+		MemberRole:        memberRoleOutput(m.MemberRole, extra.MemberRole),
 	}
 	if m.CreatedAt != nil {
 		out.CreatedAt = m.CreatedAt.Format(time.RFC3339)
@@ -750,9 +751,10 @@ func samlIdentityOutput(s *gl.GroupMemberSAMLIdentity) *SAMLIdentityOutput {
 	return toolutil.NewSAMLIdentityOutput(s)
 }
 
-// memberRoleOutput mirrors a gl.MemberRole into the shared output shape.
-func memberRoleOutput(r *gl.MemberRole) *MemberRoleOutput {
-	return toolutil.NewMemberRoleOutput(r)
+// memberRoleOutput mirrors a gl.MemberRole and the permissions the capture
+// read beside it into the shared output shape.
+func memberRoleOutput(r *gl.MemberRole, extra *toolutil.MemberRoleExtra) *MemberRoleOutput {
+	return toolutil.NewMemberRoleOutput(r, extra)
 }
 
 // listGroupsOptions builds the SDK options for [List] from the tool input,
