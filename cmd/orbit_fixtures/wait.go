@@ -116,7 +116,7 @@ func runWait(ctx context.Context, cfg waitConfig, stdout, stderr io.Writer) int 
 			return 0
 		}
 		if progress.state == "null" {
-			fmt.Fprintf(stderr, "    GitLab answered the index null: Orbit is not served for %s to this token, which takes Orbit turned on for its top-level group and the Reporter role or above in the group or an ancestor (a project membership does not count)\n", cfg.namespace)
+			fmt.Fprintf(stderr, "    GitLab answered the index null: Orbit is not served for %s to this token, which takes Orbit turned on for its top-level group and a role in the group or an ancestor (a project membership does not count): Reporter or above reaches the index, and the security nodes take Security Manager or above, so the fixture group needs Developer\n", cfg.namespace)
 		}
 		if err := cfg.sleep(ctx, cfg.interval); err != nil {
 			fmt.Fprintf(stderr, "%s wait-indexer: %v\n", toolName, err)

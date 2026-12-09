@@ -726,8 +726,12 @@ func indexAnsweredNull(ctx context.Context, client *gitlabclient.Client, fullPat
 // minimum), so a Developer of the fixture projects alone, who is a Guest of
 // their group, reaches neither their index nor their nodes, which is what
 // gitlab-community/community-projects/jmrp answered the fixture account on
-// 2026-12-09.
-var errNotServed = errors.New("GitLab.com does not serve Orbit to this token; since 2026-10-29 that takes the orbit_promo add-on or an Orbit trial on a top-level group the token can read, and the Reporter role or above in the group or one of its ancestors (a project membership does not count)")
+// 2026-12-09. Reporter is not enough for every subtest, though: the
+// knowledge graph's security nodes (config/ontology/nodes/security in
+// gitlab-org/orbit/knowledge-graph) declare required_role security_manager,
+// level 25, so the vulnerability queries over security-fixtures need
+// Security Manager or above, which is Developer in practice.
+var errNotServed = errors.New("GitLab.com does not serve Orbit to this token; since 2026-10-29 that takes the orbit_promo add-on or an Orbit trial on a top-level group the token can read, and a role in the group or one of its ancestors (a project membership does not count): Reporter or above reaches the index and the kg-fixtures nodes, and the security nodes take Security Manager or above, so the fixture group needs Developer")
 
 // skipUnlessServed wraps the body of a subtest that needs only the account,
 // not the fixture namespace, so that it skips with GitLab's answer when
