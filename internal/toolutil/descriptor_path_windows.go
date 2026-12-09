@@ -25,8 +25,10 @@ import (
 // it (a RAM disk such as ImDisk and some virtual and network drivers, with
 // ERROR_INVALID_FUNCTION or ERROR_NOT_SUPPORTED), so it is what tells the
 // volume the root is on from another such volume a junction swapped in above
-// the file leads onto. os.SameFile reads the same call, which the checks on
-// the descriptor already depend on.
+// the file leads onto. os.SameFile reads the same call, and only
+// [OpenImportArchive] compares with it; an upload is not compared, and would
+// gain nothing on Windows, where the FileInfo of a Lstat reads the file's
+// index by its path when compared, so after a swap it names the file opened.
 //
 // A serial number that differs proves another volume; one that matches does
 // not prove the same volume, since a volume cloned from another or formatted
