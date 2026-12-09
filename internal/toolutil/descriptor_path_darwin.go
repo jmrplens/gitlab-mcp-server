@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"os"
 	"runtime"
+	"strings"
 	"unsafe"
 
 	"golang.org/x/sys/unix"
@@ -47,4 +48,18 @@ func descriptorPath(f *os.File) (name string, known bool, err error) {
 		return "", false, fmt.Errorf("fcntl(F_GETPATH): %w", errno)
 	}
 	return unix.ByteSliceToString(buf), true, nil
+}
+
+// rootNameStandsFor answers name, what a descriptor of the allowed directory
+// root named, as the root's name when it may stand for root, and nothing
+// otherwise. F_GETPATH names a directory as its resolved path does but in the
+// case the volume stores, which a root written in another case on a
+// case-insensitive volume differs from; any other difference was reached
+// through a link swapped in for the root, or a directory above it, when the
+// root was opened, and is not taken as the root's.
+func rootNameStandsFor(name, root string) (string, bool) {
+	if !strings.EqualFold(name, root) {
+		return "", false
+	}
+	return name, true
 }

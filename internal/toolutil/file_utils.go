@@ -617,10 +617,11 @@ type heldRoot struct {
 // holdRoots names each allowed directory of roots as a descriptor of it names
 // it ([openedRootPath]), for the checks after a file's open to compare with.
 // It is called right after the roots resolve and before the file's own path
-// does, so a root swapped for a symlink or a junction before this reading
-// sends the file's resolution out of the roots and is refused by its path,
-// and one swapped after it leaves the name read here, which the file opened
-// through the swap lies outside.
+// does, so a root swapped for a symlink or a junction after this reading
+// leaves the name read here, which the file opened through the swap lies
+// outside. A root that was a link when it was read, even one put back before
+// the file's path resolved, is named where the link led; [rootDescriptorPath]
+// keeps such a name only where a name may differ from the root's path at all.
 func holdRoots(roots []string) []heldRoot {
 	held := make([]heldRoot, 0, len(roots))
 	for _, root := range roots {
@@ -637,7 +638,10 @@ func holdRoots(roots []string) []heldRoot {
 // names it, through the same [openedPath] the file is named by. A root that
 // cannot be opened as a directory, or a platform or volume that cannot name a
 // descriptor, names nothing, which leaves the file held to the root as its
-// path resolves.
+// path resolves. So does a name [rootNameStandsFor] does not take as the
+// root's: off Windows a descriptor names a directory as its path resolves, and
+// a name that differs was reached through a link swapped in when the root was
+// opened.
 func rootDescriptorPath(root string) (name string, known bool) {
 	d, err := openRootDir(root)
 	if err != nil {
@@ -648,7 +652,7 @@ func rootDescriptorPath(root string) (name string, known bool) {
 	if err != nil || !known {
 		return "", false
 	}
-	return name, true
+	return rootNameStandsFor(name, root)
 }
 
 // checkOpenedArchive holds the descriptor [OpenImportArchive] opened to the

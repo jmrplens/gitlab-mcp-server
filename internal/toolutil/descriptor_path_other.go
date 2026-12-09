@@ -17,3 +17,9 @@ import "os"
 func descriptorPath(*os.File) (name string, known bool, err error) {
 	return "", false, nil
 }
+
+// rootNameStandsFor is never asked here, since no descriptor is named, and
+// answers nothing.
+func rootNameStandsFor(string, string) (string, bool) {
+	return "", false
+}

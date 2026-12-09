@@ -28,3 +28,16 @@ func descriptorPath(f *os.File) (name string, known bool, err error) {
 	}
 	return name, true, nil
 }
+
+// rootNameStandsFor answers name, what a descriptor of the allowed directory
+// root named, as the root's name when it may stand for root, and nothing
+// otherwise. No drive letter stands for another name here, so a descriptor
+// names a directory as its resolved path does, and a name that differs was
+// reached through a link swapped in for the root, or a directory above it,
+// when the root was opened: it is not taken as the root's.
+func rootNameStandsFor(name, root string) (string, bool) {
+	if name != root {
+		return "", false
+	}
+	return name, true
+}

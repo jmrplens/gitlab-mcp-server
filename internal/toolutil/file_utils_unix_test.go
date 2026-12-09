@@ -216,6 +216,27 @@ func TestRootDescriptorPath_AFIFOInARootsPlace_NamesNothingWithoutWaiting(t *tes
 	}
 }
 
+// TestRootDescriptorPath_ALinkInARootsPlace_NamesNothing verifies an allowed
+// directory that is a symlink when it is named, which a swap put back before
+// the file's path resolves would leave unseen by the path checks, is not
+// named where the link leads: the name a descriptor of it gives differs from
+// the root's resolved path, which off Windows only such a link brings about,
+// so a file opened through the link later is not taken to lie in the root.
+func TestRootDescriptorPath_ALinkInARootsPlace_NamesNothing(t *testing.T) {
+	base := t.TempDir()
+	outside := filepath.Join(base, "outside")
+	if err := os.Mkdir(outside, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	root := filepath.Join(base, "root")
+	if err := linkDirectory(t, outside, root); err != nil {
+		t.Fatal(err)
+	}
+	if name, known := rootDescriptorPath(root); known || name != "" {
+		t.Errorf("rootDescriptorPath(link to %s) = %q, %v; want nothing named", outside, name, known)
+	}
+}
+
 // changeAfterTheCheck makes the stat [checkImportArchive] runs on archive
 // report the regular file it holds and then lets change act on the path,
 // which is the window between an import archive's checks and its open that a

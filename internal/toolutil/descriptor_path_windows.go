@@ -52,6 +52,16 @@ func descriptorOnRootVolume(f *os.File, root string) (bool, error) {
 	return file == dir, nil
 }
 
+// rootNameStandsFor answers name, what a handle of the allowed directory root
+// named, as the root's name. On Windows a subst drive and a mapped network
+// drive name a directory by what the letter stands for, which is the alias a
+// handle's name is read for, so any name is taken. A root that was a junction
+// when its handle was opened is named where the junction leads, which is not
+// told apart here; SECURITY.md says so.
+func rootNameStandsFor(name, _ string) (string, bool) {
+	return name, true
+}
+
 // handleVolumeSerial is [volumeSerial]. A root that opens and then has no
 // volume to tell, or a file on a second volume beside it, is not something a
 // test runner can be counted on to hold (a runner may have a single volume),
