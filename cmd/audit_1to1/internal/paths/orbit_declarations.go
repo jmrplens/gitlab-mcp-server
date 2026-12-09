@@ -68,12 +68,6 @@ const (
 	// categoryOrbitWholeBody is a field that carries a body GitLab sends
 	// without keys of its own: a verbatim document, or text.
 	categoryOrbitWholeBody = "this-server-carries-a-body-gitlab-sends-without-keys"
-	// categoryOrbitSelectedAfterFreeze is a field GitLab's GraphQL schema
-	// declares and the handler now selects, but the recorded answer predates
-	// the selection and the record cannot be refreshed from a running GitLab
-	// (#1589): the field is grounded in the pinned schema instead of the
-	// record.
-	categoryOrbitSelectedAfterFreeze = "selected-after-the-record-was-frozen-which-cannot-be-refreshed"
 )
 
 // orbitPkg is the package every Orbit declaration is about.
@@ -134,20 +128,6 @@ var declaredOrbitFields = []orbitDeclaration{
 		Reason: "the response format the caller asked for, echoed by DSL (internal/tools/orbit/mcp.go) so a reader can " +
 			"tell the query command read as JSON from its compact llm text; list_commands of the Orbit MCP endpoint answers " +
 			"with the commands alone.",
-	},
-	{
-		Package: orbitPkg, Output: "SchemaOutput", Path: "nodes.properties.text_searchable", Direction: orbitPublished, Category: categoryOrbitSelectedAfterFreeze,
-		Reason: "GitLab's GraphQL OrbitSchemaProperty.textSearchable (internal/graphqlschema/gitlab-schema.graphql, a nullable Boolean) " +
-			"reports whether a property is indexed for full-text search; querySchema (internal/tools/orbit/graphql.go) now asks for it " +
-			"as text_searchable: textSearchable and convertSchema publishes it. The 2026-10-29 record predates the selection and cannot " +
-			"be refreshed from a running GitLab (#1589), so the field is grounded in the pinned schema, not the record.",
-	},
-	{
-		Package: orbitPkg, Output: "SchemaOutput", Path: "nodes.properties.default_column", Direction: orbitPublished, Category: categoryOrbitSelectedAfterFreeze,
-		Reason: "GitLab's GraphQL OrbitSchemaProperty.defaultColumn (internal/graphqlschema/gitlab-schema.graphql, a nullable Boolean) " +
-			"reports whether a property is returned when a query returns the whole node; querySchema (internal/tools/orbit/graphql.go) now " +
-			"asks for it as default_column: defaultColumn and convertSchema publishes it. The 2026-10-29 record predates the selection and " +
-			"cannot be refreshed from a running GitLab (#1589), so the field is grounded in the pinned schema, not the record.",
 	},
 }
 

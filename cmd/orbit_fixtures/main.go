@@ -25,7 +25,7 @@ lists every step left undone, and exits 3 when there is one (0 with
 -allow-refused). wait-indexer takes no flag or argument.
 
 Settings come from the environment: GITLAB_COM_TOKEN (required),
-ORBIT_FIXTURES_NAMESPACE (default jmrp-oss/orbit-fixtures),
+ORBIT_FIXTURES_NAMESPACE (default gitlab-community/community-projects/jmrp),
 ORBIT_FIXTURES_GITLAB_URL (default https://gitlab.com),
 ORBIT_FIXTURES_VISIBILITY (setup, default public),
 ORBIT_FIXTURES_MERGE_POLL_SECONDS (setup, seconds between two reads of the
@@ -34,10 +34,10 @@ ORBIT_FIXTURES_INDEXER_TIMEOUT (wait-indexer, seconds, default 600).
 `
 
 const (
-	// defaultNamespace is the canonical fixture group: the subgroup rather
-	// than jmrp-oss itself, which holds other projects the path-bounded
-	// queries of the live suite must not count.
-	defaultNamespace = "jmrp-oss/orbit-fixtures"
+	// defaultNamespace is the canonical fixture group: the subgroup of
+	// gitlab-community that holds the two fixture projects alone, so the
+	// path-bounded queries of the live suite count no other project.
+	defaultNamespace = "gitlab-community/community-projects/jmrp"
 	// defaultGitLabURL is the one instance that serves Orbit.
 	defaultGitLabURL = "https://gitlab.com"
 	// fixturesDir holds the fixture projects, relative to the repository root
