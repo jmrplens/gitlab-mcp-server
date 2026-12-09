@@ -117,7 +117,7 @@ Si el despliegue fija exactamente una instancia, esta cabecera se ignora y se re
 
 `--gitlab-url` puede darse más de una vez, o una sola vez con una lista separada por comas. `GITLAB-URL` pasa entonces a ser una elección **entre las instancias publicadas**, y obligatoria: elegir por quien llama enviaría su token a una instancia que nunca nombró.
 
-```bash
+```bash run=background
 gitlab-mcp-server --http --auth-mode=oauth \
   --public-url=https://mcp.example.com/mcp \
   --gitlab-url=https://gitlab.com \
@@ -278,7 +278,7 @@ Un token de acceso personal de grano fino lleva una concesión de permisos con n
 
 El modo OAuth (`--auth-mode=oauth`) habilita autenticación OAuth 2.1 compatible con RFC 9728. En lugar de gestionar tokens manualmente, los clientes MCP descubren el servidor de autorización automáticamente y manejan el flujo OAuth:
 
-```bash
+```bash run=background
 gitlab-mcp-server --http --gitlab-url=https://gitlab.com --auth-mode=oauth --public-url=https://mcp.example.com/mcp
 ```
 

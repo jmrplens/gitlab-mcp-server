@@ -20,13 +20,13 @@
 
 | Metric                                                |  Value |
 | ----------------------------------------------------- | -----: |
-| Total test functions                                  | 26,032 |
-| Unit test functions                                   | 23,980 |
-| E2E test functions                                    |  2,052 |
-| cmd test functions                                    |  6,307 |
-| Test files (internal/)                                |    968 |
-| Test files (cmd/)                                     |    536 |
-| Test files (test/e2e/)                                |    528 |
+| Total test functions                                  | 26,078 |
+| Unit test functions                                   | 24,018 |
+| E2E test functions                                    |  2,060 |
+| cmd test functions                                    |  6,335 |
+| Test files (internal/)                                |    969 |
+| Test files (cmd/)                                     |    539 |
+| Test files (test/e2e/)                                |    529 |
 | Tool sub-packages tested                              |    205 |
 | Core packages tested                                  |     36 |
 | Overall coverage (`go test ./internal/... ./cmd/...`) |  99.5% |
@@ -37,9 +37,9 @@
 
 | Pattern                                |  Count |     % |
 | -------------------------------------- | -----: | ----: |
-| `TestFunc_Scenario` (2-part)           | 14,461 | 55.6% |
+| `TestFunc_Scenario` (2-part)           | 14,482 | 55.5% |
 | `TestFunc` (no underscore)             |    964 |  3.7% |
-| `TestFunc_Scenario_Expected` (3+ part) | 10,607 | 40.7% |
+| `TestFunc_Scenario_Expected` (3+ part) | 10,632 | 40.8% |
 
 ## Test Distribution
 
@@ -47,12 +47,12 @@
 
 | Layer                   | Test Functions | Test Files | Description                                                                                     |
 | ----------------------- | -------------: | ---------: | ----------------------------------------------------------------------------------------------- |
-| Core packages           |          4,474 |        280 | shared runtime packages such as config, GitLab client, OAuth, resources, prompts, and utilities |
+| Core packages           |          4,484 |        281 | shared runtime packages such as config, GitLab client, OAuth, resources, prompts, and utilities |
 | Tools orchestration     |            471 |         17 | registration, meta-tool dispatch, safe mode, validation, markdown, and routing tests            |
 | Tool sub-packages (205) |         12,728 |        671 | domain-specific GitLab tool handlers                                                            |
-| E2E integration         |          2,052 |        528 | build-tagged; only test/e2e/gitlab and test/e2e/orbit need a real instance                      |
-| cmd packages            |          6,307 |        536 | server entry point and developer command utilities                                              |
-| **Total**               |     **26,032** |  **2,032** |                                                                                                 |
+| E2E integration         |          2,060 |        529 | build-tagged; only test/e2e/gitlab and test/e2e/orbit need a real instance                      |
+| cmd packages            |          6,335 |        539 | server entry point and developer command utilities                                              |
+| **Total**               |     **26,078** |  **2,037** |                                                                                                 |
 
 ### Core Packages
 
@@ -63,7 +63,7 @@
 | clientcompat             |        25 |   100.0% | Package clientcompat applies per-client response compatibility profiles to MCP results.                                                                                                                                                                                                                                             |
 | cmdutil                  |        11 |   100.0% | Package cmdutil provides shared helpers for repository command utilities.                                                                                                                                                                                                                                                           |
 | completions              |       129 |   100.0% | Package completions provides a CompletionHandler for GitLab-aware autocomplete of prompt arguments and resource URI template parameters.                                                                                                                                                                                            |
-| config                   |       119 |   100.0% | Package config loads, normalizes, and validates runtime configuration for the GitLab MCP server.                                                                                                                                                                                                                                    |
+| config                   |       129 |   100.0% | Package config loads, normalizes, and validates runtime configuration for the GitLab MCP server.                                                                                                                                                                                                                                    |
 | edition                  |         9 |   100.0% | Package edition defines the GitLab licensing tier model used to gate tool availability across the MCP server.                                                                                                                                                                                                                       |
 | elicitation              |       158 |   100.0% | Package elicitation provides a Client for requesting structured user input via the MCP elicitation protocol.                                                                                                                                                                                                                        |
 | finegrained              |        66 |   100.0% | Package finegrained holds what a fine-grained personal access token needs for each catalog action, and the decision this server takes on it.                                                                                                                                                                                        |
@@ -94,7 +94,7 @@
 | testutil/serialtypecheck |         6 |   100.0% | Package serialtypecheck makes golang.org/x/tools/go/packages type-check one package at a time in a race build, and does nothing in any other build.                                                                                                                                                                                 |
 | testutil/shardio         |        32 |   100.0% | Package shardio is the shard mechanism the records written by a test process and read back by a command are built on: one shard file per process, one JSON line per record, a directory tree read in one pass, and a line nobody can read reported rather than dropped.                                                             |
 | toolutil                 |     1,520 |   100.0% | Package toolutil provides shared utilities for MCP tool handler sub-packages.                                                                                                                                                                                                                                                       |
-| **Subtotal**             | **4,474** |          |                                                                                                                                                                                                                                                                                                                                     |
+| **Subtotal**             | **4,484** |          |                                                                                                                                                                                                                                                                                                                                     |
 
 ### Tool Sub-Packages (Top Domains by Test Count)
 
@@ -418,6 +418,7 @@
 | cmd/gen_model_results                     |   100.0% |
 | cmd/gen_orbit_record                      |   100.0% |
 | cmd/gen_request_inventory                 |   100.0% |
+| cmd/gen_settings_reference                |      n/a |
 | cmd/gen_testing_docs                      |   100.0% |
 | cmd/gen_third_party_notices               |   100.0% |
 | cmd/gen_tool_reference                    |   100.0% |

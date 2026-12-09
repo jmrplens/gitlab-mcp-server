@@ -117,7 +117,7 @@ If the deployment pins exactly one instance, this header is ignored and logged. 
 
 `--gitlab-url` may be given more than once, or once with a comma-separated list. `GITLAB-URL` then becomes a choice **among the published instances**, and a required one: choosing for the caller would send their token to an instance they never named.
 
-```bash
+```bash run=background
 gitlab-mcp-server --http --auth-mode=oauth \
   --public-url=https://mcp.example.com/mcp \
   --gitlab-url=https://gitlab.com \
@@ -278,7 +278,7 @@ A fine-grained personal access token carries a grant of named permissions rather
 
 OAuth mode (`--auth-mode=oauth`) enables RFC 9728-compliant OAuth 2.1 authentication. Instead of managing tokens manually, MCP clients discover the authorization server automatically and handle the OAuth flow:
 
-```bash
+```bash run=background
 gitlab-mcp-server --http --gitlab-url=https://gitlab.com --auth-mode=oauth --public-url=https://mcp.example.com/mcp
 ```
 

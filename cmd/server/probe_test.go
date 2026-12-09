@@ -71,6 +71,20 @@ func TestParseListenerFlags_ReadsEverySpelling(t *testing.T) {
 		{name: "a probe is not a server", args: []string{"--probe"}, want: listenerFlags{addr: ":8080", utility: true}},
 		{name: "a shutdown is not a server", args: []string{"-shutdown"}, want: listenerFlags{addr: ":8080", utility: true}},
 		{name: "a first-call check is not a server", args: []string{"--check"}, want: listenerFlags{addr: ":8080", utility: true}},
+		// A one-shot switch written off is a server: the peer's flag package
+		// read the value, so it went on to serve.
+		{name: "a check switched off is a server", args: []string{"--http", "--check=false"}, want: listenerFlags{addr: ":8080", http: true, httpSet: true}},
+		{name: "a probe switched off is a server", args: []string{"--http", "-probe=0"}, want: listenerFlags{addr: ":8080", http: true, httpSet: true}},
+		{name: "a check switched on is not a server", args: []string{"--check=true"}, want: listenerFlags{addr: ":8080", utility: true}},
+		{name: "a switched-off one beside an asked one", args: []string{"--version=false", "--shutdown"}, want: listenerFlags{addr: ":8080", utility: true}},
+		// A switch written off after one asked for does not undo it: the
+		// peer still ran the one asked for and exited.
+		{name: "an asked one before a switched-off one", args: []string{"--check", "--probe=false"}, want: listenerFlags{addr: ":8080", utility: true}},
+		// A value ParseBool cannot read is a command line the flag package
+		// refused, so no server is running with it.
+		{name: "an unreadable switch value is not a server", args: []string{"--http", "--check=maybe"}, want: listenerFlags{addr: ":8080", http: true, httpSet: true, utility: true}},
+		{name: "http=0 is off as the flag package reads it", args: []string{"--http=0"}, want: listenerFlags{addr: ":8080", httpSet: true}},
+		{name: "http=F is off as the flag package reads it", args: []string{"--http=F"}, want: listenerFlags{addr: ":8080", httpSet: true}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

@@ -39,7 +39,10 @@ func TestDocs_MarkedBlocks_RunInAReaderAgainstTheE2EGitLab(t *testing.T) {
 	}
 	binary := requireEnv(t, "E2E_SERVER_BINARY")
 	token := requireEnv(t, "GITLAB_TOKEN")
-	gitlabURL := requireEnv(t, "E2E_GITLAB_INTERNAL_URL")
+	gitlab, gitlabURL, err := loopbackGitLab(requireEnv(t, "E2E_GITLAB_INTERNAL_URL"))
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	repo := repoRoot(t)
 	version, err := releaseVersion(repo)
@@ -71,7 +74,7 @@ func TestDocs_MarkedBlocks_RunInAReaderAgainstTheE2EGitLab(t *testing.T) {
 		t.Run(page.rel, func(t *testing.T) {
 			name := fmt.Sprintf("gitlab-mcp-docse2e-%d-%d", os.Getpid(), i)
 			t.Logf("%d marked blocks in the reader %s; if this run is interrupted: docker rm -f %s", len(page.blocks), name, name)
-			rd, startErr := startReader(ctx, bin, image, network, name, binary, readerAsset)
+			rd, startErr := startReader(ctx, bin, image, network, name, gitlab, binary, readerAsset)
 			if rd != nil {
 				t.Cleanup(func() {
 					if removeErr := rd.remove(context.WithoutCancel(ctx)); removeErr != nil {
@@ -81,6 +84,9 @@ func TestDocs_MarkedBlocks_RunInAReaderAgainstTheE2EGitLab(t *testing.T) {
 			}
 			if startErr != nil {
 				t.Fatalf("starting the reader: %v", startErr)
+			}
+			if configErr := rd.configure(ctx, gitlabURL, token); configErr != nil {
+				t.Fatalf("giving the reader its stdio configuration: %s", subs.redact(configErr.Error()))
 			}
 			r := &runner{
 				shell:        rd,

@@ -140,7 +140,7 @@ http://localhost:8787/callback
 
 ## Step 3: start the server and check the metadata
 
-```bash
+```bash run=background
 gitlab-mcp-server --http \
   --gitlab-url=https://gitlab.example.com \
   --auth-mode=oauth \
@@ -151,7 +151,7 @@ gitlab-mcp-server --http \
 
 The metadata document's path is derived from it by putting the well-known segment between the host and the path, so this deployment publishes it at `/.well-known/oauth-protected-resource/mcp`, and a `--public-url` with no path at `/.well-known/oauth-protected-resource` itself ([where the metadata lives](/gitlab-mcp-server/operations/http-server/#where-the-metadata-lives-host-root-or-sub-path)). Check it from the server's machine:
 
-```bash
+```bash run
 curl -s http://localhost:8080/.well-known/oauth-protected-resource/mcp | jq .
 ```
 
@@ -325,7 +325,7 @@ By default the server admits any credential the instance accepts: a token from y
 
 `--oauth-client-uid` (`GITLAB_MCP_OAUTH_CLIENT_UID` in the environment) turns on the check the MCP specification allows instead. Its value is the **Application ID** from Step 1, the same string clients configure as `clientId`: GitLab reports it as `application.uid` when the server asks about a new token at `/oauth/token/info`, and only a token naming one of the listed applications is admitted. List several, comma-separated, when `--gitlab-url` publishes several instances, since each has its own application.
 
-```bash
+```bash run=background
 gitlab-mcp-server --http \
   --gitlab-url=https://gitlab.example.com \
   --auth-mode=oauth \

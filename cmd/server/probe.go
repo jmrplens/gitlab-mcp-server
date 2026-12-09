@@ -43,6 +43,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -145,12 +146,26 @@ func parseListenerFlags(args []string) listenerFlags {
 			f.transport = takeValue()
 		case "http":
 			f.httpSet = true
-			f.http = !hasValue || !strings.EqualFold(value, "false")
+			f.http = boolFlagOn(hasValue, value)
 		case "probe", "shutdown", "check", "version", "h", "help":
-			f.utility = true
+			// Each is a boolean the peer's parser read, so a peer started
+			// with --check=false is serving like any other start.
+			f.utility = f.utility || boolFlagOn(hasValue, value)
 		}
 	}
 	return f
+}
+
+// boolFlagOn reads a boolean flag as the flag package does: bare is on, and a
+// value is whatever strconv.ParseBool reads it as, so --http=0 and --check=F
+// are off. A value it cannot read is answered on, since the flag package
+// refuses that command line and no process started with it is running.
+func boolFlagOn(hasValue bool, value string) bool {
+	if !hasValue {
+		return true
+	}
+	on, err := strconv.ParseBool(value)
+	return err != nil || on
 }
 
 // peerServesHTTP decides whether a peer with these flags has an HTTP listener,

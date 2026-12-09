@@ -83,22 +83,27 @@ func (g *checkGitLab) start(t *testing.T) string {
 
 // checkEnv points the stdio configuration at instance, with nothing a
 // developer's own environment or dotenv file could add to it.
+//
+// Blanking the variables is not enough on its own: config.Load reads
+// ~/.gitlab-mcp-server.env whatever GITLAB_MCP_ENV_FILE says, and that file
+// sets every variable it names that the process has not, so the home
+// directory is a fresh one as well (USERPROFILE is where os.UserHomeDir looks
+// on Windows). Every variable of the settings table is set to empty rather
+// than a list written here, so a setting added to the table is isolated too.
 func checkEnv(t *testing.T, instance string) {
 	t.Helper()
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	for _, setting := range config.Settings() {
+		if setting.Variable != "" {
+			t.Setenv(setting.Variable, "")
+		}
+	}
 	t.Setenv(config.EnvFileVar, "")
+	t.Setenv("OTEL_SDK_DISABLED", "")
 	t.Setenv("GITLAB_URL", instance)
 	t.Setenv("GITLAB_TOKEN", testToken)
-	t.Setenv("GITLAB_MCP_TOOL_SURFACE", "")
-	t.Setenv("GITLAB_MCP_TIER", "")
-	t.Setenv("GITLAB_MCP_LOG_LEVEL", "")
-	t.Setenv("GITLAB_MCP_READ_ONLY", "")
-	t.Setenv("GITLAB_MCP_TELEMETRY", "")
-	t.Setenv("GITLAB_MCP_TELEMETRY_IDENTITY", "")
-	t.Setenv("GITLAB_MCP_TELEMETRY_IDENTITY_KEY", "")
-	t.Setenv("GITLAB_MCP_TELEMETRY_IDENTITY_ROTATION", "")
-	t.Setenv("OTEL_SDK_DISABLED", "")
-	t.Setenv("GITLAB_MCP_PPROF_ADDR", "")
-	t.Setenv("GITLAB_MCP_SKIP_TLS_VERIFY", "")
 }
 
 // grantRefusal is the body GitLab answers a fine-grained token with when its
@@ -305,7 +310,7 @@ func TestRunCheckCommand_ExitStatus(t *testing.T) {
 		{name: "a working configuration", gitlab: &checkGitLab{}, wantExit: checkExitPassed, wantStdout: "the stdio configuration reaches GitLab and serves tools"},
 		{
 			name: "a refused token", gitlab: &checkGitLab{userStatus: http.StatusUnauthorized},
-			wantExit: checkExitFailed, wantStderr: "gitlab-mcp-server --check failed: ",
+			wantExit: checkExitFailed, wantStderr: "refused GITLAB_TOKEN with HTTP 401",
 		},
 		{
 			name: "HTTP mode a flag asked for", choice: transportDecision{HTTP: true}, gitlab: &checkGitLab{},
@@ -332,6 +337,9 @@ func TestRunCheckCommand_ExitStatus(t *testing.T) {
 			}
 			if !strings.Contains(stderr.String(), tc.wantStderr) {
 				t.Errorf("stderr = %q, want it to carry %q", stderr.String(), tc.wantStderr)
+			}
+			if tc.wantExit == checkExitFailed && !strings.HasPrefix(stderr.String(), checkFailedPrefix) {
+				t.Errorf("stderr = %q, want a failed check to open with %q", stderr.String(), checkFailedPrefix)
 			}
 			if tc.wantExit != checkExitPassed && stdout.Len() != 0 {
 				t.Errorf("a check that did not pass printed a report: %q", stdout.String())
