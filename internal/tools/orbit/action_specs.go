@@ -223,8 +223,9 @@ func queryInput() orbitInput {
 // gitlab-org/orbit/knowledge-graph) and checked against GitLab.com on
 // 2026-10-17: an unbounded node is refused with "add filters or node_ids to at
 // least one node" whatever LIMIT says, a relationship type without its colon is
-// a variable, OR and the other openCypher clauses the frontend does not take
-// are refused, the undirected arrow is for neighbors alone, and the JSON DSL
+// a variable, the openCypher clauses the frontend does not take are refused,
+// OR, which GitLab.com took by 2026-12-09, bounds no node, the undirected
+// arrow is for neighbors alone, and the JSON DSL
 // GitLab.com removed on 2026-10-27 (gitlab-org/gitlab!261947) is answered
 // compile_error when it is sent as text (issue 1414).
 func queryGuidance() map[string]toolutil.ParameterGuidance {
@@ -235,7 +236,7 @@ func queryGuidance() map[string]toolutil.ParameterGuidance {
 			CommonConfusions: []string{
 				"Every query bounds at least one node by its id or a literal property, inline as {id: 278964} or {full_path: 'gitlab-org/gitlab'}, or in a WHERE comparison. LIMIT bounds nothing, so MATCH (p:Project) RETURN p LIMIT 5 is refused.",
 				"A relationship type follows a colon, -[:IN_PROJECT]->, and several types are joined by |, -[:IN_PROJECT|CONTAINS*1..3]->. Written without the colon, -[IN_PROJECT]-> declares a variable and is refused.",
-				"WHERE combines predicates on one node's properties with AND and NOT. OR, XOR, RETURN DISTINCT, count(*), OPTIONAL MATCH, WITH and UNION are refused, and a list is negated as NOT p.visibility_level IN [...], never with NOT IN. count(DISTINCT x) counts distinct values.",
+				"WHERE combines predicates on one node's properties with AND, OR and NOT, but a predicate inside OR or NOT bounds no node, so another bound has to hold beside it. XOR, RETURN DISTINCT, count(*), OPTIONAL MATCH, WITH and UNION are refused, and a list is negated as NOT p.visibility_level IN [...], never with NOT IN. count(DISTINCT x) counts distinct values.",
 				"Between labeled nodes the arrow is -> or <-. The undirected -- is for the neighbors of one node, whose far end has a variable and nothing else: MATCH (p:Project {id: 278964})--(n) RETURN n.",
 				"A shortest path is MATCH path = ANY SHORTEST (a)-[:TYPE*1..3]->(b) RETURN path with both ends bounded and its relationship types named, one type or several joined by |, since a wildcard -[*1..3]-> is refused there. An aggregate is aliased to be sorted by, with one sort key: RETURN p, count(mr) AS mr_count ORDER BY mr_count DESC.",
 				"A page is SKIP and LIMIT: SKIP 0 to 10000, LIMIT 1 to 1000, as in ORDER BY p.id SKIP 20 LIMIT 20. PAGE and AFTER are refused.",

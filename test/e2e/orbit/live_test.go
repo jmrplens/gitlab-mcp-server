@@ -77,7 +77,7 @@
 //     token carrying read_api and not api; with it, one more test measures
 //     that the query route accepts that scope.
 //   - ORBIT_FIXTURES_NAMESPACE: optional. Overrides the default
-//     `jmrp-oss/orbit-fixtures` namespace against which the
+//     `gitlab-community/community-projects/jmrp` namespace against which the
 //     fixture-driven subtests run. Set this when developing against your
 //     own GitLab.com namespace.
 //
@@ -524,16 +524,16 @@ func projectPath(namespace, project string) string {
 }
 
 // orbitFixturesNamespace returns the namespace under which
-// cmd/orbit_fixtures provisioned the fixtures. Defaults
-// to "jmrp-oss/orbit-fixtures", the subgroup that holds only the two
-// fixture projects, so a query bounded by the namespace's path counts no
-// other project of jmrp-oss. It can be overridden by the developer running
-// the test against their own GitLab.com namespace via the
-// ORBIT_FIXTURES_NAMESPACE environment variable.
+// cmd/orbit_fixtures provisioned the fixtures. Defaults to
+// "gitlab-community/community-projects/jmrp", the subgroup of
+// gitlab-community that holds only the two fixture projects, so a query
+// bounded by the namespace's path counts no other project. It can be
+// overridden by the developer running the test against their own GitLab.com
+// namespace via the ORBIT_FIXTURES_NAMESPACE environment variable.
 func orbitFixturesNamespace() string {
 	ns := os.Getenv("ORBIT_FIXTURES_NAMESPACE")
 	if ns == "" {
-		ns = "jmrp-oss/orbit-fixtures"
+		ns = "gitlab-community/community-projects/jmrp"
 	}
 	return ns
 }
@@ -1463,8 +1463,8 @@ func TestGitLabComReleaseProblem_AgainstARecordedTable_PassesItsReleaseAndTheNex
 
 // TestOrbitLiveGitLabCom_Fixtures exercises the query types GitLab infers
 // from GQL against the live fixture data the setup script provisions in any
-// GitLab namespace (defaults to jmrp-oss/orbit-fixtures, configurable
-// via ORBIT_FIXTURES_NAMESPACE). All subtests bound their nodes by path or by a
+// GitLab namespace (defaults to gitlab-community/community-projects/jmrp,
+// configurable via ORBIT_FIXTURES_NAMESPACE). All subtests bound their nodes by path or by a
 // literal property instead of hardcoded project ids so the test is portable
 // across namespaces: any developer who runs `make orbit-setup-fixtures`
 // with their own token gets a working test surface.
@@ -2230,8 +2230,8 @@ func TestSkipLimitProblem_ThePageGitLabAnswers_IsTheSecondProjectByID(t *testing
 
 // testOrbitLiveFixtures exercises the query types GitLab infers from GQL
 // against the live fixture data the setup script provisions in any GitLab
-// namespace (defaults to jmrp-oss/orbit-fixtures, configurable via
-// ORBIT_FIXTURES_NAMESPACE). All subtests bound their nodes by path or by a
+// namespace (defaults to gitlab-community/community-projects/jmrp,
+// configurable via ORBIT_FIXTURES_NAMESPACE). All subtests bound their nodes by path or by a
 // literal property instead of hardcoded project ids so the test is portable
 // across namespaces. What the setup provisions is read through
 // [provisionedRun], which fails on an answer with no row (issue 1588).

@@ -42,8 +42,9 @@
 // allows no further read, and then proceeds with a warning, as the live suite
 // skips what it cannot ask.
 //
-// Both read GITLAB_COM_TOKEN, ORBIT_FIXTURES_NAMESPACE (jmrp-oss/orbit-fixtures
-// by default) and ORBIT_FIXTURES_GITLAB_URL (https://gitlab.com by default);
+// Both read GITLAB_COM_TOKEN, ORBIT_FIXTURES_NAMESPACE
+// (gitlab-community/community-projects/jmrp by default) and
+// ORBIT_FIXTURES_GITLAB_URL (https://gitlab.com by default);
 // setup also reads ORBIT_FIXTURES_VISIBILITY (public by default) and
 // ORBIT_FIXTURES_MERGE_POLL_SECONDS, the seconds between two reads of the
 // fixture merge request while GitLab checks it (2 by default, a fraction

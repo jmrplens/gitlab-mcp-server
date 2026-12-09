@@ -4,10 +4,11 @@
 
 The Orbit handler live tests in `test/e2e/orbit/live_test.go`
 exercise the real `https://gitlab.com/api/v4/orbit/*` endpoints against
-the `jmrp-oss/orbit-fixtures` group on gitlab.com, a subgroup of the
-top-level group that was named `plens1` and then
-`gitlab-mcp-server-orbit-fixtures` before it became `jmrp-oss` (see
-[The fixture namespace](#the-fixture-namespace)). Those tests are gated
+the `gitlab-community/community-projects/jmrp` group on gitlab.com, a
+subgroup of the community's shared group that holds the two fixture
+projects alone (see [The fixture namespace](#the-fixture-namespace)).
+Before 2026-12-09 they ran against `jmrp-oss/orbit-fixtures`, which
+GitLab.com no longer serves Orbit for. Those tests are gated
 behind the `orbitlive` build tag and require `GITLAB_COM_TOKEN` in the
 environment. This document explains the data they expect and how to
 re-provision it.
@@ -16,61 +17,37 @@ The file holds 20 tests and 144 subtests, and every query they send but one is w
 
 ## The fixture namespace
 
-The fixtures are the two projects of `jmrp-oss/orbit-fixtures`, a public
-subgroup of the top-level group `jmrp-oss` ("jmrp open source", id
-134059988). That group has been in the GitLab for Open Source program
-since 2026-10-26 (`GET /namespaces/134059988` reads `plan: opensource`),
-which gives the whole top-level namespace Ultimate, and it is meant for
-any of the maintainer's open
-source work on gitlab.com, not for the fixtures alone. Orbit keys its
-enrollment and its index by the group's id, so both survived each
-rename. The program's Ultimate does not by itself entitle the group to
-Orbit after Orbit's general availability, which grants Orbit only to a
-group holding Orbit's own add-on or running an Orbit trial, whatever its
-plan. The suite and the recorder need one of the two: [Access since
-Orbit's general availability](#access-since-orbits-general-availability)
-says what the group read on 2026-10-29, and issue 1589 tracks running the
-suite and recording again once it holds one.
+The fixtures are the two projects of
+`gitlab-community/community-projects/jmrp` (group id 149961740), a public
+subgroup of `gitlab-community`, the community's shared group, which GitLab
+has served Orbit since 2026-11-25. A `gitlab-community` maintainer created
+the subgroup and both projects on 2026-12-09 (`kg-fixtures`, id 90086542,
+and `security-fixtures`, id 90086555, both public) in
+gitlab-org/orbit/knowledge-graph#1425, and the setup then provisioned
+them as a Developer (see [As a Developer](#as-a-developer)). The fixture
+account holds the Developer role in the group since 21:00 UTC that day,
+which is what the security nodes need.
 
-The default namespace is the subgroup rather than `jmrp-oss` because of
-what the suite and the recorder count: they bound their projects with
+The default namespace is the subgroup because of what the suite and the
+recorder count: they bound their projects with
 `STARTS WITH '<namespace>/'`, read the ids of the projects that match,
 and ask `graph_status` how many projects of the namespace are indexed.
-Under `jmrp-oss` itself each of those would also take in every other
-project the group comes to hold.
+Under `gitlab-community/community-projects` each of those would also take
+in every other project the community keeps there.
 
-The program's terms bind everything in the top-level namespace,
-subgroups included, so every project added to `jmrp-oss` follows them:
+Both fixture projects carry this repository's MIT `LICENSE`
+(`test/fixtures/orbit/{kg,security}-fixtures/LICENSE` is the same file),
+and both are public, as every project under `gitlab-community` is meant to
+be; the setup refuses a visibility other than public there.
 
-- **Every project carries an OSI-approved license.** Both fixture
-  projects carry this repository's MIT `LICENSE`, and
-  `test/fixtures/orbit/{kg,security}-fixtures/LICENSE` is the same file,
-  so a project the setup provisions again carries it too, and a
-  rerun adds it to a project that already exists without it. Both
-  fixtures took theirs on 2026-10-26 by a push of their own, before the
-  setup did that. GitLab
-  reports the license it detects as `license.key` of
-  `GET /projects/:id?license=true`; check it before moving a project in,
-  a fork above all, since a repository that mixes licenses may not be
-  detected as one.
-- **Every project and every group is public.** The setup creates
-  its projects public unless `ORBIT_FIXTURES_VISIBILITY` says otherwise,
-  and every subgroup has to be created with `visibility: public`, which
-  is not necessarily the create call's default.
-- **The namespace may hold one private project**, which the program
-  allows for a project that holds sensitive data. Neither fixture is that
-  project: `security-fixtures` holds only fake secrets, every file in it
-  is already public in this repository, and its vulnerability report
-  stays visible to members alone, so the allowance stays free for a real
-  need. Other private work stays in the maintainer's personal namespace.
-
-The subscription is not renewed on its own: the program asks for its
-form to be submitted again every year. The project that sat in the group
-scheduled for deletion since 2026-10-19
-(`orbit-review-2026-10-deletion_scheduled-87502032`) was removed for good
-on 2026-10-26, before anything else in the group changed, because the
-program counts every project in the namespace and that one was private
-and carried no license.
+The fixtures lived before in `jmrp-oss/orbit-fixtures`, a public subgroup
+of the top-level group `jmrp-oss` (id 134059988, earlier `plens1` and then
+`gitlab-mcp-server-orbit-fixtures`, in the GitLab for Open Source program
+since 2026-10-26). GitLab.com stopped serving it Orbit at Orbit's general
+availability on 2026-10-29, and the Orbit team said on 2026-12-07 that it
+would not be turned on there, so it is not used any more. [Access since
+Orbit's general availability](#access-since-orbits-general-availability)
+keeps what it answered.
 
 ## What the tests need
 
@@ -85,11 +62,13 @@ written the way GitLab.com takes them now, `SKIP` and `LIMIT`, and a
 shortest path over a named relationship type. The one query not written
 in GQL is the JSON query DSL the suite used before, sent as text, which
 GitLab.com refuses now, and the subtest that sends it holds what a caller
-is told about it.
+is told about it. On 2026-12-09, against
+`gitlab-community/community-projects/jmrp`, every GQL statement was
+answered `200` again.
 
 `TestOrbitLiveGitLabCom` and `TestOrbitLiveGitLabCom_ShapeDiscovery`
 are self-contained: they bound their projects by path
-(`WHERE p.full_path STARTS WITH 'jmrp-oss/orbit-fixtures/'`) and
+(`WHERE p.full_path STARTS WITH 'gitlab-community/community-projects/jmrp/'`) and
 use no hardcoded project ids; the ids a statement carries are read from
 the graph first. They will return rows against any namespace that has at
 least:
@@ -205,9 +184,9 @@ reading the answer, which is how the first fixture merge request on
 GitLab.com, opened in June 2026, came to be closed unmerged in September
 while the script said it had merged it.
 The namespace may be a subgroup, as the default
-`jmrp-oss/orbit-fixtures` is: the setup looks each project up by its
+`gitlab-community/community-projects/jmrp` is: the setup looks each project up by its
 full path with every slash encoded. It creates the projects public, as
-`jmrp-oss` requires and as they are to live under `gitlab-community`;
+they live under `gitlab-community` and as `jmrp-oss` required;
 set `ORBIT_FIXTURES_VISIBILITY=private` for a private group of your own,
 since GitLab refuses a public project in a private group: a non-public
 visibility is refused outright under `jmrp-oss`, which allows one
@@ -306,6 +285,11 @@ setup is unaffected, since every step it takes is a REST or git call the
 project role allows. The indexer wait and the recorder need Reporter or
 above in the fixture group or one of its ancestors, and the live suite, whose
 vulnerability queries read the security nodes, needs Developer there.
+The account was made a Developer of the group at 21:00 UTC on 2026-12-09.
+Within minutes the group's index read `READY` with both projects indexed,
+and the security nodes of `security-fixtures` answered: five detected
+vulnerabilities (one critical, three high, one medium), five findings, and
+two security scans, `sast` and `secret_detection`.
 
 ### What the setup creates
 
@@ -413,29 +397,13 @@ read Guest there, inherited from the root, and that group's index answered
 `null`, while `community-members` and `gitlab-org` still read Developer and
 `READY`.
 
-With `ORBIT_FIXTURES_NAMESPACE=gitlab-community/community-members` the
-`FixtureNamespace` group of `TestOrbitLiveGitLabCom` passes 10 of 10, and
-the subtests that read what the setup provisions fail, since no fixture
-project exists under `gitlab-community` yet. The fixtures move there
-once a `gitlab-community` Owner grants the account a subgroup it can
-create projects in: the account cannot create a project anywhere under
-`gitlab-community` today, since in every group its role is below the one
-the group's project creation level requires. GitLab counts a share for
-that, and the account is a Guest at the root through the share of
-`community-members` at Guest, where the level is `maintainer`; a direct
-Developer of `community-members`, where it is `owner`; and a Developer
-of `community-projects` and `gitlab-org` through the share of
-`community-members` at Developer, where it is `maintainer`. The one
-subgroup whose level is `developer`,
-`community-projects/2026-02-ai-hackathon`, is archived. The two
-projects of `jmrp-oss/orbit-fixtures` are then transferred into that
-subgroup, which keeps their merge request, issues, pipelines and
-detected vulnerabilities and runs no new pipeline, and a transfer moved the
-projects' nodes within about three minutes on 2026-10-26 (below). Until
-then the default namespace stays `jmrp-oss/orbit-fixtures`, the
-committed record keeps its recording of 2026-10-29, and a run against
-`gitlab-community` is made by hand with an `ORBIT_FIXTURES_NAMESPACE`
-override.
+The account could not create a project anywhere under `gitlab-community`,
+since in every group its role was below the one the group's project
+creation level requires, so on 2026-12-09 a `gitlab-community` maintainer
+created `community-projects/jmrp` and its two projects for it, and the
+setup provisioned them as a Developer. Since that evening the default
+namespace is `gitlab-community/community-projects/jmrp`, and the record
+was made again against it.
 
 The live suite skips a subtest when GitLab.com does not serve it Orbit,
 naming GitLab's answer, and fails it on any other error, since that says
@@ -620,13 +588,13 @@ After the live tests the target re-records the answers with `make gen-orbit-reco
 
 ## Recording the answers: `make gen-orbit-record`
 
-What GitLab.com answers the first six of the fifteen Orbit actions is recorded here, since no self-managed GitLab serves Orbit and the query route and the MCP endpoint have no response schema anywhere GitLab publishes one, and committed as `docs/development/orbit-responses.json`. The nine issues 1209, 1586 and 1587 added are not recorded until the recording made for them, which a GitLab.com namespace with Orbit access has to answer. Since GitLab.com removed five of the six REST routes on 2026-10-27 and -28, the six actions read three sources: GitLab's GraphQL API (`orbit.status`, the structured `orbit.schema`, `orbit.graph_status`), the Orbit MCP endpoint `POST /api/v4/orbit/mcp` (`orbit.tools`, `orbit.dsl`, the llm `orbit.schema`) and `POST /api/v4/orbit/query`. `cmd/gen_orbit_record` calls each Orbit handler through a proxy on the loopback interface that forwards to GitLab.com with `GITLAB_COM_TOKEN`, so the requests recorded are the ones the server builds. Every call is a read. It asks about the fixture namespace (`ORBIT_FIXTURES_NAMESPACE`, `jmrp-oss/orbit-fixtures` by default): the indexing status of the namespace and a traversal of `<namespace>/kg-fixtures`, which is why the fixtures above have to be indexed before a recording means anything.
+What GitLab.com answers the first six of the fifteen Orbit actions is recorded here, since no self-managed GitLab serves Orbit and the query route and the MCP endpoint have no response schema anywhere GitLab publishes one, and committed as `docs/development/orbit-responses.json`. The nine issues 1209, 1586 and 1587 added are not recorded until the recording made for them, which a GitLab.com namespace with Orbit access has to answer. Since GitLab.com removed five of the six REST routes on 2026-10-27 and -28, the six actions read three sources: GitLab's GraphQL API (`orbit.status`, the structured `orbit.schema`, `orbit.graph_status`), the Orbit MCP endpoint `POST /api/v4/orbit/mcp` (`orbit.tools`, `orbit.dsl`, the llm `orbit.schema`) and `POST /api/v4/orbit/query`. `cmd/gen_orbit_record` calls each Orbit handler through a proxy on the loopback interface that forwards to GitLab.com with `GITLAB_COM_TOKEN`, so the requests recorded are the ones the server builds. Every call is a read. It asks about the fixture namespace (`ORBIT_FIXTURES_NAMESPACE`, `gitlab-community/community-projects/jmrp` by default): the indexing status of the namespace and a traversal of `<namespace>/kg-fixtures`, which is why the fixtures above have to be indexed before a recording means anything.
 
 The record holds, per call, the action and variant, the output type the handler returned, the parameter names the request carried, and the key tree of the answer with the JSON kinds seen at each path. Since schema version 4 a call to GraphQL or to the MCP endpoint also names its operation (`query OrbitServiceStatus`, `tools/call list_commands`) and the names of its variables or tool arguments, and its key tree is taken from the part the handler reads (`root`): the field below `data` for GraphQL, a connection recorded as the list it pages and its `pageInfo` left out, the JSON-RPC `result` of `tools/list`, and the text of a tool result, decoded when it is JSON. The status and the index are one call each (`default`, `full_path`), since GraphQL renders no llm text. Its source names the Orbit version and the query grammar GitLab.com published beside the answers, a SHA-256 of the description and input schema of the `query_graph` command `orbit.dsl` returns (schema version 3 of the record, since GitLab.com reads GQL; version 2 named the JSON query DSL by its `$id` and `version`, and the check refuses a version 2 record by its version and a version 3 record still naming it as one not in the form the generator writes), and a re-recording that finds a different grammar fails until the record is committed, which is the prompt to read `orbit.query`'s guidance against the new language. The query calls send a GQL statement, the fixture project by its path. It holds no value: a subtree whose keys are data (the query command's input schema, a tool's input schema, the rows a query returns) is kept as its root and marked verbatim, and a key outside one that is not an identifier fails the recording. That second rule stops data that cannot be a name, not data shaped like one: a map keyed by identifier-shaped data would be recorded as keys, which is why such a subtree has to be named verbatim in `cmd/gen_orbit_record/calls.go`. `make audit-1to1-paths` holds the Orbit output types to it (see the Orbit paragraph of the audit_1to1 section in [cmd utilities](cmd-utilities.md#audit_1to1)).
 
 A recording refuses to write anything when the fixture namespace is not indexed: a traversal of the fixture project that finds no row, or an indexing status that counts no indexed project, would record a tree without the paths the rows and counts carry. `orbit-wait-indexer` proceeds with a warning when it times out, so on a slow indexer the chain fails here, and the fix is to wait and run `make gen-orbit-record` again.
 
-A recording also stops on a call GitLab refuses the account (`401`, `403`, GraphQL `null` where the handler reads, or, for a fixture namespace that is itself a top-level group, its Orbit access with no index beside it), unless it is told GitLab may: `make gen-orbit-record ORBIT_RECORD_FLAGS=-allow-unanswered` then carries the call from the record at HEAD when that record sent the same request, dated with the day it was answered (`retrieved_at`, and that day is held to the same window), and otherwise lists it under `unrecorded` with GitLab's answer and the time. The record of 2026-10-29 was made that way at 09:28 UTC, after the fixture namespace lost access: the status, the schema in its three variants, the tool list and the query language were answered through their new sources, the three query calls were carried from the recording of 2026-10-26 (`POST /orbit/query`, the same request), and `orbit.graph_status (full_path)` is unrecorded, its GraphQL document having never been answered for this account. A call listed as unrecorded leaves its output type unjudged by R-PATH until a recording made with access answers it.
+A recording also stops on a call GitLab refuses the account (`401`, `403`, GraphQL `null` where the handler reads, or, for a fixture namespace that is itself a top-level group, its Orbit access with no index beside it), unless it is told GitLab may: `make gen-orbit-record ORBIT_RECORD_FLAGS=-allow-unanswered` then carries the call from the record at HEAD when that record sent the same request, dated with the day it was answered (`retrieved_at`, and that day is held to the same window), and otherwise lists it under `unrecorded` with GitLab's answer and the time. A call listed as unrecorded leaves its output type unjudged by R-PATH until a recording made with access answers it. The record of 2026-10-29 was made that way, after `jmrp-oss` lost access: it carried the three query calls from the recording of 2026-10-26 and left `orbit.graph_status (full_path)` unrecorded. The record of 2026-12-09, made against `gitlab-community/community-projects/jmrp` at Orbit 1.11.0 without the flag, answers all eleven calls on the day, `orbit.graph_status (full_path)` included, and carries nothing.
 
 A re-recording prints every key GitLab.com added, dropped or changed against the record committed at HEAD, which it reads through git rather than from the file it has just rewritten. When the key tree differs it writes the new record and exits 1, and every later run does the same until the record is committed, so `make test-e2e-gitlab-com` stays red until somebody has read the change, run the audit and committed the record. `make check-orbit-record` is the offline gate CI runs on the committed file, and it fails every branch once the record is older than the shared staleness window in `cmd/internal/provenance`. Only somebody holding a GitLab.com token entitled to Orbit and this fixture namespace can refresh it, unlike the Docker-regenerated records, so plan the refresh before the window closes. The same gate is step 24 of `make analyze` and a step of CI's generated-artifacts job.
 

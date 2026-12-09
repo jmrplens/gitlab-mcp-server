@@ -25,7 +25,7 @@ const (
 	regenerate = "make gen-orbit-record"
 	// defaultNamespace is the fixture namespace cmd/orbit_fixtures
 	// provisions when ORBIT_FIXTURES_NAMESPACE names none.
-	defaultNamespace = "jmrp-oss/orbit-fixtures"
+	defaultNamespace = "gitlab-community/community-projects/jmrp"
 )
 
 // genRun is one configured run.

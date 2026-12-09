@@ -3,14 +3,10 @@
   "note": "What GitLab.com's Orbit routes answered the requests this server's handlers build, as a key tree with no values: written by cmd/gen_orbit_record, judged offline by its -check, and compared with the Orbit output types by cmd/audit_1to1 -scope=paths. A verbatim key is recorded as its root only, because its keys are data.",
   "source": {
     "instance": "https://gitlab.com",
-    "orbit_version": "0.163.0",
-    "query_grammar": "sha256:e8839330a49ce957c511ad299078f5bc828745571d363abb6e19baa6464385c0",
-    "namespace": "jmrp-oss/orbit-fixtures",
-    "retrieved_at": "2026-10-29"
-  },
-  "freeze": {
-    "reason": "Orbit cannot be reached to re-record: the open source group reads TRIAL_NOT_ELIGIBLE on GitLab.com and the end-to-end license is refused self-managed, so this recording of 2026-10-29 is the only observed evidence. The date is left unchanged, so the provenance window still counts down and make check-orbit-record fails from 2027-04-24, with the reason here.",
-    "issue": 1589
+    "orbit_version": "1.11.0",
+    "query_grammar": "sha256:2a1542f7b541a78b293977cd3130f18ab4f3449ea6eb45476ae4968fe97ffc2f",
+    "namespace": "gitlab-community/community-projects/jmrp",
+    "retrieved_at": "2026-12-09"
   },
   "calls": [
     {
@@ -107,10 +103,190 @@
       }
     },
     {
+      "action": "orbit.graph_status",
+      "variant": "full_path",
+      "output": "internal/tools/orbit.GraphStatusOutput",
+      "request": {
+        "method": "POST",
+        "path": "/api/graphql",
+        "body": [
+          "query",
+          "variables"
+        ],
+        "operation": "query OrbitGraphStatusByPath",
+        "arguments": [
+          "fullPath"
+        ]
+      },
+      "response": {
+        "status": 200,
+        "content_type": "application/json",
+        "root": "data.group.orbit",
+        "root_content_type": "application/json",
+        "keys": [
+          {
+            "path": "$",
+            "kinds": [
+              "object"
+            ]
+          },
+          {
+            "path": "access",
+            "kinds": [
+              "null"
+            ]
+          },
+          {
+            "path": "enabled",
+            "kinds": [
+              "boolean"
+            ]
+          },
+          {
+            "path": "enabled_at",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "indexing",
+            "kinds": [
+              "object"
+            ]
+          },
+          {
+            "path": "indexing.areas",
+            "kinds": [
+              "array"
+            ]
+          },
+          {
+            "path": "indexing.areas[]",
+            "kinds": [
+              "object"
+            ]
+          },
+          {
+            "path": "indexing.areas[].name",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "indexing.areas[].state",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "indexing.last_completed_at",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "indexing.projects",
+            "kinds": [
+              "object"
+            ]
+          },
+          {
+            "path": "indexing.projects.gaps",
+            "kinds": [
+              "number"
+            ]
+          },
+          {
+            "path": "indexing.projects.indexed",
+            "kinds": [
+              "number"
+            ]
+          },
+          {
+            "path": "indexing.projects.not_indexed",
+            "kinds": [
+              "number"
+            ]
+          },
+          {
+            "path": "indexing.projects.total",
+            "kinds": [
+              "number"
+            ]
+          },
+          {
+            "path": "indexing.projects.total_known",
+            "kinds": [
+              "number"
+            ]
+          },
+          {
+            "path": "indexing.state",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "itemCounts",
+            "kinds": [
+              "object"
+            ]
+          },
+          {
+            "path": "itemCounts.domains",
+            "kinds": [
+              "array"
+            ]
+          },
+          {
+            "path": "itemCounts.domains[]",
+            "kinds": [
+              "object"
+            ]
+          },
+          {
+            "path": "itemCounts.domains[].items",
+            "kinds": [
+              "array"
+            ]
+          },
+          {
+            "path": "itemCounts.domains[].items[]",
+            "kinds": [
+              "object"
+            ]
+          },
+          {
+            "path": "itemCounts.domains[].items[].count",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "itemCounts.domains[].items[].name",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "itemCounts.domains[].name",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "trial",
+            "kinds": [
+              "null"
+            ]
+          }
+        ]
+      }
+    },
+    {
       "action": "orbit.query",
       "variant": "gql",
       "output": "internal/tools/orbit.QueryOutput",
-      "retrieved_at": "2026-10-26",
       "request": {
         "method": "POST",
         "path": "/orbit/query",
@@ -136,7 +312,6 @@
       "action": "orbit.query",
       "variant": "llm",
       "output": "internal/tools/orbit.QueryOutput",
-      "retrieved_at": "2026-10-26",
       "request": {
         "method": "POST",
         "path": "/orbit/query",
@@ -162,7 +337,6 @@
       "action": "orbit.query",
       "variant": "raw",
       "output": "internal/tools/orbit.QueryOutput",
-      "retrieved_at": "2026-10-26",
       "request": {
         "method": "POST",
         "path": "/orbit/query",
@@ -424,6 +598,12 @@
             ]
           },
           {
+            "path": "nodes[].properties[].default_column",
+            "kinds": [
+              "boolean"
+            ]
+          },
+          {
             "path": "nodes[].properties[].enum_values",
             "kinds": [
               "array"
@@ -443,6 +623,12 @@
           },
           {
             "path": "nodes[].properties[].nullable",
+            "kinds": [
+              "boolean"
+            ]
+          },
+          {
+            "path": "nodes[].properties[].text_searchable",
             "kinds": [
               "boolean"
             ]
@@ -744,7 +930,67 @@
             ]
           },
           {
+            "path": "tools[].annotations",
+            "kinds": [
+              "object"
+            ]
+          },
+          {
+            "path": "tools[].annotations.idempotentHint",
+            "kinds": [
+              "boolean"
+            ]
+          },
+          {
+            "path": "tools[].annotations.openWorldHint",
+            "kinds": [
+              "boolean"
+            ]
+          },
+          {
+            "path": "tools[].annotations.readOnlyHint",
+            "kinds": [
+              "boolean"
+            ]
+          },
+          {
+            "path": "tools[].annotations.title",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
             "path": "tools[].description",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "tools[].icons",
+            "kinds": [
+              "array"
+            ]
+          },
+          {
+            "path": "tools[].icons[]",
+            "kinds": [
+              "object"
+            ]
+          },
+          {
+            "path": "tools[].icons[].mimeType",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "tools[].icons[].src",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "tools[].icons[].theme",
             "kinds": [
               "string"
             ]
@@ -770,13 +1016,6 @@
           }
         ]
       }
-    }
-  ],
-  "unrecorded": [
-    {
-      "action": "orbit.graph_status",
-      "variant": "full_path",
-      "reason": "POST /api/graphql (query OrbitGraphStatusByPath) answered 200 with null where the handler reads (orbit_graph_status: unexpected error. Suggestion: Orbit is served on GitLab.com only, to a token that can read a top-level group with Orbit access and Orbit turned on; check the group's Orbit settings and access: GitLab answered the indexing status of group or project jmrp-oss/orbit-fixtures with null: orbit is not available to this token) at 2026-10-29T09:28:46Z, and no earlier recording holds an answer to this request"
     }
   ]
 }

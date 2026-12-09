@@ -200,9 +200,10 @@ REQUEST_INVENTORY_SHARDS=dist/request-inventory
 # GitLab.com Orbit live-test fixtures. Each is read from the make command
 # line, then the environment, then .env, and only then is the default below
 # used (orbit_setting). Defaults are designed for the canonical fixture group,
-# jmrp-oss/orbit-fixtures: the subgroup rather than jmrp-oss itself, which
-# holds other projects the path-bounded queries must not count.
-ORBIT_FIXTURES_NAMESPACE ?= jmrp-oss/orbit-fixtures
+# gitlab-community/community-projects/jmrp: a subgroup of gitlab-community
+# that holds the two fixture projects alone, so the path-bounded queries count
+# no other project.
+ORBIT_FIXTURES_NAMESPACE ?= gitlab-community/community-projects/jmrp
 ORBIT_FIXTURES_GITLAB_URL ?= https://gitlab.com
 # How long to wait for the indexer to catch up after provisioning fixtures
 # (in seconds, polled every 15s). When this elapses the make target
@@ -758,7 +759,7 @@ e2e-clean-orphans:
 ## test-e2e-gitlab-com: end-to-end live test of the Orbit knowledge graph
 ## handlers against https://gitlab.com. Reads GITLAB_COM_TOKEN from .env,
 ## provisions the kg-fixtures and security-fixtures projects in
-## $(ORBIT_FIXTURES_NAMESPACE) (default: jmrp-oss/orbit-fixtures),
+## $(ORBIT_FIXTURES_NAMESPACE) (default: gitlab-community/community-projects/jmrp),
 ## polls the indexer until it has caught up, runs the orbitlive-tagged
 ## live tests, and re-records what GitLab.com answers the first six Orbit
 ## actions (gen-orbit-record), which fails every run while the recorded key
@@ -773,7 +774,7 @@ e2e-clean-orphans:
 ## chain: the live tests that depend on it skip with the reason, or fail.
 ##
 ## Overridable variables (make command line, then environment, then .env):
-##   ORBIT_FIXTURES_NAMESPACE      default: jmrp-oss/orbit-fixtures
+##   ORBIT_FIXTURES_NAMESPACE      default: gitlab-community/community-projects/jmrp
 ##   ORBIT_FIXTURES_GITLAB_URL     default: https://gitlab.com
 ##   ORBIT_FIXTURES_INDEXER_TIMEOUT  default: 600s
 ##   ORBIT_FIXTURES_MIRROR         default: false  (set to "true" to
