@@ -520,7 +520,7 @@ func TestToOutput_EveryField_ComesFromItsOwnSource(t *testing.T) {
 		Target: &TodoTargetOut{
 			Assignees:   []*BasicUserOut{{ID: 21, Username: "assignee-username"}},
 			Assignee:    &BasicUserOut{ID: 22, Username: "single-assignee-username"},
-			Author:      &BasicUserOut{ID: 23, Username: "target-author-username"},
+			Author:      &toolutil.MergeRequestAuthorOutput{ID: 23, Username: "target-author-username"},
 			CreatedAt:   "2026-01-04T04:00:00Z",
 			Description: "target description",
 			Downvotes:   31,
@@ -1041,16 +1041,26 @@ func TestActionSpecs_CallRoutes(t *testing.T) {
 
 // TestList_EmbeddedUser_IsPublishedWhole pins that the author of a to-do,
 // which GitLab renders with UserBasic, carries the public_email and locked
-// client-go's BasicUser does not model.
+// client-go's BasicUser does not model, and that the author of a merge
+// request target, which GitLab renders with MergeRequestAuthor, carries bot
+// as well.
 func TestList_EmbeddedUser_IsPublishedWhole(t *testing.T) {
-	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api/v4/todos" {
-			http.NotFound(w, r)
-			return
-		}
-		testutil.RespondJSON(w, http.StatusOK, `[{"id":1,"action_name":"assigned","target_type":"Issue","author":`+testutil.EmbeddedUserJSON+`}]`)
-	}))
+	todosAnswering := func(body string) *gitlabclient.Client {
+		return testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path != "/api/v4/todos" {
+				http.NotFound(w, r)
+				return
+			}
+			testutil.RespondJSON(w, http.StatusOK, body)
+		}))
+	}
+	issueTodo := todosAnswering(`[{"id":1,"action_name":"assigned","target_type":"Issue","author":` + testutil.EmbeddedUserJSON + `}]`)
+	mergeRequestTodo := todosAnswering(`[{"id":1,"action_name":"assigned","target_type":"MergeRequest","author":` + testutil.EmbeddedUserJSON +
+		`,"target":{"id":3,"iid":3,"author":` + testutil.EmbeddedUserJSON + `}}]`)
 	testutil.AssertEmbeddedUsersWhole(t, []testutil.EmbeddedUserCase{
-		{Name: "list", Users: 1, Call: func() (any, error) { return List(t.Context(), client, ListInput{}) }},
+		{Name: "list", Users: 1, Call: func() (any, error) { return List(t.Context(), issueTodo, ListInput{}) }},
+		{Name: "merge request target", Users: 2, Bots: 1, Call: func() (any, error) {
+			return List(t.Context(), mergeRequestTodo, ListInput{})
+		}},
 	})
 }

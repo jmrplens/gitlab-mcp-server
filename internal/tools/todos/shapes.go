@@ -158,26 +158,29 @@ func timeStatsOut(t *gl.TimeStats) *TimeStatsOut {
 // TodoTargetOut mirrors gl.TodoTarget, the issue or merge-request summary that
 // a to-do points at. It surfaces every SDK field, including the type-specific
 // blocks (Issue-only, MergeRequest-only, Design-only) carried by the SDK.
+// GitLab renders the target with the entity of its type, so the author of a
+// merge request target is MergeRequestAuthor, which adds bot to UserBasic,
+// and the author of an issue target is UserBasic, which sends no bot.
 type TodoTargetOut struct {
-	Assignees            []*BasicUserOut          `json:"assignees,omitempty"`
-	Assignee             *BasicUserOut            `json:"assignee,omitempty"`
-	Author               *BasicUserOut            `json:"author,omitempty"`
-	CreatedAt            string                   `json:"created_at,omitempty"`
-	Description          string                   `json:"description,omitempty"`
-	Downvotes            int64                    `json:"downvotes,omitempty"`
-	ID                   any                      `json:"id,omitempty"`
-	IID                  int64                    `json:"iid,omitempty"`
-	Labels               []string                 `json:"labels,omitempty"`
-	Milestone            *MilestoneOut            `json:"milestone,omitempty"`
-	ProjectID            int64                    `json:"project_id,omitempty"`
-	State                string                   `json:"state,omitempty"`
-	Subscribed           bool                     `json:"subscribed,omitempty"`
-	TaskCompletionStatus *TaskCompletionStatusOut `json:"task_completion_status,omitempty"`
-	Title                string                   `json:"title,omitempty"`
-	UpdatedAt            string                   `json:"updated_at,omitempty"`
-	Upvotes              int64                    `json:"upvotes,omitempty"`
-	UserNotesCount       int64                    `json:"user_notes_count,omitempty"`
-	WebURL               string                   `json:"web_url,omitempty"`
+	Assignees            []*BasicUserOut                    `json:"assignees,omitempty"`
+	Assignee             *BasicUserOut                      `json:"assignee,omitempty"`
+	Author               *toolutil.MergeRequestAuthorOutput `json:"author,omitempty"`
+	CreatedAt            string                             `json:"created_at,omitempty"`
+	Description          string                             `json:"description,omitempty"`
+	Downvotes            int64                              `json:"downvotes,omitempty"`
+	ID                   any                                `json:"id,omitempty"`
+	IID                  int64                              `json:"iid,omitempty"`
+	Labels               []string                           `json:"labels,omitempty"`
+	Milestone            *MilestoneOut                      `json:"milestone,omitempty"`
+	ProjectID            int64                              `json:"project_id,omitempty"`
+	State                string                             `json:"state,omitempty"`
+	Subscribed           bool                               `json:"subscribed,omitempty"`
+	TaskCompletionStatus *TaskCompletionStatusOut           `json:"task_completion_status,omitempty"`
+	Title                string                             `json:"title,omitempty"`
+	UpdatedAt            string                             `json:"updated_at,omitempty"`
+	Upvotes              int64                              `json:"upvotes,omitempty"`
+	UserNotesCount       int64                              `json:"user_notes_count,omitempty"`
+	WebURL               string                             `json:"web_url,omitempty"`
 
 	// Only available for type Issue.
 	Confidential bool           `json:"confidential,omitempty"`
@@ -222,7 +225,7 @@ func todoTargetOut(t *gl.TodoTarget, weight *int64) *TodoTargetOut {
 	return &TodoTargetOut{
 		Assignees:            basicUserOuts(t.Assignees),
 		Assignee:             basicUserOut(t.Assignee),
-		Author:               basicUserOut(t.Author),
+		Author:               toolutil.NewMergeRequestAuthorOutput(t.Author),
 		CreatedAt:            toolutil.FormatTimePtr(t.CreatedAt),
 		Description:          t.Description,
 		Downvotes:            t.Downvotes,

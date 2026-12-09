@@ -195206,6 +195206,9 @@
                       "avatar_url": {
                         "type": "string"
                       },
+                      "bot": {
+                        "type": "boolean"
+                      },
                       "id": {
                         "type": "integer"
                       },
@@ -195757,6 +195760,9 @@
                     "properties": {
                       "avatar_url": {
                         "type": "string"
+                      },
+                      "bot": {
+                        "type": "boolean"
                       },
                       "id": {
                         "type": "integer"
@@ -200728,6 +200734,9 @@
                       "avatar_url": {
                         "type": "string"
                       },
+                      "bot": {
+                        "type": "boolean"
+                      },
                       "id": {
                         "type": "integer"
                       },
@@ -201279,6 +201288,9 @@
                     "properties": {
                       "avatar_url": {
                         "type": "string"
+                      },
+                      "bot": {
+                        "type": "boolean"
                       },
                       "id": {
                         "type": "integer"
@@ -201963,6 +201975,9 @@
                 "avatar_url": {
                   "type": "string"
                 },
+                "bot": {
+                  "type": "boolean"
+                },
                 "id": {
                   "type": "integer"
                 },
@@ -202514,6 +202529,9 @@
               "properties": {
                 "avatar_url": {
                   "type": "string"
+                },
+                "bot": {
+                  "type": "boolean"
                 },
                 "id": {
                   "type": "integer"
@@ -203194,6 +203212,9 @@
                 "avatar_url": {
                   "type": "string"
                 },
+                "bot": {
+                  "type": "boolean"
+                },
                 "id": {
                   "type": "integer"
                 },
@@ -203745,6 +203766,9 @@
               "properties": {
                 "avatar_url": {
                   "type": "string"
+                },
+                "bot": {
+                  "type": "boolean"
                 },
                 "id": {
                   "type": "integer"
@@ -316074,6 +316098,9 @@
                     "properties": {
                       "avatar_url": {
                         "type": "string"
+                      },
+                      "bot": {
+                        "type": "boolean"
                       },
                       "id": {
                         "type": "integer"
