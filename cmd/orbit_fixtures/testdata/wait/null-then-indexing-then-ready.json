@@ -32,7 +32,7 @@
   ],
   "scenario": "null-then-indexing-then-ready",
   "status": 0,
-  "stderr": "    GitLab answered the index null: Orbit is not served for plens1 to this token\n",
+  "stderr": "    GitLab answered the index null: Orbit is not served for plens1 to this token, which takes Orbit turned on for its top-level group and the Reporter role or above in the group or an ancestor (a project membership does not count)\n",
   "stdout": "\n=== Waiting for Orbit indexer to catch up (timeout: 600s) ===\n  [1/40] state=null indexed=0 not_indexed=0\n  [2/40] state=INDEXING indexed=1 not_indexed=1\n  [3/40] state=READY indexed=2 not_indexed=0\n  \u2713 indexer caught up (2 projects indexed)\n",
   "timeout": "600"
 }

@@ -30,6 +30,16 @@ dist/
 /gen_llms
 /gitlab-mcp-server
 
+# The binary a bare `go build` run inside cmd/<name>/ leaves there, named
+# cmd/<name>/<name>. git cannot match a file named after its directory, so
+# every file without an extension directly inside a command's directory is
+# ignored, which is only ever that binary: what a command holds there is Go
+# source and its documentation, each with an extension, and its subdirectories
+# (testdata, internal packages) stay visible.
+/cmd/*/*
+!/cmd/*/*.*
+!/cmd/*/*/
+
 # Go workspace lock (Go 1.18+, only relevant if go.work is added)
 go.work.sum
 

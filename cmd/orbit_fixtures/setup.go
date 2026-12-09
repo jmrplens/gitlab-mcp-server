@@ -542,7 +542,16 @@ func (p *provisioner) create(ctx context.Context, path, fixtureDir, description,
 // authHeader is the git configuration that authenticates a clone or a push.
 // It is handed to git as a value, never in a URL git might echo on a failure.
 func (p *provisioner) authHeader() string {
-	return "http.extraHeader=PRIVATE-TOKEN: " + p.token
+	return "http.extraHeader=" + gitAuthorization(p.token)
+}
+
+// gitAuthorization is the header git sends to authenticate as token. GitLab's
+// git HTTP endpoints read HTTP Basic credentials only: a PRIVATE-TOKEN header
+// authenticates the REST API and is ignored there, so a push carrying it is
+// answered 401 and git, with no terminal to ask on, fails reading a username.
+// The user name GitLab documents for a personal access token is oauth2.
+func gitAuthorization(token string) string {
+	return "Authorization: Basic " + base64.StdEncoding.EncodeToString([]byte("oauth2:"+token))
 }
 
 // pushFixture clones the new project, replaces GitLab's README with the
@@ -567,7 +576,7 @@ func (p *provisioner) pushFixture(ctx context.Context, fixtureDir, remote string
 		return copyErr
 	}
 	return p.gitSteps(ctx, clone, [][]string{
-		{"config", "--local", "http.extraHeader", "PRIVATE-TOKEN: " + p.token},
+		{"config", "--local", "http.extraHeader", gitAuthorization(p.token)},
 		{"-c", "user.email=" + botEmail, "-c", "user.name=" + botName, "add", "-A"},
 		{"-c", "user.email=" + botEmail, "-c", "user.name=" + botName, "commit", "-m", "Initial fixture content", gitQuiet},
 		{"push", gitQuiet, "-u", "origin", "main"},
@@ -611,7 +620,7 @@ func (p *provisioner) pushMirror(ctx context.Context, upstream, remote string) e
 		return cloneErr
 	}
 	return p.gitSteps(ctx, mirror, [][]string{
-		{"config", "--local", "http.extraHeader", "PRIVATE-TOKEN: " + p.token},
+		{"config", "--local", "http.extraHeader", gitAuthorization(p.token)},
 		{"push", gitQuiet, "--force", remote, "refs/heads/*:refs/heads/*", "refs/tags/*:refs/tags/*"},
 	})
 }

@@ -133,7 +133,8 @@ const standInToken = "stand-in-token"
 //
 // A clone from the instance and every push is refused, as GitLab.com refuses
 // one that carries no token, unless it carries the token as an
-// http.extraHeader: given to that command with -c, or configured in the
+// http.extraHeader of HTTP Basic credentials for oauth2, the only form git
+// over HTTP accepts: given to that command with -c, or configured in the
 // directory it runs in with config --local. A -c value given to a clone is
 // not kept in the clone, as git keeps none, so a push from the clone carries
 // the token only if the clone was configured with it. The token is
@@ -223,7 +224,9 @@ func (g *fakeGit) push(dir string, args []string) error {
 // An empty dir stands for a command nothing was configured for.
 func (g *fakeGit) carriesToken(dir string, args []string) bool {
 	token := cmp.Or(g.token, standInToken)
-	want := "PRIVATE-TOKEN: " + token
+	// GitLab's git HTTP endpoints read Basic credentials only, and answer a
+	// PRIVATE-TOKEN header with 401 (measured on GitLab.com, 2026-12-09).
+	want := "Authorization: Basic " + base64.StdEncoding.EncodeToString([]byte("oauth2:"+token))
 	for i, arg := range args[:len(args)-1] {
 		if arg == "-c" && args[i+1] == "http.extraHeader="+want {
 			return true
