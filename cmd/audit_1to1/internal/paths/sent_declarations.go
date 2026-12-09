@@ -364,6 +364,17 @@ const (
 	usersPkg           = toolsDir + "/users"
 )
 
+// The two packages that publish a user embedded under the user key of what
+// they return, whole: a job's or a bridge's user, which lib/api/entities/ci
+// renders with API::Entities::User, and the user behind an SSH or deploy key,
+// which SSHKeyWithUser and DeployKeyWithUser render with UserPublic.
+const (
+	jobsPkg        = toolsDir + "/jobs"
+	keysPkg        = toolsDir + "/keys"
+	userEntity     = "API::Entities::User"
+	embeddedUserAt = "user"
+)
+
 // searchPkg publishes a row per search scope, each held to the entity its
 // scope selects (scope_entities.go). It is spelled whole rather than joined to
 // toolsDir, for the reason reasonCodeSearchGroupID is one literal; a
@@ -891,6 +902,13 @@ var declaredUnsurfaced = slices.Concat([]sentDeclaration{ //nolint:gochecknoglob
 	{Package: enterpriseUsersPkg, Entity: userPublicEntity, Field: "avatar_path", Category: categoryOptionNeverPassed, Reason: reasonOnlyPathNeverPassed},
 	{Package: groupsPkg, Entity: userPublicEntity, Field: "avatar_path", Category: categoryOptionNeverPassed, Reason: reasonOnlyPathNeverPassed},
 	{Package: groupSAMLPkg, Entity: userPublicEntity, Field: "avatar_path", Category: categoryOptionNeverPassed, Reason: reasonOnlyPathNeverPassed},
+
+	// The same two options on the user a job, a bridge or a key embeds: no
+	// job, bridge or key route declares only_path or with_custom_attributes.
+	{Package: jobsPkg, Entity: userEntity, Under: embeddedUserAt, Field: "avatar_path", Category: categoryOptionNeverPassed, Reason: reasonOnlyPathNeverPassed},
+	{Package: jobsPkg, Entity: userEntity, Under: embeddedUserAt, Field: "custom_attributes", Category: categoryOptionNeverPassed, Reason: reasonCustomAttributesNeverPassed},
+	{Package: keysPkg, Entity: userPublicEntity, Under: embeddedUserAt, Field: "avatar_path", Category: categoryOptionNeverPassed, Reason: reasonOnlyPathNeverPassed},
+	{Package: keysPkg, Entity: userPublicEntity, Under: embeddedUserAt, Field: "custom_attributes", Category: categoryOptionNeverPassed, Reason: reasonCustomAttributesNeverPassed},
 
 	// The six keys the three group-scoped user types are held to and only an
 	// instance-wide route can send. Named one by one rather than with a splat

@@ -128,6 +128,7 @@ const (
 	capturedMergeTrainMeasures = "mergetrains.trainMeasures"
 	capturedBridgeExtra        = "toolutil.BridgeExtra"
 	capturedJobMeasures        = "toolutil.JobMeasures"
+	capturedKeyExtra           = "keys.keyExtra"
 	capturedMergeRequestExtra  = "toolutil.MergeRequestExtra"
 	capturedNamespaceExtra     = "toolutil.NamespaceExtra"
 	capturedEnterpriseApproval = "mrapprovals.enterpriseApprovalCapture"
@@ -187,6 +188,15 @@ var nullCaptures = []captureDeclaration{
 		waits.FieldKind{Type: "Namespace", Field: "ExtraSharedRunnersMinutesLimit", Kind: "int64"}),
 	nullCapture(capturedNamespaceExtra, "shared_runners_minutes_limit", namespaceLimitReason,
 		waits.FieldKind{Type: "Namespace", Field: "SharedRunnersMinutesLimit", Kind: "int64"}),
+	// The user behind a key carries its namespace's two limits
+	// (ee/app/models/ee/user.rb delegates them), null alike when unset.
+	nullCapture(capturedKeyExtra, "user.extra_shared_runners_minutes_limit", namespaceLimitReason,
+		waits.FieldKind{Type: "User", Field: "ExtraSharedRunnersMinutesLimit", Kind: "int64"}),
+	nullCapture(capturedKeyExtra, "user.shared_runners_minutes_limit", namespaceLimitReason,
+		waits.FieldKind{Type: "User", Field: "SharedRunnersMinutesLimit", Kind: "int64"}),
+	nullCapture(capturedKeyExtra, "user.scim_identities.group_id", "GitLab sends a user's instance-level SCIM identities, "+
+		"which ee/app/models/ee/user.rb takes where group_id is nil, with a null group, which client-go decodes as group 0",
+		waits.FieldKind{Type: "SCIMIdentity", Field: "GroupID", Kind: "int64"}),
 	nullCapture("pipelines.mineExtra", "duration", measureReason, waits.FieldKind{Type: "UserPipeline", Field: "Duration", Kind: "int64"}),
 	nullCapture("pipelines.mineExtra", "queued_duration", measureReason, waits.FieldKind{Type: "UserPipeline", Field: "QueuedDuration", Kind: "int64"}),
 	nullCapture("toolutil.PipelineExtra", "duration", measureReason, waits.FieldKind{Type: "Pipeline", Field: "Duration", Kind: "int64"}),

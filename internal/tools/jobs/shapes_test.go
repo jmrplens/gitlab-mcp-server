@@ -39,7 +39,7 @@ func TestObjectConverters_NilAndEmpty(t *testing.T) {
 	if artifactsFileObject(gl.JobArtifactsFile{}) != nil {
 		t.Error("artifactsFileObject(zero) != nil")
 	}
-	if userObject(nil) != nil {
+	if userObject(nil, &toolutil.UserExtra{}) != nil {
 		t.Error("userObject(nil) != nil")
 	}
 	if projectObject(nil) != nil {
@@ -172,26 +172,48 @@ func TestProjectObject_DocumentedField(t *testing.T) {
 	}
 }
 
-// TestUserObject_DocumentedFields verifies userObject surfaces the documented
-// `user` sub-object fields, including the extended profile fields.
+// TestUserObject_DocumentedFields verifies userObject publishes every key
+// API::Entities::User sends on a job's user: each one client-go's User
+// models, read from it, and the three counts, read from the extra the
+// capture held.
 func TestUserObject_DocumentedFields(t *testing.T) {
-	now := time.Now()
+	now := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	followers, following, followed := int64(7), int64(3), true
 	out := userObject(&gl.User{
-		ID: 2, Name: "Ada", Username: "ada", State: "active",
+		ID: 2, Name: "Ada", Username: "ada", State: "active", Locked: true,
 		AvatarURL: "http://a", WebURL: "http://w", CreatedAt: &now,
-		Bio: "b", Location: "loc", PublicEmail: "e@x", Linkedin: "li",
-		Twitter: "tw", WebsiteURL: "site", Organization: "org",
-	})
+		Bio: "b", Bot: true, Location: "loc", PublicEmail: "e@x", Linkedin: "li",
+		Twitter: "tw", Discord: "dc", WebsiteURL: "site", Github: "gh",
+		JobTitle: "jt", Pronouns: "they", Organization: "org",
+		WorkInformation: "wi", LocalTime: "10:00 AM",
+	}, &toolutil.UserExtra{Followers: &followers, Following: &following, IsFollowed: &followed})
 	if out == nil {
 		t.Fatal("userObject returned nil")
 	}
-	if out.ID != 2 || out.Username != "ada" || out.Name != "Ada" || out.State != "active" {
-		t.Errorf("identity fields = %+v", out)
+	want := UserObject{
+		ID: 2, Name: "Ada", Username: "ada", State: "active", Locked: true,
+		AvatarURL: "http://a", WebURL: "http://w", CreatedAt: "2026-01-02T03:04:05Z",
+		Bio: "b", Bot: true, Location: "loc", PublicEmail: "e@x", Linkedin: "li",
+		Twitter: "tw", Discord: "dc", WebsiteURL: "site", GitHub: "gh",
+		JobTitle: "jt", Pronouns: "they", Organization: "org",
+		WorkInformation: "wi", LocalTime: "10:00 AM",
+		Followers: &followers, Following: &following, IsFollowed: &followed,
 	}
-	if out.CreatedAt == "" || out.Bio != "b" || out.Location != "loc" ||
-		out.PublicEmail != "e@x" || out.Linkedin != "li" || out.Twitter != "tw" ||
-		out.WebsiteURL != "site" || out.Organization != "org" {
-		t.Errorf("extended profile fields = %+v", out)
+	if *out != want {
+		t.Errorf("userObject = %+v, want %+v", *out, want)
+	}
+}
+
+// TestUserObject_NoExtra_LeavesTheCountsUnset verifies a user whose answer
+// carried no counts, or a nil extra, publishes none rather than zero.
+func TestUserObject_NoExtra_LeavesTheCountsUnset(t *testing.T) {
+	for name, extra := range map[string]*toolutil.UserExtra{"nil extra": nil, "empty extra": {}} {
+		t.Run(name, func(t *testing.T) {
+			out := userObject(&gl.User{ID: 2}, extra)
+			if out.Followers != nil || out.Following != nil || out.IsFollowed != nil {
+				t.Errorf("counts = %v, %v, %v, want all nil", out.Followers, out.Following, out.IsFollowed)
+			}
+		})
 	}
 }
 

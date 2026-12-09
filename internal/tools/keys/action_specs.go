@@ -97,13 +97,13 @@ var keyActionMeta = map[string]keyActionMetaEntry{
 		usage:       "Look up a single SSH key by its global numeric key ID and return the owning user. Admin-only on self-managed instances. Use when a prompt or audit log gives a bare key ID and you need to identify who owns it. For a specific user's own keys use the per-user SSH-key tools instead.",
 		aliases:     []string{"get ssh key by id", "look up ssh key owner by id", "identify ssh key owner", "whose ssh key is this id"},
 		related:     []string{"user.get_ssh_key", "user.ssh_keys", "user.ssh_keys_for_user"},
-		description: "Look up an SSH key by its global ID and return the owning user. Returns: the key ID, title, public key, creation time, and the owning user (ID, username, name). See also: gitlab_get_ssh_key, gitlab_list_ssh_keys, gitlab_list_ssh_keys_for_user.",
+		description: "Look up an SSH key by its global ID and return the owning user. Returns: the key ID, title, public key, creation time, expiry, last use and usage type, and the whole owning user (profile, sign-in and confirmation times, limits and permissions, identities, and the followers counts when the profile is readable). See also: gitlab_get_ssh_key, gitlab_list_ssh_keys, gitlab_list_ssh_keys_for_user.",
 	},
 	"gitlab_get_key_by_fingerprint": {
 		usage:       "Look up a single SSH key or deploy key by its fingerprint and return the owning user. Admin-only on self-managed instances. Accepts the modern SHA256:base64 form or the legacy MD5 form of 16 hex pairs, with or without its MD5: label. Use when you have only a key fingerprint (for example from an auth log) and need to identify its owner.",
 		aliases:     []string{"get ssh key by fingerprint", "look up ssh key owner by fingerprint", "find ssh key from fingerprint", "whose ssh key has this fingerprint"},
 		related:     []string{"user.get_ssh_key", "user.ssh_keys", "user.ssh_keys_for_user"},
-		description: "Look up an SSH key or deploy key by fingerprint and return the owning user. Returns: the key ID, title, public key, creation time, and the owning user (ID, username, name). See also: gitlab_get_ssh_key, gitlab_list_ssh_keys, gitlab_list_ssh_keys_for_user.",
+		description: "Look up an SSH key or deploy key by fingerprint and return the owning user. Returns: the key ID, title, public key, creation time, expiry, last use and usage type, and the whole owning user (profile, sign-in and confirmation times, limits and permissions, identities, and the followers counts when the profile is readable). See also: gitlab_get_ssh_key, gitlab_list_ssh_keys, gitlab_list_ssh_keys_for_user.",
 		overrides:   []toolutil.InputSchemaOverride{toolutil.SchemaPatternOverride("fingerprint", fingerprintPattern)},
 	},
 }

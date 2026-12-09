@@ -470,7 +470,8 @@ func Retry(ctx context.Context, client *gitlabclient.Client, input ActionInput) 
 //
 // The duration, queued duration and coverage come from measures, what GitLab
 // sent for them, because client-go decodes all three as float64 and reads
-// the null of a job that never started as 0.
+// the null of a job that never started as 0. The user's three counts come
+// from measures too, since client-go's User does not model them.
 func ToOutput(j *gl.Job, measures toolutil.JobMeasures) Output {
 	out := Output{
 		ID:             j.ID,
@@ -490,7 +491,7 @@ func ToOutput(j *gl.Job, measures toolutil.JobMeasures) Output {
 		Pipeline:       pipelineObject(j.Pipeline),
 		Project:        projectObject(j.Project),
 		Runner:         runnerObject(j.Runner),
-		User:           userObject(j.User),
+		User:           userObject(j.User, measures.User),
 		Artifacts:      artifactObjects(j.Artifacts),
 		ArtifactsFile:  artifactsFileObject(j.ArtifactsFile),
 	}
@@ -636,7 +637,7 @@ func TriggerJobToOutput(b *gl.TriggerJob, extra toolutil.BridgeExtra) BridgeOutp
 		Coverage:           extra.Coverage,
 		Commit:             commitObject(b.Commit),
 		Pipeline:           pipelineInfoValueObject(b.Pipeline),
-		User:               userObject(b.User),
+		User:               userObject(b.User, extra.User),
 		DownstreamPipeline: pipelineInfoObject(b.DownstreamPipeline),
 		Project:            bridgeProjectObject(extra.Project),
 	}

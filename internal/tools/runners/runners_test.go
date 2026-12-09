@@ -493,6 +493,32 @@ func TestListJobs_Measures_AreWhatGitLabMeasured(t *testing.T) {
 	}
 }
 
+// TestListJobs_UserCounts_AreReadPerJob verifies a runner's jobs publish
+// their users whole, as the job package's handlers do: the keys client-go's
+// User models and, per job in order, the three counts the capture reads,
+// a zero kept as zero and a count GitLab did not send left out.
+func TestListJobs_UserCounts_AreReadPerJob(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, `[`+
+			`{"id":100,"user":{"id":7,"bot":true,"locked":true,"pronouns":"they","followers":0,"following":2,"is_followed":true}},`+
+			`{"id":101,"user":{"id":8}}]`)
+	}))
+	out, err := ListJobs(context.Background(), client, ListJobsInput{RunnerID: 10})
+	if err != nil || len(out.Jobs) != 2 {
+		t.Fatalf("ListJobs() = %+v, %v", out, err)
+	}
+	first := out.Jobs[0].User
+	if first == nil || !first.Bot || !first.Locked || first.Pronouns != "they" ||
+		first.Followers == nil || *first.Followers != 0 || first.Following == nil || *first.Following != 2 ||
+		first.IsFollowed == nil || !*first.IsFollowed {
+		t.Errorf("first job user = %+v, want the whole user with followers 0, following 2, is_followed true", first)
+	}
+	second := out.Jobs[1].User
+	if second == nil || second.ID != 8 || second.Followers != nil || second.Following != nil || second.IsFollowed != nil {
+		t.Errorf("second job user = %+v, want user 8 with no counts", second)
+	}
+}
+
 // TestToJobListOutput_AnAnswerTheReaderCannotHold_IsReported verifies the
 // converter reports a captured answer it cannot pair with the jobs client-go
 // decoded rather than listing them without their measures. It is not
