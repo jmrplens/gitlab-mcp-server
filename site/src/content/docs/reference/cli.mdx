@@ -247,7 +247,7 @@ gitlab-mcp-server --http --gitlab-url=https://gitlab.com,https://gitlab.example.
 
 ### First-call check
 
-`--check` makes the first call a stdio client would make, then exits. It reads the configuration a stdio server reads, writes the same startup lines about it to stderr and applies the same refusals, asks the instance whether it accepts `GITLAB_TOKEN`, builds the catalog with the requests a stdio start sends, and lists its tools over an in-memory session. Everything it sends is a read.
+`--check` makes the first call a stdio client would make, then exits. It reads the configuration a stdio server reads, writes the same startup lines about it to stderr and applies the same refusals, asks the instance whether it accepts `GITLAB_TOKEN`, builds the catalog with the requests a stdio start sends, and lists its tools over an in-memory session. Everything it sends is a read. Since it never opens the stdio transport, the limits only that transport and its sessions read (`GITLAB_MCP_STDIO_MAX_LINE_BYTES`, `GITLAB_MCP_MAX_LISTEN_STREAMS`) are not checked.
 
 ```bash
 gitlab-mcp-server --check

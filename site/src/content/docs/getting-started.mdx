@@ -367,7 +367,15 @@ With the token in place, ask the binary to make the first call a client would ma
 gitlab-mcp-server --check
 ```
 
-It reads the same environment and dotenv files a stdio server reads, asks the instance whether it accepts the token, builds the catalog and lists its tools, then prints the instance, its version, your user, the tier, the tool surface and the number of tools, and exits `0`. When the first call would fail it exits `1` and names the cause on stderr: a missing token, an instance it cannot reach, a token the instance refuses or one without the `read_api` or `api` scope. Run it with the environment your client's entry will give the server, so `GITLAB_URL` too for a self-managed instance. [stdio Server Mode](/gitlab-mcp-server/operations/stdio-server/#checking-the-configuration) has the report and every cause it names.
+It reads the same environment and dotenv files a stdio server reads, asks the instance whether it accepts the token, builds the catalog and lists its tools, then prints the instance, its version, your user, the tier, the tool surface and the number of tools, and exits `0`. When the first call would fail it exits `1` and names the cause on stderr: a missing token, an instance it cannot reach, a token the instance refuses, or a classic token without the `read_api` or `api` scope (a fine-grained token is judged by its grant instead). Run it with the environment your client's entry will give the server, so `GITLAB_URL` too for a self-managed instance. [stdio Server Mode](/gitlab-mcp-server/operations/stdio-server/#checking-the-configuration) has the report and every cause it names.
+
+When your client starts the container image rather than the binary, run the check in the image the same way, with the variables your client's entry passes:
+
+```bash
+docker run --rm -e GITLAB_TOKEN -e GITLAB_URL ghcr.io/jmrplens/gitlab-mcp-server:latest --check
+```
+
+The container never reads `~/.gitlab-mcp-server.env`, so export `GITLAB_TOKEN` and `GITLAB_URL` in the shell first, and add a `-e` for any other variable your client's entry sets. The arguments after the image replace its default `--transport auto`, so the check runs as stdio without `-i`.
 
 ## Install as an Agent Plugin (Cursor / Claude Code / VS Code)
 
@@ -732,7 +740,7 @@ Both GitLab CE (free) and EE (Premium/Ultimate) are fully supported. For EE-excl
 
 ## Verify the setup
 
-Your MCP client starts the server itself when it connects, so there is nothing to launch beforehand; a client that lists its MCP servers shows `gitlab` there once it is running. If it does not, or the first prompt fails, run [`gitlab-mcp-server --check`](#check-the-configuration-before-configuring-a-client) with the same environment: it names what the client's server ran into. Once configured, open your AI client and ask:
+Your MCP client starts the server itself when it connects, so there is nothing to launch beforehand; a client that lists its MCP servers shows `gitlab` there once it is running. If it does not, or the first prompt fails, run [`gitlab-mcp-server --check`](#check-the-configuration-before-configuring-a-client) with the same environment, or its container form when your client runs the image: it names what the client's server ran into. Once configured, open your AI client and ask:
 
 ```text translated
 Who am I on GitLab?

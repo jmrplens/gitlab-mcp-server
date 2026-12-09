@@ -369,7 +369,15 @@ Con el token en su sitio, pide al binario que haga la primera llamada que haría
 gitlab-mcp-server --check
 ```
 
-Lee el mismo entorno y los mismos archivos dotenv que lee un servidor stdio, pregunta a la instancia si acepta el token, construye el catálogo y lista sus herramientas, e imprime la instancia, su versión, tu usuario, el tier, la superficie de herramientas y el número de herramientas, y sale con `0`. Cuando la primera llamada fallaría, sale con `1` y nombra la causa en stderr: un token que falta, una instancia que no alcanza, un token que la instancia rechaza o uno sin el scope `read_api` o `api`. Ejecútalo con el entorno que la entrada de tu cliente dará al servidor, así que también con `GITLAB_URL` para una instancia autogestionada. El [Modo servidor stdio](/gitlab-mcp-server/es/operations/stdio-server/#comprobar-la-configuración) tiene el informe y cada causa que nombra.
+Lee el mismo entorno y los mismos archivos dotenv que lee un servidor stdio, pregunta a la instancia si acepta el token, construye el catálogo y lista sus herramientas, e imprime la instancia, su versión, tu usuario, el tier, la superficie de herramientas y el número de herramientas, y sale con `0`. Cuando la primera llamada fallaría, sale con `1` y nombra la causa en stderr: un token que falta, una instancia que no alcanza, un token que la instancia rechaza, o un token clásico sin el scope `read_api` o `api` (un token fine-grained se juzga por su concesión). Ejecútalo con el entorno que la entrada de tu cliente dará al servidor, así que también con `GITLAB_URL` para una instancia autogestionada. El [Modo servidor stdio](/gitlab-mcp-server/es/operations/stdio-server/#comprobar-la-configuración) tiene el informe y cada causa que nombra.
+
+Cuando tu cliente arranca la imagen de contenedor en lugar del binario, ejecuta la comprobación en la imagen de la misma forma, con las variables que pasa la entrada de tu cliente:
+
+```bash
+docker run --rm -e GITLAB_TOKEN -e GITLAB_URL ghcr.io/jmrplens/gitlab-mcp-server:latest --check
+```
+
+El contenedor nunca lee `~/.gitlab-mcp-server.env`, así que exporta antes `GITLAB_TOKEN` y `GITLAB_URL` en la shell, y añade un `-e` por cada otra variable que fije la entrada de tu cliente. Los argumentos tras la imagen sustituyen su `--transport auto` predeterminado, así que la comprobación se ejecuta como stdio sin `-i`.
 
 ## Instalar como Agent Plugin (Cursor / Claude Code / VS Code)
 
@@ -734,7 +742,7 @@ Tanto GitLab CE (gratuito) como EE (Premium/Ultimate) son totalmente compatibles
 
 ## Verificar la configuración
 
-Tu cliente MCP arranca el servidor por su cuenta cuando se conecta, así que no hay nada que lanzar antes; un cliente que liste sus servidores MCP muestra ahí `gitlab` en cuanto está en marcha. Si no lo muestra, o el primer prompt falla, ejecuta [`gitlab-mcp-server --check`](#comprobar-la-configuración-antes-de-configurar-un-cliente) con el mismo entorno: nombra lo que encontró el servidor del cliente. Una vez configurado, abre tu cliente de IA y pregunta:
+Tu cliente MCP arranca el servidor por su cuenta cuando se conecta, así que no hay nada que lanzar antes; un cliente que liste sus servidores MCP muestra ahí `gitlab` en cuanto está en marcha. Si no lo muestra, o el primer prompt falla, ejecuta [`gitlab-mcp-server --check`](#comprobar-la-configuración-antes-de-configurar-un-cliente) con el mismo entorno, o su forma de contenedor cuando tu cliente ejecuta la imagen: nombra lo que encontró el servidor del cliente. Una vez configurado, abre tu cliente de IA y pregunta:
 
 ```text translated
 ¿Quién soy en GitLab?
