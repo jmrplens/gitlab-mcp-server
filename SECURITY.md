@@ -298,8 +298,11 @@ which writes rather than reads.
   stays on the root's volume is not caught, and neither is one onto a second
   volume that cannot name a handle either and carries the same serial number
   (one cloned from the root's, or formatted to its serial), since such a
-  handle offers no other identity of its volume. That is the trade for not
-  refusing every upload from a temporary directory kept on such a volume.
+  handle offers no other identity of its volume. The root's handle is opened
+  when the file is checked, so where neither the root nor the file can be
+  named, the root itself swapped for a junction onto another such volume is
+  not caught either. That is the trade for not refusing every upload from a
+  temporary directory kept on such a volume.
 - **A download never writes through a link planted at its destination.**
   `package.download` writes to a temporary file it creates exclusively
   beside the file `output_path` resolves to, under a random name, and
