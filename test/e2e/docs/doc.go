@@ -34,8 +34,11 @@
 // written: ~/.gitlab-mcp-server.env holding GITLAB_TOKEN alone, the file
 // Getting Started's token step writes (it reads the token from the terminal,
 // so the runner cannot run it), and /etc/gitlab-mcp/team.env holding
-// GITLAB_URL alone, the team file the stdio page names with --env-file. Only
-// a stdio server reads either, so no HTTP block sees them.
+// GITLAB_URL alone, the team file the stdio page names with --env-file. Every
+// start loads the home file, HTTP mode included, but only a stdio server reads
+// GITLAB_TOKEN, and the team file is loaded only by a command that names it
+// with --env-file, which no HTTP block does, so neither changes what an HTTP
+// block runs.
 //
 // The marked blocks of a page run in page order in that reader, each from its
 // own file with `bash -e -o pipefail`, so a failing command ends its block as
