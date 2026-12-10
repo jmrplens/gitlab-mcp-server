@@ -24,6 +24,9 @@ import (
 const (
 	textFileContent   = "package main\n\nfunc hello() string { return \"world\" }\n"
 	binaryFileContent = "%PDF-1.4 fake binary content"
+	// textFileLastLine is the third and last of the text file's lines, as a
+	// line range answers it, without its newline.
+	textFileLastLine = "func hello() string { return \"world\" }"
 )
 
 // The content categories the file reads answer with.
@@ -49,13 +52,20 @@ func createFileBase64(e *harness.Env, s *harness.Session, project fixture.Projec
 }
 
 // assertFileGetClassifies reads the three files through the full read,
-// which classifies each and decodes the text alone.
+// which classifies each and decodes the text alone, and the text file's last
+// line through a line range.
 func assertFileGetClassifies(e *harness.Env, s *harness.Session, params map[string]any, textPath, imagePath, binaryPath string, textCommit fixture.Commit) {
 	e.T.Helper()
 
 	text := harness.Do[files.Output](s, actionRepositoryFileGet, withParams(params, map[string]any{"file_path": textPath}))
 	if text.FileName != "hello.go" || text.ContentCategory != categoryText || text.Content != textFileContent || text.Size != int64(len(textFileContent)) || text.LastCommitID != textCommit.SHA {
 		e.T.Errorf("file get of %s answered %+v, want the text file of %d bytes last written by %s", textPath, text, len(textFileContent), textCommit.ShortID)
+	}
+	// The server cuts the range from the same answer, so the size and the
+	// sha256 still describe the whole file.
+	ranged := harness.Do[files.Output](s, actionRepositoryFileGet, withParams(params, map[string]any{"file_path": textPath, "start_line": 3, "end_line": 3}))
+	if ranged.Content != textFileLastLine || ranged.StartLine != 3 || ranged.EndLine != 3 || ranged.TotalLines != 3 || ranged.Size != text.Size || ranged.SHA256 != text.SHA256 {
+		e.T.Errorf("file get of %s lines 3 to 3 answered %+v, want %q as lines 3 to 3 of 3 with the whole file's size and sha256", textPath, ranged, textFileLastLine)
 	}
 	image := harness.Do[files.Output](s, actionRepositoryFileGet, withParams(params, map[string]any{"file_path": imagePath}))
 	if image.ContentCategory != categoryImage || image.Content != "" || image.Size == 0 {

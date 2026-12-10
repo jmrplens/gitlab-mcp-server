@@ -16,6 +16,7 @@ import (
 	"net/http"
 	"net/url"
 	"reflect"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -402,6 +403,170 @@ func TestFileGet_TextContentCategory(t *testing.T) {
 	}
 	if out.ImageData != nil {
 		t.Error("ImageData should be nil for text files")
+	}
+}
+
+// fileAnswer returns a handler that answers every request with the file
+// named name holding content, base64-encoded as GitLab sends it, and counts
+// the requests it was sent.
+func fileAnswer(name, content string, requests *atomic.Int32) http.HandlerFunc {
+	b64 := base64.StdEncoding.EncodeToString([]byte(content))
+	return func(w http.ResponseWriter, _ *http.Request) {
+		requests.Add(1)
+		testutil.RespondJSON(w, http.StatusOK, `{
+			"file_name":"`+name+`",
+			"file_path":"`+name+`",
+			"size":`+strconv.Itoa(len(content))+`,
+			"encoding":"base64",
+			"content":"`+b64+`",
+			"content_sha256":"whole-file-sha",
+			"ref":"main",
+			"blob_id":"blob1",
+			"commit_id":"abc123",
+			"last_commit_id":"abc123"
+		}`)
+	}
+}
+
+// TestFileGet_LineRange_ReturnsTheLinesAsked holds repository.file_get's
+// start_line and end_line to the part of the file they name: 1-based and
+// inclusive, either one open, an end past the last line ending the range
+// there, a file with no final newline or with CRLF line ends cut on its own
+// lines, and no range at all answering the whole file with no range stated.
+// Size and content_sha256 keep describing the whole file in every case.
+func TestFileGet_LineRange_ReturnsTheLinesAsked(t *testing.T) {
+	const fourLines = "one\ntwo\nthree\nfour\n"
+	tests := []struct {
+		name       string
+		content    string
+		start, end int
+		want       string
+		wantStart  int
+		wantEnd    int
+		wantTotal  int
+	}{
+		{name: "no range reads the whole file", content: fourLines, want: fourLines},
+		{name: "middle lines", content: fourLines, start: 2, end: 3, want: "two\nthree", wantStart: 2, wantEnd: 3, wantTotal: 4},
+		{name: "start only runs to the last line", content: fourLines, start: 3, want: "three\nfour", wantStart: 3, wantEnd: 4, wantTotal: 4},
+		{name: "end only starts at the first line", content: fourLines, end: 2, want: "one\ntwo", wantStart: 1, wantEnd: 2, wantTotal: 4},
+		{name: "first line alone", content: fourLines, start: 1, end: 1, want: "one", wantStart: 1, wantEnd: 1, wantTotal: 4},
+		{name: "last line alone", content: fourLines, start: 4, end: 4, want: "four", wantStart: 4, wantEnd: 4, wantTotal: 4},
+		{name: "end past the last line ends there", content: fourLines, start: 3, end: 99, want: "three\nfour", wantStart: 3, wantEnd: 4, wantTotal: 4},
+		{name: "no final newline", content: "x\ny", start: 2, end: 2, want: "y", wantStart: 2, wantEnd: 2, wantTotal: 2},
+		{name: "CRLF line ends", content: "a\r\nb\r\nc\r\n", start: 2, end: 3, want: "b\r\nc", wantStart: 2, wantEnd: 3, wantTotal: 3},
+		{name: "empty lines count", content: "\n\nz\n", start: 2, end: 3, want: "\nz", wantStart: 2, wantEnd: 3, wantTotal: 3},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var requests atomic.Int32
+			client := testutil.NewTestClient(t, fileAnswer(testFileMainGo, tt.content, &requests))
+			out, err := Get(context.Background(), client, GetInput{
+				ProjectID: "42", FilePath: testFileMainGo, Ref: "main", StartLine: tt.start, EndLine: tt.end,
+			})
+			if err != nil {
+				t.Fatalf("Get() unexpected error: %v", err)
+			}
+			if out.Content != tt.want {
+				t.Errorf("Content = %q, want %q", out.Content, tt.want)
+			}
+			if out.StartLine != tt.wantStart || out.EndLine != tt.wantEnd || out.TotalLines != tt.wantTotal {
+				t.Errorf("range = %d-%d of %d, want %d-%d of %d",
+					out.StartLine, out.EndLine, out.TotalLines, tt.wantStart, tt.wantEnd, tt.wantTotal)
+			}
+			if out.Size != int64(len(tt.content)) || out.SHA256 != "whole-file-sha" {
+				t.Errorf("size, sha = %d, %q; want the whole file's %d, %q", out.Size, out.SHA256, len(tt.content), "whole-file-sha")
+			}
+			if got := requests.Load(); got != 1 {
+				t.Errorf("requests sent = %d, want 1", got)
+			}
+		})
+	}
+}
+
+// TestFileGet_LineRange_OutsideTheFile_IsRefused holds a range that starts
+// after the file's last line, an empty file included, to a refusal naming
+// start_line and the file's line count, rather than an empty answer a model
+// would read as the lines being blank. A range given by end_line alone over
+// an empty file is refused as an empty file, without naming the start_line
+// the caller never sent, and a one-line file is counted as "1 line".
+func TestFileGet_LineRange_OutsideTheFile_IsRefused(t *testing.T) {
+	tests := []struct {
+		name       string
+		content    string
+		start, end int
+		wantText   []string
+		notText    []string
+	}{
+		{name: "start after the last line", content: "one\ntwo\n", start: 3, wantText: []string{"start_line 3", "has 2 lines"}},
+		{name: "start after a one-line file", content: "one\n", start: 2, wantText: []string{"start_line 2", "has 1 line"}, notText: []string{"1 lines"}},
+		{name: "empty file", content: "", start: 1, wantText: []string{"start_line 1", "has 0 lines"}},
+		{name: "end only on an empty file", content: "", end: 5, wantText: []string{"file is empty (0 lines)", "Leave start_line and end_line out"}, notText: []string{"start_line 1"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var requests atomic.Int32
+			client := testutil.NewTestClient(t, fileAnswer(testFileMainGo, tt.content, &requests))
+			_, err := Get(context.Background(), client, GetInput{ProjectID: "42", FilePath: testFileMainGo, Ref: "main", StartLine: tt.start, EndLine: tt.end})
+			if err == nil {
+				t.Fatal("Get() error = nil, want a refusal of the range")
+			}
+			for _, want := range tt.wantText {
+				if !strings.Contains(err.Error(), want) {
+					t.Errorf("Get() error = %q, want it to contain %q", err, want)
+				}
+			}
+			for _, unwanted := range tt.notText {
+				if strings.Contains(err.Error(), unwanted) {
+					t.Errorf("Get() error = %q, want it not to contain %q", err, unwanted)
+				}
+			}
+		})
+	}
+}
+
+// TestFileGet_LineRange_InvalidRange_RefusedBeforeAnyRequest holds the
+// ranges that no file can answer, a negative line, an end before the start,
+// and a range over a file read as an image or a binary, to a refusal naming
+// the parameters that sends GitLab nothing.
+func TestFileGet_LineRange_InvalidRange_RefusedBeforeAnyRequest(t *testing.T) {
+	tests := []struct {
+		name       string
+		filePath   string
+		start, end int
+		wantText   []string
+	}{
+		{name: "negative start", filePath: testFileMainGo, start: -1, wantText: []string{"start_line", "1-based"}},
+		{name: "negative end", filePath: testFileMainGo, end: -2, wantText: []string{"end_line", "1-based"}},
+		{name: "end before start", filePath: testFileMainGo, start: 5, end: 4, wantText: []string{"end_line", "start_line"}},
+		{name: "image file", filePath: "assets/logo.png", start: 1, wantText: []string{"start_line", "image"}},
+		{name: "binary file", filePath: "bin/tool.exe", end: 3, wantText: []string{"end_line", "binary"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+			_, err := Get(context.Background(), client, GetInput{
+				ProjectID: "42", FilePath: tt.filePath, Ref: "main", StartLine: tt.start, EndLine: tt.end,
+			})
+			if err == nil {
+				t.Fatal("Get() error = nil, want a refusal before any request")
+			}
+			for _, want := range tt.wantText {
+				if !strings.Contains(err.Error(), want) {
+					t.Errorf("Get() error = %q, want it to contain %q", err, want)
+				}
+			}
+		})
+	}
+}
+
+// TestFileGet_LineRange_CarriesTheCallersContext holds the read a ranged
+// repository.file_get sends to the handler's context.
+func TestFileGet_LineRange_CarriesTheCallersContext(t *testing.T) {
+	ctx, client := testutil.CancelOnArrival(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	})
+	if _, err := Get(ctx, client, GetInput{ProjectID: "42", FilePath: testFileMainGo, Ref: "main", StartLine: 2, EndLine: 3}); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Get() error = %v, want context.Canceled", err)
 	}
 }
 
@@ -1666,6 +1831,74 @@ func TestFormatOutputMarkdown(t *testing.T) {
 
 		if got != want {
 			t.Errorf("card mismatch:\ngot:\n%s\nwant:\n%s", got, want)
+		}
+	})
+
+	t.Run("a line range names its lines and says what describes the whole file", func(t *testing.T) {
+		got := FormatOutputMarkdown(Output{
+			FileName:   "main.go",
+			FilePath:   "src/main.go",
+			Size:       1024,
+			SHA256:     "sha256val",
+			Content:    "func main() {}",
+			StartLine:  3,
+			EndLine:    3,
+			TotalLines: 40,
+		})
+
+		want := "## File: src/main.go\n\n" +
+			"- **Name**: main.go\n" +
+			"- **Size (bytes)**: 1024\n" +
+			"- **SHA-256**: `sha256val`\n" +
+			"- **Executable**: ❌\n" +
+			"- **Lines**: 3 to 3 of 40\n" +
+			"\n### Content\n\n" +
+			"```go\nfunc main() {}\n```\n" +
+			"\nThe content is lines 3 to 3 of 40 of the file. The size and SHA-256 above describe the whole file.\n" +
+			"\n---\n\U0001F4A1 **Next steps:**\n" +
+			"- Use action 'repository.file_get' to read another part of the file with start_line and end_line\n" +
+			strings.TrimPrefix(fileCardHints, "\n---\n\U0001F4A1 **Next steps:**\n")
+
+		if got != want {
+			t.Errorf("card mismatch:\ngot:\n%s\nwant:\n%s", got, want)
+		}
+	})
+
+	// A range of one blank line cuts to an empty content, and the card's fence
+	// writes nothing for an empty body, so the card must say the line is blank
+	// rather than leave a model reading only the Markdown to guess.
+	t.Run("a range of one blank line says the line is blank", func(t *testing.T) {
+		cut, err := cutLines("a\n\nc\n", 2, 2)
+		if err != nil {
+			t.Fatalf("cutLines: %v", err)
+		}
+		got := FormatOutputMarkdown(Output{
+			FilePath:   "notes.txt",
+			Size:       5,
+			Content:    cut.content,
+			StartLine:  cut.start,
+			EndLine:    cut.end,
+			TotalLines: cut.total,
+		})
+
+		want := "## File: notes.txt\n\n" +
+			"- **Size (bytes)**: 5\n" +
+			"- **Executable**: ❌\n" +
+			"- **Lines**: 2 to 2 of 3\n" +
+			"\nLine 2 is blank.\n" +
+			"\nThe content is lines 2 to 2 of 3 of the file. The size and SHA-256 above describe the whole file.\n" +
+			"\n---\n\U0001F4A1 **Next steps:**\n" +
+			"- Use action 'repository.file_get' to read another part of the file with start_line and end_line\n" +
+			strings.TrimPrefix(fileCardHints, "\n---\n\U0001F4A1 **Next steps:**\n")
+
+		if got != want {
+			t.Errorf("card mismatch:\ngot:\n%s\nwant:\n%s", got, want)
+		}
+	})
+
+	t.Run("blank lines past one name their span", func(t *testing.T) {
+		if got, want := blankRangeText(Output{StartLine: 4, EndLine: 6}), "Lines 4 to 6 are blank."; got != want {
+			t.Errorf("blankRangeText = %q, want %q", got, want)
 		}
 	})
 
