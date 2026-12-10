@@ -11,7 +11,14 @@ package toolutil
 import (
 	"os"
 	"strconv"
+
+	"golang.org/x/sys/unix"
 )
+
+// searchOnlyOpen is the access [openRootDir] opens a directory above an
+// allowed root with: O_PATH, a descriptor only to look names up in, which
+// needs search permission on the directory and not read permission.
+const searchOnlyOpen = unix.O_PATH
 
 // descriptorPath names the file f holds. The /proc/self/fd link follows the
 // file itself, not the path it was opened by, so a directory above it swapped

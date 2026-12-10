@@ -269,6 +269,37 @@ func TestOpenRootDir_ALinkAboveTheRoot_IsRefused(t *testing.T) {
 	opens("/")
 }
 
+// TestOpenRootDir_AParentThatCanOnlyBeSearched_OpensTheRoot verifies the walk
+// to an allowed directory asks of a directory above it only what a path
+// lookup does, search permission, so a root below a parent its user may
+// search but not read is opened and named as it was before the walk.
+func TestOpenRootDir_AParentThatCanOnlyBeSearched_OpensTheRoot(t *testing.T) {
+	if searchOnlyOpen == os.O_RDONLY {
+		t.Skip("this platform has no search-only open, so a parent that cannot be read leaves the root unnamed")
+	}
+	if os.Geteuid() == 0 {
+		t.Skip("the superuser reads every directory, so a parent it may only search cannot be made")
+	}
+	base, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	parent := filepath.Join(base, "parent")
+	root := filepath.Join(parent, "root")
+	if err = os.MkdirAll(root, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.Chmod(parent, 0o100); err != nil { //nolint:gosec // A directory its owner may search but not read is the fixture.
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(parent, 0o700) }) //nolint:gosec // Restores the owner's own access so the test's directory can be removed.
+	d, err := openRootDir(root)
+	if err != nil {
+		t.Fatalf("openRootDir(%s) below a parent that can only be searched error = %v, want the directory opened", root, err)
+	}
+	_ = d.Close()
+}
+
 // changeAfterTheCheck makes the stat [checkImportArchive] runs on archive
 // report the regular file it holds and then lets change act on the path,
 // which is the window between an import archive's checks and its open that a

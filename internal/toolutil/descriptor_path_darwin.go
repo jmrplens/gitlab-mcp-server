@@ -72,6 +72,11 @@ func rootNameStandsFor(d *os.File, name, root string) (string, bool) {
 	return name, true
 }
 
+// searchOnlyOpen is the access [openRootDir] opens a directory above an
+// allowed root with: O_SEARCH, a descriptor only to look names up in, which
+// needs search permission on the directory and not read permission.
+const searchOnlyOpen = unix.O_SEARCH
+
 // pcCaseSensitive is _PC_CASE_SENSITIVE of <sys/unistd.h>, the pathconf
 // question whose answer is 1 on a case-sensitive volume and 0 on one that
 // ignores case. golang.org/x/sys/unix does not define it.

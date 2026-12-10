@@ -18,6 +18,12 @@ func descriptorPath(*os.File) (name string, known bool, err error) {
 	return "", false, nil
 }
 
+// searchOnlyOpen is the access [openRootDir] opens a directory above an
+// allowed root with on a Unix system other than Linux and macOS: reading,
+// since no search-only open is common to them, so a directory there that can
+// be searched but not read leaves the root unnamed.
+const searchOnlyOpen = os.O_RDONLY
+
 // rootNameStandsFor is never asked here, since no descriptor is named, and
 // answers nothing.
 func rootNameStandsFor(*os.File, string, string) (string, bool) {

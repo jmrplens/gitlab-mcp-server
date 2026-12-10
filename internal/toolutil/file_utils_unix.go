@@ -61,12 +61,23 @@ func openLeafNoFollow(path string) (*os.File, error) {
 // followed. The descriptor is then the directory the root's own names reach,
 // and the name it gives is the root's, never that of a directory a link led
 // to, which on macOS can differ from the root's only in case and on a
-// case-sensitive volume, or across a mount, be another directory.
+// case-sensitive volume, or across a mount, be another directory. A
+// directory above the root is opened only to look names up in
+// ([searchOnlyOpen]), so the walk asks of it no more than a path lookup
+// would, search permission and not read permission; the root itself is
+// opened for reading, as it was before the walk.
 func openRootDir(root string) (*os.File, error) {
-	const flags = unix.O_RDONLY | unix.O_DIRECTORY | unix.O_NOFOLLOW | unix.O_NONBLOCK | unix.O_CLOEXEC
+	const (
+		above = searchOnlyOpen | unix.O_DIRECTORY | unix.O_NOFOLLOW | unix.O_CLOEXEC
+		dir   = unix.O_RDONLY | unix.O_DIRECTORY | unix.O_NOFOLLOW | unix.O_NONBLOCK | unix.O_CLOEXEC
+	)
 	fd := unix.AT_FDCWD
 	names := append([]string{"/"}, strings.FieldsFunc(root, func(r rune) bool { return r == '/' })...)
-	for _, name := range names {
+	for i, name := range names {
+		flags := above
+		if i == len(names)-1 {
+			flags = dir
+		}
 		next, err := unix.Openat(fd, name, flags, 0)
 		if fd != unix.AT_FDCWD {
 			_ = unix.Close(fd)
