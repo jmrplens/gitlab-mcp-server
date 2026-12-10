@@ -45,6 +45,15 @@ func openLeafNoFollow(path string) (*os.File, error) {
 	return os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0) // the caller resolves the path through symlinks and confines it to the allowed directories
 }
 
+// openRootDir opens the allowed directory root to name it, and refuses
+// anything else. An allowed directory replaced by a FIFO since it was
+// resolved would hold a plain open for reading until a writer came, before
+// any check on what it opened could run; O_DIRECTORY refuses it in the open
+// itself, and O_NONBLOCK keeps the open from waiting in any case.
+func openRootDir(root string) (*os.File, error) {
+	return os.OpenFile(root, os.O_RDONLY|syscall.O_DIRECTORY|syscall.O_NONBLOCK, 0) // root is an allowed directory, resolved through symlinks
+}
+
 // createNewLeafNoFollow creates path for writing, readable by the owner alone,
 // and refuses anything already there, a symlink at the leaf included.
 //

@@ -265,6 +265,37 @@ which writes rather than reads.
   outside those roots is refused. `package.download` resolves its destination
   again after creating parent directories, so a symlink planted underneath a
   directory the call just made cannot decide where the bytes go.
+- **A file read is held to the roots after it is opened, not only before.**
+  On Linux and macOS an upload or an import archive is opened with
+  `O_NOFOLLOW`, so the open itself refuses a link at the file; Windows has no
+  such flag, and its open follows one that a swap put there after the check,
+  so there the check after the open is what holds the file. On every platform
+  that can, the file the open reached is named from the open handle
+  (`/proc/self/fd` on Linux, `fcntl(F_GETPATH)` on macOS,
+  `GetFinalPathNameByHandle` on Windows) and refused when that name lies
+  outside the roots, and on macOS a handle `F_GETPATH` cannot name is refused.
+  That is what catches a directory above the file swapped for a symlink, or on
+  Windows a junction, between the check and the open, which somebody able to
+  write in a root (the temporary directory always is one) could otherwise use
+  to have another file read in its place. A root
+  reached through a subst or mapped drive is compared under the name its own
+  handle gives as well, so a file that never left it is not refused. When a
+  Windows volume cannot name the file's handle (a RAM disk such as ImDisk and
+  some virtual and network drivers answer `ERROR_INVALID_FUNCTION` or
+  `ERROR_NOT_SUPPORTED` for every handle, and a volume mounted at a folder
+  rather than a drive letter can answer `ERROR_PATH_NOT_FOUND`), the root that
+  holds the file's path is asked instead. When that root can be named, the
+  file reached a volume the root is not on and is refused. When it cannot, the
+  file is accepted only if it lies on the root's volume, by the volume serial
+  number of a handle of each, and is then held by the checks on its path and
+  its handle alone, as it is on Linux without `/proc` and on the platforms
+  that cannot name a descriptor. A swap onto a volume with another serial
+  number is refused, whether or not that volume can name a handle; a swap that
+  stays on the root's volume is not caught, and neither is one onto a second
+  volume that cannot name a handle either and carries the same serial number
+  (one cloned from the root's, or formatted to its serial), since such a
+  handle offers no other identity of its volume. That is the trade for not
+  refusing every upload from a temporary directory kept on such a volume.
 - **A download never writes through a link planted at its destination.**
   `package.download` writes to a temporary file it creates exclusively
   beside the file `output_path` resolves to, under a random name, and

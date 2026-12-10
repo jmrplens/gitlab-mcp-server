@@ -5,7 +5,18 @@
 
 package toolutil
 
-import "testing"
+import (
+	"context"
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"golang.org/x/sys/windows"
+)
 
 // TestFinalPathName_WritesTheFormEvalSymlinksGives verifies the name
 // GetFinalPathNameByHandle returns is written as filepath.EvalSymlinks writes
@@ -31,4 +42,268 @@ func TestFinalPathName_WritesTheFormEvalSymlinksGives(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestOpenAndValidateFile_FromASubstDrive_IsAccepted verifies an upload and
+// an import archive read from a subst drive whose allowed root is on that
+// drive are accepted. GetFinalPathNameByHandle names the file on the drive the
+// letter stands for, while filepath.EvalSymlinks keeps the letter, so the
+// descriptor's name lies outside the root as its path resolves; the root is
+// held under the name a descriptor of it gives as well, which is the same
+// drive the file's descriptor names.
+func TestOpenAndValidateFile_FromASubstDrive_IsAccepted(t *testing.T) {
+	drive := substDrive(t, t.TempDir())
+	acceptedFromRootOnDrive(t, filepath.Join(drive+`\`, "allowed"))
+}
+
+// TestOpenAndValidateFile_FromAMappedNetworkDrive_IsAccepted verifies the
+// same for a drive letter mapped to a network share: the handle of a file on
+// it is named as \\?\UNC\server\share\..., written back as \\server\share\...,
+// which no root written with the letter starts with. The share is the
+// administrative share of the temp directory's own volume on this machine,
+// which an elevated session (a GitHub-hosted runner's) can map; a session
+// that cannot skips.
+func TestOpenAndValidateFile_FromAMappedNetworkDrive_IsAccepted(t *testing.T) {
+	dir := t.TempDir()
+	volume := filepath.VolumeName(dir)
+	if len(volume) != 2 || volume[1] != ':' {
+		t.Skipf("the temp directory %s is not on a drive letter to share", dir)
+	}
+	drive := mappedDrive(t, `\\localhost\`+volume[:1]+`$`)
+	acceptedFromRootOnDrive(t, filepath.Join(drive+dir[len(volume):], "allowed"))
+}
+
+// TestDescriptorOnRootVolume_TellsTheVolumeOfTheFileFromTheRoots verifies a
+// file is told to lie on the volume of the directory that holds it, by the
+// volume serial number of a handle of each, also when it was opened through a
+// subst drive that stands for that directory, and that a root that cannot be
+// opened or a file whose handle is closed tells no volume, which refuses the
+// file.
+func TestDescriptorOnRootVolume_TellsTheVolumeOfTheFileFromTheRoots(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "upload.bin")
+	if err := os.WriteFile(path, []byte("on a volume"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = f.Close() }()
+
+	if same, sameErr := descriptorOnRootVolume(f, dir); sameErr != nil || !same {
+		t.Errorf("descriptorOnRootVolume(%s) = %v, %v; want the file on its directory's volume", dir, same, sameErr)
+	}
+	if same, sameErr := descriptorOnRootVolume(f, filepath.Join(dir, "missing")); sameErr == nil || same {
+		t.Errorf("descriptorOnRootVolume(missing) = %v, %v; want no volume told", same, sameErr)
+	}
+
+	closed, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = closed.Close()
+	if same, sameErr := descriptorOnRootVolume(closed, dir); sameErr == nil || same {
+		t.Errorf("descriptorOnRootVolume(closed) = %v, %v; want no volume told", same, sameErr)
+	}
+
+	t.Run("through a subst drive", func(t *testing.T) {
+		drive := substDrive(t, dir)
+		through, openErr := os.Open(drive + `\upload.bin`)
+		if openErr != nil {
+			t.Fatal(openErr)
+		}
+		defer func() { _ = through.Close() }()
+		if same, sameErr := descriptorOnRootVolume(through, dir); sameErr != nil || !same {
+			t.Errorf("descriptorOnRootVolume(%s) = %v, %v; want the file on its directory's volume", dir, same, sameErr)
+		}
+	})
+}
+
+// TestDescriptorOnRootVolume_RootOnAnotherOrNoVolume_RefusesTheFile verifies
+// a file is not told to lie on the root's volume when the root's handle tells
+// a different volume serial number, which is what a junction swapped in above
+// the file onto a second volume leaves, or tells none at all, since only
+// matching serials accept a file whose handle could not be named.
+func TestDescriptorOnRootVolume_RootOnAnotherOrNoVolume_RefusesTheFile(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "upload.bin")
+	if err := os.WriteFile(path, []byte("on a volume"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = f.Close() }()
+	errNoVolume := errors.New("no volume to tell")
+
+	cases := []struct {
+		name    string
+		root    func() (uint32, error)
+		wantErr error
+	}{
+		{name: "a root on another volume", root: func() (uint32, error) { return 2, nil }},
+		{name: "a root with no volume to tell", root: func() (uint32, error) { return 0, errNoVolume }, wantErr: errNoVolume},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var asked []string
+			stubVolumeSerial(t, func(h *os.File) (uint32, error) {
+				if h == f {
+					asked = append(asked, "file")
+					return 1, nil
+				}
+				asked = append(asked, h.Name())
+				return tc.root()
+			})
+			same, sameErr := descriptorOnRootVolume(f, dir)
+			if same || !errors.Is(sameErr, tc.wantErr) {
+				t.Errorf("descriptorOnRootVolume(%s) = %v, %v; want false, %v", dir, same, sameErr, tc.wantErr)
+			}
+			if want := []string{"file", dir}; !slices.Equal(asked, want) {
+				t.Errorf("volume serial asked of %q, want of %q: the file's handle, then the root's", asked, want)
+			}
+		})
+	}
+}
+
+// stubVolumeSerial replaces handleVolumeSerial with serial until the test ends.
+func stubVolumeSerial(t *testing.T, serial func(*os.File) (uint32, error)) {
+	t.Helper()
+	saved := handleVolumeSerial
+	handleVolumeSerial = serial
+	t.Cleanup(func() { handleVolumeSerial = saved })
+}
+
+// acceptedFromRootOnDrive makes allowed, a directory on a drive letter that
+// stands for another name, the only allowed root, and verifies an upload and
+// an import archive read from it are accepted.
+func acceptedFromRootOnDrive(t *testing.T, allowed string) {
+	t.Helper()
+	if err := os.Mkdir(allowed, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	pointTempDirAt(t, allowed)
+	t.Setenv(UploadDirAllowlistEnv, "")
+	t.Setenv(ImportArchiveAllowlistEnv, "")
+
+	cases := []struct {
+		name string
+		leaf string
+		open func(path string) (*os.File, error)
+	}{
+		{
+			name: "an upload",
+			leaf: "upload.bin",
+			open: func(path string) (*os.File, error) {
+				f, _, err := OpenAndValidateFile(path, 0)
+				return f, err
+			},
+		},
+		{name: "an import archive", leaf: "export.tar.gz", open: OpenImportArchive},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			path := filepath.Join(allowed, tc.leaf)
+			if err := os.WriteFile(path, []byte("from a drive letter"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			logWhetherTheNamesDiffer(t, path)
+			f, err := tc.open(path)
+			if err != nil {
+				t.Fatalf("open(%s) error = %v, want the file", path, err)
+			}
+			_ = f.Close()
+		})
+	}
+}
+
+// substDrive makes the first free drive letter from Z down stand for dir with
+// subst, removes it when the test ends, and returns it as "X:". A runner with
+// no free letter skips the test, since nothing else stands in for one.
+func substDrive(t *testing.T, dir string) string {
+	t.Helper()
+	return driveLetterFor(t, "a subst",
+		func(ctx context.Context, drive string) *exec.Cmd {
+			return exec.CommandContext(ctx, "subst", drive, dir)
+		},
+		func(ctx context.Context, drive string) *exec.Cmd {
+			return exec.CommandContext(ctx, "subst", drive, "/D")
+		})
+}
+
+// mappedDrive maps the first free drive letter from Z down to share with net
+// use, removes the mapping when the test ends, and returns it as "X:". A
+// session that cannot map the share, or has no free letter, skips the test.
+func mappedDrive(t *testing.T, share string) string {
+	t.Helper()
+	return driveLetterFor(t, "a mapped network",
+		func(ctx context.Context, drive string) *exec.Cmd {
+			return exec.CommandContext(ctx, "net", "use", drive, share, "/persistent:no")
+		},
+		func(ctx context.Context, drive string) *exec.Cmd {
+			return exec.CommandContext(ctx, "net", "use", drive, "/delete", "/y")
+		})
+}
+
+// driveLetterFor runs the command mount builds for the first drive letter from
+// Z down that GetLogicalDrives does not report in use, runs the one unmount
+// builds for that letter when the test ends, and returns the letter as "X:".
+// The test skips when no letter is free or the command fails for the free one:
+// the letter is not the cause then, and every other letter would fail the same
+// way (net use waiting seconds on a share it cannot map), so nothing is gained
+// by trying them; kind names the drive in the skip.
+func driveLetterFor(t *testing.T, kind string, mount, unmount func(ctx context.Context, drive string) *exec.Cmd) string {
+	t.Helper()
+	inUse, err := windows.GetLogicalDrives()
+	if err != nil {
+		t.Skipf("GetLogicalDrives: %v; cannot pick a free letter to make %s drive with", err, kind)
+	}
+	for letter := 'Z'; letter >= 'H'; letter-- {
+		if inUse&(uint32(1)<<(letter-'A')) != 0 {
+			continue
+		}
+		drive := string(letter) + ":"
+		mounted := mount(t.Context(), drive)
+		if out, mountErr := mounted.CombinedOutput(); mountErr != nil {
+			t.Skipf("cannot make %s drive: %s: %v: %s", kind, mounted, mountErr, out)
+		}
+		t.Cleanup(func() {
+			// t.Context() is already canceled when a cleanup runs.
+			unmounted := unmount(context.Background(), drive)
+			if out, unmountErr := unmounted.CombinedOutput(); unmountErr != nil {
+				t.Errorf("%s: %v: %s", unmounted, unmountErr, out)
+			}
+		})
+		return drive
+	}
+	t.Skipf("no free drive letter to make %s drive with", kind)
+	return ""
+}
+
+// logWhetherTheNamesDiffer says whether the descriptor of path names it apart
+// from the name its path resolves to, which is what makes the case above more
+// than an ordinary upload: a Windows release that named both alike would
+// still pass it, proving less.
+func logWhetherTheNamesDiffer(t *testing.T, path string) {
+	t.Helper()
+	canonical, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = f.Close() }()
+	name, known, err := descriptorPath(f)
+	if err != nil || !known {
+		t.Fatalf("descriptorPath(%s) = %q, %v, %v; want the file named", path, name, known, err)
+	}
+	if strings.EqualFold(name, canonical) {
+		t.Logf("the descriptor names %s as its path resolves, so the drive was not told apart", canonical)
+		return
+	}
+	t.Logf("the descriptor names %s, its path resolves to %s", name, canonical)
 }
