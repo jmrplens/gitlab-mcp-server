@@ -263,8 +263,10 @@ func (j *joiner) vocabulary() finegrained.Table {
 		for _, raw := range assignable.Permissions {
 			entry.Permissions = append(entry.Permissions, j.permIndex[raw])
 		}
+		entry.When = j.offerings(&assignable, entry.Boundaries)
 		table.Assignables = append(table.Assignables, entry)
 	}
+	table.Named = namedAssignables(permissions, granular, table.Assignables)
 	if public := granular.PublicAnonymous; public != nil {
 		table.PublicKnown = true
 		table.PublicAnonymous[finegrained.PublicProject] = j.bitset(public.Project, len(permissions))

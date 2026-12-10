@@ -279,7 +279,20 @@ which writes rather than reads.
   write in a root (the temporary directory always is one) could otherwise use
   to have another file read in its place. A root
   reached through a subst or mapped drive is compared under the name its own
-  handle gives as well, so a file that never left it is not refused. When a
+  handle gives as well, so a file that never left it is not refused. The roots
+  are read, and each one named from a handle of it, before the file's path
+  resolves, and the file opened is compared with those names: a root swapped
+  for a link after that reading is not named again, so the file the link leads
+  to lies outside it. Off Windows the handle a root is named from is opened by
+  walking its resolved path from `/` one name at a time without following a
+  link, so a link swapped in for the root, or for a directory above it, fails
+  that open and leaves the root unnamed, and a handle's name is kept only when
+  it is the root's own resolved path (on macOS, also one that differs from it
+  only in case, when the volume answers that it ignores case); a root that was
+  a link while it was named, even one put back before the file's path
+  resolved, is therefore not named where the link led. On Windows, where a
+  drive letter's handle names another path, a root that was a junction at
+  that moment is not told apart. When a
   Windows volume cannot name the file's handle (a RAM disk such as ImDisk and
   some virtual and network drivers answer `ERROR_INVALID_FUNCTION` or
   `ERROR_NOT_SUPPORTED` for every handle, and a volume mounted at a folder
@@ -294,8 +307,11 @@ which writes rather than reads.
   stays on the root's volume is not caught, and neither is one onto a second
   volume that cannot name a handle either and carries the same serial number
   (one cloned from the root's, or formatted to its serial), since such a
-  handle offers no other identity of its volume. That is the trade for not
-  refusing every upload from a temporary directory kept on such a volume.
+  handle offers no other identity of its volume. The root's handle is opened
+  when the file is checked, so where neither the root nor the file can be
+  named, the root itself swapped for a junction onto another such volume is
+  not caught either. That is the trade for not refusing every upload from a
+  temporary directory kept on such a volume.
 - **A download never writes through a link planted at its destination.**
   `package.download` writes to a temporary file it creates exclusively
   beside the file `output_path` resolves to, under a random name, and

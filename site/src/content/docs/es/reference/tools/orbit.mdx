@@ -120,7 +120,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Herramienta individual**: `gitlab_orbit_exclude_group`
 - **Nivel**: Premium, solo GitLab.com
 - **Token clásico u OAuth**: `api`
-- **Token de grano fino**: Orbit Setting: Update en instancia; Group: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#orbit))
+- **Token de grano fino**: Orbit Setting: Update en instancia (ofrecido solo al administrador y en GitLab Self-Managed); Group: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#orbit))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
 
 | Parámetro    | Tipo     | Requerido | Descripción                                                                                       |
@@ -177,7 +177,7 @@ Además necesita exactamente uno de estos: `namespace_id`; `project_id`; `full_p
 - **Herramienta individual**: `gitlab_orbit_instance_start_trial`
 - **Nivel**: Premium, solo GitLab.com
 - **Token clásico u OAuth**: `api`
-- **Token de grano fino**: Orbit Trial: Start en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#orbit))
+- **Token de grano fino**: Orbit Trial: Start en instancia (ofrecido solo al administrador y en GitLab Self-Managed) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#orbit))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), no idempotente
 
 Sin parámetros.
@@ -312,7 +312,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_orbit_start_trial`
 - **Nivel**: Premium, solo GitLab.com
 - **Token clásico u OAuth**: `api`
-- **Token de grano fino**: Orbit Trial: Start en grupo; Group: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#orbit))
+- **Token de grano fino**: Orbit Trial: Start en grupo (ofrecido solo en GitLab.com); Group: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#orbit))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), no idempotente
 
 | Parámetro    | Tipo     | Requerido | Descripción                                                                           |
@@ -355,7 +355,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_orbit_unexclude_group`
 - **Nivel**: Premium, solo GitLab.com
 - **Token clásico u OAuth**: `api`
-- **Token de grano fino**: Orbit Setting: Update en instancia; Group: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#orbit))
+- **Token de grano fino**: Orbit Setting: Update en instancia (ofrecido solo al administrador y en GitLab Self-Managed); Group: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#orbit))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
 
 | Parámetro    | Tipo     | Requerido | Descripción                                                                               |

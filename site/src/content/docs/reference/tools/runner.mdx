@@ -88,7 +88,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_runner_controller_create`
 - **Tier**: Ultimate
 - **Classic or OAuth token**: `api`
-- **Fine-grained token**: Runner Controller: Create at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#runner))
+- **Fine-grained token**: Runner Controller: Create at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#runner))
 - **Behavior**: writes, not idempotent
 
 | Parameter     | Type                                        | Mandatory | Description                          |
@@ -104,7 +104,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_runner_controller_delete`
 - **Tier**: Ultimate
 - **Classic or OAuth token**: `api`
-- **Fine-grained token**: Runner Controller: Delete at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#runner))
+- **Fine-grained token**: Runner Controller: Delete at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#runner))
 - **Behavior**: writes, destructive (needs confirmation), idempotent
 
 | Parameter       | Type      | Mandatory | Description          |
@@ -119,7 +119,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_runner_controller_get`
 - **Tier**: Ultimate
 - **Classic or OAuth token**: `read_api` (or `api`)
-- **Fine-grained token**: Runner Controller: Read at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#runner))
+- **Fine-grained token**: Runner Controller: Read at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#runner))
 - **Behavior**: read-only, idempotent
 
 | Parameter       | Type      | Mandatory | Description          |
@@ -134,7 +134,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_runner_controller_list`
 - **Tier**: Ultimate
 - **Classic or OAuth token**: `read_api` (or `api`)
-- **Fine-grained token**: Runner Controller: Read at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#runner))
+- **Fine-grained token**: Runner Controller: Read at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#runner))
 - **Behavior**: read-only, idempotent
 
 | Parameter  | Type                     | Mandatory | Description                                                                                                           |
@@ -152,7 +152,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_runner_controller_scope_add_instance`
 - **Tier**: Ultimate
 - **Classic or OAuth token**: `api`
-- **Fine-grained token**: Runner Controller: Update at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#runner))
+- **Fine-grained token**: Runner Controller: Update at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#runner))
 - **Behavior**: writes, not idempotent
 
 | Parameter       | Type      | Mandatory | Description          |
@@ -167,7 +167,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_runner_controller_scope_add_runner`
 - **Tier**: Ultimate
 - **Classic or OAuth token**: `api`
-- **Fine-grained token**: Runner Controller: Update at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#runner))
+- **Fine-grained token**: Runner Controller: Update at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#runner))
 - **Behavior**: writes, not idempotent
 
 | Parameter       | Type      | Mandatory | Description                       |
@@ -183,7 +183,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_runner_controller_scope_list`
 - **Tier**: Ultimate
 - **Classic or OAuth token**: `read_api` (or `api`)
-- **Fine-grained token**: Runner Controller: Read at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#runner))
+- **Fine-grained token**: Runner Controller: Read at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#runner))
 - **Behavior**: read-only, idempotent
 
 | Parameter       | Type      | Mandatory | Description          |
@@ -198,7 +198,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_runner_controller_scope_remove_instance`
 - **Tier**: Ultimate
 - **Classic or OAuth token**: `api`
-- **Fine-grained token**: Runner Controller: Update at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#runner))
+- **Fine-grained token**: Runner Controller: Update at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#runner))
 - **Behavior**: writes, destructive (needs confirmation), idempotent
 
 | Parameter       | Type      | Mandatory | Description          |
@@ -213,7 +213,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_runner_controller_scope_remove_runner`
 - **Tier**: Ultimate
 - **Classic or OAuth token**: `api`
-- **Fine-grained token**: Runner Controller: Update at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#runner))
+- **Fine-grained token**: Runner Controller: Update at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#runner))
 - **Behavior**: writes, destructive (needs confirmation), idempotent
 
 | Parameter       | Type      | Mandatory | Description                    |
@@ -229,7 +229,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_runner_controller_token_create`
 - **Tier**: Ultimate
 - **Classic or OAuth token**: `api`
-- **Fine-grained token**: Runner Controller Token: Create at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#runner))
+- **Fine-grained token**: Runner Controller Token: Create at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#runner))
 - **Behavior**: writes, not idempotent
 
 | Parameter       | Type      | Mandatory | Description              |
@@ -245,7 +245,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_runner_controller_token_get`
 - **Tier**: Ultimate
 - **Classic or OAuth token**: `read_api` (or `api`)
-- **Fine-grained token**: Runner Controller Token: Read at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#runner))
+- **Fine-grained token**: Runner Controller Token: Read at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#runner))
 - **Behavior**: read-only, idempotent
 
 | Parameter       | Type      | Mandatory | Description          |
@@ -261,7 +261,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_runner_controller_token_list`
 - **Tier**: Ultimate
 - **Classic or OAuth token**: `read_api` (or `api`)
-- **Fine-grained token**: Runner Controller Token: Read at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#runner))
+- **Fine-grained token**: Runner Controller Token: Read at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#runner))
 - **Behavior**: read-only, idempotent
 
 | Parameter       | Type                     | Mandatory | Description                                                                                                           |
@@ -280,7 +280,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_runner_controller_token_revoke`
 - **Tier**: Ultimate
 - **Classic or OAuth token**: `api`
-- **Fine-grained token**: Runner Controller Token: Revoke at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#runner))
+- **Fine-grained token**: Runner Controller Token: Revoke at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#runner))
 - **Behavior**: writes, destructive (needs confirmation), idempotent
 
 | Parameter       | Type      | Mandatory | Description          |
@@ -296,7 +296,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_runner_controller_token_rotate`
 - **Tier**: Ultimate
 - **Classic or OAuth token**: `api`
-- **Fine-grained token**: Runner Controller Token: Rotate at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#runner))
+- **Fine-grained token**: Runner Controller Token: Rotate at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#runner))
 - **Behavior**: writes, destructive (needs confirmation), idempotent
 
 | Parameter       | Type      | Mandatory | Description          |
@@ -312,7 +312,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_runner_controller_update`
 - **Tier**: Ultimate
 - **Classic or OAuth token**: `api`
-- **Fine-grained token**: Runner Controller: Update at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#runner))
+- **Fine-grained token**: Runner Controller: Update at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#runner))
 - **Behavior**: writes, idempotent
 
 | Parameter       | Type                                        | Mandatory | Description                                                                              |
@@ -607,7 +607,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_runner_reset_instance_reg_token`
 - **Tier**: Free
 - **Classic or OAuth token**: `api`
-- **Fine-grained token**: Runner Registration Token: Reset at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#runner))
+- **Fine-grained token**: Runner Registration Token: Reset at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#runner))
 - **Behavior**: writes, destructive (needs confirmation), idempotent
 
 No parameters.

@@ -149,7 +149,7 @@ func TestDescriptorOnRootVolume_RootOnAnotherOrNoVolume_RefusesTheFile(t *testin
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			var asked []string
-			stubVolumeSerial(t, func(h *os.File) (uint32, error) {
+			replaceForTest(t, &handleVolumeSerial, func(h *os.File) (uint32, error) {
 				if h == f {
 					asked = append(asked, "file")
 					return 1, nil
@@ -168,17 +168,14 @@ func TestDescriptorOnRootVolume_RootOnAnotherOrNoVolume_RefusesTheFile(t *testin
 	}
 }
 
-// stubVolumeSerial replaces handleVolumeSerial with serial until the test ends.
-func stubVolumeSerial(t *testing.T, serial func(*os.File) (uint32, error)) {
-	t.Helper()
-	saved := handleVolumeSerial
-	handleVolumeSerial = serial
-	t.Cleanup(func() { handleVolumeSerial = saved })
-}
-
 // acceptedFromRootOnDrive makes allowed, a directory on a drive letter that
 // stands for another name, the only allowed root, and verifies an upload and
-// an import archive read from it are accepted.
+// an import archive read from it are refused while the root is held only to
+// the name its path resolves to, and accepted once it is held to the name a
+// descriptor of it gives as well. The refusal is what shows the drive told
+// the names apart: a Windows release that named the file as its path resolves
+// would be accepted either way, which proves nothing here, so the case skips
+// then rather than pass as an ordinary upload.
 func acceptedFromRootOnDrive(t *testing.T, allowed string) {
 	t.Helper()
 	if err := os.Mkdir(allowed, 0o700); err != nil {
@@ -209,13 +206,32 @@ func acceptedFromRootOnDrive(t *testing.T, allowed string) {
 			if err := os.WriteFile(path, []byte("from a drive letter"), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			logWhetherTheNamesDiffer(t, path)
+			refusedWithoutTheRootsDescriptorName(t, path, tc.open)
 			f, err := tc.open(path)
 			if err != nil {
 				t.Fatalf("open(%s) error = %v, want the file", path, err)
 			}
 			_ = f.Close()
 		})
+	}
+}
+
+// refusedWithoutTheRootsDescriptorName verifies open refuses path as outside
+// the allowed directories while no root can be named by a descriptor of it,
+// and skips the test when open accepts it then, since the descriptor named the
+// file as its path resolves and the drive was not told apart.
+func refusedWithoutTheRootsDescriptorName(t *testing.T, path string, open func(string) (*os.File, error)) {
+	t.Helper()
+	saved := openedRootPath
+	openedRootPath = func(string) (string, bool) { return "", false }
+	f, err := open(path)
+	openedRootPath = saved
+	if err == nil {
+		_ = f.Close()
+		t.Skipf("open(%s) accepted the file with no root named by a descriptor: the descriptor names it as its path resolves, so the drive was not told apart", path)
+	}
+	if !strings.Contains(err.Error(), "outside allowed") {
+		t.Fatalf("open(%s) without the root's descriptor name error = %v, want it refused as outside the allowed directories", path, err)
 	}
 }
 
@@ -280,30 +296,4 @@ func driveLetterFor(t *testing.T, kind string, mount, unmount func(ctx context.C
 	}
 	t.Skipf("no free drive letter to make %s drive with", kind)
 	return ""
-}
-
-// logWhetherTheNamesDiffer says whether the descriptor of path names it apart
-// from the name its path resolves to, which is what makes the case above more
-// than an ordinary upload: a Windows release that named both alike would
-// still pass it, proving less.
-func logWhetherTheNamesDiffer(t *testing.T, path string) {
-	t.Helper()
-	canonical, err := filepath.EvalSymlinks(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	f, err := os.Open(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = f.Close() }()
-	name, known, err := descriptorPath(f)
-	if err != nil || !known {
-		t.Fatalf("descriptorPath(%s) = %q, %v, %v; want the file named", path, name, known, err)
-	}
-	if strings.EqualFold(name, canonical) {
-		t.Logf("the descriptor names %s as its path resolves, so the drive was not told apart", canonical)
-		return
-	}
-	t.Logf("the descriptor names %s, its path resolves to %s", name, canonical)
 }

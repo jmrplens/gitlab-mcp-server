@@ -358,6 +358,40 @@ func TestTable_MarksTheRoutesThatAuthenticate(t *testing.T) {
 	}
 }
 
+// TestTable_OffersTheAdminRolePermissionsOnlyToAdministrators holds the
+// generated table to the conditions GitLab offers a permission under, which
+// every offline gate would otherwise pass with them lost: a re-recording that
+// stops carrying assignable_when gives back a table whose Named and When are
+// empty, every requirement then reads as offered to anyone, and the freshness
+// comparisons accept the table regenerated from it. So the table names an
+// assignable for every raw permission, and creating an admin role, which
+// GitLab's token creation page offers only to an administrator, says so.
+func TestTable_OffersTheAdminRolePermissionsOnlyToAdministrators(t *testing.T) {
+	// The committed table_gen.go is what this reads, so a layer of a stack
+	// that leaves it for the top to regenerate defers the comparison.
+	freshness.SkipIfDeferred(t)
+	if got, want := len(Table().Named), len(Table().Permissions); got != want {
+		t.Fatalf("the generated table names an assignable for %d raw permissions, want one entry for each of the %d", got, want)
+	}
+	const id = "member_role.create_admin"
+	row := Requirement(id)
+	if row == nil {
+		t.Fatalf("the generated table holds no row for %s", id)
+	}
+	description := Table().Describe(row)
+	var offers []finegrained.Offer
+	for _, way := range description.AnyOf {
+		for _, need := range way.Needs {
+			offers = append(offers, need.OfferedOnly...)
+		}
+	}
+	if !slices.ContainsFunc(offers, func(offer finegrained.Offer) bool {
+		return offer.At == "instance" && slices.Contains(offer.When, "admin")
+	}) {
+		t.Errorf("%s is offered only under %+v, want at instance only to an administrator", id, offers)
+	}
+}
+
 // TestTable_PublicIssueLinks_AreRefusedToAGrantThatLacksThem verifies what
 // the mark above decides for a grant that holds nothing on the project: the
 // issue links read is neither listed nor callable, and its refusal names the

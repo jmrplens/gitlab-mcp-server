@@ -105,6 +105,17 @@ overrides:
   # plain program name or path (GHSA-w3gc-668g-rf8f, high), fixed in 7.1.1, so
   # the pin moves to 7.1.1 and the range widens to catch 7.1.0.
   "cross-spawn@>=7.0.0 <7.1.1": 7.1.1
+  # css-what call-stack exhaustion in parse() and stringify() on deeply nested
+  # selectors (GHSA-2xp8-p559-r942, GHSA-9j36-46c5-8qff) and structural
+  # delimiters accepted and re-emitted in names (GHSA-4x64-245j-54h4), every
+  # release from 2.0.0 on, fixed in 8.1.0 and in no 6.x or 7.x release. Two
+  # lines are reached: 7.0.0 through svgo 4 and css-select 6 in the build
+  # (astro's SVG optimization), and 6.2.2 through cheerio-select and
+  # css-select 5 under pa11y-ci, in dev tooling that runs outside CI. 8.0.0
+  # changed nothing from 7.0.0 but going ESM-only, which svgo, already ESM,
+  # does not notice, and which the CommonJS cheerio-select loads through the
+  # require of ESM modules every Node the site supports has.
+  "css-what@<8.1.0": 8.1.0
 
 auditConfig:
   ignoreGhsas:

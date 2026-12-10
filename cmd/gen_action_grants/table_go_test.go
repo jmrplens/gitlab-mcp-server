@@ -18,10 +18,10 @@ import (
 
 // TestRenderTable_KeyedLiteralsOfEveryField verifies the table is written as
 // keyed composite literals, every field the table carries spelled once and a
-// zero one left out, a boundary, a cause and an effect as the constants that
-// name them, a bit set in hexadecimal, the displays once each and a
-// permission's display as its index among them, and the whole formatted the
-// way gofmt writes it.
+// zero one left out, a boundary, a condition, a cause and an effect as the
+// constants that name them, a bit set in hexadecimal, the displays once each
+// and a permission's display and assignable as their indices, and the whole
+// formatted the way gofmt writes it.
 func TestRenderTable_KeyedLiteralsOfEveryField(t *testing.T) {
 	table := &finegrained.Table{
 		Version:     "19.4.1-ee",
@@ -29,8 +29,12 @@ func TestRenderTable_KeyedLiteralsOfEveryField(t *testing.T) {
 		Permissions: []string{"read_a", "read_b", "read_c", "read_d"},
 		Displays:    []string{"", "A read", "A: Read"},
 		Display:     []uint16{2, 0, 2, 1},
+		Named:       []uint16{1, 0, 1, 0},
 		Assignables: []finegrained.Assignable{
-			{Name: "read_a", Permissions: []uint16{0, 2}, Boundaries: finegrained.BoundaryProject | finegrained.BoundaryGroup, Grantable: true},
+			{Name: "read_a", Permissions: []uint16{0, 2}, Boundaries: finegrained.BoundaryProject | finegrained.BoundaryGroup, Grantable: true, When: []finegrained.Offering{
+				{Condition: finegrained.ConditionAdmin, At: finegrained.BoundaryGroup},
+				{Condition: finegrained.ConditionSaaS, At: finegrained.BoundaryProject | finegrained.BoundaryGroup},
+			}},
 			{Name: "read_old", Permissions: []uint16{0, 1}, Deprecated: true},
 		},
 		PublicAnonymous: [2][]uint64{{0x1}, {}},
@@ -72,8 +76,9 @@ func TestRenderTable_KeyedLiteralsOfEveryField(t *testing.T) {
 		"A: Read",
 	},
 	Display: []uint16{2, 0, 2, 1},
+	Named:   []uint16{1, 0, 1, 0},
 	Assignables: []finegrained.Assignable{
-		{Name: "read_a", Permissions: []uint16{0, 2}, Boundaries: finegrained.BoundaryProject | finegrained.BoundaryGroup, Grantable: true},
+		{Name: "read_a", Permissions: []uint16{0, 2}, Boundaries: finegrained.BoundaryProject | finegrained.BoundaryGroup, Grantable: true, When: []finegrained.Offering{{Condition: finegrained.ConditionAdmin, At: finegrained.BoundaryGroup}, {Condition: finegrained.ConditionSaaS, At: finegrained.BoundaryProject | finegrained.BoundaryGroup}}},
 		{Name: "read_old", Permissions: []uint16{0, 1}, Boundaries: 0, Deprecated: true},
 	},
 	PublicAnonymous: [2][]uint64{
@@ -158,6 +163,43 @@ func TestClassicConstants_NameEveryClassicScope(t *testing.T) {
 		}
 	}()
 	constantOf(classicConstants, finegrained.ClassicAPI+1)
+}
+
+// TestConditionConstants_NameEveryCondition verifies the writer spells each
+// condition finegrained knows by the constant that names it, every bit
+// finegrained spells having one, and stops on a bit it does not name.
+func TestConditionConstants_NameEveryCondition(t *testing.T) {
+	want := []struct {
+		condition finegrained.Condition
+		name      string
+	}{
+		{finegrained.ConditionAdmin, "finegrained.ConditionAdmin"},
+		{finegrained.ConditionGitLabTeamMember, "finegrained.ConditionGitLabTeamMember"},
+		{finegrained.ConditionSaaS, "finegrained.ConditionSaaS"},
+		{finegrained.ConditionSelfManaged, "finegrained.ConditionSelfManaged"},
+	}
+	known := 0
+	for bit := range 8 {
+		if len(finegrained.Condition(1<<bit).Names()) > 0 {
+			known++
+		}
+	}
+	if len(conditionConstants) != len(want) || known != len(want) {
+		t.Errorf("the writer names %d conditions and finegrained spells %d, want %d", len(conditionConstants), known, len(want))
+	}
+	for _, tc := range want {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := constantOf(conditionConstants, tc.condition); got != tc.name {
+				t.Errorf("Condition(%d) is written as %q, want %q", tc.condition, got, tc.name)
+			}
+		})
+	}
+	defer func() {
+		if recovered := recover(); recovered == nil || !strings.Contains(recovered.(string), "finegrained.Condition") {
+			t.Errorf("recovered %v, want the panic naming the condition", recovered)
+		}
+	}()
+	constantOf(conditionConstants, finegrained.ConditionSelfManaged<<1)
 }
 
 // readTypedConstants files every constant of one source file whose declared

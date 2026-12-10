@@ -861,7 +861,7 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1637 tools, one per operation
 - gitlab_file_blame_metadata: Get a file's blame metadata without the blame (HEAD request to the blame endpoint).
 - gitlab_file_create: Create a new file in a repository in a single commit.
 - gitlab_file_delete: Delete a file from a repository in a single commit.
-- gitlab_file_get: Get a single file's decoded content and metadata from a repository.
+- gitlab_file_get: Get a single file's decoded content and metadata from a repository, or only a range of the lines of a text file with start_line and end_line.
 - gitlab_file_metadata: Get a file's metadata without content (HEAD request).
 - gitlab_file_raw: Get the raw content of a file from a repository.
 - gitlab_file_raw_metadata: Get raw file metadata without content (HEAD request to the raw endpoint).

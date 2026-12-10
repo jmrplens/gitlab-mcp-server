@@ -11,7 +11,14 @@ package toolutil
 import (
 	"os"
 	"strconv"
+
+	"golang.org/x/sys/unix"
 )
+
+// searchOnlyOpen is the access [openRootDir] opens a directory above an
+// allowed root with: O_PATH, a descriptor only to look names up in, which
+// needs search permission on the directory and not read permission.
+const searchOnlyOpen = unix.O_PATH
 
 // descriptorPath names the file f holds. The /proc/self/fd link follows the
 // file itself, not the path it was opened by, so a directory above it swapped
@@ -27,4 +34,18 @@ func descriptorPath(f *os.File) (name string, known bool, err error) {
 		return "", false, nil //nolint:nilerr // a link it cannot read is a file it cannot name, as the comment says
 	}
 	return name, true, nil
+}
+
+// rootNameStandsFor answers name, what a descriptor of the allowed directory
+// root named, as the root's name when it may stand for root, and nothing
+// otherwise. No drive letter stands for another name here, so a descriptor
+// names a directory as its resolved path does, and a name that differs was
+// reached through a link swapped in for the root, or a directory above it,
+// when the root was opened: it is not taken as the root's. The descriptor
+// itself is not asked, since the names alone decide.
+func rootNameStandsFor(_ *os.File, name, root string) (string, bool) {
+	if name != root {
+		return "", false
+	}
+	return name, true
 }

@@ -12618,7 +12618,7 @@ Action guidance:
 - file_blame_metadata: Get the metadata of the file a blame is computed over, at ref, via a HEAD request to the blame endpoint, without the blame ranges. Use to check that a blame can be read, or which commit it would be read at, before reading it with repository.file_blame.
 - file_create: Create a new file at file_path on branch with content and a commit_message. Use start_branch to create the target branch from another ref.
 - file_delete: Delete a file at file_path on branch with a commit_message. Destructive: requires confirmation. Pass last_commit_id for optimistic locking.
-- file_get: Read one file's content and metadata by project_id, file_path and the ref (branch, tag or commit SHA) to read it at. Use when the user wants the contents of a known file. base64 content is decoded automatically.
+- file_get: Read one file's content and metadata by project_id, file_path and the ref (branch, tag or commit SHA) to read it at. Use when the user wants the contents of a known file. base64 content is decoded automatically. Pass start_line and end_line to read only those lines of a text file. The answer then states the range and the file's line count, while size and content_sha256 still describe the whole file.
 - file_history: List commit history for repository content context with path/ref filters and pagination. This action projects to the same individual tool as commit_list and preserves the same discovery guidance.
 - file_metadata: Get a file's metadata without its content via a HEAD request. Use to check existence or read size, encoding, blob and commit IDs cheaply.
 - file_raw: Get a file's raw bytes from the raw endpoint at an optional ref. Set lfs to fetch the target of an LFS pointer instead of the pointer file.
@@ -12732,8 +12732,10 @@ Parameter guidance:
 - file_create.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - file_delete.branch: branch_name. Source: Branch name (without the "refs/heads/" prefix).
 - file_delete.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
+- file_get.end_line: line_number. Source: Last line to return, inclusive and at or after start_line. Leave it out, or pass one past the last line, to read to the end of the file.
 - file_get.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - file_get.ref: branch_or_tag. Source: Branch or tag name (without the "refs/heads/" or "refs/tags/" prefix).
+- file_get.start_line: line_number. Source: First line to return, 1-based, such as a startline search.code answered. Leave it out to start at the first line. A start_line past the file's last line is refused with the file's line count. Avoid: repository.file_blame takes range_start and range_end instead, and answers each block with its commit
 - file_history.path: path_component. Source: Path component relative to the project or repository root (no leading slash).
 - file_history.project_id: scope_project. Source: Project numeric ID or full path that owns the repository.
 - file_metadata.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
@@ -13131,7 +13133,7 @@ Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
 <details><summary>file_get</summary>
 
 ```json
-{"additionalProperties":false,"properties":{"blob_id":{"type":"string"},"commit_id":{"type":"string"},"content":{"type":"string"},"content_category":{"type":"string"},"content_sha256":{"type":"string"},"encoding":{"type":"string"},"execute_filemode":{"type":"boolean"},"file_name":{"type":"string"},"file_path":{"type":"string"},"last_commit_id":{"type":"string"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"ref":{"type":"string"},"size":{"type":"integer"}},"required":["file_name","file_path","size","encoding","content","content_category","content_sha256","ref","blob_id","commit_id","last_commit_id","execute_filemode"],"type":"object"}
+{"additionalProperties":false,"properties":{"blob_id":{"type":"string"},"commit_id":{"type":"string"},"content":{"type":"string"},"content_category":{"type":"string"},"content_sha256":{"description":"SHA-256 of the whole file, also when content holds only a line range","type":"string"},"encoding":{"type":"string"},"end_line":{"description":"Last line content holds, inclusive. Set only for a line range","type":"integer"},"execute_filemode":{"type":"boolean"},"file_name":{"type":"string"},"file_path":{"type":"string"},"last_commit_id":{"type":"string"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"ref":{"type":"string"},"size":{"description":"Size in bytes of the whole file, also when content holds only a line range","type":"integer"},"start_line":{"description":"First line content holds, 1-based. Set only for a line range","type":"integer"},"total_lines":{"description":"Number of lines of the whole file. Set only for a line range","type":"integer"}},"required":["file_name","file_path","size","encoding","content","content_category","content_sha256","ref","blob_id","commit_id","last_commit_id","execute_filemode"],"type":"object"}
 ```
 
 </details>
@@ -24032,13 +24034,15 @@ Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
 
 #### gitlab_file_get
 
-Get a single file's decoded content and metadata from a repository. Returns: file_name, file_path, size, encoding, content, content_sha256, ref, blob_id, commit_id, last_commit_id, and execute_filemode. See also: gitlab_file_raw, gitlab_file_metadata, gitlab_file_blame, gitlab_repository_tree.
+Get a single file's decoded content and metadata from a repository, or only a range of the lines of a text file with start_line and end_line. Returns: file_name, file_path, size, encoding, content, content_sha256, ref, blob_id, commit_id, last_commit_id, and execute_filemode, plus start_line, end_line and total_lines for a line range, where size and content_sha256 still describe the whole file. See also: gitlab_file_raw, gitlab_file_metadata, gitlab_file_blame, gitlab_repository_tree.
 
 **Parameters:**
 
+- `end_line` (integer): Last line of the file to return, inclusive. A value past the file's last line ends the range there
 - `file_path` (string) (required): Full path of the file in the repository, as written (e.g. src/main.go)
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `ref` (string) (required): Branch name, tag, or commit SHA
+- `start_line` (integer): First line of the file to return, 1-based. Leave start_line and end_line out to read the whole file
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 

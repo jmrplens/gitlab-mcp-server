@@ -59,7 +59,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_create_geo_site`
 - **Tier**: Premium
 - **Classic or OAuth token**: `api`; this server lists the group only to a token that also carries `admin_mode`
-- **Fine-grained token**: Geo Site: Create at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#geo))
+- **Fine-grained token**: Geo Site: Create at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#geo))
 - **Behavior**: writes, not idempotent
 
 | Parameter                             | Type        | Mandatory | Description                                                 |
@@ -87,7 +87,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_delete_geo_site`
 - **Tier**: Premium
 - **Classic or OAuth token**: `api`; this server lists the group only to a token that also carries `admin_mode`
-- **Fine-grained token**: Geo Site: Delete at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#geo))
+- **Fine-grained token**: Geo Site: Delete at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#geo))
 - **Behavior**: writes, destructive (needs confirmation), idempotent
 
 | Parameter | Type      | Mandatory | Description                |
@@ -102,7 +102,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_edit_geo_site`
 - **Tier**: Premium
 - **Classic or OAuth token**: `api`; this server lists the group only to a token that also carries `admin_mode`
-- **Fine-grained token**: Geo Site: Update at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#geo))
+- **Fine-grained token**: Geo Site: Update at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#geo))
 - **Behavior**: writes, idempotent
 
 | Parameter                             | Type        | Mandatory | Description                                         |
@@ -129,7 +129,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_get_geo_site`
 - **Tier**: Premium
 - **Classic or OAuth token**: `read_api` (or `api`); this server lists the group only to a token that also carries `admin_mode`
-- **Fine-grained token**: Geo Site: Read at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#geo))
+- **Fine-grained token**: Geo Site: Read at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#geo))
 - **Behavior**: read-only, idempotent
 
 | Parameter | Type      | Mandatory | Description                |
@@ -144,7 +144,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_get_status_geo_site`
 - **Tier**: Premium
 - **Classic or OAuth token**: `read_api` (or `api`); this server lists the group only to a token that also carries `admin_mode`
-- **Fine-grained token**: Geo Site: Read at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#geo))
+- **Fine-grained token**: Geo Site: Read at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#geo))
 - **Behavior**: read-only, idempotent
 
 | Parameter | Type      | Mandatory | Description                |
@@ -159,7 +159,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_list_geo_sites`
 - **Tier**: Premium
 - **Classic or OAuth token**: `read_api` (or `api`); this server lists the group only to a token that also carries `admin_mode`
-- **Fine-grained token**: Geo Site: Read at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#geo))
+- **Fine-grained token**: Geo Site: Read at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#geo))
 - **Behavior**: read-only, idempotent
 
 | Parameter  | Type                     | Mandatory | Description                                                                                                           |
@@ -177,7 +177,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_list_status_all_geo_sites`
 - **Tier**: Premium
 - **Classic or OAuth token**: `read_api` (or `api`); this server lists the group only to a token that also carries `admin_mode`
-- **Fine-grained token**: Geo Site: Read at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#geo))
+- **Fine-grained token**: Geo Site: Read at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#geo))
 - **Behavior**: read-only, idempotent
 
 | Parameter  | Type                     | Mandatory | Description                                                                                                           |
@@ -195,7 +195,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_geo_proxy_graphql`
 - **Tier**: Premium
 - **Classic or OAuth token**: `api`; this server lists the group only to a token that also carries `admin_mode`
-- **Fine-grained token**: Geo Node: Read at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#geo))
+- **Fine-grained token**: Geo Node: Read at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#geo))
 - **Behavior**: read-only, idempotent
 
 | Parameter        | Type      | Mandatory | Description                                                                                                                        |
@@ -213,7 +213,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_repair_geo_site`
 - **Tier**: Premium
 - **Classic or OAuth token**: `api`; this server lists the group only to a token that also carries `admin_mode`
-- **Fine-grained token**: Geo Site: Repair at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#geo))
+- **Fine-grained token**: Geo Site: Repair at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#geo))
 - **Behavior**: writes, idempotent
 
 | Parameter | Type      | Mandatory | Description                |

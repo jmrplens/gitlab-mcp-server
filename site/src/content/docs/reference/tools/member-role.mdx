@@ -57,7 +57,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_member_role_create_admin`
 - **Tier**: Ultimate
 - **Classic or OAuth token**: `api`
-- **Fine-grained token**: Admin Member Role: Create at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#member_role))
+- **Fine-grained token**: Admin Member Role: Create at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#member_role))
 - **Behavior**: writes, not idempotent
 
 | Parameter                 | Type      | Mandatory | Description                                                                                       |
@@ -79,7 +79,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_create_group_member_role`
 - **Tier**: Ultimate
 - **Classic or OAuth token**: `api`
-- **Fine-grained token**: Member Role: Create at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#member_role))
+- **Fine-grained token**: Member Role: Create at group (offered only on GitLab.com) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#member_role))
 - **Behavior**: writes, not idempotent
 
 | Parameter                       | Type                                           | Mandatory | Description                                                                                                                                   |
@@ -117,7 +117,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_create_instance_member_role`
 - **Tier**: Ultimate
 - **Classic or OAuth token**: `api`
-- **Fine-grained token**: Member Role: Create at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#member_role))
+- **Fine-grained token**: Member Role: Create at instance (offered only to administrators and on GitLab Self-Managed) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#member_role))
 - **Behavior**: writes, not idempotent
 
 | Parameter                       | Type                                           | Mandatory | Description                                                                                                                                   |
@@ -154,7 +154,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_member_role_delete_admin`
 - **Tier**: Ultimate
 - **Classic or OAuth token**: `api`
-- **Fine-grained token**: Admin Member Role: Delete at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#member_role))
+- **Fine-grained token**: Admin Member Role: Delete at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#member_role))
 - **Behavior**: writes, destructive (needs confirmation), idempotent
 
 | Parameter        | Type      | Mandatory | Description                    |
@@ -169,7 +169,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_delete_group_member_role`
 - **Tier**: Ultimate
 - **Classic or OAuth token**: `api`
-- **Fine-grained token**: Member Role: Delete at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#member_role))
+- **Fine-grained token**: Member Role: Delete at group (offered only on GitLab.com) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#member_role))
 - **Behavior**: writes, destructive (needs confirmation), idempotent
 
 | Parameter        | Type             | Mandatory | Description                  |
@@ -185,7 +185,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_delete_instance_member_role`
 - **Tier**: Ultimate
 - **Classic or OAuth token**: `api`
-- **Fine-grained token**: Member Role: Delete at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#member_role))
+- **Fine-grained token**: Member Role: Delete at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#member_role))
 - **Behavior**: writes, destructive (needs confirmation), idempotent
 
 | Parameter        | Type      | Mandatory | Description              |
@@ -213,7 +213,7 @@ No parameters.
 - **Individual tool**: `gitlab_list_group_member_roles`
 - **Tier**: Ultimate
 - **Classic or OAuth token**: `read_api` (or `api`)
-- **Fine-grained token**: Member Role: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#member_role))
+- **Fine-grained token**: Member Role: Read at group (offered only on GitLab.com) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#member_role))
 - **Behavior**: read-only, idempotent
 
 | Parameter  | Type             | Mandatory | Description                  |
@@ -228,7 +228,7 @@ No parameters.
 - **Individual tool**: `gitlab_list_instance_member_roles`
 - **Tier**: Ultimate
 - **Classic or OAuth token**: `read_api` (or `api`)
-- **Fine-grained token**: Member Role: Read at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#member_role))
+- **Fine-grained token**: Member Role: Read at instance (offered only on GitLab Self-Managed) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#member_role))
 - **Behavior**: read-only, idempotent
 
 No parameters.

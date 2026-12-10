@@ -278,8 +278,10 @@ func CanonicalLocalFilePath(path string) (string, error) {
 // resolveLocalFilePath runs the checks [CanonicalLocalFilePath] documents and
 // returns the canonical path with the allowed directories it was held to, so
 // [OpenAndValidateFile] holds the file it opens to the same roots without
-// reading them, and warning about an entry that does not resolve, twice.
-func resolveLocalFilePath(path string) (canonicalPath string, roots []string, err error) {
+// reading them, and warning about an entry that does not resolve, twice. The
+// roots are read, and named by a descriptor ([holdRoots]), before the path
+// resolves.
+func resolveLocalFilePath(path string) (canonicalPath string, held []heldRoot, err error) {
 	if path == "" {
 		return "", nil, errors.New("file path is required")
 	}
@@ -290,15 +292,16 @@ func resolveLocalFilePath(path string) (canonicalPath string, roots []string, er
 	if err != nil {
 		return "", nil, fmt.Errorf("resolve file path: %w", err)
 	}
+	roots := allowedLocalDirs(uploadDirAllowlistSetting)
+	held = holdRoots(roots)
 	canonicalPath, err = filepath.EvalSymlinks(absolutePath)
 	if err != nil {
 		return "", nil, fmt.Errorf("resolve file path %s: %w", absolutePath, err)
 	}
-	roots = allowedLocalDirs(uploadDirAllowlistSetting)
 	if !pathWithinAllowedDirs(canonicalPath, roots) {
 		return "", nil, outsideAllowedDirsError("file", canonicalPath, UploadDirAllowlistEnv)
 	}
-	return canonicalPath, roots, nil
+	return canonicalPath, held, nil
 }
 
 // CanonicalLocalDirPath resolves a caller-supplied path to an existing local
@@ -449,7 +452,7 @@ func outsideAllowedDirsError(kind, canonicalPath, envName string) error {
 // holds the file it opened to these checks, rather than opening the path this
 // returns.
 func CanonicalImportArchivePath(path string) (string, error) {
-	canonicalPath, _, err := checkImportArchive(path)
+	canonicalPath, _, _, err := checkImportArchive(path)
 	return canonicalPath, err
 }
 
@@ -476,7 +479,7 @@ func CanonicalImportArchivePath(path string) (string, error) {
 // platform can name the file a descriptor holds ([openedPath]: Linux, macOS
 // and Windows), that name is held to the allowed roots as well.
 func OpenImportArchive(path string) (*os.File, error) {
-	canonicalPath, checked, err := checkImportArchive(path)
+	canonicalPath, checked, roots, err := checkImportArchive(path)
 	if err != nil {
 		return nil, err
 	}
@@ -488,7 +491,7 @@ func OpenImportArchive(path string) (*os.File, error) {
 		_ = f.Close()
 		return nil, err
 	}
-	if err = checkOpenedArchiveRoot(f, canonicalPath); err != nil {
+	if err = checkOpenedArchiveRoot(f, canonicalPath, roots); err != nil {
 		_ = f.Close()
 		return nil, err
 	}
@@ -496,11 +499,13 @@ func OpenImportArchive(path string) (*os.File, error) {
 }
 
 // checkOpenedArchiveRoot refuses an opened archive whose descriptor names a
-// file outside the allowed import directories, which only a directory above
-// it swapped since its checks can bring about. A platform that cannot name
-// the file a descriptor holds is not checked.
-func checkOpenedArchiveRoot(f *os.File, canonicalPath string) error {
-	opened, outside, err := openedOutsideRoots(f, canonicalPath, allowedImportArchiveDirs())
+// file outside the allowed import directories its checks held it to, which
+// only a directory above it swapped since its checks can bring about. The
+// roots are the ones read then, not read again: an allowed directory swapped
+// for a symlink after the checks would resolve to where it now leads. A
+// platform that cannot name the file a descriptor holds is not checked.
+func checkOpenedArchiveRoot(f *os.File, canonicalPath string, roots []heldRoot) error {
+	opened, outside, err := openedOutsideRoots(f, canonicalPath, roots)
 	if err != nil {
 		return fmt.Errorf("resolve opened archive %s: %w", canonicalPath, err)
 	}
@@ -522,9 +527,11 @@ func checkOpenedArchiveRoot(f *os.File, canonicalPath string) error {
 // otherwise: on Windows GetFinalPathNameByHandle names a file on a subst drive
 // or a mapped network drive by the drive the letter stands for, which no root
 // written with the letter starts with. So a name outside every root as its
-// path resolves is held to each root as a descriptor of the root names it as
-// well, and refused only when it lies outside both. Both name a directory the
-// operator allowed, so the second widens nothing.
+// path resolves is held to each root as a descriptor of the root named it as
+// well, and refused only when it lies outside both. Both were read before the
+// file's path was resolved ([holdRoots]), so both name a directory the
+// operator allowed: a root named again now would name wherever a symlink or a
+// junction swapped in for it since leads, and accept the file found there.
 //
 // Windows and macOS answer the naming with an error. A Windows volume can
 // answer it with one for every handle on it: a volume whose driver does not
@@ -538,7 +545,7 @@ func checkOpenedArchiveRoot(f *os.File, canonicalPath string) error {
 // allowed directory canonicalPath lies in instead. On macOS the error is about
 // the one descriptor F_GETPATH could not name, and the same question refuses
 // it: the root names itself, or no volume can be told there.
-func openedOutsideRoots(f *os.File, canonicalPath string, roots []string) (opened string, outside bool, err error) {
+func openedOutsideRoots(f *os.File, canonicalPath string, roots []heldRoot) (opened string, outside bool, err error) {
 	opened, known, err := openedPath(f)
 	if err != nil {
 		return "", false, unnamedOnRootVolume(f, canonicalPath, roots, err)
@@ -546,11 +553,13 @@ func openedOutsideRoots(f *os.File, canonicalPath string, roots []string) (opene
 	if !known {
 		return "", false, nil
 	}
-	if pathWithinAllowedDirs(opened, roots) {
-		return opened, false, nil
+	for _, root := range roots {
+		if pathWithinBase(opened, root.path) {
+			return opened, false, nil
+		}
 	}
 	for _, root := range roots {
-		if named, ok := openedRootPath(root); ok && pathWithinBase(opened, named) {
+		if root.named != "" && pathWithinBase(opened, root.named) {
 			return opened, false, nil
 		}
 	}
@@ -559,8 +568,9 @@ func openedOutsideRoots(f *os.File, canonicalPath string, roots []string) (opene
 
 // unnamedOnRootVolume answers a file f whose descriptor could not be named,
 // unnamed saying why, for [openedOutsideRoots]. The allowed directories that
-// hold canonicalPath are asked the same question. When one of them can be
-// named, the file lies on a volume that root is not on, and is refused. When
+// hold canonicalPath were asked the same question when they were read. When
+// one of them could be named, the file lies on a volume that root is not on,
+// and is refused. When
 // none can, the file is accepted only if it lies on the volume one of them is
 // on, by the volume serial number [onRootVolume] compares, and is then held by
 // the checks on its path and descriptor alone, as it is on Linux without
@@ -570,17 +580,17 @@ func openedOutsideRoots(f *os.File, canonicalPath string, roots []string) (opene
 // other, or formatted to it), and a handle that names nothing carries no other
 // identity of its volume, so a swap onto such a twin is caught only where
 // either volume can name a handle.
-func unnamedOnRootVolume(f *os.File, canonicalPath string, roots []string, unnamed error) error {
+func unnamedOnRootVolume(f *os.File, canonicalPath string, roots []heldRoot, unnamed error) error {
 	var holding []string
 	for _, root := range roots {
-		if !pathWithinBase(canonicalPath, root) {
+		if !pathWithinBase(canonicalPath, root.path) {
 			continue
 		}
-		if _, ok := openedRootPath(root); ok {
+		if root.named != "" {
 			return fmt.Errorf("the file opened cannot be named (%w) while the allowed directory %s holding its path can be, so it is not taken to lie where its path was checked",
-				unnamed, root)
+				unnamed, root.path)
 		}
-		holding = append(holding, root)
+		holding = append(holding, root.path)
 	}
 	refusal := fmt.Errorf("the file opened cannot be named (%w) and is not on the volume of an allowed directory holding its path", unnamed)
 	for _, root := range holding {
@@ -597,11 +607,41 @@ func unnamedOnRootVolume(f *os.File, canonicalPath string, roots []string, unnam
 	return refusal
 }
 
+// heldRoot is an allowed directory as its path resolves, and as a descriptor
+// of it named it when the roots were read; named is empty when nothing could
+// name it then.
+type heldRoot struct {
+	path, named string
+}
+
+// holdRoots names each allowed directory of roots as a descriptor of it names
+// it ([openedRootPath]), for the checks after a file's open to compare with.
+// It is called right after the roots resolve and before the file's own path
+// does, so a root swapped for a symlink or a junction after this reading
+// leaves the name read here, which the file opened through the swap lies
+// outside. A root that was a link when it was read, even one put back before
+// the file's path resolved, is named where the link led; [rootDescriptorPath]
+// keeps such a name only where a name may differ from the root's path at all.
+func holdRoots(roots []string) []heldRoot {
+	held := make([]heldRoot, 0, len(roots))
+	for _, root := range roots {
+		named, ok := openedRootPath(root)
+		if !ok {
+			named = ""
+		}
+		held = append(held, heldRoot{path: root, named: named})
+	}
+	return held
+}
+
 // rootDescriptorPath names the allowed directory root as a descriptor of it
 // names it, through the same [openedPath] the file is named by. A root that
 // cannot be opened as a directory, or a platform or volume that cannot name a
 // descriptor, names nothing, which leaves the file held to the root as its
-// path resolves.
+// path resolves. So does a name [rootNameStandsFor] does not take as the
+// root's: off Windows a descriptor names a directory as its path resolves, and
+// a name that differs was reached through a link swapped in when the root was
+// opened.
 func rootDescriptorPath(root string) (name string, known bool) {
 	d, err := openRootDir(root)
 	if err != nil {
@@ -612,7 +652,7 @@ func rootDescriptorPath(root string) (name string, known bool) {
 	if err != nil || !known {
 		return "", false
 	}
-	return name, true
+	return rootNameStandsFor(d, name, root)
 }
 
 // checkOpenedArchive holds the descriptor [OpenImportArchive] opened to the
@@ -636,27 +676,32 @@ func checkOpenedArchive(f *os.File, canonicalPath string, checked os.FileInfo) e
 }
 
 // checkImportArchive runs the checks [CanonicalImportArchivePath] documents
-// and returns the canonical path with what the file system reported for it.
-func checkImportArchive(path string) (canonicalPath string, info os.FileInfo, err error) {
+// and returns the canonical path with what the file system reported for it
+// and the allowed import directories it was held to.
+func checkImportArchive(path string) (canonicalPath string, info os.FileInfo, held []heldRoot, err error) {
 	if path == "" {
-		return "", nil, errors.New("archive path is required")
+		return "", nil, nil, errors.New("archive path is required")
 	}
 	// An archive path is the same primitive as file_path, so it answers to the
 	// same transport rule: a remote caller never placed an archive here.
 	if refused := requireLocalFilesystemAccess("a local archive path", ""); refused != nil {
-		return "", nil, refused
+		return "", nil, nil, refused
 	}
 
 	absolutePath, err := absPath(filepath.Clean(path))
 	if err != nil {
-		return "", nil, fmt.Errorf("resolve archive path: %w", err)
+		return "", nil, nil, fmt.Errorf("resolve archive path: %w", err)
 	}
+	// The roots are read, and named by a descriptor, before the archive's path
+	// resolves, for the reason [holdRoots] gives.
+	roots := allowedImportArchiveDirs()
+	held = holdRoots(roots)
 	canonicalPath, err = filepath.EvalSymlinks(absolutePath)
 	if err != nil {
-		return "", nil, fmt.Errorf("resolve archive symlinks: %w", err)
+		return "", nil, nil, fmt.Errorf("resolve archive symlinks: %w", err)
 	}
 	if !strings.HasSuffix(strings.ToLower(canonicalPath), ".tar.gz") {
-		return "", nil, fmt.Errorf("archive %s must use .tar.gz extension", canonicalPath)
+		return "", nil, nil, fmt.Errorf("archive %s must use .tar.gz extension", canonicalPath)
 	}
 
 	// Lstat, not Stat: the leaf was resolved above, so a symlink found there now
@@ -665,21 +710,21 @@ func checkImportArchive(path string) (canonicalPath string, info os.FileInfo, er
 	// O_NOFOLLOW) would follow too and os.SameFile would then pass.
 	info, err = lstatResolved(canonicalPath)
 	if err != nil {
-		return "", nil, fmt.Errorf("stat archive %s: %w", canonicalPath, err)
+		return "", nil, nil, fmt.Errorf("stat archive %s: %w", canonicalPath, err)
 	}
 	if !info.Mode().IsRegular() {
-		return "", nil, fmt.Errorf("archive %s is not a regular file", canonicalPath)
+		return "", nil, nil, fmt.Errorf("archive %s is not a regular file", canonicalPath)
 	}
 
-	if !pathWithinAllowedImportDirs(canonicalPath) {
-		return "", nil, fmt.Errorf("archive %s is outside allowed import directories; use the current working directory, the OS temp directory, or set %s", canonicalPath, ImportArchiveAllowlistEnv)
+	if !pathWithinAllowedDirs(canonicalPath, roots) {
+		return "", nil, nil, fmt.Errorf("archive %s is outside allowed import directories; use the current working directory, the OS temp directory, or set %s", canonicalPath, ImportArchiveAllowlistEnv)
 	}
 	// After the roots, so an archive outside them is refused without a word
 	// about its size or its permissions.
 	if refused := refuseArchiveSizeAndMode(canonicalPath, info); refused != nil {
-		return "", nil, refused
+		return "", nil, nil, refused
 	}
-	return canonicalPath, info, nil
+	return canonicalPath, info, held, nil
 }
 
 // refuseArchiveSizeAndMode refuses an import archive larger than the upload
@@ -739,10 +784,6 @@ func CapArchive(r io.Reader, maxSize int64) io.Reader {
 		return r
 	}
 	return &cappedArchiveReader{r: r, left: maxSize, maxSize: maxSize}
-}
-
-func pathWithinAllowedImportDirs(canonicalPath string) bool {
-	return pathWithinAllowedDirs(canonicalPath, allowedImportArchiveDirs())
 }
 
 func pathWithinAllowedDirs(canonicalPath string, dirs []string) bool {

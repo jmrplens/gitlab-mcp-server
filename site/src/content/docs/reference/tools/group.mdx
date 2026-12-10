@@ -675,7 +675,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_delete_group_ssh_key`
 - **Tier**: Ultimate, GitLab.com only
 - **Classic or OAuth token**: `api`
-- **Fine-grained token**: SSH Key: Delete at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Fine-grained token**: SSH Key: Delete at group (offered only on GitLab.com) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
 - **Behavior**: writes, destructive (needs confirmation), idempotent
 
 | Parameter  | Type             | Mandatory | Description                  |
@@ -691,7 +691,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_list_group_personal_access_tokens`
 - **Tier**: Ultimate, GitLab.com only
 - **Classic or OAuth token**: `read_api` (or `api`)
-- **Fine-grained token**: Personal Access Token: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Fine-grained token**: Personal Access Token: Read at group (offered only on GitLab.com) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
 - **Behavior**: read-only, idempotent
 
 | Parameter          | Type                            | Mandatory | Description                                                                                                           |
@@ -744,7 +744,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_list_group_ssh_keys`
 - **Tier**: Ultimate, GitLab.com only
 - **Classic or OAuth token**: `read_api` (or `api`)
-- **Fine-grained token**: SSH Key: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Fine-grained token**: SSH Key: Read at group (offered only on GitLab.com) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
 - **Behavior**: read-only, idempotent
 
 | Parameter        | Type                     | Mandatory | Description                                                                                                           |
@@ -767,7 +767,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_revoke_group_personal_access_token`
 - **Tier**: Ultimate, GitLab.com only
 - **Classic or OAuth token**: `api`
-- **Fine-grained token**: Personal Access Token: Revoke at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Fine-grained token**: Personal Access Token: Revoke at group (offered only on GitLab.com) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
 - **Behavior**: writes, destructive (needs confirmation), idempotent
 
 | Parameter  | Type             | Mandatory | Description                  |
@@ -799,7 +799,7 @@ The description of each action, and of each of its parameters, is the text the s
 - **Individual tool**: `gitlab_group_credential_rotate_pat`
 - **Tier**: Ultimate, GitLab.com only
 - **Classic or OAuth token**: `api`
-- **Fine-grained token**: Personal Access Token: Rotate at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Fine-grained token**: Personal Access Token: Rotate at group (offered only on GitLab.com) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
 - **Behavior**: writes, destructive (needs confirmation), not idempotent
 
 | Parameter    | Type             | Mandatory | Description                                                                                                             |
@@ -3287,7 +3287,7 @@ Also needs exactly one of: `cn`; `filter`.
 - **Individual tool**: `gitlab_group_organization_create`
 - **Tier**: Free
 - **Classic or OAuth token**: `api`
-- **Fine-grained token**: Organization: Create at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Fine-grained token**: Organization: Create at instance (offered only on GitLab.com) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
 - **Behavior**: writes, not idempotent
 
 | Parameter     | Type                                       | Mandatory | Description                                                                       |
@@ -4387,7 +4387,7 @@ Also needs exactly one of: `cn`; `filter`.
 - **Individual tool**: `gitlab_group_transfer_project`
 - **Tier**: Free
 - **Classic or OAuth token**: `api`
-- **Fine-grained token**: Project: Transfer at instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
+- **Fine-grained token**: Project: Transfer at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#group))
 - **Behavior**: writes, destructive (needs confirmation), idempotent
 
 | Parameter    | Type             | Mandatory | Description                                |

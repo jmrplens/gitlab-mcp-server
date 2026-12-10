@@ -205,6 +205,75 @@ func TestNeedText_WritesEachBoundaryInTheLanguagesWords(t *testing.T) {
 	}
 }
 
+// onlyAt is a need of one permission, held at need, that the token creation
+// page offers only to administrators at each boundary in offered.
+func onlyAt(need []string, offered ...string) finegrained.Need {
+	out := finegrained.Need{Permissions: []string{"Topic: Create"}, At: need}
+	for _, at := range offered {
+		out.OfferedOnly = append(out.OfferedOnly, finegrained.Offer{Permission: "Topic: Create", At: at, When: []string{"admin"}})
+	}
+	return out
+}
+
+// TestNeedText_SaysWhereAPermissionIsOfferedOnlyUnderConditions verifies
+// issue 1883's wording: a need whose permission the token creation page
+// offers at a boundary only under conditions says so after its boundaries,
+// every condition in the language's words, the boundaries one permission
+// shares its conditions at named together and left out when they are all
+// the need names, the permission named only when the need holds more than
+// one, and a condition the wording has no words for written as GitLab names
+// it. A need offered to anyone is written as before.
+func TestNeedText_SaysWhereAPermissionIsOfferedOnlyUnderConditions(t *testing.T) {
+	single := finegrained.Need{
+		Permissions: []string{"Audit Event: Read"}, At: []string{"group", "instance"},
+		OfferedOnly: []finegrained.Offer{{Permission: "Audit Event: Read", At: "instance", When: []string{"admin"}}},
+	}
+	several := finegrained.Need{
+		Permissions: []string{"Member Role: Create", "Project: Read"}, At: []string{"group", "instance"},
+		OfferedOnly: []finegrained.Offer{
+			{Permission: "Member Role: Create", At: "group", When: []string{"saas"}},
+			{Permission: "Member Role: Create", At: "instance", When: []string{"admin", "self_managed"}},
+			{Permission: "Project: Read", At: "instance", When: []string{"gitlab_team_member", "dedicated"}},
+		},
+	}
+	cases := []struct {
+		name  string
+		words *Words
+		need  finegrained.Need
+		want  string
+	}{
+		{"English_single", English(), single, "Audit Event: Read at group or instance (offered at instance only to administrators)"},
+		{"Spanish_single", Spanish(), single, "Audit Event: Read en grupo o instancia (ofrecido en instancia solo al administrador)"},
+		{"English_several", English(), several, "Member Role: Create, Project: Read at group or instance (" +
+			"Member Role: Create offered at group only on GitLab.com; " +
+			"Member Role: Create offered at instance only to administrators and on GitLab Self-Managed; " +
+			"Project: Read offered at instance only to GitLab team members and dedicated)"},
+		{"Spanish_several", Spanish(), several, "Member Role: Create, Project: Read en grupo o instancia (" +
+			"Member Role: Create ofrecido en grupo solo en GitLab.com; " +
+			"Member Role: Create ofrecido en instancia solo al administrador y en GitLab Self-Managed; " +
+			"Project: Read ofrecido en instancia solo al equipo de GitLab y dedicated)"},
+		{"English_anyone", English(), finegrained.Need{Permissions: []string{"Project: Read"}, At: []string{"project"}}, "Project: Read at project"},
+		{"English_its_one_boundary", English(), onlyAt([]string{"instance"}, "instance"), "Topic: Create at instance (offered only to administrators)"},
+		{"Spanish_its_one_boundary", Spanish(), onlyAt([]string{"instance"}, "instance"), "Topic: Create en instancia (ofrecido solo al administrador)"},
+		{
+			"English_two_of_three", English(), onlyAt([]string{"project", "group", "user"}, "group", "user"),
+			"Topic: Create at project or group or user (offered at group or user only to administrators)",
+		},
+		{
+			"Spanish_two_of_three", Spanish(), onlyAt([]string{"project", "group", "user"}, "group", "user"),
+			"Topic: Create en proyecto o grupo o usuario (ofrecido en grupo o usuario solo al administrador)",
+		},
+		{"English_every_boundary", English(), onlyAt([]string{"group", "user"}, "group", "user"), "Topic: Create at group or user (offered only to administrators)"},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			if got := testCase.words.needText(testCase.need); got != testCase.want {
+				t.Errorf("needText = %q, want %q", got, testCase.want)
+			}
+		})
+	}
+}
+
 // TestServedEmptyText_NamesWhatAGrantStillLeavesOut verifies the parts of an
 // answer a fine-grained token is served empty are named, each as the GraphQL
 // selection the description carries: always, or unless the grant also holds

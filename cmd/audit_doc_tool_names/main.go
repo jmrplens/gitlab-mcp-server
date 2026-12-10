@@ -49,6 +49,7 @@ var allowed = map[string]string{
 	"gitlab_ci_ymls":                 "a GitLab template type and API path segment (templates/gitlab_ci_ymls)",
 	"gitlab_duo":                     "a docs.gitlab.com URL path segment (user/gitlab_duo/...)",
 	"gitlab_version":                 "a key of the fine_grained block gitlab://tools/{id} serves (json:\"gitlab_version\"), quoted in the resources and prompts page",
+	"gitlab_team_member":             "a condition of GitLab's assignable_when, served in the when list of an offered_only entry of the fine_grained block and quoted in the resources and prompts page; not a tool",
 	"gitlab_mcp_server":              "the Python import package of the PyPI distribution (python -m gitlab_mcp_server), not a tool",
 	"gitlab_interactive":             "the guided flows' catalog group name, which --exclude-tools accepts on every surface; no surface registers a tool of that name, since meta and individual register the four gitlab_interactive_* flows one by one",
 	"gitlab_subscription_attributes": "the parameter of admin.namespace_update that nests a namespace's subscription, spelled as GitLab's route takes it and printed in the generated tool reference; not a tool",

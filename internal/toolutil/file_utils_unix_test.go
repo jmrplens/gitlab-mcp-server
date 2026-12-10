@@ -216,6 +216,90 @@ func TestRootDescriptorPath_AFIFOInARootsPlace_NamesNothingWithoutWaiting(t *tes
 	}
 }
 
+// TestRootDescriptorPath_ALinkInARootsPlace_NamesNothing verifies an allowed
+// directory that is a symlink when it is named, which a swap put back before
+// the file's path resolves would leave unseen by the path checks, is not
+// named where the link leads: the name a descriptor of it gives differs from
+// the root's resolved path, which off Windows only such a link brings about,
+// so a file opened through the link later is not taken to lie in the root.
+func TestRootDescriptorPath_ALinkInARootsPlace_NamesNothing(t *testing.T) {
+	base := t.TempDir()
+	outside := filepath.Join(base, "outside")
+	if err := os.Mkdir(outside, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	root := filepath.Join(base, "root")
+	if err := linkDirectory(t, outside, root); err != nil {
+		t.Fatal(err)
+	}
+	if name, known := rootDescriptorPath(root); known || name != "" {
+		t.Errorf("rootDescriptorPath(link to %s) = %q, %v; want nothing named", outside, name, known)
+	}
+}
+
+// TestOpenRootDir_ALinkAboveTheRoot_IsRefused verifies the open of an allowed
+// directory refuses a symlink in place of a directory above it, as it does one
+// in the root's own place, rather than following it to a directory whose name
+// a descriptor would then give, and still opens the root and / themselves.
+func TestOpenRootDir_ALinkAboveTheRoot_IsRefused(t *testing.T) {
+	base, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.MkdirAll(filepath.Join(base, "outside", "root"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	parent := filepath.Join(base, "parent")
+	if err = linkDirectory(t, filepath.Join(base, "outside"), parent); err != nil {
+		t.Fatal(err)
+	}
+	if d, openErr := openRootDir(filepath.Join(parent, "root")); openErr == nil {
+		_ = d.Close()
+		t.Errorf("openRootDir(%s) through a link above the root error = nil, want a refusal", filepath.Join(parent, "root"))
+	}
+	opens := func(root string) {
+		d, openErr := openRootDir(root)
+		if openErr != nil {
+			t.Errorf("openRootDir(%s) error = %v, want the directory opened", root, openErr)
+			return
+		}
+		_ = d.Close()
+	}
+	opens(filepath.Join(base, "outside", "root"))
+	opens("/")
+}
+
+// TestOpenRootDir_AParentThatCanOnlyBeSearched_OpensTheRoot verifies the walk
+// to an allowed directory asks of a directory above it only what a path
+// lookup does, search permission, so a root below a parent its user may
+// search but not read is opened and named as it was before the walk.
+func TestOpenRootDir_AParentThatCanOnlyBeSearched_OpensTheRoot(t *testing.T) {
+	if searchOnlyOpen == os.O_RDONLY {
+		t.Skip("this platform has no search-only open, so a parent that cannot be read leaves the root unnamed")
+	}
+	if os.Geteuid() == 0 {
+		t.Skip("the superuser reads every directory, so a parent it may only search cannot be made")
+	}
+	base, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	parent := filepath.Join(base, "parent")
+	root := filepath.Join(parent, "root")
+	if err = os.MkdirAll(root, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.Chmod(parent, 0o100); err != nil { //nolint:gosec // A directory its owner may search but not read is the fixture.
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(parent, 0o700) }) //nolint:gosec // Restores the owner's own access so the test's directory can be removed.
+	d, err := openRootDir(root)
+	if err != nil {
+		t.Fatalf("openRootDir(%s) below a parent that can only be searched error = %v, want the directory opened", root, err)
+	}
+	_ = d.Close()
+}
+
 // changeAfterTheCheck makes the stat [checkImportArchive] runs on archive
 // report the regular file it holds and then lets change act on the path,
 // which is the window between an import archive's checks and its open that a

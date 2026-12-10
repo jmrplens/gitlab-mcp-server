@@ -675,7 +675,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Herramienta individual**: `gitlab_delete_group_ssh_key`
 - **Nivel**: Ultimate, solo GitLab.com
 - **Token clásico u OAuth**: `api`
-- **Token de grano fino**: SSH Key: Delete en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#group))
+- **Token de grano fino**: SSH Key: Delete en grupo (ofrecido solo en GitLab.com) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#group))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
 
 | Parámetro  | Tipo             | Requerido | Descripción                  |
@@ -691,7 +691,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Herramienta individual**: `gitlab_list_group_personal_access_tokens`
 - **Nivel**: Ultimate, solo GitLab.com
 - **Token clásico u OAuth**: `read_api` (o `api`)
-- **Token de grano fino**: Personal Access Token: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#group))
+- **Token de grano fino**: Personal Access Token: Read en grupo (ofrecido solo en GitLab.com) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#group))
 - **Comportamiento**: solo lectura, idempotente
 
 | Parámetro          | Tipo                            | Requerido | Descripción                                                                                                           |
@@ -744,7 +744,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Herramienta individual**: `gitlab_list_group_ssh_keys`
 - **Nivel**: Ultimate, solo GitLab.com
 - **Token clásico u OAuth**: `read_api` (o `api`)
-- **Token de grano fino**: SSH Key: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#group))
+- **Token de grano fino**: SSH Key: Read en grupo (ofrecido solo en GitLab.com) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#group))
 - **Comportamiento**: solo lectura, idempotente
 
 | Parámetro        | Tipo                     | Requerido | Descripción                                                                                                           |
@@ -767,7 +767,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Herramienta individual**: `gitlab_revoke_group_personal_access_token`
 - **Nivel**: Ultimate, solo GitLab.com
 - **Token clásico u OAuth**: `api`
-- **Token de grano fino**: Personal Access Token: Revoke en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#group))
+- **Token de grano fino**: Personal Access Token: Revoke en grupo (ofrecido solo en GitLab.com) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#group))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
 
 | Parámetro  | Tipo             | Requerido | Descripción                  |
@@ -799,7 +799,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Herramienta individual**: `gitlab_group_credential_rotate_pat`
 - **Nivel**: Ultimate, solo GitLab.com
 - **Token clásico u OAuth**: `api`
-- **Token de grano fino**: Personal Access Token: Rotate en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#group))
+- **Token de grano fino**: Personal Access Token: Rotate en grupo (ofrecido solo en GitLab.com) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#group))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), no idempotente
 
 | Parámetro    | Tipo             | Requerido | Descripción                                                                                                             |
@@ -3287,7 +3287,7 @@ Además necesita exactamente uno de estos: `cn`; `filter`.
 - **Herramienta individual**: `gitlab_group_organization_create`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`
-- **Token de grano fino**: Organization: Create en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#group))
+- **Token de grano fino**: Organization: Create en instancia (ofrecido solo en GitLab.com) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#group))
 - **Comportamiento**: escribe, no idempotente
 
 | Parámetro     | Tipo                                       | Requerido | Descripción                                                                       |
@@ -4387,7 +4387,7 @@ Además necesita exactamente uno de estos: `cn`; `filter`.
 - **Herramienta individual**: `gitlab_group_transfer_project`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`
-- **Token de grano fino**: Project: Transfer en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#group))
+- **Token de grano fino**: Project: Transfer en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#group))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
 
 | Parámetro    | Tipo             | Requerido | Descripción                                |

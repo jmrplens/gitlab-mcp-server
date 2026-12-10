@@ -25,8 +25,10 @@ import (
 // it (a RAM disk such as ImDisk and some virtual and network drivers, with
 // ERROR_INVALID_FUNCTION or ERROR_NOT_SUPPORTED), so it is what tells the
 // volume the root is on from another such volume a junction swapped in above
-// the file leads onto. os.SameFile reads the same call, which the checks on
-// the descriptor already depend on.
+// the file leads onto. os.SameFile reads the same call, and only
+// [OpenImportArchive] compares with it; an upload is not compared, and would
+// gain nothing on Windows, where the FileInfo of a Lstat reads the file's
+// index by its path when compared, so after a swap it names the file opened.
 //
 // A serial number that differs proves another volume; one that matches does
 // not prove the same volume, since a volume cloned from another or formatted
@@ -48,6 +50,16 @@ func descriptorOnRootVolume(f *os.File, root string) (bool, error) {
 		return false, fmt.Errorf("volume of the allowed directory: %w", err)
 	}
 	return file == dir, nil
+}
+
+// rootNameStandsFor answers name, what a handle of the allowed directory root
+// named, as the root's name. On Windows a subst drive and a mapped network
+// drive name a directory by what the letter stands for, which is the alias a
+// handle's name is read for, so any name is taken. A root that was a junction
+// when its handle was opened is named where the junction leads, which is not
+// told apart here; SECURITY.md says so.
+func rootNameStandsFor(_ *os.File, name, _ string) (string, bool) {
+	return name, true
 }
 
 // handleVolumeSerial is [volumeSerial]. A root that opens and then has no

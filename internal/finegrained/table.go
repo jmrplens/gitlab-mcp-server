@@ -291,6 +291,12 @@ type Assignable struct {
 	// Grantable is set when a fine-grained token may hold it, which is every
 	// assignable but those GitLab reserves for roles.
 	Grantable bool
+	// When are the conditions GitLab's token creation page asks before it
+	// offers the assignable, one entry per condition with the boundaries it
+	// applies at, as its assignable_when declares them. They describe who can
+	// grant the permission and never whether a token holding it passes, so
+	// nothing that decides a call reads them ([Assignable.ConditionsAt]).
+	When []Offering
 }
 
 // PublicProject and PublicGroup index [Table.PublicAnonymous].
@@ -316,7 +322,14 @@ type Table struct {
 	// the first assignable a token can be granted that expands to it; 0, the
 	// empty words, when none can. Many raw permissions share one assignable,
 	// so the words are held once and indexed rather than repeated.
-	Display     []uint16
+	Display []uint16
+	// Named is, per raw permission, one more than the index in Assignables
+	// of the assignable Display holds the words of, the one a grant names the
+	// permission by; 0 when no token can be granted it. It is what the
+	// conditions GitLab offers that assignable under are read through
+	// ([Table.OfferedOnly]). A table generated before it existed has none,
+	// and every permission then reads as offered to anyone.
+	Named       []uint16
 	Assignables []Assignable
 	// PublicAnonymous are bit sets over Permissions, indexed by
 	// [PublicProject] and [PublicGroup]: the anonymous policy GitLab evaluated

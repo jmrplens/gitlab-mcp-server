@@ -2314,7 +2314,7 @@ func TestOpenedOutsideRoots_ARootTheDescriptorNamesElsewhere_IsHeldByThatName(t 
 		t.Run(tc.name, func(t *testing.T) {
 			replaceForTest(t, &openedPath, func(*os.File) (string, bool, error) { return tc.opened, true, nil })
 			replaceForTest(t, &openedRootPath, tc.rootOpened)
-			opened, outside, err := openedOutsideRoots(nil, filepath.Join(root, "upload.bin"), []string{root})
+			opened, outside, err := openedOutsideRoots(nil, filepath.Join(root, "upload.bin"), holdRoots([]string{root}))
 			if err != nil || opened != tc.opened || outside != tc.wantOutside {
 				t.Errorf("openedOutsideRoots() = %q, %v, %v; want %q, %v, nil", opened, outside, err, tc.opened, tc.wantOutside)
 			}
@@ -2419,7 +2419,7 @@ func TestOpenedOutsideRoots_AVolumeThatCannotNameAHandle_AsksTheRoot(t *testing.
 			replaceForTest(t, &openedPath, func(*os.File) (string, bool, error) { return "", false, errVolumeCannotName })
 			replaceForTest(t, &openedRootPath, tc.rootOpened)
 			replaceForTest(t, &onRootVolume, tc.onVolume)
-			opened, outside, err := openedOutsideRoots(nil, upload, tc.roots)
+			opened, outside, err := openedOutsideRoots(nil, upload, holdRoots(tc.roots))
 			if opened != "" || outside {
 				t.Errorf("openedOutsideRoots() = %q, %v; want nothing named and not outside", opened, outside)
 			}
@@ -2531,15 +2531,18 @@ func TestRootDescriptorPath_NamesTheDirectoryItOpens(t *testing.T) {
 }
 
 // TestOpenAndValidateFile_ARealSwapAboveIt_IsRefused verifies an upload and
-// an import archive whose directory is swapped, after the path was resolved
-// and before it is opened, for a symlink (a junction on Windows) to a
-// directory outside the allowed roots holding a file of the same name are
-// refused, through the real stat, the real open and the real descriptor name.
-// The open follows no symlink at the leaf only, so it reaches the other file;
-// for the archive the stat is taken through the swapped directory as well,
-// so os.SameFile compares that file with itself and only the descriptor's
-// name can tell. The temp directory is pointed at a directory of its own so
-// the other one lies outside every root.
+// an import archive whose directory, or the allowed root above it, is
+// swapped, after the path was resolved and before it is opened, for a symlink
+// (a junction on Windows) to a directory outside the allowed roots holding a
+// file of the same name are refused, through the real stat, the real open and
+// the real descriptor name. The open follows no symlink at the leaf only, so
+// it reaches the other file; for the archive the stat is taken through the
+// swapped directory as well, so os.SameFile compares that file with itself
+// and only the descriptor's name can tell. A swapped root is the case that
+// needs the roots read, and named by a descriptor, before the path resolved:
+// named again after the open, the root names where the link leads, and the
+// file found there would lie inside it. The temp directory is pointed at a
+// directory of its own so the other one lies outside every root.
 func TestOpenAndValidateFile_ARealSwapAboveIt_IsRefused(t *testing.T) {
 	if !descriptorPathNamesFiles() {
 		t.Skipf("%s cannot name the file a descriptor holds", runtime.GOOS)
@@ -2567,27 +2570,34 @@ func TestOpenAndValidateFile_ARealSwapAboveIt_IsRefused(t *testing.T) {
 		},
 	}
 	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			path := swapItsDirectoryBeforeTheStat(t, tc.leaf)
-			f, err := tc.open(path)
-			if f != nil {
-				_ = f.Close()
-				t.Fatalf("open handed over %s, want what the swap reached refused", f.Name())
+		for _, swapRoot := range []bool{false, true} {
+			swapped := "its directory"
+			if swapRoot {
+				swapped = "the allowed root"
 			}
-			if err == nil || !strings.Contains(err.Error(), tc.want) {
-				t.Errorf("open error = %v, want one saying %q", err, tc.want)
-			}
-		})
+			t.Run(tc.name+" under "+swapped, func(t *testing.T) {
+				path := swapItsDirectoryBeforeTheStat(t, tc.leaf, swapRoot)
+				f, err := tc.open(path)
+				if f != nil {
+					_ = f.Close()
+					t.Fatalf("open handed over %s, want what the swap reached refused", f.Name())
+				}
+				if err == nil || !strings.Contains(err.Error(), tc.want) {
+					t.Errorf("open error = %v, want one saying %q", err, tc.want)
+				}
+			})
+		}
 	}
 }
 
 // swapItsDirectoryBeforeTheStat makes a file named leaf in a directory of the
 // only allowed root, the temp directory pointed at "allowed", and a file of
-// the same name in a directory beside that root, and returns the first one's
-// path. The stat that follows the path's resolution swaps the file's
-// directory for a link to the other one first, which is the window a local
-// user able to write in the root has.
-func swapItsDirectoryBeforeTheStat(t *testing.T, leaf string) string {
+// the same name in a directory of the same name beside that root, and returns
+// the first one's path. The stat that follows the path's resolution swaps the
+// file's directory, or the root itself when swapRoot is set, for a link to
+// its counterpart beside the root first, which is the window a local user able
+// to write in the root, or beside it, has.
+func swapItsDirectoryBeforeTheStat(t *testing.T, leaf string, swapRoot bool) string {
 	t.Helper()
 	base := t.TempDir()
 	allowed := filepath.Join(base, "allowed")
@@ -2613,9 +2623,12 @@ func swapItsDirectoryBeforeTheStat(t *testing.T, leaf string) string {
 	}
 	replaceForTest(t, &lstatResolved, func(name string) (os.FileInfo, error) {
 		if name == canonical {
-			dir := filepath.Dir(name)
-			if swapErr := errors.Join(os.Rename(dir, dir+"-moved"), linkDirectory(t, elsewhere, dir)); swapErr != nil {
-				t.Errorf("swap %s for a link to %s: %v", dir, elsewhere, swapErr)
+			dir, target := filepath.Dir(name), elsewhere
+			if swapRoot {
+				dir, target = filepath.Dir(dir), filepath.Dir(elsewhere)
+			}
+			if swapErr := errors.Join(os.Rename(dir, dir+"-moved"), linkDirectory(t, target, dir)); swapErr != nil {
+				t.Errorf("swap %s for a link to %s: %v", dir, target, swapErr)
 			}
 		}
 		return os.Lstat(name)

@@ -827,7 +827,7 @@ The description of each action, and of each of its parameters, is the text the s
 
 ### `repository.file_get`
 
-> Get a single file's decoded content and metadata from a repository. Returns: file_name, file_path, size, encoding, content, content_sha256, ref, blob_id, commit_id, last_commit_id, and execute_filemode. See also: [`repository.file_raw`](#repositoryfile_raw), [`repository.file_metadata`](#repositoryfile_metadata), [`repository.file_blame`](#repositoryfile_blame), [`repository.tree`](#repositorytree).
+> Get a single file's decoded content and metadata from a repository, or only a range of the lines of a text file with start_line and end_line. Returns: file_name, file_path, size, encoding, content, content_sha256, ref, blob_id, commit_id, last_commit_id, and execute_filemode, plus start_line, end_line and total_lines for a line range, where size and content_sha256 still describe the whole file. See also: [`repository.file_raw`](#repositoryfile_raw), [`repository.file_metadata`](#repositoryfile_metadata), [`repository.file_blame`](#repositoryfile_blame), [`repository.tree`](#repositorytree).
 
 - **Meta-tool**: `gitlab_repository`, action `file_get`
 - **Individual tool**: `gitlab_file_get`
@@ -836,11 +836,13 @@ The description of each action, and of each of its parameters, is the text the s
 - **Fine-grained token**: Repository: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#repository))
 - **Behavior**: read-only, idempotent
 
-| Parameter    | Type             | Mandatory | Description                                                            |
-| ------------ | ---------------- | --------- | ---------------------------------------------------------------------- |
-| `file_path`  | `string`         | yes       | Full path of the file in the repository, as written (e.g. src/main.go) |
-| `project_id` | `string/integer` | yes       | Project ID or URL-encoded path                                         |
-| `ref`        | `string`         | yes       | Branch name, tag, or commit SHA                                        |
+| Parameter    | Type             | Mandatory | Description                                                                                         |
+| ------------ | ---------------- | --------- | --------------------------------------------------------------------------------------------------- |
+| `file_path`  | `string`         | yes       | Full path of the file in the repository, as written (e.g. src/main.go)                              |
+| `project_id` | `string/integer` | yes       | Project ID or URL-encoded path                                                                      |
+| `ref`        | `string`         | yes       | Branch name, tag, or commit SHA                                                                     |
+| `end_line`   | `integer`        | no        | Last line of the file to return, inclusive. A value past the file's last line ends the range there  |
+| `start_line` | `integer`        | no        | First line of the file to return, 1-based. Leave start_line and end_line out to read the whole file |
 
 ### `repository.file_history`
 

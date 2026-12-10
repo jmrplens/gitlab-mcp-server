@@ -13,7 +13,10 @@ package toolutil
 import (
 	"fmt"
 	"os"
+	"strings"
 	"syscall"
+
+	"golang.org/x/sys/unix"
 )
 
 // refuseWritableArchive returns canonicalPath, or refuses an import archive
@@ -50,8 +53,41 @@ func openLeafNoFollow(path string) (*os.File, error) {
 // resolved would hold a plain open for reading until a writer came, before
 // any check on what it opened could run; O_DIRECTORY refuses it in the open
 // itself, and O_NONBLOCK keeps the open from waiting in any case.
+//
+// root resolved through symlinks, so none of its names is one. The open walks
+// it from / one name at a time with O_NOFOLLOW, each name opened in the
+// directory the one before it reached, so a symlink swapped in since, for the
+// root or for any directory above it, fails the open rather than being
+// followed. The descriptor is then the directory the root's own names reach,
+// and the name it gives is the root's, never that of a directory a link led
+// to, which on macOS can differ from the root's only in case and on a
+// case-sensitive volume, or across a mount, be another directory. A
+// directory above the root is opened only to look names up in
+// ([searchOnlyOpen]), so the walk asks of it no more than a path lookup
+// would, search permission and not read permission; the root itself is
+// opened for reading, as it was before the walk.
 func openRootDir(root string) (*os.File, error) {
-	return os.OpenFile(root, os.O_RDONLY|syscall.O_DIRECTORY|syscall.O_NONBLOCK, 0) // root is an allowed directory, resolved through symlinks
+	const (
+		above = searchOnlyOpen | unix.O_DIRECTORY | unix.O_NOFOLLOW | unix.O_CLOEXEC
+		dir   = unix.O_RDONLY | unix.O_DIRECTORY | unix.O_NOFOLLOW | unix.O_NONBLOCK | unix.O_CLOEXEC
+	)
+	fd := unix.AT_FDCWD
+	names := append([]string{"/"}, strings.FieldsFunc(root, func(r rune) bool { return r == '/' })...)
+	for i, name := range names {
+		flags := above
+		if i == len(names)-1 {
+			flags = dir
+		}
+		next, err := unix.Openat(fd, name, flags, 0)
+		if fd != unix.AT_FDCWD {
+			_ = unix.Close(fd)
+		}
+		if err != nil {
+			return nil, &os.PathError{Op: "open", Path: root, Err: err}
+		}
+		fd = next
+	}
+	return os.NewFile(uintptr(fd), root), nil
 }
 
 // createNewLeafNoFollow creates path for writing, readable by the owner alone,
