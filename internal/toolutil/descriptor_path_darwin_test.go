@@ -27,21 +27,22 @@ func TestRootNameStandsFor_ADifferenceOfCase_IsKeptOnlyOnAVolumeThatIgnoresCase(
 	}
 	t.Cleanup(func() { _ = d.Close() })
 	errCannotSay := errors.New("the volume cannot say whether it ignores case")
+	const ignoresCase, caseSensitive = 0, 1
 	cases := []struct {
 		name, named, root string
-		ignoresCase       bool
+		sensitivity       int
 		probeErr          error
 		wantKept          bool
 	}{
-		{name: "the root's own path", named: "/base/root", root: "/base/root", wantKept: true},
-		{name: "case only, on a volume that ignores case", named: "/base/Root", root: "/base/root", ignoresCase: true, wantKept: true},
-		{name: "case only, on a case-sensitive volume", named: "/base/ROOT", root: "/base/root"},
-		{name: "case only, on a volume that cannot say", named: "/base/Root", root: "/base/root", ignoresCase: true, probeErr: errCannotSay},
-		{name: "another directory", named: "/elsewhere/root", root: "/base/root", ignoresCase: true},
+		{name: "the root's own path", named: "/base/root", root: "/base/root", sensitivity: caseSensitive, wantKept: true},
+		{name: "case only, on a volume that ignores case", named: "/base/Root", root: "/base/root", sensitivity: ignoresCase, wantKept: true},
+		{name: "case only, on a case-sensitive volume", named: "/base/ROOT", root: "/base/root", sensitivity: caseSensitive},
+		{name: "case only, on a volume that cannot say", named: "/base/Root", root: "/base/root", sensitivity: ignoresCase, probeErr: errCannotSay},
+		{name: "another directory", named: "/elsewhere/root", root: "/base/root", sensitivity: ignoresCase},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			replaceForTest(t, &volumeIgnoresCase, func(*os.File) (bool, error) { return tc.ignoresCase, tc.probeErr })
+			replaceForTest(t, &caseSensitivity, func(int) (int, error) { return tc.sensitivity, tc.probeErr })
 			name, kept := rootNameStandsFor(d, tc.named, tc.root)
 			if kept != tc.wantKept {
 				t.Fatalf("rootNameStandsFor(%q, %q) kept = %v, want %v", tc.named, tc.root, kept, tc.wantKept)

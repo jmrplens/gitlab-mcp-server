@@ -78,14 +78,20 @@ func rootNameStandsFor(d *os.File, name, root string) (string, bool) {
 const pcCaseSensitive = 11
 
 // volumeIgnoresCase asks fpathconf(_PC_CASE_SENSITIVE) whether the volume
-// the descriptor d is on ignores case. It is a variable because every volume a
-// macOS runner offers to a test is the one its disk was formatted with, so a
-// test replaces it to take the answer that volume does not give.
-var volumeIgnoresCase = func(d *os.File) (bool, error) {
-	sensitive, err := unix.Fpathconf(int(d.Fd()), pcCaseSensitive)
+// the descriptor d is on ignores case.
+func volumeIgnoresCase(d *os.File) (bool, error) {
+	sensitive, err := caseSensitivity(int(d.Fd()))
 	runtime.KeepAlive(d)
 	if err != nil {
 		return false, fmt.Errorf("fpathconf(_PC_CASE_SENSITIVE): %w", err)
 	}
 	return sensitive == 0, nil
+}
+
+// caseSensitivity is fpathconf(fd, _PC_CASE_SENSITIVE). It is a variable
+// because every volume a macOS runner offers to a test is the one its disk was
+// formatted with, so a test replaces it to take the answer that volume does
+// not give.
+var caseSensitivity = func(fd int) (int, error) {
+	return unix.Fpathconf(fd, pcCaseSensitive)
 }
