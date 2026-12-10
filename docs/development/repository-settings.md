@@ -658,10 +658,10 @@ policy relaxes a GitHub default, so it is the maintainer's to apply.
 15:05 UTC, 300 Labeler runs ended in `startup_failure` (#2004), and from
 2026-12-03 to 12:46 UTC, 24 of Auto-assign's pull request runs; its `issues`
 half kept running. GitHub started both again at 16:30 UTC, and every Labeler
-run since has concluded `success`. A dispatch at 12:44 UTC labeled #1985 to
-#1989 only, and the 27 pull requests opened from 2026-12-02 to 16:30 UTC were
-dispatched again on 2026-12-10, which added the path labels 19 of them still
-lacked: #1990 to #1997, #2005 to #2012 and #2015 to #2017.
+run since has concluded `success`. A dispatch at 12:44 UTC labeled pull
+requests #1985 to #1989 only, and the 27 pull requests opened from 2026-12-02
+to 16:30 UTC were dispatched again on 2026-12-10, which added the path labels
+19 of them still lacked: #1990 to #1997, #2005 to #2012 and #2015 to #2017.
 
 Should the policy be lost, label a pull request by dispatching the Labeler
 with its number, which applies the same path and title rules:
