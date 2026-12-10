@@ -237,6 +237,38 @@ func TestRootDescriptorPath_ALinkInARootsPlace_NamesNothing(t *testing.T) {
 	}
 }
 
+// TestOpenRootDir_ALinkAboveTheRoot_IsRefused verifies the open of an allowed
+// directory refuses a symlink in place of a directory above it, as it does one
+// in the root's own place, rather than following it to a directory whose name
+// a descriptor would then give, and still opens the root and / themselves.
+func TestOpenRootDir_ALinkAboveTheRoot_IsRefused(t *testing.T) {
+	base, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.MkdirAll(filepath.Join(base, "outside", "root"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	parent := filepath.Join(base, "parent")
+	if err = linkDirectory(t, filepath.Join(base, "outside"), parent); err != nil {
+		t.Fatal(err)
+	}
+	if d, openErr := openRootDir(filepath.Join(parent, "root")); openErr == nil {
+		_ = d.Close()
+		t.Errorf("openRootDir(%s) through a link above the root error = nil, want a refusal", filepath.Join(parent, "root"))
+	}
+	opens := func(root string) {
+		d, openErr := openRootDir(root)
+		if openErr != nil {
+			t.Errorf("openRootDir(%s) error = %v, want the directory opened", root, openErr)
+			return
+		}
+		_ = d.Close()
+	}
+	opens(filepath.Join(base, "outside", "root"))
+	opens("/")
+}
+
 // changeAfterTheCheck makes the stat [checkImportArchive] runs on archive
 // report the regular file it holds and then lets change act on the path,
 // which is the window between an import archive's checks and its open that a

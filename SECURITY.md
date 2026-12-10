@@ -283,13 +283,16 @@ which writes rather than reads.
   are read, and each one named from a handle of it, before the file's path
   resolves, and the file opened is compared with those names: a root swapped
   for a link after that reading is not named again, so the file the link leads
-  to lies outside it. Off Windows a handle's name is kept only when it is the
-  root's own resolved path (on macOS, also one that differs from it only in
-  case, when the volume answers that it ignores case), so a root that was a
-  link while it was named, even
-  one put back before the file's path resolved, is not named where the link
-  led; on Windows, where a drive letter's handle names another path, a root
-  that was a junction at that moment is not told apart. When a
+  to lies outside it. Off Windows the handle a root is named from is opened by
+  walking its resolved path from `/` one name at a time without following a
+  link, so a link swapped in for the root, or for a directory above it, fails
+  that open and leaves the root unnamed, and a handle's name is kept only when
+  it is the root's own resolved path (on macOS, also one that differs from it
+  only in case, when the volume answers that it ignores case); a root that was
+  a link while it was named, even one put back before the file's path
+  resolved, is therefore not named where the link led. On Windows, where a
+  drive letter's handle names another path, a root that was a junction at
+  that moment is not told apart. When a
   Windows volume cannot name the file's handle (a RAM disk such as ImDisk and
   some virtual and network drivers answer `ERROR_INVALID_FUNCTION` or
   `ERROR_NOT_SUPPORTED` for every handle, and a volume mounted at a folder
