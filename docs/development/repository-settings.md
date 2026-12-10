@@ -654,11 +654,16 @@ the event payload and check out nothing, which rule 9 of
 allowing the event to them does not hand a fork's code the write token. The
 policy relaxes a GitHub default, so it is the maintainer's to apply.
 
-**Current state.** Not applied. Every Labeler run has ended in
-`startup_failure` since 2026-12-02 (#2004), and the pull request half of
-Auto-assign since 2026-12-03; its `issues` half still runs. Until the policy is
-in place, label a pull request by dispatching the Labeler with its number,
-which applies the same path and title rules:
+**Current state.** Applied on 2026-12-08. From 2026-12-02 to 2026-12-08
+15:05 UTC, 300 Labeler runs ended in `startup_failure` (#2004), and from
+2026-12-03 to 2026-12-08 12:46 UTC, 24 of Auto-assign's pull request runs; its
+`issues` half kept running. Auto-assign's first pull request run GitHub
+started again is of 2026-12-08 16:30 UTC and the Labeler's of 23:16 UTC, and
+every Labeler run since has concluded `success`. The pull requests opened in
+between were labeled by the dispatch of 2026-12-08 12:44 UTC.
+
+Should the policy be lost, label a pull request by dispatching the Labeler
+with its number, which applies the same path and title rules:
 
 ```bash
 gh workflow run labeler.yml -f pr-number="1985 1986 1987"
