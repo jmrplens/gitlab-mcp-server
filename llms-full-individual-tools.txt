@@ -5345,7 +5345,7 @@ Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
 
 #### gitlab_file_get
 
-Get a single file's decoded content and metadata from a repository, or only a range of its lines with start_line and end_line. Returns: file_name, file_path, size, encoding, content, content_sha256, ref, blob_id, commit_id, last_commit_id, and execute_filemode, plus start_line, end_line and total_lines for a line range, where size and content_sha256 still describe the whole file. See also: gitlab_file_raw, gitlab_file_metadata, gitlab_file_blame, gitlab_repository_tree.
+Get a single file's decoded content and metadata from a repository, or only a range of the lines of a text file with start_line and end_line. Returns: file_name, file_path, size, encoding, content, content_sha256, ref, blob_id, commit_id, last_commit_id, and execute_filemode, plus start_line, end_line and total_lines for a line range, where size and content_sha256 still describe the whole file. See also: gitlab_file_raw, gitlab_file_metadata, gitlab_file_blame, gitlab_repository_tree.
 
 **Parameters:**
 

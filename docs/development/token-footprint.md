@@ -37,7 +37,7 @@ All measurements are against the current source tree. The catalog is built in-me
 | `meta` / `minimal` (compact) | Free/CE  |            34 |             1,148 | `compact`                      |            251,070 |           170 |      251,240 |
 | `meta` / `full` (full)       | Free/CE  |            34 |             1,148 | `full`                         |            461,379 |         9,572 |      470,951 |
 | `meta` / `minimal` (full)    | Free/CE  |            34 |             1,148 | `full`                         |            461,379 |           170 |      461,549 |
-| `individual` / `full`        | Free/CE  |         1,144 |             1,144 | n/a                            |            714,971 |         9,572 |      724,543 |
+| `individual` / `full`        | Free/CE  |         1,144 |             1,144 | n/a                            |            714,975 |         9,572 |      724,547 |
 | `dynamic` / `full` (default) | Premium  |             2 |             1,504 | n/a                            |              1,824 |         9,572 |       11,396 |
 | `dynamic` / `minimal`        | Premium  |             2 |             1,504 | n/a                            |              1,824 |           170 |        1,994 |
 | `meta` / `full` (opaque)     | Premium  |            42 |             1,504 | `opaque`                       |            226,192 |         9,572 |      235,764 |
@@ -46,7 +46,7 @@ All measurements are against the current source tree. The catalog is built in-me
 | `meta` / `minimal` (compact) | Premium  |            42 |             1,504 | `compact`                      |            321,708 |           170 |      321,878 |
 | `meta` / `full` (full)       | Premium  |            42 |             1,504 | `full`                         |            593,838 |         9,572 |      603,410 |
 | `meta` / `minimal` (full)    | Premium  |            42 |             1,504 | `full`                         |            593,838 |           170 |      594,008 |
-| `individual` / `full`        | Premium  |         1,500 |             1,500 | n/a                            |            929,061 |         9,572 |      938,633 |
+| `individual` / `full`        | Premium  |         1,500 |             1,500 | n/a                            |            929,065 |         9,572 |      938,637 |
 | `dynamic` / `full` (default) | Ultimate |             2 |             1,610 | n/a                            |              1,824 |         9,572 |       11,396 |
 | `dynamic` / `minimal`        | Ultimate |             2 |             1,610 | n/a                            |              1,824 |           170 |        1,994 |
 | `meta` / `full` (opaque)     | Ultimate |            53 |             1,610 | `opaque`                       |            248,103 |         9,572 |      257,675 |
@@ -55,7 +55,7 @@ All measurements are against the current source tree. The catalog is built in-me
 | `meta` / `minimal` (compact) | Ultimate |            53 |             1,610 | `compact`                      |            349,777 |           170 |      349,947 |
 | `meta` / `full` (full)       | Ultimate |            53 |             1,610 | `full`                         |            638,140 |         9,572 |      647,712 |
 | `meta` / `minimal` (full)    | Ultimate |            53 |             1,610 | `full`                         |            638,140 |           170 |      638,310 |
-| `individual` / `full`        | Ultimate |         1,606 |             1,606 | n/a                            |            994,672 |         9,572 |    1,004,244 |
+| `individual` / `full`        | Ultimate |         1,606 |             1,606 | n/a                            |            994,676 |         9,572 |    1,004,248 |
 
 ## Interpretation guide
 

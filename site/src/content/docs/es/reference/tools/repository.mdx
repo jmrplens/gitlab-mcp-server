@@ -827,7 +827,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 
 ### `repository.file_get`
 
-> Get a single file's decoded content and metadata from a repository, or only a range of its lines with start_line and end_line. Returns: file_name, file_path, size, encoding, content, content_sha256, ref, blob_id, commit_id, last_commit_id, and execute_filemode, plus start_line, end_line and total_lines for a line range, where size and content_sha256 still describe the whole file. See also: [`repository.file_raw`](#repositoryfile_raw), [`repository.file_metadata`](#repositoryfile_metadata), [`repository.file_blame`](#repositoryfile_blame), [`repository.tree`](#repositorytree).
+> Get a single file's decoded content and metadata from a repository, or only a range of the lines of a text file with start_line and end_line. Returns: file_name, file_path, size, encoding, content, content_sha256, ref, blob_id, commit_id, last_commit_id, and execute_filemode, plus start_line, end_line and total_lines for a line range, where size and content_sha256 still describe the whole file. See also: [`repository.file_raw`](#repositoryfile_raw), [`repository.file_metadata`](#repositoryfile_metadata), [`repository.file_blame`](#repositoryfile_blame), [`repository.tree`](#repositorytree).
 
 - **Meta-herramienta**: `gitlab_repository`, acción `file_get`
 - **Herramienta individual**: `gitlab_file_get`
