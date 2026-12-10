@@ -652,7 +652,7 @@ func rootDescriptorPath(root string) (name string, known bool) {
 	if err != nil || !known {
 		return "", false
 	}
-	return rootNameStandsFor(name, root)
+	return rootNameStandsFor(d, name, root)
 }
 
 // checkOpenedArchive holds the descriptor [OpenImportArchive] opened to the

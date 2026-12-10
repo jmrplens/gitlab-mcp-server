@@ -58,7 +58,7 @@ func descriptorOnRootVolume(f *os.File, root string) (bool, error) {
 // handle's name is read for, so any name is taken. A root that was a junction
 // when its handle was opened is named where the junction leads, which is not
 // told apart here; SECURITY.md says so.
-func rootNameStandsFor(name, _ string) (string, bool) {
+func rootNameStandsFor(_ *os.File, name, _ string) (string, bool) {
 	return name, true
 }
 

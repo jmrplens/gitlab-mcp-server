@@ -34,8 +34,9 @@ func descriptorPath(f *os.File) (name string, known bool, err error) {
 // otherwise. No drive letter stands for another name here, so a descriptor
 // names a directory as its resolved path does, and a name that differs was
 // reached through a link swapped in for the root, or a directory above it,
-// when the root was opened: it is not taken as the root's.
-func rootNameStandsFor(name, root string) (string, bool) {
+// when the root was opened: it is not taken as the root's. The descriptor
+// itself is not asked, since the names alone decide.
+func rootNameStandsFor(_ *os.File, name, root string) (string, bool) {
 	if name != root {
 		return "", false
 	}

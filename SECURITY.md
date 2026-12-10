@@ -284,7 +284,9 @@ which writes rather than reads.
   resolves, and the file opened is compared with those names: a root swapped
   for a link after that reading is not named again, so the file the link leads
   to lies outside it. Off Windows a handle's name is kept only when it is the
-  root's own resolved path, so a root that was a link while it was named, even
+  root's own resolved path (on macOS, also one that differs from it only in
+  case, when the volume answers that it ignores case), so a root that was a
+  link while it was named, even
   one put back before the file's path resolved, is not named where the link
   led; on Windows, where a drive letter's handle names another path, a root
   that was a junction at that moment is not told apart. When a

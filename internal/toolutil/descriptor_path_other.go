@@ -20,6 +20,6 @@ func descriptorPath(*os.File) (name string, known bool, err error) {
 
 // rootNameStandsFor is never asked here, since no descriptor is named, and
 // answers nothing.
-func rootNameStandsFor(string, string) (string, bool) {
+func rootNameStandsFor(*os.File, string, string) (string, bool) {
 	return "", false
 }
