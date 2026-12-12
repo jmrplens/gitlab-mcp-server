@@ -850,9 +850,10 @@ func TestRun_Repository_GateIsGreen(t *testing.T) {
 // the same release, is answered by the declaration of the settings route's
 // map input. Still unmodeled are the
 // system hooks' url_variables and
-// custom_headers; every issues_statistics route's and the group epic list's
-// not[author_id], the former declared upstream under the not container lot
-// L06 of issue 1599 judges; a release read's include_html_description, which
+// custom_headers, which the admin table declares upstream; every
+// issues_statistics route's and the group epic list's not[author_id], the
+// former declared upstream under the not container lot L06 of issue 1599
+// judges; a release read's include_html_description, which
 // GetRelease, taking no options, cannot send and the redirect
 // release.get_latest follows to the route does not either, declared
 // upstream; and a protected environment's approval rule id, nested under the
@@ -1059,7 +1060,7 @@ func witnessCases() []witnessCase {
 		cases = append(cases, want{route, "source_project_id", ClassUnmodeled, categoryUpstream})
 	}
 	for _, route := range []string{"POST /hooks", "PUT /hooks/:hook_id"} {
-		cases = append(cases, want{route, "url_variables", ClassUnmodeled, ""}, want{route, "custom_headers", ClassUnmodeled, ""})
+		cases = append(cases, want{route, "url_variables", ClassUnmodeled, categoryUpstream}, want{route, "custom_headers", ClassUnmodeled, categoryUpstream})
 	}
 	for _, route := range []string{"POST /projects/:id/hooks", "PUT /projects/:id/hooks/:hook_id", "POST /groups/:id/hooks", "PUT /groups/:id/hooks/:hook_id"} {
 		cases = append(cases, want{route, "url_variables", witnessCovered, ""})
