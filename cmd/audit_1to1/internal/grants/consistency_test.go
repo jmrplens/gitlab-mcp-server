@@ -25,8 +25,8 @@ func TestInconsistencies_TheFixture_AgreesWithItsRecord(t *testing.T) {
 // TestInconsistencies_EachDisagreement_IsNamedWithTheWayOut verifies every
 // check of the gate: the release, the vocabulary both ways, the public sets
 // (known on one side only, and a permission on each boundary), a denial and a
-// denied way naming something the record does not hold as the kind its cause
-// says, a REST operation no route of the record is, one demanding other
+// denied way naming something the record does not hold as the kind and in the
+// state its cause says, a REST operation no route of the record is, one demanding other
 // permissions than its route, one the record now skips, defers or declares, one
 // the table skips that the record checks, and an action one artifact covers
 // and the other does not, which the catalog does not build either. Each
@@ -97,6 +97,27 @@ func TestInconsistencies_EachDisagreement_IsNamedWithTheWayOut(t *testing.T) {
 			bend: func(_ *finegrained.Table, _ *actionrequests.Record, live *apilive.Document) {
 				delete(live.GraphQLAuthz.Types, "BranchRule")
 				live.Routes = slices.DeleteFunc(live.Routes, func(route apilive.Route) bool { return route.Path == apilive.EndpointPrefix+"/nothing" })
+			},
+			wants: []string{
+				"a way of running namespace.list is denied by GET /nothing, which the live record does not hold as a rest-undeclared; run `make gen-action-grants`",
+				"branch.rule_list is denied by BranchRule, which the live record does not hold as a graphql-type-undeclared; run `make gen-action-grants`",
+			},
+		},
+		{
+			// A re-recording at the same release that declares what an action
+			// was withheld by, with the table left as it was, which the
+			// release check does not see: the action stays withheld though
+			// GitLab now serves it (issue 1054).
+			name: "a_denial_and_a_denied_way_the_record_now_declares",
+			bend: func(_ *finegrained.Table, _ *actionrequests.Record, live *apilive.Document) {
+				branchRule := live.GraphQLAuthz.Types["BranchRule"]
+				branchRule.Granular = []apilive.Directive{{Permissions: []string{"read_branch_rule"}, BoundaryType: "project"}}
+				live.GraphQLAuthz.Types["BranchRule"] = branchRule
+				for i := range live.Routes {
+					if live.Routes[i].Path == apilive.EndpointPrefix+"/nothing" {
+						live.Routes[i].Authorization = &apilive.RouteAuthorization{Permissions: []string{"read_project"}, BoundaryType: "project"}
+					}
+				}
 			},
 			wants: []string{
 				"a way of running namespace.list is denied by GET /nothing, which the live record does not hold as a rest-undeclared; run `make gen-action-grants`",
