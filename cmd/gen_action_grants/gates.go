@@ -143,9 +143,9 @@ func unsettled(gate string, declared map[string]bool) []string {
 
 // unheldDenials reports each denial of a row, of the action, of one way of
 // running it or of one of its optional requests, that names an element the
-// record does not hold as the kind its cause says. R-GRANT asks the same
-// question of the committed table through the same function, so the two
-// cannot disagree on any denial either reads.
+// record does not hold as the kind and in the state its cause says. R-GRANT
+// asks the same question of the committed table through the same function, so
+// the two cannot disagree on any denial either reads.
 func unheldDenials(row *finegrained.Requirement, record *apilive.Document) []string {
 	if row == nil {
 		return nil

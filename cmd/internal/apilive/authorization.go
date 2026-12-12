@@ -532,12 +532,18 @@ func (g *Granular) Expandable() map[string]bool {
 }
 
 // HoldsDenial reports whether the element a denial names is one the record
-// holds, of the kind its cause says it is: a route for a REST cause, a
-// mutation for an undeclared mutation, an object, union or interface type for
-// a position, and either a type or a mutation for a boundary that never
-// resolves, which a declaration may say of a mutation's own check. A denial
-// naming something the record does not hold was decided by nothing GitLab
-// declared.
+// holds, of the kind its cause says it is and in the state its cause says it
+// is in: a route whose class for a fine-grained token is the REST cause (a
+// todo for rest-todo, nothing declared for rest-undeclared), a mutation that
+// declares nothing for an undeclared mutation, an object, union or interface
+// type with an enforced object type that declares nothing among what it
+// resolves to for a position, and either a type or a mutation for a boundary
+// that never resolves, which a declaration may say of a mutation's own check.
+// A denial naming something the record does not hold was decided by nothing
+// GitLab declared, and one naming something the record holds as declared
+// withholds an action GitLab now serves, which is what a re-recording that
+// declares it leaves behind until the table is regenerated, unseen by any
+// release check when the release is the same (issue 1054).
 //
 // Two readers ask it, and they must agree: the fine-grained derivation, whose
 // gate 2 refuses such a denial as it joins the table, and R-GRANT, which reads
@@ -546,7 +552,10 @@ func (g *Granular) Expandable() map[string]bool {
 func (d Document) HoldsDenial(denial *finegrained.Denial) bool {
 	if !denial.Cause.GraphQL() {
 		for i := range d.Routes {
-			if RouteName(&d.Routes[i]) == denial.Element {
+			if RouteName(&d.Routes[i]) != denial.Element {
+				continue
+			}
+			if _, _, cause := d.Routes[i].Requirements(); cause == denial.Cause {
 				return true
 			}
 		}
@@ -556,18 +565,46 @@ func (d Document) HoldsDenial(denial *finegrained.Denial) bool {
 	if authz == nil {
 		return false
 	}
-	_, mutation := authz.Mutations[denial.Element]
+	mutation, isMutation := authz.Mutations[denial.Element]
 	if denial.Cause == finegrained.CauseMutationUndeclared {
-		return mutation
+		return isMutation && len(mutation.Granular) == 0
 	}
-	if denial.Cause == finegrained.CauseBoundaryUnresolvable && mutation {
+	if denial.Cause == finegrained.CauseBoundaryUnresolvable {
+		return isMutation || authz.holdsType(denial.Element)
+	}
+	return authz.undeclaredPosition(denial.Element)
+}
+
+// holdsType reports whether the record holds name as an object, union or
+// interface type.
+func (a *GraphQLAuthz) holdsType(name string) bool {
+	if _, ok := a.Types[name]; ok {
 		return true
 	}
-	if _, ok := authz.Types[denial.Element]; ok {
-		return true
-	}
-	_, ok := authz.Abstract[denial.Element]
+	_, ok := a.Abstract[name]
 	return ok
+}
+
+// undeclaredPosition reports whether a position of type name is one GitLab
+// refuses a fine-grained token at whatever its grant: an enforced object type
+// that declares nothing, or a union or interface one of whose possible types
+// is. It is the reading the derivation judges a position by, an object type
+// the check never runs on or one declaring a skip reason refusing nothing.
+func (a *GraphQLAuthz) undeclaredPosition(name string) bool {
+	members := []string{name}
+	abstract, isAbstract := a.Abstract[name]
+	_, isObject := a.Types[name]
+	if isAbstract {
+		members = abstract.PossibleTypes
+	} else if !isObject {
+		return false
+	}
+	for _, member := range members {
+		if recorded := a.Types[member]; recorded.Enforced && !recorded.Declared() {
+			return true
+		}
+	}
+	return false
 }
 
 // String renders the fine-grained figures as the one line a gate reports
