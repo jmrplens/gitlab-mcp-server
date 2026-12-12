@@ -78,7 +78,7 @@ func main() {
 	refresh := flag.Bool("refresh", false, "with -validate-docs or -write-doc-endpoints, force re-fetch of the docs even when cached and fresh")
 	offline := flag.Bool("offline", false, "with -validate-docs or -write-doc-endpoints, use only cached docs; do not fetch")
 	maxAge := flag.Duration("max-age", apidocs.DefaultMaxAge, "with -validate-docs or -write-doc-endpoints, re-download cached docs older than this")
-	writeBaseline := flag.Bool("write-baseline", false, "instead of the audit, run the structs, actions, params, paths, required, grants and enums scopes and write every finding they report without gating, as keys by stream, to -output (make gen-audit-1to1-baseline writes "+baseline.File+")")
+	writeBaseline := flag.Bool("write-baseline", false, "instead of the audit, run the structs, actions, paths, required, grants and enums scopes and write every finding they report without gating, as keys by stream, to -output (make gen-audit-1to1-baseline writes "+baseline.File+"); the params scope is not among them, since every finding it reports gates, in -scope=params")
 	checkBaseline := flag.Bool("check-baseline", false, "instead of the audit, hold the findings those scopes report without gating to the committed "+baseline.File+" and write the comparison to -output; exits non-zero on a finding the file does not hold and on a key of it no finding answers")
 	checkIssues := flag.Bool("check-issues", false, "instead of the audit, ask GitHub whether every issue a tracked row of the routes and sdk reports names is still open, with GITHUB_TOKEN or GH_TOKEN when set, and write the answers to -output; exits non-zero on an issue that is not open and on one it could not ask about (needs the network)")
 	flag.Parse()
