@@ -120,15 +120,36 @@ func TestDownloads_SendTheRouteAndPublishTheBytes(t *testing.T) {
 }
 
 // TestTerraformModuleDownload_LocationOnly publishes the X-Terraform-Get
-// location GitLab answers terraform_get with, and no content.
+// location GitLab answers terraform_get with, and no content, for the latest
+// version and for a version named, each asked for with terraform-get.
 func TestTerraformModuleDownload_LocationOnly(t *testing.T) {
-	client, _ := newRegistry(t, http.StatusNoContent, "", map[string]string{"X-Terraform-Get": "/api/v4/projects/1/packages/terraform/modules/infra/aws/1.0.0?archive=tgz"})
-	out, err := TerraformModuleDownload(t.Context(), client, TerraformModuleInput{ProjectID: "1", ModuleName: "infra", ModuleSystem: "aws", TerraformGet: true})
-	if err != nil {
-		t.Fatalf("error: %v", err)
+	module := TerraformModuleInput{ProjectID: "1", ModuleName: "infra", ModuleSystem: "aws", TerraformGet: true}
+	tests := []struct {
+		name     string
+		call     func(context.Context, *gitlab.Client) (DownloadOutput, error)
+		wantPath string
+	}{
+		{name: "latest", call: func(ctx context.Context, c *gitlab.Client) (DownloadOutput, error) {
+			return TerraformModuleDownload(ctx, c, module)
+		}, wantPath: "/api/v4/projects/1/packages/terraform/modules/infra/aws"},
+		{name: "version", call: func(ctx context.Context, c *gitlab.Client) (DownloadOutput, error) {
+			return TerraformModuleVersionDownload(ctx, c, TerraformModuleVersionInput{TerraformModuleInput: module, ModuleVersion: "1.0.0"})
+		}, wantPath: "/api/v4/projects/1/packages/terraform/modules/infra/aws/1.0.0"},
 	}
-	if !strings.Contains(out.Location, "archive=tgz") || out.ContentBase64 != "" || out.SizeBytes != 0 {
-		t.Errorf("output = %+v, want the location alone", out)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client, reg := newRegistry(t, http.StatusNoContent, "", map[string]string{"X-Terraform-Get": "/api/v4/projects/1/packages/terraform/modules/infra/aws/1.0.0?archive=tgz"})
+			out, err := tt.call(t.Context(), client)
+			if err != nil {
+				t.Fatalf("error: %v", err)
+			}
+			if got, _ := reg.request(); got.path != tt.wantPath || got.query != "terraform-get=1" {
+				t.Errorf("request = %+v, want %s?terraform-get=1", got, tt.wantPath)
+			}
+			if !strings.Contains(out.Location, "archive=tgz") || out.ContentBase64 != "" || out.SizeBytes != 0 {
+				t.Errorf("output = %+v, want the location alone", out)
+			}
+		})
 	}
 }
 

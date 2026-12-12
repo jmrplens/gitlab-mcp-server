@@ -26,11 +26,12 @@ const mavenLocalUpstreamAnswer = `{"id":2,"name":"ours","group_id":7,"upstream_t
 // testAnswer is GitLab's verdict on an upstream it could not reach.
 const testAnswer = `{"success":false,"result":"Error: 401 - Unauthorized"}`
 
-// TestUpstreams_EveryAction_SendsItsRoute asserts the method, path, body and
-// query each upstream action sends.
-func TestUpstreams_EveryAction_SendsItsRoute(t *testing.T) {
-	hours, metadata := int64(12), int64(2)
-	name := "renamed"
+// TestContainerUpstreams_EveryAction_SendsItsRoute asserts the method, path,
+// body and query each container upstream action sends, every field it
+// offers included.
+func TestContainerUpstreams_EveryAction_SendsItsRoute(t *testing.T) {
+	hours := int64(12)
+	name, description, url, username, password := "renamed", "described", "https://mirror.example.com", "u", "p"
 	runRouteCases(t, []routeCase{
 		{
 			name: "container group list", answer: `[` + containerUpstreamAnswer + `]`, method: http.MethodGet,
@@ -73,6 +74,18 @@ func TestUpstreams_EveryAction_SendsItsRoute(t *testing.T) {
 			},
 		},
 		{
+			name: "container update every field", answer: `200`, method: http.MethodPatch, path: "/api/v4/virtual_registries/container/upstreams/5",
+			body: map[string]any{
+				"name": "renamed", "description": "described", "url": "https://mirror.example.com", "username": "u", "password": "p",
+				"cache_validity_hours": float64(12),
+			},
+			call: func(ctx context.Context, c *gitlabclient.Client) (any, error) {
+				return nil, UpdateContainerUpstream(ctx, c, ContainerUpstreamUpdateInput{
+					UpstreamID: 5, Name: &name, Description: &description, URL: &url, Username: &username, Password: &password, CacheValidityHours: &hours,
+				})
+			},
+		},
+		{
 			name: "container delete", status: http.StatusNoContent, method: http.MethodDelete, path: "/api/v4/virtual_registries/container/upstreams/5",
 			call: func(ctx context.Context, c *gitlabclient.Client) (any, error) {
 				return nil, DeleteContainerUpstream(ctx, c, UpstreamInput{UpstreamID: 5})
@@ -92,6 +105,23 @@ func TestUpstreams_EveryAction_SendsItsRoute(t *testing.T) {
 			},
 		},
 		{
+			name: "container test every field", answer: testAnswer, method: http.MethodPost, path: "/api/v4/virtual_registries/container/upstreams/5/test",
+			body: map[string]any{"url": "https://mirror.example.com", "username": "u", "password": "p"},
+			call: func(ctx context.Context, c *gitlabclient.Client) (any, error) {
+				return TestContainerUpstream(ctx, c, UpstreamTestInput{UpstreamID: 5, URL: url, Username: username, Password: password})
+			},
+		},
+	})
+}
+
+// TestMavenUpstreams_EveryAction_SendsItsRoute asserts the method, path, body
+// and query each Maven upstream action sends, local upstreams and every field
+// each offers included.
+func TestMavenUpstreams_EveryAction_SendsItsRoute(t *testing.T) {
+	hours, metadata := int64(12), int64(2)
+	name, description, url, username, password := "renamed", "described", "https://mirror.example.com", "u", "p"
+	runRouteCases(t, []routeCase{
+		{
 			name: "maven group list", answer: `[` + mavenLocalUpstreamAnswer + `]`, method: http.MethodGet,
 			path: "/api/v4/groups/7/-/virtual_registries/packages/maven/upstreams",
 			call: func(ctx context.Context, c *gitlabclient.Client) (any, error) {
@@ -99,10 +129,24 @@ func TestUpstreams_EveryAction_SendsItsRoute(t *testing.T) {
 			},
 		},
 		{
+			name: "maven group list every filter", answer: `[` + mavenLocalUpstreamAnswer + `]`, method: http.MethodGet,
+			path: "/api/v4/groups/7/-/virtual_registries/packages/maven/upstreams", query: map[string]string{"upstream_name": "ours", "page": "2", "per_page": "5"},
+			call: func(ctx context.Context, c *gitlabclient.Client) (any, error) {
+				return ListMavenUpstreams(ctx, c, UpstreamListInput{GroupID: "7", UpstreamName: "ours", Page: 2, PerPage: 5})
+			},
+		},
+		{
 			name: "maven test url", answer: `{"success":true}`, method: http.MethodPost, path: "/api/v4/groups/7/-/virtual_registries/packages/maven/upstreams/test",
 			body: map[string]any{"url": "https://repo.maven.apache.org/maven2"},
 			call: func(ctx context.Context, c *gitlabclient.Client) (any, error) {
 				return TestMavenUpstreamURL(ctx, c, UpstreamTestURLInput{GroupID: "7", URL: "https://repo.maven.apache.org/maven2"})
+			},
+		},
+		{
+			name: "maven test url with credentials", answer: `{"success":true}`, method: http.MethodPost, path: "/api/v4/groups/7/-/virtual_registries/packages/maven/upstreams/test",
+			body: map[string]any{"url": "https://repo.maven.apache.org/maven2", "username": "u", "password": "p"},
+			call: func(ctx context.Context, c *gitlabclient.Client) (any, error) {
+				return TestMavenUpstreamURL(ctx, c, UpstreamTestURLInput{GroupID: "7", URL: "https://repo.maven.apache.org/maven2", Username: username, Password: password})
 			},
 		},
 		{
@@ -119,10 +163,35 @@ func TestUpstreams_EveryAction_SendsItsRoute(t *testing.T) {
 			},
 		},
 		{
+			name: "maven create every field", answer: mavenLocalUpstreamAnswer, method: http.MethodPost, path: "/api/v4/virtual_registries/packages/maven/registries/4/upstreams",
+			body: map[string]any{
+				"name": "central", "url": "https://repo.maven.apache.org/maven2", "description": "described", "username": "u", "password": "p",
+				"cache_validity_hours": float64(12), "metadata_cache_validity_hours": float64(2),
+			},
+			call: func(ctx context.Context, c *gitlabclient.Client) (any, error) {
+				return CreateMavenUpstream(ctx, c, MavenUpstreamCreateInput{
+					RegistryID: 4, Name: "central", URL: "https://repo.maven.apache.org/maven2", Description: description, Username: username,
+					Password: password, CacheValidityHours: &hours, MetadataCacheValidityHours: &metadata,
+				})
+			},
+		},
+		{
 			name: "maven local create", answer: mavenLocalUpstreamAnswer, method: http.MethodPost, path: "/api/v4/virtual_registries/packages/maven/registries/4/local/upstreams",
 			body: map[string]any{"name": "ours", "local_project_id": float64(11), "cache_validity_hours": float64(12)},
 			call: func(ctx context.Context, c *gitlabclient.Client) (any, error) {
 				return CreateMavenLocalUpstream(ctx, c, MavenLocalUpstreamCreateInput{RegistryID: 4, Name: "ours", LocalProjectID: 11, CacheValidityHours: &hours})
+			},
+		},
+		{
+			name: "maven local create for a group", answer: mavenLocalUpstreamAnswer, method: http.MethodPost, path: "/api/v4/virtual_registries/packages/maven/registries/4/local/upstreams",
+			body: map[string]any{
+				"name": "ours", "description": "described", "local_group_id": float64(9), "cache_validity_hours": float64(12),
+				"metadata_cache_validity_hours": float64(2),
+			},
+			call: func(ctx context.Context, c *gitlabclient.Client) (any, error) {
+				return CreateMavenLocalUpstream(ctx, c, MavenLocalUpstreamCreateInput{
+					RegistryID: 4, Name: "ours", Description: description, LocalGroupID: 9, CacheValidityHours: &hours, MetadataCacheValidityHours: &metadata,
+				})
 			},
 		},
 		{
@@ -145,10 +214,34 @@ func TestUpstreams_EveryAction_SendsItsRoute(t *testing.T) {
 			},
 		},
 		{
+			name: "maven update every field", answer: `200`, method: http.MethodPatch, path: "/api/v4/virtual_registries/packages/maven/upstreams/5",
+			body: map[string]any{
+				"name": "renamed", "description": "described", "url": "https://mirror.example.com", "username": "u", "password": "p",
+				"cache_validity_hours": float64(12), "metadata_cache_validity_hours": float64(2),
+			},
+			call: func(ctx context.Context, c *gitlabclient.Client) (any, error) {
+				return nil, UpdateMavenUpstream(ctx, c, MavenUpstreamUpdateInput{
+					UpstreamID: 5, Name: &name, Description: &description, URL: &url, Username: &username, Password: &password,
+					CacheValidityHours: &hours, MetadataCacheValidityHours: &metadata,
+				})
+			},
+		},
+		{
 			name: "maven local update", answer: `200`, method: http.MethodPatch, path: "/api/v4/virtual_registries/packages/maven/local/upstreams/2",
 			body: map[string]any{"name": "renamed"},
 			call: func(ctx context.Context, c *gitlabclient.Client) (any, error) {
 				return nil, UpdateMavenLocalUpstream(ctx, c, MavenLocalUpstreamUpdateInput{UpstreamID: 2, Name: &name})
+			},
+		},
+		{
+			name: "maven local update every field", answer: `200`, method: http.MethodPatch, path: "/api/v4/virtual_registries/packages/maven/local/upstreams/2",
+			body: map[string]any{
+				"name": "renamed", "description": "described", "cache_validity_hours": float64(12), "metadata_cache_validity_hours": float64(2),
+			},
+			call: func(ctx context.Context, c *gitlabclient.Client) (any, error) {
+				return nil, UpdateMavenLocalUpstream(ctx, c, MavenLocalUpstreamUpdateInput{
+					UpstreamID: 2, Name: &name, Description: &description, CacheValidityHours: &hours, MetadataCacheValidityHours: &metadata,
+				})
 			},
 		},
 		{
@@ -174,6 +267,13 @@ func TestUpstreams_EveryAction_SendsItsRoute(t *testing.T) {
 			body: map[string]any{"url": "https://example.com/maven", "password": "p"},
 			call: func(ctx context.Context, c *gitlabclient.Client) (any, error) {
 				return TestMavenUpstream(ctx, c, UpstreamTestInput{UpstreamID: 5, URL: "https://example.com/maven", Password: "p"})
+			},
+		},
+		{
+			name: "maven test every field", answer: testAnswer, method: http.MethodPost, path: "/api/v4/virtual_registries/packages/maven/upstreams/5/test",
+			body: map[string]any{"url": "https://mirror.example.com", "username": "u", "password": "p"},
+			call: func(ctx context.Context, c *gitlabclient.Client) (any, error) {
+				return TestMavenUpstream(ctx, c, UpstreamTestInput{UpstreamID: 5, URL: url, Username: username, Password: password})
 			},
 		},
 		{
