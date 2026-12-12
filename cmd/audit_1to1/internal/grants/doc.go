@@ -26,8 +26,9 @@
 // The committed artifacts' consistency with the live record, with each other
 // and with the catalog: the table was joined at the record's release, names
 // the record's permission vocabulary and public sets, denies nothing on an
-// element the record does not hold as the kind its cause says (the
-// derivation's gate 2, read back from the table), demands on every REST
+// element the record does not hold as the kind and in the state its cause
+// says, so nothing GitLab now declares stays withheld (the derivation's gate
+// 2, read back from the table), demands on every REST
 // operation what the record's route declares (the join's REST half, read back
 // through the same apilive.Route.Requirements), and covers the actions the
 // request record and the catalog cover. A table that fails one of these was

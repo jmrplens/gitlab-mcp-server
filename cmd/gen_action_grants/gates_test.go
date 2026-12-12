@@ -13,6 +13,7 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/gen_action_grants/internal/derive"
 	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/gen_action_grants/internal/join"
 	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/internal/actionrequests"
+	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/internal/apilive"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/finegrained"
 	_ "github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil/serialtypecheck" // serial type-checking under -race, golang/go#81122
 )
@@ -23,6 +24,14 @@ func use(path string, qualified, declaredOptional bool) derive.Use {
 		Kind: derive.KindREST, Method: http.MethodGet, Path: path, Sites: []string{"pkg.F"},
 		Qualified: qualified, DeclaredOptional: declaredOptional,
 	}
+}
+
+// deniedRecord is the main record with a route that declares nothing beside
+// its two declared ones, the element a rest-undeclared denial is held to.
+func deniedRecord() *apilive.Document {
+	record := mainRecord()
+	record.Routes = append(record.Routes, apilive.Route{Method: http.MethodDelete, Path: "/api/:version/projects/:id/nothing"})
+	return record
 }
 
 // TestGateFindings_HoldsEachRuleToItsShape verifies what each gate passes: two
@@ -40,13 +49,13 @@ func TestGateFindings_HoldsEachRuleToItsShape(t *testing.T) {
 	joined := []join.Action{
 		{ID: "a.unplaced"},
 		{ID: "a.known", Row: &finegrained.Requirement{ID: "a.known", Denied: &finegrained.Denial{
-			Cause: finegrained.CauseRESTUndeclared, Element: "GET /projects/:id",
+			Cause: finegrained.CauseRESTUndeclared, Element: "DELETE /projects/:id/nothing",
 		}}},
 		{ID: "a.reachable", Row: &finegrained.Requirement{ID: "a.reachable"}},
 	}
 	// a.twice's two paths both carry the same two bare requests, and the
 	// finding is one finding.
-	got := gateFindings(derived, joined, mainRecord())
+	got := gateFindings(derived, joined, deniedRecord())
 	want := "gate 1: a.twice sends GET /a (from pkg.F) and GET /b (from pkg.F) on one path and no directive or declaration says why each runs"
 	if len(got) != 1 || got[0] != want {
 		t.Errorf("gateFindings = %q, want %q once", got, want)
@@ -58,26 +67,31 @@ func TestGateFindings_HoldsEachRuleToItsShape(t *testing.T) {
 // optional request's, whether the record holds its element as the kind its
 // cause says: a row denied on a type the record lacks, a row with one held
 // and one unheld denied way, and a row with one held and one unheld optional
-// denial each report the unheld denial once, and a row with no requirement
-// reports nothing.
+// denial each report the unheld denial once, a row denied on a route the
+// record holds as declaring a permission reports it, since GitLab serves what
+// it withholds (issue 1054), and a row with no requirement reports nothing.
 func TestGateFindings_HoldsEveryDenialOfARowToTheRecord(t *testing.T) {
 	joined := []join.Action{
 		{ID: "a.unplaced"},
 		{ID: "a.denied", Row: &finegrained.Requirement{ID: "a.denied", Denied: &finegrained.Denial{
 			Cause: finegrained.CauseTypeUndeclared, Element: "Namespace",
 		}}},
+		{ID: "a.declared", Row: &finegrained.Requirement{ID: "a.declared", Denied: &finegrained.Denial{
+			Cause: finegrained.CauseRESTUndeclared, Element: "DELETE /projects/:id",
+		}}},
 		{ID: "a.ways", Row: &finegrained.Requirement{ID: "a.ways", DeniedWays: []finegrained.Denial{
-			{Cause: finegrained.CauseRESTUndeclared, Element: "DELETE /projects/:id"},
+			{Cause: finegrained.CauseRESTUndeclared, Element: "DELETE /projects/:id/nothing"},
 			{Cause: finegrained.CauseMutationUndeclared, Element: "thingCreate"},
 		}}},
 		{ID: "a.optional", Row: &finegrained.Requirement{ID: "a.optional", OptionalDenied: []finegrained.Denial{
-			{Cause: finegrained.CauseRESTUndeclared, Element: "DELETE /projects/:id"},
+			{Cause: finegrained.CauseRESTUndeclared, Element: "DELETE /projects/:id/nothing"},
 			{Cause: finegrained.CauseTypeUndeclared, Element: "Pipeline"},
 		}}},
 	}
-	got := gateFindings(nil, joined, mainRecord())
+	got := gateFindings(nil, joined, deniedRecord())
 	want := []string{
 		"gate 2: a way of running a.ways is denied by thingCreate, which the live record does not hold as a graphql-mutation-undeclared",
+		"gate 2: a.declared is denied by DELETE /projects/:id, which the live record does not hold as a rest-undeclared",
 		"gate 2: a.denied is denied by Namespace, which the live record does not hold as a graphql-type-undeclared",
 		"gate 2: an optional request of a.optional is denied by Pipeline, which the live record does not hold as a graphql-type-undeclared",
 	}

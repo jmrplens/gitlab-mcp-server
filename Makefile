@@ -2318,7 +2318,8 @@ audit-1to1-paths-e2e:
 ## consistency of what make gen-action-grants committed with the live GitLab record it was
 ## joined from: the table joined at the record's release, naming its permission vocabulary
 ## and its public sets, denying nothing on an element the record does not hold as the kind
-## the denial's cause says, demanding on each REST operation what the record's route
+## and in the state the denial's cause says (so nothing GitLab now declares stays
+## withheld), demanding on each REST operation what the record's route
 ## declares, and covering the actions the request record and the catalog cover. It reads
 ## committed files only (the table compiled in, action-requests.json, the live record and
 ## the request inventory) and the catalog the tree builds, so it needs no network, no Docker
@@ -2984,7 +2985,8 @@ check-action-grants:
 ## finding: an action not derived or declared, a route or element the record
 ## does not place, a permission no assignable expands to, a stale declaration
 ## or directive, and the five gates (an unqualified second request on a path,
-## a denial naming something the record does not hold, a way of running that
+## a denial naming something the record does not hold as the kind and in the
+## state its cause says, a way of running that
 ## sends nothing, ways of one action needing different classic scopes, and a
 ## read or write classification that departs from what read_api reaches with
 ## no declaration saying why). It compares none of the three artifacts, so it

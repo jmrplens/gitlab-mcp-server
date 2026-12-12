@@ -404,15 +404,39 @@ func TestGranular_Expandable_IsEveryRawPermissionAnAssignableExpandsTo(t *testin
 	})
 }
 
-// deniedRecord is a record holding one of each element a denial can name: a
-// route, a mutation, an object type and a union.
+// deniedRecord is a record holding one of each element a denial can name, both
+// undeclared and declared: a route that declares nothing, one GitLab deferred
+// and one that declares a permission, a mutation that declares nothing and
+// one that declares a permission, an object type that declares nothing, one
+// that declares a permission, one that skips and one the check never runs on,
+// and a union with an undeclared possible type beside one whose every
+// possible type declares.
 func deniedRecord() *Document {
+	declared := []Directive{{Permissions: []string{"read_branch_rule"}, BoundaryType: "project"}}
 	return &Document{
-		Routes: []Route{{Method: "GET", Path: EndpointPrefix + "/projects/:id/nothing"}},
+		Routes: []Route{
+			{Method: "GET", Path: EndpointPrefix + "/projects/:id/nothing"},
+			{Method: "GET", Path: EndpointPrefix + "/security/policy_store/rules", Authorization: &RouteAuthorization{Todo: "https://gitlab.com/gitlab-org/gitlab/-/work_items/598030"}},
+			{Method: "GET", Path: EndpointPrefix + "/projects/:id/declared", Authorization: &RouteAuthorization{Permissions: []string{"read_project"}, BoundaryType: "project"}},
+		},
 		GraphQLAuthz: &GraphQLAuthz{
-			Types:     map[string]GraphQLType{"BranchRule": {Enforced: true}, "WorkItem": {Enforced: true}},
-			Abstract:  map[string]AbstractType{"VulnerabilityDetail": {Kind: "union", PossibleTypes: []string{"BaseObject"}}},
-			Mutations: map[string]Mutation{"issueCreate": {Name: "CreateIssue"}, "workItemUpdate": {Name: "WorkItemUpdate"}},
+			Types: map[string]GraphQLType{
+				"BranchRule":        {Enforced: true},
+				"WorkItem":          {Enforced: true},
+				"BaseObject":        {Enforced: true},
+				"CiCatalogResource": {Enforced: true, Granular: declared},
+				"WorkItemType":      {Enforced: true, Granular: []Directive{{SkipReason: "parent_authorizes"}}},
+				"Unchecked":         {},
+			},
+			Abstract: map[string]AbstractType{
+				"VulnerabilityDetail": {Kind: "union", PossibleTypes: []string{"BaseObject", "CiCatalogResource"}},
+				"DeclaredUnion":       {Kind: "union", PossibleTypes: []string{"CiCatalogResource", "WorkItemType", "Unchecked"}},
+			},
+			Mutations: map[string]Mutation{
+				"issueCreate":               {Name: "CreateIssue"},
+				"workItemUpdate":            {Name: "WorkItemUpdate"},
+				"securityScanProfileAttach": {Name: "SecurityScanProfileAttach", Granular: declared},
+			},
 		},
 	}
 }
@@ -420,9 +444,13 @@ func deniedRecord() *Document {
 // TestDocument_HoldsDenial_HoldsADenialToWhatTheRecordDeclares verifies the
 // question both the derivation's gate 2 and R-GRANT ask: a denial is held only
 // when the element it names is one the record holds, of the kind its cause
-// names. A route for a REST cause, a mutation for an undeclared mutation, an
-// object, union or interface type for a position, and a type or a mutation
-// for a boundary a declaration says never resolves.
+// names and in the state it names. A route whose class is the REST cause, a
+// mutation that declares nothing for an undeclared mutation, an object, union
+// or interface type with an enforced possible type that declares nothing for a
+// position, and a type or a mutation for a boundary a declaration says never
+// resolves. The declared half is what a re-recording at the same release that
+// declares the element leaves in a table nobody regenerated, which no release
+// check sees: an action withheld that GitLab serves (issue 1054).
 func TestDocument_HoldsDenial_HoldsADenialToWhatTheRecordDeclares(t *testing.T) {
 	t.Parallel()
 	record := deniedRecord()
@@ -433,15 +461,30 @@ func TestDocument_HoldsDenial_HoldsADenialToWhatTheRecordDeclares(t *testing.T) 
 	}{
 		{name: "a recorded route", denial: finegrained.Denial{Cause: finegrained.CauseRESTUndeclared, Element: "GET /projects/:id/nothing"}, want: true},
 		{name: "a route the record lacks", denial: finegrained.Denial{Cause: finegrained.CauseRESTTodo, Element: "GET /nowhere"}},
+		{name: "a deferred route", denial: finegrained.Denial{Cause: finegrained.CauseRESTTodo, Element: "GET /security/policy_store/rules"}, want: true},
+		{name: "a deferred route for an undeclared cause", denial: finegrained.Denial{Cause: finegrained.CauseRESTUndeclared, Element: "GET /security/policy_store/rules"}},
+		{name: "a route that declares nothing for a todo cause", denial: finegrained.Denial{Cause: finegrained.CauseRESTTodo, Element: "GET /projects/:id/nothing"}},
+		{name: "a route that declares a permission", denial: finegrained.Denial{Cause: finegrained.CauseRESTUndeclared, Element: "GET /projects/:id/declared"}},
 		{name: "a recorded mutation", denial: finegrained.Denial{Cause: finegrained.CauseMutationUndeclared, Element: "issueCreate"}, want: true},
 		{name: "a mutation the record lacks", denial: finegrained.Denial{Cause: finegrained.CauseMutationUndeclared, Element: "undeclaredThing"}},
+		{name: "a mutation that declares a permission", denial: finegrained.Denial{Cause: finegrained.CauseMutationUndeclared, Element: "securityScanProfileAttach"}},
 		{name: "a type for a mutation cause", denial: finegrained.Denial{Cause: finegrained.CauseMutationUndeclared, Element: "BranchRule"}},
 		{name: "an object type", denial: finegrained.Denial{Cause: finegrained.CauseTypeUndeclared, Element: "BranchRule"}, want: true},
-		{name: "a union", denial: finegrained.Denial{Cause: finegrained.CauseTypeUndeclared, Element: "VulnerabilityDetail"}, want: true},
+		{name: "an object type in a payload", denial: finegrained.Denial{Cause: finegrained.CausePayloadUndeclared, Element: "BranchRule"}, want: true},
+		{name: "an object type that declares a permission", denial: finegrained.Denial{Cause: finegrained.CauseTypeUndeclared, Element: "CiCatalogResource"}},
+		{name: "an object type in a payload that declares a permission", denial: finegrained.Denial{Cause: finegrained.CausePayloadUndeclared, Element: "CiCatalogResource"}},
+		{name: "an object type that skips", denial: finegrained.Denial{Cause: finegrained.CauseTypeUndeclared, Element: "WorkItemType"}},
+		{name: "an object type the check never runs on", denial: finegrained.Denial{Cause: finegrained.CauseTypeUndeclared, Element: "Unchecked"}},
+		{name: "a union with an undeclared possible type", denial: finegrained.Denial{Cause: finegrained.CauseTypeUndeclared, Element: "VulnerabilityDetail"}, want: true},
+		{name: "a union whose possible types all pass", denial: finegrained.Denial{Cause: finegrained.CauseTypeUndeclared, Element: "DeclaredUnion"}},
 		{name: "a type the record lacks", denial: finegrained.Denial{Cause: finegrained.CausePayloadUndeclared, Element: "Nowhere"}},
 		{name: "a mutation for a type cause", denial: finegrained.Denial{Cause: finegrained.CauseTypeUndeclared, Element: "issueCreate"}},
 		{name: "an unresolvable type", denial: finegrained.Denial{Cause: finegrained.CauseBoundaryUnresolvable, Element: "WorkItem"}, want: true},
+		{name: "an unresolvable declared type", denial: finegrained.Denial{Cause: finegrained.CauseBoundaryUnresolvable, Element: "CiCatalogResource"}, want: true},
+		{name: "an unresolvable union", denial: finegrained.Denial{Cause: finegrained.CauseBoundaryUnresolvable, Element: "DeclaredUnion"}, want: true},
 		{name: "an unresolvable mutation", denial: finegrained.Denial{Cause: finegrained.CauseBoundaryUnresolvable, Element: "workItemUpdate"}, want: true},
+		{name: "an unresolvable element the record lacks", denial: finegrained.Denial{Cause: finegrained.CauseBoundaryUnresolvable, Element: "Nowhere"}},
+		{name: "a grant the token lacks", denial: finegrained.Denial{Cause: finegrained.CauseNotGranted, Element: "GET /projects/:id/nothing"}},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
