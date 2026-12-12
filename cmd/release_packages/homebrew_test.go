@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -34,7 +35,7 @@ func tapGit(t *testing.T, env []string, dir string, args ...string) string {
 	t.Helper()
 	cmd := exec.CommandContext(t.Context(), "git", args...)
 	cmd.Dir, cmd.Env = dir, env
-	out, err := cmd.Output()
+	out, err := outputOf(cmd)
 	if err != nil {
 		t.Fatalf("git %s: %v", strings.Join(args, " "), err)
 	}
@@ -169,7 +170,7 @@ func TestSortVersionCompare_OrdersAsSortV(t *testing.T) {
 	cmd := exec.CommandContext(t.Context(), sortV, "-V")
 	cmd.Stdin = strings.NewReader(strings.Join(shuffled, "\n") + "\n")
 	cmd.Env = append(os.Environ(), "LC_ALL=C")
-	out, err := cmd.Output()
+	out, err := outputOf(cmd)
 	if err != nil {
 		t.Skipf("sort -V is not available: %v", err)
 	}
@@ -203,6 +204,48 @@ func TestHomebrew_RefusesWhatItCannotUse(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			if code := runIn(tree, append([]string{"homebrew"}, tc.args...), &stdout, &stderr, os.Getenv); code != tc.code || !strings.Contains(stderr.String(), tc.want) {
 				t.Errorf("exit %d, stderr %q; want %d naming %q", code, stderr.String(), tc.code, tc.want)
+			}
+		})
+	}
+}
+
+// TestTapUpdate_Command_ReportsTheExitCode covers the runner the tap update
+// drives git and ruby with, apart from the recorded runs that need both: the
+// program runs in dir with the run's environment, its output goes where the
+// subcommand's goes unless quiet, its exit code is returned, and a program
+// that cannot be started is 127 with the reason on stderr.
+func TestTapUpdate_Command_ReportsTheExitCode(t *testing.T) {
+	t.Parallel()
+
+	if runtime.GOOS == "windows" {
+		t.Skip("the stand-in program is a shell script")
+	}
+	dir := t.TempDir()
+	program := filepath.Join(t.TempDir(), "program")
+	writeScript(t, program, "echo \"out ${PWD##*/} $TAP_VALUE\"\necho err >&2\nexit \"$1\"\n")
+	for _, tc := range []struct {
+		name       string
+		program    string
+		exit       string
+		quiet      bool
+		code       int
+		stdout     string
+		stderrPart string
+	}{
+		{name: "succeeds", program: program, exit: "0", code: 0, stdout: "out " + filepath.Base(dir) + " set\n", stderrPart: "err\n"},
+		{name: "fails quietly", program: program, exit: "4", quiet: true, code: 4, stderrPart: "err\n"},
+		{name: "cannot start", program: filepath.Join(dir, "no-such-program"), exit: "0", code: 127, stderrPart: "no-such-program: "},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			var stdout, stderr bytes.Buffer
+			u := &tapUpdate{env: []string{"TAP_VALUE=set"}, stdout: &stdout, stderr: &stderr}
+			if code := u.command(dir, tc.quiet, tc.program, tc.exit); code != tc.code {
+				t.Errorf("command exit = %d, want %d", code, tc.code)
+			}
+			if stdout.String() != tc.stdout || !strings.Contains(stderr.String(), tc.stderrPart) {
+				t.Errorf("stdout %q, stderr %q; want stdout %q and stderr naming %q", stdout.String(), stderr.String(), tc.stdout, tc.stderrPart)
 			}
 		})
 	}
