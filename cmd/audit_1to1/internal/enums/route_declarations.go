@@ -3,6 +3,8 @@
 
 package enums
 
+import "slices"
+
 // The categories a route declaration comes in.
 const (
 	// categoryTracked is a difference that is a defect of the published
@@ -97,6 +99,10 @@ func declaredRouteEnums() map[valueKey]routeEnumDeclaration {
 		}
 	}
 
+	// issueLists are the four actions that list issues, which three
+	// declarations name together.
+	issueLists := []string{"group.issues", "issue.list", "issue.list_all", "issue.list_group"}
+
 	// The ordering fields.
 	tracked(reasonOrdering, "sort", "branch.list", "group.group_milestone_list", "project.milestone_list")
 	tracked(reasonOrdering, "order_by",
@@ -110,8 +116,7 @@ func declaredRouteEnums() map[valueKey]routeEnumDeclaration {
 		"group.credential_list_pats", "group.credential_list_resource_tokens",
 		"group.service_account_pat_list", "project.service_account_pat_list",
 		"group.group_milestone_list", "project.milestone_list")
-	tracked(reasonIssueType, "issue_type",
-		"group.issues", "issue.create", "issue.update", "issue.list", "issue.list_all", "issue.list_group")
+	tracked(reasonIssueType, "issue_type", append([]string{"issue.create", "issue.update"}, issueLists...)...)
 	tracked(reasonPipelineSrc, "source", "pipeline.latest", "pipeline.list", "pipeline.list_mine")
 	tracked(reasonPackageType, "package_type", "package.list", "package.group_list")
 	tracked(reasonRunnerScope, "scope", "runner.list", "runner.list_all", "runner.list_project")
@@ -124,11 +129,12 @@ func declaredRouteEnums() map[valueKey]routeEnumDeclaration {
 	tracked("the input offers internal, which POST /organizations refuses with a 400: an organization is private or public", "visibility", "group.organization_create")
 
 	// What the inputs leave out on purpose.
-	deliberate(reasonDashedScope, "scope", []string{"assigned-to-me", "created-by-me"},
-		"environment.deployment_merge_requests", "group.issues",
-		"issue.list", "issue.list_all", "issue.list_group", "issue.statistics_get_group", "issue.statistics_get_project",
-		"merge_request.list", "merge_request.list_global", "merge_request.list_group")
-	deliberate(reasonEmptyDueDate, "due_date", []string{""}, "group.issues", "issue.list", "issue.list_all", "issue.list_group")
+	dashedScopeActions := slices.Concat([]string{"environment.deployment_merge_requests"}, issueLists, []string{
+		"issue.statistics_get_group", "issue.statistics_get_project",
+		"merge_request.list", "merge_request.list_global", "merge_request.list_group",
+	})
+	deliberate(reasonDashedScope, "scope", []string{"assigned-to-me", "created-by-me"}, dashedScopeActions...)
+	deliberate(reasonEmptyDueDate, "due_date", []string{""}, issueLists...)
 	deliberate(reasonRunnerStatus, "status", []string{"active", "paused"}, "runner.list", "runner.list_all", "runner.list_group", "runner.list_project")
 	deliberate(reasonIterStarted, "state", []string{"started"}, "issue.iteration_list_group", "issue.iteration_list_project")
 	return table
