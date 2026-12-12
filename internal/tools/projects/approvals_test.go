@@ -742,3 +742,17 @@ func TestApprovals_EmbeddedUsers_ArePublishedWhole(t *testing.T) {
 		}},
 	})
 }
+
+// TestChangeApprovalConfig_EveryOfferedField_ReachesTheBody sets every setting
+// the approval configuration input offers and holds each to the body of
+// POST /projects/:id/approvals, which is what R-PARAM reads from the request
+// inventory.
+func TestChangeApprovalConfig_EveryOfferedField_ReachesTheBody(t *testing.T) {
+	var sent sentKeysRecorder
+	input := ChangeApprovalConfigInput{ProjectID: "42"}
+	fillOffered(&input, nil, "project_id")
+	if _, err := ChangeApprovalConfig(t.Context(), recordingClient(t, &sent, approvalConfigJSON), input); err != nil {
+		t.Fatalf("ChangeApprovalConfig() error: %v", err)
+	}
+	sent.assertSent(t, offeredKeys(reflect.TypeFor[ChangeApprovalConfigInput](), "project_id"), nil)
+}

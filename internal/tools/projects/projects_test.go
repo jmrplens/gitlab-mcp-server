@@ -1557,8 +1557,11 @@ func assertCreateFeatureBodyCI(t *testing.T, body map[string]any) {
 	if v, ok := body["shared_runners_enabled"].(bool); !ok || !v {
 		t.Errorf("shared_runners_enabled = %v, want true", body["shared_runners_enabled"])
 	}
-	if v, ok := body["public_jobs"].(bool); !ok || v {
-		t.Errorf("public_jobs = %v, want false", body["public_jobs"])
+	if v, ok := body["public_builds"].(bool); !ok || v {
+		t.Errorf("public_builds = %v, want false", body["public_builds"])
+	}
+	if _, sent := body["public_jobs"]; sent {
+		t.Errorf("public_jobs = %v, want it left out, since the caller gave only public_builds", body["public_jobs"])
 	}
 }
 
@@ -4561,17 +4564,27 @@ func assertCreateProjectMergeOpts(t *testing.T, opts *gl.CreateProjectOptions) {
 	if opts.OnlyAllowMergeIfAllDiscussionsAreResolved == nil || !*opts.OnlyAllowMergeIfAllDiscussionsAreResolved {
 		t.Error("OnlyAllowMergeIfAllDiscussionsAreResolved not set")
 	}
-	if opts.IssuesAccessLevel == nil || *opts.IssuesAccessLevel != gl.EnabledAccessControl {
-		t.Error("IssuesAccessLevel not set")
+	// The deprecated toggles go under their own names, since the caller gave
+	// none of the access levels that replace them.
+	if opts.IssuesEnabled == nil || !*opts.IssuesEnabled { //nolint:staticcheck // the deprecated flag is what is under test
+		t.Error("IssuesEnabled not set")
 	}
-	if opts.MergeRequestsAccessLevel == nil || *opts.MergeRequestsAccessLevel != gl.DisabledAccessControl {
-		t.Error("MergeRequestsAccessLevel not set correctly")
+	if opts.MergeRequestsEnabled == nil || *opts.MergeRequestsEnabled { //nolint:staticcheck // the deprecated flag is what is under test
+		t.Error("MergeRequestsEnabled not set correctly")
 	}
-	if opts.WikiAccessLevel == nil || *opts.WikiAccessLevel != gl.EnabledAccessControl {
-		t.Error("WikiAccessLevel not set")
+	if opts.WikiEnabled == nil || !*opts.WikiEnabled { //nolint:staticcheck // the deprecated flag is what is under test
+		t.Error("WikiEnabled not set")
 	}
-	if opts.BuildsAccessLevel == nil || *opts.BuildsAccessLevel != gl.DisabledAccessControl {
-		t.Error("BuildsAccessLevel not set correctly")
+	if opts.JobsEnabled == nil || *opts.JobsEnabled { //nolint:staticcheck // the deprecated flag is what is under test
+		t.Error("JobsEnabled not set correctly")
+	}
+	for name, level := range map[string]*gl.AccessControlValue{
+		"IssuesAccessLevel": opts.IssuesAccessLevel, "MergeRequestsAccessLevel": opts.MergeRequestsAccessLevel,
+		"WikiAccessLevel": opts.WikiAccessLevel, "BuildsAccessLevel": opts.BuildsAccessLevel,
+	} {
+		if level != nil {
+			t.Errorf("%s = %v, want it left out, since the caller gave only the deprecated toggle", name, *level)
+		}
 	}
 }
 
@@ -4700,14 +4713,14 @@ func assertEditProjectCoreOpts(t *testing.T, opts *gl.EditProjectOptions) {
 	if opts.OnlyAllowMergeIfAllDiscussionsAreResolved == nil {
 		t.Error("OnlyAllowMergeIfAllDiscussionsAreResolved not set")
 	}
-	if opts.IssuesAccessLevel == nil {
-		t.Error("IssuesAccessLevel not set")
+	if opts.IssuesEnabled == nil { //nolint:staticcheck // the deprecated flag is what is under test
+		t.Error("IssuesEnabled not set")
 	}
-	if opts.MergeRequestsAccessLevel == nil {
-		t.Error("MergeRequestsAccessLevel not set")
+	if opts.MergeRequestsEnabled == nil { //nolint:staticcheck // the deprecated flag is what is under test
+		t.Error("MergeRequestsEnabled not set")
 	}
-	if opts.WikiAccessLevel == nil {
-		t.Error("WikiAccessLevel not set")
+	if opts.WikiEnabled == nil { //nolint:staticcheck // the deprecated flag is what is under test
+		t.Error("WikiEnabled not set")
 	}
 }
 
@@ -4720,8 +4733,8 @@ func assertEditProjectAdvancedOpts(t *testing.T, opts *gl.EditProjectOptions) {
 
 func assertEditProjectMergeOpts(t *testing.T, opts *gl.EditProjectOptions) {
 	t.Helper()
-	if opts.BuildsAccessLevel == nil {
-		t.Error("BuildsAccessLevel not set")
+	if opts.JobsEnabled == nil { //nolint:staticcheck // the deprecated flag is what is under test
+		t.Error("JobsEnabled not set")
 	}
 	if opts.CIConfigPath == nil || *opts.CIConfigPath != "custom-ci.yml" {
 		t.Error("CIConfigPath not set")
@@ -4779,8 +4792,8 @@ func assertEditProjectAccessOpts(t *testing.T, opts *gl.EditProjectOptions) {
 	if opts.SharedRunnersEnabled == nil {
 		t.Error("SharedRunnersEnabled not set")
 	}
-	if opts.PublicJobs == nil {
-		t.Error("PublicJobs not set")
+	if opts.PublicBuilds == nil { //nolint:staticcheck // the deprecated flag is what is under test
+		t.Error("PublicBuilds not set")
 	}
 	if opts.PackagesEnabled == nil { //nolint:staticcheck // Test deprecated compatibility field.
 		t.Error("PackagesEnabled not set")
@@ -6629,14 +6642,15 @@ func handleProjectCreateFeatureTogglesDisabled(t *testing.T, w http.ResponseWrit
 
 func assertDisabledProjectFeatureToggles(t *testing.T, body map[string]any) {
 	t.Helper()
-	if v := body["issues_access_level"]; v != "disabled" {
-		t.Errorf("issues_access_level = %v, want disabled", v)
+	for _, key := range []string{"issues_enabled", "wiki_enabled", "jobs_enabled"} {
+		if v, ok := body[key].(bool); !ok || v {
+			t.Errorf("%s = %v, want false", key, body[key])
+		}
 	}
-	if v := body["wiki_access_level"]; v != "disabled" {
-		t.Errorf("wiki_access_level = %v, want disabled", v)
-	}
-	if v := body["builds_access_level"]; v != "disabled" {
-		t.Errorf("builds_access_level = %v, want disabled", v)
+	for _, key := range []string{"issues_access_level", "wiki_access_level", "builds_access_level"} {
+		if v, sent := body[key]; sent {
+			t.Errorf("%s = %v, want it left out, since the caller gave only the deprecated toggle", key, v)
+		}
 	}
 	if v := body["snippets_access_level"]; v != "disabled" {
 		t.Errorf("snippets_access_level = %v, want disabled", v)
@@ -7803,19 +7817,39 @@ func TestDeleteCustomHeader_ContextCancelled(t *testing.T) {
 	}
 }
 
-// TestBoolToAccessLevel verifies that boolToAccessLevel correctly maps
-// nil, true, and false to the expected GitLab access control values.
-func TestBoolToAccessLevel(t *testing.T) {
-	if got := boolToAccessLevel(nil); got != nil {
-		t.Errorf("nil → %v, want nil", got)
+// TestDeprecatedToggle_IsSentOnlyWithoutTheFieldThatReplacesIt pins the two
+// rules that send a deprecated feature flag under its own name: the toggle the
+// caller gave, false included, goes as it is when the access level that
+// replaces it is left out, and nothing goes beside that access level, which
+// then decides alone. publicBuilds applies the same rule to public_jobs.
+func TestDeprecatedToggle_IsSentOnlyWithoutTheFieldThatReplacesIt(t *testing.T) {
+	cases := []struct {
+		name        string
+		replacement bool
+		toggle      *bool
+		want        *bool
+	}{
+		{name: "neither given"},
+		{name: "toggle false alone", toggle: new(false), want: new(false)},
+		{name: "toggle true alone", toggle: new(true), want: new(true)},
+		{name: "replacement alone", replacement: true},
+		{name: "both given", replacement: true, toggle: new(false)},
 	}
-	bTrue := true
-	if got := boolToAccessLevel(&bTrue); got == nil || *got != gl.EnabledAccessControl {
-		t.Errorf("true → %v, want EnabledAccessControl", got)
-	}
-	bFalse := false
-	if got := boolToAccessLevel(&bFalse); got == nil || *got != gl.DisabledAccessControl {
-		t.Errorf("false → %v, want DisabledAccessControl", got)
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			level, jobs := "", (*bool)(nil)
+			if tc.replacement {
+				level, jobs = "enabled", new(true)
+			}
+			for name, got := range map[string]*bool{
+				"deprecatedToggle": deprecatedToggle(level, tc.toggle),
+				"publicBuilds":     publicBuilds(jobs, tc.toggle),
+			} {
+				if !reflect.DeepEqual(got, tc.want) {
+					t.Errorf("%s = %v, want %v", name, got, tc.want)
+				}
+			}
+		})
 	}
 }
 
@@ -9122,48 +9156,90 @@ func TestBuildUpdateOpts_AccessLevels_AllMapped(t *testing.T) {
 			}
 		})
 	}
-	// Bool toggle still bridges when access-level string is absent.
-	bridged, _ := buildUpdateOpts(UpdateInput{ProjectID: "1", IssuesEnabled: new(false)})
-	if bridged.IssuesAccessLevel == nil || *bridged.IssuesAccessLevel != gl.DisabledAccessControl {
-		t.Error("IssuesEnabled bool did not bridge to IssuesAccessLevel")
+	// A deprecated toggle given alone goes under its own name and sets no
+	// access level: GitLab translates it itself.
+	toggled, _ := buildUpdateOpts(UpdateInput{ProjectID: "1", IssuesEnabled: new(false)})
+	if toggled.IssuesEnabled == nil || *toggled.IssuesEnabled { //nolint:staticcheck // the deprecated flag is what is under test
+		t.Error("IssuesEnabled not sent under its own name")
+	}
+	if toggled.IssuesAccessLevel != nil {
+		t.Errorf("IssuesAccessLevel = %s, want nil: only IssuesEnabled was set", *toggled.IssuesAccessLevel)
 	}
 }
 
-// TestBuildUpdateOpts_EachDeprecatedToggle_BridgesToItsOwnAccessLevel sets
-// one of the four bool toggles at a time and holds exactly one access level
-// to it, the other three staying nil. Driven together, two toggles carrying
-// the same value cannot tell a swap of their targets apart, and the only
-// other test of this bridge held the levels to non-nil: swapping the wiki
-// and jobs lines in applyUpdateAccessLevelOpts passed the suite.
-func TestBuildUpdateOpts_EachDeprecatedToggle_BridgesToItsOwnAccessLevel(t *testing.T) {
+// TestBuildUpdateOpts_EachDeprecatedToggle_IsSentUnlessItsOwnLevelIs sets one
+// of the four deprecated toggles at a time and holds it to its own field, the
+// other three toggles and every access level staying nil; then gives the
+// toggle beside its own access level, which leaves it out, and beside another
+// toggle's level, which does not. Driven together, two toggles carrying the
+// same value cannot tell a swap of their fields or of the levels that
+// withhold them apart.
+func TestBuildUpdateOpts_EachDeprecatedToggle_IsSentUnlessItsOwnLevelIs(t *testing.T) {
+	toggles := func(o *gl.EditProjectOptions) map[string]*bool {
+		return map[string]*bool{
+			"IssuesEnabled":        o.IssuesEnabled,        //nolint:staticcheck // the deprecated flag is what is under test
+			"MergeRequestsEnabled": o.MergeRequestsEnabled, //nolint:staticcheck // the deprecated flag is what is under test
+			"WikiEnabled":          o.WikiEnabled,          //nolint:staticcheck // the deprecated flag is what is under test
+			"JobsEnabled":          o.JobsEnabled,          //nolint:staticcheck // the deprecated flag is what is under test
+		}
+	}
 	cases := []struct {
-		name  string
-		input UpdateInput
-		level string
+		name      string
+		alone     UpdateInput
+		ownLevel  UpdateInput
+		someLevel UpdateInput
 	}{
-		{name: "IssuesEnabled", input: UpdateInput{ProjectID: "1", IssuesEnabled: new(false)}, level: "IssuesAccessLevel"},
-		{name: "MergeRequestsEnabled", input: UpdateInput{ProjectID: "1", MergeRequestsEnabled: new(false)}, level: "MergeRequestsAccessLevel"},
-		{name: "WikiEnabled", input: UpdateInput{ProjectID: "1", WikiEnabled: new(false)}, level: "WikiAccessLevel"},
-		{name: "JobsEnabled", input: UpdateInput{ProjectID: "1", JobsEnabled: new(false)}, level: "BuildsAccessLevel"},
+		{
+			name:      "IssuesEnabled",
+			alone:     UpdateInput{ProjectID: "1", IssuesEnabled: new(false)},
+			ownLevel:  UpdateInput{ProjectID: "1", IssuesEnabled: new(false), IssuesAccessLevel: "enabled"},
+			someLevel: UpdateInput{ProjectID: "1", IssuesEnabled: new(false), MergeRequestsAccessLevel: "enabled"},
+		},
+		{
+			name:      "MergeRequestsEnabled",
+			alone:     UpdateInput{ProjectID: "1", MergeRequestsEnabled: new(false)},
+			ownLevel:  UpdateInput{ProjectID: "1", MergeRequestsEnabled: new(false), MergeRequestsAccessLevel: "enabled"},
+			someLevel: UpdateInput{ProjectID: "1", MergeRequestsEnabled: new(false), IssuesAccessLevel: "enabled"},
+		},
+		{
+			name:      "WikiEnabled",
+			alone:     UpdateInput{ProjectID: "1", WikiEnabled: new(false)},
+			ownLevel:  UpdateInput{ProjectID: "1", WikiEnabled: new(false), WikiAccessLevel: "enabled"},
+			someLevel: UpdateInput{ProjectID: "1", WikiEnabled: new(false), BuildsAccessLevel: "enabled"},
+		},
+		{
+			name:      "JobsEnabled",
+			alone:     UpdateInput{ProjectID: "1", JobsEnabled: new(false)},
+			ownLevel:  UpdateInput{ProjectID: "1", JobsEnabled: new(false), BuildsAccessLevel: "enabled"},
+			someLevel: UpdateInput{ProjectID: "1", JobsEnabled: new(false), WikiAccessLevel: "enabled"},
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			opts, _ := buildUpdateOpts(tc.input)
-			levels := map[string]*gl.AccessControlValue{
-				"IssuesAccessLevel":        opts.IssuesAccessLevel,
-				"MergeRequestsAccessLevel": opts.MergeRequestsAccessLevel,
-				"WikiAccessLevel":          opts.WikiAccessLevel,
-				"BuildsAccessLevel":        opts.BuildsAccessLevel,
+			alone, _ := buildUpdateOpts(tc.alone)
+			for name, got := range toggles(alone) {
+				switch {
+				case name == tc.name && (got == nil || *got):
+					t.Errorf("alone: %s = %v, want false", name, got)
+				case name != tc.name && got != nil:
+					t.Errorf("alone: %s = %v, want nil: only %s was set", name, *got, tc.name)
+				}
 			}
-			for name, got := range levels {
-				t.Run(name, func(t *testing.T) {
-					switch {
-					case name == tc.level && (got == nil || *got != gl.DisabledAccessControl):
-						t.Errorf("%s = %v, want %s from %s", name, got, gl.DisabledAccessControl, tc.name)
-					case name != tc.level && got != nil:
-						t.Errorf("%s = %s, want nil: only %s was set", name, *got, tc.name)
-					}
-				})
+			for name, level := range map[string]*gl.AccessControlValue{
+				"IssuesAccessLevel": alone.IssuesAccessLevel, "MergeRequestsAccessLevel": alone.MergeRequestsAccessLevel,
+				"WikiAccessLevel": alone.WikiAccessLevel, "BuildsAccessLevel": alone.BuildsAccessLevel,
+			} {
+				if level != nil {
+					t.Errorf("alone: %s = %s, want nil: GitLab translates the toggle itself", name, *level)
+				}
+			}
+			own, _ := buildUpdateOpts(tc.ownLevel)
+			if got := toggles(own)[tc.name]; got != nil {
+				t.Errorf("beside its own level: %s = %v, want nil", tc.name, *got)
+			}
+			some, _ := buildUpdateOpts(tc.someLevel)
+			if got := toggles(some)[tc.name]; got == nil || *got {
+				t.Errorf("beside another level: %s = %v, want false", tc.name, got)
 			}
 		})
 	}
@@ -11322,4 +11398,393 @@ func TestMirrorParams_OnTheProjectRoutes_SayGitLabDeprecatedThem(t *testing.T) {
 			t.Errorf("project.update related = %v, want it to name %s", meta.related, dedicated)
 		}
 	})
+}
+
+// ---------------------------------------------------------------------------
+// R-PARAM: every field an input offers reaches the request
+// ---------------------------------------------------------------------------.
+
+// fillOffered sets every exported field of the struct input points to,
+// embedded structs included, to a value that is not its zero: a string the
+// value values names for its JSON key or "x", a flag true, a number 1, a list
+// or a map of one entry, and a pointer to such a value. A field whose JSON key
+// is in skip stays as it was. The request it builds is then the one a caller
+// setting every field the input offers sends.
+func fillOffered(input any, values map[string]any, skip ...string) {
+	fillOfferedFields(reflect.ValueOf(input).Elem(), values, skip)
+}
+
+// fillOfferedFields fills the exported fields of one struct value.
+func fillOfferedFields(v reflect.Value, values map[string]any, skip []string) {
+	for i := range v.NumField() {
+		field := v.Type().Field(i)
+		// An embedded struct promotes its exported fields whether or not its
+		// own type is exported, as encoding/json reads them.
+		if field.Anonymous && field.Type.Kind() == reflect.Struct {
+			fillOfferedFields(v.Field(i), values, skip)
+			continue
+		}
+		if !field.IsExported() {
+			continue
+		}
+		key := jsonKey(field)
+		if key == "" || slices.Contains(skip, key) {
+			continue
+		}
+		if value, ok := values[key]; ok {
+			setOffered(v.Field(i), reflect.ValueOf(value))
+			continue
+		}
+		fillOfferedValue(v.Field(i))
+	}
+}
+
+// setOffered sets a field to the value a test chose for it, through the
+// pointer the field may be.
+func setOffered(field, value reflect.Value) {
+	if field.Kind() == reflect.Pointer && value.Kind() != reflect.Pointer {
+		ptr := reflect.New(field.Type().Elem())
+		ptr.Elem().Set(value.Convert(field.Type().Elem()))
+		field.Set(ptr)
+		return
+	}
+	field.Set(value.Convert(field.Type()))
+}
+
+// fillOfferedValue sets one value that is not its zero.
+func fillOfferedValue(v reflect.Value) {
+	switch v.Kind() {
+	case reflect.String:
+		v.SetString("x")
+	case reflect.Bool:
+		v.SetBool(true)
+	case reflect.Int, reflect.Int32, reflect.Int64:
+		v.SetInt(1)
+	case reflect.Float64:
+		v.SetFloat(1)
+	case reflect.Pointer:
+		elem := reflect.New(v.Type().Elem())
+		fillOfferedValue(elem.Elem())
+		v.Set(elem)
+	case reflect.Slice:
+		slice := reflect.MakeSlice(v.Type(), 1, 1)
+		fillOfferedValue(slice.Index(0))
+		v.Set(slice)
+	case reflect.Map:
+		m := reflect.MakeMap(v.Type())
+		key, value := reflect.New(v.Type().Key()).Elem(), reflect.New(v.Type().Elem()).Elem()
+		fillOfferedValue(key)
+		fillOfferedValue(value)
+		m.SetMapIndex(key, value)
+		v.Set(m)
+	case reflect.Struct:
+		fillOfferedFields(v, nil, nil)
+	}
+}
+
+// offeredKeys lists the JSON keys an input type offers, embedded structs
+// included, leaving out the ones in skip.
+func offeredKeys(t reflect.Type, skip ...string) []string {
+	var keys []string
+	for field := range t.Fields() {
+		if field.Anonymous && field.Type.Kind() == reflect.Struct {
+			keys = append(keys, offeredKeys(field.Type, skip...)...)
+			continue
+		}
+		if !field.IsExported() {
+			continue
+		}
+		if key := jsonKey(field); key != "" && !slices.Contains(skip, key) {
+			keys = append(keys, key)
+		}
+	}
+	return keys
+}
+
+// sentKeysRecorder keeps the names a request carried, the way the request
+// inventory reads them: the query's parameters, a bracketed hash member
+// named by its hash, and the top-level keys of a JSON body.
+type sentKeysRecorder struct {
+	mu   sync.Mutex
+	keys map[string]bool
+}
+
+// record adds the names one request carried. It runs on the mock's
+// goroutine, so a body it cannot read is reported with t.Errorf.
+func (s *sentKeysRecorder) record(t *testing.T, r *http.Request) {
+	t.Helper()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.keys == nil {
+		s.keys = map[string]bool{}
+	}
+	for key := range r.URL.Query() {
+		name, _, _ := strings.Cut(key, "[")
+		s.keys[name] = true
+	}
+	if r.Body == nil || !strings.Contains(r.Header.Get("Content-Type"), "json") {
+		return
+	}
+	body, err := io.ReadAll(r.Body)
+	if err != nil {
+		t.Errorf("read body: %v", err)
+		return
+	}
+	var fields map[string]json.RawMessage
+	if len(body) > 0 {
+		if decodeErr := json.Unmarshal(body, &fields); decodeErr != nil {
+			t.Errorf("decode body %s: %v", body, decodeErr)
+			return
+		}
+	}
+	for key := range fields {
+		s.keys[key] = true
+	}
+}
+
+// assertSent fails for every key the input offers that no recorded request
+// carried, renamed where the request spells it otherwise.
+func (s *sentKeysRecorder) assertSent(t *testing.T, offered []string, renamed map[string]string) {
+	t.Helper()
+	if len(offered) == 0 {
+		t.Fatal("the input offers no key, so nothing would be checked")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var missing []string
+	for _, key := range offered {
+		sent := key
+		if name, ok := renamed[key]; ok {
+			sent = name
+		}
+		if !s.keys[sent] {
+			missing = append(missing, sent)
+		}
+	}
+	if len(missing) > 0 {
+		t.Errorf("offered keys no request carried: %v (sent %v)", missing, slices.Sorted(maps.Keys(s.keys)))
+	}
+}
+
+// projectCreateValues are the values a create or update test gives the
+// fields GitLab reads as one of a set of words, so the request reads as one
+// GitLab would take.
+var projectCreateValues = map[string]any{
+	"name":                                   "every-field",
+	"path":                                   "every-field",
+	"visibility":                             "private",
+	"merge_method":                           "rebase_merge",
+	"squash_option":                          "default_on",
+	"import_url":                             testImportURL,
+	"auto_devops_deploy_strategy":            "continuous",
+	"build_git_strategy":                     "fetch",
+	"auto_cancel_pending_pipelines":          "enabled",
+	"resource_group_default_process_mode":    "oldest_first",
+	"merge_train_enforcement":                "enabled",
+	"reviewer_assignment_strategy":           "round_robin",
+	"ci_restrict_pipeline_cancellation_role": "maintainer",
+	"ci_pipeline_variables_minimum_override_role": "developer",
+	"package_registry_access_level":               "enabled",
+	"pages_access_level":                          "enabled",
+	"container_registry_access_level":             "enabled",
+	"snippets_access_level":                       "enabled",
+	"issues_access_level":                         "enabled",
+	"merge_requests_access_level":                 "enabled",
+	"wiki_access_level":                           "enabled",
+	"builds_access_level":                         "enabled",
+	"repository_access_level":                     "enabled",
+	"forking_access_level":                        "enabled",
+	"analytics_access_level":                      "enabled",
+	"releases_access_level":                       "enabled",
+	"environments_access_level":                   "enabled",
+	"feature_flags_access_level":                  "enabled",
+	"infrastructure_access_level":                 "enabled",
+	"monitor_access_level":                        "enabled",
+	"requirements_access_level":                   "enabled",
+	"security_and_compliance_access_level":        "enabled",
+	"model_experiments_access_level":              "enabled",
+	"model_registry_access_level":                 "enabled",
+}
+
+// projectEveryFieldClient is a mock that records what each request carries
+// and answers a project write with a project, a project read with one and a
+// list with no rows.
+func projectEveryFieldClient(t *testing.T, sent *sentKeysRecorder) *gitlabclient.Client {
+	t.Helper()
+	return testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		sent.record(t, r)
+		switch {
+		case r.Method == http.MethodGet && (strings.HasSuffix(r.URL.Path, "/forks") || strings.HasSuffix(r.URL.Path, "/hooks") ||
+			r.URL.Path == pathProjects || strings.HasPrefix(r.URL.Path, "/api/v4/users/")):
+			testutil.RespondJSON(w, http.StatusOK, `[]`)
+		default:
+			testutil.RespondJSON(w, http.StatusOK, `{"id":42,"name":"every-field","path_with_namespace":"ns/every-field","web_url":"https://gitlab.example.com/ns/every-field"}`)
+		}
+	}))
+}
+
+// recordingClient is a mock that records what each request carries and
+// answers every one with answer.
+func recordingClient(t *testing.T, sent *sentKeysRecorder, answer string) *gitlabclient.Client {
+	t.Helper()
+	return testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		sent.record(t, r)
+		testutil.RespondJSON(w, http.StatusOK, answer)
+	}))
+}
+
+// withoutTogglesReplacements clears the access levels and public_jobs, the
+// fields that replace the four deprecated feature toggles and public_builds.
+// A request carries a toggle only when its replacement is left out, so an
+// every-field test sends a second request without them to record the
+// toggles.
+func withoutTogglesReplacements(input *CreateInput) {
+	input.IssuesAccessLevel, input.MergeRequestsAccessLevel, input.WikiAccessLevel, input.BuildsAccessLevel = "", "", "", ""
+	input.PublicJobs = nil
+}
+
+// TestProjectWrites_EveryOfferedField_ReachesTheRequest sets every field the
+// create, create-for-user and update inputs offer and holds each to a request
+// that carries it, which is what R-PARAM reads from the request inventory.
+// A deprecated toggle goes only without the field that replaces it, so each
+// route is driven a second time with those cleared.
+func TestProjectWrites_EveryOfferedField_ReachesTheRequest(t *testing.T) {
+	t.Setenv("GITLAB_MCP_YOLO_MODE", "true")
+	t.Run("POST /projects", func(t *testing.T) {
+		var sent sentKeysRecorder
+		client := projectEveryFieldClient(t, &sent)
+		var input CreateInput
+		fillOffered(&input, projectCreateValues, "avatar")
+		if _, err := Create(t.Context(), client, input); err != nil {
+			t.Fatalf(fmtUnexpErr, err)
+		}
+		withoutTogglesReplacements(&input)
+		if _, err := Create(t.Context(), client, input); err != nil {
+			t.Fatalf(fmtUnexpErr, err)
+		}
+		sent.assertSent(t, offeredKeys(reflect.TypeFor[CreateInput](), "avatar"), nil)
+	})
+	t.Run("POST /projects/user/:user_id", func(t *testing.T) {
+		var sent sentKeysRecorder
+		client := projectEveryFieldClient(t, &sent)
+		var input CreateForUserInput
+		fillOffered(&input, projectCreateValues, "avatar")
+		if _, err := CreateForUser(t.Context(), client, input); err != nil {
+			t.Fatalf(fmtUnexpErr, err)
+		}
+		withoutTogglesReplacements(&input.CreateInput)
+		if _, err := CreateForUser(t.Context(), client, input); err != nil {
+			t.Fatalf(fmtUnexpErr, err)
+		}
+		sent.assertSent(t, offeredKeys(reflect.TypeFor[CreateForUserInput](), "avatar", "user_id"), nil)
+	})
+	t.Run("PUT /projects/:id", func(t *testing.T) {
+		var sent sentKeysRecorder
+		client := projectEveryFieldClient(t, &sent)
+		input := UpdateInput{ProjectID: "42"}
+		fillOffered(&input, projectCreateValues, "project_id", "confirm")
+		if _, err := Update(t.Context(), client, input); err != nil {
+			t.Fatalf(fmtUnexpErr, err)
+		}
+		input.IssuesAccessLevel, input.MergeRequestsAccessLevel, input.WikiAccessLevel, input.BuildsAccessLevel = "", "", "", ""
+		input.PublicJobs = nil
+		if _, err := Update(t.Context(), client, input); err != nil {
+			t.Fatalf(fmtUnexpErr, err)
+		}
+		sent.assertSent(t, offeredKeys(reflect.TypeFor[UpdateInput](), "project_id", "confirm"),
+			map[string]string{"remove_avatar": "avatar"})
+	})
+}
+
+// projectListValues are the values a list test gives the filters GitLab
+// reads as a word, a time or an access level. order_by=updated_at is the one
+// order GET /projects takes updated_after and updated_before with, and a
+// page_token is what lets a keyset listing take an order other than id.
+var projectListValues = map[string]any{
+	"visibility":                "private",
+	"order_by":                  "updated_at",
+	"sort":                      "asc",
+	"min_access_level":          30,
+	"last_activity_after":       "2026-01-01T00:00:00Z",
+	"last_activity_before":      "2026-12-01T00:00:00Z",
+	"updated_after":             "2026-01-01T00:00:00Z",
+	"updated_before":            "2026-12-01T00:00:00Z",
+	"with_programming_language": "Go",
+	"repository_storage":        "default",
+	"pagination":                "keyset",
+	"page_token":                "every-field-token",
+	"custom_attributes":         map[string]string{"team": "platform"},
+}
+
+// TestProjectLists_EveryOfferedField_ReachesTheRequest sets every filter the
+// four project listings and the hook listing offer and holds each to the
+// query it is sent in, which is what R-PARAM reads from the request inventory.
+// A hash filter is sent as its bracketed members, custom_attributes[team].
+func TestProjectLists_EveryOfferedField_ReachesTheRequest(t *testing.T) {
+	cases := []struct {
+		route   string
+		skip    []string
+		renamed map[string]string
+		call    func(*gitlabclient.Client, []string) (reflect.Type, error)
+	}{
+		{
+			route: "GET /projects",
+			call: func(client *gitlabclient.Client, _ []string) (reflect.Type, error) {
+				var input ListInput
+				fillOffered(&input, projectListValues)
+				_, err := List(t.Context(), client, input)
+				return reflect.TypeFor[ListInput](), err
+			},
+		},
+		{
+			route: "GET /projects/:id/forks",
+			skip:  []string{"project_id"},
+			call: func(client *gitlabclient.Client, skip []string) (reflect.Type, error) {
+				input := ListForksInput{ProjectID: "42"}
+				fillOffered(&input, projectListValues, skip...)
+				_, err := ListForks(t.Context(), client, input)
+				return reflect.TypeFor[ListForksInput](), err
+			},
+		},
+		{
+			route: "GET /users/:user_id/projects",
+			skip:  []string{"user_id"},
+			call: func(client *gitlabclient.Client, skip []string) (reflect.Type, error) {
+				input := ListUserProjectsInput{UserID: "5"}
+				fillOffered(&input, projectListValues, skip...)
+				_, err := ListUserProjects(t.Context(), client, input)
+				return reflect.TypeFor[ListUserProjectsInput](), err
+			},
+		},
+		{
+			route: "GET /users/:user_id/starred_projects",
+			skip:  []string{"user_id"},
+			call: func(client *gitlabclient.Client, skip []string) (reflect.Type, error) {
+				input := ListUserStarredProjectsInput{UserID: "5"}
+				fillOffered(&input, projectListValues, skip...)
+				_, err := ListUserStarredProjects(t.Context(), client, input)
+				return reflect.TypeFor[ListUserStarredProjectsInput](), err
+			},
+		},
+		{
+			route: "GET /projects/:id/hooks",
+			skip:  []string{"project_id"},
+			call: func(client *gitlabclient.Client, skip []string) (reflect.Type, error) {
+				input := ListHooksInput{ProjectID: "42"}
+				fillOffered(&input, map[string]any{"order_by": "id", "sort": "asc"}, skip...)
+				_, err := ListHooks(t.Context(), client, input)
+				return reflect.TypeFor[ListHooksInput](), err
+			},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.route, func(t *testing.T) {
+			var sent sentKeysRecorder
+			typ, err := tc.call(projectEveryFieldClient(t, &sent), tc.skip)
+			if err != nil {
+				t.Fatalf(fmtUnexpErr, err)
+			}
+			sent.assertSent(t, offeredKeys(typ, tc.skip...), tc.renamed)
+		})
+	}
 }
