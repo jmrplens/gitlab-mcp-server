@@ -87,10 +87,20 @@ func TestThreads_Requests_SendTheRouteAndPublishTheThread(t *testing.T) {
 			out, err := CreateProject(ctx, c, CreateInput{ProjectID: "42", WorkItemIID: 3, Body: "first", Internal: &internal})
 			return threadResult{out.ID, out.Resolvable, out.Resolved, len(out.Notes)}, err
 		}, want: recorded{method: http.MethodPost, path: "/api/v4/projects/42/-/work_items/3/discussions", body: `{"body":"first","internal":false}`}},
+		{name: "project create with every field", call: func(ctx context.Context, c *gitlabclient.Client) (threadResult, error) {
+			internal := true
+			out, err := CreateProject(ctx, c, CreateInput{ProjectID: "42", WorkItemIID: 3, Body: "first", Internal: &internal, CreatedAt: "2026-01-15T10:00:00Z"})
+			return threadResult{out.ID, out.Resolvable, out.Resolved, len(out.Notes)}, err
+		}, want: recorded{method: http.MethodPost, path: "/api/v4/projects/42/-/work_items/3/discussions", body: `{"body":"first","internal":true,"created_at":"2026-01-15T10:00:00Z"}`}},
 		{name: "namespace create", call: func(ctx context.Context, c *gitlabclient.Client) (threadResult, error) {
 			out, err := CreateNamespace(ctx, c, NamespaceCreateInput{NamespaceID: "a/b", WorkItemIID: 3, Body: "first", CreatedAt: "2026-01-15T10:00:00Z"})
 			return threadResult{out.ID, out.Resolvable, out.Resolved, len(out.Notes)}, err
 		}, want: recorded{method: http.MethodPost, path: "/api/v4/namespaces/a%2Fb/-/work_items/3/discussions", body: `{"body":"first","created_at":"2026-01-15T10:00:00Z"}`}},
+		{name: "namespace create with every field", call: func(ctx context.Context, c *gitlabclient.Client) (threadResult, error) {
+			internal := true
+			out, err := CreateNamespace(ctx, c, NamespaceCreateInput{NamespaceID: "a/b", WorkItemIID: 3, Body: "first", Internal: &internal, CreatedAt: "2026-01-15T10:00:00Z"})
+			return threadResult{out.ID, out.Resolvable, out.Resolved, len(out.Notes)}, err
+		}, want: recorded{method: http.MethodPost, path: "/api/v4/namespaces/a%2Fb/-/work_items/3/discussions", body: `{"body":"first","internal":true,"created_at":"2026-01-15T10:00:00Z"}`}},
 		{name: "project resolve", call: func(ctx context.Context, c *gitlabclient.Client) (threadResult, error) {
 			out, err := ResolveProject(ctx, c, ResolveInput{ProjectID: "42", WorkItemIID: 3, DiscussionID: threadID, Resolved: true})
 			return threadResult{out.ID, out.Resolvable, out.Resolved, len(out.Notes)}, err
@@ -140,6 +150,10 @@ func TestThreads_Lists_SendTheFiltersAndPublishTheCursor(t *testing.T) {
 			out, err := ListProject(ctx, c, ListInput{ProjectID: "42", WorkItemIID: 3, PageToken: previous})
 			return len(out.Discussions), out.Pagination.NextPageToken, err
 		}, want: recorded{path: "/api/v4/projects/42/-/work_items/3/discussions", query: "cursor=eyJpZCI6MjB9&per_page=1"}},
+		{name: "namespace with every filter", call: func(ctx context.Context, c *gitlabclient.Client) (int, string, error) {
+			out, err := ListNamespace(ctx, c, NamespaceListInput{NamespaceID: "g/p", WorkItemIID: 3, ActivityFilter: "only_activity", Sort: "asc", PerPage: 5})
+			return len(out.Discussions), out.Pagination.NextPageToken, err
+		}, want: recorded{path: "/api/v4/namespaces/g%2Fp/-/work_items/3/discussions", query: "activity_filter=only_activity&per_page=5&sort=asc"}},
 		{name: "namespace", call: func(ctx context.Context, c *gitlabclient.Client) (int, string, error) {
 			out, err := ListNamespace(ctx, c, NamespaceListInput{NamespaceID: "g/p", WorkItemIID: 3, PageToken: "abc"})
 			return len(out.Discussions), out.Pagination.NextPageToken, err

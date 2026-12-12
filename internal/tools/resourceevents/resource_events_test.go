@@ -2012,3 +2012,71 @@ func TestFormatWeightEventMarkdown(t *testing.T) {
 		})
 	}
 }
+
+// TestListEvents_PageAndPerPage_ReachTheQuery holds every resource event
+// list, of an issue, a merge request and an epic, to sending the page and the
+// page size the caller asked for.
+func TestListEvents_PageAndPerPage_ReachTheQuery(t *testing.T) {
+	page := toolutil.PaginationInput{Page: 2, PerPage: 5}
+	tests := []struct {
+		name string
+		path string
+		call func(context.Context, *gitlabclient.Client) error
+	}{
+		{name: "issue labels", path: "/api/v4/projects/1/issues/2/resource_label_events", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ListIssueLabelEvents(ctx, c, ListIssueLabelEventsInput{ProjectID: "1", IssueIID: 2, PaginationInput: page})
+			return err
+		}},
+		{name: "issue milestones", path: "/api/v4/projects/1/issues/2/resource_milestone_events", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ListIssueMilestoneEvents(ctx, c, ListIssueMilestoneEventsInput{ProjectID: "1", IssueIID: 2, PaginationInput: page})
+			return err
+		}},
+		{name: "issue states", path: "/api/v4/projects/1/issues/2/resource_state_events", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ListIssueStateEvents(ctx, c, ListIssueStateEventsInput{ProjectID: "1", IssueIID: 2, PaginationInput: page})
+			return err
+		}},
+		{name: "issue iterations", path: "/api/v4/projects/1/issues/2/resource_iteration_events", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ListIssueIterationEvents(ctx, c, ListIssueIterationEventsInput{ProjectID: "1", IssueIID: 2, PaginationInput: page})
+			return err
+		}},
+		{name: "issue weights", path: "/api/v4/projects/1/issues/2/resource_weight_events", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ListIssueWeightEvents(ctx, c, ListIssueWeightEventsInput{ProjectID: "1", IssueIID: 2, PaginationInput: page})
+			return err
+		}},
+		{name: "merge request labels", path: "/api/v4/projects/1/merge_requests/3/resource_label_events", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ListMRLabelEvents(ctx, c, ListMRLabelEventsInput{ProjectID: "1", MRIID: 3, PaginationInput: page})
+			return err
+		}},
+		{name: "merge request milestones", path: "/api/v4/projects/1/merge_requests/3/resource_milestone_events", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ListMRMilestoneEvents(ctx, c, ListMRMilestoneEventsInput{ProjectID: "1", MRIID: 3, PaginationInput: page})
+			return err
+		}},
+		{name: "merge request states", path: "/api/v4/projects/1/merge_requests/3/resource_state_events", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ListMRStateEvents(ctx, c, ListMRStateEventsInput{ProjectID: "1", MRIID: 3, PaginationInput: page})
+			return err
+		}},
+		{name: "epic labels", path: "/api/v4/groups/7/epics/4/resource_label_events", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ListGroupEpicLabelEvents(ctx, c, ListGroupEpicLabelEventsInput{GroupID: "7", EpicID: 4, PaginationInput: page})
+			return err
+		}},
+		{name: "epic states", path: "/api/v4/groups/7/epics/4/resource_state_events", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ListGroupEpicStateEvents(ctx, c, ListGroupEpicStateEventsInput{GroupID: "7", EpicID: 4, PaginationInput: page})
+			return err
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var sent atomic.Value
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				sent.Store(r.URL.Path + "?" + r.URL.RawQuery)
+				testutil.RespondJSONWithPagination(w, http.StatusOK, `[]`, testutil.PaginationHeaders{Page: "2", PerPage: "5", Total: "5", TotalPages: "2"})
+			}))
+			if err := tt.call(t.Context(), client); err != nil {
+				t.Fatalf("error: %v", err)
+			}
+			if got, want := sent.Load(), tt.path+"?page=2&per_page=5"; got != want {
+				t.Errorf("request = %v, want %s", got, want)
+			}
+		})
+	}
+}

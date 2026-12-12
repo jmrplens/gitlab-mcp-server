@@ -151,6 +151,41 @@ func TestMRDiscussionReply_Success(t *testing.T) {
 	}
 }
 
+// TestMRDiscussionReply_CreatedAt_ReachesTheBody verifies that a reply the
+// caller backdates reaches GitLab with created_at beside its body.
+func TestMRDiscussionReply_CreatedAt_ReachesTheBody(t *testing.T) {
+	var (
+		mu   sync.Mutex
+		sent map[string]any
+	)
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != pathMR1Discussions+"/"+testDiscussionID+"/notes" {
+			http.NotFound(w, r)
+			return
+		}
+		var body map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Errorf("decode reply body: %v", err)
+		}
+		mu.Lock()
+		sent = body
+		mu.Unlock()
+		testutil.RespondJSON(w, http.StatusCreated, `{"id":302,"body":"Done, extracted to helper function","author":{"id":1,"username":"jmrplens"},"created_at":"2025-01-01T00:00:00Z","resolved":false}`)
+	}))
+
+	if _, err := Reply(t.Context(), client, ReplyInput{
+		ProjectID: testProjectID, MRIID: 1, DiscussionID: testDiscussionID,
+		Body: testHelperReply, CreatedAt: "2025-01-01T00:00:00Z",
+	}); err != nil {
+		t.Fatalf("Reply() unexpected error: %v", err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if sent["body"] != testHelperReply || sent["created_at"] != "2025-01-01T00:00:00Z" {
+		t.Errorf("reply body = %v, want body %q and created_at 2025-01-01T00:00:00Z", sent, testHelperReply)
+	}
+}
+
 // TestMRDiscussionList_Success verifies that mrDiscussionList returns all
 // discussion threads for a merge request. The mock returns two discussions
 // and the test asserts the correct count.

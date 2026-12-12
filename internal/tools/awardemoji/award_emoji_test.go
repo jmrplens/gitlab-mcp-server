@@ -2463,3 +2463,49 @@ func awardEmojiSpecsByTool(t *testing.T, specs []toolutil.ActionSpec) map[string
 	}
 	return byTool
 }
+
+// TestListAwardEmoji_PageAndPerPage_ReachTheQuery holds every project award
+// emoji list, on an issue, a merge request, a snippet and a note of each, to
+// sending the page and the page size the caller asked for.
+func TestListAwardEmoji_PageAndPerPage_ReachTheQuery(t *testing.T) {
+	page := toolutil.PaginationInput{Page: 2, PerPage: 5}
+	tests := []struct {
+		name string
+		path string
+		call func(context.Context, *gitlabclient.Client) (ListOutput, error)
+	}{
+		{name: "issue", path: "/api/v4/projects/my-project/issues/1/award_emoji", call: func(ctx context.Context, c *gitlabclient.Client) (ListOutput, error) {
+			return ListIssueAwardEmoji(ctx, c, IssueListInput{ProjectID: testProjectID, IID: 1, PaginationInput: page})
+		}},
+		{name: "issue note", path: "/api/v4/projects/my-project/issues/1/notes/3/award_emoji", call: func(ctx context.Context, c *gitlabclient.Client) (ListOutput, error) {
+			return ListIssueNoteAwardEmoji(ctx, c, IssueListOnNoteInput{ProjectID: testProjectID, IID: 1, NoteID: 3, PaginationInput: page})
+		}},
+		{name: "merge request", path: "/api/v4/projects/my-project/merge_requests/1/award_emoji", call: func(ctx context.Context, c *gitlabclient.Client) (ListOutput, error) {
+			return ListMRAwardEmoji(ctx, c, MRListInput{ProjectID: testProjectID, IID: 1, PaginationInput: page})
+		}},
+		{name: "merge request note", path: "/api/v4/projects/my-project/merge_requests/1/notes/3/award_emoji", call: func(ctx context.Context, c *gitlabclient.Client) (ListOutput, error) {
+			return ListMRNoteAwardEmoji(ctx, c, MRListOnNoteInput{ProjectID: testProjectID, IID: 1, NoteID: 3, PaginationInput: page})
+		}},
+		{name: "snippet", path: "/api/v4/projects/my-project/snippets/1/award_emoji", call: func(ctx context.Context, c *gitlabclient.Client) (ListOutput, error) {
+			return ListSnippetAwardEmoji(ctx, c, SnippetListInput{ProjectID: testProjectID, IID: 1, PaginationInput: page})
+		}},
+		{name: "snippet note", path: "/api/v4/projects/my-project/snippets/1/notes/3/award_emoji", call: func(ctx context.Context, c *gitlabclient.Client) (ListOutput, error) {
+			return ListSnippetNoteAwardEmoji(ctx, c, SnippetListOnNoteInput{ProjectID: testProjectID, IID: 1, NoteID: 3, PaginationInput: page})
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var sent atomic.Value
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				sent.Store(r.URL.Path + "?" + r.URL.RawQuery)
+				testutil.RespondJSONWithPagination(w, http.StatusOK, `[]`, testutil.PaginationHeaders{Page: "2", PerPage: "5", Total: "5", TotalPages: "2"})
+			}))
+			if _, err := tt.call(t.Context(), client); err != nil {
+				t.Fatalf(fmtUnexpErr, err)
+			}
+			if got, want := sent.Load(), tt.path+"?page=2&per_page=5"; got != want {
+				t.Errorf("request = %v, want %s", got, want)
+			}
+		})
+	}
+}
