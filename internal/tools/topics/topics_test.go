@@ -210,12 +210,12 @@ func TestList_OrganizationID_IsSentOnlyWhenSet(t *testing.T) {
 	}
 }
 
-// TestList_KeysetPagination verifies List forwards per_page, keyset,
-// page_token, order_by, sort and search to the GitLab API. All six are driven
+// TestList_PageOrderAndSearch_ReachTheQuery verifies List forwards page,
+// per_page, order_by, sort and search to the GitLab API. All five are driven
 // at once with values none of them shares, so a handler that writes one
 // caller's value under another's parameter name is a different query string
 // rather than an equal one.
-func TestList_KeysetPagination(t *testing.T) {
+func TestList_PageOrderAndSearch_ReachTheQuery(t *testing.T) {
 	var q url.Values
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == pathTopics && r.Method == http.MethodGet {
@@ -227,6 +227,7 @@ func TestList_KeysetPagination(t *testing.T) {
 	}))
 
 	out, err := List(t.Context(), client, ListInput{
+		Page:    3,
 		PerPage: 50,
 		OrderBy: "name",
 		Sort:    "desc",
@@ -239,6 +240,7 @@ func TestList_KeysetPagination(t *testing.T) {
 		t.Fatalf("expected 1 topic, got %d", len(out.Topics))
 	}
 	checks := map[string]string{
+		"page":     "3",
 		"order_by": "name",
 		"sort":     "desc",
 		"per_page": "50",

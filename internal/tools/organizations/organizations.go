@@ -189,14 +189,22 @@ type UserListInput struct {
 	PageToken      string `json:"page_token,omitempty" jsonschema:"Next page of the listing: the next_page_token of the previous response of this action, passed back unchanged. Leave it empty for the first page. GitLab pages this list by cursor only, so it has no page number"`
 }
 
-// userListQuery is the query of the list, each field left out when empty
-// so GitLab applies its default.
+// userListQuery is the query of the list, each field but the pagination left
+// out when empty so GitLab applies its default. The pagination is always
+// keyset: lib/api/organizations.rb accepts no other value for it, and naming
+// it keeps the list paged by cursor should GitLab add another method and make
+// it the default.
 type userListQuery struct {
-	OrderBy string `url:"order_by,omitempty"`
-	Sort    string `url:"sort,omitempty"`
-	PerPage int    `url:"per_page,omitempty"`
-	Cursor  string `url:"cursor,omitempty"`
+	Pagination string `url:"pagination"`
+	OrderBy    string `url:"order_by,omitempty"`
+	Sort       string `url:"sort,omitempty"`
+	PerPage    int    `url:"per_page,omitempty"`
+	Cursor     string `url:"cursor,omitempty"`
 }
+
+// keysetPagination is the one pagination the organization users list
+// serves.
+const keysetPagination = "keyset"
 
 // UserAddInput adds a user to an organization.
 type UserAddInput struct {
@@ -332,7 +340,7 @@ func ListUsers(ctx context.Context, client *gitlabclient.Client, input UserListI
 	if err := requireOrganization(ctx, opUserList, input.OrganizationID); err != nil {
 		return UserListOutput{}, err
 	}
-	query := userListQuery{OrderBy: input.OrderBy, Sort: input.Sort, PerPage: input.PerPage}
+	query := userListQuery{Pagination: keysetPagination, OrderBy: input.OrderBy, Sort: input.Sort, PerPage: input.PerPage}
 	if !strings.Contains(input.PageToken, "?") {
 		query.Cursor = input.PageToken
 	}

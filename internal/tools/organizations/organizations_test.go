@@ -58,9 +58,9 @@ func TestOrganization_Writes_SendTheRouteAndBody(t *testing.T) {
 		inBody   []string
 	}{
 		{name: "create", response: organizationBody, call: func(ctx context.Context, c *gitlab.Client) error {
-			_, err := Create(ctx, c, CreateInput{Name: "Acme", Path: "acme", Visibility: "private"})
+			_, err := Create(ctx, c, CreateInput{Name: "Acme", Path: "acme", Description: "Acme's teams", Visibility: "private"})
 			return err
-		}, want: recorded{method: http.MethodPost, path: "/api/v4/organizations"}, inBody: []string{`"name":"Acme"`, `"path":"acme"`, `"visibility":"private"`}},
+		}, want: recorded{method: http.MethodPost, path: "/api/v4/organizations"}, inBody: []string{`"name":"Acme"`, `"path":"acme"`, `"description":"Acme's teams"`, `"visibility":"private"`}},
 		{name: "restore", response: organizationBody, call: func(ctx context.Context, c *gitlab.Client) error {
 			_, err := Restore(ctx, c, OrganizationInput{OrganizationID: 2})
 			return err
@@ -151,8 +151,9 @@ func TestCreate_WithAvatar_SendsAMultipartForm(t *testing.T) {
 }
 
 // TestListUsers_Query_SendsTheCursorAndPublishesTheNextToken holds the list
-// to its query, a bare page_token sent as the cursor, and the page token
-// the Link header names.
+// to its query, every field the input offers and the keyset pagination it
+// always names, a bare page_token sent as the cursor, and the page token the
+// Link header names.
 func TestListUsers_Query_SendsTheCursorAndPublishesTheNextToken(t *testing.T) {
 	var got atomic.Value
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -160,7 +161,7 @@ func TestListUsers_Query_SendsTheCursorAndPublishesTheNextToken(t *testing.T) {
 		w.Header().Set("Link", `<https://gitlab.example/api/v4/organizations/1/users?cursor=abc&per_page=2>; rel="next"`)
 		testutil.RespondJSON(w, http.StatusOK, `[`+userBody+`,{"id":8,"username":"bot","bot":true,"access_level":"default"}]`)
 	}))
-	out, err := ListUsers(t.Context(), client, UserListInput{OrganizationID: 1, PerPage: 2, Sort: "desc", PageToken: "xyz"})
+	out, err := ListUsers(t.Context(), client, UserListInput{OrganizationID: 1, OrderBy: "id", PerPage: 2, Sort: "desc", PageToken: "xyz"})
 	if err != nil {
 		t.Fatalf("error: %v", err)
 	}
@@ -168,7 +169,7 @@ func TestListUsers_Query_SendsTheCursorAndPublishesTheNextToken(t *testing.T) {
 	if sent.path != "/api/v4/organizations/1/users" {
 		t.Errorf("path = %s", sent.path)
 	}
-	for _, want := range []string{"cursor=xyz", "per_page=2", "sort=desc"} {
+	for _, want := range []string{"pagination=keyset", "cursor=xyz", "order_by=id", "per_page=2", "sort=desc"} {
 		t.Run(want, func(t *testing.T) {
 			if !strings.Contains(sent.query, want) {
 				t.Errorf("query %q lacks %q", sent.query, want)

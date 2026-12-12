@@ -138,6 +138,10 @@ func TestRecordActions_SendTheirRequest(t *testing.T) {
 			}
 			return err
 		}, want: request{method: http.MethodPut, path: "/api/v4/admin/data_management/projects/checksum", body: `{"checksum_state":"failed"}`}},
+		{name: "model checksum of named records", answer: `{"status":"success","message":"Batch verification enqueued"}`, call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ModelChecksum(ctx, c, ModelChecksumInput{ModelName: "projects", Identifiers: []string{"1", "MSAy"}, ChecksumState: "failed"})
+			return err
+		}, want: request{method: http.MethodPut, path: "/api/v4/admin/data_management/projects/checksum", body: `{"identifiers":["1","MSAy"],"checksum_state":"failed"}`}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
