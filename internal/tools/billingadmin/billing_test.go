@@ -13,7 +13,9 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"maps"
 	"net/http"
+	"reflect"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -170,16 +172,117 @@ func TestActions_SendTheirRequest(t *testing.T) {
 	}
 }
 
+// everySubscriptionAttribute is a SubscriptionAttributes with every field
+// set, and the body it encodes to.
+func everySubscriptionAttribute() (SubscriptionAttributes, map[string]any) {
+	attributes := SubscriptionAttributes{
+		EndDate: new("2027-12-01"), PlanCode: new("ultimate"), Seats: new(int64(10)), MaxSeatsUsed: new(int64(4)),
+		AutoRenew: new(true), Trial: new(true), TrialStartsOn: new("2026-12-01"), TrialEndsOn: new("2027-01-01"),
+		TrialExtensionType: new(int64(1)),
+	}
+	body := map[string]any{
+		"end_date": "2027-12-01", "plan_code": "ultimate", "seats": float64(10), "max_seats_used": float64(4),
+		"auto_renew": true, "trial": true, "trial_starts_on": "2026-12-01", "trial_ends_on": "2027-01-01",
+		"trial_extension_type": float64(1),
+	}
+	return attributes, body
+}
+
+// TestWrites_EveryOfferedFieldReachesTheBody sets every field the input of
+// each billing write offers and holds the body to carrying each one under
+// GitLab's name, and nothing else: a subscription's create and update, a
+// namespace update with the subscription it nests, a compute minutes pack,
+// an add-on purchase's record and update, and a credit card validation with
+// its payment processor IDs.
+func TestWrites_EveryOfferedFieldReachesTheBody(t *testing.T) {
+	attributes, attributesBody := everySubscriptionAttribute()
+	withStartDate := func(start string) map[string]any {
+		body := map[string]any{"start_date": start}
+		maps.Copy(body, attributesBody)
+		return body
+	}
+	tests := []struct {
+		name   string
+		status int
+		answer string
+		call   func(context.Context, *gitlabclient.Client) error
+		want   map[string]any
+	}{
+		{name: "subscription create", status: http.StatusCreated, answer: subscriptionJSON, call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := SubscriptionCreate(ctx, c, SubscriptionCreateInput{NamespaceID: "8", StartDate: "2026-12-01", SubscriptionAttributes: attributes})
+			return err
+		}, want: withStartDate("2026-12-01")},
+		{name: "subscription update", status: http.StatusOK, answer: subscriptionJSON, call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := SubscriptionUpdate(ctx, c, SubscriptionUpdateInput{NamespaceID: "8", StartDate: new("2026-11-01"), SubscriptionAttributes: attributes})
+			return err
+		}, want: withStartDate("2026-11-01")},
+		{name: "namespace update", status: http.StatusOK, answer: namespaceJSON, call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := NamespaceUpdate(ctx, c, NamespaceUpdateInput{
+				NamespaceID: "8", SharedRunnersMinutesLimit: new(int64(400)), ExtraSharedRunnersMinutesLimit: new(int64(50)),
+				AdditionalPurchasedStorageSize: new(int64(1024)), AdditionalPurchasedStorageEndsOn: new("2027-06-01"),
+				GitLabSubscriptionAttributes: &NamespaceSubscriptionAttributes{StartDate: new("2026-10-01"), SubscriptionAttributes: attributes},
+			})
+			return err
+		}, want: map[string]any{
+			"shared_runners_minutes_limit": float64(400), "extra_shared_runners_minutes_limit": float64(50),
+			"additional_purchased_storage_size": float64(1024), "additional_purchased_storage_ends_on": "2027-06-01",
+			"gitlab_subscription_attributes": withStartDate("2026-10-01"),
+		}},
+		{name: "minutes create", status: http.StatusCreated, answer: packsJSON, call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := MinutesCreate(ctx, c, MinutesCreateInput{NamespaceID: "8", Packs: []MinutesPack{{NumberOfMinutes: 1000, ExpiresAt: "2027-12-01", PurchaseXID: "P-1"}}})
+			return err
+		}, want: map[string]any{"packs": []any{map[string]any{"number_of_minutes": float64(1000), "expires_at": "2027-12-01", "purchase_xid": "P-1"}}}},
+		{name: "add-on create", status: http.StatusCreated, answer: addOnJSON, call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := AddOnCreate(ctx, c, AddOnCreateInput{
+				NamespaceID: "8", AddOnName: "duo_enterprise", Quantity: 5, StartedOn: "2026-12-01", ExpiresOn: "2027-12-01", PurchaseXID: "A-1", Trial: new(true),
+			})
+			return err
+		}, want: map[string]any{"quantity": float64(5), "started_on": "2026-12-01", "expires_on": "2027-12-01", "purchase_xid": "A-1", "trial": true}},
+		{name: "add-on update", status: http.StatusOK, answer: addOnJSON, call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := AddOnUpdate(ctx, c, AddOnUpdateInput{
+				NamespaceID: "8", AddOnName: "duo_enterprise", StartedOn: "2026-12-01", ExpiresOn: "2028-01-01",
+				Quantity: new(int64(7)), PurchaseXID: new("A-2"), Trial: new(false),
+			})
+			return err
+		}, want: map[string]any{"started_on": "2026-12-01", "expires_on": "2028-01-01", "quantity": float64(7), "purchase_xid": "A-2", "trial": false}},
+		{name: "credit card", status: http.StatusOK, answer: creditCardJSON, call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := CreditCardUpdate(ctx, c, CreditCardInput{
+				UserID: "2", CreditCardValidatedAt: "2026-12-04T10:00:00Z", ExpirationMonth: 12, ExpirationYear: 2030,
+				HolderName: cardHolder, MaskNumber: "4242", CardType: "visa", StripeCardFingerprint: new("fp_1"),
+				StripePaymentMethodXID: new("pm_1"), StripeSetupIntentXID: new("seti_1"), ZuoraPaymentMethodXID: new("zpm_1"),
+			})
+			return err
+		}, want: map[string]any{
+			"credit_card_validated_at": "2026-12-04T10:00:00Z", "credit_card_expiration_month": float64(12),
+			"credit_card_expiration_year": float64(2030), "credit_card_holder_name": cardHolder, "credit_card_mask_number": "4242",
+			"credit_card_type": "visa", "stripe_card_fingerprint": "fp_1", "stripe_payment_method_xid": "pm_1",
+			"stripe_setup_intent_xid": "seti_1", "zuora_payment_method_xid": "zpm_1",
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var got atomic.Value
+			if err := tt.call(t.Context(), recordingClient(t, tt.status, tt.answer, nil, &got)); err != nil {
+				t.Fatalf("error: %v", err)
+			}
+			body := decodeEntity[map[string]any](t, got.Load().(request).body)
+			if !reflect.DeepEqual(body, tt.want) {
+				t.Errorf("body = %v, want %v", body, tt.want)
+			}
+		})
+	}
+}
+
 // TestExclusionList_SendsThePageAndPublishesTheExclusions holds the list to
 // its route and page, and its table to the escaped namespace name.
 func TestExclusionList_SendsThePageAndPublishesTheExclusions(t *testing.T) {
 	var got atomic.Value
 	out, err := ExclusionList(t.Context(), recordingClient(t, http.StatusOK, "["+exclusionJSON+"]", map[string]string{"X-Page": "1", "X-Per-Page": "20"}, &got),
-		ExclusionListInput{Page: 1})
+		ExclusionListInput{Page: 1, PerPage: 50})
 	if err != nil {
 		t.Fatalf("error: %v", err)
 	}
-	if req := got.Load().(request); req.path != "/api/v4/namespaces/storage/limit_exclusions" || req.query != "page=1" {
+	if req := got.Load().(request); req.path != "/api/v4/namespaces/storage/limit_exclusions" || req.query != "page=1&per_page=50" {
 		t.Errorf("request = %+v", req)
 	}
 	if md := FormatExclusionListMarkdown(out); !strings.Contains(md, "| 3 | 8 | acme&#124;corp | support |") || !strings.Contains(md, actionExclusionDelete) {

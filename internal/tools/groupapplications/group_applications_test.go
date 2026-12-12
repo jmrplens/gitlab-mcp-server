@@ -30,7 +30,7 @@ const (
 
 // appRequest is what one request carried.
 type appRequest struct {
-	method, path, body string
+	method, path, query, body string
 }
 
 // appClient answers every request with status and body and stores what the
@@ -39,7 +39,7 @@ func appClient(t *testing.T, status int, body string, got *atomic.Value) *gitlab
 	t.Helper()
 	return testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		sent, _ := io.ReadAll(r.Body)
-		got.Store(appRequest{method: r.Method, path: r.URL.EscapedPath(), body: string(sent)})
+		got.Store(appRequest{method: r.Method, path: r.URL.EscapedPath(), query: r.URL.RawQuery, body: string(sent)})
 		if status == http.StatusNoContent {
 			w.WriteHeader(status)
 			return
@@ -62,6 +62,10 @@ func TestApplications_Routes_SendTheVerbPathAndBody(t *testing.T) {
 			_, err := List(ctx, c, ListInput{GroupID: "acme/sub"})
 			return err
 		}, want: appRequest{method: http.MethodGet, path: "/api/v4/groups/acme%2Fsub/applications"}},
+		{name: "list a page", status: http.StatusOK, response: "[" + appBody + "]", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := List(ctx, c, ListInput{GroupID: "7", Page: 2, PerPage: 50})
+			return err
+		}, want: appRequest{method: http.MethodGet, path: "/api/v4/groups/7/applications", query: "page=2&per_page=50"}},
 		{name: "get", status: http.StatusOK, response: appBody, call: func(ctx context.Context, c *gitlab.Client) error {
 			_, err := Get(ctx, c, GetInput{GroupID: "7", ApplicationID: 3})
 			return err
@@ -70,10 +74,21 @@ func TestApplications_Routes_SendTheVerbPathAndBody(t *testing.T) {
 			_, err := Create(ctx, c, CreateInput{GroupID: "7", Name: "CI", RedirectURI: "https://ci.example/cb", Scopes: "api"})
 			return err
 		}, want: appRequest{method: http.MethodPost, path: "/api/v4/groups/7/applications", body: `{"name":"CI","redirect_uri":"https://ci.example/cb","scopes":"api"}`}},
+		{name: "create a public client", status: http.StatusCreated, response: createdBody, call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := Create(ctx, c, CreateInput{GroupID: "7", Name: "CLI", RedirectURI: "http://localhost/cb", Scopes: "read_api", Confidential: new(false)})
+			return err
+		}, want: appRequest{
+			method: http.MethodPost, path: "/api/v4/groups/7/applications",
+			body: `{"name":"CLI","redirect_uri":"http://localhost/cb","scopes":"read_api","confidential":false}`,
+		}},
 		{name: "update", status: http.StatusOK, response: appBody, call: func(ctx context.Context, c *gitlab.Client) error {
 			_, err := Update(ctx, c, UpdateInput{GroupID: "7", ApplicationID: 3, Name: "CI2"})
 			return err
 		}, want: appRequest{method: http.MethodPut, path: "/api/v4/groups/7/applications/3", body: `{"name":"CI2"}`}},
+		{name: "update every field", status: http.StatusOK, response: appBody, call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := Update(ctx, c, UpdateInput{GroupID: "7", ApplicationID: 3, Name: "CI3", Scopes: "api read_user"})
+			return err
+		}, want: appRequest{method: http.MethodPut, path: "/api/v4/groups/7/applications/3", body: `{"name":"CI3","scopes":"api read_user"}`}},
 		{name: "delete", status: http.StatusNoContent, call: func(ctx context.Context, c *gitlab.Client) error {
 			return Delete(ctx, c, GetInput{GroupID: "7", ApplicationID: 3})
 		}, want: appRequest{method: http.MethodDelete, path: "/api/v4/groups/7/applications/3"}},
@@ -84,7 +99,8 @@ func TestApplications_Routes_SendTheVerbPathAndBody(t *testing.T) {
 			if err := tt.call(t.Context(), appClient(t, tt.status, tt.response, &got)); err != nil {
 				t.Fatalf("error: %v", err)
 			}
-			if sent := got.Load().(appRequest); sent.method != tt.want.method || sent.path != tt.want.path || strings.TrimSpace(sent.body) != tt.want.body {
+			if sent := got.Load().(appRequest); sent.method != tt.want.method || sent.path != tt.want.path || sent.query != tt.want.query ||
+				strings.TrimSpace(sent.body) != tt.want.body {
 				t.Errorf("request = %+v, want %+v", sent, tt.want)
 			}
 		})

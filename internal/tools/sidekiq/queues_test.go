@@ -10,6 +10,8 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/url"
+	"reflect"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -34,6 +36,42 @@ func TestDeleteQueueJobs_SendsTheMetadataAndPublishesTheResult(t *testing.T) {
 	}
 	if out.DeletedJobs != 3 || out.QueueSize != 7 || out.Completed {
 		t.Errorf("output = %+v", out)
+	}
+}
+
+// TestDeleteQueueJobs_EveryMetadataKeyReachesTheQuery sets every key of
+// [QueueMetadata], which mirrors Gitlab::SidekiqQueue::ALLOWED_KEYS, and holds
+// the delete to sending each one in its query under the name its url tag
+// gives, and nothing else: a key the encoder skipped would widen the delete to
+// jobs the caller meant to keep, and no other test would notice.
+func TestDeleteQueueJobs_EveryMetadataKeyReachesTheQuery(t *testing.T) {
+	var metadata QueueMetadata
+	fields := reflect.ValueOf(&metadata).Elem()
+	want := make(map[string]string, fields.NumField())
+	for index := range fields.NumField() {
+		key, _, _ := strings.Cut(fields.Type().Field(index).Tag.Get("url"), ",")
+		value := "value-of-" + key
+		fields.Field(index).SetString(value)
+		want[key] = value
+	}
+	var query atomic.Value
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		query.Store(r.URL.Query())
+		testutil.RespondJSON(w, http.StatusOK, `{"completed":true,"deleted_jobs":0,"queue_size":0}`)
+	}))
+	if _, err := DeleteQueueJobs(t.Context(), client, QueueDeleteInput{QueueName: "default", QueueMetadata: metadata}); err != nil {
+		t.Fatalf("error: %v", err)
+	}
+	got := query.Load().(url.Values)
+	for key, value := range want {
+		t.Run(key, func(t *testing.T) {
+			if got.Get(key) != value {
+				t.Errorf("query[%q] = %q, want %q", key, got.Get(key), value)
+			}
+		})
+	}
+	if len(got) != len(want) {
+		t.Errorf("query = %v, want exactly the %d metadata keys", got, len(want))
 	}
 }
 
