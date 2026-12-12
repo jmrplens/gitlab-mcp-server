@@ -65,13 +65,17 @@ var (
 	openResolved         = openLeafNoFollow
 	evalAncestorSymlinks = filepath.EvalSymlinks
 	openedPath           = descriptorPath
-	openedRootPath       = rootDescriptorPath
 )
 
 // onRootVolume is [descriptorOnRootVolume], which only Windows is asked, so a
 // test on another platform replaces it to take the branches of
 // [unnamedOnRootVolume] that a volume unable to name a handle takes.
 var onRootVolume = descriptorOnRootVolume
+
+// readRoot is [holdRoot]. A root on a volume that cannot name a handle, or
+// one whose volume cannot be read, is not something a test runner has, so a
+// test replaces it to stand in for what such a root's handle tells.
+var readRoot = holdRoot
 
 // workingDir and absPath are os.Getwd and filepath.Abs, which fail when the
 // process's working directory cannot be read. A test can arrange that only on
@@ -572,16 +576,19 @@ func openedOutsideRoots(f *os.File, canonicalPath string, roots []heldRoot) (ope
 // one of them could be named, the file lies on a volume that root is not on,
 // and is refused. When
 // none can, the file is accepted only if it lies on the volume one of them is
-// on, by the volume serial number [onRootVolume] compares, and is then held by
-// the checks on its path and descriptor alone, as it is on Linux without
-// /proc: a swap that stays on that volume is not caught, while one onto a
-// volume with another serial number is refused, whether or not that volume can
-// name a handle. Two volumes can share a serial number (one cloned from the
+// on, by the volume serial number [onRootVolume] compares with the one a
+// handle of the root told when the roots were held ([holdRoot]), and is then
+// held by the checks on its path and descriptor alone, as it is on Linux
+// without /proc: a swap that stays on that volume is not caught, while one
+// onto a volume with another serial number is refused, whether or not that
+// volume can name a handle, and so is the root itself swapped since the hold,
+// whose serial is not read again. A root whose serial could not be read then
+// accepts nothing. Two volumes can share a serial number (one cloned from the
 // other, or formatted to it), and a handle that names nothing carries no other
 // identity of its volume, so a swap onto such a twin is caught only where
 // either volume can name a handle.
 func unnamedOnRootVolume(f *os.File, canonicalPath string, roots []heldRoot, unnamed error) error {
-	var holding []string
+	var holding []heldRoot
 	for _, root := range roots {
 		if !pathWithinBase(canonicalPath, root.path) {
 			continue
@@ -590,14 +597,19 @@ func unnamedOnRootVolume(f *os.File, canonicalPath string, roots []heldRoot, unn
 			return fmt.Errorf("the file opened cannot be named (%w) while the allowed directory %s holding its path can be, so it is not taken to lie where its path was checked",
 				unnamed, root.path)
 		}
-		holding = append(holding, root.path)
+		holding = append(holding, root)
 	}
 	refusal := fmt.Errorf("the file opened cannot be named (%w) and is not on the volume of an allowed directory holding its path", unnamed)
 	for _, root := range holding {
-		same, err := onRootVolume(f, root)
+		if root.serialErr != nil {
+			refusal = fmt.Errorf("the file opened cannot be named (%w), and its volume cannot be told from that of the allowed directory %s, whose volume was not told when the allowed directories were read: %w",
+				unnamed, root.path, root.serialErr)
+			continue
+		}
+		same, err := onRootVolume(f, root.serial)
 		if err != nil {
 			refusal = fmt.Errorf("the file opened cannot be named (%w), and its volume cannot be told from that of the allowed directory %s: %w",
-				unnamed, root, err)
+				unnamed, root.path, err)
 			continue
 		}
 		if same {
@@ -607,52 +619,61 @@ func unnamedOnRootVolume(f *os.File, canonicalPath string, roots []heldRoot, unn
 	return refusal
 }
 
-// heldRoot is an allowed directory as its path resolves, and as a descriptor
-// of it named it when the roots were read; named is empty when nothing could
-// name it then.
+// heldRoot is an allowed directory as its path resolves, and as a handle of it
+// told it when the roots were read: the name the handle gave, empty when
+// nothing could name it then, and the serial number of the volume the handle
+// lies on, serialErr saying why when that could not be read.
 type heldRoot struct {
 	path, named string
+	serial      uint32
+	serialErr   error
 }
 
-// holdRoots names each allowed directory of roots as a descriptor of it names
-// it ([openedRootPath]), for the checks after a file's open to compare with.
-// It is called right after the roots resolve and before the file's own path
-// does, so a root swapped for a symlink or a junction after this reading
-// leaves the name read here, which the file opened through the swap lies
+// holdRoots reads each allowed directory of roots through a handle of it
+// ([readRoot]), for the checks after a file's open to compare with. It is
+// called right after the roots resolve and before the file's own path does,
+// so a root swapped for a symlink or a junction after this reading leaves the
+// name and the volume read here, which the file opened through the swap lies
 // outside. A root that was a link when it was read, even one put back before
-// the file's path resolved, is named where the link led; [rootDescriptorPath]
-// keeps such a name only where a name may differ from the root's path at all.
+// the file's path resolved, is named where the link led; [holdRoot] keeps such
+// a name only where a name may differ from the root's path at all.
 func holdRoots(roots []string) []heldRoot {
 	held := make([]heldRoot, 0, len(roots))
 	for _, root := range roots {
-		named, ok := openedRootPath(root)
-		if !ok {
-			named = ""
-		}
-		held = append(held, heldRoot{path: root, named: named})
+		held = append(held, readRoot(root))
 	}
 	return held
 }
 
-// rootDescriptorPath names the allowed directory root as a descriptor of it
-// names it, through the same [openedPath] the file is named by. A root that
-// cannot be opened as a directory, or a platform or volume that cannot name a
-// descriptor, names nothing, which leaves the file held to the root as its
-// path resolves. So does a name [rootNameStandsFor] does not take as the
-// root's: off Windows a descriptor names a directory as its path resolves, and
-// a name that differs was reached through a link swapped in when the root was
-// opened.
-func rootDescriptorPath(root string) (name string, known bool) {
+// holdRoot opens the allowed directory root once and reads from that one
+// handle both what [openedPath] names it, the name the file is held to, and
+// the serial number of the volume it lies on ([rootVolumeSerial]), the one a
+// file no handle can name is held to. Reading both from one handle, here and
+// not when the file is checked, is what keeps a root swapped since from
+// answering for the directory the operator allowed.
+//
+// A root that cannot be opened as a directory, or a platform or volume that
+// cannot name a descriptor, names nothing, which leaves the file held to the
+// root as its path resolves. So does a name [rootNameStandsFor] does not take
+// as the root's: off Windows a descriptor names a directory as its path
+// resolves, and a name that differs was reached through a link swapped in
+// when the root was opened, and which it answers empty. A root that cannot be
+// opened tells no volume either.
+func holdRoot(root string) heldRoot {
+	held := heldRoot{path: root}
 	d, err := openRootDir(root)
 	if err != nil {
-		return "", false
+		held.serialErr = fmt.Errorf("open the allowed directory: %w", err)
+		return held
 	}
 	defer func() { _ = d.Close() }()
-	name, known, err = openedPath(d)
+	held.serial, held.serialErr = rootVolumeSerial(d)
+	name, known, err := openedPath(d)
 	if err != nil || !known {
-		return "", false
+		return held
 	}
-	return rootNameStandsFor(d, name, root)
+	held.named, _ = rootNameStandsFor(d, name, root)
+	return held
 }
 
 // checkOpenedArchive holds the descriptor [OpenImportArchive] opened to the

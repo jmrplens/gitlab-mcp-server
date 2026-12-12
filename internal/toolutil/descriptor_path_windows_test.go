@@ -8,6 +8,7 @@ package toolutil
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -75,10 +76,10 @@ func TestOpenAndValidateFile_FromAMappedNetworkDrive_IsAccepted(t *testing.T) {
 
 // TestDescriptorOnRootVolume_TellsTheVolumeOfTheFileFromTheRoots verifies a
 // file is told to lie on the volume of the directory that holds it, by the
-// volume serial number of a handle of each, also when it was opened through a
-// subst drive that stands for that directory, and that a root that cannot be
-// opened or a file whose handle is closed tells no volume, which refuses the
-// file.
+// volume serial number of its handle and the one a handle of the directory
+// told when it was held, also when the file was opened through a subst drive
+// that stands for that directory, and that a root that cannot be opened or a
+// file whose handle is closed tells no volume, which refuses the file.
 func TestDescriptorOnRootVolume_TellsTheVolumeOfTheFileFromTheRoots(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "upload.bin")
@@ -91,11 +92,15 @@ func TestDescriptorOnRootVolume_TellsTheVolumeOfTheFileFromTheRoots(t *testing.T
 	}
 	defer func() { _ = f.Close() }()
 
-	if same, sameErr := descriptorOnRootVolume(f, dir); sameErr != nil || !same {
+	held := holdRoot(dir)
+	if held.serialErr != nil {
+		t.Fatalf("holdRoot(%s) told no volume: %v", dir, held.serialErr)
+	}
+	if same, sameErr := descriptorOnRootVolume(f, held.serial); sameErr != nil || !same {
 		t.Errorf("descriptorOnRootVolume(%s) = %v, %v; want the file on its directory's volume", dir, same, sameErr)
 	}
-	if same, sameErr := descriptorOnRootVolume(f, filepath.Join(dir, "missing")); sameErr == nil || same {
-		t.Errorf("descriptorOnRootVolume(missing) = %v, %v; want no volume told", same, sameErr)
+	if missing := holdRoot(filepath.Join(dir, "missing")); missing.serialErr == nil {
+		t.Errorf("holdRoot(missing) told the volume %d, want no volume told", missing.serial)
 	}
 
 	closed, err := os.Open(path)
@@ -103,7 +108,7 @@ func TestDescriptorOnRootVolume_TellsTheVolumeOfTheFileFromTheRoots(t *testing.T
 		t.Fatal(err)
 	}
 	_ = closed.Close()
-	if same, sameErr := descriptorOnRootVolume(closed, dir); sameErr == nil || same {
+	if same, sameErr := descriptorOnRootVolume(closed, held.serial); sameErr == nil || same {
 		t.Errorf("descriptorOnRootVolume(closed) = %v, %v; want no volume told", same, sameErr)
 	}
 
@@ -114,17 +119,20 @@ func TestDescriptorOnRootVolume_TellsTheVolumeOfTheFileFromTheRoots(t *testing.T
 			t.Fatal(openErr)
 		}
 		defer func() { _ = through.Close() }()
-		if same, sameErr := descriptorOnRootVolume(through, dir); sameErr != nil || !same {
+		if same, sameErr := descriptorOnRootVolume(through, held.serial); sameErr != nil || !same {
 			t.Errorf("descriptorOnRootVolume(%s) = %v, %v; want the file on its directory's volume", dir, same, sameErr)
 		}
 	})
 }
 
 // TestDescriptorOnRootVolume_RootOnAnotherOrNoVolume_RefusesTheFile verifies
-// a file is not told to lie on the root's volume when the root's handle tells
-// a different volume serial number, which is what a junction swapped in above
-// the file onto a second volume leaves, or tells none at all, since only
-// matching serials accept a file whose handle could not be named.
+// a file is not told to lie on the root's volume when the root's handle told
+// a different volume serial number when it was held, which is what a junction
+// swapped in above the file onto a second volume leaves, and that a root whose
+// handle told no volume then is held with the reason, which
+// [unnamedOnRootVolume] refuses the file for without asking the file's
+// volume. The serial is read once, from the handle that names the root, and
+// is not read again when the file is checked.
 func TestDescriptorOnRootVolume_RootOnAnotherOrNoVolume_RefusesTheFile(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "upload.bin")
@@ -139,12 +147,22 @@ func TestDescriptorOnRootVolume_RootOnAnotherOrNoVolume_RefusesTheFile(t *testin
 	errNoVolume := errors.New("no volume to tell")
 
 	cases := []struct {
-		name    string
-		root    func() (uint32, error)
-		wantErr error
+		name      string
+		root      func() (uint32, error)
+		wantErr   error
+		wantAsked []string
 	}{
-		{name: "a root on another volume", root: func() (uint32, error) { return 2, nil }},
-		{name: "a root with no volume to tell", root: func() (uint32, error) { return 0, errNoVolume }, wantErr: errNoVolume},
+		{
+			name:      "a root on another volume",
+			root:      func() (uint32, error) { return 2, nil },
+			wantAsked: []string{dir, "file"},
+		},
+		{
+			name:      "a root with no volume to tell",
+			root:      func() (uint32, error) { return 0, errNoVolume },
+			wantErr:   errNoVolume,
+			wantAsked: []string{dir},
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -157,15 +175,140 @@ func TestDescriptorOnRootVolume_RootOnAnotherOrNoVolume_RefusesTheFile(t *testin
 				asked = append(asked, h.Name())
 				return tc.root()
 			})
-			same, sameErr := descriptorOnRootVolume(f, dir)
-			if same || !errors.Is(sameErr, tc.wantErr) {
-				t.Errorf("descriptorOnRootVolume(%s) = %v, %v; want false, %v", dir, same, sameErr, tc.wantErr)
+			held := holdRoot(dir)
+			if !errors.Is(held.serialErr, tc.wantErr) {
+				t.Errorf("holdRoot(%s) = %+v; want the volume's answer %v", dir, held, tc.wantErr)
 			}
-			if want := []string{"file", dir}; !slices.Equal(asked, want) {
-				t.Errorf("volume serial asked of %q, want of %q: the file's handle, then the root's", asked, want)
+			if held.serialErr == nil {
+				if same, sameErr := descriptorOnRootVolume(f, held.serial); same || sameErr != nil {
+					t.Errorf("descriptorOnRootVolume(%s) = %v, %v; want false, nil", dir, same, sameErr)
+				}
+			}
+			if !slices.Equal(asked, tc.wantAsked) {
+				t.Errorf("volume serial asked of %q, want of %q: the root's handle when held, then the file's when a volume was told", asked, tc.wantAsked)
 			}
 		})
 	}
+}
+
+// TestOpenAndValidateFile_OnARAMDiskWhoseRootIsSwappedAfterTheHold_IsRefused
+// verifies, on two RAM disks whose driver does not implement
+// GetFinalPathNameByHandle, that an upload whose allowed root is swapped for a
+// junction onto the second RAM disk after the roots were held, and before the
+// upload is opened, is refused, and that an upload that never leaves its root
+// is accepted. Neither the root nor the file can be named there, so the
+// volume serial number is all that tells the two disks apart, and the root's
+// is the one read when the roots were held: read again when the file is
+// checked, the root would be read through the junction on the second disk and
+// the file found there would pass.
+//
+// ImDisk makes the disks, which CI installs on its Windows leg and which a
+// machine without it does not have; the test skips there and says so, as it
+// does when the disks cannot be made (ImDisk needs an elevated session), when
+// this Windows release names their handles after all, or when the two disks
+// carry the same serial number. Where it skips, the seams of
+// [TestOpenAndValidateFile_ARootSwappedAfterTheHold_IsHeldToTheVolumeReadThen]
+// stand in for the disks.
+func TestOpenAndValidateFile_OnARAMDiskWhoseRootIsSwappedAfterTheHold_IsRefused(t *testing.T) {
+	if _, err := exec.LookPath("imdisk"); err != nil {
+		t.Skipf("ImDisk is not installed (%v), so no volume that cannot name a handle can be mounted here; CI installs it with choco install imdisk-toolkit", err)
+	}
+	first, second := ramDisk(t), ramDisk(t)
+	if serial := unnamedVolumeSerial(t, first); serial == unnamedVolumeSerial(t, second) {
+		t.Skipf("the RAM disks %s and %s carry the same volume serial number %08X, which only a handle's name could tell apart", first, second, serial)
+	}
+
+	cases := []struct {
+		name    string
+		swap    bool
+		wantErr string
+	}{
+		{name: "an upload that never leaves the root"},
+		{
+			name:    "the root swapped for a junction onto the second RAM disk",
+			swap:    true,
+			wantErr: "is not on the volume of an allowed directory holding its path",
+		},
+	}
+	for i, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			allowed := filepath.Join(first+`\`, fmt.Sprintf("case-%d", i), "allowed")
+			elsewhere := filepath.Join(second+`\`, fmt.Sprintf("case-%d", i), "allowed")
+			if err := errors.Join(os.MkdirAll(allowed, 0o700), os.MkdirAll(elsewhere, 0o700)); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(elsewhere, "upload.bin"), []byte("secret!"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			upload := uploadInTheOnlyRoot(t, allowed)
+			if tc.swap {
+				swapRootBeforeTheStat(t, upload, allowed, elsewhere)
+			}
+			f, _, err := OpenAndValidateFile(upload, 0)
+			uploadAnswered(t, f, err, tc.wantErr)
+		})
+	}
+}
+
+// swapRootBeforeTheStat swaps the allowed directory root for a junction to
+// target when the stat that follows the resolution of upload's path runs,
+// which is after the roots were held and before the upload is opened.
+func swapRootBeforeTheStat(t *testing.T, upload, root, target string) {
+	t.Helper()
+	canonical, err := filepath.EvalSymlinks(upload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	replaceForTest(t, &lstatResolved, func(name string) (os.FileInfo, error) {
+		if name == canonical {
+			if swapErr := errors.Join(os.Rename(root, root+"-moved"), linkDirectory(t, target, root)); swapErr != nil {
+				t.Errorf("swap %s for a junction to %s: %v", root, target, swapErr)
+			}
+		}
+		return os.Lstat(name)
+	})
+}
+
+// ramDisk mounts a 64 MiB NTFS RAM disk with ImDisk on the first free drive
+// letter from Z down, removes it when the test ends, and returns it as "X:".
+// A session that cannot make one skips the test.
+func ramDisk(t *testing.T) string {
+	t.Helper()
+	return driveLetterFor(t, "an ImDisk RAM",
+		func(ctx context.Context, drive string) *exec.Cmd {
+			return exec.CommandContext(ctx, "imdisk", "-a", "-s", "64M", "-m", drive, "-p", "/fs:ntfs /q /y")
+		},
+		func(ctx context.Context, drive string) *exec.Cmd {
+			// -R rather than -D: a scanner still holding a handle on the
+			// volume would refuse the graceful removal, and nothing on a
+			// test's RAM disk is kept.
+			return exec.CommandContext(ctx, "imdisk", "-R", "-m", drive)
+		})
+}
+
+// unnamedVolumeSerial is the volume serial number of a file made on drive,
+// whose handle the test needs GetFinalPathNameByHandle unable to name: when
+// this Windows release names it, the test skips, since the file would be held
+// by its name and the volume would not be asked.
+func unnamedVolumeSerial(t *testing.T, drive string) uint32 {
+	t.Helper()
+	probe := filepath.Join(drive+`\`, "probe.bin")
+	if err := os.WriteFile(probe, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.Open(probe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = f.Close() }()
+	if name, _, nameErr := descriptorPath(f); nameErr == nil {
+		t.Skipf("the RAM disk %s names its handles (%s), so the volume serial number is never asked", drive, name)
+	}
+	serial, err := volumeSerial(f)
+	if err != nil {
+		t.Fatalf("volume serial number of %s: %v", probe, err)
+	}
+	return serial
 }
 
 // acceptedFromRootOnDrive makes allowed, a directory on a drive letter that
@@ -222,10 +365,14 @@ func acceptedFromRootOnDrive(t *testing.T, allowed string) {
 // file as its path resolves and the drive was not told apart.
 func refusedWithoutTheRootsDescriptorName(t *testing.T, path string, open func(string) (*os.File, error)) {
 	t.Helper()
-	saved := openedRootPath
-	openedRootPath = func(string) (string, bool) { return "", false }
+	saved := readRoot
+	readRoot = func(r string) heldRoot {
+		held := holdRoot(r)
+		held.named = ""
+		return held
+	}
 	f, err := open(path)
-	openedRootPath = saved
+	readRoot = saved
 	if err == nil {
 		_ = f.Close()
 		t.Skipf("open(%s) accepted the file with no root named by a descriptor: the descriptor names it as its path resolves, so the drive was not told apart", path)
