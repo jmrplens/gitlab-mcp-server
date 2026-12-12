@@ -12,6 +12,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -101,22 +102,34 @@ func TestDeleteRelated_Success_AnswersTheRemovedLink(t *testing.T) {
 }
 
 // TestListRelatedLinks_Success_SendsTheTimeBoundsAndPage holds the group
-// listing to its query and to the page it decodes.
+// listing to its query, each of the four time bounds and the page and page
+// size its input offers, and to the page it decodes.
 func TestListRelatedLinks_Success_SendsTheTimeBoundsAndPage(t *testing.T) {
+	var query url.Values
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.EscapedPath() != "/api/v4/groups/g/related_epic_links" {
 			t.Errorf("path = %s", r.URL.EscapedPath())
 		}
-		q := r.URL.Query()
-		if !strings.HasPrefix(q.Get("created_after"), "2026-01-01") || !strings.HasPrefix(q.Get("updated_before"), "2026-02-01") || q.Get("page") != "2" {
-			t.Errorf("query = %v, want the bounds and page 2", q)
-		}
+		query = r.URL.Query()
 		testutil.RespondJSONWithPagination(w, http.StatusOK, `[`+relatedEpicLinkJSON+`,null]`, testutil.PaginationHeaders{Page: "2", PerPage: "20", Total: "21", TotalPages: "2"})
 	}))
-	in := RelatedLinkListInput{FullPath: "g", CreatedAfter: "2026-01-01", UpdatedBefore: "2026-02-01T00:00:00Z", Page: 2}
+	in := RelatedLinkListInput{
+		FullPath: "g", CreatedAfter: "2026-01-01", CreatedBefore: "2026-03-01", UpdatedAfter: "2026-01-15T00:00:00Z", UpdatedBefore: "2026-02-01T00:00:00Z",
+		Page: 2, PerPage: 20,
+	}
 	out, err := ListRelatedLinks(t.Context(), client, in)
 	if err != nil {
 		t.Fatalf("ListRelatedLinks() error: %v", err)
+	}
+	for key, prefix := range map[string]string{
+		"created_after": "2026-01-01", "created_before": "2026-03-01", "updated_after": "2026-01-15", "updated_before": "2026-02-01",
+		"page": "2", "per_page": "20",
+	} {
+		t.Run(key, func(t *testing.T) {
+			if !strings.HasPrefix(query.Get(key), prefix) {
+				t.Errorf("query %s = %q, want %s", key, query.Get(key), prefix)
+			}
+		})
 	}
 	if len(out.Links) != 1 || out.Pagination.TotalItems != 21 {
 		t.Fatalf("ListRelatedLinks() = %+v, want one link on a page of 21", out)

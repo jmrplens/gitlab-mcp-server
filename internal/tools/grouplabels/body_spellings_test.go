@@ -47,6 +47,7 @@ func labelClient(t *testing.T, status int, body string, got *atomic.Value) *gitl
 // /groups/:id/labels with the label named by ID or by name in the body.
 func TestUpdateByBody_Selector_SendsTheLabelInTheBody(t *testing.T) {
 	id := int64(5)
+	description, archived := "no longer used", true
 	tests := []struct {
 		name  string
 		input UpdateByBodyInput
@@ -54,6 +55,11 @@ func TestUpdateByBody_Selector_SendsTheLabelInTheBody(t *testing.T) {
 	}{
 		{name: "by id", input: UpdateByBodyInput{GroupID: "acme", LabelID: &id, Color: "#00FF00"}, want: []string{`"label_id":5`, `"color":"#00FF00"`}},
 		{name: "by name", input: UpdateByBodyInput{GroupID: "acme", Name: "bug", NewName: "defect"}, want: []string{`"name":"bug"`, `"new_name":"defect"`}},
+		{
+			name:  "every field",
+			input: UpdateByBodyInput{GroupID: "acme", Name: "bug", NewName: "defect", Color: "#00FF00", Description: &description, Archived: &archived},
+			want:  []string{`"name":"bug"`, `"new_name":"defect"`, `"color":"#00FF00"`, `"description":"no longer used"`, `"archived":true`},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

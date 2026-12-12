@@ -250,12 +250,13 @@ func TestListGroup_Success(t *testing.T) {
 }
 
 // TestListGroup_Ordering verifies that ListGroup forwards the ordering
-// parameters (order_by, sort) onto the GitLab query string.
+// parameters (order_by, sort) and the page and per_page onto the GitLab
+// query string.
 // It asserts every parameter reaches the API request unchanged.
 func TestListGroup_Ordering(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
-		if q.Get("order_by") != "name" || q.Get("sort") != "asc" {
+		if q.Get("order_by") != "name" || q.Get("sort") != "asc" || q.Get("page") != "2" || q.Get("per_page") != "5" {
 			t.Errorf("unexpected query: %s", r.URL.RawQuery)
 		}
 		testutil.RespondJSON(w, http.StatusOK, `[`+badgeJSON+`]`)
@@ -264,6 +265,8 @@ func TestListGroup_Ordering(t *testing.T) {
 		GroupID: "1",
 		OrderBy: "name",
 		Sort:    "asc",
+		Page:    2,
+		PerPage: 5,
 	})
 	if err != nil {
 		t.Fatalf(fmtUnexpErr, err)
@@ -618,12 +621,13 @@ func TestListProject_WithNameFilter(t *testing.T) {
 }
 
 // TestListProject_Ordering verifies that ListProject forwards the ordering
-// parameters (order_by, sort) onto the GitLab query string.
+// parameters (order_by, sort) and the page and per_page onto the GitLab
+// query string.
 // It asserts every parameter reaches the API request unchanged.
 func TestListProject_Ordering(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
-		if q.Get("order_by") != "id" || q.Get("sort") != "desc" {
+		if q.Get("order_by") != "id" || q.Get("sort") != "desc" || q.Get("page") != "3" || q.Get("per_page") != "10" {
 			t.Errorf("unexpected query: %s", r.URL.RawQuery)
 		}
 		testutil.RespondJSON(w, http.StatusOK, `[`+badgeJSON+`]`)
@@ -632,6 +636,8 @@ func TestListProject_Ordering(t *testing.T) {
 		ProjectID: "1",
 		OrderBy:   "id",
 		Sort:      "desc",
+		Page:      3,
+		PerPage:   10,
 	})
 	if err != nil {
 		t.Fatalf(fmtUnexpErr, err)
