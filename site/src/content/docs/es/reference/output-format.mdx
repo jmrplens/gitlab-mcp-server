@@ -133,7 +133,7 @@ Una paginación que no dice nada (ni página, ni total, ni tamaño de página) n
 
 ### Archivos generados en un diff
 
-`mr_review.changes_get` y `merge_request.legacy_changes` encierran en un bloque el parche de cada archivo, salvo el de un archivo que GitLab marca como generado, como un archivo de bloqueo que reescribe una actualización de dependencias. La tabla de archivos marca ese archivo como `modified (generated)`, y una tabla propia lo lista con las líneas que añade y quita:
+`mr_review.changes_get` y `merge_request.legacy_changes` encierran en un bloque el parche de cada archivo, salvo el de un archivo que GitLab marca como generado, como un archivo de bloqueo que reescribe una actualización de dependencias. La tabla de archivos marca ese archivo como `modified (generated)`, y una tabla propia lo lista con las líneas que añade y quita. Esta es la de `mr_review.changes_get`; `merge_request.legacy_changes` titula `Path` la primera columna, como hace su tabla de archivos:
 
 ```markdown
 ### Generated Files (patches not shown)

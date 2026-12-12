@@ -259,8 +259,11 @@ type DiffVersionsListOutput struct {
 // format, filling from the decoded version and from what the capture read
 // beside it. The list route sends no commits or diffs, and the single-version
 // route does. A file diff's generated, collapsed and too-large flags come from
-// the capture, matched by position, since client-go's Diff models none of
-// them; a diff the capture holds no flags for keeps them false.
+// the capture, paired by position, since client-go's Diff models none of
+// them. The callers pair them: the single-version reader refuses an answer
+// whose diffs it cannot pair, and the list route sends none on either side.
+// An extra holding another number of diffs is never paired, so no flag lands
+// on the wrong file.
 func diffVersionToOutput(v *gl.MergeRequestDiffVersion, extra toolutil.MergeRequestDiffExtra) DiffVersionOutput {
 	out := DiffVersionOutput{
 		ID:             v.ID,
@@ -276,9 +279,10 @@ func diffVersionToOutput(v *gl.MergeRequestDiffVersion, extra toolutil.MergeRequ
 	if v.CreatedAt != nil {
 		out.CreatedAt = v.CreatedAt.Format(time.RFC3339)
 	}
+	paired := len(extra.Diffs) == len(v.Diffs)
 	for i, d := range v.Diffs {
 		var flags toolutil.DiffExtra
-		if i < len(extra.Diffs) {
+		if paired {
 			flags = extra.Diffs[i]
 		}
 		out.Diffs = append(out.Diffs, FileDiffOutput{
@@ -357,7 +361,7 @@ func GetDiffVersion(ctx context.Context, client *gitlabclient.Client, input Diff
 	if err != nil {
 		return DiffVersionOutput{}, toolutil.WrapErrWithStatusHint("mrDiffVersionGet", err, http.StatusNotFound, "verify version_id with mr_review.diff_versions_list")
 	}
-	extra, err := toolutil.CapturedMergeRequestDiff(captured)
+	extra, err := toolutil.CapturedMergeRequestDiff(captured, len(version.Diffs))
 	if err != nil {
 		return DiffVersionOutput{}, toolutil.WrapErr("mrDiffVersionGet", err)
 	}

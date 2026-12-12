@@ -133,7 +133,7 @@ A pagination that says nothing (no page, no total, no page size) writes no line 
 
 ### Generated files in a diff
 
-`mr_review.changes_get` and `merge_request.legacy_changes` fence each file's patch, except the patch of a file GitLab marks generated, such as a lock file a dependency bump rewrites. The file table marks such a file `modified (generated)`, and a table of its own lists it with the lines it adds and removes:
+`mr_review.changes_get` and `merge_request.legacy_changes` fence each file's patch, except the patch of a file GitLab marks generated, such as a lock file a dependency bump rewrites. The file table marks such a file `modified (generated)`, and a table of its own lists it with the lines it adds and removes. This is `mr_review.changes_get`'s; `merge_request.legacy_changes` heads the first column `Path`, as its file table does:
 
 ```markdown
 ### Generated Files (patches not shown)

@@ -1672,16 +1672,11 @@ func computeDiffMetrics(diffs []*gl.MergeRequestDiff) diffMetrics {
 	return m
 }
 
-// countDiffLines counts addition and deletion lines in a unified diff string.
+// countDiffLines counts addition and deletion lines in a unified diff string
+// with [toolutil.DiffLineCounts], the counter the merge request tools use, so
+// a file shows the same figures in a prompt and in a tool's answer.
 func countDiffLines(diff string) (additions, deletions int) {
-	for l := range strings.SplitSeq(diff, "\n") {
-		if strings.HasPrefix(l, "+") && !strings.HasPrefix(l, "+++") {
-			additions++
-		} else if strings.HasPrefix(l, "-") && !strings.HasPrefix(l, "---") {
-			deletions++
-		}
-	}
-	return additions, deletions
+	return toolutil.DiffLineCounts(diff)
 }
 
 // isSensitivePath reports whether a file path matches known sensitive patterns
