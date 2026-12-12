@@ -378,11 +378,11 @@ var grapeParentheses = strings.NewReplacer("(", `\(`, ")", `\)`)
 // R-GRANT place it.
 func recordedRoute(index *apilive.RouteIndex, method, path string) (route *apilive.Route, suffixed bool) {
 	escaped := grapeParentheses.Replace(path)
-	if route, found := index.Match(method, escaped); found {
-		return route, false
+	if matched, found := index.Match(method, escaped); found {
+		return matched, false
 	}
-	if route, found := matchFormatSuffix(index, method, escaped); found {
-		return route, true
+	if matched, found := matchFormatSuffix(index, method, escaped); found {
+		return matched, true
 	}
 	route, _ = index.MatchAcross(method, escaped, apilive.SlashPlaceholders)
 	return route, false
