@@ -53,6 +53,8 @@ func TestListProvisionedUsers_FiltersAndOutput(t *testing.T) {
 		CreatedBefore: "2024-12-31T23:59:59Z",
 		OrderBy:       "created_at",
 		Sort:          "desc",
+		Page:          2,
+		PerPage:       25,
 	})
 	if err != nil {
 		t.Fatalf("ListProvisionedUsers error: %v", err)
@@ -67,6 +69,8 @@ func TestListProvisionedUsers_FiltersAndOutput(t *testing.T) {
 		"created_before": "2024-12-31T23:59:59Z",
 		"order_by":       "created_at",
 		"sort":           "desc",
+		"page":           "2",
+		"per_page":       "25",
 	} {
 		t.Run(k, func(t *testing.T) {
 			if got := query.Get(k); got != want {

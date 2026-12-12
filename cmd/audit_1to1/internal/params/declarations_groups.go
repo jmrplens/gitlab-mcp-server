@@ -3,10 +3,94 @@
 
 package params
 
-// groupsDeclarations answers the findings of lot L04 of issue 1599, on the
-// routes the actions of groups, groupmembers, members, groupsaml,
-// groupserviceaccounts, enterpriseusers and invites reach. paramDeclarations
-// appends it after its own rows, in the order lotDeclarations names the lots.
+// groupsDeclarations answers the findings of lot L04 of issue 1599 on the
+// group, membership, SAML link and group hook routes that no input offers:
+// the params client-go does not model, each named with the option struct or
+// the method that lacks it, and the custom attribute filter three group
+// routes declare and never read. The params of the group create and update
+// that GitLab 19.5 added keep their rows in [paramDeclarations], which
+// appends this table after its own rows, in the order lotDeclarations names
+// the lots.
 func groupsDeclarations() []paramDeclaration {
-	return nil
+	// The reasons are local so the coverage profile, which marks function
+	// bodies only, sees them.
+	const (
+		reasonGroupCreate = "client-go's CreateGroupOptions does not model these settings, which " +
+			"lib/api/helpers/groups_helpers.rb (optional_params_ce) and ee/lib/ee/api/helpers/groups_helpers.rb " +
+			"(optional_params_ee) declare on POST /groups at v19.6.1-ee and Groups::CreateService applies"
+		reasonGroupUpdate = "client-go's UpdateGroupOptions does not model these settings, which " +
+			"lib/api/helpers/groups_helpers.rb (optional_params_ce) and ee/lib/ee/api/helpers/groups_helpers.rb " +
+			"(optional_params_ee and optional_update_params_ee) declare on PUT /groups/:id at v19.6.1-ee " +
+			"and Groups::UpdateService applies"
+		reasonGroupHook = "client-go's AddGroupHookOptions and EditGroupHookOptions do not model duo_flow_callback_enabled, " +
+			"which ee/lib/api/group_hooks.rb declares on the create and the edit of a group hook"
+		reasonGroupProjects = "client-go's ListGroupProjectsOptions models neither the custom_attributes filter nor " +
+			"include_ancestor_groups, which lib/api/groups.rb reads on GET :id/projects (project_finder_params into " +
+			"ProjectsFinder#by_custom_attributes, and the finder's include_ancestor_groups option)"
+		reasonGroupSharedProjects = "client-go's ListGroupSharedProjectsOptions does not model the custom_attributes filter, " +
+			"which lib/api/groups.rb hands GroupProjectsFinder on GET :id/projects/shared through project_finder_params, " +
+			"where ProjectsFinder#by_custom_attributes applies it"
+		reasonCustomAttributesUnread = "lib/api/groups.rb declares custom_attributes on this route through " +
+			"use :with_custom_attributes (lib/api/helpers/custom_attributes.rb), and nothing on it reads the filter: " +
+			"GET :id presents the one group it found (present_group_details), and GET :id/groups/shared and " +
+			"GET :id/invited_groups hand their params to Namespaces::Groups::SharedGroupsFinder and InvitedGroupsFinder, " +
+			"which filter by visibility, skip_groups, search, min_access_level and relation alone; with_custom_attributes " +
+			"only adds the attributes to the answer"
+		reasonMemberFilters = "client-go's ListGroupMembersOptions and ListProjectMembersOptions do not model skip_users or " +
+			"with_saml_identity, which lib/api/members.rb declares on GET :id/members and " +
+			"ee/lib/ee/api/helpers/members_helpers.rb applies (retrieve_members)"
+		reasonMemberState = "client-go's ListGroupMembersOptions and ListProjectMembersOptions do not model state, which " +
+			"lib/api/members.rb declares on GET :id/members/all (optional_state_filter_ee) and " +
+			"ee/lib/ee/api/helpers/members_helpers.rb applies (members.with_state)"
+		reasonInviteSource = "client-go's AddGroupMemberOptions and AddProjectMemberOptions do not model invite_source, " +
+			"which lib/api/members.rb declares on POST :id/members (default members-api) and Members::CreateService " +
+			"records as the source of the invitation"
+		reasonProjectMemberDelete = "client-go's ProjectMembers.DeleteProjectMember takes no options, so it cannot send " +
+			"skip_subresources or unassign_issuables, which lib/api/members.rb declares on DELETE :id/members/:user_id " +
+			"and hands Members::DestroyService; RemoveGroupMemberOptions models both for a group"
+		reasonSAMLProvider = "client-go's Groups.GetGroupSAMLLink and DeleteGroupSAMLLink take no options, so they cannot " +
+			"send provider, which ee/lib/api/saml_group_links.rb reads to tell apart links of the same name " +
+			"(find_saml_group_link_with_provider answers 422 without it when two match)"
+	)
+	var declared []paramDeclaration
+	add := func(route, category, reason string, params ...string) {
+		for _, param := range params {
+			declared = append(declared, paramDeclaration{Route: route, Param: param, Category: category, Reason: reason})
+		}
+	}
+	add("POST /groups", categoryUpstream, reasonGroupCreate,
+		"ai_settings_attributes", "amazon_q_auto_review_enabled", "duo_custom_agents_availability",
+		"duo_custom_flows_availability", "duo_external_agents_availability", "duo_foundational_flows_availability",
+		"duo_remote_flows_availability", "duo_scheduled_automations_availability", "foundational_agents_statuses",
+		"ldap_access", "ldap_cn", "lock_resource_access_token_notify_inherited", "model_prompt_cache_enabled",
+		"resource_access_token_notify_inherited", "show_diff_preview_in_email", "tool_approval_for_session_availability")
+	add("PUT /groups/:id", categoryUpstream, reasonGroupUpdate,
+		"ai_audit_events_storage_enabled", "ai_governance_enabled", "ai_settings_attributes",
+		"amazon_q_auto_review_enabled", "auto_duo_code_review_enabled", "built_in_project_templates_enabled",
+		"create_code_review_flow_consent", "duo_code_review_default_depth", "duo_code_review_depth_allowed",
+		"duo_core_features_enabled", "duo_custom_agents_availability", "duo_custom_flows_availability",
+		"duo_external_agents_availability", "duo_foundational_flows_availability", "duo_namespace_access_rules",
+		"duo_remote_flows_availability", "duo_scheduled_automations_availability", "duo_template_project_id",
+		"enabled_foundational_flows", "foundational_agents_statuses", "ldap_access", "ldap_cn",
+		"lock_ai_audit_events_storage_enabled", "lock_ai_governance_enabled", "lock_built_in_project_templates_enabled",
+		"lock_resource_access_token_notify_inherited", "model_prompt_cache_enabled",
+		"resource_access_token_notify_inherited", "service_access_tokens_expiration_enforced",
+		"show_diff_preview_in_email", "tool_approval_for_session_availability")
+	add("POST /groups/:id/hooks", categoryUpstream, reasonGroupHook, "duo_flow_callback_enabled")
+	add("PUT /groups/:id/hooks/:hook_id", categoryUpstream, reasonGroupHook, "duo_flow_callback_enabled")
+	add("GET /groups/:id/projects", categoryUpstream, reasonGroupProjects, "custom_attributes", "include_ancestor_groups")
+	add("GET /groups/:id/projects/shared", categoryUpstream, reasonGroupSharedProjects, "custom_attributes")
+	for _, route := range []string{"GET /groups/:id", "GET /groups/:id/groups/shared", "GET /groups/:id/invited_groups"} {
+		add(route, categoryDeclaredNotApplied, reasonCustomAttributesUnread, "custom_attributes")
+	}
+	for _, scope := range []string{"groups", "projects"} {
+		add("GET /"+scope+"/:id/members", categoryUpstream, reasonMemberFilters, "skip_users", "with_saml_identity")
+		add("GET /"+scope+"/:id/members/all", categoryUpstream, reasonMemberState, "state")
+		add("POST /"+scope+"/:id/members", categoryUpstream, reasonInviteSource, "invite_source")
+	}
+	add("DELETE /projects/:id/members/:user_id", categoryUpstream, reasonProjectMemberDelete, "skip_subresources", "unassign_issuables")
+	for _, verb := range []string{"GET", "DELETE"} {
+		add(verb+" /groups/:id/saml_group_links/:saml_group_name", categoryUpstream, reasonSAMLProvider, "provider")
+	}
+	return declared
 }

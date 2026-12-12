@@ -35,16 +35,17 @@ const updatedInvitationJSON = `{"access_level":40,"created_at":"2026-11-01T10:00
 func TestUpdateInvitation_SendsThePutAndPublishesTheInvitation(t *testing.T) {
 	level := 40
 	expires := "2026-12-31"
+	role := int64(9)
 	tests := []struct {
 		name     string
 		call     func(context.Context, *gitlabclient.Client) (InvitationOutput, error)
 		wantPath string
 	}{
 		{name: "project", wantPath: "/api/v4/projects/group%2Fproject/invitations/new@example.com", call: func(ctx context.Context, client *gitlabclient.Client) (InvitationOutput, error) {
-			return UpdateProjectInvitation(ctx, client, UpdateProjectInvitationInput{ProjectID: "group/project", Email: "new@example.com", AccessLevel: &level, ExpiresAt: &expires})
+			return UpdateProjectInvitation(ctx, client, UpdateProjectInvitationInput{ProjectID: "group/project", Email: "new@example.com", AccessLevel: &level, ExpiresAt: &expires, MemberRoleID: &role})
 		}},
 		{name: "group", wantPath: "/api/v4/groups/7/invitations/new@example.com", call: func(ctx context.Context, client *gitlabclient.Client) (InvitationOutput, error) {
-			return UpdateGroupInvitation(ctx, client, UpdateGroupInvitationInput{GroupID: "7", Email: "new@example.com", AccessLevel: &level, ExpiresAt: &expires})
+			return UpdateGroupInvitation(ctx, client, UpdateGroupInvitationInput{GroupID: "7", Email: "new@example.com", AccessLevel: &level, ExpiresAt: &expires, MemberRoleID: &role})
 		}},
 	}
 	for _, tt := range tests {
@@ -66,7 +67,7 @@ func TestUpdateInvitation_SendsThePutAndPublishesTheInvitation(t *testing.T) {
 			if gotMethod != http.MethodPut || gotPath != tt.wantPath {
 				t.Errorf("request = %s %s, want PUT %s", gotMethod, gotPath, tt.wantPath)
 			}
-			wantBody := map[string]any{"access_level": float64(40), "expires_at": "2026-12-31"}
+			wantBody := map[string]any{"access_level": float64(40), "expires_at": "2026-12-31", "member_role_id": float64(9)}
 			if !reflect.DeepEqual(gotBody, wantBody) {
 				t.Errorf("body = %v, want %v", gotBody, wantBody)
 			}

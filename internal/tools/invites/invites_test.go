@@ -423,17 +423,19 @@ func TestListPendingGroupInvitations_APIError(t *testing.T) {
 // ---------------------------------------------------------------------------.
 
 // TestListPendingGroupInvitations_WithQuery verifies that the query filter
-// reaches the group invitations endpoint as the query parameter of that name.
+// and the page reach the group invitations endpoint as the query parameters
+// of those names.
 func TestListPendingGroupInvitations_WithQuery(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Query().Get("query") != "team" {
-			t.Errorf("expected query=team, got %q", r.URL.Query().Get("query"))
+		q := r.URL.Query()
+		if q.Get("query") != "team" || q.Get("page") != "2" || q.Get("per_page") != "10" {
+			t.Errorf("query = %q, want query=team on page 2 of 10", r.URL.RawQuery)
 		}
 		testutil.RespondJSONWithPagination(w, http.StatusOK, `[
 			{"id":5,"invite_email":"team@example.com","access_level":20}
-		]`, testutil.PaginationHeaders{Page: "1", PerPage: "20", Total: "1", TotalPages: "1"})
+		]`, testutil.PaginationHeaders{Page: "2", PerPage: "10", Total: "11", TotalPages: "2"})
 	}))
-	out, err := ListPendingGroupInvitations(context.Background(), client, ListPendingGroupInvitationsInput{GroupID: "10", Query: "team"})
+	out, err := ListPendingGroupInvitations(context.Background(), client, ListPendingGroupInvitationsInput{GroupID: "10", Query: "team", Page: 2, PerPage: 10})
 	if err != nil {
 		t.Fatalf(fmtUnexpErr, err)
 	}

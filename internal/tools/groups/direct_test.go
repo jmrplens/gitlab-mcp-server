@@ -11,6 +11,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -55,6 +56,62 @@ func TestSubgroupDirectList_Success_SendsTheDirectRoute(t *testing.T) {
 	}
 	if len(out.Groups) != 1 || out.Groups[0].FullPath != "g/api" {
 		t.Fatalf("SubgroupDirectList() = %+v, want the one subgroup", out)
+	}
+}
+
+// TestMemberDirectList_Page_ReachesTheQuery holds the direct members to the
+// page and page size they were asked for.
+func TestMemberDirectList_Page_ReachesTheQuery(t *testing.T) {
+	var query url.Values
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		query = r.URL.Query()
+		testutil.RespondJSON(w, http.StatusOK, `[]`)
+	}))
+	if _, err := MemberDirectList(t.Context(), client, MemberDirectListInput{GroupID: "7", Page: 3, PerPage: 50}); err != nil {
+		t.Fatalf("MemberDirectList() error: %v", err)
+	}
+	if query.Get("page") != "3" || query.Get("per_page") != "50" {
+		t.Errorf("query = %v, want page 3 of 50", query)
+	}
+}
+
+// TestSubgroupDirectList_EveryFilter_ReachesTheQuery holds the direct
+// subgroups to every filter, the page and the custom attribute filter
+// included, which GET /groups/:id/subgroups reads as group.subgroups' route
+// does.
+func TestSubgroupDirectList_EveryFilter_ReachesTheQuery(t *testing.T) {
+	var query url.Values
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.EscapedPath() != "/api/v4/groups/7/subgroups" {
+			t.Errorf("path = %s, want the direct subgroups of group 7", r.URL.EscapedPath())
+		}
+		query = r.URL.Query()
+		testutil.RespondJSON(w, http.StatusOK, `[]`)
+	}))
+	active, archived := true, false
+	_, err := SubgroupDirectList(t.Context(), client, SubgroupsListInput{
+		GroupID: "7", Search: "api", AllAvailable: true, Owned: true, MinAccessLevel: 30,
+		OrderBy: "path", Sort: "desc", Statistics: true, Visibility: "internal", TopLevelOnly: true,
+		WithCustomAttributes: true, CustomAttributes: map[string]string{"team": "platform"},
+		SkipGroups: []int64{4, 5}, RepositoryStorage: "nfs-02", Active: &active, Archived: &archived,
+		MarkedForDeletionOn: "2026-06-02", Page: 2, PerPage: 40,
+	})
+	if err != nil {
+		t.Fatalf("SubgroupDirectList() error: %v", err)
+	}
+	want := map[string]string{
+		"search": "api", "all_available": "true", "owned": "true", "min_access_level": "30",
+		"order_by": "path", "sort": "desc", "statistics": "true", "visibility": "internal",
+		"top_level_only": "true", "with_custom_attributes": "true", "custom_attributes[team]": "platform",
+		"skip_groups": "4,5", "repository_storage": "nfs-02", "active": "true", "archived": "false",
+		"marked_for_deletion_on": "2026-06-02", "page": "2", "per_page": "40",
+	}
+	for key, value := range want {
+		t.Run(key, func(t *testing.T) {
+			if got := query.Get(key); got != value {
+				t.Errorf("query %s = %q, want %q", key, got, value)
+			}
+		})
 	}
 }
 
