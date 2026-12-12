@@ -43,6 +43,10 @@ func TestThreadNotes_Requests_SendTheRouteAndPublishTheNote(t *testing.T) {
 			out, err := NoteCreateProject(ctx, c, NoteCreateInput{ProjectID: "42", WorkItemIID: 3, DiscussionID: threadID, Body: "reply"})
 			return out.ID, out.Resolved, err
 		}, want: recorded{method: http.MethodPost, path: "/api/v4/projects/42" + notePath, body: `{"body":"reply"}`}},
+		{name: "project reply with every field", call: func(ctx context.Context, c *gitlabclient.Client) (int64, bool, error) {
+			out, err := NoteCreateProject(ctx, c, NoteCreateInput{ProjectID: "42", WorkItemIID: 3, DiscussionID: threadID, Body: "reply", CreatedAt: "2026-01-15T10:00:00Z"})
+			return out.ID, out.Resolved, err
+		}, want: recorded{method: http.MethodPost, path: "/api/v4/projects/42" + notePath, body: `{"body":"reply","created_at":"2026-01-15T10:00:00Z"}`}},
 		{name: "namespace reply", call: func(ctx context.Context, c *gitlabclient.Client) (int64, bool, error) {
 			out, err := NoteCreateNamespace(ctx, c, NamespaceNoteCreateInput{NamespaceID: "9", WorkItemIID: 3, DiscussionID: threadID, Body: "reply", CreatedAt: "2026-01-15T10:00:00Z"})
 			return out.ID, out.Resolved, err

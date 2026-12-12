@@ -737,16 +737,22 @@ func TestHandlers_ACapturedFieldTheTypeCannotHold_IsReported(t *testing.T) {
 // block against a page whose six figures all differ, so a block left at its
 // zero value or filled from the wrong response cannot pass. It is a plain
 // assignment, which neither gate scores, and it is the only thing that tells a
-// caller there is a second page of threads to ask for.
+// caller there is a second page of threads to ask for. The page the caller
+// asked for is the one the request names.
 func TestList_Pagination_ComesFromTheResponseHeaders(t *testing.T) {
-	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	var query atomic.Value
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		query.Store(r.URL.RawQuery)
 		testutil.RespondJSONWithPagination(w, http.StatusOK, `[`+covDiscussionJSON+`]`,
 			testutil.PaginationHeaders{Page: "2", PerPage: "7", Total: "31", TotalPages: "5", NextPage: "3", PrevPage: "1"})
 	}))
 
-	out, err := List(t.Context(), client, ListInput{ProjectID: "1", SnippetID: 5})
+	out, err := List(t.Context(), client, ListInput{ProjectID: "1", SnippetID: 5, Page: 2, PerPage: 7})
 	if err != nil {
 		t.Fatalf(fmtUnexpErr, err)
+	}
+	if got := query.Load(); got != "page=2&per_page=7" {
+		t.Errorf("query = %v, want page=2&per_page=7", got)
 	}
 
 	want := toolutil.PaginationOutput{Page: 2, PerPage: 7, TotalItems: 31, TotalPages: 5, NextPage: 3, PrevPage: 1, HasMore: true}

@@ -478,6 +478,19 @@ func TestUpdate_Labels(t *testing.T) {
 	}
 }
 
+// TestUpdate_MilestoneID_ReachesTheBody verifies that the milestone the
+// caller names by its ID reaches GitLab as milestone_id in the PUT body.
+func TestUpdate_MilestoneID_ReachesTheBody(t *testing.T) {
+	client, body := captureBody(t, http.MethodPut, pathIssue10, http.StatusOK, issueJSONMinimal)
+	milestoneID := int64(5)
+	if _, err := Update(t.Context(), client, UpdateInput{ProjectID: testProjectID, IssueIID: 10, MilestoneID: &milestoneID}); err != nil {
+		t.Fatalf(fmtIssueUpdateErr, err)
+	}
+	if got := encodedBodyValue(t, body, "milestone_id"); got != "5" {
+		t.Errorf("update body milestone_id = %s, want 5", got)
+	}
+}
+
 // TestUpdate_APIError verifies that Update propagates a 403 Forbidden
 // error returned by the GitLab API.
 func TestUpdate_APIError(t *testing.T) {

@@ -307,29 +307,54 @@ func TestLists_PerPageOutOfRange_IsRefusedBeforeAnyRequest(t *testing.T) {
 }
 
 // TestLists_Filters_AreSentAsGitLabNamesThem holds the three lists that take
-// filters to the names GitLab reads them by, a list of fields or features
-// comma-separated.
+// filters, in each of the three scopes, to the names GitLab reads them by, a
+// list of fields or features comma-separated.
 func TestLists_Filters_AreSentAsGitLabNamesThem(t *testing.T) {
+	linked := LinkedItemFilter{State: "opened", LinkType: "blocks", Fields: []string{"state", "web_url"}, Features: []string{"labels", "assignees"}}
+	linkedQuery := url.Values{"state": {"opened"}, "link_type": {"blocks"}, "fields": {"state,web_url"}, "features": {"labels,assignees"}}
+	participants := EmailParticipantFields{Fields: []string{"id", "email", "created_at"}}
+	participantsQuery := url.Values{"fields": {"id,email,created_at"}}
 	tests := []struct {
 		name string
 		call func(context.Context, *gitlab.Client) error
 		want url.Values
 	}{
-		{name: "todos", call: func(ctx context.Context, c *gitlab.Client) error {
+		{name: "project todos", call: func(ctx context.Context, c *gitlab.Client) error {
 			_, err := ProjectTodos(ctx, c, ProjectTodoListInput{ProjectWorkItem: project, State: "done"})
 			return err
 		}, want: url.Values{"state": {"done"}}},
-		{name: "email participants", call: func(ctx context.Context, c *gitlab.Client) error {
-			_, err := GroupEmailParticipants(ctx, c, GroupEmailParticipantListInput{GroupWorkItem: group, Fields: []string{"id", "email", "created_at"}})
+		{name: "namespace todos", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := NamespaceTodos(ctx, c, NamespaceTodoListInput{NamespaceWorkItem: namespace, State: "pending"})
 			return err
-		}, want: url.Values{"fields": {"id,email,created_at"}}},
-		{name: "linked items", call: func(ctx context.Context, c *gitlab.Client) error {
-			_, err := NamespaceLinkedItems(ctx, c, NamespaceLinkedItemListInput{
-				NamespaceWorkItem: namespace,
-				State:             "opened", LinkType: "blocks", Fields: []string{"state", "web_url"}, Features: []string{"labels", "assignees"},
-			})
+		}, want: url.Values{"state": {"pending"}}},
+		{name: "group todos", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := GroupTodos(ctx, c, GroupTodoListInput{GroupWorkItem: group, State: "done"})
 			return err
-		}, want: url.Values{"state": {"opened"}, "link_type": {"blocks"}, "fields": {"state,web_url"}, "features": {"labels,assignees"}}},
+		}, want: url.Values{"state": {"done"}}},
+		{name: "project email participants", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := ProjectEmailParticipants(ctx, c, ProjectEmailParticipantListInput{ProjectWorkItem: project, EmailParticipantFields: participants})
+			return err
+		}, want: participantsQuery},
+		{name: "namespace email participants", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := NamespaceEmailParticipants(ctx, c, NamespaceEmailParticipantListInput{NamespaceWorkItem: namespace, EmailParticipantFields: participants})
+			return err
+		}, want: participantsQuery},
+		{name: "group email participants", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := GroupEmailParticipants(ctx, c, GroupEmailParticipantListInput{GroupWorkItem: group, EmailParticipantFields: participants})
+			return err
+		}, want: participantsQuery},
+		{name: "project linked items", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := ProjectLinkedItems(ctx, c, ProjectLinkedItemListInput{ProjectWorkItem: project, LinkedItemFilter: linked})
+			return err
+		}, want: linkedQuery},
+		{name: "namespace linked items", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := NamespaceLinkedItems(ctx, c, NamespaceLinkedItemListInput{NamespaceWorkItem: namespace, LinkedItemFilter: linked})
+			return err
+		}, want: linkedQuery},
+		{name: "group linked items", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := GroupLinkedItems(ctx, c, GroupLinkedItemListInput{GroupWorkItem: group, LinkedItemFilter: linked})
+			return err
+		}, want: linkedQuery},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
