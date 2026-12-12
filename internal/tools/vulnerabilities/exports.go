@@ -81,7 +81,7 @@ type ProjectExportCreateInput struct {
 	ProjectID    toolutil.StringOrInt `json:"project_id"              jsonschema:"ID or URL-encoded path of the project,required"`
 	ExportFormat string               `json:"export_format,omitempty" jsonschema:"Format of the report: csv (GitLab's default) or pdf"`
 	SendEmail    *bool                `json:"send_email,omitempty"    jsonschema:"Email the requesting user when the export completes (GitLab's default: true for pdf, false for csv)"`
-	Filters      *ExportFiltersInput  `json:"filters,omitempty"       jsonschema:"Filters the vulnerabilities the export holds"`
+	Filters      *ExportFiltersInput  `json:"filters,omitempty"       jsonschema:"Filters the vulnerabilities the export holds. GitLab applies them to a csv export alone and drops them from a pdf one"`
 	ReportData   map[string]any       `json:"report_data,omitempty"   jsonschema:"Report components a PDF embeds, keyed by component (project_vulnerabilities_history, group_vulnerabilities_over_time, project_security_status, total_risk_score, open_vulnerabilities_over_time, vulnerabilities_by_age, vulnerabilities_by_severity_count, dashboard_type, full_path). GitLab discards an unsupported key"`
 }
 

@@ -109,6 +109,80 @@ func TestExports_Create(t *testing.T) {
 	}
 }
 
+// TestExports_Create_EveryField_ReachesTheBody covers each field the project
+// and group export creates offer, under the name ee/lib/api/vulnerability_exports.rb
+// declares: a project's csv export with every one of the twelve filters,
+// which VulnerabilityExports::CreateService keeps for a project's csv export
+// alone, and a pdf export of each scope with send_email and the report_data
+// map, which is sent as the caller wrote it.
+func TestExports_Create_EveryField_ReachesTheBody(t *testing.T) {
+	bodies := newExportBodies()
+	client := testutil.NewTestClient(t, exportsMux(bodies))
+	yes, no := true, false
+	filters := &ExportFiltersInput{
+		Severity: []string{"critical"}, State: []string{"detected"}, ReportType: []string{"sast"},
+		ScannerID: []string{"3"}, ProjectID: []int64{42}, HasResolution: &no, HasIssues: &yes,
+		HasMergeRequest: &no, HasRemediations: &yes, Scanner: []string{"semgrep"},
+		Image: []string{"registry.example.com/app:1"}, ClusterAgentID: []string{"9"},
+	}
+	reportData := map[string]any{"dashboard_type": "project", "full_path": "group/app", "total_risk_score": map[string]any{"score": 7}}
+	sentBody := func(t *testing.T, key string) map[string]any {
+		t.Helper()
+		var sent map[string]any
+		if err := json.Unmarshal([]byte(bodies[key].Load().(string)), &sent); err != nil {
+			t.Fatalf("%s body: %v", key, err)
+		}
+		return sent
+	}
+	t.Run("project csv with every filter", func(t *testing.T) {
+		if _, err := CreateProjectExport(t.Context(), client, ProjectExportCreateInput{
+			ProjectID: "42", ExportFormat: "csv", SendEmail: &yes, Filters: filters,
+		}); err != nil {
+			t.Fatalf("CreateProjectExport() error: %v", err)
+		}
+		sent := sentBody(t, "project")
+		if sent["export_format"] != "csv" || sent["send_email"] != true {
+			t.Errorf("project body = %v, want the format and send_email", sent)
+		}
+		got, _ := sent["filters"].(map[string]any)
+		for _, key := range []string{
+			"severity", "state", "report_type", "scanner_id", "project_id", "has_resolution", "has_issues",
+			"has_merge_request", "has_remediations", "scanner", "image", "cluster_agent_id",
+		} {
+			t.Run(key, func(t *testing.T) {
+				if _, present := got[key]; !present {
+					t.Errorf("filters = %v, want %s", got, key)
+				}
+			})
+		}
+	})
+	t.Run("project pdf with report data", func(t *testing.T) {
+		if _, err := CreateProjectExport(t.Context(), client, ProjectExportCreateInput{
+			ProjectID: "42", ExportFormat: "pdf", SendEmail: &no, ReportData: reportData,
+		}); err != nil {
+			t.Fatalf("CreateProjectExport() error: %v", err)
+		}
+		sent := sentBody(t, "project")
+		got, _ := sent["report_data"].(map[string]any)
+		if sent["export_format"] != "pdf" || sent["send_email"] != false || got["full_path"] != "group/app" || got["total_risk_score"] == nil {
+			t.Errorf("project body = %v, want the format, send_email and the report data as written", sent)
+		}
+	})
+	t.Run("group pdf with report data", func(t *testing.T) {
+		if _, err := CreateGroupExport(t.Context(), client, GroupExportCreateInput{
+			GroupID: "7", ExportFormat: "pdf", SendEmail: &yes,
+			ReportData: map[string]any{"dashboard_type": "group", "full_path": "group"},
+		}); err != nil {
+			t.Fatalf("CreateGroupExport() error: %v", err)
+		}
+		sent := sentBody(t, "group")
+		got, _ := sent["report_data"].(map[string]any)
+		if sent["export_format"] != "pdf" || sent["send_email"] != true || got["dashboard_type"] != "group" {
+			t.Errorf("group body = %v, want the format, send_email and the report data as written", sent)
+		}
+	})
+}
+
 // TestExports_ReadArchiveAndDownload covers the read of an export (off a
 // 202), the archive export's create, body and read, and both downloads.
 func TestExports_ReadArchiveAndDownload(t *testing.T) {
