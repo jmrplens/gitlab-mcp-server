@@ -184,45 +184,40 @@ func pointTempDirAt(t *testing.T, dir string) {
 	replaceForTest(t, &workingDir, func() (string, error) { return dir, nil })
 }
 
-// TestRootDescriptorPath_AFIFOInARootsPlace_NamesNothingWithoutWaiting
-// verifies an allowed directory replaced by a FIFO is not named, and that
-// asking does not wait for a writer the way a plain open for reading of the
-// FIFO would, which no context could end.
-func TestRootDescriptorPath_AFIFOInARootsPlace_NamesNothingWithoutWaiting(t *testing.T) {
+// TestHoldRoot_AFIFOInARootsPlace_NamesNothingWithoutWaiting verifies an
+// allowed directory replaced by a FIFO is not named and tells no volume, and
+// that asking does not wait for a writer the way a plain open for reading of
+// the FIFO would, which no context could end.
+func TestHoldRoot_AFIFOInARootsPlace_NamesNothingWithoutWaiting(t *testing.T) {
 	fifo := filepath.Join(t.TempDir(), "root")
 	if err := syscall.Mkfifo(fifo, 0o600); err != nil {
 		t.Skipf("mkfifo %s: %v", fifo, err)
 	}
-	type answer struct {
-		name  string
-		known bool
-	}
-	done := make(chan answer, 1)
+	done := make(chan heldRoot, 1)
 	go func() {
-		name, known := rootDescriptorPath(fifo)
-		done <- answer{name: name, known: known}
+		done <- holdRoot(fifo)
 	}()
 	select {
 	case got := <-done:
-		if got.known || got.name != "" {
-			t.Errorf("rootDescriptorPath(FIFO) = %q, %v; want nothing named", got.name, got.known)
+		if got.named != "" || got.serialErr == nil {
+			t.Errorf("holdRoot(FIFO) = %+v; want nothing named and no volume told", got)
 		}
 	case <-time.After(5 * time.Second):
 		// Give the blocked open its writer, so the goroutine ends with the test.
 		if w, err := os.OpenFile(fifo, os.O_WRONLY|syscall.O_NONBLOCK, 0); err == nil {
 			_ = w.Close()
 		}
-		t.Fatal("rootDescriptorPath waited on a FIFO in an allowed directory's place")
+		t.Fatal("holdRoot waited on a FIFO in an allowed directory's place")
 	}
 }
 
-// TestRootDescriptorPath_ALinkInARootsPlace_NamesNothing verifies an allowed
+// TestHoldRoot_ALinkInARootsPlace_NamesNothing verifies an allowed
 // directory that is a symlink when it is named, which a swap put back before
 // the file's path resolves would leave unseen by the path checks, is not
 // named where the link leads: the name a descriptor of it gives differs from
 // the root's resolved path, which off Windows only such a link brings about,
 // so a file opened through the link later is not taken to lie in the root.
-func TestRootDescriptorPath_ALinkInARootsPlace_NamesNothing(t *testing.T) {
+func TestHoldRoot_ALinkInARootsPlace_NamesNothing(t *testing.T) {
 	base := t.TempDir()
 	outside := filepath.Join(base, "outside")
 	if err := os.Mkdir(outside, 0o700); err != nil {
@@ -232,8 +227,8 @@ func TestRootDescriptorPath_ALinkInARootsPlace_NamesNothing(t *testing.T) {
 	if err := linkDirectory(t, outside, root); err != nil {
 		t.Fatal(err)
 	}
-	if name, known := rootDescriptorPath(root); known || name != "" {
-		t.Errorf("rootDescriptorPath(link to %s) = %q, %v; want nothing named", outside, name, known)
+	if named := holdRoot(root).named; named != "" {
+		t.Errorf("holdRoot(link to %s) named %q; want nothing named", outside, named)
 	}
 }
 

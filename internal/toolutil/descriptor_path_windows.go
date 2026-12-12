@@ -18,14 +18,18 @@ import (
 )
 
 // descriptorOnRootVolume reports whether the file f holds lies on the volume
-// the allowed directory root is on, by the volume serial number
-// GetFileInformationByHandle reports for a handle of each. It is asked only
-// about a file whose handle GetFinalPathNameByHandle could not name, which a
-// volume whose driver does not implement that call answers for every handle on
-// it (a RAM disk such as ImDisk and some virtual and network drivers, with
-// ERROR_INVALID_FUNCTION or ERROR_NOT_SUPPORTED), so it is what tells the
-// volume the root is on from another such volume a junction swapped in above
-// the file leads onto. os.SameFile reads the same call, and only
+// whose serial number rootSerial is, the one GetFileInformationByHandle
+// reported for a handle of the allowed directory when the roots were held
+// ([holdRoot]), by the serial number the same call reports for f's handle. It
+// is asked only about a file whose handle GetFinalPathNameByHandle could not
+// name, which a volume whose driver does not implement that call answers for
+// every handle on it (a RAM disk such as ImDisk and some virtual and network
+// drivers, with ERROR_INVALID_FUNCTION or ERROR_NOT_SUPPORTED), so it is what
+// tells the volume the root is on from another such volume a junction swapped
+// in above the file, or for the root itself, leads onto. The root is not
+// opened again here: opened now, a root swapped for such a junction since the
+// hold would be read on the volume the junction leads onto, and the file
+// there would pass. os.SameFile reads the same call, and only
 // [OpenImportArchive] compares with it; an upload is not compared, and would
 // gain nothing on Windows, where the FileInfo of a Lstat reads the file's
 // index by its path when compared, so after a swap it names the file opened.
@@ -35,21 +39,23 @@ import (
 // to its serial carries it too. A handle that names nothing has no other
 // identity of its volume to offer, so a junction onto such a twin is the swap
 // this cannot catch, which SECURITY.md states.
-func descriptorOnRootVolume(f *os.File, root string) (bool, error) {
+func descriptorOnRootVolume(f *os.File, rootSerial uint32) (bool, error) {
 	file, err := handleVolumeSerial(f)
 	if err != nil {
 		return false, fmt.Errorf("volume of the file opened: %w", err)
 	}
-	d, err := openRootDir(root)
+	return file == rootSerial, nil
+}
+
+// rootVolumeSerial is the serial number of the volume the allowed directory
+// whose handle is d lies on, which [holdRoot] reads from the handle it names
+// the root by.
+func rootVolumeSerial(d *os.File) (uint32, error) {
+	serial, err := handleVolumeSerial(d)
 	if err != nil {
-		return false, err
+		return 0, fmt.Errorf("volume of the allowed directory: %w", err)
 	}
-	defer func() { _ = d.Close() }()
-	dir, err := handleVolumeSerial(d)
-	if err != nil {
-		return false, fmt.Errorf("volume of the allowed directory: %w", err)
-	}
-	return file == dir, nil
+	return serial, nil
 }
 
 // rootNameStandsFor answers name, what a handle of the allowed directory root
@@ -63,9 +69,10 @@ func rootNameStandsFor(_ *os.File, name, _ string) (string, bool) {
 }
 
 // handleVolumeSerial is [volumeSerial]. A root that opens and then has no
-// volume to tell, or a file on a second volume beside it, is not something a
-// test runner can be counted on to hold (a runner may have a single volume),
-// so a test replaces it to take the branches that refuse the file there.
+// volume to tell, a file whose handle has none, or a file on a second volume
+// beside the root, is not something a test runner can be counted on to hold (a
+// runner may have a single volume), so a test replaces it to take the branches
+// that refuse the file there.
 var handleVolumeSerial = volumeSerial
 
 // volumeSerial is the serial number of the volume the file f holds lies on.

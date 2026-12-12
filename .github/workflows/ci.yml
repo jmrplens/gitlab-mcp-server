@@ -1529,6 +1529,18 @@ jobs:
         # The tools go.mod's tool directive names, gotestsum and govulncheck,
         # at the versions go.mod requires and go.sum pins by hash.
         run: go install tool
+      # ImDisk mounts the RAM disks whose driver cannot name a handle, which is
+      # what internal/toolutil's upload and import checks fall back to the
+      # volume serial number for (issue 2045): with it the unit suite swaps an
+      # allowed directory for a junction onto a second RAM disk after the
+      # roots are held, and without it that test skips and says why, so an
+      # install that fails does not fail the leg. The version is pinned, so a
+      # new package is a change made here rather than one the run picks up.
+      - name: Install ImDisk for the RAM disk tests
+        if: matrix.os == 'windows-latest'
+        continue-on-error: true
+        timeout-minutes: 5
+        run: choco install imdisk-toolkit --version 25.2.6 --no-progress -y
       - name: Unit suite
         # The same freshness answer the coverage job passes. This job asks the
         # platform question and none of the generated-artifact ones, but the
