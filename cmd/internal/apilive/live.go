@@ -297,12 +297,11 @@ type Param struct {
 	// Values is the finite set Grape's `values:` declares for the param, each
 	// value as its text, in the order GitLab wrote them: GitLab refuses a
 	// request carrying any other value with a 400 before the endpoint runs.
-	// A `values:` given as a lambda taking no argument is evaluated, since
-	// that is what Grape does when it validates, and recorded the same way.
+	// A `values:` given as a lambda is never evaluated: it is recorded in
+	// ValuesRule by the file and line it was written at.
 	Values []string `json:"values,omitempty"`
 	// ValuesRule is a `values:` that is not a finite set, said as the record
-	// can: a range by its bounds, or a lambda testing each value by where it
-	// was written. GitLab still refuses what the rule refuses; the record
+	// can: a range by its bounds, or a lambda by where it was written. GitLab still refuses what the rule refuses; the record
 	// just cannot list what it admits.
 	ValuesRule string `json:"values_rule,omitempty"`
 }

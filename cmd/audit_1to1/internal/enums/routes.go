@@ -43,8 +43,8 @@ type RouteReport struct {
 	Stale []string `json:"stale_declarations"`
 	// Unpublished lists the fields an input offers as a free string whose
 	// route declares a finite set of values: a model has to guess what GitLab
-	// takes there. It is a report, held by the committed baseline, and not a
-	// finding, since nothing the surface offers is refused for being offered.
+	// takes there. It is report-only: -gaps-only drops it and nothing gates on
+	// it, since nothing the surface offers is refused for being offered.
 	Unpublished []UnpublishedField `json:"unpublished,omitempty"`
 	Summary     RouteSummary       `json:"summary"`
 }
