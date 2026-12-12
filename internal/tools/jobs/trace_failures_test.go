@@ -12,6 +12,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"reflect"
 	"regexp"
 	"strings"
@@ -45,54 +47,38 @@ func traceLines(log string) []string {
 	return strings.Split(strings.TrimSuffix(log, "\n"), "\n")
 }
 
-// recordedFailingLogs are the scripts of a failing Go, Node and Python job,
-// each as its runner prints it, and the line in each that says what failed.
+// recordedFailingLogs are the outputs of a failing Go, Node and Python job,
+// each in a file of testdata holding what the command printed, standard
+// output and error together and byte for byte, when it was run on
+// 2026-12-12: go test under Go 1.27.0, npm ci without a lockfile under npm
+// 11.21.3 (whose errors begin "npm error", where npm 9 and before began them
+// "npm ERR!"), a Python 3.14.7 script ending in a traceback, and pytest
+// 7.2.1. The runner's echo of the command is the line the test writes before
+// it, and failure is the line in each that says what failed.
 var recordedFailingLogs = []struct {
-	name, script, failure string
+	name, command, file, failure string
 }{
-	{
-		name: "go test",
-		script: "$ go test ./...\n" +
-			"ok  \texample.com/app/api\t0.012s\n" +
-			"--- FAIL: TestCheckout (0.00s)\n" +
-			"    checkout_test.go:42: expected 200, got 500\n" +
-			"FAIL\n" +
-			"FAIL\texample.com/app/checkout\t0.015s\n",
-		failure: "checkout_test.go:42: expected 200, got 500",
-	},
-	{
-		name: "npm run build",
-		script: "$ npm run build\n" +
-			"> app@1.0.0 build\n" +
-			"> webpack --mode production\n" +
-			"Module not found: Error: Can't resolve './missing' in '/builds/app/src'\n" +
-			"npm ERR! code ELIFECYCLE\n" +
-			"npm ERR! errno 1\n" +
-			"npm ERR! app@1.0.0 build: `webpack --mode production`\n",
-		failure: "Module not found: Error: Can't resolve './missing'",
-	},
-	{
-		name: "python manage.py",
-		script: "$ python manage.py migrate\n" +
-			"Traceback (most recent call last):\n" +
-			"  File \"/builds/app/manage.py\", line 22, in <module>\n" +
-			"    main()\n" +
-			"ValueError: invalid literal for int() with base 10: 'abc'\n",
-		failure: "ValueError: invalid literal for int() with base 10: 'abc'",
-	},
+	{"go test", "go test ./...", "failing_go_test.txt", "checkout_test.go:7: expected 200, got 500"},
+	{"npm ci", "npm ci", "failing_npm_ci.txt", "npm error The `npm ci` command can only install with an existing package-lock.json or"},
+	{"python", "python3 manage.py migrate", "failing_python_traceback.txt", "ValueError: invalid literal for int() with base 10: 'abc'"},
+	{"pytest", "pytest tests", "failing_pytest.txt", "E       AssertionError: assert False"},
 }
 
 // TestJobTrace_AroundFailures_FindsAFailureFarFromTheEnd verifies the option
 // over recorded logs of a failing Go, Node and Python job whose failure is
 // followed by more than 100 KB of output: the end of the log, which a read
 // without the option answers, leaves the failure out, and the read with it
-// answers the window around the failure and the one around the runner's
+// answers the windows around the failure and the one around the runner's
 // verdict, numbered as the lines of the whole log, with trace left empty.
 func TestJobTrace_AroundFailures_FindsAFailureFarFromTheEnd(t *testing.T) {
 	for _, tc := range recordedFailingLogs {
 		t.Run(tc.name, func(t *testing.T) {
-			before := "Running with gitlab-runner 19.5.0\n" + "Preparing the docker executor\n"
-			log := before + tc.script + afterFailurePadding(150<<10) + jobFailedVerdict + "\n"
+			recorded, err := os.ReadFile(filepath.Join("testdata", tc.file))
+			if err != nil {
+				t.Fatalf("reading the recorded log: %v", err)
+			}
+			before := "Running with gitlab-runner 19.5.0\n" + "Preparing the docker executor\n" + "$ " + tc.command + "\n"
+			log := before + string(recorded) + afterFailurePadding(150<<10) + jobFailedVerdict + "\n"
 			client := serveTrace(t, log)
 
 			tail, err := Trace(t.Context(), client, TraceInput{ProjectID: "42", JobID: 100})
@@ -116,22 +102,29 @@ func TestJobTrace_AroundFailures_FindsAFailureFarFromTheEnd(t *testing.T) {
 	}
 }
 
-// assertFailureAndVerdictWindows holds a default search of log to the two
-// windows a failing job's log has: the first is the lines of the log around
-// a line the default patterns match, the failure among them, and the last
-// ends the log at the runner's verdict.
+// assertFailureAndVerdictWindows holds a default search of log to the
+// windows a failing job's log has: each is the lines of the log it spans,
+// the first is around a line the default patterns match, the failure among
+// them, and the last ends the log at the runner's verdict. A failure that
+// prints many matching lines, as npm does, may take several windows before
+// the verdict's.
 func assertFailureAndVerdictWindows(t *testing.T, log string, s TraceFailureSearch, failure string) {
 	t.Helper()
 	lines := traceLines(log)
 	if s.Pattern != defaultFailurePattern || s.LinesSearched != len(lines) {
 		t.Errorf("pattern %q over %d lines, want the default over the %d lines of the log", s.Pattern, s.LinesSearched, len(lines))
 	}
-	if len(s.Windows) != 2 {
-		t.Fatalf("answered %d windows, want the failure's and the verdict's: %+v", len(s.Windows), s.Windows)
+	if len(s.Windows) < 2 || s.WindowsOmitted != 0 || s.MatchesOmitted != 0 {
+		t.Fatalf("answered %d windows, %d left out with %d matches; want the failure's and the verdict's, nothing left out: %+v", len(s.Windows), s.WindowsOmitted, s.MatchesOmitted, s.Windows)
 	}
-	first, last := s.Windows[0], s.Windows[1]
-	if !strings.Contains(first.Text, failure) || first.Text != strings.Join(lines[first.StartLine-1:first.EndLine], "\n") {
-		t.Errorf("first window, lines %d to %d, is %q; want the lines of the log there, the failure among them", first.StartLine, first.EndLine, first.Text)
+	for i, w := range s.Windows {
+		if w.Text != strings.Join(lines[w.StartLine-1:w.EndLine], "\n") {
+			t.Errorf("window %d is not the lines %d to %d of the log: %q", i, w.StartLine, w.EndLine, w.Text)
+		}
+	}
+	first, last := s.Windows[0], s.Windows[len(s.Windows)-1]
+	if !strings.Contains(first.Text, failure) {
+		t.Errorf("first window, lines %d to %d, is %q; want the failure among them", first.StartLine, first.EndLine, first.Text)
 	}
 	if !defaultFailureRegexp.MatchString(lines[first.MatchLine-1]) {
 		t.Errorf("first window's match line %d is %q, want a line the default patterns match", first.MatchLine, lines[first.MatchLine-1])
@@ -174,7 +167,9 @@ func searchOf(t *testing.T, log string, input TraceInput) (TraceOutput, TraceFai
 
 // TestJobTrace_AroundFailures_WindowsAreTheLinesAroundEachMatch verifies the
 // lines a window spans: twenty on each side of its match, fewer at the edges
-// of the log, and one window for matches whose windows touch or overlap.
+// of the log, and one window for matches whose windows touch or overlap,
+// until its matches would span more than 41 lines, where it ends on the line
+// before the next window begins.
 func TestJobTrace_AroundFailures_WindowsAreTheLinesAroundEachMatch(t *testing.T) {
 	type span struct{ start, end, match int }
 	for _, tc := range []struct {
@@ -185,6 +180,8 @@ func TestJobTrace_AroundFailures_WindowsAreTheLinesAroundEachMatch(t *testing.T)
 		{"one match in the middle", []int{100}, []span{{80, 120, 100}}},
 		{"windows that touch are one", []int{100, 141}, []span{{80, 161, 100}}},
 		{"windows a line apart are two", []int{100, 142}, []span{{80, 120, 100}, {122, 162, 142}}},
+		{"a run past the span ends where the next begins", []int{100, 141, 142}, []span{{80, 141, 100}, {142, 162, 142}}},
+		{"a split run keeps the next one's context", []int{100, 130, 160}, []span{{80, 139, 100}, {140, 180, 160}}},
 		{"the first and the last line", []int{1, 300}, []span{{1, 21, 1}, {280, 300, 300}}},
 		{"no match", nil, nil},
 	} {
@@ -230,6 +227,84 @@ func TestJobTrace_AroundFailures_KeepsTheFirstAndLastWindows(t *testing.T) {
 	if s.Matches != 13 || s.WindowsOmitted != 2 || s.MatchesOmitted != 3 || !out.Truncated {
 		t.Errorf("matches %d, windows omitted %d, matches omitted %d, truncated %v; want 13, 2, 3 and truncated", s.Matches, s.WindowsOmitted, s.MatchesOmitted, out.Truncated)
 	}
+}
+
+// TestJobTrace_AroundFailures_DenseRun_KeepsTheLastFailure verifies a run of
+// matches longer than one window spans, the many failures of a large test
+// suite, a FAILED every few lines over thousands of lines before the
+// runner's verdict: it is several consecutive windows that share no line,
+// so the first five and the last five are kept, the last ending the log at
+// its verdict, and every match is either in a window shown or counted as
+// left out, those of the windows between and those a cut to fit left out
+// alike. With lines of 200 bytes the windows are cut, and with lines of 85
+// they fit whole.
+func TestJobTrace_AroundFailures_DenseRun_KeepsTheLastFailure(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		lines, width int
+		every        int
+		cut          bool
+	}{
+		{"lines of 85 bytes, a match every 30", 6000, 85, 30, false},
+		{"lines of 200 bytes, a match every 20", 5000, 200, 20, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			log := denseFailingLog(tc.lines, tc.width, tc.every)
+			lines := traceLines(log)
+			out, s := searchOf(t, log, TraceInput{})
+			if out.OmittedBytes != 0 || len(s.Windows) != maxFailureWindows || s.WindowsOmitted == 0 || !out.Truncated {
+				t.Fatalf("answered %d windows, %d left out, %d bytes not searched, truncated %v; want %d windows, some left out, the whole log searched", len(s.Windows), s.WindowsOmitted, out.OmittedBytes, out.Truncated, maxFailureWindows)
+			}
+			shown, cut := windowsOfTheLog(t, lines, s.Windows)
+			if want := tc.lines/tc.every + 1; s.Matches != want || shown+s.MatchesOmitted != s.Matches {
+				t.Errorf("matches %d, shown %d, left out %d; want %d matches, each shown or left out", s.Matches, shown, s.MatchesOmitted, want)
+			}
+			if cut != tc.cut {
+				t.Errorf("a window cut %v, want %v", cut, tc.cut)
+			}
+			if last := s.Windows[len(s.Windows)-1]; last.EndLine != len(lines) || !strings.HasSuffix(last.Text, jobFailedVerdict) {
+				t.Errorf("the last window spans %d to %d of %d lines; want it to end the log at its verdict", last.StartLine, last.EndLine, len(lines))
+			}
+		})
+	}
+}
+
+// denseFailingLog is a log of n lines of width bytes each, its line break
+// counted, every one numbered from 1 by a multiple of every reading FAILED,
+// followed by the runner's verdict.
+func denseFailingLog(n, width, every int) string {
+	var b strings.Builder
+	for i := 1; i <= n; i++ {
+		verdict := "ok"
+		if i%every == 0 {
+			verdict = "FAILED"
+		}
+		prefix := fmt.Sprintf("test_case_%05d %s ", i, verdict)
+		fmt.Fprintf(&b, "%s%s\n", prefix, strings.Repeat(".", width-len(prefix)-1))
+	}
+	return b.String() + jobFailedVerdict + "\n"
+}
+
+// windowsOfTheLog holds each window to the lines of the log it spans and to
+// starting after the one before it ends, and returns how many of the lines
+// the windows show the default patterns match and whether any was cut.
+func windowsOfTheLog(t *testing.T, lines []string, windows []TraceFailureWindow) (shown int, cut bool) {
+	t.Helper()
+	for i, w := range windows {
+		if w.Text != strings.Join(lines[w.StartLine-1:w.EndLine], "\n") {
+			t.Errorf("window %d is not the lines %d to %d of the log", i, w.StartLine, w.EndLine)
+		}
+		if i > 0 && w.StartLine <= windows[i-1].EndLine {
+			t.Errorf("window %d starts at line %d, within window %d, which ends at %d", i, w.StartLine, i-1, windows[i-1].EndLine)
+		}
+		for line := range strings.SplitSeq(w.Text, "\n") {
+			if defaultFailureRegexp.MatchString(line) {
+				shown++
+			}
+		}
+		cut = cut || w.Cut
+	}
+	return shown, cut
 }
 
 // TestJobTrace_AroundFailures_ShareTheTraceBudget verifies the bound on
@@ -495,7 +570,8 @@ func TestFormatTraceMarkdown_FailureSearch(t *testing.T) {
 		"### Lines 880 to 900, first match at line 890, cut to fit\n",
 		"````\nline 890 FAILED ```\n````",
 		"its first 4096 bytes were not searched",
-		"2 windows holding 3 matching lines between the first 5 windows and the last 5 are left out",
+		"2 windows between the first 5 windows and the last 5 are left out.",
+		"3 matching lines are in no window shown, left out with a window or cut from one to fit.",
 		"- Use action 'job.trace' to read the end of the log, without around_failures\n",
 	} {
 		t.Run(want, func(t *testing.T) {
@@ -504,7 +580,7 @@ func TestFormatTraceMarkdown_FailureSearch(t *testing.T) {
 			}
 		})
 	}
-	if strings.Contains(md, "No line of the log matched") {
+	if strings.Contains(md, "No line searched matched") {
 		t.Errorf("FormatTraceMarkdown(failure search) says no line matched:\n%s", md)
 	}
 }
@@ -513,7 +589,7 @@ func TestFormatTraceMarkdown_FailureSearch(t *testing.T) {
 // matched nothing says so rather than rendering an empty card.
 func TestFormatTraceMarkdown_FailureSearch_NoMatch(t *testing.T) {
 	md := FormatTraceMarkdown(TraceOutput{JobID: 100, FailureSearch: &TraceFailureSearch{Pattern: defaultFailurePattern, LinesSearched: 12, Windows: []TraceFailureWindow{}}})
-	if !strings.Contains(md, "No line of the log matched the pattern.") || strings.Contains(md, "```\n") || strings.Contains(md, "not searched") {
+	if !strings.Contains(md, "No line searched matched the pattern.") || strings.Contains(md, "```\n") || strings.Contains(md, "not searched") {
 		t.Errorf("FormatTraceMarkdown(no match) = %q, want the no-match note, no fence and no note on the part searched", md)
 	}
 }

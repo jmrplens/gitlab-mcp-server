@@ -1,0 +1,10 @@
+Traceback (most recent call last):
+  File "/tmp/rec1714.Rikj/py/app/manage.py", line 13, in <module>
+    main()
+    ~~~~^^
+  File "/tmp/rec1714.Rikj/py/app/manage.py", line 9, in main
+    migrate(sys.argv[2] if len(sys.argv) > 2 else "abc")
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/rec1714.Rikj/py/app/manage.py", line 5, in migrate
+    return int(steps)
+ValueError: invalid literal for int() with base 10: 'abc'

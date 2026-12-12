@@ -192,10 +192,13 @@ func formatTraceFailuresMarkdown(t TraceOutput, s TraceFailureSearch) string {
 		c.Note(fmt.Sprintf("%s The search covered the last %d KB of the log: its first %d bytes were not searched, and line 1 is the first line searched.", toolutil.EmojiWarning, traceWindowBytes>>10, t.OmittedBytes))
 	}
 	if s.WindowsOmitted > 0 {
-		c.Note(fmt.Sprintf("%s %d windows holding %d matching lines between the first %d windows and the last %d are left out. A narrower failure_pattern reaches them.", toolutil.EmojiWarning, s.WindowsOmitted, s.MatchesOmitted, maxFailureWindows-maxFailureWindows/2, maxFailureWindows/2))
+		c.Note(fmt.Sprintf("%s %d windows between the first %d windows and the last %d are left out.", toolutil.EmojiWarning, s.WindowsOmitted, maxFailureWindows-maxFailureWindows/2, maxFailureWindows/2))
+	}
+	if s.MatchesOmitted > 0 {
+		c.Note(fmt.Sprintf("%s %d matching lines are in no window shown, left out with a window or cut from one to fit. A narrower failure_pattern reaches them.", toolutil.EmojiWarning, s.MatchesOmitted))
 	}
 	if s.Matches == 0 {
-		c.Note("No line of the log matched the pattern.")
+		c.Note("No line searched matched the pattern.")
 	}
 	c.End(
 		toolutil.HintAction(actionJobTrace, "read the end of the log, without around_failures"),

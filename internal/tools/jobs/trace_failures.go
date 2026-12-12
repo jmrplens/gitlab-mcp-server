@@ -22,8 +22,19 @@ const maxFailureWindows = 10
 
 // failureWindowContextLines is how many lines a failure window shows on each
 // side of a matching line. Matches whose windows touch or overlap share one
-// window.
+// window, up to [maxFailureWindowMatchSpan].
 const failureWindowContextLines = 20
+
+// maxFailureWindowMatchSpan bounds how far apart, in lines, the first and
+// the last match of one window may be: a run of matches longer than that,
+// the many failures of a large test suite, is several consecutive windows
+// rather than one, so the bound on windows keeps the first and the last of
+// them and counts the rest as left out, instead of one window holding every
+// match and its cut keeping only the lines around the first. A window of
+// such a run ends where the next begins, so consecutive windows share no
+// line. It is derived from [failureWindowContextLines], so a window shows
+// at most twice that many lines and this span.
+const maxFailureWindowMatchSpan = 2*failureWindowContextLines + 1
 
 // maxFailurePatternChars bounds the length, in characters, of the
 // failure_pattern a caller may give [Trace]. The pattern compiles with Go's
@@ -50,6 +61,9 @@ var defaultFailureRegexp = regexp.MustCompile(defaultFailurePattern)
 // TraceFailureSearch is what a read of a job's log with around_failures
 // found: the pattern each line was matched against, how many lines were
 // searched and how many matched, and the lines around the matches.
+// MatchesOmitted counts the matching lines no window shows, those of the
+// windows left out and those a window cut to fit left out, so the matches
+// the windows show and MatchesOmitted add up to Matches.
 type TraceFailureSearch struct {
 	Pattern        string               `json:"pattern"`
 	LinesSearched  int                  `json:"lines_searched"`
@@ -64,7 +78,9 @@ type TraceFailureSearch struct {
 // unless the output's omitted_bytes says the search began later. MatchLine
 // is the first match the window holds, and Cut is set when lines at its
 // edges, or the ends of a long matching line, were left out to keep the
-// output within its budget.
+// output within its budget. A window that the next one continues, in a run
+// of matches longer than one window spans ([maxFailureWindowMatchSpan]),
+// ends on the line before the next one starts.
 type TraceFailureWindow struct {
 	StartLine int    `json:"start_line"`
 	EndLine   int    `json:"end_line"`
@@ -125,10 +141,12 @@ func traceFailures(ctx context.Context, r *bytes.Reader, jobID int64, re *regexp
 }
 
 // failureWindow is a window of the search while it runs: the lines its
-// matches cover, numbered from 0, where its first match begins and its last
-// one ends in the text, and how many lines matched.
+// matches cover and the lines it shows, numbered from 0, where its first
+// match begins and its last one ends in the text, and how many lines
+// matched.
 type failureWindow struct {
 	first, last         int // the first and last matching lines
+	lo, hi              int // the first and last lines shown; hi may pass the text's last line
 	firstStart, lastEnd int // where the first match's line begins and the last one's ends
 	matches             int
 }
@@ -167,7 +185,9 @@ func searchFailures(ctx context.Context, text string, re *regexp.Regexp) (TraceF
 		sizes[i] = spans[i][1] - spans[i][0]
 	}
 	for i, budget := range shareBudget(sizes, maxTraceBytes) {
-		search.Windows = append(search.Windows, failureWindowText(text, kept[i], lines, spans[i], budget, re))
+		w, cut := failureWindowText(text, kept[i], lines, spans[i], budget, re)
+		search.Windows = append(search.Windows, w)
+		search.MatchesOmitted += cut
 	}
 	return search, nil
 }
@@ -184,15 +204,27 @@ type failureScan struct {
 
 // match adds the matching line numbered line, which begins at start and
 // ends at end in the text, to the open window when their windows touch or
-// overlap, and otherwise closes that window and opens one at the line.
+// overlap and the window's matches stay within [maxFailureWindowMatchSpan],
+// and otherwise closes that window and opens one at the line. A window
+// closed because its run of matches went on past that span ends where the
+// next begins: on the line before the new match's leading context, or right
+// after its own last match when the two are nearer than that.
 func (s *failureScan) match(line, start, end int) {
+	lo := max(line-failureWindowContextLines, 0)
 	if s.open != nil && line <= s.open.last+2*failureWindowContextLines+1 {
-		s.open.last, s.open.lastEnd = line, end
-		s.open.matches++
-		return
+		if line-s.open.first <= maxFailureWindowMatchSpan {
+			s.open.last, s.open.lastEnd, s.open.hi = line, end, line+failureWindowContextLines
+			s.open.matches++
+			return
+		}
+		lo = max(s.open.last+1, lo)
+		s.open.hi = lo - 1
 	}
 	s.finish()
-	s.open = &failureWindow{first: line, last: line, firstStart: start, lastEnd: end, matches: 1}
+	s.open = &failureWindow{
+		first: line, last: line, lo: lo, hi: line + failureWindowContextLines,
+		firstStart: start, lastEnd: end, matches: 1,
+	}
 }
 
 // finish closes the open window, if any: it joins the first half while that
@@ -216,17 +248,17 @@ func (s *failureScan) finish() {
 	}
 }
 
-// windowSpan returns where in text the lines of w begin and end, its
-// matches with [failureWindowContextLines] lines on each side, as far as
-// the text has lines: the end is that of the last line, its line break
+// windowSpan returns where in text the lines w shows begin and end, its
+// matches with up to [failureWindowContextLines] lines on each side, as far
+// as the text has lines: the end is that of the last line, its line break
 // left out.
 func windowSpan(text string, w failureWindow, lines int) [2]int {
 	from := w.firstStart
-	for range min(failureWindowContextLines, w.first) {
+	for range w.first - w.lo {
 		from = strings.LastIndexByte(text[:from-1], '\n') + 1
 	}
 	to := w.lastEnd
-	for range min(failureWindowContextLines, lines-1-w.last) {
+	for range min(w.hi, lines-1) - w.last {
 		to = lineEnd(text, to+1)
 	}
 	return [2]int{from, to}
@@ -251,25 +283,27 @@ func shareBudget(sizes []int, budget int) []int {
 }
 
 // failureWindowText returns window w, whose lines span in text, as the
-// output carries it. A window within budget is its lines whole. A larger one
-// keeps the lines nearest its first match, taking the next line below or
-// above, whichever side has fewer so far and below on a tie, until the next
-// line on either side would pass the budget; a first matching line longer
-// than the budget is cut to the budget around the match ([cutAroundMatch]).
-func failureWindowText(text string, w failureWindow, lines int, span [2]int, budget int, re *regexp.Regexp) TraceFailureWindow {
-	startLine := max(w.first-failureWindowContextLines, 0)
-	endLine := min(w.last+failureWindowContextLines, lines-1)
-	out := TraceFailureWindow{StartLine: startLine + 1, EndLine: endLine + 1, MatchLine: w.first + 1}
+// output carries it, and how many of its matching lines it leaves out. A
+// window within budget is its lines whole. A larger one keeps the lines
+// nearest its first match, taking the next line below or above, whichever
+// side has fewer so far and below on a tie, until the next line on either
+// side would pass the budget; a first matching line longer than the budget
+// is cut to the budget around the match ([cutAroundMatch]). The matches of
+// a cut window are counted again over the part kept, which is within budget
+// and so bounded, to say how many the cut left out.
+func failureWindowText(text string, w failureWindow, lines int, span [2]int, budget int, re *regexp.Regexp) (out TraceFailureWindow, cutMatches int) {
+	startLine, endLine := w.lo, min(w.hi, lines-1)
+	out = TraceFailureWindow{StartLine: startLine + 1, EndLine: endLine + 1, MatchLine: w.first + 1}
 	if span[1]-span[0] <= budget {
 		out.Text = text[span[0]:span[1]]
-		return out
+		return out, 0
 	}
 	out.Cut = true
 	g := windowGrowth{text: text, lo: w.firstStart, hi: lineEnd(text, w.firstStart), budget: budget}
 	if g.hi-g.lo > budget {
 		out.StartLine, out.EndLine = out.MatchLine, out.MatchLine
 		out.Text = cutAroundMatch(text[g.lo:g.hi], budget, re)
-		return out
+		return out, w.matches - 1
 	}
 	above, below := 0, 0
 	upOpen, downOpen := startLine < w.first, endLine > w.first
@@ -288,7 +322,21 @@ func failureWindowText(text string, w failureWindow, lines int, span [2]int, bud
 	}
 	out.StartLine, out.EndLine = w.first-above+1, w.first+below+1
 	out.Text = text[g.lo:g.hi]
-	return out
+	return out, w.matches - matchingLines(text, w.firstStart, min(g.hi, w.lastEnd), re)
+}
+
+// matchingLines counts the lines of text from the one that begins at start
+// to the one that ends at end that re matches.
+func matchingLines(text string, start, end int, re *regexp.Regexp) int {
+	n := 0
+	for start <= end {
+		e := lineEnd(text, start)
+		if re.MatchString(text[start:e]) {
+			n++
+		}
+		start = e + 1
+	}
+	return n
 }
 
 // lineEnd returns where the line of text that begins at start ends: at its

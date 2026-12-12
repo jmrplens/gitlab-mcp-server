@@ -1,0 +1,6 @@
+ok  	example.com/app/api	0.012s
+--- FAIL: TestCheckout (0.00s)
+    checkout_test.go:7: expected 200, got 500
+FAIL
+FAIL	example.com/app/checkout	0.019s
+FAIL
