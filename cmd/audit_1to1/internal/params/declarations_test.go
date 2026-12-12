@@ -125,7 +125,7 @@ func TestStaleDeclarations_EveryWayADeclarationFails_IsNamed(t *testing.T) {
 // TestParamDeclarations_EveryEntryNamesACategoryAReasonAndOneParam demands,
 // so the list empties as the lots land.
 var categoriesAwaitingRows = []string{
-	categoryClientProtocol,  // L08: the NuGet v2 $filter and id
+	categoryClientProtocol, // L08: the NuGet v2 $filter and id
 }
 
 // TestParamDeclarations_EveryEntryNamesACategoryAReasonAndOneParam verifies
