@@ -122,6 +122,34 @@ func TestJudgeRoute_AContainer_IsCoveredByAMemberOrStandsForThem(t *testing.T) {
 	}
 }
 
+// TestJudgeRoute_AHashParam_IsCoveredByAnyKeyRecordedUnderIt verifies that a
+// param the record types as a Hash, whose keys the caller names, is covered by
+// a recorded request carrying any key of it, and that the same recorded key
+// covers no param of another type, nor a Hash whose name it merely starts
+// with, nor a Hash the route declares members of, which its members answer
+// for.
+func TestJudgeRoute_AHashParam_IsCoveredByAnyKeyRecordedUnderIt(t *testing.T) {
+	use := newUse("GET")
+	use.route.Path = apilive.EndpointPrefix + "/things"
+	use.route.Params = map[string]apilive.Param{
+		"custom_attributes": {Type: "Hash"}, "labels": {Type: "String"}, "custom": {Type: "Hash"},
+		"not": {Type: "Hash"}, "not[author]": {Type: "String"},
+	}
+	recorded := map[string]bool{"custom_attributes[team]": true, "labels[x]": true, "not[other]": true}
+	verdict := judgeRoute(use, recorded, func(string) bool { return true })
+
+	var got []string
+	for _, finding := range verdict.findings {
+		got = append(got, finding.Param+" "+slicesString(finding.Children))
+	}
+	if want := []string{"custom []", "labels []", "not [not[author]]"}; !slices.Equal(got, want) {
+		t.Errorf("findings = %v, want %v", got, want)
+	}
+	if verdict.judged != 5 || verdict.covered != 1 {
+		t.Errorf("judged %d, covered %d; want 5 and 1", verdict.judged, verdict.covered)
+	}
+}
+
 // slicesString spells a list for a comparison.
 func slicesString(values []string) string {
 	return "[" + strings.Join(values, " ") + "]"

@@ -104,14 +104,17 @@ func (j *paramJudge) node(name string) ([]Finding, bool) {
 
 // leaf is the verdict on one param taken alone: no class when a recorded
 // request carries it, carries the top-level key it sits under and an option
-// struct of the route models it, a request carries it on every call, or it
+// struct of the route models it, a request carries it on every call, a
+// recorded request carries a key of it where the record types it a Hash with
+// no declared member, or it
 // is the body Workhorse rewrote into a file, which no option struct models
 // (client-go's group import writes its own multipart form under the name its
 // options carry), its finding otherwise.
 func (j *paramJudge) leaf(name string) Finding {
 	canonical := sdkoptions.Canonical(name)
 	top, _, _ := strings.Cut(canonical, "[")
-	if j.recorded[canonical] || (j.recorded[top] && j.use.sends[canonical]) || j.use.always[canonical] {
+	if j.recorded[canonical] || (j.recorded[top] && j.use.sends[canonical]) || j.use.always[canonical] ||
+		j.hashKeyRecorded(name, canonical) {
 		return Finding{}
 	}
 	if j.use.bodies[name] && !j.use.sends[canonical] {
@@ -131,6 +134,24 @@ func (j *paramJudge) leaf(name string) Finding {
 	}
 	finding.Class = classOf(finding.SDKModels, finding.Offered, j.use.unread)
 	return finding
+}
+
+// hashKeyRecorded says whether a recorded request carried a key of a param
+// the record types as a Hash and declares no member of. Its keys are then the
+// caller's own, so a query carries custom_attributes[team] and never
+// custom_attributes itself, and there is no member for the key to be judged
+// as; a Hash with declared members is covered through them.
+func (j *paramJudge) hashKeyRecorded(name, canonical string) bool {
+	if j.use.route.Params[name].Type != "Hash" || len(j.children[name]) > 0 {
+		return false
+	}
+	prefix := canonical + "["
+	for key := range j.recorded {
+		if strings.HasPrefix(key, prefix) {
+			return true
+		}
+	}
+	return false
 }
 
 // classOf names the class of a param nothing recorded carries.
