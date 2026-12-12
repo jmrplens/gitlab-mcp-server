@@ -4,6 +4,7 @@
 package duo
 
 import (
+	"encoding/json"
 	"net/http"
 	"reflect"
 	"strings"
@@ -40,6 +41,39 @@ func TestAskChat_SendsTheQuestionAndReadsTheAnswer(t *testing.T) {
 	object, _ := recordingClient(t, http.StatusCreated, `{"answer":"x"}`, "")
 	if out, _ = AskChat(t.Context(), object, ChatCompletionInput{Content: "q"}); out.Response != `{"answer":"x"}` {
 		t.Errorf("Response = %q, want the document kept as JSON", out.Response)
+	}
+}
+
+// TestAskChat_EveryAttribute_IsSentUnderGitLabsName asserts that a question
+// sets every attribute the input offers in the body under the name
+// POST /chat/completions declares (ee/lib/api/chat.rb), the file it is asked
+// about with each of its parts.
+func TestAskChat_EveryAttribute_IsSentUnderGitLabsName(t *testing.T) {
+	client, got := recordingClient(t, http.StatusCreated, `"Use git rebase -i."`, "")
+	project, clean := int64(1), false
+	if _, err := AskChat(t.Context(), client, ChatCompletionInput{
+		Content: "Explain this", ResourceType: "commit", ResourceID: "abc123", ProjectID: &project,
+		AdditionalContext: []ChatContextInput{{Category: "file", ID: "a.go", Content: "package a", Metadata: map[string]any{"lang": "go"}}},
+		CurrentFile: &ChatFileInput{
+			FileName: "a.go", ContentAboveCursor: "package a", ContentBelowCursor: "func b() {}", SelectedText: "package",
+		},
+		ClientSubscriptionID: "sub-1", RefererURL: "https://gitlab.example.com/g/p/-/blob/main/a.go", WithCleanHistory: &clean,
+	}); err != nil {
+		t.Fatalf("AskChat() error: %v", err)
+	}
+	assertSent(t, got, http.MethodPost, chatRoute)
+	assertBodyKeys(t, got,
+		"content", "resource_type", "resource_id", "project_id", "additional_context", "current_file",
+		"client_subscription_id", "referer_url", "with_clean_history")
+	var file map[string]string
+	if err := json.Unmarshal(got.body["current_file"], &file); err != nil || len(file) != 4 ||
+		file["file_name"] != "a.go" || file["content_above_cursor"] != "package a" ||
+		file["content_below_cursor"] != "func b() {}" || file["selected_text"] != "package" {
+		t.Errorf("current_file = %s, want its four parts under GitLab's names", got.body["current_file"])
+	}
+	var elements []map[string]any
+	if err := json.Unmarshal(got.body["additional_context"], &elements); err != nil || len(elements) != 1 || len(elements[0]) != 4 {
+		t.Errorf("additional_context = %s, want one element with category, id, content and metadata", got.body["additional_context"])
 	}
 }
 
@@ -142,6 +176,38 @@ func TestGenerateCodeCompletion_DecodesTheChoices(t *testing.T) {
 	want := []CompletionChoiceOutput{{Text: "return a + b", Index: 0, FinishReason: "length"}}
 	if out.ID != "id" || out.Created != 1688557841 || out.Model["name"] != "code-gecko" || !reflect.DeepEqual(out.Choices, want) {
 		t.Errorf("GenerateCodeCompletion() = %+v, want the completion decoded", out)
+	}
+}
+
+// TestGenerateCodeCompletion_EveryAttribute_IsSentUnderGitLabsName asserts
+// that a completion request sets every attribute the input offers in the
+// body under the name POST /code_suggestions/completions declares
+// (ee/lib/api/code_suggestions.rb), each part of the file and of a context
+// element included.
+func TestGenerateCodeCompletion_EveryAttribute_IsSentUnderGitLabsName(t *testing.T) {
+	client, got := recordingClient(t, http.StatusOK, completionAnswerBody, "")
+	stream := false
+	if _, err := GenerateCodeCompletion(t.Context(), client, CodeCompletionInput{
+		CurrentFile:     CompletionFileInput{FileName: "add.go", ContentAboveCursor: "// add two ints\n", ContentBelowCursor: "\n"},
+		Intent:          "generation",
+		GenerationType:  "comment",
+		UserInstruction: "Write the function the comment describes",
+		ProjectPath:     "g/p",
+		Context:         []CompletionContextInput{{Type: "file", Name: "sub.go", Content: "func sub() {}"}},
+		Stream:          &stream,
+	}); err != nil {
+		t.Fatalf("GenerateCodeCompletion() error: %v", err)
+	}
+	assertSent(t, got, http.MethodPost, completionsRoute)
+	assertBodyKeys(t, got, "current_file", "intent", "generation_type", "user_instruction", "project_path", "context", "stream")
+	var file map[string]string
+	if err := json.Unmarshal(got.body["current_file"], &file); err != nil || len(file) != 3 || file["content_below_cursor"] != "\n" {
+		t.Errorf("current_file = %s, want file_name, content_above_cursor and content_below_cursor", got.body["current_file"])
+	}
+	var elements []map[string]string
+	if err := json.Unmarshal(got.body["context"], &elements); err != nil || len(elements) != 1 ||
+		elements[0]["type"] != "file" || elements[0]["name"] != "sub.go" || elements[0]["content"] != "func sub() {}" {
+		t.Errorf("context = %s, want one element with type, name and content", got.body["context"])
 	}
 }
 
