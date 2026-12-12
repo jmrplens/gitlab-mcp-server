@@ -295,7 +295,7 @@ func (r *stopRun) start(npxPath, project string) (*exec.Cmd, <-chan struct{}, er
 	npx.Dir = project
 	npx.Env = append(os.Environ(), "GITLAB_URL=https://gitlab.com", "GITLAB_TOKEN=glpat-validate-invalid")
 	npx.Stdin, npx.Stdout, npx.Stderr = r.stdin, out, errFile
-	err = npx.Start()
+	err = startCmd(npx)
 	_, _ = out.Close(), errFile.Close()
 	if err != nil {
 		return nil, nil, err
