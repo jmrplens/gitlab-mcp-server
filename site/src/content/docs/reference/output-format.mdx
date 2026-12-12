@@ -131,6 +131,32 @@ Showing 20 items | no more pages
 
 A pagination that says nothing (no page, no total, no page size) writes no line at all.
 
+### Generated files in a diff
+
+`mr_review.changes_get` and `merge_request.legacy_changes` fence each file's patch, except the patch of a file GitLab marks generated, such as a lock file a dependency bump rewrites. The file table marks such a file `modified (generated)`, and a table of its own lists it with the lines it adds and removes:
+
+```markdown
+### Generated Files (patches not shown)
+
+| File | Added | Removed |
+| --- | --- | --- |
+| package-lock.json | 1204 | 978 |
+
+GitLab marks these files generated, so their patches are left out here. Pass include_generated=true to show them.
+```
+
+`include_generated: true` puts the patches back in the Markdown. `structuredContent` carries every file's `diff` and `generated_file` either way, so a client that reads the JSON reads the whole patch. `mr_review.diff_version_get` marks a generated file in its table the same way, and the `review_mr` prompt lists generated files under a section of their own with their line counts and no diff.
+
+The marker is GitLab's, and the server adds no list of its own. GitLab sets it from the `gitlab-generated` and `linguist-generated` attributes in the project's `.gitattributes`, read at the merge request's base, and for every other path from Gitaly's own detection, which marks `package-lock.json`, `pnpm-lock.yaml`, `composer.lock`, `Cargo.lock`, `Pipfile.lock` and `poetry.lock` by name and not `yarn.lock`, `go.sum` or `Gemfile.lock`. To have those left out too, mark them in `.gitattributes`:
+
+```text
+yarn.lock gitlab-generated
+go.sum gitlab-generated
+Gemfile.lock gitlab-generated
+```
+
+GitLab sets the flag on merge request diffs only: the diffs of `repository.commit_diff` and `repository.compare` never carry it.
+
 ## The structured JSON
 
 `structuredContent` is the action's output type serialized as JSON: the same type on every surface, with GitLab's field names. It opens with `next_steps` when the type declares it. A list carries a `pagination` object, in one of two shapes.

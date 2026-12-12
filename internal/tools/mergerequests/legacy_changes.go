@@ -22,12 +22,15 @@ const opLegacyChanges = "mrLegacyChanges"
 // /projects/:id/merge_requests/:merge_request_iid/changes declares unidiff, and
 // reads access_raw_diffs from the request without declaring it
 // (lib/api/merge_requests.rb), which merge_requests.md documents and client-go's
-// GetMergeRequestChangesOptions models.
+// GetMergeRequestChangesOptions models. IncludeGenerated is sent nowhere: it
+// decides only whether the Markdown fences the patches of the files GitLab
+// marks generated, as it does on mr_review.changes_get (issue 1713).
 type LegacyChangesInput struct {
-	ProjectID      toolutil.StringOrInt `json:"project_id"                 jsonschema:"Project ID or URL-encoded path,required"`
-	MRIID          int64                `json:"merge_request_iid"          jsonschema:"Merge request IID (project-scoped, not 'merge_request_id'),required"`
-	AccessRawDiffs *bool                `json:"access_raw_diffs,omitempty" jsonschema:"Read the diffs from Gitaly rather than the database, which lifts the database's size limits at a higher cost. Use it when overflow came back true"`
-	Unidiff        *bool                `json:"unidiff,omitempty"          jsonschema:"Present the diffs in the unified diff format (default false)"`
+	ProjectID        toolutil.StringOrInt `json:"project_id"                  jsonschema:"Project ID or URL-encoded path,required"`
+	MRIID            int64                `json:"merge_request_iid"           jsonschema:"Merge request IID (project-scoped, not 'merge_request_id'),required"`
+	AccessRawDiffs   *bool                `json:"access_raw_diffs,omitempty"  jsonschema:"Read the diffs from Gitaly rather than the database, which lifts the database's size limits at a higher cost. Use it when overflow came back true"`
+	Unidiff          *bool                `json:"unidiff,omitempty"           jsonschema:"Present the diffs in the unified diff format (default false)"`
+	IncludeGenerated bool                 `json:"include_generated,omitempty" jsonschema:"Show the patches of files GitLab marks generated, such as package-lock.json, in the text answer too (default: false, they are listed with their line counts instead). The structured diff of every file is returned either way"`
 }
 
 // LegacyChangeOutput is one file of the changes, as API::Entities::Diff
@@ -57,6 +60,10 @@ type LegacyChangesOutput struct {
 	// Overflow is true when the database's diff limits cut the changes
 	// short, which access_raw_diffs lifts.
 	Overflow bool `json:"overflow"`
+	// IncludeGenerated carries the caller's include_generated to the Markdown,
+	// which leaves the patches of generated files out without it. It is no
+	// part of what GitLab answered, so the structured output does not carry it.
+	IncludeGenerated bool `json:"-"`
 }
 
 // legacyChangesCapture is what the captured answer is read for: the two keys
@@ -103,7 +110,7 @@ func LegacyChanges(ctx context.Context, client *gitlabclient.Client, input Legac
 			changes = append(changes, legacyChangeOutput(d))
 		}
 	}
-	return LegacyChangesOutput{MergeRequest: merged, Changes: changes, Overflow: extra.Overflow}, nil
+	return LegacyChangesOutput{MergeRequest: merged, Changes: changes, Overflow: extra.Overflow, IncludeGenerated: input.IncludeGenerated}, nil
 }
 
 // legacyChangeOutput converts one file of the changes.

@@ -374,10 +374,14 @@ func CapturedGroupProtectedBranches(capture *gitlabclient.ResponseCapture, decod
 }
 
 // MergeRequestDiffExtra is the patch id of a merge request version, which
-// identifies the change independently of the commits carrying it. The diff
-// entity exposes it under no condition.
+// identifies the change independently of the commits carrying it, and the
+// flags of each file diff the version holds, which it presents with
+// Entities::Diff while client-go decodes them into a Diff that models none of
+// the three (see [DiffExtra]). The diff entity exposes both under no
+// condition; the list of versions sends no diffs, so there Diffs is empty.
 type MergeRequestDiffExtra struct {
-	PatchIDSHA string `json:"patch_id_sha"`
+	PatchIDSHA string      `json:"patch_id_sha"`
+	Diffs      []DiffExtra `json:"diffs"`
 }
 
 // CapturedMergeRequestDiff reads it off the captured answer to a request for

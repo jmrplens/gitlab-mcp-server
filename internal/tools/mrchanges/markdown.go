@@ -20,21 +20,65 @@ import (
 // reader knows the rest is reachable through the raw diff rather than absent.
 const diffBudgetBytes = 60_000
 
-// changeStatus is the word a file's row shows: what happened to it, and for a
-// rename the path it came from.
+// changeStatus is the word a file's row shows: what happened to it, for a
+// rename the path it came from, and "(generated)" after it when GitLab marks
+// the file generated, as [toolutil.DiffOutput.Status] writes it for a commit's
+// diff.
 func changeStatus(d FileDiffOutput) string {
+	var status string
 	switch {
 	case d.NewFile:
-		return "added"
+		status = "added"
 	case d.DeletedFile:
-		return "deleted"
+		status = "deleted"
 	case d.RenamedFile:
 		// The old path is a repository path a committer chose, and git allows
 		// every byte but NUL and the separator inside a component.
-		return "renamed from " + toolutil.EscapeMdTableCell(d.OldPath)
+		status = "renamed from " + toolutil.EscapeMdTableCell(d.OldPath)
 	default:
-		return "modified"
+		status = "modified"
 	}
+	if d.GeneratedFile {
+		status += " (generated)"
+	}
+	return status
+}
+
+// withheldGenerated returns the files whose patch the Markdown leaves out
+// because GitLab marks them generated: none when the caller asked for them,
+// and never one that arrived with no patch, since there is nothing to leave
+// out and the file table already says what happened to it.
+//
+// GitLab is the only judge of what is generated (issue 1713): the flag comes
+// from the gitlab-generated and linguist-generated attributes of the
+// project's .gitattributes and, for every other path, from Gitaly's own
+// detection, which marks package-lock.json but not yarn.lock, go.sum or
+// Gemfile.lock.
+func withheldGenerated(diffs []FileDiffOutput, include bool) []FileDiffOutput {
+	if include {
+		return nil
+	}
+	var withheld []FileDiffOutput
+	for _, d := range diffs {
+		if d.GeneratedFile && d.Diff != "" {
+			withheld = append(withheld, d)
+		}
+	}
+	return withheld
+}
+
+// writeGeneratedTable lists the generated files whose patch is left out, each
+// with the lines it adds and removes, and says how to see the patches.
+func writeGeneratedTable(c *toolutil.Card, withheld []FileDiffOutput) {
+	if len(withheld) == 0 {
+		return
+	}
+	t := c.Table("Generated Files (patches not shown)", "File", "Added", "Removed")
+	for _, d := range withheld {
+		added, removed := toolutil.DiffLineCounts(d.Diff)
+		t.Row(toolutil.EscapeMdTableCell(d.NewPath), strconv.Itoa(added), strconv.Itoa(removed))
+	}
+	c.Note("GitLab marks these files generated, so their patches are left out here. Pass include_generated=true to show them.")
 }
 
 // writeChangeTable writes the file table of a set of diffs under the card's
@@ -50,14 +94,16 @@ func writeChangeTable(c *toolutil.Card, title string, diffs []FileDiffOutput) {
 }
 
 // writeDiffBodies writes each file's patch as a fenced block until the budget
-// is spent, and returns the files whose patch was left out. A patch is fenced
-// by [toolutil.Card.Fence], which sizes the fence past the longest backtick run
-// the patch holds, so a diff of a Markdown file cannot close it early.
-func writeDiffBodies(c *toolutil.Card, diffs []FileDiffOutput) []string {
+// is spent, and returns the files whose patch was left out for want of it. A
+// generated file's patch is skipped unless includeGenerated, and spends none
+// of the budget. A patch is fenced by [toolutil.Card.Fence], which sizes the
+// fence past the longest backtick run the patch holds, so a diff of a
+// Markdown file cannot close it early.
+func writeDiffBodies(c *toolutil.Card, diffs []FileDiffOutput, includeGenerated bool) []string {
 	budget := diffBudgetBytes
 	var elided []string
 	for _, d := range diffs {
-		if d.Diff == "" {
+		if d.Diff == "" || (d.GeneratedFile && !includeGenerated) {
 			continue
 		}
 		if len(d.Diff) > budget {
@@ -89,7 +135,8 @@ func FormatOutputMarkdown(out Output) string {
 	c.Field("Files", files)
 	c.Count("Truncated by GitLab", int64(len(out.TruncatedFiles)))
 	writeChangeTable(c, "Files", out.Changes)
-	elided := writeDiffBodies(c, out.Changes)
+	writeGeneratedTable(c, withheldGenerated(out.Changes, out.IncludeGenerated))
+	elided := writeDiffBodies(c, out.Changes, out.IncludeGenerated)
 	if len(elided) > 0 {
 		c.Note(fmt.Sprintf("%d of %d patches are not shown here: the response would be too large. Read them with action '%s'.", len(elided), len(out.Changes), actionRawDiffs))
 	}
