@@ -8,10 +8,14 @@
 package projectimportexport
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -220,6 +224,126 @@ func TestRelationsAndImports_SendTheirRoute(t *testing.T) {
 			tt.check(t, out)
 		})
 	}
+}
+
+// remoteImport is one of the two imports GitLab fetches the archive of
+// itself: its route, the source params it sends beside the target, and the
+// call that sends them.
+type remoteImport struct {
+	name, path string
+	source     map[string]string
+	call       func(context.Context, *gitlab.Client, RemoteImportTarget) error
+}
+
+// remoteImports are the import from a URL and the import from an S3 bucket.
+func remoteImports() []remoteImport {
+	return []remoteImport{
+		{
+			name: "url", path: "/api/v4/projects/remote-import",
+			source: map[string]string{"url": "https://files.example.com/app.tar.gz"},
+			call: func(ctx context.Context, c *gitlab.Client, target RemoteImportTarget) error {
+				_, err := ImportFromURL(ctx, c, ImportFromURLInput{URL: "https://files.example.com/app.tar.gz", RemoteImportTarget: target})
+				return err
+			},
+		},
+		{
+			name: "s3", path: "/api/v4/projects/remote-import-s3",
+			source: map[string]string{
+				"region": "eu-west-1", "bucket_name": "b", "file_key": "app.tar.gz", "access_key_id": "AKIA", "secret_access_key": "s3cr3t",
+			},
+			call: func(ctx context.Context, c *gitlab.Client, target RemoteImportTarget) error {
+				_, err := ImportFromS3(ctx, c, ImportFromS3Input{
+					Region: "eu-west-1", BucketName: "b", FileKey: "app.tar.gz", AccessKeyID: "AKIA", SecretAccessKey: "s3cr3t",
+					RemoteImportTarget: target,
+				})
+				return err
+			},
+		},
+	}
+}
+
+// TestRemoteImports_SendEveryParamTheInputOffers holds both imports GitLab
+// fetches itself to sending every param their input offers, under the key
+// lib/api/project_import.rb declares and with the value given: the source,
+// the path, name and overwrite, each of the three namespace params, and every
+// override_params key, which a JSON body nests under override_params where
+// the file import sends each as a form field of its own. The deprecated
+// namespace and the namespace_id and namespace_path that replace it are
+// mutually exclusive, so each is sent by a call of its own, and nothing the
+// input was not given reaches the body.
+func TestRemoteImports_SendEveryParamTheInputOffers(t *testing.T) {
+	t.Setenv("GITLAB_MCP_YOLO_MODE", "true")
+	namespaces := []struct {
+		key, value string
+		set        func(*RemoteImportTarget)
+	}{
+		{key: "namespace_id", value: "4", set: func(target *RemoteImportTarget) { target.NamespaceID = new(int64(4)) }},
+		{key: "namespace_path", value: "acme", set: func(target *RemoteImportTarget) { target.NamespacePath = "acme" }},
+		{key: "namespace", value: "acme", set: func(target *RemoteImportTarget) { target.Namespace = "acme" }},
+	}
+	for _, imported := range remoteImports() {
+		for _, namespace := range namespaces {
+			t.Run(imported.name+" "+namespace.key, func(t *testing.T) {
+				target := RemoteImportTarget{Path: "app", Name: "App", Overwrite: new(true), OverrideParams: everyOverride()}
+				namespace.set(&target)
+				client, rec := newRecorder(t, http.StatusCreated, importStatusJSON)
+				if err := imported.call(t.Context(), client, target); err != nil {
+					t.Fatalf("error: %v", err)
+				}
+				got, _ := rec.request()
+				if got.method != http.MethodPost || got.path != imported.path {
+					t.Errorf("request = %s %s, want POST %s", got.method, got.path, imported.path)
+				}
+				want := map[string]string{"path": "app", "name": "App", "overwrite": "true", namespace.key: namespace.value}
+				maps.Copy(want, imported.source)
+				maps.Copy(want, everyOverrideKey)
+				assertParams(t, sentParams(t, got.body), want)
+			})
+		}
+	}
+}
+
+// assertParams holds the params a request sent to the ones wanted, each
+// with its value, a param sent and not wanted failing as one wanted and
+// missing does.
+func assertParams(t *testing.T, sent, want map[string]string) {
+	t.Helper()
+	keys := slices.Sorted(maps.Keys(want))
+	for key := range sent {
+		if _, wanted := want[key]; !wanted {
+			keys = append(keys, key)
+		}
+	}
+	for _, key := range keys {
+		if sent[key] != want[key] {
+			t.Errorf("%s = %q, want %q", key, sent[key], want[key])
+		}
+	}
+}
+
+// sentParams flattens a JSON body into the params GitLab reads from it, a
+// key nested in an object spelled as Grape spells it (override_params[name]),
+// each value as its text.
+func sentParams(t *testing.T, body []byte) map[string]string {
+	t.Helper()
+	decoder := json.NewDecoder(bytes.NewReader(body))
+	decoder.UseNumber()
+	var fields map[string]any
+	if err := decoder.Decode(&fields); err != nil {
+		t.Fatalf("body %s is not a JSON object: %v", body, err)
+	}
+	params := map[string]string{}
+	for key, value := range fields {
+		nested, isObject := value.(map[string]any)
+		if !isObject {
+			params[key] = fmt.Sprint(value)
+			continue
+		}
+		for member, memberValue := range nested {
+			params[key+"["+member+"]"] = fmt.Sprint(memberValue)
+		}
+	}
+	return params
 }
 
 // assertBody holds a recorded body to what it must and must not carry, and

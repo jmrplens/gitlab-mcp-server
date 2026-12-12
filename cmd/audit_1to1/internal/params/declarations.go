@@ -164,10 +164,6 @@ func staleReason(d paramDeclaration, used bool) string {
 	return ""
 }
 
-// projectImportRoutes are the imports of a project export archive that take
-// override_params: from an uploaded file, from a URL and from an S3 bucket.
-var projectImportRoutes = []string{"POST /projects/import", "POST /projects/remote-import", "POST /projects/remote-import-s3"}
-
 // paramDeclarations is every finding this server answers rather than sends,
 // in the order a finding is matched against them. A declaration that answers
 // nothing fails the gate, so the table cannot outlive what it answers.
@@ -192,15 +188,6 @@ func paramDeclarations() []paramDeclaration {
 			"and wiki_checksum_failed among the optional_filter_params_ee of every route that takes the project list filters, " +
 			"and nothing reads them: the finder params the routes build carry neither (EE::API::Helpers#project_finder_params_ee, " +
 			"ee/lib/ee/api/helpers.rb:119-127) and no finder, model or service names them, so a list applies neither"
-		reasonImportNotRestored = "the import's tree restorer merges override_params into the archive's project attributes " +
-			"and keeps only those lib/gitlab/import_export/project/import_export.yml permits for a project " +
-			"(Gitlab::ImportExport::AttributesPermitter, through Group::RelationTreeRestorer#filter_attributes), " +
-			"and this key is not among them, so the import drops it"
-		reasonImportNotAssignable = "lib/gitlab/import_export/project/import_export.yml permits this key for a project, " +
-			"and Group::RelationTreeRestorer#update_params! hands it to Project#assign_attributes, which cannot take it: " +
-			"topics is the has_many :topics association with Projects::Topic (app/models/project.rb), which a list of names " +
-			"does not fill, and the project has no jobs_enabled writer (lib/api/projects.rb renames it to builds_enabled for " +
-			"the create and the edit alone), so either one raises, the restore fails and the import with it"
 		reasonMirrorWebhook = "ee/lib/api/project_mirror.rb declares action and the pull_request.* keys for the GitHub " +
 			"pull request event a webhook posts to the route (ProcessGithubEventService), which no caller of an action writes"
 		reasonUnmodeledGroups = "UpdateGroupOptions and CreateGroupOptions lack the group params GitLab 19.5 added"
@@ -233,35 +220,6 @@ func paramDeclarations() []paramDeclaration {
 	} {
 		for _, param := range []string{"repository_checksum_failed", "wiki_checksum_failed"} {
 			declared = append(declared, paramDeclaration{Route: route, Param: param, Category: categoryDeclaredNotApplied, Reason: reasonProjectChecksums})
-		}
-	}
-	for _, key := range []string{
-		"auto_duo_code_review_enabled", "avatar", "ci_config_path", "cicd_catalog_enabled",
-		"container_expiration_policy_attributes", "duo_code_review_decisions_enabled",
-		"duo_dependency_bump_breaking_changes_enabled", "duo_remote_flows_enabled", "duo_sast_fp_detection_enabled",
-		"duo_sast_vr_workflow_enabled", "duo_secret_detection_fp_enabled", "emails_disabled", "emails_enabled",
-		"enforce_auth_checks_on_uploads", "group_runners_enabled", "issue_branch_template", "lfs_enabled",
-		"merge_request_title_regex", "merge_request_title_regex_description", "mirror", "mirror_trigger_builds",
-		"mr_default_target_self", "mr_default_title_template", "only_allow_merge_if_all_status_checks_passed",
-		"packages_enabled", "prevent_merge_without_jira_issue", "public_jobs", "repository_storage",
-		"resource_group_default_process_mode", "show_default_award_emojis", "show_diff_preview_in_email",
-		"spp_repository_pipeline_access", "tag_list", "warn_about_potentially_unwanted_characters",
-	} {
-		// The three imports of an export archive, from a file, from a URL and
-		// from an S3 bucket, hand override_params to the same tree restorer.
-		for _, route := range projectImportRoutes {
-			declared = append(declared, paramDeclaration{
-				Route: route, Param: "override_params[" + key + "]",
-				Category: categoryDeclaredNotApplied, Reason: reasonImportNotRestored,
-			})
-		}
-	}
-	for _, key := range []string{"jobs_enabled", "topics"} {
-		for _, route := range projectImportRoutes {
-			declared = append(declared, paramDeclaration{
-				Route: route, Param: "override_params[" + key + "]",
-				Category: categoryDeclaredNotApplied, Reason: reasonImportNotAssignable,
-			})
 		}
 	}
 	for _, route := range []string{
