@@ -700,9 +700,11 @@ func TestDecisions_TwoMCPClauses_AreDecidedByIssue959(t *testing.T) {
 			d.Decided, d.Carries("F-19"))
 	}
 	for _, finding := range []string{"F-19", "F-33"} {
-		if FindingIssue(finding) != 959 {
-			t.Errorf("%s is filed as issue %d, want it kept as issue 959's", finding, FindingIssue(finding))
-		}
+		t.Run(finding, func(t *testing.T) {
+			if FindingIssue(finding) != 959 {
+				t.Errorf("%s is filed as issue %d, want it kept as issue 959's", finding, FindingIssue(finding))
+			}
+		})
 	}
 	if _, back := Lookup("IDN-013"); back {
 		t.Error("IDN-013 is a row again: nothing chooses a response from clientInfo since issue 1404 retired the Codex profile")
