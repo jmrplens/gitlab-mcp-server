@@ -93,7 +93,15 @@ Devuelve: nombres de jobs, stages, mensajes de error e información del runner.
 job.trace → project_id: "my-group/backend", job_id: 98765
 ```
 
-Devuelve: salida completa del log del job. Útil para diagnosticar fallos en tests sin abrir la interfaz de GitLab.
+Devuelve: el final del log del job, como mucho sus últimos 100 KB, sin los códigos de color, los marcadores de sección ni las marcas de tiempo del runner. Útil para diagnosticar fallos en tests sin abrir la interfaz de GitLab.
+
+Cuando el fallo no está cerca del final, como en una ejecución de tests cuya primera aserción fallida va seguida de un resumen largo o de un `after_script`, pide en su lugar las líneas que lo rodean:
+
+```text
+job.trace → project_id: "my-group/backend", job_id: 98765, around_failures: true
+```
+
+Devuelve: como mucho 10 ventanas de 20 líneas a cada lado de cada línea que coincide con un patrón de fallo, las cinco primeras y las cinco últimas cuando hay más, buscadas en los últimos 1000 KB del log. Los patrones predeterminados reconocen un fallo o un panic de un test de Go, un error de npm, un traceback de Python, `FAILED` y el `ERROR: Job failed` del runner; `failure_pattern` los sustituye por una expresión regular de Go propia, como `"AssertionError|exit status [1-9]"`.
 
 ### Empezar desde un recurso o un prompt
 

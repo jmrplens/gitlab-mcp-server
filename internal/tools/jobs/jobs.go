@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -222,22 +223,27 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (Outp
 
 // TraceInput defines parameters for retrieving a job's trace log.
 type TraceInput struct {
-	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
-	JobID     int64                `json:"job_id"     jsonschema:"Job ID to get trace log for,required"`
-	TailLines int                  `json:"tail_lines,omitempty" jsonschema:"Return only the last N lines of the log, 1 to 10000. Either way at most the last 100 KB of the log is returned"`
+	ProjectID      toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
+	JobID          int64                `json:"job_id"     jsonschema:"Job ID to get trace log for,required"`
+	TailLines      int                  `json:"tail_lines,omitempty" jsonschema:"Return only the last N lines of the log, 1 to 10000. Either way at most the last 100 KB of the log is returned"`
+	AroundFailures bool                 `json:"around_failures,omitempty" jsonschema:"Return the lines around each line that matches a failure pattern instead of the end of the log, in failure_search, with trace left empty: at most 10 windows of 20 lines either side of a match, the first five and the last five when there are more, searched over the last 1000 KB of the log and at most 100 KB of text in all. Cannot be combined with tail_lines"`
+	FailurePattern string               `json:"failure_pattern,omitempty" jsonschema:"With around_failures, a Go regular expression (RE2 syntax, at most 256 characters) matched against each line of the log in place of the default patterns: --- FAIL, panic:, npm ERR!, npm error, Traceback, FAILED and ERROR: Job failed"`
 }
 
 // TraceOutput holds the trace (log) of a CI/CD job, the end of it when it
 // is longer than one response carries. Truncated is set when anything was
 // left out, and OmittedBytes counts the bytes of the log, as GitLab stores
 // it with the runner's markup and timestamps, that come before the part
-// returned.
+// returned, or before the part searched when FailureSearch is set: a read
+// with around_failures answers the lines around the failures it found in
+// FailureSearch and leaves Trace empty.
 type TraceOutput struct {
 	toolutil.HintableOutput
-	JobID        int64  `json:"job_id"`
-	Trace        string `json:"trace"`
-	Truncated    bool   `json:"truncated"`
-	OmittedBytes int    `json:"omitted_bytes,omitempty"`
+	JobID         int64               `json:"job_id"`
+	Trace         string              `json:"trace"`
+	Truncated     bool                `json:"truncated"`
+	OmittedBytes  int                 `json:"omitted_bytes,omitempty"`
+	FailureSearch *TraceFailureSearch `json:"failure_search,omitempty"`
 }
 
 // Trace retrieves the log of a CI/CD job via the GitLab Jobs trace API
@@ -249,6 +255,10 @@ type TraceOutput struct {
 // most ([logTail]), reading only the end of the log ([traceTail]). It used to
 // return the first [maxTraceBytes], and a job's failure is almost always at
 // the end of its log.
+//
+// With around_failures it answers instead the lines around each line of the
+// same text that matches a failure pattern ([searchFailures]), searched over
+// the part of the log the tail is cut from ([tracePart]).
 func Trace(ctx context.Context, client *gitlabclient.Client, input TraceInput) (TraceOutput, error) {
 	if err := ctx.Err(); err != nil {
 		return TraceOutput{}, err
@@ -263,6 +273,13 @@ func Trace(ctx context.Context, client *gitlabclient.Client, input TraceInput) (
 	if input.TailLines < 0 || input.TailLines > maxTraceTailLines {
 		return TraceOutput{}, fmt.Errorf("%s: tail_lines must be between 1 and %d, or left out for the whole log", toolJobTrace, maxTraceTailLines)
 	}
+	var failure *regexp.Regexp
+	if input.AroundFailures || input.FailurePattern != "" {
+		var err error
+		if failure, err = failurePattern(input); err != nil {
+			return TraceOutput{}, err
+		}
+	}
 
 	reader, _, err := client.GL().Jobs.GetTraceFile(string(input.ProjectID), input.JobID, gl.WithContext(ctx))
 	if err != nil {
@@ -274,6 +291,10 @@ func Trace(ctx context.Context, client *gitlabclient.Client, input TraceInput) (
 			"verify job_id; trace logs are unavailable if the job has not started yet or its logs have been erased/expired")
 	}
 
+	if failure != nil {
+		return traceFailures(ctx, reader, input.JobID, failure, traceWindowBytes)
+	}
+
 	log, omitted := traceTail(reader, input.TailLines, traceWindowBytes)
 	return TraceOutput{
 		JobID:        input.JobID,
@@ -281,6 +302,27 @@ func Trace(ctx context.Context, client *gitlabclient.Client, input TraceInput) (
 		Truncated:    omitted > 0,
 		OmittedBytes: omitted,
 	}, nil
+}
+
+// tracePart reads the last window bytes of the log r holds and strips them
+// of the runner's markup ([toolutil.ScanLogMarkup]). It returns the stripped
+// part, where it starts in the log, and where in the part's text the first
+// line that begins inside the part begins ([firstLineInside]), which is 0
+// when the part is the whole log: the text from there on is the end of the
+// log as stripping the whole log gives it.
+//
+// client-go hands the body back already read, so its size is known and the
+// read cannot fail.
+func tracePart(r *bytes.Reader, window int) (part toolutil.LogText, start, from int) {
+	size := int(r.Size())
+	start = max(size-window, 0)
+	buf := make([]byte, size-start)
+	_, _ = r.ReadAt(buf, int64(start)) // a bytes.Reader holding size bytes fills buf whole
+	part = toolutil.ScanLogMarkup(string(buf))
+	if start > 0 {
+		from = firstLineInside(part, len(buf))
+	}
+	return part, start, from
 }
 
 // traceTail returns the end of the log r holds as [Trace] returns it, and
@@ -301,19 +343,8 @@ func Trace(ctx context.Context, client *gitlabclient.Client, input TraceInput) (
 // comes before it is counted as left out. The offset of the end returned is
 // mapped back to the log by [toolutil.LogText.RawOffset], which reads the
 // line it falls in and not the part again.
-//
-// client-go hands the body back already read, so its size is known and the
-// read cannot fail.
 func traceTail(r *bytes.Reader, tailLines, window int) (log string, omitted int) {
-	size := int(r.Size())
-	start := max(size-window, 0)
-	buf := make([]byte, size-start)
-	_, _ = r.ReadAt(buf, int64(start)) // a bytes.Reader holding size bytes fills buf whole
-	part := toolutil.ScanLogMarkup(string(buf))
-	from := 0
-	if start > 0 {
-		from = firstLineInside(part, len(buf))
-	}
+	part, start, from := tracePart(r, window)
 	text := part.Text[from:]
 	log = text
 	if tailLines > 0 {
