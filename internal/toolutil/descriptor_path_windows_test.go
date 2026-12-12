@@ -279,10 +279,11 @@ func ramDisk(t *testing.T) string {
 			return exec.CommandContext(ctx, "imdisk", "-a", "-s", "64M", "-m", drive, "-p", "/fs:ntfs /q /y")
 		},
 		func(ctx context.Context, drive string) *exec.Cmd {
-			// -R rather than -D: a scanner still holding a handle on the
+			// -D rather than -d: a scanner still holding a handle on the
 			// volume would refuse the graceful removal, and nothing on a
-			// test's RAM disk is kept.
-			return exec.CommandContext(ctx, "imdisk", "-R", "-m", drive)
+			// test's RAM disk is kept. -R, the emergency removal, takes a
+			// unit number only and refuses a drive letter.
+			return exec.CommandContext(ctx, "imdisk", "-D", "-m", drive)
 		})
 }
 
@@ -416,27 +417,44 @@ func mappedDrive(t *testing.T, share string) string {
 // The test skips when no letter is free or the command fails for the free one:
 // the letter is not the cause then, and every other letter would fail the same
 // way (net use waiting seconds on a share it cannot map), so nothing is gained
-// by trying them; kind names the drive in the skip.
+// by trying them; kind names the drive in the skip. A mount that fails after
+// it took the letter (ImDisk attaches the disk before it runs the formatter,
+// and leaves it attached when the formatter cannot start) is unmounted before
+// the skip: the letter was free before the command, so it is this test's.
 func driveLetterFor(t *testing.T, kind string, mount, unmount func(ctx context.Context, drive string) *exec.Cmd) string {
 	t.Helper()
 	inUse, err := windows.GetLogicalDrives()
 	if err != nil {
 		t.Skipf("GetLogicalDrives: %v; cannot pick a free letter to make %s drive with", err, kind)
 	}
+	// t.Context() is already canceled when a cleanup runs.
+	remove := func(drive string) error {
+		unmounted := unmount(context.Background(), drive)
+		if out, unmountErr := unmounted.CombinedOutput(); unmountErr != nil {
+			return fmt.Errorf("%s: %w: %s", unmounted, unmountErr, out)
+		}
+		return nil
+	}
 	for letter := 'Z'; letter >= 'H'; letter-- {
-		if inUse&(uint32(1)<<(letter-'A')) != 0 {
+		bit := uint32(1) << (letter - 'A')
+		if inUse&bit != 0 {
 			continue
 		}
 		drive := string(letter) + ":"
 		mounted := mount(t.Context(), drive)
 		if out, mountErr := mounted.CombinedOutput(); mountErr != nil {
-			t.Skipf("cannot make %s drive: %s: %v: %s", kind, mounted, mountErr, out)
+			left := ""
+			if now, nowErr := windows.GetLogicalDrives(); nowErr == nil && now&bit != 0 {
+				left = "; the drive it left was removed"
+				if removeErr := remove(drive); removeErr != nil {
+					left = "; the drive it left could not be removed: " + removeErr.Error()
+				}
+			}
+			t.Skipf("cannot make %s drive: %s: %v: %s%s", kind, mounted, mountErr, out, left)
 		}
 		t.Cleanup(func() {
-			// t.Context() is already canceled when a cleanup runs.
-			unmounted := unmount(context.Background(), drive)
-			if out, unmountErr := unmounted.CombinedOutput(); unmountErr != nil {
-				t.Errorf("%s: %v: %s", unmounted, unmountErr, out)
+			if removeErr := remove(drive); removeErr != nil {
+				t.Error(removeErr)
 			}
 		})
 		return drive

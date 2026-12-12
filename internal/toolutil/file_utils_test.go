@@ -2356,11 +2356,14 @@ func TestOpenedOutsideRoots_AVolumeThatCannotNameAHandle_AsksTheRoot(t *testing.
 	upload := filepath.Join(inner, "upload.bin")
 	serials := map[string]uint32{root: 1, inner: 2, other: 3}
 	onVolumes := func(r string) heldRoot { return heldRoot{path: r, serial: serials[r]} }
+	// A root whose volume was not told carries a serial no file is on, so a
+	// comparison asked of it is caught below rather than read as a refusal.
+	const untoldSerial = 0xBAD
 	untoldAtHold := func(untold string) func(string) heldRoot {
 		return func(r string) heldRoot {
 			held := onVolumes(r)
 			if r == untold {
-				held.serial, held.serialErr = 0, errVolumeUntoldForTest
+				held.serial, held.serialErr = untoldSerial, errVolumeUntoldForTest
 			}
 			return held
 		}
@@ -2437,12 +2440,7 @@ func TestOpenedOutsideRoots_AVolumeThatCannotNameAHandle_AsksTheRoot(t *testing.
 		t.Run(tc.name, func(t *testing.T) {
 			replaceForTest(t, &openedPath, func(*os.File) (string, bool, error) { return "", false, errVolumeCannotName })
 			replaceForTest(t, &readRoot, tc.held)
-			replaceForTest(t, &onRootVolume, func(_ *os.File, rootSerial uint32) (bool, error) {
-				if tc.fileErr != nil {
-					return false, tc.fileErr
-				}
-				return rootSerial == tc.fileSerial, nil
-			})
+			replaceForTest(t, &onRootVolume, fileOnVolume(t, tc.fileSerial, tc.fileErr, untoldSerial))
 			opened, outside, err := openedOutsideRoots(nil, upload, holdRoots(tc.roots))
 			if opened != "" || outside {
 				t.Errorf("openedOutsideRoots() = %q, %v; want nothing named and not outside", opened, outside)
@@ -2457,6 +2455,23 @@ func TestOpenedOutsideRoots_AVolumeThatCannotNameAHandle_AsksTheRoot(t *testing.
 				t.Errorf("openedOutsideRoots() error = %v, want one carrying the volume's answer and %q", err, tc.wantErr)
 			}
 		})
+	}
+}
+
+// fileOnVolume stands in for [onRootVolume] with a file on the volume whose
+// serial number is fileSerial, or whose volume answers fileErr, and reports a
+// comparison asked of untold, the serial a root carries when its volume was
+// not told when the roots were held, which must refuse without asking.
+func fileOnVolume(t *testing.T, fileSerial uint32, fileErr error, untold uint32) func(*os.File, uint32) (bool, error) {
+	t.Helper()
+	return func(_ *os.File, rootSerial uint32) (bool, error) {
+		if rootSerial == untold {
+			t.Errorf("the file's volume was compared with that of a root whose volume was not told when the roots were held; want it refused without asking")
+		}
+		if fileErr != nil {
+			return false, fileErr
+		}
+		return rootSerial == fileSerial, nil
 	}
 }
 
@@ -2642,8 +2657,8 @@ func uploadAnswered(t *testing.T, f *os.File, err error, wantErr string) {
 		_ = f.Close()
 	}
 	if wantErr == "" {
-		if err != nil {
-			t.Errorf("OpenAndValidateFile() error = %v, want the upload", err)
+		if !handedOver || err != nil {
+			t.Errorf("OpenAndValidateFile() handed over a file = %v, error = %v; want the upload and no error", handedOver, err)
 		}
 		return
 	}
