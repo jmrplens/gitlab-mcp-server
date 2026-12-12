@@ -126,7 +126,6 @@ func TestStaleDeclarations_EveryWayADeclarationFails_IsNamed(t *testing.T) {
 // so the list empties as the lots land.
 var categoriesAwaitingRows = []string{
 	categoryClientProtocol,  // L08: the NuGet v2 $filter and id
-	categoryOtherCredential, // L07: job_token on the artifact routes
 }
 
 // TestParamDeclarations_EveryEntryNamesACategoryAReasonAndOneParam verifies

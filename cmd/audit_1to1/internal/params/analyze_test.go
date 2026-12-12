@@ -585,6 +585,46 @@ func TestRecordedByRoute_TwoPackagesRecordingOneRoute_KeepEachOthersParams(t *te
 	}
 }
 
+// TestRecordedByRoute_AFormatSuffix_IsTheRouteSentItsFormat verifies a
+// recorded path whose last segment carries a suffix no route spells, as
+// client-go's StreamArchive sends GET .../repository/archive.zip, is joined to
+// the route Grape mounts with its optional (.:format), with format recorded
+// beside the query, and that a path a route spells as it is, a placeholder's
+// extension, a trailing dot and a path no route spells either way are not.
+func TestRecordedByRoute_AFormatSuffix_IsTheRouteSentItsFormat(t *testing.T) {
+	index := apilive.NewRouteIndex([]apilive.Route{
+		{Method: "GET", Path: apilive.EndpointPrefix + "/projects/:id/repository/archive"},
+		{Method: "GET", Path: apilive.EndpointPrefix + "/projects/:id/repository/files/:file_path"},
+		{Method: "GET", Path: apilive.EndpointPrefix + "/widgets/latest.json"},
+	})
+	cases := []struct {
+		name, path string
+		route      string
+		want       []string
+	}{
+		{name: "zip", path: "/projects/:project_id/repository/archive.zip", route: "GET /projects/:id/repository/archive", want: []string{"format", "sha"}},
+		{name: "tar.gz", path: "/projects/:project_id/repository/archive.tar.gz", route: "GET /projects/:id/repository/archive", want: []string{"format", "sha"}},
+		{name: "placeholder", path: "/projects/:project_id/repository/files/README.md", route: "GET /projects/:id/repository/files/:file_path", want: []string{"sha"}},
+		{name: "spelled", path: "/widgets/latest.json", route: "GET /widgets/latest.json", want: []string{"sha"}},
+		{name: "trailing dot", path: "/projects/:project_id/repository/archive.", route: ""},
+		{name: "unknown", path: "/projects/:project_id/repository/blame.zip", route: ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := recordedByRoute([]requestinventory.Row{{Kind: requestinventory.KindREST, Method: "GET", Path: tc.path, Query: []string{"sha"}}}, index)
+			if tc.route == "" {
+				if len(got) != 0 {
+					t.Errorf("recorded = %v, want the path joined to no route", got)
+				}
+				return
+			}
+			if keys := sortedKeys(got[tc.route]); !slices.Equal(keys, tc.want) || len(got) != 1 {
+				t.Errorf("recorded = %v, want %s carrying %v", got, tc.route, tc.want)
+			}
+		})
+	}
+}
+
 // TestRun_AParamAnInputCouldOfferAndNoneDoes_FailsTheGate is step 1 of issue
 // 1599: a not_offered finding no declaration answers fails the gate, since an
 // input can offer that param today. In the "v3.38.0" state the stand-in's
@@ -765,7 +805,8 @@ func TestRun_Repository_GateIsGreen(t *testing.T) {
 // twelve of them on every list, the deployment filters and environment on the
 // three ListMergeRequestsOptions and ListGroupMergeRequestsOptions serve, in
 // on the project's, and source_project_id on the group's alone, and
-// source_project_id stays unmodeled on the other three. So does it model a
+// source_project_id stays unmodeled on the other three, where it is declared
+// upstream. So does it model a
 // project edit's three duo_* flags (v3.36.0), a registry repository read's
 // size, the service account's external flag, the twenty-one plan limits
 // beside the package file sizes, and the three other list types a group
@@ -783,10 +824,11 @@ func TestRun_Repository_GateIsGreen(t *testing.T) {
 // not[author_id], the former declared upstream under the not container lot
 // L06 of issue 1599 judges; a release read's include_html_description, which
 // GetRelease, taking no options, cannot send and the redirect
-// release.get_latest follows to the route does not either; and a protected
-// environment's approval rule id, nested under the approval_rules the
-// inventory records, which EnvironmentApprovalRuleOptions does not model. The
-// four duo flags a create drops are declared.
+// release.get_latest follows to the route does not either, declared
+// upstream; and a protected environment's approval rule id, nested under the
+// approval_rules the inventory records, which EnvironmentApprovalRuleOptions
+// does not model, declared as one the create does not apply. The four duo
+// flags a create drops are declared.
 //
 // The custom header keys of a project hook are carried by the struct its raw
 // request sends: on the add, whose recorded body carries custom_headers,
@@ -984,7 +1026,7 @@ func witnessCases() []witnessCase {
 	}
 	cases = append(cases, want{"PUT /application/settings", "search_rate_limit_allowlist_raw", ClassNotOffered, categoryMapInput})
 	for _, route := range []string{"GET /merge_requests", "GET /projects/:id/merge_requests", "GET /projects/:id/deployments/:deployment_id/merge_requests"} {
-		cases = append(cases, want{route, "source_project_id", ClassUnmodeled, ""})
+		cases = append(cases, want{route, "source_project_id", ClassUnmodeled, categoryUpstream})
 	}
 	for _, route := range []string{"POST /hooks", "PUT /hooks/:hook_id"} {
 		cases = append(cases, want{route, "url_variables", ClassUnmodeled, ""}, want{route, "custom_headers", ClassUnmodeled, ""})
@@ -1005,8 +1047,8 @@ func witnessCases() []witnessCase {
 		}
 	}
 	cases = append(cases,
-		want{"GET /projects/:id/releases/:tag_name", "include_html_description", ClassUnmodeled, ""},
-		want{"POST /projects/:id/protected_environments", "approval_rules[id]", ClassUnmodeled, ""},
+		want{"GET /projects/:id/releases/:tag_name", "include_html_description", ClassUnmodeled, categoryUpstream},
+		want{"POST /projects/:id/protected_environments", "approval_rules[id]", ClassUnmodeled, categoryDeclaredNotApplied},
 	)
 	return cases
 }
