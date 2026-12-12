@@ -48,6 +48,7 @@ func fullRecord() Document {
 			},
 			KeysetRoutes:         112,
 			AuthenticatingRoutes: 113,
+			ValuedParams:         114,
 		},
 		Entities: map[string]Entity{
 			"API::Entities::Project": {Fields: []Field{
@@ -74,7 +75,9 @@ func fullRecord() Document {
 			Entity:  "API::Entities::Project",
 			Summary: "List projects",
 			Params: map[string]Param{
-				"page": {Required: true, Type: "Integer", Default: "1", Desc: "the page wanted"},
+				"page":     {Required: true, Type: "Integer", Default: "1", Desc: "the page wanted"},
+				"order_by": {Type: "String", Values: []string{"id", "name"}},
+				"per_page": {Type: "Integer", ValuesRule: "1..100"},
 			},
 			Authorization: &RouteAuthorization{
 				Permissions:   []string{"read_project"},
@@ -619,7 +622,7 @@ func TestWrite_TheRecordSpellsEveryFieldTheWayItsReadersExpect(t *testing.T) {
 	}
 
 	want := `{
- "schema_version": 7,
+ "schema_version": 8,
  "note": "taken from a booted instance, not from its source",
  "source": {
   "image": "gitlab/gitlab-ee:19.3.1-ee.0",
@@ -644,7 +647,8 @@ func TestWrite_TheRecordSpellsEveryFieldTheWayItsReadersExpect(t *testing.T) {
   "graphql_declared_mutations": 110,
   "graphql_undeclared_mutations": 111,
   "keyset_routes": 112,
-  "authenticating_routes": 113
+  "authenticating_routes": 113,
+  "valued_params": 114
  },
  "entities": {
   "API::Entities::Broken": {
@@ -685,11 +689,22 @@ func TestWrite_TheRecordSpellsEveryFieldTheWayItsReadersExpect(t *testing.T) {
    "entity": "API::Entities::Project",
    "summary": "List projects",
    "params": {
+    "order_by": {
+     "type": "String",
+     "values": [
+      "id",
+      "name"
+     ]
+    },
     "page": {
      "required": true,
      "type": "Integer",
      "default": "1",
      "desc": "the page wanted"
+    },
+    "per_page": {
+     "type": "Integer",
+     "values_rule": "1..100"
     }
    },
    "authorization": {
@@ -956,5 +971,43 @@ func TestWrite_TheRecordSpellsEveryFieldTheWayItsReadersExpect(t *testing.T) {
 
 	if string(raw) != want {
 		t.Errorf("the record on disk is not spelled as its readers expect:\n got %s\nwant %s", raw, want)
+	}
+}
+
+// TestParam_Valued_IsASetOrARule verifies that a param declares a `values:`
+// when it carries a finite set or a rule the record could not list, and only
+// then: a description that names values is not a declaration GitLab checks.
+func TestParam_Valued_IsASetOrARule(t *testing.T) {
+	t.Parallel()
+	for _, testCase := range []struct {
+		name  string
+		param Param
+		want  bool
+	}{
+		{name: "a finite set", param: Param{Values: []string{"asc", "desc"}}, want: true},
+		{name: "a rule", param: Param{ValuesRule: "1..100"}, want: true},
+		{name: "neither, whatever the description says", param: Param{Desc: "asc or desc"}, want: false},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+			if got := testCase.param.Valued(); got != testCase.want {
+				t.Errorf("Valued() = %v, want %v", got, testCase.want)
+			}
+		})
+	}
+}
+
+// TestDocument_ValuedParams_CountsEveryRoutesDeclarations verifies that the
+// figure the floor reads counts a param once per route that declares it, and
+// skips a param that declares no values.
+func TestDocument_ValuedParams_CountsEveryRoutesDeclarations(t *testing.T) {
+	t.Parallel()
+	doc := Document{Routes: []Route{
+		{Params: map[string]Param{"sort": {Values: []string{"asc"}}, "page": {Type: "Integer"}}},
+		{Params: map[string]Param{"sort": {Values: []string{"asc"}}, "per_page": {ValuesRule: "1..100"}}},
+		{},
+	}}
+	if got := doc.ValuedParams(); got != 3 {
+		t.Errorf("ValuedParams() = %d, want 3", got)
 	}
 }

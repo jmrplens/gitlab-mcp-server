@@ -777,7 +777,7 @@ func TestNewOperationIndex_AnOptionalGroup_IsIndexedUnderEachSpelling(t *testing
 	for _, path := range []string{"/projects/:id/-/search", "/projects/:id/search", "/projects/:/-/search"} {
 		t.Run(path, func(t *testing.T) {
 			found, quality, _ := index.lookup("GET", path)
-			if quality != matchExact || found.Params["scope"] == (apilive.Param{}) {
+			if _, declared := found.Params["scope"]; quality != matchExact || !declared {
 				t.Errorf("lookup(GET %s) = %v %+v, want the search route exactly", path, quality, found)
 			}
 		})
