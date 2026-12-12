@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"io"
 	"net"
-	"net/http"
 	"strings"
 	"testing"
 	"time"
@@ -48,7 +47,7 @@ func TestSilentEndpoint_EveryRequest_WaitsOutItsDeadline(t *testing.T) {
 		t.Fatalf("SilentEndpoint() = %q, want a loopback http URL", url)
 	}
 	for i := range 2 {
-		client := &http.Client{Timeout: silentWait}
+		client := newClient(t, silentWait)
 		started := time.Now()
 		status, err := get(t, client, url+"/api/v4/user")
 		assertWaitedOut(t, fmt.Sprintf("request %d", i+1), status, err, time.Since(started))
