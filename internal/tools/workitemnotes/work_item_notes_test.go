@@ -76,6 +76,10 @@ func TestNotes_Requests_SendTheRouteAndPublishTheNote(t *testing.T) {
 			out, err := CreateNamespace(ctx, c, NamespaceCreateInput{NamespaceID: "my/group", WorkItemIID: 2, Body: "hello"})
 			return out.ID, err
 		}, want: recorded{method: http.MethodPost, path: "/api/v4/namespaces/my%2Fgroup/-/work_items/2/notes", body: `{"body":"hello"}`}},
+		{name: "namespace create with every field", call: func(ctx context.Context, c *gitlabclient.Client) (int64, error) {
+			out, err := CreateNamespace(ctx, c, NamespaceCreateInput{NamespaceID: "my/group", WorkItemIID: 2, Body: "hello", Internal: &internal, CreatedAt: "2026-01-15T10:00:00Z"})
+			return out.ID, err
+		}, want: recorded{method: http.MethodPost, path: "/api/v4/namespaces/my%2Fgroup/-/work_items/2/notes", body: `{"body":"hello","internal":true,"created_at":"2026-01-15T10:00:00Z"}`}},
 		{name: "project update", call: func(ctx context.Context, c *gitlabclient.Client) (int64, error) {
 			out, err := UpdateProject(ctx, c, UpdateInput{ProjectID: "42", WorkItemIID: 3, NoteID: 11, Body: "edited"})
 			return out.ID, err
@@ -145,6 +149,10 @@ func TestNotes_Lists_SendTheFiltersAndPublishTheCursor(t *testing.T) {
 			out, err := ListProject(ctx, c, ListInput{ProjectID: "42", WorkItemIID: 3, ListFilters: filters, PerPage: 1})
 			return len(out.Notes), out.Pagination.NextPageToken, err
 		}, want: recorded{path: "/api/v4/projects/42/-/work_items/3/notes", query: "activity_filter=only_comments&order_by=updated_at&per_page=1&sort=desc"}},
+		{name: "namespace", call: func(ctx context.Context, c *gitlabclient.Client) (int, string, error) {
+			out, err := ListNamespace(ctx, c, NamespaceListInput{NamespaceID: "g/p", WorkItemIID: 3, ListFilters: filters, PerPage: 1})
+			return len(out.Notes), out.Pagination.NextPageToken, err
+		}, want: recorded{path: "/api/v4/namespaces/g%2Fp/-/work_items/3/notes", query: "activity_filter=only_comments&order_by=updated_at&per_page=1&sort=desc"}},
 		{name: "namespace with a bare cursor", call: func(ctx context.Context, c *gitlabclient.Client) (int, string, error) {
 			out, err := ListNamespace(ctx, c, NamespaceListInput{NamespaceID: "g/p", WorkItemIID: 3, PageToken: "abc"})
 			return len(out.Notes), out.Pagination.NextPageToken, err

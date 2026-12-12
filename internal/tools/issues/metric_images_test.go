@@ -201,6 +201,31 @@ func TestUpdateMetricImage_Success_SendsOnlyWhatWasSet(t *testing.T) {
 	}
 }
 
+// TestUpdateMetricImage_LinkAndCaption_ReachTheBody holds the update to a
+// PUT whose JSON body carries both the link and the caption the caller set.
+func TestUpdateMetricImage_LinkAndCaption_ReachTheBody(t *testing.T) {
+	var body atomic.Value
+	mux := http.NewServeMux()
+	mux.HandleFunc("PUT "+metricImageRoute, func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		body.Store(string(raw))
+		testutil.RespondJSON(w, http.StatusOK, metricImageJSON)
+	})
+	client := testutil.NewTestClient(t, mux)
+
+	link, text := "https://example.com/dashboard", "Example website"
+	if _, err := UpdateMetricImage(t.Context(), client, MetricImageUpdateInput{ProjectID: "42", IssueIID: 10, MetricImageID: 23, URL: &link, URLText: &text}); err != nil {
+		t.Fatalf("UpdateMetricImage() error: %v", err)
+	}
+	var sent map[string]any
+	if err := json.Unmarshal([]byte(body.Load().(string)), &sent); err != nil {
+		t.Fatalf("decoding the body sent: %v", err)
+	}
+	if sent["url"] != link || sent["url_text"] != text {
+		t.Errorf("body = %v, want url %q and url_text %q", sent, link, text)
+	}
+}
+
 // TestDeleteMetricImage_Success_SendsTheDelete holds the delete to the route
 // GitLab mounts and to the 204 it answers.
 func TestDeleteMetricImage_Success_SendsTheDelete(t *testing.T) {

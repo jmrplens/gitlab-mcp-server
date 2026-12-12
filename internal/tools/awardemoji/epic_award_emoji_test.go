@@ -18,6 +18,7 @@ import (
 
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
 // epicAwardJSON is one award on an epic as GitLab answers it, a custom emoji
@@ -382,5 +383,39 @@ func TestEpicActionSpecs_Metadata(t *testing.T) {
 	noteIdentifier := epicNoteEmojiNotFound(map[string]any{"award_id": 7, "note_id": 9, "epic_iid": 2, "full_path": "g"}).Identifier
 	if !strings.Contains(identifier, "epic IID 2") || !strings.Contains(noteIdentifier, "note 9") {
 		t.Errorf("not-found identifiers = %q, %q", identifier, noteIdentifier)
+	}
+}
+
+// TestEpicAwardEmoji_Lists_SendThePageAndPerPage holds both epic award lists
+// to sending the page and the page size the caller asked for, the only params
+// their routes declare.
+func TestEpicAwardEmoji_Lists_SendThePageAndPerPage(t *testing.T) {
+	page := toolutil.PaginationInput{Page: 3, PerPage: 4}
+	tests := []struct {
+		name string
+		path string
+		call func(context.Context, *gitlabclient.Client) (ListOutput, error)
+	}{
+		{name: "epic", path: "/api/v4/groups/my%2Fgroup/epics/2/award_emoji", call: func(ctx context.Context, c *gitlabclient.Client) (ListOutput, error) {
+			return ListEpicAwardEmoji(ctx, c, EpicListInput{FullPath: "my/group", EpicIID: 2, PaginationInput: page})
+		}},
+		{name: "epic note", path: "/api/v4/groups/my%2Fgroup/epics/2/notes/9/award_emoji", call: func(ctx context.Context, c *gitlabclient.Client) (ListOutput, error) {
+			return ListEpicNoteAwardEmoji(ctx, c, EpicNoteListInput{FullPath: "my/group", EpicIID: 2, NoteID: 9, PaginationInput: page})
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var sent atomic.Value
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				sent.Store(r.URL.EscapedPath() + "?" + r.URL.RawQuery)
+				testutil.RespondJSONWithPagination(w, http.StatusOK, `[`+epicAwardJSON+`]`, testutil.PaginationHeaders{Page: "3", PerPage: "4", Total: "9", TotalPages: "3"})
+			}))
+			if _, err := tt.call(t.Context(), client); err != nil {
+				t.Fatalf("error = %v", err)
+			}
+			if got, want := sent.Load(), tt.path+"?page=3&per_page=4"; got != want {
+				t.Errorf("request = %v, want %s", got, want)
+			}
+		})
 	}
 }
