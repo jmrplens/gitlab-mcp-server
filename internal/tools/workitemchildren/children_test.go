@@ -172,6 +172,9 @@ func TestReorder_SendsTheChildAndTheSibling(t *testing.T) {
 		{name: "project before", call: func(ctx context.Context, c *gitlab.Client) (Output, error) {
 			return ReorderProject(ctx, c, ProjectReorderInput{ProjectWorkItem: project, ChildID: 101, MoveBeforeID: 102})
 		}, path: "/api/v4/projects/g%2Fp/-/work_items/2/children/101", body: `{"move_before_id":102}`},
+		{name: "project after", call: func(ctx context.Context, c *gitlab.Client) (Output, error) {
+			return ReorderProject(ctx, c, ProjectReorderInput{ProjectWorkItem: project, ChildID: 101, MoveAfterID: 103})
+		}, path: "/api/v4/projects/g%2Fp/-/work_items/2/children/101", body: `{"move_after_id":103}`},
 		{name: "namespace after", call: func(ctx context.Context, c *gitlab.Client) (Output, error) {
 			return ReorderNamespace(ctx, c, NamespaceReorderInput{NamespaceWorkItem: namespace, ChildID: 101, MoveAfterID: 103})
 		}, path: "/api/v4/namespaces/g%2Fp/-/work_items/2/children/101", body: `{"move_after_id":103}`},
