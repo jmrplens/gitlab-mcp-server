@@ -13,7 +13,7 @@
 	analyze analyze-fix analyze-report install-tools \
 	audit-output audit-tokens audit-tools audit-surface-quality check-surface-quality check-spec-conditions audit-metrics audit-dynamic-aliases audit-test-names audit-godocs audit-godocs-check check-godocs fix-godocs \
 	audit-catalog-first \
-	audit-struct-completeness audit-action-coverage audit-1to1 audit-1to1-sdk audit-1to1-enums audit-1to1-paths audit-1to1-paths-report audit-1to1-paths-e2e audit-1to1-grants audit-1to1-grants-report audit-1to1-required audit-1to1-required-report audit-1to1-params audit-1to1-params-report audit-1to1-routes audit-1to1-routes-report audit-1to1-validate-docs gen-audit-1to1-baseline check-audit-1to1-baseline audit-1to1-issues audit-edition-tier \
+	audit-struct-completeness audit-action-coverage audit-1to1 audit-1to1-sdk audit-1to1-enums audit-1to1-enum-routes audit-1to1-paths audit-1to1-paths-report audit-1to1-paths-e2e audit-1to1-grants audit-1to1-grants-report audit-1to1-required audit-1to1-required-report audit-1to1-params audit-1to1-params-report audit-1to1-routes audit-1to1-routes-report audit-1to1-validate-docs gen-audit-1to1-baseline check-audit-1to1-baseline audit-1to1-issues audit-edition-tier \
 	audit-discovery audit-discovery-check audit-e2e-gaps audit-e2e-coverage e2e-go-coverage e2e-support-coverage e2e-support-coverage-record check-e2e-support-coverage check-e2e-static audit-gateway-chars check-gateway-chars check-test-file-names audit-test-subtests check-test-subtests check-supply-chain \
 	e2e-coverage-record e2e-coverage-record-ce e2e-coverage-record-ee e2e-coverage-record-render check-e2e-coverage-record check-e2e-coverage-page \
 	audit-md-escaping check-md-escaping \
@@ -1500,7 +1500,7 @@ analyze:
 	run_check "[35/40] person-facing text from the catalog" go run ./cmd/audit_i18n/ -check; \
 	run_check "[36/40] the OpenVEX document against the dependency set" go run ./cmd/audit_vex/ -tags $(GO_ANALYSIS_TAGS) $(GO_ANALYSIS_PKGS); \
 	run_check "[37/40] SDK parity at the pinned client-go" go run ./cmd/audit_1to1/ -scope=sdk -gaps-only; \
-	run_check "[38/40] enum values (R-ENUM)" go run ./cmd/audit_1to1/ -scope=enums -gaps-only; \
+	run_check "[38/40] enum values, client-go's and the routes' (R-ENUM)" $(MAKE) --no-print-directory audit-1to1-enums audit-1to1-enum-routes; \
 	run_check "[39/40] report-only 1:1 findings against the committed baseline" go run ./cmd/audit_1to1/ -check-baseline; \
 	run_check "[40/40] discovery metadata (META-001)" go run ./cmd/audit_discovery_completeness/ -gaps-only -check; \
 	echo "============================================================"; \
@@ -2416,6 +2416,18 @@ audit-1to1-routes-report:
 audit-1to1-enums:
 	go run ./cmd/audit_1to1/ -scope=enums -gaps-only
 
+## audit-1to1-enum-routes: the route half of R-ENUM. Every string enum an action's
+## input publishes, held to the values Grape declares with `values:` on each route the
+## request record says the action sends, as the live record (schema 8) holds them. It
+## FAILS on a difference no declaration of cmd/audit_1to1/internal/enums/route_declarations.go
+## answers (tracked with its issue, deliberate with its reason, or a route the field is
+## not sent to) and on a declaration that answers nothing. Without -gaps-only it also
+## lists the fields offered as a free string whose route declares a finite set. It reads
+## the committed request record, so CI runs it under the FRESHNESS deferral with R-GRANT;
+## step 38 of make analyze runs it after audit-1to1-enums.
+audit-1to1-enum-routes:
+	go run ./cmd/audit_1to1/ -scope=enum-routes -gaps-only
+
 ## audit-1to1-validate-docs: verify every doc/api citation behind the 1:1 adjudication tables is
 ## still fetchable from gitlab-org/gitlab's master. It needs the network, so it is not a step of
 ## make analyze; .github/workflows/upstream-drift.yml runs it every week.
@@ -2944,8 +2956,10 @@ gen-api-live:
 ## parameter, and the probe of GitLab's paginators) that is missing, too small,
 ## unreadable or silent on a route declaring a cursor, has an authentication
 ## half (where each route's code refuses an anonymous request) that is too small,
-## covers every route or holds a site a reader would misread, or is past the
-## shared staleness window (cmd/internal/provenance).
+## covers every route or holds a site a reader would misread, has a values half
+## (the set or rule each param's Grape `values:` declares) that is too small or
+## gives one param both, or is past the shared staleness window
+## (cmd/internal/provenance).
 ## No Docker and no network, so it is a gate.
 check-api-live:
 	go run ./cmd/gen_api_live/ -check

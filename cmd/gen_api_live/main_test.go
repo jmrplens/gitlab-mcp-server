@@ -55,6 +55,10 @@ func wholeEnough() dumped {
 		if i <= minAuthenticatingRoutes {
 			route.Authentication = authenticationSite(i)
 		}
+		// The last routes, which no keyset or authentication case edits.
+		if i >= minRoutes-minValuedParams {
+			route.Params = map[string]apilive.Param{"order_by": {Type: "String", Values: []string{"id", "name"}}}
+		}
 		payload.Routes = append(payload.Routes, route)
 	}
 	for i := range minFeatures + 1 {
@@ -173,6 +177,7 @@ func writeRecordEdited(t *testing.T, dir string, payload dumped, retrievedAt str
 	doc.Source.AuthorizationCounts = doc.CountAuthorization()
 	doc.Source.KeysetRoutes = doc.KeysetRoutes()
 	doc.Source.AuthenticatingRoutes = doc.AuthenticatingRoutes()
+	doc.Source.ValuedParams = doc.ValuedParams()
 	edit(&doc.Source)
 	if err := apilive.Write(dir, doc); err != nil {
 		t.Fatalf("write the fixture: %v", err)
@@ -678,7 +683,8 @@ func TestReport_ARecordWithNoPublicSet_SaysWhyOnALineOfItsOwn(t *testing.T) {
 		"gen_api_live: " + doc.Source.AuthorizationCounts.String() + "\n" +
 		"gen_api_live: 1 routes reach a keyset paginator, 0 of them only behind a feature flag GitLab ships off\n" +
 		"gen_api_live: 2 routes refuse an anonymous request before they serve, and no public project or group serves " +
-		"them to a fine-grained token its grant does not cover\n"
+		"them to a fine-grained token its grant does not cover\n" +
+		"gen_api_live: 0 params declare a values: set and 0 a values: rule (a range or a lambda)\n"
 
 	for _, testCase := range []struct {
 		name   string
@@ -832,6 +838,7 @@ func TestRunCheck_ASourceBlockThatDisagreesWithWhatTheRecordHolds_IsRefused(t *t
 	authorization := counted.CountAuthorization()
 	keysetRoutes := counted.KeysetRoutes()
 	authenticatingRoutes := counted.AuthenticatingRoutes()
+	valuedParams := counted.ValuedParams()
 	refusal := func(differing string) string {
 		return "the live API record cannot be rested on:\n  its source block disagrees with what it holds (" + differing +
 			"): the figures this gate reports would not be the record's, and only a regeneration writes them (make gen-api-live)"
@@ -875,6 +882,10 @@ func TestRunCheck_ASourceBlockThatDisagreesWithWhatTheRecordHolds_IsRefused(t *t
 		{
 			name: "the routes refusing an anonymous request", edit: func(s *apilive.Source) { s.AuthenticatingRoutes++ },
 			want: refusal(fmt.Sprintf("authenticating_routes says %d and it holds %d", authenticatingRoutes+1, authenticatingRoutes)),
+		},
+		{
+			name: "the params declaring a values:", edit: func(s *apilive.Source) { s.ValuedParams++ },
+			want: refusal(fmt.Sprintf("valued_params says %d and it holds %d", valuedParams+1, valuedParams)),
 		},
 		{
 			name: "every figure that differs is named, in the source block's order",
@@ -2315,7 +2326,8 @@ func TestRunMain_DispatchesOnItsFlagsAndReturnsTheExitCode(t *testing.T) {
 				wantStdout = "gen_api_live: " + doc.Source.String() + "\n" +
 					"gen_api_live: " + doc.Source.AuthorizationCounts.String() + "\n" +
 					"gen_api_live: " + keysetSummary(doc) + "\n" +
-					"gen_api_live: " + authenticationSummary(doc) + "\n"
+					"gen_api_live: " + authenticationSummary(doc) + "\n" +
+					"gen_api_live: " + valuesSummary(doc) + "\n"
 			}
 			if said := stdout(); said != wantStdout {
 				t.Errorf("stdout = %q, want %q", said, wantStdout)

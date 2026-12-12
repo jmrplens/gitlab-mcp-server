@@ -1,0 +1,535 @@
+// Copyright (c) 2026 José M. Requena Plens
+// SPDX-License-Identifier: MIT
+
+package enums
+
+import (
+	"encoding/json"
+	"errors"
+	"reflect"
+	"strings"
+	"testing"
+
+	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/internal/actionrequests"
+	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/internal/apilive"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/actioncatalog"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
+)
+
+// liveRouteOf is a record route mounted under the API prefix.
+func liveRouteOf(method, path string, params map[string]apilive.Param) apilive.Route {
+	return apilive.Route{Method: method, Path: apilive.EndpointPrefix + path, Params: params}
+}
+
+// restRequest is a REST request of the request record, its placeholders
+// filled from the fields given as placeholder, field pairs.
+func restRequest(route string, placeholders ...string) actionrequests.RecordRequest {
+	request := actionrequests.RecordRequest{Kind: actionrequests.KindREST, Route: route}
+	for index := 0; index+1 < len(placeholders); index += 2 {
+		if request.Placeholders == nil {
+			request.Placeholders = map[string]string{}
+		}
+		request.Placeholders[placeholders[index]] = placeholders[index+1]
+	}
+	return request
+}
+
+// enumField is a published string field offering values, and freeText one
+// offering none.
+func enumField(values ...string) publishedField { return publishedField{enum: values, text: true} }
+
+var freeText = publishedField{text: true}
+
+// noTables is a run with nothing declared.
+var noTables = routeTables{values: map[valueKey]routeEnumDeclaration{}, notSent: map[routeKey]string{}}
+
+// TestInputFields_ReadsStringEnumsOfPropertiesAndListItems verifies what a
+// schema publishes: a string enum, sorted and without repeats; a list of
+// strings through its items; a nullable string by its first other type; and
+// nothing for an enum holding a value that is not a string.
+func TestInputFields_ReadsStringEnumsOfPropertiesAndListItems(t *testing.T) {
+	schema := map[string]any{"properties": map[string]any{
+		"sort":     map[string]any{"type": "string", "enum": []any{"desc", "asc", "asc"}},
+		"scopes":   map[string]any{"type": "array", "items": map[string]any{"type": "string", "enum": []string{"b", "a"}}},
+		"state":    map[string]any{"type": []any{"null", "string"}, "enum": []any{"opened"}},
+		"kind":     map[string]any{"type": []string{"null", "string"}},
+		"level":    map[string]any{"type": "integer", "enum": []any{float64(10), float64(20)}},
+		"mixed":    map[string]any{"type": "string", "enum": []any{"a", float64(1)}},
+		"search":   map[string]any{"type": "string"},
+		"empty":    map[string]any{"type": "string", "enum": []any{}},
+		"untyped":  map[string]any{},
+		"onlynull": map[string]any{"type": []any{"null", float64(3)}},
+		"broken":   "not a schema",
+	}}
+
+	got := inputFields(schema)
+
+	want := map[string]publishedField{
+		"sort":     {enum: []string{"asc", "desc"}, text: true},
+		"scopes":   {enum: []string{"a", "b"}, text: true},
+		"state":    {enum: []string{"opened"}, text: true},
+		"kind":     {text: true},
+		"level":    {},
+		"mixed":    {text: true},
+		"search":   {text: true},
+		"empty":    {text: true},
+		"untyped":  {},
+		"onlynull": {},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("inputFields =\n %#v\nwant\n %#v", got, want)
+	}
+	if fields := inputFields(map[string]any{}); len(fields) != 0 {
+		t.Errorf("inputFields of a schema without properties = %v, want none", fields)
+	}
+}
+
+// TestPublishedFields_TakesEachActionFromTheFirstCatalogHoldingIt verifies
+// that an action two catalogs hold is read once, from the first.
+func TestPublishedFields_TakesEachActionFromTheFirstCatalogHoldingIt(t *testing.T) {
+	first := map[string]any{"properties": map[string]any{"sort": map[string]any{"type": "string", "enum": []any{"asc"}}}}
+	second := map[string]any{"properties": map[string]any{"sort": map[string]any{"type": "string", "enum": []any{"desc"}}}}
+	built := []*actioncatalog.Catalog{
+		catalogWith(t, actioncatalog.Action{ID: "thing.list", Name: "list", Route: toolutil.ActionRoute{InputSchema: first}}),
+		catalogWith(t, actioncatalog.Action{ID: "thing.list", Name: "list", Route: toolutil.ActionRoute{InputSchema: second}}),
+	}
+
+	got := publishedFields(built)
+
+	if values := got["thing.list"]["sort"].enum; !reflect.DeepEqual(values, []string{"asc"}) {
+		t.Errorf("thing.list sort = %v, want the first catalog's [asc]", values)
+	}
+}
+
+// catalogWith is a catalog of one group holding the actions given.
+func catalogWith(t *testing.T, actions ...actioncatalog.Action) *actioncatalog.Catalog {
+	t.Helper()
+	group := actioncatalog.NewGroup(actioncatalog.GroupOptions{ToolName: "gitlab_thing"})
+	for _, action := range actions {
+		group.SetAction(action)
+	}
+	catalog := actioncatalog.NewCatalog()
+	if err := catalog.AddGroup(group); err != nil {
+		t.Fatalf("AddGroup: %v", err)
+	}
+	return catalog
+}
+
+// TestJudgeRouteEnums_EachShape_IsFiledWhereItBelongs walks the shapes a
+// published field and its routes can take, one case each, and holds the
+// whole report a case produces.
+func TestJudgeRouteEnums_EachShape_IsFiledWhereItBelongs(t *testing.T) {
+	routes := []apilive.Route{
+		liveRouteOf("GET", "/things", map[string]apilive.Param{
+			"sort":     {Values: []string{"name_asc", "name_desc"}},
+			"state":    {Values: []string{"opened", "closed", "all"}},
+			"per_page": {ValuesRule: "1..100"},
+			"search":   {Type: "String"},
+			"scope":    {Values: []string{"mine", "all"}},
+		}),
+		liveRouteOf("GET", "/things/:id", map[string]apilive.Param{"id": {Values: []string{"1", "2"}}}),
+		liveRouteOf("GET", "/lookup", map[string]apilive.Param{"sort": {Values: []string{"id"}}}),
+		liveRouteOf("GET", "/plain", map[string]apilive.Param{"sort": {}}),
+	}
+	list := func(fields map[string]publishedField) map[string]map[string]publishedField {
+		return map[string]map[string]publishedField{"thing.list": fields}
+	}
+	sending := func(requests ...actionrequests.RecordRequest) actionrequests.Record {
+		return actionrequests.Record{Actions: []actionrequests.RecordAction{{ID: "thing.list", Requests: requests}}}
+	}
+	finding := func(field, route string, routeValues, offered, missing, extra []string, declarations ...string) RouteFinding {
+		return RouteFinding{
+			Action: "thing.list", Field: field, Route: route, RouteValues: routeValues, Offered: offered,
+			Missing: missing, Extra: extra, Declarations: declarations,
+		}
+	}
+	tracked := routeEnumDeclaration{Category: categoryTracked, Issue: issueRouteEnums, Reason: "ordering"}
+	deliberate := routeEnumDeclaration{Category: categoryDeliberate, Reason: "older clients"}
+
+	for _, testCase := range []struct {
+		name   string
+		fields map[string]map[string]publishedField
+		record actionrequests.Record
+		tables routeTables
+		want   RouteReport
+	}{
+		{
+			name:   "an enum equal to its route's values is compared and files nothing",
+			fields: list(map[string]publishedField{"state": enumField("all", "closed", "opened")}),
+			record: sending(restRequest("GET /things")),
+			tables: noTables,
+			want:   RouteReport{Summary: RouteSummary{Fields: 1, Compared: 1}},
+		},
+		{
+			name:   "an enum differing from its route's values is a finding naming both sides",
+			fields: list(map[string]publishedField{"sort": enumField("asc", "desc")}),
+			record: sending(restRequest("GET /things")),
+			tables: noTables,
+			want: RouteReport{
+				Findings: []RouteFinding{finding("sort", "GET /things", []string{"name_asc", "name_desc"},
+					[]string{"asc", "desc"}, []string{"name_asc", "name_desc"}, []string{"asc", "desc"})},
+				Summary: RouteSummary{Fields: 1, Compared: 1, Findings: 1},
+			},
+		},
+		{
+			name:   "a declaration naming the whole field answers every value",
+			fields: list(map[string]publishedField{"sort": enumField("asc", "desc")}),
+			record: sending(restRequest("GET /things")),
+			tables: routeTables{values: map[valueKey]routeEnumDeclaration{{action: "thing.list", field: "sort", whole: true}: tracked}},
+			want: RouteReport{
+				Declared: []RouteFinding{finding("sort", "GET /things", []string{"name_asc", "name_desc"},
+					[]string{"asc", "desc"}, nil, nil, "tracked #1670: ordering")},
+				Summary: RouteSummary{Fields: 1, Compared: 1, Declared: 1},
+			},
+		},
+		{
+			name:   "a value declaration answers its value and leaves the rest a finding",
+			fields: list(map[string]publishedField{"state": enumField("opened")}),
+			record: sending(restRequest("GET /things")),
+			tables: routeTables{values: map[valueKey]routeEnumDeclaration{{action: "thing.list", field: "state", value: "all"}: deliberate}},
+			want: RouteReport{
+				Findings: []RouteFinding{finding("state", "GET /things", []string{"all", "closed", "opened"},
+					[]string{"opened"}, []string{"closed"}, nil, "deliberate: older clients")},
+				Summary: RouteSummary{Fields: 1, Compared: 1, Findings: 1},
+			},
+		},
+		{
+			name:   "value declarations answering every value, in either direction, file it as declared",
+			fields: list(map[string]publishedField{"scope": enumField("all", "everyone")}),
+			record: sending(restRequest("GET /things")),
+			tables: routeTables{values: map[valueKey]routeEnumDeclaration{
+				{action: "thing.list", field: "scope", value: "mine"}:     deliberate,
+				{action: "thing.list", field: "scope", value: "everyone"}: deliberate,
+			}},
+			want: RouteReport{
+				Declared: []RouteFinding{finding("scope", "GET /things", []string{"all", "mine"},
+					[]string{"all", "everyone"}, nil, nil, "deliberate: older clients")},
+				Summary: RouteSummary{Fields: 1, Compared: 1, Declared: 1},
+			},
+		},
+		{
+			name:   "a free string whose route declares a set is listed unpublished, not a finding",
+			fields: list(map[string]publishedField{"state": freeText}),
+			record: sending(restRequest("GET /things")),
+			tables: noTables,
+			want: RouteReport{
+				Unpublished: []UnpublishedField{{
+					Action: "thing.list", Field: "state", Route: "GET /things",
+					RouteValues: []string{"all", "closed", "opened"},
+				}},
+				Summary: RouteSummary{Unpublished: 1},
+			},
+		},
+		{
+			name: "an enum on a rule, on a param without values and on no route is counted apart",
+			fields: list(map[string]publishedField{
+				"per_page": enumField("20"), "search": enumField("x"), "absent": enumField("y"),
+				"level": {enum: []string{"1"}}, "page": freeText,
+			}),
+			record: sending(restRequest("GET /things")),
+			tables: noTables,
+			want:   RouteReport{Summary: RouteSummary{Fields: 3, RuleOnly: 1, Unvalued: 1, NotOnRoute: 1}},
+		},
+		{
+			name:   "a placeholder is held through the field that fills it, and a request is read once",
+			fields: list(map[string]publishedField{"thing_id": enumField("1", "2"), "id": enumField("9")}),
+			record: sending(restRequest("GET /things/:id", "id", "thing_id"), restRequest("GET /things/:id", "id", "thing_id")),
+			tables: noTables,
+			want:   RouteReport{Summary: RouteSummary{Fields: 2, Compared: 1, NotOnRoute: 1}},
+		},
+		{
+			name:   "an action the catalogs do not hold, a GraphQL request and an unrecorded route are skipped",
+			fields: list(map[string]publishedField{"sort": enumField("asc")}),
+			record: actionrequests.Record{Actions: []actionrequests.RecordAction{
+				{ID: "thing.gone", Requests: []actionrequests.RecordRequest{restRequest("GET /things")}},
+				{ID: "thing.list", Requests: []actionrequests.RecordRequest{
+					{Kind: actionrequests.KindGraphQL, Route: "GET /things"}, restRequest("GET /nowhere"),
+				}},
+			}},
+			tables: noTables,
+			want:   RouteReport{Summary: RouteSummary{Fields: 1, NotOnRoute: 1}},
+		},
+		{
+			name:   "a not-sent route is left out of the field's comparison",
+			fields: list(map[string]publishedField{"sort": enumField("name_asc", "name_desc")}),
+			record: sending(restRequest("GET /lookup"), restRequest("GET /things")),
+			tables: routeTables{notSent: map[routeKey]string{{action: "thing.list", field: "sort", route: "GET /lookup"}: "a lookup"}},
+			want:   RouteReport{Summary: RouteSummary{Fields: 1, Compared: 1}},
+		},
+		{
+			name:   "declarations answering nothing are stale, each named with its category",
+			fields: list(map[string]publishedField{"sort": enumField("x")}),
+			record: sending(restRequest("GET /plain")),
+			tables: routeTables{
+				values: map[valueKey]routeEnumDeclaration{
+					{action: "thing.list", field: "state", whole: true}: tracked,
+					{action: "thing.list", field: "sort", value: "id"}:  deliberate,
+				},
+				notSent: map[routeKey]string{
+					{action: "thing.list", field: "sort", route: "GET /plain"}:  "declares no values",
+					{action: "thing.list", field: "sort", route: "GET /absent"}: "not sent",
+				},
+			},
+			want: RouteReport{
+				Stale: []string{
+					"thing.list sort GET /absent (not-sent): the action does not send the route, or the route declares no values for the field",
+					"thing.list sort GET /plain (not-sent): the action does not send the route, or the route declares no values for the field",
+					`thing.list sort="id" (deliberate): answers no difference between the published enum and its routes' values`,
+					"thing.list state (tracked): answers no difference between the published enum and its routes' values",
+				},
+				Summary: RouteSummary{Fields: 1, NotOnRoute: 1, Stale: 4},
+			},
+		},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			got := judgeRouteEnums(testCase.fields, testCase.record, routes, testCase.tables)
+
+			want := testCase.want
+			want.SchemaVersion = got.SchemaVersion
+			if want.Findings == nil {
+				want.Findings = []RouteFinding{}
+			}
+			if want.Stale == nil {
+				want.Stale = []string{}
+			}
+			if !reflect.DeepEqual(got, want) {
+				t.Errorf("judgeRouteEnums =\n %+v\nwant\n %+v", got, want)
+			}
+		})
+	}
+}
+
+// TestJudgeRouteEnums_SeveralFindings_AreSortedByActionFieldAndRoute
+// verifies the order a report lists its findings and its unpublished fields
+// in, whatever order the record holds the actions in.
+func TestJudgeRouteEnums_SeveralFindings_AreSortedByActionFieldAndRoute(t *testing.T) {
+	routes := []apilive.Route{
+		liveRouteOf("GET", "/a", map[string]apilive.Param{"sort": {Values: []string{"id"}}, "state": {Values: []string{"x"}}}),
+		liveRouteOf("GET", "/b", map[string]apilive.Param{"sort": {Values: []string{"id"}}, "state": {Values: []string{"x"}}}),
+	}
+	fields := map[string]map[string]publishedField{
+		"b.list": {"sort": enumField("asc"), "state": freeText},
+		"a.list": {"sort": enumField("asc"), "state": freeText},
+	}
+	record := actionrequests.Record{Actions: []actionrequests.RecordAction{
+		{ID: "b.list", Requests: []actionrequests.RecordRequest{restRequest("GET /b"), restRequest("GET /a")}},
+		{ID: "a.list", Requests: []actionrequests.RecordRequest{restRequest("GET /b"), restRequest("GET /a")}},
+	}}
+
+	got := judgeRouteEnums(fields, record, routes, noTables)
+
+	var order []string
+	for _, finding := range got.Findings {
+		order = append(order, finding.Action+" "+finding.Route)
+	}
+	for _, field := range got.Unpublished {
+		order = append(order, field.Action+" "+field.Route+" unpublished")
+	}
+	want := []string{
+		"a.list GET /a", "a.list GET /b", "b.list GET /a", "b.list GET /b",
+		"a.list GET /a unpublished", "a.list GET /b unpublished", "b.list GET /a unpublished", "b.list GET /b unpublished",
+	}
+	if !reflect.DeepEqual(order, want) {
+		t.Errorf("order = %q, want %q", order, want)
+	}
+}
+
+// TestRouteDeclarations_EveryEntry_IsWellFormed holds the committed tables
+// to their shape: a tracked entry names its issue, a deliberate one names
+// none, every entry has a reason, and a not-sent entry names a route.
+func TestRouteDeclarations_EveryEntry_IsWellFormed(t *testing.T) {
+	tables := routeDeclarations()
+	if len(tables.values) == 0 || len(tables.notSent) == 0 {
+		t.Fatalf("the committed tables hold %d value and %d not-sent declarations, want both populated",
+			len(tables.values), len(tables.notSent))
+	}
+	for key, answer := range tables.values {
+		t.Run(key.String(), func(t *testing.T) {
+			if answer.Reason == "" {
+				t.Error("the declaration gives no reason")
+			}
+			switch answer.Category {
+			case categoryTracked:
+				if answer.Issue <= 0 {
+					t.Error("a tracked declaration names no issue")
+				}
+			case categoryDeliberate:
+				if answer.Issue != 0 || key.whole {
+					t.Errorf("a deliberate declaration names issue %d or the whole field (%v)", answer.Issue, key.whole)
+				}
+			default:
+				t.Errorf("category %q is none of the table's", answer.Category)
+			}
+		})
+	}
+	for key, reason := range tables.notSent {
+		if reason == "" || !strings.HasPrefix(key.route, "GET /") {
+			t.Errorf("not-sent %+v: reason %q, want a reason and a GET route", key, reason)
+		}
+	}
+}
+
+// TestRouteEnumDeclaration_String_NamesTheIssueOnlyWhenThereIsOne verifies
+// how a finding lists the declarations that answered it.
+func TestRouteEnumDeclaration_String_NamesTheIssueOnlyWhenThereIsOne(t *testing.T) {
+	for _, testCase := range []struct {
+		answer routeEnumDeclaration
+		want   string
+	}{
+		{answer: routeEnumDeclaration{Category: categoryTracked, Issue: 1670, Reason: "r"}, want: "tracked #1670: r"},
+		{answer: routeEnumDeclaration{Category: categoryDeliberate, Reason: "r"}, want: "deliberate: r"},
+	} {
+		t.Run(testCase.want, func(t *testing.T) {
+			if got := testCase.answer.String(); got != testCase.want {
+				t.Errorf("String() = %q, want %q", got, testCase.want)
+			}
+		})
+	}
+}
+
+// useRouteFixtures points every seam of RunRoutes at a fixture holding one
+// finding, one declared difference and one unpublished field.
+func useRouteFixtures(t *testing.T) {
+	t.Helper()
+	originals := struct {
+		record   func(string) (actionrequests.Record, error)
+		catalogs func() ([]*actioncatalog.Catalog, error)
+		live     func(string) (apilive.Document, error)
+		tables   func() routeTables
+	}{readRequestRecord, buildCatalogs, readLiveRecord, routeDeclarations}
+	t.Cleanup(func() {
+		readRequestRecord, buildCatalogs, readLiveRecord, routeDeclarations =
+			originals.record, originals.catalogs, originals.live, originals.tables
+	})
+	readRequestRecord = func(string) (actionrequests.Record, error) {
+		return actionrequests.Record{Actions: []actionrequests.RecordAction{
+			{ID: "thing.list", Requests: []actionrequests.RecordRequest{restRequest("GET /things")}},
+		}}, nil
+	}
+	schema := map[string]any{"properties": map[string]any{
+		"sort":  map[string]any{"type": "string", "enum": []any{"asc"}},
+		"state": map[string]any{"type": "string", "enum": []any{"open"}},
+		"scope": map[string]any{"type": "string"},
+	}}
+	buildCatalogs = func() ([]*actioncatalog.Catalog, error) {
+		return []*actioncatalog.Catalog{catalogWith(t, actioncatalog.Action{
+			ID: "thing.list", Name: "list", Route: toolutil.ActionRoute{InputSchema: schema},
+		})}, nil
+	}
+	readLiveRecord = func(string) (apilive.Document, error) {
+		return apilive.Document{Source: apilive.Source{Version: "19.6.1-ee"}, Routes: []apilive.Route{
+			liveRouteOf("GET", "/things", map[string]apilive.Param{
+				"sort": {Values: []string{"id"}}, "state": {Values: []string{"opened"}}, "scope": {Values: []string{"all"}},
+			}),
+		}}, nil
+	}
+	routeDeclarations = func() routeTables {
+		return routeTables{values: map[valueKey]routeEnumDeclaration{
+			{action: "thing.list", field: "state", whole: true}: {Category: categoryTracked, Issue: 1, Reason: "fixture"},
+		}}
+	}
+}
+
+// TestRunRoutes_AFixture_ReportsWhatTheGateDecides verifies the document
+// RunRoutes writes and the outcome it returns, with and without -gaps-only.
+func TestRunRoutes_AFixture_ReportsWhatTheGateDecides(t *testing.T) {
+	useRouteFixtures(t)
+	for _, testCase := range []struct {
+		name            string
+		opts            RouteOptions
+		wantUnpublished int
+	}{
+		{name: "the whole report lists the unpublished field", opts: RouteOptions{}, wantUnpublished: 1},
+		{name: "-gaps-only drops it", opts: RouteOptions{GapsOnly: true}, wantUnpublished: 0},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			content, clean, err := RunRoutes(t.TempDir(), testCase.opts)
+			if err != nil {
+				t.Fatalf("RunRoutes: %v", err)
+			}
+			if clean {
+				t.Error("RunRoutes = clean, want the finding to fail the gate")
+			}
+			var report RouteReport
+			if err = json.Unmarshal(content, &report); err != nil {
+				t.Fatalf("decode the report: %v", err)
+			}
+			if report.Release != "19.6.1-ee" || report.Requests != actionrequests.RecordPath ||
+				report.Record != "docs/development/gitlab-api-live.json" {
+				t.Errorf("report names release %q, requests %q and record %q", report.Release, report.Requests, report.Record)
+			}
+			if report.Summary.Findings != 1 || report.Summary.Declared != 1 || len(report.Unpublished) != testCase.wantUnpublished {
+				t.Errorf("summary %+v with %d unpublished, want one finding, one declared and %d unpublished",
+					report.Summary, len(report.Unpublished), testCase.wantUnpublished)
+			}
+			if !strings.HasSuffix(string(content), "}\n") {
+				t.Error("the report does not end with a newline")
+			}
+		})
+	}
+}
+
+// TestRunRoutes_ACleanFixture_PassesTheGate verifies that a run with nothing
+// left unanswered returns clean.
+func TestRunRoutes_ACleanFixture_PassesTheGate(t *testing.T) {
+	useRouteFixtures(t)
+	routeDeclarations = func() routeTables {
+		return routeTables{values: map[valueKey]routeEnumDeclaration{
+			{action: "thing.list", field: "state", whole: true}: {Category: categoryTracked, Issue: 1, Reason: "fixture"},
+			{action: "thing.list", field: "sort", whole: true}:  {Category: categoryTracked, Issue: 1, Reason: "fixture"},
+		}}
+	}
+
+	if _, clean, err := RunRoutes(t.TempDir(), RouteOptions{}); err != nil || !clean {
+		t.Errorf("RunRoutes = clean %v, error %v; want clean", clean, err)
+	}
+}
+
+// TestRunRoutes_AnInputItCannotRead_IsAnError verifies that each seam's
+// failure ends the run with an error naming what it could not read.
+func TestRunRoutes_AnInputItCannotRead_IsAnError(t *testing.T) {
+	boom := errors.New("boom")
+	for _, testCase := range []struct {
+		name     string
+		sabotage func()
+		want     string
+	}{
+		{name: "the request record", sabotage: func() {
+			readRequestRecord = func(string) (actionrequests.Record, error) { return actionrequests.Record{}, boom }
+		}, want: "boom"},
+		{name: "the live record", sabotage: func() {
+			readLiveRecord = func(string) (apilive.Document, error) { return apilive.Document{}, boom }
+		}, want: "read the live record: boom"},
+		{name: "the catalog", sabotage: func() {
+			buildCatalogs = func() ([]*actioncatalog.Catalog, error) { return nil, boom }
+		}, want: "build the action catalog: boom"},
+		{name: "the report", sabotage: func() {
+			original := marshalIndent
+			t.Cleanup(func() { marshalIndent = original })
+			marshalIndent = func(any, string, string) ([]byte, error) { return nil, boom }
+		}, want: "marshal report: boom"},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			useRouteFixtures(t)
+			testCase.sabotage()
+
+			content, clean, err := RunRoutes(t.TempDir(), RouteOptions{})
+
+			if err == nil || err.Error() != testCase.want || content != nil || clean {
+				t.Errorf("RunRoutes = %q, %v, %v; want the error %q", content, clean, err, testCase.want)
+			}
+		})
+	}
+}
+
+// TestReadLiveRecord_ReadsTheCommittedRecord verifies the default seam reads
+// the record the repository commits, at the schema this build reads.
+func TestReadLiveRecord_ReadsTheCommittedRecord(t *testing.T) {
+	doc, err := readLiveRecord("../../../..")
+	if err != nil {
+		t.Fatalf("readLiveRecord: %v", err)
+	}
+	if doc.ValuedParams() == 0 {
+		t.Error("the committed record declares no values: at all")
+	}
+}
