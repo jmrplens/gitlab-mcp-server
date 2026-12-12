@@ -265,14 +265,13 @@ Also needs exactly one of: `file_name` and `content`; `files`.
 - **Fine-grained token**: Work Item: Update at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#snippet))
 - **Behavior**: writes, idempotent
 
-| Parameter       | Type             | Mandatory | Description                                                                                           |
-| --------------- | ---------------- | --------- | ----------------------------------------------------------------------------------------------------- |
-| `body`          | `string`         | yes       | Updated note body                                                                                     |
-| `discussion_id` | `string`         | yes       | Discussion ID                                                                                         |
-| `note_id`       | `integer`        | yes       | Note ID to update                                                                                     |
-| `project_id`    | `string/integer` | yes       | Project ID or URL-encoded path                                                                        |
-| `snippet_id`    | `integer`        | yes       | Snippet ID                                                                                            |
-| `created_at`    | `string`         | no        | Override the note creation time (ISO 8601, e.g. 2025-01-01T00:00:00Z). Requires admin or owner rights |
+| Parameter       | Type             | Mandatory | Description                    |
+| --------------- | ---------------- | --------- | ------------------------------ |
+| `body`          | `string`         | yes       | Updated note body              |
+| `discussion_id` | `string`         | yes       | Discussion ID                  |
+| `note_id`       | `integer`        | yes       | Note ID to update              |
+| `project_id`    | `string/integer` | yes       | Project ID or URL-encoded path |
+| `snippet_id`    | `integer`        | yes       | Snippet ID                     |
 
 ### `snippet.emoji_snippet_create`
 

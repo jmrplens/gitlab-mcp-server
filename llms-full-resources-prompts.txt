@@ -494,7 +494,7 @@ Check readiness of a release branch from up to 100 open MRs targeting it: draft/
 
 ### review_mr
 
-Generate a structured code review for a merge request, reading up to 100 changed files. Files are categorized by risk (high-risk, business logic, tests, documentation) with per-file metrics, branch context, and a review plan. The diff of each file read is included without truncation.
+Generate a structured code review for a merge request, reading up to 100 changed files. Files are categorized by risk (high-risk, business logic, tests, documentation) with per-file metrics, branch context, and a review plan. The diff of each file read is included without truncation, except for files GitLab marks generated, which are listed with their line counts, or as having none when GitLab sent no patch for them.
 
 **Arguments:**
 

@@ -16,7 +16,7 @@
 // # Streams and keys
 //
 // A stream is one report-only list of one scope, named by the scope and the
-// summary counter that counts it (params.unmodeled), and its findings are
+// summary counter that counts it (required.fields_unplaced), and its findings are
 // written as keys: the fields that name the finding, joined by " | ", without
 // the counts, reasons and operation lists that describe it, so a key changes
 // when the finding does and not when GitLab's documentation of it does. The
@@ -27,8 +27,6 @@
 //     model, and the fields whose types differ;
 //   - actions: the methods of a client-go service a handler calls that no
 //     handler reaches;
-//   - params: every class of a param a reached route declares and no recorded
-//     request carries;
 //   - paths: the package-grain output fields no endpoint declares, the nested
 //     fields of a type GitLab's entity under the key does not declare and the
 //     ones it sends that the type does not publish, the params client-go
@@ -41,7 +39,8 @@
 //   - enums: the output fields of an enum type whose schema names no value.
 //
 // What a declaration answers is not here: a declared finding is held by the
-// declaration, which goes stale on its own.
+// declaration, which goes stale on its own. Neither is the params scope, which
+// held four streams until every class of its findings gated (issue 1599).
 //
 // # How a stream is read
 //

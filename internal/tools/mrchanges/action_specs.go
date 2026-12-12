@@ -86,7 +86,7 @@ var (
 // mrChangeActionMeta maps each individual MR-changes tool to its discovery metadata.
 var mrChangeActionMeta = map[string]mrChangeActionMetaEntry{
 	"gitlab_mr_changes_get": {
-		usage:       "Get the current file diffs (changes) for a merge request by project_id and merge_request_iid. Use this first when the prompt asks to inspect, view, or analyze MR changes without running an LLM analyzer. Returns one page of structured per-file diffs with old/new paths and line metadata for inline review. The text answer lists the files GitLab marks generated (lock files such as package-lock.json, or paths .gitattributes marks gitlab-generated) with their line counts and leaves their patches out. Pass include_generated: true to show those patches too. While has_more is true, pass next_page as page for offset pagination. Use per_page: 100 to reduce round trips.",
+		usage:       "Get the current file diffs (changes) for a merge request by project_id and merge_request_iid. Use this first when the prompt asks to inspect, view, or analyze MR changes without running an LLM analyzer. Returns one page of structured per-file diffs with old/new paths and line metadata for inline review. The text answer lists the files GitLab marks generated (lock files such as package-lock.json, or paths .gitattributes marks gitlab-generated) with their line counts and leaves their patches out. Pass include_generated: true to show those patches too. They share the text answer's 60,000-byte patch budget, and a patch that does not fit is left out and counted, to be read with " + actionRawDiffs + ". A file GitLab collapsed arrives with no patch and its collapsed flag set, and truncated_files names it unless it was deleted. While has_more is true, pass next_page as page for offset pagination. Use per_page: 100 to reduce round trips.",
 		aliases:     []string{"get merge request changes", "view mr changes", "inspect mr diff", "list merge request changes", "mr code diff"},
 		related:     []string{actionRawDiffs, actionDiffVersionsList, actionMRGet, actionMRDiscussionsList},
 		description: "Get the current file diffs (changes) for a merge request. Returns: per-file diffs with old_path, new_path, diff content, file status (added/deleted/renamed), generated_file, file modes, pagination metadata, and truncated_files when GitLab collapses large diffs. See also: gitlab_mr_diff_versions_list, gitlab_mr_raw_diffs, gitlab_mr_get.",
@@ -96,7 +96,7 @@ var mrChangeActionMeta = map[string]mrChangeActionMetaEntry{
 			"include_generated": {
 				ValueSource:      "Set true when the patch of a file GitLab marks generated is itself under review, such as a lock file a dependency bump changed.",
 				ExampleBinding:   "params.include_generated:true",
-				CommonConfusions: []string{"It changes only the text answer: the structured changes carry every file's diff either way."},
+				CommonConfusions: []string{"It changes only the text answer: the structured changes carry each diff as GitLab returned it either way, empty for a file GitLab collapsed."},
 			},
 			"page": {
 				ValueSource:    "For offset pagination, next_page from the previous response. Omit for the first page.",

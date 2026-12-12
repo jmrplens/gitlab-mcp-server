@@ -506,14 +506,14 @@ func TestRun_AnalyzerFailures_AreNamedByStream(t *testing.T) {
 			wantErr: "boom",
 		},
 		{
-			name: "params_gate_reports_not_offered_params_and_stale_declarations", scope: scopeParams,
+			name: "params_gate_reports_unanswered_params_and_stale_declarations", scope: scopeParams,
 			arrange: func(t *testing.T) {
 				t.Helper()
 				original := paramsRun
 				t.Cleanup(func() { paramsRun = original })
 				paramsRun = func(string, params.Options) ([]byte, bool, error) { return []byte("{}\n"), false, nil }
 			},
-			wantErr: "params an input could offer that none does, or param declarations that answer nothing", wantReport: true,
+			wantErr: "params of a reached route no recorded request carries and no declaration answers, or declarations that answer nothing", wantReport: true,
 		},
 		{
 			name: "params_scope_fails", scope: scopeParams,

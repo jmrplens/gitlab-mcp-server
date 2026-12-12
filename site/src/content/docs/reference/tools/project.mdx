@@ -2601,6 +2601,8 @@ Also needs at least one of: `user_id`; `username`.
 | Parameter                   | Type                          | Mandatory | Description                                                                                                           |
 | --------------------------- | ----------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
 | `project_id`                | `string/integer`              | yes       | Project ID or URL-encoded path                                                                                        |
+| `containing_date`           | `string`                      | no        | Return milestones containing this date (YYYY-MM-DD)                                                                   |
+| `end_date`                  | `string`                      | no        | Return milestones with a due date on or before this date (YYYY-MM-DD)                                                 |
 | `iids`                      | `integer[]`                   | no        | Filter by milestone IIDs                                                                                              |
 | `include_ancestors`         | `boolean`                     | no        | Include milestones from parent groups                                                                                 |
 | `include_parent_milestones` | `boolean`                     | no        | Deprecated (GitLab 16.7+): use include_ancestors instead. Include milestones from parent groups                       |
@@ -2608,9 +2610,13 @@ Also needs at least one of: `user_id`; `username`.
 | `page`                      | `integer`                     | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
 | `per_page`                  | `integer`                     | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
 | `search`                    | `string`                      | no        | Search milestones by title or description                                                                             |
+| `search_title`              | `string`                      | no        | Search milestones by title only                                                                                       |
 | `sort`                      | `string` (`asc`, `desc`)      | no        | Sort direction (asc, desc)                                                                                            |
+| `start_date`                | `string`                      | no        | Return milestones with a start date on or after this date (YYYY-MM-DD)                                                |
 | `state`                     | `string` (`active`, `closed`) | no        | Filter by state (active, closed)                                                                                      |
 | `title`                     | `string`                      | no        | Filter by exact milestone title                                                                                       |
+| `updated_after`             | `string`                      | no        | Return milestones updated after date (YYYY-MM-DD)                                                                     |
+| `updated_before`            | `string`                      | no        | Return milestones updated before date (YYYY-MM-DD)                                                                    |
 
 ### `project.milestone_merge_requests`
 

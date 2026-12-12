@@ -479,7 +479,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 
 ### `job.trace`
 
-> Get CI job trace output, the end of it when it is over 100 KB. Returns: the log text, a truncated flag and the bytes left out of its beginning. See also: [`job.get`](#jobget), [`job.retry`](#jobretry), [`job.cancel`](#jobcancel).
+> Get CI job trace output, the end of it when it is over 100 KB, or with around_failures the lines around each line matching a failure pattern. Returns: the log text or the failure windows, a truncated flag and the bytes of the log's beginning left out of the text returned or, with around_failures, of the part searched. See also: [`job.get`](#jobget), [`job.retry`](#jobretry), [`job.cancel`](#jobcancel).
 
 - **Meta-herramienta**: `gitlab_job`, acción `trace`
 - **Herramienta individual**: `gitlab_job_trace`
@@ -488,11 +488,13 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Token de grano fino**: Job: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#job))
 - **Comportamiento**: solo lectura, idempotente
 
-| Parámetro    | Tipo             | Requerido | Descripción                                                                                                    |
-| ------------ | ---------------- | --------- | -------------------------------------------------------------------------------------------------------------- |
-| `job_id`     | `integer`        | sí        | Job ID to get trace log for                                                                                    |
-| `project_id` | `string/integer` | sí        | Project ID or URL-encoded path                                                                                 |
-| `tail_lines` | `integer`        | no        | Return only the last N lines of the log, 1 to 10000. Either way at most the last 100 KB of the log is returned |
+| Parámetro         | Tipo             | Requerido | Descripción                                                                                                                                                                                                                                                                                                                                                            |
+| ----------------- | ---------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `job_id`          | `integer`        | sí        | Job ID to get trace log for                                                                                                                                                                                                                                                                                                                                            |
+| `project_id`      | `string/integer` | sí        | Project ID or URL-encoded path                                                                                                                                                                                                                                                                                                                                         |
+| `around_failures` | `boolean`        | no        | Return the lines around each line that matches a failure pattern instead of the end of the log, in failure_search, with trace left empty: at most 10 windows of 20 lines either side of a match, the first five and the last five when there are more, searched over the last 1000 KB of the log and at most 100 KB of text in all. Cannot be combined with tail_lines |
+| `failure_pattern` | `string`         | no        | With around_failures, a Go regular expression (RE2 syntax, at most 256 characters) matched against each line of the log in place of the default patterns: --- FAIL, panic:, npm ERR!, npm error, Traceback, FAILED and ERROR: Job failed                                                                                                                               |
+| `tail_lines`      | `integer`        | no        | Return only the last N lines of the log, 1 to 10000. Either way at most the last 100 KB of the log is returned                                                                                                                                                                                                                                                         |
 
 ### `job.wait`
 

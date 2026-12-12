@@ -28,13 +28,6 @@ const (
 	// to the route, which no caller of an action chooses. It answers a param
 	// no input offers alone.
 	categoryWebhookPayload = "webhook-payload"
-	// categoryClientProtocol is a param the protocol a route serves spells
-	// for its own client (the `$filter` and `id` of a NuGet v2 OData query),
-	// which the action builds itself from other fields of its own input
-	// rather than offering it under GitLab's name. A param an input field
-	// carries one to one under another name is not one: an R-REQUIRED alias
-	// credits the field with it. It answers a param no input offers alone.
-	categoryClientProtocol = "client-protocol"
 	// categoryOtherCredential is a param that authenticates the request with
 	// a credential other than the session's token (the `job_token` the
 	// artifact routes take from a CI job), which an action never holds. It
@@ -77,9 +70,9 @@ type paramDeclaration struct {
 // offers what the struct it is decoded into carries, or, sent as it is,
 // whatever the caller writes, so it answers a param an option struct models
 // and a param whose options are a free map, and never one neither can send.
-// A param GitLab drops, a payload another service posts, a param of the
-// protocol a route serves, another credential and the old name of an offered
-// param are each one no input should offer, so those five answer a param no
+// A param GitLab drops, a payload another service posts, another credential
+// and the old name of an offered param are each one no input should offer,
+// so those four answer a param no
 // input offers and never an offered one: an input that starts offering a key
 // GitLab drops is a finding again rather than an offer the declaration hides.
 // No category answers an offered_unrecorded param: an input that offers one
@@ -91,7 +84,6 @@ var answeredClasses = map[string][]string{
 	categoryMapInput:           {ClassNotOffered, ClassUnjudged},
 	categoryDeclaredNotApplied: {ClassUnmodeled, ClassNotOffered, ClassUnjudged},
 	categoryWebhookPayload:     {ClassUnmodeled, ClassNotOffered, ClassUnjudged},
-	categoryClientProtocol:     {ClassUnmodeled, ClassNotOffered, ClassUnjudged},
 	categoryOtherCredential:    {ClassUnmodeled, ClassNotOffered, ClassUnjudged},
 	categoryDeprecatedAlias:    {ClassUnmodeled, ClassNotOffered, ClassUnjudged},
 }
@@ -132,7 +124,7 @@ func answer(declared []paramDeclaration, finding Finding) (int, bool) {
 // knownCategories is every category a declaration may name.
 var knownCategories = []string{
 	categoryUpstream, categoryDeclaredNotApplied, categoryMapInput, categoryWebhookPayload,
-	categoryClientProtocol, categoryOtherCredential, categoryDeprecatedAlias,
+	categoryOtherCredential, categoryDeprecatedAlias,
 }
 
 // staleDeclarations names, sorted, every declaration that answers no

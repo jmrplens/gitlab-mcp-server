@@ -334,6 +334,55 @@ func TestReviewMR_GeneratedFiles_ListedWithLineCountsAndNoDiff(t *testing.T) {
 	}
 }
 
+// TestReviewMR_GeneratedFilesWithoutPatch_SayTheyHaveNoCounts verifies that
+// a generated file GitLab collapsed or found too large, which arrives with an
+// empty diff, is listed as having no line counts rather than as +0 / -0, while
+// a generated file whose diff is empty without either flag keeps its zero
+// counts, since those are its counts.
+func TestReviewMR_GeneratedFilesWithoutPatch_SayTheyHaveNoCounts(t *testing.T) {
+	session := newMCPSession(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case pathMR5:
+			respondJSON(w, http.StatusOK, `{"id":55,"iid":5,"title":"Bump deps","source_branch":"deps","target_branch":"main","description":"","author":{"username":"alice"}}`)
+		case pathMR5Diffs:
+			respondJSON(w, http.StatusOK, `[
+				{"old_path":"package-lock.json","new_path":"package-lock.json","diff":"","generated_file":true,"collapsed":true},
+				{"old_path":"yarn.lock","new_path":"yarn.lock","diff":"","generated_file":true,"too_large":true},
+				{"old_path":"old.pb.go","new_path":"new.pb.go","diff":"","renamed_file":true,"generated_file":true}
+			]`)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+
+	result, err := session.GetPrompt(context.Background(), &mcp.GetPromptParams{
+		Name:      "review_mr",
+		Arguments: map[string]string{"project_id": "42", "merge_request_iid": "5"},
+	})
+	if err != nil {
+		t.Fatalf(fmtUnexpectedErr, err)
+	}
+	text := result.Messages[0].Content.(*mcp.TextContent).Text
+	for _, want := range []string{
+		"- package-lock.json (modified): no line counts, GitLab sent no patch for it\n",
+		"- yarn.lock (modified): no line counts, GitLab sent no patch for it\n",
+		"- new.pb.go (renamed): +0 / -0 lines\n",
+	} {
+		t.Run(want, func(t *testing.T) {
+			if !strings.Contains(text, want) {
+				t.Errorf("prompt does not hold %q:\n%s", want, text)
+			}
+		})
+	}
+	for _, unwanted := range []string{"- package-lock.json (modified): +0", "- yarn.lock (modified): +0"} {
+		t.Run(unwanted, func(t *testing.T) {
+			if strings.Contains(text, unwanted) {
+				t.Errorf("a file GitLab sent no patch for is listed with zero counts:\n%s", text)
+			}
+		})
+	}
+}
+
 // TestSummarizePipelineStatusPrompt_Success verifies that the
 // summarize_pipeline_status prompt returns pipeline status, failure reasons,
 // and a "Failed Jobs" section when the pipeline and jobs APIs report a

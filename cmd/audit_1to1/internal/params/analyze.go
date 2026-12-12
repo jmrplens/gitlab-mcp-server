@@ -127,11 +127,16 @@ type Summary struct {
 }
 
 // clean reports whether the gate passes: no declaration that answers nothing,
-// and no not_offered finding no declaration answers, since an input can offer
-// that param today. Every other finding is a report, not a failure: an
-// unmodeled param waits on client-go, and an offered_unrecorded or unjudged
-// one is still to be looked at (issue 1599).
-func (s *Summary) clean() bool { return s.Stale == 0 && s.NotOffered == 0 }
+// and no finding of any class that no declaration answers. An unmodeled param
+// is answered only by the client-go release that models it or by an upstream
+// declaration naming the gap, a not_offered or unjudged one by an input that
+// offers it or by a declaration of why none should, and an offered_unrecorded
+// one by nothing but a recorded request that carries it, so each class left
+// unanswered is a param of a reached route this tree has not accounted for
+// (issue 1599).
+func (s *Summary) clean() bool {
+	return s.Stale == 0 && s.Unmodeled == 0 && s.NotOffered == 0 && s.OfferedUnrecorded == 0 && s.Unjudged == 0
+}
 
 // Options is what a run of this scope needs beyond the tree.
 type Options struct {

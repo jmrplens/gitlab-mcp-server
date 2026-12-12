@@ -13,25 +13,21 @@ import (
 // The streams, each named by its scope and the summary counter that counts
 // it.
 const (
-	StructsMissingInputs    = "structs.missing_input_fields"
-	StructsMissingOutputs   = "structs.missing_output_fields"
-	StructsExtraOutputs     = "structs.extra_output_fields"
-	StructsTypeMismatches   = "structs.type_mismatches"
-	ActionsMissingMethods   = "actions.missing_methods"
-	ParamsUnmodeled         = "params.unmodeled"
-	ParamsNotOffered        = "params.not_offered"
-	ParamsOfferedUnrecorded = "params.offered_unrecorded"
-	ParamsUnjudged          = "params.unjudged"
-	PathsUnpublished        = "paths.unpublished_fields"
-	PathsNestedUnpublished  = "paths.typed_nested_unpublished_fields"
-	PathsNestedUnsurfaced   = "paths.typed_nested_unsurfaced_fields"
-	PathsAlwaysSent         = "paths.always_sent_but_optional"
-	PathsIdentifierLeads    = "paths.identifier_leads"
-	RequiredUnplaced        = "required.fields_unplaced"
-	RequiredUnjudged        = "required.fields_unjudged"
-	GrantsRowsNotDerived    = "grants.rows_not_derived"
-	GrantsNotRecorded       = "grants.derived_not_recorded"
-	EnumsUnsurfaced         = "enums.unsurfaced_output_fields"
+	StructsMissingInputs   = "structs.missing_input_fields"
+	StructsMissingOutputs  = "structs.missing_output_fields"
+	StructsExtraOutputs    = "structs.extra_output_fields"
+	StructsTypeMismatches  = "structs.type_mismatches"
+	ActionsMissingMethods  = "actions.missing_methods"
+	PathsUnpublished       = "paths.unpublished_fields"
+	PathsNestedUnpublished = "paths.typed_nested_unpublished_fields"
+	PathsNestedUnsurfaced  = "paths.typed_nested_unsurfaced_fields"
+	PathsAlwaysSent        = "paths.always_sent_but_optional"
+	PathsIdentifierLeads   = "paths.identifier_leads"
+	RequiredUnplaced       = "required.fields_unplaced"
+	RequiredUnjudged       = "required.fields_unjudged"
+	GrantsRowsNotDerived   = "grants.rows_not_derived"
+	GrantsNotRecorded      = "grants.derived_not_recorded"
+	EnumsUnsurfaced        = "enums.unsurfaced_output_fields"
 )
 
 // keySeparator joins the fields of a key. A route and a Go type can hold a
@@ -42,11 +38,11 @@ const keySeparator = " | "
 // scope. Structs, Required and Enums are read from a full report, since
 // -gaps-only drops from their lists the type mismatches of a package with no
 // missing field, the unplaced fields and the enum fields with no gap; the
-// other four list every finding of their streams in either mode.
+// other three list every finding of their streams in either mode. The params
+// scope is not among them: every finding of it gates (issue 1599).
 type Reports struct {
 	Structs  []byte
 	Actions  []byte
-	Params   []byte
 	Paths    []byte
 	Required []byte
 	Grants   []byte
@@ -65,7 +61,6 @@ func Build(reports Reports) (Baseline, error) {
 	}{
 		{name: "structs", content: reports.Structs, read: structsStreams},
 		{name: "actions", content: reports.Actions, read: actionsStreams},
-		{name: "params", content: reports.Params, read: paramsStreams},
 		{name: "paths", content: reports.Paths, read: pathsStreams},
 		{name: "required", content: reports.Required, read: requiredStreams},
 		{name: "grants", content: reports.Grants, read: grantsStreams},
@@ -221,38 +216,6 @@ func actionsStreams(content []byte) ([]stream, error) {
 		}
 	}
 	return []stream{methods}, nil
-}
-
-// paramsStreams reads the four classes of the params scope's findings, each
-// a stream keyed by the route and the param. A class no stream holds is an
-// error, since its findings would be in no stream.
-func paramsStreams(content []byte) ([]stream, error) {
-	var report struct {
-		Findings []struct {
-			Route string `json:"route"`
-			Param string `json:"param"`
-			Class string `json:"class"`
-		} `json:"findings"`
-	}
-	classes := []string{"unmodeled", "not_offered", "offered_unrecorded", "unjudged"}
-	counted, err := decode(content, &report, classes...)
-	if err != nil {
-		return nil, err
-	}
-	streams := []stream{
-		{name: ParamsUnmodeled, counted: counted[0]},
-		{name: ParamsNotOffered, counted: counted[1]},
-		{name: ParamsOfferedUnrecorded, counted: counted[2]},
-		{name: ParamsUnjudged, counted: counted[3]},
-	}
-	for _, finding := range report.Findings {
-		class := slices.Index(classes, finding.Class)
-		if class < 0 {
-			return nil, fmt.Errorf("it lists a finding of class %q, which no stream holds", finding.Class)
-		}
-		streams[class].add(finding.Route, finding.Param)
-	}
-	return streams, nil
 }
 
 // pathsField is an output field of the paths scope's shape comparisons.

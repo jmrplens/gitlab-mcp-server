@@ -473,14 +473,13 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Token de grano fino**: Commit: Update en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#repository))
 - **Comportamiento**: escribe, idempotente
 
-| Parámetro       | Tipo             | Requerido | Descripción                                                                                           |
-| --------------- | ---------------- | --------- | ----------------------------------------------------------------------------------------------------- |
-| `body`          | `string`         | sí        | Updated note body                                                                                     |
-| `commit_sha`    | `string`         | sí        | Commit SHA                                                                                            |
-| `discussion_id` | `string`         | sí        | Discussion ID                                                                                         |
-| `note_id`       | `integer`        | sí        | Note ID to update                                                                                     |
-| `project_id`    | `string/integer` | sí        | Project ID or URL-encoded path                                                                        |
-| `created_at`    | `string`         | no        | Override the note creation time (ISO 8601, e.g. 2025-01-01T00:00:00Z). Requires admin or owner rights |
+| Parámetro       | Tipo             | Requerido | Descripción                    |
+| --------------- | ---------------- | --------- | ------------------------------ |
+| `body`          | `string`         | sí        | Updated note body              |
+| `commit_sha`    | `string`         | sí        | Commit SHA                     |
+| `discussion_id` | `string`         | sí        | Discussion ID                  |
+| `note_id`       | `integer`        | sí        | Note ID to update              |
+| `project_id`    | `string/integer` | sí        | Project ID or URL-encoded path |
 
 ### `repository.commit_get`
 

@@ -265,14 +265,13 @@ Además necesita exactamente uno de estos: `file_name` y `content`; `files`.
 - **Token de grano fino**: Work Item: Update en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#snippet))
 - **Comportamiento**: escribe, idempotente
 
-| Parámetro       | Tipo             | Requerido | Descripción                                                                                           |
-| --------------- | ---------------- | --------- | ----------------------------------------------------------------------------------------------------- |
-| `body`          | `string`         | sí        | Updated note body                                                                                     |
-| `discussion_id` | `string`         | sí        | Discussion ID                                                                                         |
-| `note_id`       | `integer`        | sí        | Note ID to update                                                                                     |
-| `project_id`    | `string/integer` | sí        | Project ID or URL-encoded path                                                                        |
-| `snippet_id`    | `integer`        | sí        | Snippet ID                                                                                            |
-| `created_at`    | `string`         | no        | Override the note creation time (ISO 8601, e.g. 2025-01-01T00:00:00Z). Requires admin or owner rights |
+| Parámetro       | Tipo             | Requerido | Descripción                    |
+| --------------- | ---------------- | --------- | ------------------------------ |
+| `body`          | `string`         | sí        | Updated note body              |
+| `discussion_id` | `string`         | sí        | Discussion ID                  |
+| `note_id`       | `integer`        | sí        | Note ID to update              |
+| `project_id`    | `string/integer` | sí        | Project ID or URL-encoded path |
+| `snippet_id`    | `integer`        | sí        | Snippet ID                     |
 
 ### `snippet.emoji_snippet_create`
 

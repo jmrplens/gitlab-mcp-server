@@ -14,38 +14,37 @@ import (
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/audit_1to1/internal/baseline"
 	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/audit_1to1/internal/grants"
-	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/audit_1to1/internal/params"
 	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/audit_1to1/internal/paths"
 	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/audit_1to1/internal/required"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/freshness"
 )
 
 // The reports a planted tree answers with, one per scope the baseline reads.
-// Every stream is empty but params.unmodeled, which holds the two findings
-// the params report lists, so a case moves the tree by editing that one list.
+// Every stream is empty but required.fields_unplaced, which holds the
+// findings the required report lists, so a case moves the tree by editing
+// that one list.
 const (
-	plantedStructs  = `{"summary": {"missing_input_fields": 0, "missing_output_fields": 0, "extra_output_fields": 0, "type_mismatches": 0}, "packages": []}`
-	plantedActions  = `{"summary": {"missing_methods": 0}, "services": []}`
-	plantedPaths    = `{"summary": {"unpublished_fields": 0, "typed_nested_unpublished_fields": 0, "typed_nested_unsurfaced_fields": 0, "always_sent_but_optional": 0}, "shapes": {"ran": true, "typed": {"ran": true}}, "always_sent": {"ran": true}, "identifier_values": {"ran": true}}`
-	plantedRequired = `{"summary": {"fields_unplaced": 0, "fields_unjudged": 0}}`
-	plantedGrants   = `{"summary": {"inventory_rest_rows": 0, "inventory_rest_rows_derived": 0, "inventory_graphql_rows": 0, "inventory_graphql_rows_derived": 0, "derived_rest_requests": 0, "derived_rest_requests_recorded": 0, "derived_graphql_requests": 0, "derived_graphql_requests_recorded": 0}, "inventory_check": {}}`
-	plantedEnums    = `{"summary": {"unsurfaced_output_fields": 0}, "packages": []}`
+	plantedStructs = `{"summary": {"missing_input_fields": 0, "missing_output_fields": 0, "extra_output_fields": 0, "type_mismatches": 0}, "packages": []}`
+	plantedActions = `{"summary": {"missing_methods": 0}, "services": []}`
+	plantedPaths   = `{"summary": {"unpublished_fields": 0, "typed_nested_unpublished_fields": 0, "typed_nested_unsurfaced_fields": 0, "always_sent_but_optional": 0}, "shapes": {"ran": true, "typed": {"ran": true}}, "always_sent": {"ran": true}, "identifier_values": {"ran": true}}`
+	plantedGrants  = `{"summary": {"inventory_rest_rows": 0, "inventory_rest_rows_derived": 0, "inventory_graphql_rows": 0, "inventory_graphql_rows_derived": 0, "derived_rest_requests": 0, "derived_rest_requests_recorded": 0, "derived_graphql_requests": 0, "derived_graphql_requests_recorded": 0}, "inventory_check": {}}`
+	plantedEnums   = `{"summary": {"unsurfaced_output_fields": 0}, "packages": []}`
 )
 
-// plantedParams is a params report whose unmodeled findings are the routes
-// and params given, as "route | param" keys spell them.
-func plantedParams(t *testing.T, findings ...[2]string) string {
+// plantedRequired is a required report whose unplaced fields are the actions
+// and fields given, as "action | field" keys spell them.
+func plantedRequired(t *testing.T, findings ...[2]string) string {
 	t.Helper()
-	listed := make([]map[string]string, 0, len(findings))
+	listed := make([]map[string]any, 0, len(findings))
 	for _, finding := range findings {
-		listed = append(listed, map[string]string{"route": finding[0], "param": finding[1], "class": "unmodeled"})
+		listed = append(listed, map[string]any{"action": finding[0], "fields": []string{finding[1]}})
 	}
 	content, err := json.Marshal(map[string]any{
-		"summary":  map[string]int{"unmodeled": len(findings), "not_offered": 0, "offered_unrecorded": 0, "unjudged": 0},
-		"findings": listed,
+		"summary":  map[string]int{"fields_unplaced": len(findings), "fields_unjudged": 0},
+		"unplaced": listed,
 	})
 	if err != nil {
-		t.Fatalf("encode the planted params report: %v", err)
+		t.Fatalf("encode the planted required report: %v", err)
 	}
 	return string(content)
 }
@@ -56,7 +55,6 @@ type baselineCalls struct {
 	structsGaps    []bool
 	actionsGaps    []bool
 	enumsGaps      []bool
-	paramsOptions  []params.Options
 	pathsOptions   []paths.Options
 	requiredOpts   []required.Options
 	grantsOptions  []grants.Options
@@ -64,18 +62,18 @@ type baselineCalls struct {
 }
 
 // plantBaselineTree points the root at a fresh directory, writes the
-// committed baseline there when committed is not nil, and replaces the seven
-// scope seams with ones that answer the planted reports, params answering
-// paramsReport. It returns the root and what the seams were asked.
-func plantBaselineTree(t *testing.T, committed *baseline.Baseline, paramsReport string) (string, *baselineCalls) {
+// committed baseline there when committed is not nil, and replaces the six
+// scope seams with ones that answer the planted reports, required answering
+// requiredReport. It returns the root and what the seams were asked.
+func plantBaselineTree(t *testing.T, committed *baseline.Baseline, requiredReport string) (string, *baselineCalls) {
 	t.Helper()
 	originalRoot := repositoryRoot
 	originalStructs, originalActions, originalEnums := structsRun, actionsRun, enumsRun
-	originalParams, originalPaths, originalRequired, originalGrants := paramsRun, pathsRun, requiredRun, grantsRun
+	originalPaths, originalRequired, originalGrants := pathsRun, requiredRun, grantsRun
 	t.Cleanup(func() {
 		repositoryRoot = originalRoot
 		structsRun, actionsRun, enumsRun = originalStructs, originalActions, originalEnums
-		paramsRun, pathsRun, requiredRun, grantsRun = originalParams, originalPaths, originalRequired, originalGrants
+		pathsRun, requiredRun, grantsRun = originalPaths, originalRequired, originalGrants
 	})
 	root := t.TempDir()
 	if committed != nil {
@@ -96,17 +94,13 @@ func plantBaselineTree(t *testing.T, committed *baseline.Baseline, paramsReport 
 		calls.actionsGaps = append(calls.actionsGaps, gapsOnly)
 		return answer(scopeRoot, plantedActions), nil
 	}
-	paramsRun = func(scopeRoot string, opts params.Options) ([]byte, bool, error) {
-		calls.paramsOptions = append(calls.paramsOptions, opts)
-		return answer(scopeRoot, paramsReport), false, nil
-	}
 	pathsRun = func(scopeRoot string, opts paths.Options) ([]byte, bool, error) {
 		calls.pathsOptions = append(calls.pathsOptions, opts)
 		return answer(scopeRoot, plantedPaths), false, nil
 	}
 	requiredRun = func(scopeRoot string, opts required.Options) ([]byte, bool, error) {
 		calls.requiredOpts = append(calls.requiredOpts, opts)
-		return answer(scopeRoot, plantedRequired), false, nil
+		return answer(scopeRoot, requiredReport), false, nil
 	}
 	grantsRun = func(scopeRoot string, opts grants.Options) ([]byte, bool, error) {
 		calls.grantsOptions = append(calls.grantsOptions, opts)
@@ -119,31 +113,31 @@ func plantBaselineTree(t *testing.T, committed *baseline.Baseline, paramsReport 
 	return root, calls
 }
 
-// plantedBaseline is the baseline a tree whose params.unmodeled stream holds
-// keys, and every other stream nothing, writes.
+// plantedBaseline is the baseline a tree whose required.fields_unplaced
+// stream holds keys, and every other stream nothing, writes.
 func plantedBaseline(keys ...string) baseline.Baseline {
 	streams := map[string][]string{}
 	for _, name := range []string{
 		baseline.StructsMissingInputs, baseline.StructsMissingOutputs, baseline.StructsExtraOutputs, baseline.StructsTypeMismatches,
-		baseline.ActionsMissingMethods, baseline.ParamsNotOffered, baseline.ParamsOfferedUnrecorded, baseline.ParamsUnjudged,
+		baseline.ActionsMissingMethods,
 		baseline.PathsUnpublished, baseline.PathsNestedUnpublished, baseline.PathsNestedUnsurfaced, baseline.PathsAlwaysSent,
-		baseline.PathsIdentifierLeads, baseline.RequiredUnplaced, baseline.RequiredUnjudged, baseline.GrantsRowsNotDerived,
+		baseline.PathsIdentifierLeads, baseline.RequiredUnjudged, baseline.GrantsRowsNotDerived,
 		baseline.GrantsNotRecorded, baseline.EnumsUnsurfaced,
 	} {
 		streams[name] = []string{}
 	}
-	streams[baseline.ParamsUnmodeled] = append([]string{}, keys...)
+	streams[baseline.RequiredUnplaced] = append([]string{}, keys...)
 	return baseline.Baseline{SchemaVersion: baseline.SchemaVersion, Streams: streams}
 }
 
-// assertScopesAskedForTheirWholeLists holds the seven seams to having been
+// assertScopesAskedForTheirWholeLists holds the six seams to having been
 // asked once each, at the root, in the mode whose lists hold every finding:
-// structs, required and enums without -gaps-only, and actions, params, paths
-// and grants with it and with nothing else switched on.
+// structs, required and enums without -gaps-only, and actions, paths and
+// grants with it and with nothing else switched on.
 func assertScopesAskedForTheirWholeLists(t *testing.T, root string, calls *baselineCalls) {
 	t.Helper()
-	if calls.scopesAnswered != 7 {
-		t.Fatalf("the scopes were asked %d times, want once each of 7", calls.scopesAnswered)
+	if calls.scopesAnswered != 6 {
+		t.Fatalf("the scopes were asked %d times, want once each of 6", calls.scopesAnswered)
 	}
 	for _, scopeRoot := range calls.roots {
 		if scopeRoot != root {
@@ -157,7 +151,6 @@ func assertScopesAskedForTheirWholeLists(t *testing.T, root string, calls *basel
 		{name: "structs -gaps-only", got: calls.structsGaps, want: []bool{false}},
 		{name: "actions -gaps-only", got: calls.actionsGaps, want: []bool{true}},
 		{name: "enums -gaps-only", got: calls.enumsGaps, want: []bool{false}},
-		{name: "params options", got: calls.paramsOptions, want: []params.Options{{GapsOnly: true}}},
 		{name: "paths options", got: calls.pathsOptions, want: []paths.Options{{GapsOnly: true}}},
 		{name: "required options", got: calls.requiredOpts, want: []required.Options{{}}},
 		{name: "grants options", got: calls.grantsOptions, want: []grants.Options{{GapsOnly: true}}},
@@ -171,11 +164,11 @@ func assertScopesAskedForTheirWholeLists(t *testing.T, root string, calls *basel
 }
 
 // TestMain_WriteBaseline_WritesTheTreesFindingsByStream runs -write-baseline
-// through main on a planted tree and holds it to writing what the seven
+// through main on a planted tree and holds it to writing what the six
 // reports hold, as baseline.Build reads them, to -output, having asked each
 // scope once for its whole lists.
 func TestMain_WriteBaseline_WritesTheTreesFindingsByStream(t *testing.T) {
-	root, calls := plantBaselineTree(t, nil, plantedParams(t, [2]string{"GET /b", "y"}, [2]string{"GET /a", "x"}))
+	root, calls := plantBaselineTree(t, nil, plantedRequired(t, [2]string{"beta.get", "y"}, [2]string{"alpha.get", "x"}))
 	messages := captureFatal(t)
 	output := filepath.Join(t.TempDir(), "baseline.json")
 	resetFlags(t, "-write-baseline", "-output", output)
@@ -189,7 +182,7 @@ func TestMain_WriteBaseline_WritesTheTreesFindingsByStream(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read the written baseline: %v", err)
 	}
-	if want := plantedBaseline("GET /a | x", "GET /b | y").Marshal(); string(written) != string(want) {
+	if want := plantedBaseline("alpha.get | x", "beta.get | y").Marshal(); string(written) != string(want) {
 		t.Errorf("-write-baseline wrote\n%s\nwant\n%s", written, want)
 	}
 	assertScopesAskedForTheirWholeLists(t, root, calls)
@@ -202,7 +195,7 @@ func TestMain_WriteBaseline_WritesTheTreesFindingsByStream(t *testing.T) {
 // baseline key no finding answers fails as stale, so the record cannot
 // outlive what it holds. Either way the comparison is written first.
 func TestMain_CheckBaseline_HoldsTheTreeToTheCommittedBaseline(t *testing.T) {
-	committed := plantedBaseline("GET /a | x", "GET /b | y")
+	committed := plantedBaseline("alpha.get | x", "beta.get | y")
 	cases := []struct {
 		name      string
 		tree      [][2]string
@@ -212,24 +205,24 @@ func TestMain_CheckBaseline_HoldsTheTreeToTheCommittedBaseline(t *testing.T) {
 	}{
 		{
 			name: "equal",
-			tree: [][2]string{{"GET /a", "x"}, {"GET /b", "y"}},
+			tree: [][2]string{{"alpha.get", "x"}, {"beta.get", "y"}},
 		},
 		{
 			name:      "one_finding_more",
-			tree:      [][2]string{{"GET /a", "x"}, {"GET /b", "y"}, {"GET /c", "z"}},
-			wantFatal: "audit_1to1: 1 findings the baseline does not hold (params.unmodeled: GET /c | z); when the change means them, make gen-audit-1to1-baseline records the tree (see report)",
-			wantNew:   []baseline.Difference{{Stream: baseline.ParamsUnmodeled, Key: "GET /c | z"}},
+			tree:      [][2]string{{"alpha.get", "x"}, {"beta.get", "y"}, {"gamma.get", "z"}},
+			wantFatal: "audit_1to1: 1 findings the baseline does not hold (required.fields_unplaced: gamma.get | z); when the change means them, make gen-audit-1to1-baseline records the tree (see report)",
+			wantNew:   []baseline.Difference{{Stream: baseline.RequiredUnplaced, Key: "gamma.get | z"}},
 		},
 		{
 			name:      "a_key_no_finding_answers",
-			tree:      [][2]string{{"GET /b", "y"}},
-			wantFatal: "audit_1to1: 1 keys of the baseline no finding answers (params.unmodeled: GET /a | x)",
-			wantStale: []baseline.Difference{{Stream: baseline.ParamsUnmodeled, Key: "GET /a | x"}},
+			tree:      [][2]string{{"beta.get", "y"}},
+			wantFatal: "audit_1to1: 1 keys of the baseline no finding answers (required.fields_unplaced: alpha.get | x)",
+			wantStale: []baseline.Difference{{Stream: baseline.RequiredUnplaced, Key: "alpha.get | x"}},
 		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			root, calls := plantBaselineTree(t, &committed, plantedParams(t, tc.tree...))
+			root, calls := plantBaselineTree(t, &committed, plantedRequired(t, tc.tree...))
 			messages := captureFatal(t)
 			output := filepath.Join(t.TempDir(), "comparison.json")
 			resetFlags(t, "-check-baseline", "-output", output)
@@ -280,7 +273,7 @@ type baselineFailure struct {
 }
 
 // baselineFailures are the ways both modes stop before a verdict, each seam
-// failing with boom: a root that cannot be found, each of the seven scopes in
+// failing with boom: a root that cannot be found, each of the six scopes in
 // turn, reports whose lists and counts disagree, and an output that cannot be
 // written.
 func baselineFailures(boom error) []baselineFailure {
@@ -294,11 +287,11 @@ func baselineFailures(boom error) []baselineFailure {
 		{
 			name: "reports_whose_lists_and_counts_disagree",
 			arrange: func() {
-				paramsRun = func(string, params.Options) ([]byte, bool, error) {
-					return []byte(`{"summary": {"unmodeled": 1, "not_offered": 0, "offered_unrecorded": 0, "unjudged": 0}, "findings": []}`), true, nil
+				requiredRun = func(string, required.Options) ([]byte, bool, error) {
+					return []byte(`{"summary": {"fields_unplaced": 1, "fields_unjudged": 0}, "unplaced": []}`), true, nil
 				}
 			},
-			want: "the params report lists 0 findings of params.unmodeled where its summary counts 1",
+			want: "the required report lists 0 findings of required.fields_unplaced where its summary counts 1",
 		},
 		{
 			name: "an_output_it_cannot_write",
@@ -314,7 +307,6 @@ func baselineFailures(boom error) []baselineFailure {
 	for scope, fail := range map[string]func(){
 		"structs":  func() { structsRun = func(string, bool) ([]byte, error) { return nil, boom } },
 		"actions":  func() { actionsRun = func(string, bool) ([]byte, error) { return nil, boom } },
-		"params":   func() { paramsRun = func(string, params.Options) ([]byte, bool, error) { return nil, false, boom } },
 		"paths":    func() { pathsRun = func(string, paths.Options) ([]byte, bool, error) { return nil, false, boom } },
 		"required": func() { requiredRun = func(string, required.Options) ([]byte, bool, error) { return nil, false, boom } },
 		"grants":   func() { grantsRun = func(string, grants.Options) ([]byte, bool, error) { return nil, false, boom } },
@@ -335,7 +327,7 @@ func TestBaselineModes_AFailure_IsNamedAndWritesNothing(t *testing.T) {
 	for modeName, mode := range modes {
 		for _, tc := range baselineFailures(errors.New("boom")) {
 			t.Run(modeName+"/"+tc.name, func(t *testing.T) {
-				_, calls := plantBaselineTree(t, &committed, plantedParams(t))
+				_, calls := plantBaselineTree(t, &committed, plantedRequired(t))
 				if tc.arrange != nil {
 					tc.arrange()
 				}
@@ -362,7 +354,7 @@ func TestBaselineModes_AFailure_IsNamedAndWritesNothing(t *testing.T) {
 // check to reading the committed baseline first: with none there it fails
 // naming the file it could not read, having run no scope and written nothing.
 func TestCheckBaselineFile_NoCommittedBaseline_FailsBeforeAnyScope(t *testing.T) {
-	_, calls := plantBaselineTree(t, nil, plantedParams(t))
+	_, calls := plantBaselineTree(t, nil, plantedRequired(t))
 	output := filepath.Join(t.TempDir(), "out.json")
 	err := checkBaselineFile(output)
 	if err == nil || !strings.Contains(err.Error(), "read the baseline") || !errors.Is(err, os.ErrNotExist) {
@@ -377,7 +369,7 @@ func TestCheckBaselineFile_NoCommittedBaseline_FailsBeforeAnyScope(t *testing.T)
 }
 
 // TestCheckBaselineFile_TheTree_MatchesTheCommittedBaseline is the check on
-// the repository's own tree: every report-only finding of the seven scopes is
+// the repository's own tree: every report-only finding of the six scopes is
 // a key of docs/development/audit-1to1-baseline.json, and every key of it is
 // a finding. The baseline is a committed artifact read from the committed
 // request records, so the comparison waits for the top of a stack.
@@ -394,7 +386,7 @@ func TestCheckBaselineFile_TheTree_MatchesTheCommittedBaseline(t *testing.T) {
 func TestMain_BaselineModes_AFailure_IsFatal(t *testing.T) {
 	for _, flagName := range []string{"-write-baseline", "-check-baseline"} {
 		t.Run(flagName, func(t *testing.T) {
-			plantBaselineTree(t, nil, plantedParams(t))
+			plantBaselineTree(t, nil, plantedRequired(t))
 			repositoryRoot = func(string) (string, error) { return "", errors.New("boom") }
 			messages := captureFatal(t)
 			resetFlags(t, flagName, "-output", filepath.Join(t.TempDir(), "out.json"))

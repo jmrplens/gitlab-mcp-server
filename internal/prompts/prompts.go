@@ -234,7 +234,7 @@ func registerReviewMRPrompt(server promptAdder, client *gitlabclient.Client) {
 	addPrompt(server, &mcp.Prompt{
 		Name:        "review_mr",
 		Title:       toolutil.TitleFromName("review_mr"),
-		Description: "Generate a structured code review for a merge request, reading up to 100 changed files. Files are categorized by risk (high-risk, business logic, tests, documentation) with per-file metrics, branch context, and a review plan. The diff of each file read is included without truncation, except for files GitLab marks generated, which are listed with their line counts.",
+		Description: "Generate a structured code review for a merge request, reading up to 100 changed files. Files are categorized by risk (high-risk, business logic, tests, documentation) with per-file metrics, branch context, and a review plan. The diff of each file read is included without truncation, except for files GitLab marks generated, which are listed with their line counts, or as having none when GitLab sent no patch for them.",
 		Icons:       toolutil.IconMR,
 		Arguments: []*mcp.PromptArgument{
 			projectIDArg(),
@@ -1752,6 +1752,8 @@ func splitGenerated(diffs []*gl.MergeRequestDiff) (reviewed, generated []*gl.Mer
 
 // writeGeneratedGroup lists the generated files with their change type and
 // line counts, and no diff, saying where the diff is read when it matters.
+// A file GitLab collapsed or found too large arrives with no patch, so it
+// has no counts to show, and it says so rather than read as +0 / -0.
 func writeGeneratedGroup(b *strings.Builder, diffs []*gl.MergeRequestDiff) {
 	if len(diffs) == 0 {
 		return
@@ -1760,6 +1762,10 @@ func writeGeneratedGroup(b *strings.Builder, diffs []*gl.MergeRequestDiff) {
 	b.WriteString("GitLab marks these files generated, so their diffs are not included. " +
 		"Read one with `" + actionChangesGet + "` and `include_generated: true` when its content is part of the review.\n\n")
 	for _, d := range diffs {
+		if d.Diff == "" && (d.Collapsed || d.TooLarge) {
+			fmt.Fprintf(b, "- %s (%s): no line counts, GitLab sent no patch for it\n", mdInline(d.NewPath), mdInline(changeType(d)))
+			continue
+		}
 		add, del := countDiffLines(d.Diff)
 		fmt.Fprintf(b, "- %s (%s): +%d / -%d lines\n", mdInline(d.NewPath), mdInline(changeType(d)), add, del)
 	}

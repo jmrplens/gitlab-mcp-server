@@ -38,7 +38,7 @@ func TestRouteMatches_ADeclaredRoute_NamesTheRoutesItSpells(t *testing.T) {
 // route; an upstream one an unmodeled param alone, so it goes stale when
 // client-go models the param; a map input one a param an option struct
 // models or a free map carries, and never one nothing can send; a
-// declared-not-applied, webhook-payload, client-protocol, other-credential or
+// declared-not-applied, webhook-payload, other-credential or
 // deprecated-alias one a param no input offers, so an input that offers one
 // is a finding again; and a category the table does not narrow any class,
 // which staleDeclarations refuses a row for.
@@ -63,10 +63,6 @@ func TestAnswers_ACategory_AnswersOnlyTheClassesItMay(t *testing.T) {
 		{name: "not applied on an offered param", declaration: paramDeclaration{Route: "GET /things", Param: "p", Category: categoryDeclaredNotApplied}, finding: finding("p", ClassOfferedUnrecorded)},
 		{name: "webhook payload on an unmodeled param", declaration: paramDeclaration{Route: "GET /things", Param: "p", Category: categoryWebhookPayload}, finding: finding("p", ClassUnmodeled), want: true},
 		{name: "webhook payload on an offered param", declaration: paramDeclaration{Route: "GET /things", Param: "p", Category: categoryWebhookPayload}, finding: finding("p", ClassOfferedUnrecorded)},
-		{name: "client protocol on an unmodeled param", declaration: paramDeclaration{Route: "GET /things", Param: "p", Category: categoryClientProtocol}, finding: finding("p", ClassUnmodeled), want: true},
-		{name: "client protocol on a modeled param", declaration: paramDeclaration{Route: "GET /things", Param: "p", Category: categoryClientProtocol}, finding: finding("p", ClassNotOffered), want: true},
-		{name: "client protocol on an unjudged param", declaration: paramDeclaration{Route: "GET /things", Param: "p", Category: categoryClientProtocol}, finding: finding("p", ClassUnjudged), want: true},
-		{name: "client protocol on an offered param", declaration: paramDeclaration{Route: "GET /things", Param: "p", Category: categoryClientProtocol}, finding: finding("p", ClassOfferedUnrecorded)},
 		{name: "other credential on an unmodeled param", declaration: paramDeclaration{Route: "GET /things", Param: "p", Category: categoryOtherCredential}, finding: finding("p", ClassUnmodeled), want: true},
 		{name: "other credential on a modeled param", declaration: paramDeclaration{Route: "GET /things", Param: "p", Category: categoryOtherCredential}, finding: finding("p", ClassNotOffered), want: true},
 		{name: "other credential on an unjudged param", declaration: paramDeclaration{Route: "GET /things", Param: "p", Category: categoryOtherCredential}, finding: finding("p", ClassUnjudged), want: true},
@@ -119,22 +115,12 @@ func TestStaleDeclarations_EveryWayADeclarationFails_IsNamed(t *testing.T) {
 	}
 }
 
-// categoriesAwaitingRows are the categories defined before any row names
-// them, each for the findings a lot of issue 1599 declares with it. The lot
-// that adds a category's first row removes the category here, which
-// TestParamDeclarations_EveryEntryNamesACategoryAReasonAndOneParam demands,
-// so the list empties as the lots land.
-var categoriesAwaitingRows = []string{
-	categoryClientProtocol, // L08: the NuGet v2 $filter and id
-}
-
 // TestParamDeclarations_EveryEntryNamesACategoryAReasonAndOneParam verifies
 // the table's own shape: each entry a known category with a reason, no two
 // entries naming one param of one route, which
 // would leave the second answering nothing, and every category the table
 // defines named by some entry, so the vocabulary holds no reason nothing
-// is declared for, unless it awaits the lot that declares its first row, and
-// one that awaits it named by none, so the wait ends with that row.
+// is declared for.
 func TestParamDeclarations_EveryEntryNamesACategoryAReasonAndOneParam(t *testing.T) {
 	seen := map[string]bool{}
 	named := map[string]bool{}
@@ -144,19 +130,8 @@ func TestParamDeclarations_EveryEntryNamesACategoryAReasonAndOneParam(t *testing
 	}
 	for _, category := range knownCategories {
 		t.Run("category "+category, func(t *testing.T) {
-			awaiting := slices.Contains(categoriesAwaitingRows, category)
-			if !named[category] && !awaiting {
+			if !named[category] {
 				t.Errorf("category %q is named by no declaration", category)
-			}
-			if named[category] && awaiting {
-				t.Errorf("category %q is named by a declaration; remove it from categoriesAwaitingRows", category)
-			}
-		})
-	}
-	for _, category := range categoriesAwaitingRows {
-		t.Run("awaiting "+category, func(t *testing.T) {
-			if !slices.Contains(knownCategories, category) {
-				t.Errorf("categoriesAwaitingRows names %q, which knownCategories does not define", category)
 			}
 		})
 	}
