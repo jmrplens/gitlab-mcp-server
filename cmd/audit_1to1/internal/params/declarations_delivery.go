@@ -64,6 +64,9 @@ func deliveryDeclarations() []paramDeclaration {
 			"and folds it into maintenance_note when that is absent, which runner.register offers", "maintainer_note")
 	declare("PUT /projects/:id/merge_request_approval_setting", categoryDeprecatedAlias, reasonApprovalPassword, "require_password_to_approve")
 	declare("PUT /groups/:id/merge_request_approval_setting", categoryDeprecatedAlias, reasonApprovalPassword, "require_password_to_approve")
+	declare("GET /projects/:id/ci/lint", categoryDeprecatedAlias,
+		"lib/api/lint.rb declares sha as 'Deprecated. Use `content_ref` instead.', mutually exclusive with it, and reads "+
+			"params[:content_ref] || params[:sha], so GitLab applies it as content_ref, which template.lint_project offers", "sha")
 	declare("GET /projects/:id/terraform/state/:name", categoryDeclaredNotApplied,
 		"lib/api/terraform/state.rb declares the lock ID on the whole state namespace and hands it to "+
 			"Terraform::RemoteStateHandler as lock_id, and the GET calls find_with_lock, which retrieves the state with "+
@@ -98,7 +101,6 @@ func deliveryDeclarations() []paramDeclaration {
 	declare("GET /projects/:id/jobs/:job_id/artifacts", categoryUpstream, reasonArtifacts, "download_mode")
 	declare("GET /projects/:id/jobs/artifacts/:ref_name/download", categoryUpstream, reasonArtifacts, "download_mode", "search_recent_successful_pipelines")
 	declare("GET /projects/:id/jobs/artifacts/:ref_name/raw/*artifact_path", categoryUpstream, reasonArtifacts, "search_recent_successful_pipelines")
-	declare("GET /projects/:id/ci/lint", categoryUpstream, "ProjectLintOptions lacks sha", "sha")
 	declare("GET /projects/:id/pipelines", categoryUpstream, reasonPipelines, "ids", "iids")
 	declare("GET /projects/:id/pipeline_schedules/:pipeline_schedule_id/pipelines", categoryUpstream, reasonSchedules,
 		"created_after", "created_before", "scope", "status", "updated_after", "updated_before")
