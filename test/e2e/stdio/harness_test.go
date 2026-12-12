@@ -26,9 +26,9 @@
 package stdioe2e
 
 import (
-	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -213,9 +213,24 @@ func repoRoot() string {
 // session is a running server process and the two pipes a client talks to it
 // through.
 type session struct {
-	cmd    *exec.Cmd
-	stdin  io.WriteCloser
-	stdout *bufio.Reader
+	cmd   *exec.Cmd
+	stdin io.WriteCloser
+
+	// stdoutLines carries what the server writes to stdout, a line at a time,
+	// from the one goroutine that reads the pipe ([session.readStdout]), and
+	// is closed when the pipe is. Every read of stdout receives from it and
+	// none touches the pipe, so a read that gives up leaves nothing behind
+	// that could take the next line (stdout_reader_test.go).
+	stdoutLines chan string
+	// stdoutErr is the error that ended the reader, written before
+	// stdoutLines is closed and so read only by a receive that found it
+	// closed.
+	stdoutErr error
+	// stopReading is closed by the session's cleanup, after which the reader
+	// drops what it reads rather than waiting for a test to take it, so a
+	// server writing to a pipe nobody reads any more is never held on the
+	// write while it is asked to stop.
+	stopReading chan struct{}
 
 	// exited is closed by the one goroutine that reaps the process. Everything
 	// asking whether the server is still there reads it rather than waiting
@@ -325,12 +340,14 @@ func startSessionIn(t *testing.T, dir string, env map[string]string, args ...str
 	}
 
 	s := &session{
-		cmd:        cmd,
-		stdin:      stdin,
-		stdout:     bufio.NewReader(stdout),
-		exited:     make(chan struct{}),
-		readStderr: readStderr,
+		cmd:         cmd,
+		stdin:       stdin,
+		stdoutLines: make(chan string, stdoutLineBuffer),
+		stopReading: make(chan struct{}),
+		exited:      make(chan struct{}),
+		readStderr:  readStderr,
 	}
+	go s.readStdout(stdout)
 
 	// The one reaper. Started with the process rather than on demand, because
 	// alive() has to answer before anybody has asked the process to stop, and
@@ -356,6 +373,10 @@ func startSessionIn(t *testing.T, dir string, env map[string]string, args ...str
 			default:
 			}
 		}
+		// The reader stops handing lines on before stdin closes, so whatever
+		// the server writes on its way out is read and dropped rather than
+		// left to fill a pipe the server would then block on.
+		close(s.stopReading)
 		_ = stdin.Close()
 		// Closing stdin is how a client asks this server to stop, and this
 		// wait is what gives it time to go on its own. It used to cancel the
@@ -410,32 +431,20 @@ func (s *session) readMessage(t *testing.T, within time.Duration) map[string]any
 func (s *session) readRawMessage(t *testing.T, within time.Duration) (string, map[string]any) {
 	t.Helper()
 
-	type result struct {
-		line string
-		err  error
-	}
-	ch := make(chan result, 1)
-	go func() {
-		line, err := s.stdout.ReadString('\n')
-		ch <- result{line, err}
-	}()
-
-	select {
-	case r := <-ch:
-		if r.err != nil && r.line == "" {
-			t.Fatalf("the server closed stdout without answering: %v (stderr: %s)", r.err, s.stderrText())
-		}
-		var decoded map[string]any
-		if unmarshalErr := json.Unmarshal([]byte(r.line), &decoded); unmarshalErr != nil {
-			// The most useful failure this module can produce: something that
-			// is not JSON-RPC on stdout breaks every client, whatever it is.
-			t.Fatalf("stdout carried a line that is not JSON: %q\nstderr: %s", r.line, s.stderrText())
-		}
-		return r.line, decoded
-	case <-time.After(within):
+	line, decoded, err := s.tryReadRawMessage(within)
+	switch {
+	case err == nil:
+		return line, decoded
+	case errors.Is(err, errStdoutClosed):
+		t.Fatalf("the server closed stdout without answering: %v (stderr: %s)", err, s.stderrText())
+	case errors.Is(err, errNotJSON):
+		// The most useful failure this module can produce: something that is
+		// not JSON-RPC on stdout breaks every client, whatever it is.
+		t.Fatalf("stdout carried a line that is not JSON: %q\nstderr: %s", line, s.stderrText())
+	default:
 		t.Fatalf("the server did not answer within %s (stderr: %s)", within, s.stderrText())
-		return "", nil
 	}
+	return "", nil
 }
 
 // call sends a request and returns the response carrying its id.

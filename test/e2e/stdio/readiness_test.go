@@ -83,60 +83,35 @@ func legacyRequest(id int, method, params string) string {
 	return fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"method":%q,"params":%s}`, id, method, params)
 }
 
-// lines starts the one goroutine that reads this session's stdout and returns
-// the channel it feeds.
-//
-// The harness's own readMessage abandons its reader goroutine when it times
-// out, which is right for a case that treats silence as a failure and wrong for
-// one whose subject IS the silence: what happens next here depends on nothing
-// having been said, and every message that eventually arrives has to be
-// accounted for. A session uses one or the other, never both.
-//
-// Nothing on this goroutine touches *testing.T. A line that will not parse is
-// passed on as data and judged on the test goroutine, where a failure can be
-// reported properly.
-func (s *session) lines(t *testing.T) <-chan map[string]any {
-	t.Helper()
-
-	ctx := t.Context()
-	out := make(chan map[string]any, 64)
-	go func() {
-		defer close(out)
-		for {
-			line, err := s.stdout.ReadString('\n')
-			if strings.TrimSpace(line) != "" {
-				decoded := map[string]any{}
-				if unmarshalErr := json.Unmarshal([]byte(line), &decoded); unmarshalErr != nil {
-					decoded = map[string]any{unparsedKey: line}
-				}
-				select {
-				case out <- decoded:
-				case <-ctx.Done():
-					return
-				}
-			}
-			if err != nil {
-				return
-			}
-		}
-	}()
-	return out
-}
-
 // unparsedKey marks a stdout line that was not JSON, so the test goroutine can
 // fail on it with the line in hand.
 const unparsedKey = "__unparsed"
 
 // nextMessage returns the next thing the server wrote, or false if it wrote
-// nothing within the window.
-func nextMessage(messages <-chan map[string]any, within time.Duration) (map[string]any, bool) {
-	timer := time.NewTimer(within)
-	defer timer.Stop()
-	select {
-	case msg, open := <-messages:
-		return msg, open
-	case <-timer.C:
-		return nil, false
+// nothing within the window or closed stdout.
+//
+// Unlike readMessage it does not fail the test on silence, because the cases
+// here are about silence: what happens next depends on nothing having been
+// said, and every message that eventually arrives has to be accounted for. It
+// reads from the session's one stdout reader like every other read, so a
+// window that passes leaves the line it waited for to the next read. A blank
+// line is stepped over, and a line that will not parse is returned under
+// unparsedKey for the case to judge with the line in hand.
+func (s *session) nextMessage(within time.Duration) (map[string]any, bool) {
+	deadline := time.Now().Add(within)
+	for {
+		line, err := s.nextLine(time.Until(deadline))
+		if err != nil {
+			return nil, false
+		}
+		if strings.TrimSpace(line) == "" {
+			continue
+		}
+		decoded := map[string]any{}
+		if unmarshalErr := json.Unmarshal([]byte(line), &decoded); unmarshalErr != nil {
+			decoded = map[string]any{unparsedKey: line}
+		}
+		return decoded, true
 	}
 }
 
@@ -147,14 +122,14 @@ func nextMessage(messages <-chan map[string]any, within time.Duration) (map[stri
 // before, after, or in between the responses a case is waiting for. That is the
 // design working, not noise to be suppressed, so it is stepped over rather than
 // treated as an answer.
-func nextResponse(messages <-chan map[string]any, within time.Duration) (map[string]any, bool) {
+func (s *session) nextResponse(within time.Duration) (map[string]any, bool) {
 	deadline := time.Now().Add(within)
 	for {
 		remaining := time.Until(deadline)
 		if remaining <= 0 {
 			return nil, false
 		}
-		msg, ok := nextMessage(messages, remaining)
+		msg, ok := s.nextMessage(remaining)
 		if !ok {
 			return nil, false
 		}
@@ -182,16 +157,15 @@ func nextResponse(messages <-chan map[string]any, within time.Duration) (map[str
 func TestInitialize_ClientRetriesAfterSilence_ServerNeverRefusesADuplicate(t *testing.T) {
 	gitlab := startFakeGitLab(t)
 	s := startSession(t, baseEnv(gitlab.URL))
-	messages := s.lines(t)
 
 	start := time.Now()
 	s.send(t, legacyInitialize(1))
 
-	first, answered := nextResponse(messages, copilotGiveUp)
+	first, answered := s.nextResponse(copilotGiveUp)
 	retried := !answered
 	if retried {
 		s.send(t, legacyInitialize(2))
-		first, answered = nextResponse(messages, 30*time.Second)
+		first, answered = s.nextResponse(30 * time.Second)
 		if !answered {
 			t.Fatalf("the server answered no handshake at all\nstderr: %s", s.stderrText())
 		}
@@ -200,7 +174,7 @@ func TestInitialize_ClientRetriesAfterSilence_ServerNeverRefusesADuplicate(t *te
 
 	responses := []map[string]any{first}
 	for {
-		msg, more := nextMessage(messages, settleWindow)
+		msg, more := s.nextMessage(settleWindow)
 		if !more {
 			break
 		}
@@ -251,12 +225,11 @@ func TestInitialize_WhileTheCatalogIsStillBuilding_IsAnsweredFirst(t *testing.T)
 	env := baseEnv(gitlab.URL)
 	env["GITLAB_MCP_TOOL_SURFACE"] = "individual"
 	s := startSession(t, env)
-	messages := s.lines(t)
 
 	start := time.Now()
 	s.send(t, legacyInitialize(1))
 
-	response, answered := nextResponse(messages, 30*time.Second)
+	response, answered := s.nextResponse(30 * time.Second)
 	elapsed := time.Since(start)
 	if !answered {
 		t.Fatalf("the handshake was never answered\nstderr: %s", s.stderrText())
@@ -341,7 +314,6 @@ func listToolsDuringStartup(t *testing.T, surface string) []string {
 	env := baseEnv(gitlab.URL)
 	env["GITLAB_MCP_TOOL_SURFACE"] = surface
 	s := startSession(t, env)
-	messages := s.lines(t)
 
 	s.send(t, legacyInitialize(1))
 	s.send(t, legacyRequest(2, "tools/list", ""))
@@ -349,7 +321,7 @@ func listToolsDuringStartup(t *testing.T, surface string) []string {
 		t.Fatalf("the catalog was registered before the requests were even written, so the case proves nothing:\n%s", logs)
 	}
 
-	handshake, answered := nextResponse(messages, 30*time.Second)
+	handshake, answered := s.nextResponse(30 * time.Second)
 	if !answered {
 		t.Fatalf("the handshake was never answered\nstderr: %s", s.stderrText())
 	}
@@ -357,7 +329,7 @@ func listToolsDuringStartup(t *testing.T, surface string) []string {
 		t.Fatalf("the handshake failed: %v", failure)
 	}
 
-	listed, answered := nextResponse(messages, registrationTimeout)
+	listed, answered := s.nextResponse(registrationTimeout)
 	if !answered {
 		t.Fatalf("tools/list was never answered\nstderr: %s", s.stderrText())
 	}
