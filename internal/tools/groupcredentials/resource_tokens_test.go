@@ -54,13 +54,16 @@ func credentialClient(t *testing.T, status int, body string, got *atomic.Value) 
 }
 
 // TestListResourceTokens_Filters_SendTheQueryAndPublishTheTokens holds the
-// listing to its route, its filters in the query and the tokens answered.
+// listing to its route, every filter and the page it offers in the query,
+// and the tokens answered.
 func TestListResourceTokens_Filters_SendTheQueryAndPublishTheTokens(t *testing.T) {
 	var got atomic.Value
 	revoked := false
 	out, err := ListResourceTokens(t.Context(), credentialClient(t, http.StatusOK, "["+resourceTokenBody+"]", &got), ListResourceTokensInput{
-		GroupID: "acme", Search: "bot", State: "active", Revoked: &revoked, ExpiresBefore: "2027-06-01",
-		CreatedAfter: "2026-01-01T00:00:00Z", Sort: "created_desc",
+		GroupID: "acme", Search: "bot", State: "active", Revoked: &revoked,
+		CreatedAfter: "2026-01-01T00:00:00Z", CreatedBefore: "2026-06-01T00:00:00Z",
+		LastUsedAfter: "2026-02-01T00:00:00Z", LastUsedBefore: "2026-07-01T00:00:00Z",
+		ExpiresAfter: "2026-12-01", ExpiresBefore: "2027-06-01", Sort: "created_desc", Page: 2, PerPage: 50,
 	})
 	if err != nil {
 		t.Fatalf("error: %v", err)
@@ -69,7 +72,11 @@ func TestListResourceTokens_Filters_SendTheQueryAndPublishTheTokens(t *testing.T
 	if sent.method != http.MethodGet || sent.path != "/api/v4/groups/acme/manage/resource_access_tokens" {
 		t.Errorf("request = %+v", sent)
 	}
-	for _, want := range []string{"search=bot", "state=active", "revoked=false", "expires_before=2027-06-01", "created_after=2026-01-01", "sort=created_desc"} {
+	for _, want := range []string{
+		"search=bot", "state=active", "revoked=false", "created_after=2026-01-01", "created_before=2026-06-01",
+		"last_used_after=2026-02-01", "last_used_before=2026-07-01", "expires_after=2026-12-01",
+		"expires_before=2027-06-01", "sort=created_desc", "page=2", "per_page=50",
+	} {
 		t.Run(want, func(t *testing.T) {
 			if !strings.Contains(sent.query, want) {
 				t.Errorf("query %q lacks %q", sent.query, want)
@@ -132,6 +139,10 @@ func TestResourceTokens_Writes_SendTheRouteAndBody(t *testing.T) {
 			out, err := RotatePersonalToken(ctx, c, RotateTokenInput{GroupID: "acme", TokenID: 3})
 			return out.Token, err
 		}, method: http.MethodPost, path: "/api/v4/groups/acme/manage/personal_access_tokens/3/rotate", body: `{}`, wantToken: "glpat-new-secret"},
+		{name: "rotate a personal token with an expiry", call: func(ctx context.Context, c *gitlab.Client) (string, error) {
+			out, err := RotatePersonalToken(ctx, c, RotateTokenInput{GroupID: "acme", TokenID: 3, ExpiresAt: "2027-03-01"})
+			return out.Token, err
+		}, method: http.MethodPost, path: "/api/v4/groups/acme/manage/personal_access_tokens/3/rotate", body: `{"expires_at":"2027-03-01"}`, wantToken: "glpat-new-secret"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

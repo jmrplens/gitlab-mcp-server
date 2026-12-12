@@ -9,6 +9,7 @@ import (
 	"context"
 	"maps"
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -33,6 +34,39 @@ func TestListSSHKeysForUser_Success(t *testing.T) {
 	}
 	if len(out.Keys) != 1 {
 		t.Fatalf("len(out.Keys) = %d, want 1", len(out.Keys))
+	}
+}
+
+// TestListSSHKeysForUser_PageAndOrder_ReachTheQuery verifies that the page,
+// its size and the ordering a caller gives are asked of GitLab, and that a
+// call that gives none sends no query: the fixture answers the same list
+// either way, so the query is the only place the answer can be read.
+func TestListSSHKeysForUser_PageAndOrder_ReachTheQuery(t *testing.T) {
+	tests := []struct {
+		name  string
+		input ListSSHKeysForUserInput
+		want  url.Values
+	}{
+		{"page and per_page", ListSSHKeysForUserInput{Page: 2, PerPage: 30}, url.Values{"page": {"2"}, "per_page": {"30"}}},
+		{"order_by and sort", ListSSHKeysForUserInput{OrderBy: "id", Sort: "desc"}, url.Values{"order_by": {"id"}, "sort": {"desc"}}},
+		{"nothing", ListSSHKeysForUserInput{}, url.Values{}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var got capturedRequest
+			client := testutil.NewTestClient(t, recordRequest(t, "/api/v4/users/42/keys", &got, http.StatusOK,
+				`[{"id":1,"title":"my-key","key":"ssh-rsa AAA"}]`))
+			input := tt.input
+			input.UserID = "42"
+			out, err := ListSSHKeysForUser(context.Background(), client, input)
+			if err != nil {
+				t.Fatalf("ListSSHKeysForUser() unexpected error: %v", err)
+			}
+			if len(out.Keys) != 1 {
+				t.Errorf("keys = %+v, want the one fixture entry", out.Keys)
+			}
+			assertSent(t, "keys query", got.query, tt.want)
+		})
 	}
 }
 

@@ -587,6 +587,7 @@ func TestGetUserActivities_TheFromFilterReachesTheQuery(t *testing.T) {
 	}{
 		{"from", GetUserActivitiesInput{From: "2026-01-01"}, url.Values{"from": {"2026-01-01"}}},
 		{"order_by and sort", GetUserActivitiesInput{OrderBy: "id", Sort: "desc"}, url.Values{"order_by": {"id"}, "sort": {"desc"}}},
+		{"page and per_page", GetUserActivitiesInput{Page: 3, PerPage: 25}, url.Values{"page": {"3"}, "per_page": {"25"}}},
 		{"nothing", GetUserActivitiesInput{}, url.Values{}},
 	}
 
@@ -668,6 +669,7 @@ func TestGetUserMemberships_TheTypeFilterReachesTheQuery(t *testing.T) {
 	}{
 		{"type", GetUserMembershipsInput{Type: "Namespace"}, url.Values{"type": {"Namespace"}}},
 		{"order_by and sort", GetUserMembershipsInput{OrderBy: "id", Sort: "asc"}, url.Values{"order_by": {"id"}, "sort": {"asc"}}},
+		{"page and per_page", GetUserMembershipsInput{Page: 2, PerPage: 10}, url.Values{"page": {"2"}, "per_page": {"10"}}},
 		{"nothing", GetUserMembershipsInput{}, url.Values{}},
 	}
 
