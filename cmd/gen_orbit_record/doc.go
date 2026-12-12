@@ -9,8 +9,9 @@
 // about them, and GitLab's generated OpenAPI document gives their routes no
 // response schema. A recorded answer is the one oracle that covers all six
 // output types, so this command makes one, through the handlers themselves.
-// The nine actions issues 1209, 1586 and 1587 added are not among its calls
-// yet.
+// The nine read actions issues 1209, 1586 and 1587 added are among its calls
+// since issue 2019, so a recording reads every read-only Orbit action and none
+// of the six mutations.
 // It starts a recording proxy on the loopback interface, points a client of
 // this repository's own at it, calls each Orbit handler with the inputs the
 // record expects, and keeps what GitLab answered each request the handler

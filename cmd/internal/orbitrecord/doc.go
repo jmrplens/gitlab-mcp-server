@@ -16,7 +16,10 @@
 // either. A recorded answer is therefore the only oracle that covers every one
 // of those six output types, and this is that recording, reduced to what a
 // comparison needs and nothing a reader could mistake for data. The nine
-// actions issues 1209, 1586 and 1587 added are not in it yet.
+// read actions issues 1209, 1586 and 1587 added (the query templates, the
+// response format, the command list, the three skill reads, the named query,
+// the context and the search) are in it since issue 2019, so it covers every
+// read-only Orbit action.
 //
 // What it keeps is a key tree per recorded call: every path a response
 // carried, each with the JSON kinds seen there, and never a value. A subtree

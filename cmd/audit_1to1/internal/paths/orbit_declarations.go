@@ -3,7 +3,10 @@
 
 package paths
 
-import "sort"
+import (
+	"slices"
+	"sort"
+)
 
 // orbitDeclaration records why a disagreement between an Orbit output type and
 // its recorded answers is not a defect.
@@ -68,6 +71,14 @@ const (
 	// categoryOrbitWholeBody is a field that carries a body GitLab sends
 	// without keys of its own: a verbatim document, or text.
 	categoryOrbitWholeBody = "this-server-carries-a-body-gitlab-sends-without-keys"
+	// categoryOrbitInputNotAsked is a key GitLab sends only for an input the
+	// recording does not make, from GitLab's own code: a reference that
+	// resolves to another kind of object than the one the recording asks
+	// about, an expansion it does not ask for, a token that resolves nothing,
+	// or a hit of a kind the fixture namespace's search does not find. The
+	// recording asks each action one question, so the keys of the others are
+	// declared rather than recorded.
+	categoryOrbitInputNotAsked = "sent-for-an-input-the-recording-does-not-make"
 )
 
 // orbitPkg is the package every Orbit declaration is about.
@@ -88,9 +99,208 @@ const reasonInputSchema = "MCP's tools/list answers each tool's input JSON Schem
 	"(internal/tools/orbit/mcp.go) publishes it as parameters, the name the REST manifest GET /orbit/tools gave it until " +
 	"gitlab-org/gitlab!265998 removed the route, so the output keeps its field."
 
+// formatEcho answers the response format an Orbit handler echoes beside a
+// structured answer, which GitLab does not send.
+func formatEcho(handler, file string) string {
+	return "the response format the caller asked for, echoed by " + handler + " (internal/tools/orbit/" + file + ") through " +
+		"responseFormatName so a reader can tell the structured answer from the compact llm text; GitLab answers with the " +
+		"result alone, in whichever format was asked."
+}
+
+// restText answers the llm text of an Orbit REST route.
+func restText(route, handler, file string) string {
+	return "the llm answer to " + route + " is text/plain, so it has no keys at all; " + handler + " (internal/tools/orbit/" + file +
+		") reads it into a buffer and publishes it as formatted_text, the name the other Orbit answers give their llm text."
+}
+
+// contextServiceSource is where GitLab builds what orbit.context answers.
+const contextServiceSource = "ee/app/services/analytics/orbit/context_service.rb at v19.6.1-ee"
+
+// reasonExpansionNotAsked opens the reason of every key of a context's
+// expansion: GitLab writes none of them for a call that does not expand, and
+// the recording does not.
+const reasonExpansionNotAsked = "ContextService#expansion (" + contextServiceSource + ") answers nil unless the call sets expand, " +
+	"and the recorded calls do not; "
+
+// jobAndPipelineSummaries names the two summary builders that write the
+// keys a job and a pipeline share.
+const jobAndPipelineSummaries = "job_summary and pipeline_summary"
+
+// contextSummaryBuilders names, for every summary key the recorded context of
+// the fixture issue does not carry, the summary builders of
+// [contextServiceSource] that write it. ContextService#summary picks one
+// builder by the type the token resolves to, and work_item_summary for a work
+// item, which is what the recording asks about.
+var contextSummaryBuilders = map[string]string{
+	"allow_failure":        "job_summary",
+	"author":               "merge_request_summary",
+	"author_name":          "commit_summary",
+	"authored_date":        "commit_summary",
+	"changed_files":        "merge_request_summary and commit_summary",
+	"default_branch":       "branch_summary",
+	"failed_jobs":          "merge_request_summary, pipeline_summary and branch_summary",
+	"failed_tests":         "job_summary, through the JobFailure it merges",
+	"failure_reason":       "job_summary",
+	"head_pipeline_status": "merge_request_summary",
+	"id":                   jobAndPipelineSummaries,
+	"jobs":                 "pipeline_summary",
+	"linked_issues":        "merge_request_summary",
+	"log":                  "job_summary, through the JobFailure it merges",
+	"merge_commit_sha":     "merge_request_summary",
+	"merge_request":        "job_summary, pipeline_summary and branch_summary",
+	"merge_requests":       "commit_summary",
+	"name":                 "job_summary and branch_summary",
+	"pipeline_id":          "job_summary, branch_summary and commit_summary",
+	"pipeline_status":      "job_summary, branch_summary and commit_summary",
+	"ref":                  jobAndPipelineSummaries,
+	"reviewers":            "merge_request_summary",
+	"sha":                  "job_summary, pipeline_summary, branch_summary and commit_summary",
+	"source":               "pipeline_summary",
+	"source_branch":        "merge_request_summary",
+	"stage":                "job_summary",
+	"status":               jobAndPipelineSummaries,
+	"target_branch":        "merge_request_summary",
+}
+
+// contextSummaryDeclarations declares every summary key of
+// [contextSummaryBuilders], in key order.
+func contextSummaryDeclarations() []orbitDeclaration {
+	keys := make([]string, 0, len(contextSummaryBuilders))
+	for key := range contextSummaryBuilders {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	declarations := make([]orbitDeclaration, 0, len(keys))
+	for _, key := range keys {
+		declarations = append(declarations, orbitDeclaration{
+			Package: orbitPkg, Output: "EntityContextOutput", Path: "entities.summary." + key, Direction: orbitPublished,
+			Category: categoryOrbitInputNotAsked,
+			Reason: "ContextService#summary (" + contextServiceSource + ") writes a summary by the type the token resolves to, and " +
+				key + " only in " + contextSummaryBuilders[key] + ". The recorded context calls ask about the fixture issue, a work " +
+				"item, whose summary work_item_summary writes without it; ContextSummary publishes the union of every builder's keys.",
+		})
+	}
+	return declarations
+}
+
+// grepServiceSource is where GitLab builds what orbit.grep answers.
+const grepServiceSource = "ee/app/services/analytics/orbit/grep_service.rb at v19.6.1-ee"
+
+// grepReferenceKeys names, for every reference key the recorded search of the
+// fixture namespace does not carry, the scope whose hits GrepService's
+// reference_for writes it for.
+var grepReferenceKeys = map[string]string{
+	"name":               "a branch (the branches scope, searched only when asked for)",
+	"namespace_path":     "a work item of a group rather than of a project (work_item_reference)",
+	"noteable":           "a note (the notes scope), when the note is on a work item or merge request",
+	"noteable_reference": "a note (the notes scope)",
+	"sha":                "a commit (the commits scope)",
+}
+
+// grepReferenceDeclarations declares every reference key of
+// [grepReferenceKeys], in key order.
+func grepReferenceDeclarations() []orbitDeclaration {
+	keys := make([]string, 0, len(grepReferenceKeys))
+	for key := range grepReferenceKeys {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	declarations := make([]orbitDeclaration, 0, len(keys))
+	for _, key := range keys {
+		declarations = append(declarations, orbitDeclaration{
+			Package: orbitPkg, Output: "GrepOutput", Path: "results.reference." + key, Direction: orbitPublished,
+			Category: categoryOrbitInputNotAsked,
+			Reason: "GrepService#reference_for (" + grepServiceSource + ") writes a hit's reference by the scope that found it, and " +
+				key + " only for " + grepReferenceKeys[key] + ". The recorded search of the fixture namespace found work items, " +
+				"merge requests and files, whose references carry other keys; GrepReference publishes the union of every scope's.",
+		})
+	}
+	return declarations
+}
+
+// reasonCommandsWrapped answers the bare list orbit.command_list reads.
+const reasonCommandsWrapped = "list_commands of the Orbit MCP endpoint answers a bare JSON array of commands, each with name, description " +
+	"and parameters; CommandList (internal/tools/orbit/commands.go) publishes the array as commands, each command with the " +
+	"action of this server that runs it (performed_by), beside the format it read, so the keys GitLab sends at the top of the " +
+	"array sit one level down in the output. The audit unwraps a bare array only for an output with one field."
+
 // declaredOrbitFields holds every Orbit finding that is not a defect, each
 // with the evidence that settles it.
-var declaredOrbitFields = []orbitDeclaration{
+var declaredOrbitFields = slices.Concat(declaredOrbitReads, contextSummaryDeclarations(), grepReferenceDeclarations())
+
+// declaredOrbitReads holds the declarations written out one by one.
+var declaredOrbitReads = []orbitDeclaration{
+	{Package: orbitPkg, Output: "CommandListOutput", Path: "commands", Direction: orbitPublished, Category: categoryServerDerived, Reason: reasonCommandsWrapped},
+	{Package: orbitPkg, Output: "CommandListOutput", Path: "name", Direction: orbitSent, Category: categoryServerDerived, Reason: reasonCommandsWrapped},
+	{Package: orbitPkg, Output: "CommandListOutput", Path: "description", Direction: orbitSent, Category: categoryServerDerived, Reason: reasonCommandsWrapped},
+	{Package: orbitPkg, Output: "CommandListOutput", Path: "parameters", Direction: orbitSent, Category: categoryServerDerived, Reason: reasonCommandsWrapped},
+	{Package: orbitPkg, Output: "CommandListOutput", Path: "formatted_text", Direction: orbitPublished, Category: categoryOrbitWholeBody, Reason: reasonToolText},
+	{Package: orbitPkg, Output: "CommandListOutput", Path: "response_format", Direction: orbitPublished, Category: categoryServerDerived, Reason: formatEcho("CommandList", "commands.go")},
+	{Package: orbitPkg, Output: "QueryResponseFormatOutput", Path: "formatted_text", Direction: orbitPublished, Category: categoryOrbitWholeBody, Reason: reasonToolText},
+	{Package: orbitPkg, Output: "QueryResponseFormatOutput", Path: "response_format", Direction: orbitPublished, Category: categoryServerDerived, Reason: formatEcho("QueryResponseFormat", "commands.go")},
+	{Package: orbitPkg, Output: "EntityContextOutput", Path: "formatted_text", Direction: orbitPublished, Category: categoryOrbitWholeBody, Reason: restText("POST /orbit/context", "EntityContext", "entity_context.go")},
+	{Package: orbitPkg, Output: "EntityContextOutput", Path: "response_format", Direction: orbitPublished, Category: categoryServerDerived, Reason: formatEcho("EntityContext", "entity_context.go")},
+	{
+		Package: orbitPkg, Output: "EntityContextOutput", Path: "entities.error", Direction: orbitPublished, Category: categoryOrbitInputNotAsked,
+		Reason: "ContextService#unfound (" + contextServiceSource + ") answers error: { code } only for a token that resolves to nothing " +
+			"the caller may read, with found false; the recorded calls ask about the fixture issue, which resolves.",
+	},
+	{
+		Package: orbitPkg, Output: "EntityContextOutput", Path: "entities.expansion.error", Direction: orbitPublished, Category: categoryOrbitInputNotAsked,
+		Reason: reasonExpansionNotAsked +
+			"ContextExpansionService (context_expansion_service.rb at the same tag) answers error: { code } when the type has " +
+			"no expansion query, the object is outside the graph or GitLab's query fails.",
+	},
+	{
+		Package: orbitPkg, Output: "EntityContextOutput", Path: "entities.expansion.query", Direction: orbitPublished, Category: categoryOrbitInputNotAsked,
+		Reason: reasonExpansionNotAsked +
+			"ContextExpansionService#outcome (context_expansion_service.rb at the same tag) echoes the named query it ran as query.",
+	},
+	{
+		Package: orbitPkg, Output: "EntityContextOutput", Path: "entities.expansion.result", Direction: orbitPublished, Category: categoryOrbitInputNotAsked,
+		Reason: reasonExpansionNotAsked +
+			"ContextExpansionService (context_expansion_service.rb at the same tag) answers the graph query's body as result.",
+	},
+	{Package: orbitPkg, Output: "GrepOutput", Path: "formatted_text", Direction: orbitPublished, Category: categoryOrbitWholeBody, Reason: restText("GET /orbit/grep", "Grep", "grep.go")},
+	{Package: orbitPkg, Output: "GrepOutput", Path: "response_format", Direction: orbitPublished, Category: categoryServerDerived, Reason: formatEcho("Grep", "grep.go")},
+	{
+		Package: orbitPkg, Output: "GrepOutput", Path: "scopes.reason", Direction: orbitPublished, Category: categoryOrbitInputNotAsked,
+		Reason: "GrepService (" + grepServiceSource + ") answers reason: { code } only for a scope it did not search: skipped once the " +
+			"limit is reached, unavailable for the target or the search type, or failed. Every scope of the recorded search of the " +
+			"fixture namespace was searched, status ok, which carries backend, result_count and pagination instead.",
+	},
+	{
+		Package: orbitPkg, Output: "SkillFileOutput", Path: "content", Direction: orbitPublished, Category: categoryOrbitWholeBody,
+		Reason: "GET /orbit/skills/:name/*path answers the file itself, text/markdown for SKILL.md, so it has no keys at all; SkillFile " +
+			"(internal/tools/orbit/skills.go) reads the body into a buffer and publishes it as content.",
+	},
+	{
+		Package: orbitPkg, Output: "SkillFileOutput", Path: "content_type", Direction: orbitPublished, Category: categoryServerDerived,
+		Reason: "the Content-Type header GitLab answered the skill file with, which SkillFile (internal/tools/orbit/skills.go) publishes " +
+			"beside the body, since the body of GET /orbit/skills/:name/*path is the file and carries no keys.",
+	},
+	{
+		Package: orbitPkg, Output: "SkillFileOutput", Path: "name", Direction: orbitPublished, Category: categoryServerDerived,
+		Reason: "the skill name the caller asked for, as SkillFile (internal/tools/orbit/skills.go) validated it, echoed beside the file, " +
+			"whose body (the file itself) names neither the skill nor the path.",
+	},
+	{
+		Package: orbitPkg, Output: "SkillFileOutput", Path: "path", Direction: orbitPublished, Category: categoryServerDerived,
+		Reason: "the file path the caller asked for, as SkillFile (internal/tools/orbit/skills.go) trimmed and validated it, echoed beside " +
+			"the file, whose body (the file itself) names neither the skill nor the path.",
+	},
+	{
+		Package: orbitPkg, Output: "SkillGetOutput", Path: "files.size", Direction: orbitPublished, Category: categoryServerDerived,
+		Reason: "GET /orbit/skills/:name answers every file of the skill with its whole content; SkillGet (internal/tools/orbit/skills.go) " +
+			"publishes each file's path, digest and length in bytes instead, so a model reads the list without paying for every file " +
+			"and asks orbit.skill_file for the one it needs.",
+	},
+	{
+		Package: orbitPkg, Output: "SkillGetOutput", Path: "files.content", Direction: orbitSent, Category: categoryServerDerived,
+		Reason: "GET /orbit/skills/:name answers every file of the skill with its whole content; SkillGet (internal/tools/orbit/skills.go) " +
+			"publishes each file's path, digest and length in bytes instead, so a model reads the list without paying for every file " +
+			"and asks orbit.skill_file for the one it needs.",
+	},
 	{Package: orbitPkg, Output: "DSLOutput", Path: "formatted_text", Direction: orbitPublished, Category: categoryOrbitWholeBody, Reason: reasonToolText},
 	{Package: orbitPkg, Output: "SchemaOutput", Path: "formatted_text", Direction: orbitPublished, Category: categoryOrbitWholeBody, Reason: reasonToolText},
 	{

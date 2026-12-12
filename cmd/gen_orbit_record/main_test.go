@@ -17,6 +17,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -59,21 +60,52 @@ func agentCommands(description string) string {
 
 // The keys of the fake's answers for the sources the handlers read since
 // GitLab.com removed five of the six Orbit REST routes: a GraphQL document by
-// its operation name, and an MCP request by its method, its tool and the
-// format it asked for.
+// its operation name, an MCP request by its method, its tool, the command it
+// invokes and the format it asked for, and a REST route by the format it asked
+// for, empty for a route that takes none.
 const (
-	keyStatus         = "POST /api/graphql OrbitServiceStatus"
-	keySchema         = "POST /api/graphql OrbitSchema"
-	keyGraphStatus    = "POST /api/graphql OrbitGraphStatusByPath"
-	keyTools          = "POST /orbit/mcp tools/list"
-	keySchemaText     = "POST /orbit/mcp tools/call invoke_command llm"
-	keyCommandsRaw    = "POST /orbit/mcp tools/call list_commands raw"
-	keyCommandsLLM    = "POST /orbit/mcp tools/call list_commands llm"
-	keyQueryRaw       = "POST /orbit/query raw"
-	keyQueryLLM       = "POST /orbit/query llm"
-	keyQueryGQL       = "POST /orbit/query gql"
+	keyStatus            = "POST /api/graphql OrbitServiceStatus"
+	keySchema            = "POST /api/graphql OrbitSchema"
+	keyGraphStatus       = "POST /api/graphql OrbitGraphStatusByPath"
+	keyQueryTemplates    = "POST /api/graphql OrbitQueryTemplates"
+	keyTools             = "POST /orbit/mcp tools/list"
+	keySchemaText        = "POST /orbit/mcp tools/call invoke_command get_graph_schema llm"
+	keyResponseFormatRaw = "POST /orbit/mcp tools/call invoke_command get_response_format raw"
+	keyResponseFormatLLM = "POST /orbit/mcp tools/call invoke_command get_response_format llm"
+	keyCommandsRaw       = "POST /orbit/mcp tools/call list_commands raw"
+	keyCommandsLLM       = "POST /orbit/mcp tools/call list_commands llm"
+	keyQueryRaw          = "POST /orbit/query raw"
+	keyQueryLLM          = "POST /orbit/query llm"
+	keyQueryGQL          = "POST /orbit/query gql"
+	keySkills            = "GET /orbit/skills "
+	keySkill             = "GET /orbit/skills/orbit "
+	keySkillFile         = "GET /orbit/skills/orbit/SKILL.md "
+	keyNamedQueryRaw     = "POST /orbit/query/recent_merges raw"
+	keyNamedQueryLLM     = "POST /orbit/query/recent_merges llm"
+	keyNamedQueryGQL     = "POST /orbit/query/recent_merges gql"
+	keyContextRaw        = "POST /orbit/context raw"
+	keyContextLLM        = "POST /orbit/context llm"
+	keyGrepRaw           = "GET /orbit/grep raw"
+	keyGrepLLM           = "GET /orbit/grep llm"
+	// keyIssues is the REST route the context calls find the fixture issue
+	// through, which the recording forwards without keeping, for whichever
+	// fixture project the run names.
+	keyIssues         = "GET /projects/*/issues "
 	graphStatusFields = `"enabled":true,"enabled_at":"2026-06-11T23:19:22Z","access":null,"trial":null,"indexing":{"state":"READY","last_completed_at":"t","projects":{"indexed":2,"total_known":2,"gaps":0,"not_indexed":0,"total":2},"areas":[{"name":"core","state":"READY"}]},"itemCounts":{"domains":[{"name":"core","items":[{"name":"Project","count":"2"}]}]}`
+	// grepFields are the fake raw search's answer but its result count.
+	grepFields = `"version":"1.0","request":{"search":"seed","limit":20,"per_scope":5},"target":{"type":"Group","id":1,"token":"Group[1]","full_path":"plens1"},` +
+		`"scopes":[{"name":"work_items","status":"ok","backend":"basic","result_count":1,"pagination":{"has_more":false}}],` +
+		`"results":[{"scope":"work_items","type":"WorkItem","id":1,"text":"t","state":"opened","token":"WorkItem[1]","reference":{"id":1,"iid":1,"project_path":"plens1/kg-fixtures"}}],"truncated":false`
+	// fakeEdge is one edge of a raw query answer, carrying the keys the query
+	// response schema declares for every edge and no other.
+	fakeEdge = `{"from":"User","from_id":"1","to":"MergeRequest","to_id":"1","type":"AUTHORED"}`
 )
+
+// contextAnswer is the fake raw context of the fixture issue, found or not.
+func contextAnswer(found bool) string {
+	return `{"version":"1.0","entities":[{"token":"plens1/kg-fixtures#1","resolved_token":"WorkItem[1]","type":"WorkItem","id":"1","found":` +
+		strconv.FormatBool(found) + `,"summary":{"title":"t","state":"opened","iid":1,"labels":["x"]},"expansion":null}]}`
+}
 
 // toolTextAnswer is an MCP tools/call answer carrying text. A string always
 // encodes, which this repository says at the leaf.
@@ -96,14 +128,29 @@ func orbitAnswers() map[string]fakeAnswer {
 			`"nodes":{"pageInfo":{"hasNextPage":false,"endCursor":"MQ"},"nodes":[{"name":"User","description":"d","primary_key":"id","label_field":"username","domain":{"name":"core"},"display":{"color":"#000","size":1},` +
 			`"properties":{"pageInfo":{"hasNextPage":false},"nodes":[{"name":"id","data_type":"Int","nullable":false,"enum_values":[]}]}}]},` +
 			`"edges":{"pageInfo":{"hasNextPage":false,"endCursor":"MQ"},"nodes":[{"name":"AUTHORED","description":"d","variants":{"pageInfo":{"hasNextPage":false},"nodes":[{"source":{"name":"User"},"target":{"name":"Issue"}}]}}]}}}}}`),
-		keySchemaText:  ok(toolTextAnswer("domains[1]:\n  - name: core")),
-		keyTools:       ok(`{"jsonrpc":"2.0","id":1,"result":{"tools":[{"name":"invoke_command","description":"d","inputSchema":{"type":"object","properties":{"$ref":{}}},"trusted":true}]}}`),
-		keyCommandsRaw: ok(toolTextAnswer(agentCommands(fakeGrammar))),
-		keyCommandsLLM: ok(toolTextAnswer("commands[1]: query_graph, MATCH ... RETURN")),
-		keyQueryRaw:    ok(`{"result":{"format_version":"5.0.3","nodes":[{"id":"1","full_path":"plens1/kg-fixtures"}],"edges":[]},"query_type":"traversal","row_count":1}`),
-		keyQueryLLM:    {status: 200, contentType: "text/plain; charset=utf-8", body: "@header\nquery_type:traversal\n"},
-		keyQueryGQL:    {status: 200, contentType: "text/plain; charset=utf-8", body: "+---+\n| p |\n+---+\n\n1 row\n"},
-		keyGraphStatus: ok(`{"data":{"group":{"orbit":{` + graphStatusFields + `}},"project":null}}`),
+		keySchemaText:        ok(toolTextAnswer("domains[1]:\n  - name: core")),
+		keyTools:             ok(`{"jsonrpc":"2.0","id":1,"result":{"tools":[{"name":"invoke_command","description":"d","inputSchema":{"type":"object","properties":{"$ref":{}}},"trusted":true}]}}`),
+		keyCommandsRaw:       ok(toolTextAnswer(agentCommands(fakeGrammar))),
+		keyCommandsLLM:       ok(toolTextAnswer("commands[1]: query_graph, MATCH ... RETURN")),
+		keyQueryRaw:          ok(`{"result":{"format_version":"5.0.3","nodes":[{"id":"1","full_path":"plens1/kg-fixtures"}],"edges":[` + fakeEdge + `]},"query_type":"traversal","row_count":1}`),
+		keyQueryLLM:          {status: 200, contentType: "text/plain; charset=utf-8", body: "@header\nquery_type:traversal\n"},
+		keyQueryGQL:          {status: 200, contentType: "text/plain; charset=utf-8", body: "+---+\n| p |\n+---+\n\n1 row\n"},
+		keyGraphStatus:       ok(`{"data":{"group":{"orbit":{` + graphStatusFields + `}},"project":null}}`),
+		keyQueryTemplates:    ok(`{"data":{"orbit":{"queryTemplates":[{"name":"recent_merges","description":"d","query":"MATCH (m) RETURN m"}]}}}`),
+		keyResponseFormatRaw: ok(toolTextAnswer(`{"version":"6.0.0","schema":{"type":"object","properties":{"format_version":{"type":"string"}},"$defs":{}}}`)),
+		keyResponseFormatLLM: ok(toolTextAnswer("@header\nformat_version:6.0.0\n")),
+		keySkills:            ok(`{"server_version":"1.11.0","skills":[{"name":"orbit","version":"0.35.21","compatibility":"c","description":"d"}]}`),
+		keySkill:             ok(`{"name":"orbit","version":"0.35.21","compatibility":"c","server_version":"1.11.0","files":[{"path":"SKILL.md","sha256":"ab","content":"# Orbit"}]}`),
+		keySkillFile:         {status: 200, contentType: "text/markdown; charset=utf-8", body: "# Orbit skill\n"},
+		keyNamedQueryRaw: ok(`{"result":{"format_version":"5.0.3","query_type":"traversal","nodes":[{"type":"MergeRequest","id":"1"}],"edges":[` + fakeEdge + `],"pagination":{"has_more":false}},` +
+			`"query_type":"traversal","row_count":1}`),
+		keyNamedQueryLLM: {status: 200, contentType: "text/plain; charset=utf-8", body: "@header\nquery_type:traversal\n"},
+		keyNamedQueryGQL: {status: 200, contentType: "text/plain; charset=utf-8", body: "+---+\n| m |\n+---+\n\n1 row\n"},
+		keyIssues:        ok(`[{"id":10,"iid":1,"title":"Add reserve_stock seed helper"}]`),
+		keyContextRaw:    ok(contextAnswer(true)),
+		keyContextLLM:    {status: 200, contentType: "text/plain; charset=utf-8", body: "@entity WorkItem[1]\n"},
+		keyGrepRaw:       ok(`{` + grepFields + `,"result_count":1}`),
+		keyGrepLLM:       {status: 200, contentType: "text/plain; charset=utf-8", body: "@results 1\n"},
 	}
 }
 
@@ -115,8 +162,9 @@ type fakeRequest struct {
 	Params         struct {
 		Name      string `json:"name"`
 		Arguments struct {
-			Format     string `json:"format"`
-			Parameters struct {
+			Format      string `json:"format"`
+			CommandName string `json:"command_name"`
+			Parameters  struct {
 				Format string `json:"format"`
 			} `json:"parameters"`
 		} `json:"arguments"`
@@ -124,10 +172,14 @@ type fakeRequest struct {
 }
 
 // fakeKey names the answer one request gets: the method and the route below
-// /api/v4, then the GraphQL operation, or the MCP method, tool and format, or
-// the REST response format.
+// /api/v4, then the GraphQL operation, or the MCP method, tool, command and
+// format, or the REST response format. A project's issues are one route
+// whatever the project.
 func fakeKey(req *http.Request, body []byte) string {
 	route := strings.TrimPrefix(req.URL.Path, "/api/v4")
+	if strings.HasPrefix(route, "/projects/") && strings.HasSuffix(route, "/issues") {
+		route = "/projects/*/issues"
+	}
 	var fields fakeRequest
 	_ = json.Unmarshal(body, &fields)
 	if match := graphQLOperationPattern.FindStringSubmatch(fields.Query); match != nil {
@@ -137,6 +189,9 @@ func fakeKey(req *http.Request, body []byte) string {
 		key := req.Method + " " + route + " " + fields.Method
 		if fields.Params.Name != "" {
 			key += " " + fields.Params.Name
+		}
+		if fields.Params.Arguments.CommandName != "" {
+			key += " " + fields.Params.Arguments.CommandName
 		}
 		if format := firstNonEmpty(fields.Params.Arguments.Format, fields.Params.Arguments.Parameters.Format); format != "" {
 			key += " " + format
@@ -282,11 +337,21 @@ func TestRecord_AgainstAHealthyGitLab_WritesARecordTheCheckAccepts(t *testing.T)
 	if status != 0 {
 		t.Fatalf("record status = %d, stderr:\n%s", status, errOut)
 	}
-	if !strings.Contains(out, "wrote "+orbitrecord.Path(dir)+": 11 calls, Orbit 0.130.0, query grammar "+fakeGrammarStamp()) || !strings.Contains(out, "nothing to compare this one with") {
+	if !strings.Contains(out, "wrote "+orbitrecord.Path(dir)+": 26 calls, Orbit 0.130.0, query grammar "+fakeGrammarStamp()) || !strings.Contains(out, "nothing to compare this one with") {
 		t.Errorf("stdout = %q", out)
 	}
-	if asked := fake.snapshot(); len(asked) != 11 || !strings.HasPrefix(asked[0], "https://gitlab.com "+keyStatus) {
-		t.Errorf("asked = %q, want the eleven calls against gitlab.com", asked)
+	// Twenty-six recorded calls, and the two lookups of the fixture issue the
+	// context calls make through the REST issues route, which is forwarded
+	// and not recorded.
+	asked := fake.snapshot()
+	issueLookups := 0
+	for _, request := range asked {
+		if strings.Contains(request, keyIssues) {
+			issueLookups++
+		}
+	}
+	if len(asked) != 28 || issueLookups != 2 || !strings.HasPrefix(asked[0], "https://gitlab.com "+keyStatus) {
+		t.Errorf("asked = %q, want the twenty-six calls and two issue lookups against gitlab.com", asked)
 	}
 	for _, token := range fake.tokens() {
 		if token != "glpat-test" {
@@ -303,7 +368,7 @@ func TestRecord_AgainstAHealthyGitLab_WritesARecordTheCheckAccepts(t *testing.T)
 		t.Errorf("source = %+v, want %+v", doc.Source, want)
 	}
 	checkStatus, checkOut, checkErr := runCapture(genRun{dir: dir, check: true, now: func() time.Time { return recordedOn }})
-	if checkStatus != 0 || !strings.Contains(checkOut, "11 calls recorded from https://gitlab.com, Orbit 0.130.0, query grammar "+fakeGrammarStamp()+", namespace plens1, on 2026-09-27") {
+	if checkStatus != 0 || !strings.Contains(checkOut, "26 calls recorded from https://gitlab.com, Orbit 0.130.0, query grammar "+fakeGrammarStamp()+", namespace plens1, on 2026-09-27") {
 		t.Errorf("check = %d, %q, %q", checkStatus, checkOut, checkErr)
 	}
 
@@ -331,7 +396,7 @@ func TestRecord_WhatTheRecordHolds_IsTheShapeAndNeverAValue(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, value := range []string{"HEALTHY", "nats", "username", "#000", "plens1/kg-fixtures", "AUTHORED", "$defs", "$ref", "query_graph", "openCypher", "MATCH", "@header", "pageInfo", "hasNextPage"} {
+	for _, value := range []string{"HEALTHY", "nats", "username", "#000", "plens1/kg-fixtures", "AUTHORED", "$defs", "$ref", "query_graph", "openCypher", "MATCH", "@header", "pageInfo", "hasNextPage", "reserve_stock", "0.35.21", "WorkItem[1]"} {
 		t.Run("no "+value, func(t *testing.T) {
 			if bytes.Contains(raw, []byte(value)) {
 				t.Errorf("the record holds %q, a value or a data key", value)
@@ -340,13 +405,34 @@ func TestRecord_WhatTheRecordHolds_IsTheShapeAndNeverAValue(t *testing.T) {
 	}
 	calls := recordedCalls(t, dir)
 	verbatim := map[string]string{
-		"orbit.tools (default)": "tools[].inputSchema",
-		"orbit.dsl (raw)":       "[].parameters",
-		"orbit.query (raw)":     "result.nodes[]",
+		"orbit.tools (default)":       "tools[].inputSchema",
+		"orbit.dsl (raw)":             "[].parameters",
+		"orbit.query (raw)":           "result.nodes[]",
+		"orbit.command_list (raw)":    "[].parameters",
+		"orbit.response_format (raw)": "schema",
+		"orbit.named_query (raw)":     "result.nodes[]",
 	}
 	for id, path := range verbatim {
 		t.Run(id, func(t *testing.T) {
 			assertKeptVerbatim(t, calls[id], path)
+		})
+	}
+	// A query's edges carry fixed keys, so both raw queries record them key by
+	// key, where a key GitLab adds or drops shows on the next recording.
+	for _, id := range []string{"orbit.query (raw)", "orbit.named_query (raw)"} {
+		t.Run(id+" edges", func(t *testing.T) {
+			keys := map[string]orbitrecord.Key{}
+			for _, key := range calls[id].Response.Keys {
+				keys[key.Path] = key
+			}
+			if keys["result.edges[]"].Verbatim {
+				t.Errorf("%s kept result.edges[] verbatim", id)
+			}
+			for _, field := range []string{"from", "from_id", "to", "to_id", "type"} {
+				if _, ok := keys["result.edges[]."+field]; !ok {
+					t.Errorf("%s did not record result.edges[].%s", id, field)
+				}
+			}
 		})
 	}
 }
@@ -401,6 +487,56 @@ func TestRecord_EachKindOfCall_NamesItsRequestAndRoot(t *testing.T) {
 		{
 			id:      "orbit.query (llm)",
 			request: orbitrecord.Request{Method: http.MethodPost, Path: "/orbit/query", Body: []string{"query", "response_format"}},
+			hasKey:  orbitrecord.Root,
+		},
+		{
+			id:      "orbit.query_templates (default)",
+			request: orbitrecord.Request{Method: http.MethodPost, Path: orbitrecord.GraphQLPath, Body: []string{"query"}, Operation: "query OrbitQueryTemplates"},
+			root:    rootQueryTemplates, kind: mediaJSON, hasKey: "[].query",
+		},
+		{
+			id:      "orbit.response_format (raw)",
+			request: orbitrecord.Request{Method: http.MethodPost, Path: "/orbit/mcp", Body: []string{"id", "jsonrpc", "method", "params"}, Operation: "tools/call invoke_command", Arguments: []string{"command_name", "parameters"}},
+			root:    rootMCPText, kind: mediaJSON, hasKey: "version",
+		},
+		{
+			id:      "orbit.command_list (llm)",
+			request: orbitrecord.Request{Method: http.MethodPost, Path: "/orbit/mcp", Body: []string{"id", "jsonrpc", "method", "params"}, Operation: "tools/call list_commands", Arguments: []string{"format"}},
+			root:    rootMCPText, kind: mediaText, hasKey: orbitrecord.Root,
+		},
+		{
+			id:      "orbit.skill_list (default)",
+			request: orbitrecord.Request{Method: http.MethodGet, Path: "/orbit/skills"},
+			hasKey:  "skills[].compatibility",
+		},
+		{
+			id:      "orbit.skill_get (name)",
+			request: orbitrecord.Request{Method: http.MethodGet, Path: "/orbit/skills/orbit"},
+			hasKey:  "files[].content",
+		},
+		{
+			id:      "orbit.skill_file (path)",
+			request: orbitrecord.Request{Method: http.MethodGet, Path: "/orbit/skills/orbit/SKILL.md"},
+			hasKey:  orbitrecord.Root,
+		},
+		{
+			id:      "orbit.named_query (gql)",
+			request: orbitrecord.Request{Method: http.MethodPost, Path: "/orbit/query/recent_merges", Body: []string{"parameters", "response_format"}},
+			hasKey:  orbitrecord.Root,
+		},
+		{
+			id:      "orbit.context (raw)",
+			request: orbitrecord.Request{Method: http.MethodPost, Path: "/orbit/context", Body: []string{"expand", "response_format", "tokens"}},
+			hasKey:  "entities[].summary.labels[]",
+		},
+		{
+			id:      "orbit.grep (raw)",
+			request: orbitrecord.Request{Method: http.MethodGet, Path: "/orbit/grep", Query: []string{"full_path", "response_format", "search"}},
+			hasKey:  "results[].reference.project_path",
+		},
+		{
+			id:      "orbit.grep (llm)",
+			request: orbitrecord.Request{Method: http.MethodGet, Path: "/orbit/grep", Query: []string{"full_path", "response_format", "search"}},
 			hasKey:  orbitrecord.Root,
 		},
 	}
@@ -517,6 +653,16 @@ func TestRecord_RefusesWhatItCannotRecordWhole(t *testing.T) {
 	unstamped[keyCommandsRaw] = fakeAnswer{status: 200, contentType: "application/json", body: toolTextAnswer(`[{"name":"get_graph_schema","description":"d","parameters":{"type":"object"}}]`)}
 	forbidden := orbitAnswers()
 	forbidden[keyQueryRaw] = fakeAnswer{status: 403, contentType: "application/json", body: `{"message":"403 Forbidden - No Orbit enabled namespaces available"}`}
+	nothingFound := orbitAnswers()
+	nothingFound[keyGrepRaw] = fakeAnswer{status: 200, contentType: "application/json", body: `{` + grepFields + `,"result_count":0}`}
+	unresolved := orbitAnswers()
+	unresolved[keyContextRaw] = fakeAnswer{status: 200, contentType: "application/json", body: contextAnswer(false)}
+	noEntity := orbitAnswers()
+	noEntity[keyContextRaw] = fakeAnswer{status: 200, contentType: "application/json", body: `{"version":"1.0","entities":[]}`}
+	noIssue := orbitAnswers()
+	noIssue[keyIssues] = fakeAnswer{status: 200, contentType: "application/json", body: `[{"id":11,"iid":2,"title":"Add reserve_stock seed helper, again"}]`}
+	noIssueRoute := orbitAnswers()
+	delete(noIssueRoute, keyIssues)
 	cases := []struct {
 		name  string
 		token string
@@ -530,6 +676,11 @@ func TestRecord_RefusesWhatItCannotRecordWhole(t *testing.T) {
 		{name: "a record the check refuses", token: "glpat-test", fake: &fakeGitLab{answers: versionless}, want: "names no Orbit version"},
 		{name: "no query command described", token: "glpat-test", fake: &fakeGitLab{answers: unstamped}, want: "names no query grammar"},
 		{name: "a refused account, not allowed", token: "glpat-test", fake: &fakeGitLab{answers: forbidden}, want: "orbit.query (raw) was not answered for this account (POST /orbit/query answered 403"},
+		{name: "a search that finds nothing", token: "glpat-test", fake: &fakeGitLab{answers: nothingFound}, want: "orbit.grep (raw) found nothing in the fixture namespace: the fixture namespace is not indexed"},
+		{name: "a fixture issue that resolves nothing", token: "glpat-test", fake: &fakeGitLab{answers: unresolved}, want: "orbit.context (raw) resolved no fixture issue: the fixture namespace is not indexed"},
+		{name: "a context that answers no entity", token: "glpat-test", fake: &fakeGitLab{answers: noEntity}, want: "orbit.context (raw) resolved no fixture issue: the fixture namespace is not indexed"},
+		{name: "no fixture issue", token: "glpat-test", fake: &fakeGitLab{answers: noIssue}, want: `plens1/kg-fixtures holds no issue titled "Add reserve_stock seed helper": provision the fixtures`},
+		{name: "the issues route refused", token: "glpat-test", fake: &fakeGitLab{answers: noIssueRoute}, want: `list the issues of plens1/kg-fixtures titled "Add reserve_stock seed helper"`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -544,6 +695,23 @@ func TestRecord_RefusesWhatItCannotRecordWhole(t *testing.T) {
 				t.Errorf("a refused recording wrote the record: %v", err)
 			}
 		})
+	}
+}
+
+// TestRecord_ANamedQueryThatFindsNoRow_IsRecorded verifies that the row count
+// proves the namespace indexed for orbit.query alone: the named query is not
+// narrowed to the fixture namespace, so how many rows it finds says nothing of
+// that namespace, and a raw named query answering no row is recorded like any
+// other answer.
+func TestRecord_ANamedQueryThatFindsNoRow_IsRecorded(t *testing.T) {
+	answers := orbitAnswers()
+	answers[keyNamedQueryRaw] = fakeAnswer{status: 200, contentType: "application/json", body: `{"result":{"format_version":"5.0.3","query_type":"traversal","nodes":[],"edges":[],"pagination":{"has_more":false}},"query_type":"traversal","row_count":0}`}
+	dir := t.TempDir()
+	if status, _, errOut := runCapture(testRun(dir, &fakeGitLab{answers: answers})); status != 0 {
+		t.Fatalf("record status = %d, want 0; stderr:\n%s", status, errOut)
+	}
+	if _, ok := recordedCalls(t, dir)["orbit.named_query (raw)"]; !ok {
+		t.Error("the named query that found no row was not recorded")
 	}
 }
 
@@ -594,7 +762,7 @@ func TestRecord_AllowUnanswered_CarriesOrListsWhatGitLabRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(doc.Calls) != 11 || len(doc.Unrecorded) != 0 || doc.Source.RetrievedAt != "2026-09-27" {
+	if len(doc.Calls) != 26 || len(doc.Unrecorded) != 0 || doc.Source.RetrievedAt != "2026-09-27" {
 		t.Errorf("record = %d calls, unrecorded %+v, source %+v", len(doc.Calls), doc.Unrecorded, doc.Source)
 	}
 	if problems := orbitrecord.Problems(doc, recordedOn); len(problems) != 0 {

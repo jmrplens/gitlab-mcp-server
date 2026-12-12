@@ -240,16 +240,26 @@ func (id CallID) String() string { return id.Action + " (" + id.Variant + ")" }
 // ID is the call's identity in the record.
 func (c Call) ID() CallID { return CallID{Action: c.Action, Variant: c.Variant} }
 
-// The six Orbit actions a record holds calls of, spelled once here and read by
-// the generator that makes the calls, since most of them are called once per
-// response format.
+// The fifteen read-only Orbit actions a record holds calls of, spelled once
+// here and read by the generator that makes the calls, since most of them are
+// called once per response format. The six mutations are not recorded: a
+// recording only reads.
 const (
-	StatusAction      = "orbit.status"
-	SchemaAction      = "orbit.schema"
-	ToolsAction       = "orbit.tools"
-	DSLAction         = "orbit.dsl"
-	QueryAction       = "orbit.query"
-	GraphStatusAction = "orbit.graph_status"
+	StatusAction         = "orbit.status"
+	SchemaAction         = "orbit.schema"
+	ToolsAction          = "orbit.tools"
+	DSLAction            = "orbit.dsl"
+	QueryAction          = "orbit.query"
+	GraphStatusAction    = "orbit.graph_status"
+	QueryTemplatesAction = "orbit.query_templates"
+	ResponseFormatAction = "orbit.response_format"
+	CommandListAction    = "orbit.command_list"
+	SkillListAction      = "orbit.skill_list"
+	SkillGetAction       = "orbit.skill_get"
+	SkillFileAction      = "orbit.skill_file"
+	NamedQueryAction     = "orbit.named_query"
+	ContextAction        = "orbit.context"
+	GrepAction           = "orbit.grep"
 )
 
 // ExpectedCalls is every call a whole record holds, in the order the
@@ -258,6 +268,10 @@ const (
 // one call each since GitLab answers both through GraphQL, which has no llm
 // rendering: "default" for the status, which takes no argument, and
 // "full_path" for the indexing status, asked by the fixture namespace's path.
+// The query templates are GraphQL's too, and the skill list takes no argument,
+// so both are "default"; one skill is read by its "name" and one of its files
+// by its "path". Every other action renders the response formats its handler
+// takes, one call each.
 func ExpectedCalls() []CallID {
 	return []CallID{
 		{Action: StatusAction, Variant: "default"},
@@ -271,6 +285,21 @@ func ExpectedCalls() []CallID {
 		{Action: QueryAction, Variant: "llm"},
 		{Action: QueryAction, Variant: "gql"},
 		{Action: GraphStatusAction, Variant: "full_path"},
+		{Action: QueryTemplatesAction, Variant: "default"},
+		{Action: ResponseFormatAction, Variant: "raw"},
+		{Action: ResponseFormatAction, Variant: "llm"},
+		{Action: CommandListAction, Variant: "raw"},
+		{Action: CommandListAction, Variant: "llm"},
+		{Action: SkillListAction, Variant: "default"},
+		{Action: SkillGetAction, Variant: "name"},
+		{Action: SkillFileAction, Variant: "path"},
+		{Action: NamedQueryAction, Variant: "raw"},
+		{Action: NamedQueryAction, Variant: "llm"},
+		{Action: NamedQueryAction, Variant: "gql"},
+		{Action: ContextAction, Variant: "raw"},
+		{Action: ContextAction, Variant: "llm"},
+		{Action: GrepAction, Variant: "raw"},
+		{Action: GrepAction, Variant: "llm"},
 	}
 }
 
