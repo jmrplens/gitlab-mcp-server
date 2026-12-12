@@ -196,7 +196,7 @@ func decorateCommitDiscussionMeta(options *toolutil.ActionSpecOptions, individua
 		}
 		options.IndividualTool.Description = "Add a reply note to an existing commit discussion thread. Returns: the created note (author, body, timestamps, resolvable state). See also: gitlab_create_commit_discussion, gitlab_get_commit_discussion, gitlab_update_commit_discussion_note."
 	case "gitlab_update_commit_discussion_note":
-		options.Usage = "Edit the body of a note in a commit discussion thread. Only the note author can edit the body. Identify the note with discussion_id plus note_id. Supports overriding created_at for admins/owners."
+		options.Usage = "Edit the body of a note in a commit discussion thread. Only the note author can edit the body. Identify the note with discussion_id plus note_id. The note keeps the date it was created with."
 		options.Aliases = []string{"gitlab_update_commit_discussion_note", "edit commit discussion note", "update commit discussion reply", "modify commit thread comment"}
 		options.RelatedActions = []string{canonicalID(specAddNote), canonicalID(specDeleteNote), canonicalID(specGet)}
 		options.ParameterGuidance = commitScopeGuidance()

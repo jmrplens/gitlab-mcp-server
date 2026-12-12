@@ -199,6 +199,13 @@ const (
 	// option client-go's CreateProjectOptions carries and GitLab's update
 	// route alone takes.
 	projectParamUpdateOnly = "declared by PUT /projects/:id and not by POST /projects in GitLab 19.5.0 (gitlab-api-live.json; the update param groups of lib/api/helpers/projects_helpers.rb and ee/lib/ee/api/helpers/projects_helpers.rb), so a create drops the value; project.update offers it, and client-go's CreateProjectOptions keeps the field"
+	// groupParamUpdateOnly is the reason the group create input does not
+	// offer an option client-go's CreateGroupOptions carries and GitLab's
+	// update route alone takes.
+	groupParamUpdateOnly = "declared by PUT /groups/:id and not by POST /groups (gitlab-api-live.json, 19.6.1-ee): the create declares optional_params alone and sends declared_params(include_missing: false) to Groups::CreateService, while the key is in optional_update_params (lib/api/helpers/groups_helpers.rb) or optional_update_params_ee (ee/lib/ee/api/helpers/groups_helpers.rb) at v19.6.1-ee, so Grape drops it from a create; group.update offers it, and client-go's CreateGroupOptions keeps the field (issue 1670)"
+	// noteUpdateCreatedAtDropped is the reason a discussion note update
+	// input does not offer the created_at client-go's update options carry.
+	noteUpdateCreatedAtDropped = "PUT /:noteables_type/:noteable_id/discussions/:discussion_id/notes/:note_id declares body and resolved and no created_at (gitlab-api-live.json, 19.6.1-ee, for the issue, merge request, commit and snippet noteables), and update_note reads only body and confidential (lib/api/discussions.rb, lib/api/helpers/notes_helpers.rb at v19.6.1-ee), so a note's date cannot be changed; the create and add note inputs offer created_at, and client-go's update options keep the field (issue 1670)"
 	// contributedProjectsUnfiltered is the reason a user's contributed
 	// projects list offers only the gl.ListProjectsOptions fields that route
 	// reads, of the ones client-go sends it with.
@@ -1083,6 +1090,21 @@ var acceptedMissingInputs = &declarationTable{name: "acceptedMissingInputs", ent
 	"projects.CreateInput.merge_trains_skip_train_allowed": projectParamUpdateOnly,
 	"projects.CreateInput.merge_train_enforcement":         projectParamUpdateOnly,
 	"projects.CreateInput.reviewer_assignment_strategy":    projectParamUpdateOnly,
+
+	// The group create offers none of what POST /groups drops, and the four
+	// discussion note updates no created_at (issue 1670).
+	"groups.CreateInput.math_rendering_limits_enabled":                     groupParamUpdateOnly,
+	"groups.CreateInput.web_based_commit_signing_enabled":                  groupParamUpdateOnly,
+	"groups.CreateInput.allow_personal_snippets":                           groupParamUpdateOnly,
+	"groups.CreateInput.auto_ban_user_on_excessive_projects_download":      groupParamUpdateOnly,
+	"groups.CreateInput.unique_project_download_limit":                     groupParamUpdateOnly,
+	"groups.CreateInput.unique_project_download_limit_interval_in_seconds": groupParamUpdateOnly,
+	"groups.CreateInput.unique_project_download_limit_allowlist":           groupParamUpdateOnly,
+	"groups.CreateInput.unique_project_download_limit_alertlist":           groupParamUpdateOnly,
+	"commitdiscussions.UpdateNoteInput.created_at":                         noteUpdateCreatedAtDropped,
+	"issuediscussions.UpdateNoteInput.created_at":                          noteUpdateCreatedAtDropped,
+	"mrdiscussions.UpdateNoteInput.created_at":                             noteUpdateCreatedAtDropped,
+	"snippetdiscussions.UpdateNoteInput.created_at":                        noteUpdateCreatedAtDropped,
 
 	// A file upload offered in the shape every upload here takes rather than
 	// as the SDK's *GraphQLUpload: avatar_filename and avatar_content_type
