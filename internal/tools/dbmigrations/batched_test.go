@@ -39,6 +39,9 @@ func TestBatchedMigration_Actions_SendTheirRequest(t *testing.T) {
 		{name: "pause", call: func(ctx context.Context, c *gitlabclient.Client) (BatchedMigration, error) {
 			return PauseBatchedMigration(ctx, c, BatchedMigrationInput{ID: 12})
 		}, want: sent{method: http.MethodPut, path: "/api/v4/admin/batched_background_migrations/12/pause", body: "{}"}},
+		{name: "pause on a database", call: func(ctx context.Context, c *gitlabclient.Client) (BatchedMigration, error) {
+			return PauseBatchedMigration(ctx, c, BatchedMigrationInput{ID: 12, Database: "ci"})
+		}, want: sent{method: http.MethodPut, path: "/api/v4/admin/batched_background_migrations/12/pause", body: `{"id":12,"database":"ci"}`}},
 		{name: "resume", call: func(ctx context.Context, c *gitlabclient.Client) (BatchedMigration, error) {
 			return ResumeBatchedMigration(ctx, c, BatchedMigrationInput{ID: 12, Database: "main"})
 		}, want: sent{method: http.MethodPut, path: "/api/v4/admin/batched_background_migrations/12/resume", body: `{"id":12,"database":"main"}`}},
@@ -56,6 +59,9 @@ func TestBatchedMigration_Actions_SendTheirRequest(t *testing.T) {
 			}
 			if tt.want.body == "{}" && strings.Contains(req.body, "database") {
 				t.Errorf("body = %s, want no database when none is given", req.body)
+			}
+			if tt.want.body != "{}" && tt.want.body != "" && req.body != tt.want.body {
+				t.Errorf("body = %s, want %s", req.body, tt.want.body)
 			}
 			if out.ID != 12 || out.Status != "active" || out.Progress == nil || *out.Progress != 50.5 || out.EstimatedTimeRemaining != "1 day" {
 				t.Errorf("output = %+v", out)
@@ -82,6 +88,15 @@ func TestBatchedOperation_Actions_SendTheirRequest(t *testing.T) {
 		{name: "restart", call: func(ctx context.Context, c *gitlabclient.Client) (BatchedOperation, error) {
 			return RestartBatchedOperation(ctx, c, BatchedOperationInput{ID: 1})
 		}, want: sent{method: http.MethodPut, path: "/api/v4/admin/batched_background_operations/1/restart"}},
+		{name: "get on a database", call: func(ctx context.Context, c *gitlabclient.Client) (BatchedOperation, error) {
+			return GetBatchedOperation(ctx, c, BatchedOperationInput{ID: 1, Database: "ci"})
+		}, want: sent{method: http.MethodGet, path: "/api/v4/admin/batched_background_operations/1", query: "database=ci"}},
+		{name: "stop on a database", call: func(ctx context.Context, c *gitlabclient.Client) (BatchedOperation, error) {
+			return StopBatchedOperation(ctx, c, BatchedOperationInput{ID: 1, Database: "ci"})
+		}, want: sent{method: http.MethodPut, path: "/api/v4/admin/batched_background_operations/1/stop", body: `{"id":1,"database":"ci"}`}},
+		{name: "restart on a database", call: func(ctx context.Context, c *gitlabclient.Client) (BatchedOperation, error) {
+			return RestartBatchedOperation(ctx, c, BatchedOperationInput{ID: 1, Database: "ci"})
+		}, want: sent{method: http.MethodPut, path: "/api/v4/admin/batched_background_operations/1/restart", body: `{"id":1,"database":"ci"}`}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -90,8 +105,12 @@ func TestBatchedOperation_Actions_SendTheirRequest(t *testing.T) {
 			if err != nil {
 				t.Fatalf("error: %v", err)
 			}
-			if req := got.Load().(sent); req.method != tt.want.method || req.path != tt.want.path {
+			req := got.Load().(sent)
+			if req.method != tt.want.method || req.path != tt.want.path || req.query != tt.want.query {
 				t.Errorf("request = %+v, want %+v", req, tt.want)
+			}
+			if tt.want.body != "" && req.body != tt.want.body {
+				t.Errorf("body = %s, want %s", req.body, tt.want.body)
 			}
 			if out.ID != "cell_local:1:1" || out.Partition != 1 || out.Status != "finished" || out.StartedAt != "" || out.FinishedAt == "" {
 				t.Errorf("output = %+v", out)

@@ -94,6 +94,12 @@ func TestAssignmentActions_SendTheirRequest(t *testing.T) {
 		{name: "delete for the caller", status: http.StatusNoContent, call: func(ctx context.Context, c *gitlabclient.Client) error {
 			return AssignmentDelete(ctx, c, AssignmentInput{ExperimentName: "trial_redesign"})
 		}, want: request{method: http.MethodDelete, path: "/api/v4/experiments/trial_redesign/assignments"}},
+		{name: "delete for a context", status: http.StatusNoContent, call: func(ctx context.Context, c *gitlabclient.Client) error {
+			return AssignmentDelete(ctx, c, AssignmentInput{ExperimentName: "trial_redesign", Context: &Context{User: "alice", Namespace: "g", Project: "g/p"}})
+		}, want: request{
+			method: http.MethodDelete, path: "/api/v4/experiments/trial_redesign/assignments",
+			query: "context%5Bnamespace%5D=g&context%5Bproject%5D=g%2Fp&context%5Buser%5D=alice",
+		}},
 		{name: "cache delete", status: http.StatusNoContent, call: func(ctx context.Context, c *gitlabclient.Client) error {
 			return CacheDelete(ctx, c, CacheDeleteInput{Name: "old experiment"})
 		}, want: request{method: http.MethodDelete, path: "/api/v4/experiments/old%20experiment/cache"}},

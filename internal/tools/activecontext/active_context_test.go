@@ -113,6 +113,10 @@ func TestWrites_SendTheirRequest(t *testing.T) {
 			}
 			return err
 		}, want: request{method: http.MethodPut, path: "/api/v4/admin/active_context/code/enabled_namespaces", body: `{"namespace_id":"my-group","state":"pending"}`}},
+		{name: "namespace update on a connection", answer: namespaceBody, call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := UpdateNamespace(ctx, c, NamespaceUpdateInput{NamespaceID: "my-group", State: "ready", ConnectionID: 3})
+			return err
+		}, want: request{method: http.MethodPut, path: "/api/v4/admin/active_context/code/enabled_namespaces", body: `{"namespace_id":"my-group","state":"ready","connection_id":3}`}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
