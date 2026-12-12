@@ -51,6 +51,7 @@ type shardRecord struct {
 	Path      string   `json:"path"`
 	Query     []string `json:"query,omitempty"`
 	Body      []string `json:"body,omitempty"`
+	Members   []string `json:"members,omitempty"`
 	Operation string   `json:"operation,omitempty"`
 	Variables []string `json:"variables,omitempty"`
 	// Identifiers is the running count of distinct raw values the recorder had
@@ -222,6 +223,7 @@ func readShard(path string) ([]shardRecord, error) {
 func merge(records []shardRecord) []row {
 	queries := map[rowKey]map[string]struct{}{}
 	bodies := map[rowKey]map[string]struct{}{}
+	members := map[rowKey]map[string]struct{}{}
 	variables := map[rowKey]map[string]struct{}{}
 	identifiers := map[rowKey]map[string]int{}
 	for _, record := range records {
@@ -235,10 +237,12 @@ func merge(records []shardRecord) []row {
 		if _, ok := queries[key]; !ok {
 			queries[key] = map[string]struct{}{}
 			bodies[key] = map[string]struct{}{}
+			members[key] = map[string]struct{}{}
 			variables[key] = map[string]struct{}{}
 		}
 		addAll(queries[key], record.Query)
 		addAll(bodies[key], record.Body)
+		addAll(members[key], record.Members)
 		addAll(variables[key], record.Variables)
 		identifiers[key] = mergeIdentifiers(identifiers[key], record.Identifiers)
 	}
@@ -252,6 +256,7 @@ func merge(records []shardRecord) []row {
 			Path:        key.path,
 			Query:       sortedNames(query),
 			Body:        sortedNames(bodies[key]),
+			Members:     sortedNames(members[key]),
 			Operation:   key.operation,
 			Variables:   sortedNames(variables[key]),
 			Identifiers: identifiers[key],
@@ -378,6 +383,9 @@ func rowLine(r row) string {
 	}
 	if len(r.Body) > 0 {
 		line += " {" + strings.Join(r.Body, ",") + "}"
+	}
+	if len(r.Members) > 0 {
+		line += " {{" + strings.Join(r.Members, ",") + "}}"
 	}
 	if len(r.Variables) > 0 {
 		line += " $" + strings.Join(r.Variables, ",")

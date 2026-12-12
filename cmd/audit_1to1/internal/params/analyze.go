@@ -316,7 +316,9 @@ func routesByName(routes []apilive.Route) map[string]*apilive.Route {
 
 // recordedByRoute returns, by route name, every param a recorded request of
 // the route carried, spelled the way the record declares it, whichever
-// package's test drove it.
+// package's test drove it: its query, its body's top-level fields and the
+// members a JSON body nested under them (`actions[][type]` read as the
+// record's `actions[type]`).
 func recordedByRoute(rows []requestinventory.Row, index *apilive.RouteIndex) map[string]map[string]bool {
 	recorded := map[string]map[string]bool{}
 	for _, row := range rows {
@@ -331,7 +333,7 @@ func recordedByRoute(rows []requestinventory.Row, index *apilive.RouteIndex) map
 		if recorded[name] == nil {
 			recorded[name] = map[string]bool{}
 		}
-		for _, param := range slices.Concat(row.Query, row.Body) {
+		for _, param := range slices.Concat(row.Query, row.Body, row.Members) {
 			recorded[name][sdkoptions.Canonical(param)] = true
 		}
 		if suffixed {

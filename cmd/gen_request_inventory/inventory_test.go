@@ -298,7 +298,7 @@ func TestReadShards_ADirectoryThatCannotBeRead_IsItsOwnRefusal(t *testing.T) {
 func TestReadShard_RecordFields_AreReadFromTheNamesTheRecorderWrites(t *testing.T) {
 	dir := t.TempDir()
 	writeShard(t, dir, "requests-1.jsonl", `{"package":"internal/tools/epics","test":"TestEpicCreate","kind":"graphql",`+
-		`"method":"POST","path":"/api/graphql","query":["query_name"],"body":["body_name"],`+
+		`"method":"POST","path":"/api/graphql","query":["query_name"],"body":["body_name"],"members":["member_name"],`+
 		`"operation":"mutation createEpic","variables":["variable_name"],"identifiers":{":group_id":2}}`)
 
 	recorded, err := readShards(dir)
@@ -317,6 +317,7 @@ func TestReadShard_RecordFields_AreReadFromTheNamesTheRecorderWrites(t *testing.
 		Path:        "/api/graphql",
 		Query:       []string{"query_name"},
 		Body:        []string{"body_name"},
+		Members:     []string{"member_name"},
 		Operation:   "mutation createEpic",
 		Variables:   []string{"variable_name"},
 		Identifiers: map[string]int{":group_id": 2},
@@ -442,6 +443,7 @@ func TestMerge_ARecord_LandsEveryFieldOnItsOwnRowField(t *testing.T) {
 		Path:        "/api/graphql",
 		Query:       []string{"query_name"},
 		Body:        []string{"body_name"},
+		Members:     []string{"member_name"},
 		Operation:   "mutation createEpic",
 		Variables:   []string{"variable_name"},
 		Identifiers: map[string]int{":group_id": 2},
@@ -457,6 +459,7 @@ func TestMerge_ARecord_LandsEveryFieldOnItsOwnRowField(t *testing.T) {
 		Path:        "/api/graphql",
 		Query:       []string{"query_name"},
 		Body:        []string{"body_name"},
+		Members:     []string{"member_name"},
 		Operation:   "mutation createEpic",
 		Variables:   []string{"variable_name"},
 		Identifiers: map[string]int{":group_id": 2},

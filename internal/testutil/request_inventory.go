@@ -113,6 +113,14 @@ type requestRecord struct {
 	// most of what this server sends and the half where a wrong field name
 	// lives.
 	Body []string `json:"body,omitempty"`
+	// Members holds the names nested under a JSON body's top-level fields,
+	// spelled the way GitLab's params spell them in a form: `report_data[name]`
+	// for a key of an object, `actions[][type]` for a key of the objects a list
+	// holds. Body records only the top level, and a route that declares the
+	// members of a list or a hash (a policy's actions, a pack's expiry) is
+	// otherwise told only that the container was sent, never which of its
+	// members were.
+	Members []string `json:"members,omitempty"`
 	// Operation and Variables describe a GraphQL call the way Path and Query
 	// describe a REST one. See [graphQLShape].
 	Operation string   `json:"operation,omitempty"`
@@ -365,7 +373,7 @@ func describeRequest(origin requestOrigin, r *http.Request) (requestRecord, map[
 
 	if r.Method != http.MethodPost || !strings.HasSuffix(r.URL.Path, graphQLPath) {
 		record.Query = queryKeys(r)
-		record.Body = bodyKeys(r)
+		record.Body, record.Members = bodyKeys(r)
 		return record, identifiers, true
 	}
 
@@ -395,39 +403,70 @@ func queryKeys(r *http.Request) []string {
 
 // bodyKeys lists the field names of a request body, sorted, and puts the body
 // back for the mock to read: the top-level keys of a JSON object, or the names
-// of a multipart form's parts. Any other body records no names.
-func bodyKeys(r *http.Request) []string {
+// of a multipart form's parts, and beside them the names a JSON body nests
+// under its top-level keys (see [jsonBodyKeys]). Any other body records no
+// names.
+func bodyKeys(r *http.Request) (fields, members []string) {
 	if r.Body == nil {
-		return nil
+		return nil, nil
 	}
 	contentType := r.Header.Get("Content-Type")
 	if strings.HasPrefix(strings.ToLower(contentType), multipartFormType) {
-		return formFieldNames(r, contentType)
+		return formFieldNames(r, contentType), nil
 	}
 	if !strings.Contains(strings.ToLower(contentType), jsonContentType) {
-		return nil
+		return nil, nil
 	}
 	return jsonBodyKeys(r)
 }
 
-// jsonBodyKeys lists the top-level field names of a JSON request body.
+// jsonBodyKeys lists the top-level field names of a JSON request body, and
+// apart from them every name nested under one, each spelled as its path of
+// keys in brackets with `[]` for a list it crosses ([nestedNames]).
 //
 // It reports no names rather than a failure for a body that is not a JSON
 // object: an array or a bare value carries no field names to record, and a
 // body this cannot parse is the mock's business rather than the inventory's.
-func jsonBodyKeys(r *http.Request) []string {
+func jsonBodyKeys(r *http.Request) (fields, members []string) {
 	body, err := io.ReadAll(r.Body)
 	r.Body = io.NopCloser(bytes.NewReader(body))
 	if err != nil {
-		return nil
+		return nil, nil
 	}
 	// An empty object needs no case of its own: slices.Sorted of no keys is
 	// nil, the same answer a body that is not an object gets.
-	var fields map[string]json.RawMessage
-	if json.Unmarshal(body, &fields) != nil {
-		return nil
+	var object map[string]any
+	if json.Unmarshal(body, &object) != nil {
+		return nil, nil
 	}
-	return slices.Sorted(maps.Keys(fields))
+	nested := map[string]struct{}{}
+	for name, value := range object {
+		nestedNames(name, value, nested)
+	}
+	if len(nested) > 0 {
+		members = slices.Sorted(maps.Keys(nested))
+	}
+	return slices.Sorted(maps.Keys(object)), members
+}
+
+// nestedNames adds to names every key value holds below prefix: a key of an
+// object as prefix[key], and the keys of the elements of a list as
+// prefix[][key], the spelling Rails gives a form's nested params. A scalar,
+// and a list of scalars, add nothing, since prefix itself is already named
+// by whoever called this.
+func nestedNames(prefix string, value any, names map[string]struct{}) {
+	switch node := value.(type) {
+	case map[string]any:
+		for key, member := range node {
+			name := prefix + "[" + key + "]"
+			names[name] = struct{}{}
+			nestedNames(name, member, names)
+		}
+	case []any:
+		for _, element := range node {
+			nestedNames(prefix+"[]", element, names)
+		}
+	}
 }
 
 // formFieldNames lists the names of a multipart form's parts, the file's

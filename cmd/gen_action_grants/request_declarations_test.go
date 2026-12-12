@@ -30,7 +30,7 @@ import (
 // what its declaration stands for, the work item filter that takes an epic
 // list off the REST endpoint among them.
 var declarationDrivers = map[string]map[string]any{
-	"group.epic_list":      {"full_path": "group", "author_username": "someone"},
+	"group.epic_list":      {"full_path": "group", "assignee_usernames": []string{"someone"}},
 	"issue.work_item_list": {"full_path": "group/project"},
 }
 

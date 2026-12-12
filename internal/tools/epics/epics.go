@@ -222,7 +222,7 @@ func epicChildrenPath(fullPath string, iid int64) string {
 // and the returned gl.Response preserves the pagination headers
 // [toolutil.PaginationFromResponse] reads.
 func rawListEpics(
-	ctx context.Context, client *gitlabclient.Client, path string, opts *gl.ListGroupEpicsOptions,
+	ctx context.Context, client *gitlabclient.Client, path string, opts *epicListOptions,
 ) ([]*epicAPI, *gl.Response, error) {
 	req, err := client.GL().NewRequest(http.MethodGet, path, opts, []gl.RequestOptionFunc{gl.WithContext(ctx)})
 	if err != nil {
@@ -317,21 +317,16 @@ func workItemsPathReason(in ListInput) string {
 // namesWorkItemsIdentity covers the filters that name epics, people or a page
 // position outright.
 //
-// author_username and confidential are here although GitLab's REST epics
-// endpoint documents both: client-go's ListGroupEpicsOptions declares neither,
-// so the Work Items query is the only way either one reaches GitLab from here.
+// author_username and confidential are not here: the REST epics endpoint
+// takes both (ee/lib/api/epics.rb), and [epicListOptions] writes them beside
+// what client-go's ListGroupEpicsOptions models, so either one alone keeps the
+// REST endpoint and its offset pages.
 //
 // Separate ifs rather than a tagless switch here and in
 // [namesWorkItemsAttribute]: a case expression carries no statement counter,
 // so the mutation tool reports every mutant of one as not covered whatever the
 // tests assert.
 func namesWorkItemsIdentity(in ListInput) string {
-	if in.AuthorUsername != "" {
-		return "author_username"
-	}
-	if in.Confidential != nil {
-		return "confidential"
-	}
 	if in.After != "" {
 		return "after"
 	}
@@ -942,15 +937,26 @@ func applyOutputDates(out *Output, e *epicAPI) {
 	out.EndDate = formatISODate(e.EndDate)
 }
 
-// buildEpicListOptions maps a ListInput onto the REST ListGroupEpicsOptions,
+// epicListOptions is the query of a REST epic listing: what client-go's
+// ListGroupEpicsOptions writes, and the author_username and confidential
+// filters ee/lib/api/epics.rb declares on the same route, which the struct
+// does not model. The query encoder flattens the embedded struct, so the
+// three are one query.
+type epicListOptions struct {
+	gl.ListGroupEpicsOptions
+	AuthorUsername *string `url:"author_username,omitempty" json:"author_username,omitempty"`
+	Confidential   *bool   `url:"confidential,omitempty" json:"confidential,omitempty"`
+}
+
+// buildEpicListOptions maps a ListInput onto the REST listing's query,
 // setting only the filter, ordering, date, and pagination parameters the
 // caller supplied, and refusing a date filter it cannot read.
-func buildEpicListOptions(input ListInput) (*gl.ListGroupEpicsOptions, error) {
+func buildEpicListOptions(input ListInput) (*epicListOptions, error) {
 	perPage := int64(20)
 	if input.First != nil && *input.First > 0 && *input.First <= toolutil.GraphQLMaxFirst {
 		perPage = int64(*input.First)
 	}
-	opts := &gl.ListGroupEpicsOptions{PerPage: perPage}
+	opts := &epicListOptions{PerPage: perPage}
 	if input.State != "" {
 		opts.State = &input.State
 	}
@@ -959,6 +965,12 @@ func buildEpicListOptions(input ListInput) (*gl.ListGroupEpicsOptions, error) {
 	}
 	if input.AuthorID != nil {
 		opts.AuthorID = input.AuthorID
+	}
+	if input.AuthorUsername != "" {
+		opts.AuthorUsername = &input.AuthorUsername
+	}
+	if input.Confidential != nil {
+		opts.Confidential = input.Confidential
 	}
 	if len(input.LabelName) > 0 {
 		labels := gl.LabelOptions(input.LabelName)
