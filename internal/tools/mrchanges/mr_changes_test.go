@@ -1402,6 +1402,25 @@ func TestFormatOutputMarkdown_GeneratedPatch_SpendsNoBudget(t *testing.T) {
 	}
 }
 
+// TestFormatOutputMarkdown_BudgetNote_CountsOnlyThePatchesItWeighed pins the
+// budget note's denominator: a generated patch left out is listed in its own
+// table and never weighed against the budget, so with one generated file and
+// two code files, one of which does not fit, the note says one of two patches
+// is not shown rather than one of three.
+func TestFormatOutputMarkdown_BudgetNote_CountsOnlyThePatchesItWeighed(t *testing.T) {
+	got := FormatOutputMarkdown(Output{
+		MRIID: 10,
+		Changes: []FileDiffOutput{
+			{NewPath: "pnpm-lock.yaml", OldPath: "pnpm-lock.yaml", Diff: "+lock\n", GeneratedFile: true},
+			{NewPath: "small.go", OldPath: "small.go", Diff: "+fits\n"},
+			{NewPath: "huge.go", OldPath: "huge.go", Diff: strings.Repeat("+", diffBudgetBytes)},
+		},
+	})
+	if !strings.Contains(got, "1 of 2 patches are not shown here") {
+		t.Errorf("the budget note does not count only the patches it weighed:\n%s", got)
+	}
+}
+
 // TestFormatOutputMarkdown_GeneratedFileWithoutPatch_OnlyMarkedInTheTable
 // pins that a generated file GitLab sent no patch for, collapsed or too large,
 // is marked in the file table and listed nowhere else: there is no patch to
@@ -1480,16 +1499,18 @@ func TestGetDiffVersion_GeneratedFile_ReadFromTheCaptureAndMarkedInTheTable(t *t
 	}
 }
 
-// TestDiffVersionToOutput_DiffWithoutCapturedFlags_KeepsThemFalse pins the
-// guard that matches flags by position: a diff past the ones the capture holds
-// flags for keeps all three false rather than reading out of range.
-func TestDiffVersionToOutput_DiffWithoutCapturedFlags_KeepsThemFalse(t *testing.T) {
-	v := &gl.MergeRequestDiffVersion{ID: 1, Diffs: []*gl.Diff{{NewPath: "a.lock"}, {NewPath: "b.go"}}}
-	out := diffVersionToOutput(v, toolutil.MergeRequestDiffExtra{Diffs: []toolutil.DiffExtra{{GeneratedFile: true}}})
-	if !out.Diffs[0].GeneratedFile {
-		t.Error("Diffs[0].GeneratedFile = false, want the captured true")
-	}
-	if out.Diffs[1].GeneratedFile || out.Diffs[1].Collapsed || out.Diffs[1].TooLarge {
-		t.Errorf("Diffs[1] = %+v, want every flag false", out.Diffs[1])
+// TestDiffVersionToOutput_FlagsThatCannotBePaired_LandOnNoFile pins that
+// flags are never shifted onto another file: an extra holding a different
+// number of diffs than the version is not paired at all, so the generated
+// flag it carries first lands on neither diff. The single-version reader
+// refuses such an answer before it gets here, which
+// TestCapturedDiffs_AnAnswerTheFlagsCannotBePairedWith_IsAnError holds.
+func TestDiffVersionToOutput_FlagsThatCannotBePaired_LandOnNoFile(t *testing.T) {
+	v := &gl.MergeRequestDiffVersion{ID: 1, Diffs: []*gl.Diff{{NewPath: "main.go"}, {NewPath: "yarn.lock"}}}
+	out := diffVersionToOutput(v, toolutil.MergeRequestDiffExtra{Diffs: []toolutil.DiffExtra{{GeneratedFile: true, Collapsed: true, TooLarge: true}}})
+	for i, d := range out.Diffs {
+		if d.GeneratedFile || d.Collapsed || d.TooLarge {
+			t.Errorf("Diffs[%d] = %+v, want every flag false", i, d)
+		}
 	}
 }

@@ -385,9 +385,18 @@ type MergeRequestDiffExtra struct {
 }
 
 // CapturedMergeRequestDiff reads it off the captured answer to a request for
-// one version.
-func CapturedMergeRequestDiff(capture *gitlabclient.ResponseCapture) (MergeRequestDiffExtra, error) {
-	return capturedOne[MergeRequestDiffExtra](capture)
+// one version, the count of its diffs held to the decodedDiffs the SDK
+// decoded, since the flags are paired with the diffs by position and an
+// answer they cannot be paired with would put them on the wrong file.
+func CapturedMergeRequestDiff(capture *gitlabclient.ResponseCapture, decodedDiffs int) (MergeRequestDiffExtra, error) {
+	extra, err := capturedOne[MergeRequestDiffExtra](capture)
+	if err != nil {
+		return MergeRequestDiffExtra{}, err
+	}
+	if len(extra.Diffs) != decodedDiffs {
+		return MergeRequestDiffExtra{}, fmt.Errorf("the captured answer holds %d diffs and the SDK decoded %d", len(extra.Diffs), decodedDiffs)
+	}
+	return extra, nil
 }
 
 // CapturedMergeRequestDiffs reads the same off a list answer, one extra per

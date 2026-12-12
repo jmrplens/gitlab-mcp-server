@@ -3696,10 +3696,10 @@ func TestComputeDiffMetrics_CountsEachKindOfChangedFile(t *testing.T) {
 // and a "-" at the start of a diff line mean.
 //
 // A unified diff opens with "--- a/path" and "+++ b/path", which begin with the
-// same characters as the lines that were removed and added; the guards that
-// keep them out are two `&&` pairs nothing has ever driven past, so reading
-// either as an `||` counts every context line as a change. The figures reach a
-// model as "Lines added" and "Lines removed" on the review and risk prompts.
+// same characters as the lines that were removed and added, so they are left
+// out before the first hunk and only there. The figures reach a model as
+// "Lines added" and "Lines removed" on the review and risk prompts, and match
+// what the merge request tools report for the same file.
 func TestCountDiffLines_CountsChangedLinesAndNotTheFileHeaders(t *testing.T) {
 	diff := "--- a/main.go\n+++ b/main.go\n@@ -1,3 +1,4 @@\n context\n-gone\n+new\n+also new\n"
 
@@ -3709,6 +3709,13 @@ func TestCountDiffLines_CountsChangedLinesAndNotTheFileHeaders(t *testing.T) {
 	}
 	if deletions != 1 {
 		t.Errorf("deletions = %d, want 1 (the --- header is not a deletion)", deletions)
+	}
+
+	// Inside a hunk a removed SQL comment starts with "---" and is a removal,
+	// counted as the merge request tools count it.
+	_, deletions = countDiffLines("@@ -1,2 +1,1 @@\n--- drop this comment\n keep\n")
+	if deletions != 1 {
+		t.Errorf("deletions = %d, want 1 (a removed line inside a hunk)", deletions)
 	}
 }
 

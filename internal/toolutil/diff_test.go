@@ -73,6 +73,10 @@ func TestCapturedDiffs_AnAnswerTheFlagsCannotBePairedWith_IsAnError(t *testing.T
 			_, err := CapturedCompareDiffs(gitlabclient.CapturedBody([]byte(`{"diffs":[{}]}`)), 2)
 			return err
 		}},
+		{name: "a merge request version shorter than the SDK's", read: func() error {
+			_, err := CapturedMergeRequestDiff(gitlabclient.CapturedBody([]byte(`{"id":1,"diffs":[{"generated_file":true}]}`)), 2)
+			return err
+		}},
 		{name: "a comparison whose flag is not a boolean", read: func() error {
 			_, err := CapturedCompareDiffs(gitlabclient.CapturedBody([]byte(`{"diffs":[{"collapsed":"yes"}]}`)), 1)
 			return err

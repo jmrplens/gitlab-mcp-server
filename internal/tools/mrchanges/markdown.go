@@ -135,10 +135,13 @@ func FormatOutputMarkdown(out Output) string {
 	c.Field("Files", files)
 	c.Count("Truncated by GitLab", int64(len(out.TruncatedFiles)))
 	writeChangeTable(c, "Files", out.Changes)
-	writeGeneratedTable(c, withheldGenerated(out.Changes, out.IncludeGenerated))
+	withheld := withheldGenerated(out.Changes, out.IncludeGenerated)
+	writeGeneratedTable(c, withheld)
 	elided := writeDiffBodies(c, out.Changes, out.IncludeGenerated)
 	if len(elided) > 0 {
-		c.Note(fmt.Sprintf("%d of %d patches are not shown here: the response would be too large. Read them with action '%s'.", len(elided), len(out.Changes), actionRawDiffs))
+		// The generated patches left out are not counted: the table above
+		// already accounts for them, and the budget never weighed them.
+		c.Note(fmt.Sprintf("%d of %d patches are not shown here: the response would be too large. Read them with action '%s'.", len(elided), len(out.Changes)-len(withheld), actionRawDiffs))
 	}
 	hints := []string{toolutil.HintAction(actionDiffVersionsList, "list every diff version of this merge request")}
 	if len(out.TruncatedFiles) > 0 {
