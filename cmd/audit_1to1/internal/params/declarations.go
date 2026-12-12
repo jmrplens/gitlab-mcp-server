@@ -28,6 +28,26 @@ const (
 	// to the route, which no caller of an action chooses. It answers a param
 	// no input offers alone.
 	categoryWebhookPayload = "webhook-payload"
+	// categoryClientProtocol is a param the protocol a route serves spells
+	// for its own client (the `$filter` and `id` of a NuGet v2 OData query),
+	// which the action builds itself from other fields of its own input
+	// rather than offering it under GitLab's name. A param an input field
+	// carries one to one under another name is not one: an R-REQUIRED alias
+	// credits the field with it. It answers a param no input offers alone.
+	categoryClientProtocol = "client-protocol"
+	// categoryOtherCredential is a param that authenticates the request with
+	// a credential other than the session's token (the `job_token` the
+	// artifact routes take from a CI job), which an action never holds. It
+	// answers a param no input offers alone.
+	categoryOtherCredential = "other-credential" //#nosec G101 -- not a credential, the name of a declaration category
+	// categoryDeprecatedAlias is a param GitLab keeps as the old name of one
+	// the input offers (the `confidential` of a note's creation, renamed
+	// `internal` in GitLab 15.5), so offering it would offer the same switch
+	// twice. Its reason names the twin the input offers, so a route whose
+	// input offers no twin has none: a note update's `confidential`, which
+	// GitLab refuses to change, is `declared-not-applied`. It answers a param
+	// no input offers alone.
+	categoryDeprecatedAlias = "deprecated-alias"
 )
 
 // anySegment and anyParam are the wildcards a declaration's route and param
@@ -57,15 +77,23 @@ type paramDeclaration struct {
 // offers what the struct it is decoded into carries, or, sent as it is,
 // whatever the caller writes, so it answers a param an option struct models
 // and a param whose options are a free map, and never one neither can send.
-// A param GitLab drops, or a payload another service posts, is one no input
-// should offer, so those two answer a param no input offers and never an
-// offered one: an input that starts offering a key GitLab drops is a finding
-// again rather than an offer the declaration hides.
+// A param GitLab drops, a payload another service posts, a param of the
+// protocol a route serves, another credential and the old name of an offered
+// param are each one no input should offer, so those five answer a param no
+// input offers and never an offered one: an input that starts offering a key
+// GitLab drops is a finding again rather than an offer the declaration hides.
+// No category answers an offered_unrecorded param: an input that offers one
+// can always send it, so its answers are a test that sends it, a handler that
+// stops dropping it, or the input field withdrawn, after which it is a param
+// no input offers.
 var answeredClasses = map[string][]string{
 	categoryUpstream:           {ClassUnmodeled},
 	categoryMapInput:           {ClassNotOffered, ClassUnjudged},
 	categoryDeclaredNotApplied: {ClassUnmodeled, ClassNotOffered, ClassUnjudged},
 	categoryWebhookPayload:     {ClassUnmodeled, ClassNotOffered, ClassUnjudged},
+	categoryClientProtocol:     {ClassUnmodeled, ClassNotOffered, ClassUnjudged},
+	categoryOtherCredential:    {ClassUnmodeled, ClassNotOffered, ClassUnjudged},
+	categoryDeprecatedAlias:    {ClassUnmodeled, ClassNotOffered, ClassUnjudged},
 }
 
 // answers reports whether the declaration answers a finding: on its route,
@@ -104,6 +132,7 @@ func answer(declared []paramDeclaration, finding Finding) (int, bool) {
 // knownCategories is every category a declaration may name.
 var knownCategories = []string{
 	categoryUpstream, categoryDeclaredNotApplied, categoryMapInput, categoryWebhookPayload,
+	categoryClientProtocol, categoryOtherCredential, categoryDeprecatedAlias,
 }
 
 // staleDeclarations names, sorted, every declaration that answers no
@@ -282,5 +311,27 @@ func paramDeclarations() []paramDeclaration {
 		// The negations stand as the one container they sit under.
 		unmodeled(route, reasonUnmodeledSearch, "author_username", "label_name", "not", "source_branch", "target_branch")
 	}
+	for _, lot := range lotDeclarations {
+		declared = append(declared, lot()...)
+	}
 	return declared
+}
+
+// lotDeclarations are the tables of the lots issue 1599 judges the findings
+// in, one file each, appended after the rows above in this order, so two lots
+// never edit the same file and a finding two rows answer is answered by the
+// earlier one.
+var lotDeclarations = []func() []paramDeclaration{
+	settingsDeclarations,
+	projectsDeclarations,
+	importsDeclarations,
+	groupsDeclarations,
+	usersDeclarations,
+	issuesDeclarations,
+	deliveryDeclarations,
+	packagesDeclarations,
+	securityDeclarations,
+	adminDeclarations,
+	searchDeclarations,
+	contentDeclarations,
 }

@@ -75,10 +75,34 @@
 // classes are a report: almost every `unmodeled` one is a client-go merge
 // request and GitLab adds params every week, and an `offered_unrecorded` or
 // `unjudged` one is still to be looked at (issue 1599 orders them). It also
-// gates the declaration table (declarations.go), which answers a finding with
-// a category and a reason, and fails on a declaration that answers nothing, so
-// an `upstream` one goes stale the day client-go models its param, and a
+// gates the declaration table, which answers a finding with a category and a
+// reason, and fails on a declaration that answers nothing, so an `upstream`
+// one goes stale the day client-go models its param, and a
 // `declared-not-applied` one stops answering a param once an input offers it.
+// The table is the rows of declarations.go followed by one table per lot of
+// issue 1599 (declarations_settings.go through declarations_content.go), so
+// two lots never edit one file and the first row that answers a finding is
+// the one it is answered by.
+//
+// # Categories
+//
+// `upstream` answers an `unmodeled` param alone. `map-input` answers a param a
+// map input carries, `not_offered` or `unjudged`. Five answer a param no input
+// offers, of any of the three classes that are not offered: a param GitLab
+// declares and drops (`declared-not-applied`), a payload another service
+// posts (`webhook-payload`), a param the protocol of the route spells for its
+// own client, which the action builds from other fields of its own input
+// (`client-protocol`: the NuGet v2 `$filter` and `id`; a param an input field
+// carries one to one under another name is credited to it by an alias
+// instead), a credential other than the session's token
+// (`other-credential`: the `job_token` of the artifact routes) and the old
+// name of a param an input offers, whose reason names that twin
+// (`deprecated-alias`: the `confidential` of a note's creation, renamed
+// `internal` in GitLab 15.5; a note update's, which has no twin and which
+// GitLab refuses to change, is `declared-not-applied`). No category answers an
+// `offered_unrecorded` param: an input that offers it can send it, so its
+// answer is a test that sends it, a handler that stops dropping it, or the
+// field withdrawn, after which a declaration may answer it.
 // It reads the committed request record, so in CI it runs beside R-GRANT under
 // the FRESHNESS deferral.
 package params
