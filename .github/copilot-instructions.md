@@ -6,7 +6,7 @@ This project implements a **Model Context Protocol (MCP) server** that exposes G
 
 ## Architecture
 
-- **Language**: Go 1.27.4
+- **Language**: Go 1.27.5
 - **MCP SDK**: `github.com/modelcontextprotocol/go-sdk/mcp` v1.9.1
 - **GitLab Client**: `gitlab.com/gitlab-org/api/client-go/v3` v3.62.0 (official client, migrated from deprecated `xanzy/go-gitlab`)
 - **Transport**: stdio (primary), HTTP (optional)
