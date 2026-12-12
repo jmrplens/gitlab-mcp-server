@@ -850,9 +850,9 @@ func TestRun_Repository_GateIsGreen(t *testing.T) {
 // the same release, is answered by the declaration of the settings route's
 // map input. Still unmodeled are the system hooks' url_variables and
 // custom_headers, which the admin table declares upstream; every
-// issues_statistics route's and the group epic list's not[author_id], the
-// former declared upstream under the not container lot L06 of issue 1599
-// judges; a release read's include_html_description, which
+// issues_statistics route's and the group epic list's not[author_id], which
+// lots L06 and L12 of issue 1599 declare upstream under the not container; a
+// release read's include_html_description, which
 // GetRelease, taking no options, cannot send and the redirect
 // release.get_latest follows to the route does not either, declared
 // upstream; and a protected environment's approval rule id, nested under the
@@ -1067,7 +1067,7 @@ func witnessCases() []witnessCase {
 	for _, route := range []string{"GET /issues_statistics", "GET /groups/:id/issues_statistics", "GET /projects/:id/issues_statistics"} {
 		cases = append(cases, want{route, "not[author_id]", ClassUnmodeled, categoryUpstream})
 	}
-	cases = append(cases, want{"GET /groups/:id/epics", "not[author_id]", ClassUnmodeled, ""})
+	cases = append(cases, want{"GET /groups/:id/epics", "not[author_id]", ClassUnmodeled, categoryUpstream})
 	for _, route := range []string{"POST /projects", "POST /projects/user/:user_id"} {
 		for _, param := range []string{
 			"duo_dependency_bump_breaking_changes_enabled", "duo_sast_fp_detection_enabled",
