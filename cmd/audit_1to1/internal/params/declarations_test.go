@@ -127,7 +127,6 @@ func TestStaleDeclarations_EveryWayADeclarationFails_IsNamed(t *testing.T) {
 var categoriesAwaitingRows = []string{
 	categoryClientProtocol,  // L08: the NuGet v2 $filter and id
 	categoryOtherCredential, // L07: job_token on the artifact routes
-	categoryDeprecatedAlias, // L06, L09, L12: the confidential of a note's creation
 }
 
 // TestParamDeclarations_EveryEntryNamesACategoryAReasonAndOneParam verifies
