@@ -49,8 +49,14 @@ type Row struct {
 	// union answers which names were sent it and deliberately not which of
 	// them were sent together: a combination is a property of the tests, and
 	// reading one off this file would be reading a fixture as a contract.
-	Query     []string `json:"query,omitempty"`
-	Body      []string `json:"body,omitempty"`
+	Query []string `json:"query,omitempty"`
+	Body  []string `json:"body,omitempty"`
+	// Members is the union of the names a JSON body nested under its
+	// top-level fields, spelled as their path of keys in brackets with `[]`
+	// for a list crossed (`actions[][type]`), so a route that declares the
+	// members of a container can tell which of them were sent. Body keeps the
+	// top level alone, which is what every reader but R-PARAM compares.
+	Members   []string `json:"members,omitempty"`
 	Operation string   `json:"operation,omitempty"`
 	Variables []string `json:"variables,omitempty"`
 	// Identifiers counts, per placeholder of Path, the distinct raw values the

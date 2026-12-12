@@ -172,6 +172,49 @@ func TestDescribeRequest_JSONBody_RecordsItsFieldNames(t *testing.T) {
 	}
 }
 
+// TestDescribeRequest_NestedJSONBody_RecordsItsMembersApart verifies the
+// names a JSON body nests under its top-level fields: a key of an object in
+// brackets, a key of the objects a list holds behind `[]`, at any depth,
+// recorded as Members while Body keeps the top level alone, since every
+// reader of Body compares it with the params a route takes at that level. A
+// list of scalars and a body with nothing nested record no members.
+func TestDescribeRequest_NestedJSONBody_RecordsItsMembersApart(t *testing.T) {
+	tests := []struct {
+		name        string
+		body        string
+		wantBody    []string
+		wantMembers []string
+	}{
+		{
+			name:        "an object and a list of objects",
+			body:        `{"name":"p","report_data":{"title":"t"},"actions":[{"type":"a","value":1},{"type":"b","scope":{"id":2}}]}`,
+			wantBody:    []string{"actions", "name", "report_data"},
+			wantMembers: []string{"actions[][scope]", "actions[][scope][id]", "actions[][type]", "actions[][value]", "report_data[title]"},
+		},
+		{
+			name:     "a list of scalars and a flat body",
+			body:     `{"labels":["a","b"],"title":"t","options":{}}`,
+			wantBody: []string{"labels", "options", "title"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			record, _, ok := describeRequest(requestOrigin{}, jsonRequest(t, http.MethodPost, "application/json", tt.body))
+
+			if !ok {
+				t.Fatal("describeRequest reported no record for a REST call")
+			}
+			if !slices.Equal(record.Body, tt.wantBody) {
+				t.Errorf("body = %v, want %v", record.Body, tt.wantBody)
+			}
+			if !slices.Equal(record.Members, tt.wantMembers) {
+				t.Errorf("members = %v, want %v", record.Members, tt.wantMembers)
+			}
+		})
+	}
+}
+
 // TestDescribeRequest_JSONBody_StaysReadable verifies that reading the field
 // names leaves the body where the handler under test can still read it, which
 // every mock that decodes what it was sent depends on.

@@ -11,12 +11,6 @@ func securityDeclarations() []paramDeclaration {
 	// profile, which marks function bodies only, sees them. Every GitLab path
 	// and line is read at v19.6.1-ee, the release the live record pins.
 	const (
-		reasonExportReportData = "vulnerability.export_project_create and vulnerability.export_group_create take report_data as one map " +
-			"(ProjectExportCreateInput.ReportData, GroupExportCreateInput.ReportData) and send it as the caller wrote it under " +
-			"report_data, so every member ee/lib/api/vulnerability_exports.rb:37-81 declares in params :report_data is offered by " +
-			"the map and none by name: the frontend assets of the PDF dashboard, which VulnerabilityExports::CreateService keeps " +
-			"(ALLOWED_PARAMS, ee/app/services/vulnerability_exports/create_service.rb:12) and PdfExportService hands to " +
-			"Gitlab::PDF::Security::GenerateDashboardPdfService whole (pdf_export_service.rb:44-48)"
 		reasonVulnerabilityNoteInternal = "lib/api/notes.rb:158-159 declares internal and its deprecated name confidential on the creation " +
 			"of a note of every noteable, and Notes::BuildService#handle_confidentiality_params makes either the note's confidential " +
 			"attribute, which Note#ensure_noteable_can_have_confidential_note (app/models/note.rb:987-1003) refuses on a noteable " +
@@ -45,16 +39,6 @@ func securityDeclarations() []paramDeclaration {
 		for _, param := range params {
 			declared = append(declared, paramDeclaration{Route: route, Param: param, Category: category, Reason: reason})
 		}
-	}
-	for _, route := range []string{"POST /security/projects/:id/vulnerability_exports", "POST /security/groups/:id/vulnerability_exports"} {
-		// vulnerabilities_by_severity_count stands for the severities
-		// declared under it, as a container none of whose members is
-		// covered does.
-		add(categoryMapInput, reasonExportReportData, route,
-			"report_data[dashboard_type]", "report_data[full_path]", "report_data[group_vulnerabilities_over_time]",
-			"report_data[open_vulnerabilities_over_time]", "report_data[project_security_status]",
-			"report_data[project_vulnerabilities_history]", "report_data[total_risk_score]",
-			"report_data[vulnerabilities_by_age]", "report_data[vulnerabilities_by_severity_count]")
 	}
 	const vulnerabilityNotes = "/projects/:id/vulnerabilities/:noteable_id/notes"
 	add(categoryDeclaredNotApplied, reasonVulnerabilityNoteInternal, "POST "+vulnerabilityNotes, "confidential", "internal")

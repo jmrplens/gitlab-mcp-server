@@ -123,8 +123,9 @@ var upstreamWaits = []Entry{
 			lacksKeys("Epic", epicKeysUnmodeled...),
 			lacksKeys("Epic", "author.locked", "author.public_email"),
 			[]Predicate{FieldKind{Type: "Epic", Field: "Labels", Kind: "[]string"}},
+			lacksKeys("ListGroupEpicsOptions", "author_username", "confidential"),
 		),
-		Reason: "epics.rawListEpics issues raw GETs for groups/:id/epics and .../:epic_iid/epics: the wrapper's Epic type omits twelve documented response fields, its EpicAuthor the locked and public_email the author carries, and it types labels []string, so the documented with_labels_details parameter makes the response undecodable. The other four epic actions take the Work Items GraphQL API, which the interface's own upstream doc comment directs to",
+		Reason: "epics.rawListEpics issues raw GETs for groups/:id/epics and .../:epic_iid/epics: the wrapper's Epic type omits twelve documented response fields, its EpicAuthor the locked and public_email the author carries, and it types labels []string, so the documented with_labels_details parameter makes the response undecodable; its ListGroupEpicsOptions models neither the author_username nor the confidential filter the route declares, which the listing sends beside it. The other four epic actions take the Work Items GraphQL API, which the interface's own upstream doc comment directs to",
 	},
 	{
 		Category: CategoryUpstream,
@@ -633,6 +634,12 @@ var upstreamWaits = []Entry{
 			NoMethodFor{Route: "DELETE /vscode/settings_sync/v1/collection"},
 		},
 		Reason: "client-go has no method for the account routes of the user domain: the caller's preferences, the PATCH of its status (UsersService.SetUserStatus sends the PUT that replaces it), its counts, the Support PIN routes, following and the follow lists, the caller's own OAuth applications (ApplicationsService manages the instance's), the mobile push subscriptions and VS Code Settings Sync. Each of the 24 actions sends its verb through the matching account helper, a NewRequest of the package's own, and the push unregister gives its DELETE a JSON body NewRequest would turn into a query",
+	},
+	{
+		Category:   CategoryUpstream,
+		Sites:      []string{"milestones.listFiltersUnmodeled"},
+		Predicates: lacksKeys("ListMilestonesOptions", "search_title", "updated_before", "updated_after", "containing_date", "start_date", "end_date"),
+		Reason:     "ListMilestonesOptions models none of the search_title, updated_before, updated_after, containing_date, start_date and end_date filters the project milestone listing declares, so milestone.list adds them to the query through a request option, each only when set",
 	},
 	{
 		Category:   CategoryUpstream,

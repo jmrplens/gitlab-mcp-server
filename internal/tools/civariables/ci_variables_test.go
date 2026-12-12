@@ -1262,6 +1262,34 @@ func TestCIVariableUpdate_FilterObject(t *testing.T) {
 	}
 }
 
+// TestUpdate_NewEnvironmentScope_MovesTheVariable verifies new_environment_scope
+// reaches GitLab as the environment_scope the variable is moved to, beside the
+// filter that selects it under its current scope.
+func TestUpdate_NewEnvironmentScope_MovesTheVariable(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Errorf("decode request body: %v", err)
+			http.Error(w, "decode request body", http.StatusInternalServerError)
+			return
+		}
+		filter, _ := body["filter"].(map[string]any)
+		if body["environment_scope"] != "staging" || filter["environment_scope"] != testEnvScope {
+			t.Errorf("body = %v, want environment_scope staging and filter.environment_scope %q", body, testEnvScope)
+		}
+		testutil.RespondJSON(w, http.StatusOK, `{"key":"DB_URL","value":"y","variable_type":"env_var","environment_scope":"staging"}`)
+	}))
+	out, err := Update(context.Background(), client, UpdateInput{
+		ProjectID: "10", Key: "DB_URL", EnvironmentScope: testEnvScope, NewEnvironmentScope: "staging",
+	})
+	if err != nil {
+		t.Fatalf(fmtUnexpErr, err)
+	}
+	if out.EnvironmentScope != "staging" {
+		t.Errorf(fmtEnvironmentScope, out.EnvironmentScope, "staging")
+	}
+}
+
 // TestCIVariableDelete_FilterObject verifies Delete forwards the nested filter
 // object as the environment-scope selector.
 func TestCIVariableDelete_FilterObject(t *testing.T) {
