@@ -300,18 +300,19 @@ which writes rather than reads.
   holds the file's path is asked instead. When that root can be named, the
   file reached a volume the root is not on and is refused. When it cannot, the
   file is accepted only if it lies on the root's volume, by the volume serial
-  number of a handle of each, and is then held by the checks on its path and
-  its handle alone, as it is on Linux without `/proc` and on the platforms
-  that cannot name a descriptor. A swap onto a volume with another serial
-  number is refused, whether or not that volume can name a handle; a swap that
+  number of the file's handle and the one a handle of the root told when the
+  roots were held, before the file's path resolved, and is then held by the
+  checks on its path and its handle alone, as it is on Linux without `/proc`
+  and on the platforms that cannot name a descriptor. A root whose serial
+  number could not be read then accepts no such file. A swap onto a volume
+  with another serial number is refused, whether or not that volume can name
+  a handle, and so is the root itself swapped for a junction onto one since
+  the roots were held, since its serial number is not read again. A swap that
   stays on the root's volume is not caught, and neither is one onto a second
   volume that cannot name a handle either and carries the same serial number
   (one cloned from the root's, or formatted to its serial), since such a
-  handle offers no other identity of its volume. The root's handle is opened
-  when the file is checked, so where neither the root nor the file can be
-  named, the root itself swapped for a junction onto another such volume is
-  not caught either. That is the trade for not refusing every upload from a
-  temporary directory kept on such a volume.
+  handle offers no other identity of its volume. That is the trade for not
+  refusing every upload from a temporary directory kept on such a volume.
 - **A download never writes through a link planted at its destination.**
   `package.download` writes to a temporary file it creates exclusively
   beside the file `output_path` resolves to, under a random name, and

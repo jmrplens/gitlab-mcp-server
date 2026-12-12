@@ -2175,8 +2175,8 @@ func TestOpenImportArchive_ADirectorySwappedAboveIt_IsRefused(t *testing.T) {
 			// The root is named through openedPath as well, which here answers
 			// for the archive alone. A descriptor that cannot be read leaves
 			// the archive to the volume its root is on, which here is another.
-			replaceForTest(t, &openedRootPath, func(string) (string, bool) { return "", false })
-			replaceForTest(t, &onRootVolume, func(*os.File, string) (bool, error) { return false, nil })
+			replaceForTest(t, &readRoot, unnamedRootOnVolume(1))
+			replaceForTest(t, &onRootVolume, func(*os.File, uint32) (bool, error) { return false, nil })
 			f, err := OpenImportArchive(archive)
 			if tc.wantErr == "" {
 				if err != nil {
@@ -2249,8 +2249,8 @@ func TestOpenAndValidateFile_ADirectorySwappedAboveIt_IsRefused(t *testing.T) {
 			// The root is named through openedPath as well, which here answers
 			// for the upload alone. A descriptor that cannot be read leaves
 			// the upload to the volume its root is on, which here is another.
-			replaceForTest(t, &openedRootPath, func(string) (string, bool) { return "", false })
-			replaceForTest(t, &onRootVolume, func(*os.File, string) (bool, error) { return false, nil })
+			replaceForTest(t, &readRoot, unnamedRootOnVolume(1))
+			replaceForTest(t, &onRootVolume, func(*os.File, uint32) (bool, error) { return false, nil })
 			f, info, err := OpenAndValidateFile(upload, 0)
 			if tc.wantErr == "" {
 				if err != nil {
@@ -2284,36 +2284,34 @@ func TestOpenedOutsideRoots_ARootTheDescriptorNamesElsewhere_IsHeldByThatName(t 
 	cases := []struct {
 		name        string
 		opened      string
-		rootOpened  func(string) (string, bool)
+		rootNamed   string
 		wantOutside bool
 	}{
 		{
-			name:       "the file lies below the root under the name its path resolves to",
-			opened:     filepath.Join(root, "upload.bin"),
-			rootOpened: func(string) (string, bool) { return "", false },
+			name:   "the file lies below the root under the name its path resolves to",
+			opened: filepath.Join(root, "upload.bin"),
 		},
 		{
-			name:       "the file lies below the root under the name the root's descriptor gives",
-			opened:     filepath.Join(onDrive, "upload.bin"),
-			rootOpened: func(string) (string, bool) { return onDrive, true },
+			name:      "the file lies below the root under the name the root's descriptor gives",
+			opened:    filepath.Join(onDrive, "upload.bin"),
+			rootNamed: onDrive,
 		},
 		{
 			name:        "the root's descriptor cannot be named",
 			opened:      filepath.Join(onDrive, "upload.bin"),
-			rootOpened:  func(string) (string, bool) { return "", false },
 			wantOutside: true,
 		},
 		{
 			name:        "the file lies outside the root under both names",
 			opened:      filepath.Join(filepath.Dir(onDrive), "elsewhere", "upload.bin"),
-			rootOpened:  func(string) (string, bool) { return onDrive, true },
+			rootNamed:   onDrive,
 			wantOutside: true,
 		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			replaceForTest(t, &openedPath, func(*os.File) (string, bool, error) { return tc.opened, true, nil })
-			replaceForTest(t, &openedRootPath, tc.rootOpened)
+			replaceForTest(t, &readRoot, func(r string) heldRoot { return heldRoot{path: r, named: tc.rootNamed} })
 			opened, outside, err := openedOutsideRoots(nil, filepath.Join(root, "upload.bin"), holdRoots([]string{root}))
 			if err != nil || opened != tc.opened || outside != tc.wantOutside {
 				t.Errorf("openedOutsideRoots() = %q, %v, %v; want %q, %v, nil", opened, outside, err, tc.opened, tc.wantOutside)
@@ -2330,95 +2328,121 @@ var errVolumeCannotName = errors.New("incorrect function")
 // read for the file or the root.
 var errVolumeUntoldForTest = errors.New("the volume cannot be read")
 
+// unnamedRootOnVolume stands in for [holdRoot] on a volume that cannot name a
+// handle: the root it reads names nothing, and lies on the volume whose serial
+// number is serial.
+func unnamedRootOnVolume(serial uint32) func(string) heldRoot {
+	return func(r string) heldRoot { return heldRoot{path: r, serial: serial} }
+}
+
 // TestOpenedOutsideRoots_AVolumeThatCannotNameAHandle_AsksTheRoot verifies a
 // file whose descriptor its volume cannot name is refused when an allowed
 // directory holding its path can be named, since the file then left that
 // directory's volume. When none can, the file is held by the checks on its
-// path alone only if it lies on the volume of one of them, and refused when it
-// lies on another volume that cannot name a handle either, or when the volume
-// cannot be told. A root that does not hold the path is not asked. Only
-// Windows answers the naming with an error, through a RAM disk, a virtual or
-// network driver or a volume mounted at a folder, none of which a runner has,
-// so the seams stand in for the volumes.
+// path alone only if it lies on the volume one of them told when the roots
+// were held, and refused when it lies on another volume that cannot name a
+// handle either, when its own volume cannot be told, or when no holding root
+// told its volume then, which is never asked again. A root that does not hold
+// the path is not asked. Only Windows answers the naming with an error,
+// through a RAM disk, a virtual or network driver or a volume mounted at a
+// folder, none of which a runner has, so the seams stand in for the volumes;
+// [TestOpenAndValidateFile_OnARAMDiskWhoseRootIsSwappedAfterTheHold_IsRefused]
+// mounts them where ImDisk is installed.
 func TestOpenedOutsideRoots_AVolumeThatCannotNameAHandle_AsksTheRoot(t *testing.T) {
 	base := filepath.VolumeName(t.TempDir()) + string(filepath.Separator)
 	root := filepath.Join(base, "ramdisk", "temp")
 	inner := filepath.Join(root, "inner")
 	other := filepath.Join(base, "elsewhere")
 	upload := filepath.Join(inner, "upload.bin")
-	unnamed := func(string) (string, bool) { return "", false }
-	onTheVolumeOf := func(want string) func(*os.File, string) (bool, error) {
-		return func(_ *os.File, r string) (bool, error) { return r == want, nil }
+	serials := map[string]uint32{root: 1, inner: 2, other: 3}
+	onVolumes := func(r string) heldRoot { return heldRoot{path: r, serial: serials[r]} }
+	untoldAtHold := func(untold string) func(string) heldRoot {
+		return func(r string) heldRoot {
+			held := onVolumes(r)
+			if r == untold {
+				held.serial, held.serialErr = 0, errVolumeUntoldForTest
+			}
+			return held
+		}
 	}
 	cases := []struct {
 		name       string
 		roots      []string
-		rootOpened func(string) (string, bool)
-		onVolume   func(*os.File, string) (bool, error)
+		held       func(string) heldRoot
+		fileSerial uint32
+		fileErr    error
 		wantErr    string
 	}{
 		{
 			name:       "the root holding the path cannot be named and the file is on its volume",
 			roots:      []string{root},
-			rootOpened: unnamed,
-			onVolume:   onTheVolumeOf(root),
+			held:       onVolumes,
+			fileSerial: serials[root],
 		},
 		{
 			name:       "the root holding the path cannot be named and the file is on another volume",
 			roots:      []string{root},
-			rootOpened: unnamed,
-			onVolume:   onTheVolumeOf(other),
+			held:       onVolumes,
+			fileSerial: serials[other],
 			wantErr:    "is not on the volume of an allowed directory holding its path",
 		},
 		{
-			name:       "the root holding the path cannot be named and its volume cannot be told",
-			roots:      []string{root},
-			rootOpened: unnamed,
-			onVolume:   func(*os.File, string) (bool, error) { return false, errVolumeUntoldForTest },
-			wantErr:    "its volume cannot be told from that of the allowed directory " + root,
+			name:    "the root holding the path cannot be named and the file's volume cannot be told",
+			roots:   []string{root},
+			held:    onVolumes,
+			fileErr: errVolumeUntoldForTest,
+			wantErr: "its volume cannot be told from that of the allowed directory " + root + ": ",
 		},
 		{
-			name:       "the volume of one holding root cannot be told and the file is on the other's",
+			name:       "the root holding the path told no volume when the roots were held",
+			roots:      []string{root},
+			held:       untoldAtHold(root),
+			fileSerial: 0,
+			wantErr:    "allowed directory " + root + ", whose volume was not told when the allowed directories were read",
+		},
+		{
+			name:       "the volume of one holding root was not told and the file is on the other's",
 			roots:      []string{root, inner},
-			rootOpened: unnamed,
-			onVolume: func(_ *os.File, r string) (bool, error) {
-				if r == root {
-					return false, errVolumeUntoldForTest
-				}
-				return true, nil
-			},
+			held:       untoldAtHold(root),
+			fileSerial: serials[inner],
 		},
 		{
 			name:       "the root holding the path can be named",
 			roots:      []string{root},
-			rootOpened: func(r string) (string, bool) { return r, true },
-			onVolume:   onTheVolumeOf(root),
+			held:       func(r string) heldRoot { return heldRoot{path: r, named: r, serial: serials[r]} },
+			fileSerial: serials[root],
 			wantErr:    "allowed directory " + root + " holding its path can be",
 		},
 		{
 			name:  "only a root that does not hold the path can be named",
 			roots: []string{other, root},
-			rootOpened: func(r string) (string, bool) {
+			held: func(r string) heldRoot {
+				held := onVolumes(r)
 				if r == other {
-					return r, true
+					held.named = r
 				}
-				return "", false
+				return held
 			},
-			onVolume: onTheVolumeOf(root),
+			fileSerial: serials[root],
 		},
 		{
 			name:       "no root holds the path",
 			roots:      []string{other},
-			rootOpened: unnamed,
-			onVolume:   onTheVolumeOf(other),
+			held:       onVolumes,
+			fileSerial: serials[other],
 			wantErr:    "is not on the volume of an allowed directory holding its path",
 		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			replaceForTest(t, &openedPath, func(*os.File) (string, bool, error) { return "", false, errVolumeCannotName })
-			replaceForTest(t, &openedRootPath, tc.rootOpened)
-			replaceForTest(t, &onRootVolume, tc.onVolume)
+			replaceForTest(t, &readRoot, tc.held)
+			replaceForTest(t, &onRootVolume, func(_ *os.File, rootSerial uint32) (bool, error) {
+				if tc.fileErr != nil {
+					return false, tc.fileErr
+				}
+				return rootSerial == tc.fileSerial, nil
+			})
 			opened, outside, err := openedOutsideRoots(nil, upload, holdRoots(tc.roots))
 			if opened != "" || outside {
 				t.Errorf("openedOutsideRoots() = %q, %v; want nothing named and not outside", opened, outside)
@@ -2470,7 +2494,7 @@ func TestOpenAndValidateFile_AVolumeThatCannotNameIt_IsRefusedFromANamingRoot(t 
 				t.Fatal(err)
 			}
 			replaceForTest(t, &openedPath, func(*os.File) (string, bool, error) { return "", false, errVolumeCannotName })
-			replaceForTest(t, &openedRootPath, func(r string) (string, bool) { return r, true })
+			replaceForTest(t, &readRoot, func(r string) heldRoot { return heldRoot{path: r, named: r} })
 			f, err := tc.open(path)
 			if f != nil {
 				_ = f.Close()
@@ -2483,19 +2507,24 @@ func TestOpenAndValidateFile_AVolumeThatCannotNameIt_IsRefusedFromANamingRoot(t 
 	}
 }
 
-// TestRootDescriptorPath_NamesTheDirectoryItOpens verifies an allowed
-// directory is named as a descriptor of it names it, where the platform can
-// say, which is the name its path resolves to when no drive letter stands for
-// another, and that a directory that cannot be opened, or whose descriptor
-// [openedPath] cannot name or cannot read, names nothing.
-func TestRootDescriptorPath_NamesTheDirectoryItOpens(t *testing.T) {
+// TestHoldRoot_NamesTheDirectoryItOpens verifies an allowed directory is
+// named as a descriptor of it names it, where the platform can say, which is
+// the name its path resolves to when no drive letter stands for another, and
+// that a directory that cannot be opened, or whose descriptor [openedPath]
+// cannot name or cannot read, names nothing; a directory that cannot be
+// opened tells no volume either.
+func TestHoldRoot_NamesTheDirectoryItOpens(t *testing.T) {
 	dir := t.TempDir()
 	canonical, err := filepath.EvalSymlinks(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if name, known := rootDescriptorPath(filepath.Join(dir, "missing")); known || name != "" {
-		t.Errorf("rootDescriptorPath(missing) = %q, %v; want nothing named", name, known)
+	missing := holdRoot(filepath.Join(dir, "missing"))
+	if missing.named != "" || !errors.Is(missing.serialErr, os.ErrNotExist) {
+		t.Errorf("holdRoot(missing) = %+v; want nothing named and no volume told, for the directory is not there", missing)
+	}
+	if missing.path != filepath.Join(dir, "missing") {
+		t.Errorf("holdRoot(missing).path = %q, want the root's path", missing.path)
 	}
 	unnamed := []struct {
 		name   string
@@ -2510,23 +2539,116 @@ func TestRootDescriptorPath_NamesTheDirectoryItOpens(t *testing.T) {
 			opened: func(*os.File) (string, bool, error) { return canonical, false, errRaced },
 		},
 	}
+	held := holdRoot(canonical)
 	for _, tc := range unnamed {
 		t.Run(tc.name, func(t *testing.T) {
 			replaceForTest(t, &openedPath, tc.opened)
-			if name, known := rootDescriptorPath(canonical); known || name != "" {
-				t.Errorf("rootDescriptorPath() = %q, %v; want nothing named", name, known)
+			// A root no handle can name, a RAM disk's, still tells the volume
+			// its handle lies on, which is what a file on it is held to.
+			got := holdRoot(canonical)
+			if got.named != "" || got.serial != held.serial || (got.serialErr == nil) != (held.serialErr == nil) {
+				t.Errorf("holdRoot() = %+v; want nothing named and the volume %+v told", got, held)
 			}
 		})
 	}
-	name, known := rootDescriptorPath(canonical)
-	if !known {
+	if held.named == "" {
 		if descriptorPathNamesFiles() {
-			t.Errorf("rootDescriptorPath() known = false on %s, want the directory named", runtime.GOOS)
+			t.Errorf("holdRoot() named nothing on %s, want the directory named", runtime.GOOS)
 		}
 		return
 	}
-	if !strings.EqualFold(name, canonical) {
-		t.Errorf("rootDescriptorPath() = %q, want %q", name, canonical)
+	if !strings.EqualFold(held.named, canonical) {
+		t.Errorf("holdRoot().named = %q, want %q", held.named, canonical)
+	}
+}
+
+// TestOpenAndValidateFile_ARootSwappedAfterTheHold_IsHeldToTheVolumeReadThen
+// verifies the volume a file no handle can name is held to is the one a handle
+// of its allowed directory told when the roots were held, before the file's
+// path resolved, and not one read when the file is checked. The root is
+// swapped, between the path's resolution and the stat, for a junction onto a
+// second volume that cannot name a handle either, where the file of the same
+// name lies: a root read again then would tell that volume, and the file
+// there would pass. An upload that never leaves the root is accepted. Only
+// Windows has such volumes, so the seams stand in for them; a root read after
+// the hold answers the swapped volume, which is what tells a second reading
+// apart.
+// [TestOpenAndValidateFile_OnARAMDiskWhoseRootIsSwappedAfterTheHold_IsRefused]
+// makes the swap on two RAM disks where ImDisk is installed.
+func TestOpenAndValidateFile_ARootSwappedAfterTheHold_IsHeldToTheVolumeReadThen(t *testing.T) {
+	const rootVolume, swappedVolume = 7, 9
+	cases := []struct {
+		name       string
+		swap       bool
+		wantErr    string
+		fileSerial uint32
+	}{
+		{name: "the upload stays in the root", fileSerial: rootVolume},
+		{
+			name:       "the root is swapped for a junction onto another such volume",
+			swap:       true,
+			fileSerial: swappedVolume,
+			wantErr:    "is not on the volume of an allowed directory holding its path",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			upload := uploadInTheOnlyRoot(t, t.TempDir())
+			canonical, err := filepath.EvalSymlinks(upload)
+			if err != nil {
+				t.Fatal(err)
+			}
+			volume := uint32(rootVolume)
+			replaceForTest(t, &readRoot, func(r string) heldRoot { return heldRoot{path: r, serial: volume} })
+			replaceForTest(t, &lstatResolved, func(name string) (os.FileInfo, error) {
+				if tc.swap && name == canonical {
+					volume = swappedVolume
+				}
+				return os.Lstat(name)
+			})
+			replaceForTest(t, &openedPath, func(*os.File) (string, bool, error) { return "", false, errVolumeCannotName })
+			replaceForTest(t, &onRootVolume, func(_ *os.File, rootSerial uint32) (bool, error) {
+				return rootSerial == tc.fileSerial, nil
+			})
+			f, _, err := OpenAndValidateFile(upload, 0)
+			uploadAnswered(t, f, err, tc.wantErr)
+			if tc.wantErr != "" && !errors.Is(err, errVolumeCannotName) {
+				t.Errorf("OpenAndValidateFile() error = %v, want it carrying the volume's answer", err)
+			}
+		})
+	}
+}
+
+// uploadInTheOnlyRoot makes dir the only allowed upload root, the temp
+// directory, writes upload.bin in it and returns that file's path.
+func uploadInTheOnlyRoot(t *testing.T, dir string) string {
+	t.Helper()
+	pointTempDirAt(t, dir)
+	t.Setenv(UploadDirAllowlistEnv, "")
+	upload := filepath.Join(dir, "upload.bin")
+	if err := os.WriteFile(upload, []byte("checked"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return upload
+}
+
+// uploadAnswered closes f, what [OpenAndValidateFile] handed over, and
+// verifies it answered with the upload when wantErr is empty, and otherwise
+// with no file and an error carrying wantErr.
+func uploadAnswered(t *testing.T, f *os.File, err error, wantErr string) {
+	t.Helper()
+	handedOver := f != nil
+	if handedOver {
+		_ = f.Close()
+	}
+	if wantErr == "" {
+		if err != nil {
+			t.Errorf("OpenAndValidateFile() error = %v, want the upload", err)
+		}
+		return
+	}
+	if handedOver || err == nil || !strings.Contains(err.Error(), wantErr) {
+		t.Errorf("OpenAndValidateFile() handed over a file = %v, error = %v; want no file and an error carrying %q", handedOver, err, wantErr)
 	}
 }
 
