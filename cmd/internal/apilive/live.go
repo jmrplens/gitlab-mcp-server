@@ -58,7 +58,14 @@ import (
 // recorded". A reader taking a version 6 record for version 7 would count
 // every route that authenticates as a public read again, which is what issue
 // 1891 found the 19.6.1 table doing.
-const SchemaVersion = 7
+//
+// Version 8 records the values Grape's `values:` declares for a param,
+// [Param.Values] and [Param.ValuesRule]. In version 8 a param without either
+// takes any value of its type; in version 7 the same absence meant "not
+// recorded". A reader taking a version 7 record for version 8 would hold no
+// published enum to anything and report every one as agreeing with GitLab,
+// which is what issue 1882 found R-ENUM unable to see.
+const SchemaVersion = 8
 
 // DefaultDir is where the record lives, beside the other pinned records.
 const DefaultDir = "docs/development"
@@ -135,6 +142,9 @@ type Source struct {
 	// AuthenticatingRoutes counts the routes whose code refuses an anonymous
 	// request on every path, from the record when it is written.
 	AuthenticatingRoutes int `json:"authenticating_routes"`
+	// ValuedParams counts the params that declare a `values:`, as a set or as
+	// a rule, from the record when it is written.
+	ValuedParams int `json:"valued_params"`
 }
 
 // Entity is one Grape entity as the loaded class describes itself.
@@ -284,6 +294,36 @@ type Param struct {
 	Type     string `json:"type,omitempty"`
 	Default  string `json:"default,omitempty"`
 	Desc     string `json:"desc,omitempty"`
+	// Values is the finite set Grape's `values:` declares for the param, each
+	// value as its text, in the order GitLab wrote them: GitLab refuses a
+	// request carrying any other value with a 400 before the endpoint runs.
+	// A `values:` given as a lambda taking no argument is evaluated, since
+	// that is what Grape does when it validates, and recorded the same way.
+	Values []string `json:"values,omitempty"`
+	// ValuesRule is a `values:` that is not a finite set, said as the record
+	// can: a range by its bounds, or a lambda testing each value by where it
+	// was written. GitLab still refuses what the rule refuses; the record
+	// just cannot list what it admits.
+	ValuesRule string `json:"values_rule,omitempty"`
+}
+
+// Valued reports whether the param declares a `values:` at all, as a set or
+// as a rule.
+func (p Param) Valued() bool { return len(p.Values) > 0 || p.ValuesRule != "" }
+
+// ValuedParams counts the params of every route that declare a `values:`,
+// which is the figure a floor is set against: a record that lost them reads
+// as a GitLab whose params take any value.
+func (d Document) ValuedParams() int {
+	count := 0
+	for _, route := range d.Routes {
+		for _, param := range route.Params {
+			if param.Valued() {
+				count++
+			}
+		}
+	}
+	return count
 }
 
 // WorkhorseFile is the type the record gives a param Workhorse uploads: a

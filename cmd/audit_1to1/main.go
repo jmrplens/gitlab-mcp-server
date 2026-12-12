@@ -47,6 +47,7 @@ var (
 	entityJudge    = paths.EntityJudge
 	actionsRun     = actions.Run
 	enumsRun       = enums.Run
+	enumRoutesRun  = enums.RunRoutes
 	sdkRun         = sdk.Run
 	pathsRun       = paths.Run
 	grantsRun      = grants.Run
@@ -68,7 +69,7 @@ var (
 func main() {
 	outputPath := flag.String("output", "-", "path to write JSON report, or '-' for stdout")
 	gapsOnly := flag.Bool("gaps-only", false, "only include entries with at least one finding")
-	scope := flag.String("scope", "structs,actions,enums", "one of {structs,actions,enums,sdk,paths,grants,required,params,routes} for a single-scope report, or the first three (default) for the merged backlog; other combinations are not supported, and metadata (R-META) is retired in favor of cmd/audit_discovery_completeness")
+	scope := flag.String("scope", "structs,actions,enums", "one of {structs,actions,enums,enum-routes,sdk,paths,grants,required,params,routes} for a single-scope report, or the first three (default) for the merged backlog; other combinations are not supported, and metadata (R-META) is retired in favor of cmd/audit_discovery_completeness")
 	validateDocs := flag.Bool("validate-docs", false, "instead of the audit, verify every doc/api citation in the adjudication tables is still fetchable (exits non-zero on a stale citation)")
 	checkEndpoints := flag.Bool("check-endpoints", false, "with -scope=paths, also compare every recorded REST endpoint with the documentation oracle "+paths.DocEndpointsFile+" (offline; fails on an endpoint neither it nor a declaration in cmd/audit_1to1/internal/paths accounts for, and on an oracle read at another release than the live record's)")
 	writeDocEndpoints := flag.Bool("write-doc-endpoints", false, "instead of the audit, read GitLab's API documentation (doc/api of gitlab-org/gitlab) at -doc-ref and write the endpoint oracle -check-endpoints reads to -output (needs the network and reads ~250 pages; make gen-api-doc-endpoints)")
@@ -187,6 +188,8 @@ func gateFailure(scopes []string) string {
 		return "audit_1to1: params an input could offer that none does, or param declarations that answer nothing (see report)"
 	case slices.Equal(scopes, []string{scopeRoutes}):
 		return "audit_1to1: live routes nothing answers, or route declarations that no longer describe the tree (see report)"
+	case slices.Equal(scopes, []string{scopeEnumRoutes}):
+		return "audit_1to1: published enums whose values differ from their route's, or enum declarations that answer nothing (see report)"
 	default:
 		return "audit_1to1: SDK parity findings (see report)"
 	}
@@ -340,7 +343,7 @@ func runStructs(root string, gapsOnly bool) ([]byte, error) {
 // every other scope gates.
 func runSingle(scope string, opts options) (content []byte, clean bool, err error) {
 	switch scope {
-	case "structs", "actions", "enums", "sdk", scopePaths, scopeGrants, scopeRequired, scopeParams, scopeRoutes:
+	case "structs", "actions", "enums", scopeEnumRoutes, "sdk", scopePaths, scopeGrants, scopeRequired, scopeParams, scopeRoutes:
 		root, rootErr := repositoryRoot(".")
 		if rootErr != nil {
 			return nil, false, fmt.Errorf("find repository root: %w", rootErr)
@@ -354,6 +357,8 @@ func runSingle(scope string, opts options) (content []byte, clean bool, err erro
 			return content, true, err
 		case "enums":
 			return enumsRun(root, opts.gapsOnly)
+		case scopeEnumRoutes:
+			return enumRoutesRun(root, enums.RouteOptions{GapsOnly: opts.gapsOnly})
 		case scopePaths:
 			return pathsRun(root, paths.Options{
 				GapsOnly:       opts.gapsOnly,
@@ -379,6 +384,13 @@ func runSingle(scope string, opts options) (content []byte, clean bool, err erro
 // scopePaths is the request-path dimension (R-PATH).
 const scopePaths = "paths"
 
+// scopeEnumRoutes is the route half of R-ENUM: each string enum an input
+// publishes, held to the values Grape declares on the route it is sent to. It
+// is a scope of its own rather than a part of enums because it reads the
+// request record the derivation commits, so CI defers it with R-GRANT, while
+// the SDK half reads only the tree and is never deferred.
+const scopeEnumRoutes = "enum-routes"
+
 // scopeGrants is the fine-grained permission dimension (R-GRANT).
 const scopeGrants = "grants"
 
@@ -401,7 +413,7 @@ const scopeRoutes = "routes"
 var mergedScopes = []string{"actions", "enums", "structs"}
 
 // validScopes is every value -scope accepts, in the order a message lists them.
-var validScopes = []string{"structs", "actions", "enums", "sdk", scopePaths, scopeGrants, scopeRequired, scopeParams, scopeRoutes}
+var validScopes = []string{"structs", "actions", "enums", scopeEnumRoutes, "sdk", scopePaths, scopeGrants, scopeRequired, scopeParams, scopeRoutes}
 
 // scopeMetadata is R-META, the discovery metadata stream, which is retired.
 const scopeMetadata = "metadata"
