@@ -355,6 +355,42 @@ func TestSearchIssuesByProject_Success(t *testing.T) {
 	}
 }
 
+// TestSearchIssues_EveryScope_SendsThePageAndItsSize verifies that the page
+// and the page size a caller asks for reach each of the three search routes,
+// which declare both through use :pagination (lib/api/search.rb).
+func TestSearchIssues_EveryScope_SendsThePageAndItsSize(t *testing.T) {
+	cases := []struct {
+		name  string
+		path  string
+		input IssuesInput
+	}{
+		{name: "global", path: pathSearchGlobal, input: IssuesInput{}},
+		{name: "group", path: pathSearchGroup, input: IssuesInput{GroupID: "7"}},
+		{name: "project", path: pathSearchProject, input: IssuesInput{ProjectID: "42"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var page, perPage string
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path != tc.path {
+					http.NotFound(w, r)
+					return
+				}
+				page, perPage = r.URL.Query().Get("page"), r.URL.Query().Get("per_page")
+				testutil.RespondJSONWithPagination(w, http.StatusOK, `[]`, testutil.PaginationHeaders{Page: "3", PerPage: "5", Total: "0", TotalPages: "0"})
+			}))
+			tc.input.Query = "bug"
+			tc.input.PaginationInput = toolutil.PaginationInput{Page: 3, PerPage: 5}
+			if _, err := Issues(t.Context(), client, tc.input); err != nil {
+				t.Fatalf(fmtUnexpErr, err)
+			}
+			if page != "3" || perPage != "5" {
+				t.Errorf("page = %q, per_page = %q, want 3 and 5", page, perPage)
+			}
+		})
+	}
+}
+
 // TestSearchIssues_EmptyQuery verifies SearchIssues when empty query.
 func TestSearchIssues_EmptyQuery(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {

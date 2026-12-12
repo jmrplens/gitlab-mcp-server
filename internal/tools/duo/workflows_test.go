@@ -81,6 +81,39 @@ func TestCreateWorkflow_SendsOnlyWhatWasGivenAndDecodesTheFlow(t *testing.T) {
 	}
 }
 
+// TestCreateWorkflow_EveryAttribute_IsSentUnderGitLabsName asserts that a
+// create sets every attribute the input offers in the body under the name
+// POST /ai/duo_workflows/workflows declares (ee/lib/api/ai/duo_workflows/
+// workflows.rb), so none of them is dropped on the way from the input to the
+// request.
+func TestCreateWorkflow_EveryAttribute_IsSentUnderGitLabsName(t *testing.T) {
+	client, got := recordingClient(t, http.StatusCreated, workflowAnswer, "")
+	start, ask := true, false
+	consumer, version, iid, mr, hook := int64(11), int64(12), int64(5), int64(6), int64(13)
+	if _, err := CreateWorkflow(t.Context(), client, WorkflowCreateInput{
+		Goal: "Fix the pipeline", ProjectID: "g/p", NamespaceID: "g", WorkflowDefinition: "developer/v1",
+		AICatalogItemConsumerID: &consumer, AICatalogItemVersionID: &version, StartWorkflow: &start,
+		AgentPrivileges: []int64{1, 2}, PreApprovedAgentPrivileges: []int64{2}, AllowAgentToRequestUser: &ask,
+		AdditionalContext: []ContextInput{{Category: "file", Content: `{"path":"a.go"}`}},
+		IssueID:           &iid, MergeRequestID: &mr, SourceBranch: "fix", Image: "ruby:3.3", Environment: "ambient",
+		Source: "ide_extension", CallbackHookID: &hook, ClientReference: "ticket-9",
+	}); err != nil {
+		t.Fatalf("CreateWorkflow() error: %v", err)
+	}
+	assertSent(t, got, http.MethodPost, workflowsRoute)
+	assertBodyKeys(t, got,
+		"goal", "project_id", "namespace_id", "workflow_definition", "ai_catalog_item_consumer_id",
+		"ai_catalog_item_version_id", "start_workflow", "agent_privileges", "pre_approved_agent_privileges",
+		"allow_agent_to_request_user", "additional_context", "issue_id", "merge_request_id", "source_branch",
+		"image", "environment", "source", "callback_hook_id", "client_reference")
+	if string(got.body["allow_agent_to_request_user"]) != "false" {
+		t.Errorf("allow_agent_to_request_user = %s, want the false the caller set", got.body["allow_agent_to_request_user"])
+	}
+	if string(got.body["namespace_id"]) != `"g"` || string(got.body["client_reference"]) != `"ticket-9"` {
+		t.Errorf("body = %s, want namespace_id and client_reference as given", got.raw)
+	}
+}
+
 // TestCreateWorkflow_RefusesWhatGitLabRefuses asserts the two refusals made
 // before a request: a noteable without its project and pre-approved
 // privileges outside the granted ones.

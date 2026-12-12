@@ -730,6 +730,48 @@ func TestUpdateGlobalSettings_OneEventAtATime_SendsOnlyThatKey(t *testing.T) {
 	}
 }
 
+// TestUpdateScopedSettings_OneEventAtATime_SendsOnlyThatKey verifies that each
+// event a caller sets on a project's or a group's settings reaches GitLab
+// under its own key, alone, false included, as the account-wide test above
+// does for PUT /notification_settings. PUT /projects/:id/notification_settings
+// and PUT /groups/:id/notification_settings declare the same events
+// (NotificationSetting.email_events, lib/api/notification_settings.rb), save
+// new_epic, which a project's does not take.
+func TestUpdateScopedSettings_OneEventAtATime_SendsOnlyThatKey(t *testing.T) {
+	scopes := map[string]func(context.Context, *gitlabclient.Client, UpdateGlobalInput) error{
+		"project": func(ctx context.Context, client *gitlabclient.Client, set UpdateGlobalInput) error {
+			_, err := UpdateSettingsForProject(ctx, client, UpdateProjectInput{ProjectID: "proj", eventFields: set.eventFields})
+			return err
+		},
+		"group": func(ctx context.Context, client *gitlabclient.Client, set UpdateGlobalInput) error {
+			_, err := UpdateSettingsForGroup(ctx, client, UpdateGroupInput{GroupID: "grp", eventFields: set.eventFields, epicEvent: set.epicEvent})
+			return err
+		},
+	}
+	for scope, update := range scopes {
+		for _, tc := range eventFieldCases {
+			if scope == "project" && tc.key == "new_epic" {
+				continue
+			}
+			t.Run(scope+"/"+tc.key, func(t *testing.T) {
+				sent := captureUpdateBody(t, func(client *gitlabclient.Client) error {
+					off := false
+					var set UpdateGlobalInput
+					tc.send(&set, &off)
+					return update(t.Context(), client, set)
+				})
+
+				if len(sent) != 1 {
+					t.Fatalf("request body = %v, want only %q", sent, tc.key)
+				}
+				if flag, ok := sent[tc.key].(bool); !ok || flag {
+					t.Errorf("%s = %v, want the false the caller asked for", tc.key, sent[tc.key])
+				}
+			})
+		}
+	}
+}
+
 // TestUpdateSettingsForGroup_Level_SendsTheSpellingGitLabAccepts verifies that
 // each level name the input schema offers is translated into the enum value
 // GitLab reads, and that nothing else joins it in the body.
