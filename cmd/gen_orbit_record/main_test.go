@@ -636,6 +636,8 @@ func TestRecord_RefusesWhatItCannotRecordWhole(t *testing.T) {
 	nothingFound[keyGrepRaw] = fakeAnswer{status: 200, contentType: "application/json", body: `{` + grepFields + `,"result_count":0}`}
 	unresolved := orbitAnswers()
 	unresolved[keyContextRaw] = fakeAnswer{status: 200, contentType: "application/json", body: contextAnswer(false)}
+	noEntity := orbitAnswers()
+	noEntity[keyContextRaw] = fakeAnswer{status: 200, contentType: "application/json", body: `{"version":"1.0","entities":[]}`}
 	noIssue := orbitAnswers()
 	noIssue[keyIssues] = fakeAnswer{status: 200, contentType: "application/json", body: `[{"id":11,"iid":2,"title":"Add reserve_stock seed helper, again"}]`}
 	noIssueRoute := orbitAnswers()
@@ -655,6 +657,7 @@ func TestRecord_RefusesWhatItCannotRecordWhole(t *testing.T) {
 		{name: "a refused account, not allowed", token: "glpat-test", fake: &fakeGitLab{answers: forbidden}, want: "orbit.query (raw) was not answered for this account (POST /orbit/query answered 403"},
 		{name: "a search that finds nothing", token: "glpat-test", fake: &fakeGitLab{answers: nothingFound}, want: "orbit.grep (raw) found nothing in the fixture namespace: the fixture namespace is not indexed"},
 		{name: "a fixture issue that resolves nothing", token: "glpat-test", fake: &fakeGitLab{answers: unresolved}, want: "orbit.context (raw) resolved no fixture issue: the fixture namespace is not indexed"},
+		{name: "a context that answers no entity", token: "glpat-test", fake: &fakeGitLab{answers: noEntity}, want: "orbit.context (raw) resolved no fixture issue: the fixture namespace is not indexed"},
 		{name: "no fixture issue", token: "glpat-test", fake: &fakeGitLab{answers: noIssue}, want: `plens1/kg-fixtures holds no issue titled "Add reserve_stock seed helper": provision the fixtures`},
 		{name: "the issues route refused", token: "glpat-test", fake: &fakeGitLab{answers: noIssueRoute}, want: `list the issues of plens1/kg-fixtures titled "Add reserve_stock seed helper"`},
 	}
@@ -671,6 +674,23 @@ func TestRecord_RefusesWhatItCannotRecordWhole(t *testing.T) {
 				t.Errorf("a refused recording wrote the record: %v", err)
 			}
 		})
+	}
+}
+
+// TestRecord_ANamedQueryThatFindsNoRow_IsRecorded verifies that the row count
+// proves the namespace indexed for orbit.query alone: the named query is not
+// narrowed to the fixture namespace, so how many rows it finds says nothing of
+// that namespace, and a raw named query answering no row is recorded like any
+// other answer.
+func TestRecord_ANamedQueryThatFindsNoRow_IsRecorded(t *testing.T) {
+	answers := orbitAnswers()
+	answers[keyNamedQueryRaw] = fakeAnswer{status: 200, contentType: "application/json", body: `{"result":{"format_version":"5.0.3","query_type":"traversal","nodes":[],"edges":[],"pagination":{"has_more":false}},"query_type":"traversal","row_count":0}`}
+	dir := t.TempDir()
+	if status, _, errOut := runCapture(testRun(dir, &fakeGitLab{answers: answers})); status != 0 {
+		t.Fatalf("record status = %d, want 0; stderr:\n%s", status, errOut)
+	}
+	if _, ok := recordedCalls(t, dir)["orbit.named_query (raw)"]; !ok {
+		t.Error("the named query that found no row was not recorded")
 	}
 }
 
