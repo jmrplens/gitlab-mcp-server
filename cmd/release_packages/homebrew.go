@@ -168,7 +168,11 @@ func (u *tapUpdate) command(dir string, quiet bool, name string, args ...string)
 	if !quiet {
 		cmd.Stdout = u.stdout
 	}
-	if err := cmd.Run(); err != nil {
+	err := startCmd(cmd)
+	if err == nil {
+		err = cmd.Wait()
+	}
+	if err != nil {
 		if exit, ok := errors.AsType[*exec.ExitError](err); ok {
 			return exit.ExitCode()
 		}

@@ -16,6 +16,7 @@ import (
 	"debug/pe"
 	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"hash/crc32"
 	"io"
@@ -27,6 +28,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -35,9 +37,49 @@ import (
 // value names how it answers.
 const fakeServerEnv = "RELEASE_PACKAGES_FAKE_SERVER"
 
-// init turns the test binary into the stand-in server when the environment
-// asks for it, before any test runs.
+// executableWrites keeps every process start of the test binary apart from
+// the write of an executable a test is about to run. The tests run in
+// parallel and both write stand-in scripts and start processes, and a child
+// forked while a script is open for writing holds that descriptor until it
+// execs, close-on-exec notwithstanding, so an exec of the script in that
+// window fails with ETXTBSY (golang/go issue 22315). A write holds it
+// exclusively from the open to the close, and a start shares it until the
+// child has execed, which is when (*exec.Cmd).Start returns.
+var executableWrites sync.RWMutex
+
+// startApartFromWrites is startCmd while the tests run: the start waits for
+// any executable being written, and no write begins until it has returned.
+func startApartFromWrites(cmd *exec.Cmd) error {
+	executableWrites.RLock()
+	defer executableWrites.RUnlock()
+	return cmd.Start()
+}
+
+// writeExecutable writes data to file with mode 0700 under the write lock of
+// executableWrites, so no process is forked while it is open for writing.
+func writeExecutable(file string, data []byte) error {
+	executableWrites.Lock()
+	defer executableWrites.Unlock()
+	return os.WriteFile(file, data, 0o700) //#nosec G306,G703 -- a test's own executable, in its temporary directory
+}
+
+// outputOf runs cmd through startCmd and returns its stdout, as
+// (*exec.Cmd).Output does, for a test that runs a program of its own.
+func outputOf(cmd *exec.Cmd) ([]byte, error) {
+	var out bytes.Buffer
+	cmd.Stdout = &out
+	if err := startCmd(cmd); err != nil {
+		return nil, err
+	}
+	err := cmd.Wait()
+	return out.Bytes(), err
+}
+
+// init routes every process start through startApartFromWrites, and turns
+// the test binary into the stand-in server when the environment asks for
+// it, before any test runs.
 func init() {
+	startCmd = startApartFromWrites
 	if mode := os.Getenv(fakeServerEnv); mode != "" {
 		// A stubborn server answers like ok and outlives its parent, the
 		// launcher before 3.1.0.
@@ -136,7 +178,7 @@ func holdPipes() {
 	cmd := exec.CommandContext(context.Background(), os.Args[0]) //#nosec G204,G702 -- this test binary
 	cmd.Env = append(os.Environ(), fakeServerEnv+"=stubborn-hold")
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
-	if cmd.Start() != nil {
+	if startCmd(cmd) != nil {
 		return
 	}
 	_ = os.WriteFile(os.Getenv(holdPipesPIDEnv), []byte(strconv.Itoa(cmd.Process.Pid)), 0o600) //#nosec G703 -- a file in the temporary directory of the test that started this stand-in
@@ -258,6 +300,32 @@ func TestHandshake_AProgramThatCannotStart_IsAProblem(t *testing.T) {
 	}
 }
 
+// TestRunProgram_StartedOrNot_ReturnsTheCombinedOutputAndTheError covers the
+// runner the validators drive the package managers with: the program runs in
+// dir with env added, its stdout and stderr come back together with its
+// exit, and a program that cannot be started is an error with no output.
+func TestRunProgram_StartedOrNot_ReturnsTheCombinedOutputAndTheError(t *testing.T) {
+	t.Parallel()
+
+	if runtime.GOOS == "windows" {
+		t.Skip("the stand-in program is a shell script")
+	}
+	dir := t.TempDir()
+	program := filepath.Join(t.TempDir(), "program")
+	writeScript(t, program, "echo \"out ${PWD##*/} $RUN_PROGRAM_VALUE\"\necho err >&2\nexit 3\n")
+	out, err := runProgram(dir, []string{"RUN_PROGRAM_VALUE=set"}, program)
+	if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != 3 {
+		t.Errorf("runProgram error = %v, want exit status 3", err)
+	}
+	if want := "out " + filepath.Base(dir) + " set\nerr\n"; string(out) != want {
+		t.Errorf("runProgram output = %q, want %q", out, want)
+	}
+	out, err = runProgram(dir, nil, filepath.Join(t.TempDir(), "no-such-program"))
+	if err == nil || out != nil {
+		t.Errorf("runProgram of an absent program = %q, %v, want no output and an error", out, err)
+	}
+}
+
 // standInBinary is the smallest file of p's format and machine the binary
 // checks read, padded with bytes naming the platform so each platform's file
 // differs: an ELF header, a thin Mach-O header or a PE stub and file header.
@@ -307,7 +375,7 @@ func writeScript(t *testing.T, file, body string) {
 	if err := os.MkdirAll(filepath.Dir(file), 0o750); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(file, []byte("#!/bin/sh\n"+body), 0o700); err != nil { //#nosec G306 -- a test's own script
+	if err := writeExecutable(file, []byte("#!/bin/sh\n"+body)); err != nil {
 		t.Fatal(err)
 	}
 }

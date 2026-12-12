@@ -37,7 +37,7 @@ func copyExecutable(t *testing.T, file string) {
 	if mkdirErr := os.MkdirAll(filepath.Dir(file), 0o750); mkdirErr != nil {
 		t.Fatal(mkdirErr)
 	}
-	if writeErr := os.WriteFile(file, data, 0o700); writeErr != nil { //#nosec G306,G703 -- a test's own copy of itself, in its temporary directory
+	if writeErr := writeExecutable(file, data); writeErr != nil {
 		t.Fatal(writeErr)
 	}
 }
