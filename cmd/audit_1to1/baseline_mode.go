@@ -10,18 +10,18 @@ import (
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/audit_1to1/internal/baseline"
 	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/audit_1to1/internal/grants"
-	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/audit_1to1/internal/params"
 	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/audit_1to1/internal/paths"
 	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/audit_1to1/internal/required"
 	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/internal/docgen"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/cmdutil"
 )
 
-// baselineReports runs the seven scopes the baseline reads, each in the mode
+// baselineReports runs the six scopes the baseline reads, each in the mode
 // whose lists hold every finding of its streams: structs, required and enums
-// without -gaps-only, which shortens their lists, and the other four with it,
+// without -gaps-only, which shortens their lists, and the other three with it,
 // which leaves theirs whole and drops the context. A scope's gate is not
-// consulted, since what the baseline holds is what the gates let through.
+// consulted, since what the baseline holds is what the gates let through. The
+// params scope is not read: every finding of it gates (issue 1599).
 func baselineReports(root string) (baseline.Reports, error) {
 	var reports baseline.Reports
 	for _, scope := range []struct {
@@ -31,10 +31,6 @@ func baselineReports(root string) (baseline.Reports, error) {
 	}{
 		{name: "structs", into: &reports.Structs, run: func() ([]byte, error) { return structsRun(root, false) }},
 		{name: "actions", into: &reports.Actions, run: func() ([]byte, error) { return actionsRun(root, true) }},
-		{name: "params", into: &reports.Params, run: func() ([]byte, error) {
-			content, _, err := paramsRun(root, params.Options{GapsOnly: true})
-			return content, err
-		}},
 		{name: scopePaths, into: &reports.Paths, run: func() ([]byte, error) {
 			content, _, err := pathsRun(root, paths.Options{GapsOnly: true})
 			return content, err

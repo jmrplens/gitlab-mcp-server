@@ -1492,7 +1492,7 @@ analyze:
 	run_check "[27/40] fine-grained permissions per action" $(MAKE) --no-print-directory check-action-grants; \
 	run_check "[28/40] fine-grained grants (R-GRANT)" go run ./cmd/audit_1to1/ -scope=grants -gaps-only; \
 	run_check "[29/40] parameter requiredness (R-REQUIRED)" go run ./cmd/audit_1to1/ -scope=required -gaps-only; \
-	run_check "[30/40] params of the routes reached (R-PARAM)" go run ./cmd/audit_1to1/ -scope=params -gaps-only; \
+	run_check "[30/40] every param of the routes reached sent or declared (R-PARAM)" go run ./cmd/audit_1to1/ -scope=params -gaps-only; \
 	run_check "[31/40] routes the live record mounts (R-ROUTE)" go run ./cmd/audit_1to1/ -scope=routes -gaps-only; \
 	run_check "[32/40] httptest servers closed while their address is used" go run ./cmd/audit_test_closed_servers/ -check; \
 	run_check "[33/40] Go doc comments" go run ./cmd/godoc_tool/ audit --fail-on-findings; \
@@ -2368,9 +2368,10 @@ audit-1to1-required-report:
 ## unmodeled (no option struct the route's requests carry models it and no input offers
 ## it, client-go's to fix), not_offered (an option struct models it and no input offers
 ## it), offered_unrecorded (an input offers it and no test sends it) or unjudged. It
-## FAILS on a not_offered finding no declaration answers, which an input can offer today,
-## and on a declaration in cmd/audit_1to1/internal/params/declarations.go that answers
-## nothing; the other findings are a report. It reads the committed request record, the
+## FAILS on a finding of any class no declaration answers, and on a declaration in
+## cmd/audit_1to1/internal/params/declarations*.go that answers nothing, so every param
+## of a reached route is sent by a recorded request or answered by a category and a
+## reason (issue 1599). It reads the committed request record, the
 ## inventory and the live record and loads the tool packages for their raw requests; CI
 ## runs it under the FRESHNESS deferral with R-GRANT.
 audit-1to1-params:
@@ -2436,7 +2437,7 @@ audit-1to1-validate-docs:
 
 ## gen-audit-1to1-baseline: write every finding the 1:1 audit reports without gating to
 ## docs/development/audit-1to1-baseline.json, as keys by stream: the struct and action
-## candidates, the four classes of R-PARAM, the R-PATH shapes, always-sent params and
+## candidates, the R-PATH shapes, always-sent params and
 ## identifier leads, the fields R-REQUIRED places on no route, the R-GRANT cross-check with
 ## the request inventory and the enum output fields no schema names a value of. A change
 ## that adds or settles one regenerates it, and the diff of the file is what the change
