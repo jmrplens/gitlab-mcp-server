@@ -10,6 +10,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -206,4 +207,17 @@ func TestHookEvents_CarryTheCallersContext(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestListHookEvents_EveryOfferedField_ReachesTheQuery sets every filter the
+// event listing offers and holds each to the query, which is what R-PARAM
+// reads from the request inventory. The status filter goes as status[].
+func TestListHookEvents_EveryOfferedField_ReachesTheQuery(t *testing.T) {
+	var sent sentKeysRecorder
+	input := HookEventListInput{ProjectID: "42"}
+	fillOffered(&input, map[string]any{"status": []string{"successful"}}, "project_id")
+	if _, err := ListHookEvents(t.Context(), recordingClient(t, &sent, `[]`), input); err != nil {
+		t.Fatalf("ListHookEvents() error: %v", err)
+	}
+	sent.assertSent(t, offeredKeys(reflect.TypeFor[HookEventListInput](), "project_id", "hook_id"), nil)
 }

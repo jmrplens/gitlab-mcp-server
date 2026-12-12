@@ -204,7 +204,6 @@ func paramDeclarations() []paramDeclaration {
 		reasonMirrorWebhook = "ee/lib/api/project_mirror.rb declares action and the pull_request.* keys for the GitHub " +
 			"pull request event a webhook posts to the route (ProcessGithubEventService), which no caller of an action writes"
 		reasonUnmodeledGroups = "UpdateGroupOptions and CreateGroupOptions lack the group params GitLab 19.5 added"
-		reasonUnmodeledDuo    = "the project create, create-for-user and edit options lack duo_code_review_decisions_enabled"
 		reasonUnmodeledSearch = "SearchOptions lacks the merge request filters the group and project search routes take"
 		reasonUpstreamTest    = "ee/lib/api/virtual_registries/container/upstreams.rb and packages/maven/upstreams.rb declare " +
 			"use :pagination on the group resource both a group's upstream listing and its test of a URL sit under, " +
@@ -304,9 +303,6 @@ func paramDeclarations() []paramDeclaration {
 	}
 	unmodeled("PUT /groups/:id", reasonUnmodeledGroups, "duo_auto_mode_availability", "duo_code_review_decisions_enabled", "lock_require_sha_for_merge", "require_sha_for_merge")
 	unmodeled("POST /groups", reasonUnmodeledGroups, "duo_auto_mode_availability")
-	for _, route := range []string{"POST /projects", "POST /projects/user/:user_id", "PUT /projects/:id"} {
-		unmodeled(route, reasonUnmodeledDuo, "duo_code_review_decisions_enabled")
-	}
 	for _, route := range []string{"GET /groups/:id/(-/)search", "GET /projects/:id/(-/)search"} {
 		// The negations stand as the one container they sit under.
 		unmodeled(route, reasonUnmodeledSearch, "author_username", "label_name", "not", "source_branch", "target_branch")
