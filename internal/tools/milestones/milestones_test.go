@@ -1095,6 +1095,46 @@ func TestList_WithTitleFilter(t *testing.T) {
 	}
 }
 
+// TestList_FiltersTheSDKDoesNotModel_ReachTheQuery verifies the six filters
+// GitLab declares on the list of a project's milestones that
+// ListMilestonesOptions does not model reach the query beside the ones it
+// does, a date written as GitLab reads it.
+func TestList_FiltersTheSDKDoesNotModel_ReachTheQuery(t *testing.T) {
+	want := map[string]string{
+		"search_title": "v1", "updated_before": "2026-12-31", "updated_after": "2026-01-01",
+		"containing_date": "2026-06-15", "start_date": "2026-03-01", "end_date": "2026-09-30",
+		"state": "active",
+	}
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		query := r.URL.Query()
+		for key, value := range want {
+			if got := query.Get(key); got != value {
+				t.Errorf("%s = %q, want %q in %s", key, got, value, r.URL.RawQuery)
+			}
+		}
+		testutil.RespondJSON(w, http.StatusOK, covMilestoneListJSON)
+	}))
+	_, err := List(context.Background(), client, ListInput{
+		ProjectID: "42", State: "active", SearchTitle: "v1",
+		UpdatedBefore: "2026-12-31", UpdatedAfter: "2026-01-01", ContainingDate: "2026-06-15",
+		StartDate: "2026-03-01", EndDate: "2026-09-30",
+	})
+	if err != nil {
+		t.Fatalf(fmtUnexpErr, err)
+	}
+}
+
+// TestList_FilterDateThatDoesNotParse_IsRefusedBeforeAnyRequest verifies a
+// date filter the SDK does not model is read before the request, so one that
+// does not parse is refused naming its field rather than sent.
+func TestList_FilterDateThatDoesNotParse_IsRefusedBeforeAnyRequest(t *testing.T) {
+	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+	_, err := List(context.Background(), client, ListInput{ProjectID: "42", StartDate: "not-a-date"})
+	if err == nil || !strings.Contains(err.Error(), "start_date") {
+		t.Fatalf("List() error = %v, want a refusal naming start_date", err)
+	}
+}
+
 // TestList_WithPagination verifies List when with pagination.
 func TestList_WithPagination(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

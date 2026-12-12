@@ -59,10 +59,12 @@ func judgeRoute(use *routeUse, recorded map[string]bool, offers func(param strin
 //
 // A param with nothing under it is covered when a recorded request carries
 // it, or when a request sends it on every call. The inventory records the
-// top-level keys of a body and not what is nested in them, so a recorded
-// top-level key covers a param nested under it only where an option struct
-// the route's requests carry models that param: what the struct cannot
-// write, the recorded body did not carry either. A container is
+// members a JSON body nests under its top-level keys, which covers a nested
+// param the way a top-level one is covered; a form body and a query are
+// recorded by their flat names alone, so a recorded top-level key also covers
+// a param nested under it where an option struct the route's requests carry
+// models that param: what the struct cannot write, the recorded body did not
+// carry either. A container is
 // covered when it or one of its members is, and its uncovered members are
 // findings of their own; a container none of whose members is covered stands
 // for them as one finding when every one of them is of its own class, and is

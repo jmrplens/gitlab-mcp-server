@@ -409,7 +409,7 @@ func TestUpdatePolicy_EveryField_ReachesTheBody(t *testing.T) {
 	name, description, trigger := "Renamed", "now audited", "project.after_transfer"
 	mode, state, rego := "audit", "active", ""
 	rules := []RuleInput{{Type: "calendar", Value: map[string]any{"days": []any{"friday"}}}}
-	actions := []ActionInput{{Type: "block"}}
+	actions := []ActionInput{{Type: "require_approval", Value: map[string]any{"approvals": 2}}}
 	scope := map[string]any{"match_mode": "all"}
 	fields := PolicyUpdateFields{
 		Name: &name, Description: &description, TriggerType: &trigger, Rules: &rules, Actions: &actions,
@@ -417,7 +417,8 @@ func TestUpdatePolicy_EveryField_ReachesTheBody(t *testing.T) {
 	}
 	want := map[string]string{
 		"name": `"Renamed"`, "description": `"now audited"`, "trigger_type": `"project.after_transfer"`,
-		"rules": `[{"type":"calendar","value":{"days":["friday"]}}]`, "actions": `[{"type":"block"}]`,
+		"rules":   `[{"type":"calendar","value":{"days":["friday"]}}]`,
+		"actions": `[{"type":"require_approval","value":{"approvals":2}}]`,
 		"mode": `"audit"`, "lifecycle_state": `"active"`, "policy_scope": `{"match_mode":"all"}`, "scope_rego": `""`,
 	}
 	t.Run("group", func(t *testing.T) {

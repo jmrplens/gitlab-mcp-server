@@ -125,7 +125,7 @@ func TestExports_Create_EveryField_ReachesTheBody(t *testing.T) {
 		HasMergeRequest: &no, HasRemediations: &yes, Scanner: []string{"semgrep"},
 		Image: []string{"registry.example.com/app:1"}, ClusterAgentID: []string{"9"},
 	}
-	reportData := map[string]any{"dashboard_type": "project", "full_path": "group/app", "total_risk_score": map[string]any{"score": 7}}
+	reportData := everyReportDataMember("project", "group/app")
 	sentBody := func(t *testing.T, key string) map[string]any {
 		t.Helper()
 		var sent map[string]any
@@ -171,7 +171,7 @@ func TestExports_Create_EveryField_ReachesTheBody(t *testing.T) {
 	t.Run("group pdf with report data", func(t *testing.T) {
 		if _, err := CreateGroupExport(t.Context(), client, GroupExportCreateInput{
 			GroupID: "7", ExportFormat: "pdf", SendEmail: &yes,
-			ReportData: map[string]any{"dashboard_type": "group", "full_path": "group"},
+			ReportData: everyReportDataMember("group", "group"),
 		}); err != nil {
 			t.Fatalf("CreateGroupExport() error: %v", err)
 		}
@@ -181,6 +181,28 @@ func TestExports_Create_EveryField_ReachesTheBody(t *testing.T) {
 			t.Errorf("group body = %v, want the format, send_email and the report data as written", sent)
 		}
 	})
+}
+
+// everyReportDataMember builds a report_data map naming every member
+// ee/lib/api/vulnerability_exports.rb declares in params :report_data, down to
+// the color, count and median age of each severity, so the request a pdf
+// export sends shows the map carries each of them as the caller wrote it.
+func everyReportDataMember(dashboardType, fullPath string) map[string]any {
+	severities := map[string]any{}
+	for _, severity := range []string{"critical", "high", "medium", "low", "info", "unknown"} {
+		severities[severity] = map[string]any{"color": "#ff0000", "count": 1, "medianAge": 3}
+	}
+	return map[string]any{
+		"dashboard_type":                   dashboardType,
+		"full_path":                        fullPath,
+		"group_vulnerabilities_over_time":  "<svg/>",
+		"open_vulnerabilities_over_time":   "<svg/>",
+		"project_security_status":          "<svg/>",
+		"project_vulnerabilities_history":  "<svg/>",
+		"total_risk_score":                 "<svg/>",
+		"vulnerabilities_by_age":           "<svg/>",
+		"vulnerabilities_by_severity_count": severities,
+	}
 }
 
 // TestExports_ReadArchiveAndDownload covers the read of an export (off a

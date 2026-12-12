@@ -37,9 +37,6 @@ func contentDeclarations() []paramDeclaration {
 			"and as: :user_provided_key and names those targets in all_or_none_of (lib/api/pages_domains.rb:124), which " +
 			"is why the live record lists them; declared(params) at lib/api/pages_domains.rb:130 fills them from certificate " +
 			"and key alone, so a request naming them is never read, and pages.domain_create sends certificate and key"
-		reasonMilestoneListFilters = "ListMilestonesOptions lacks containing_date, end_date, search_title, updated_after and " +
-			"updated_before, which lib/api/milestone_responses.rb:23-30 declares in list_params on the list of a " +
-			"project's milestones"
 		reasonGroupLabelGet = "GetGroupLabel takes no option struct, so it cannot send include_ancestor_groups, " +
 			"include_descendant_groups or only_group_labels, which lib/api/group_labels.rb:61-69 declares on the read of " +
 			"one group label"
@@ -72,8 +69,6 @@ func contentDeclarations() []paramDeclaration {
 	}
 	add(categoryUpstream, reasonPagesDomainFilter, "GET /pages/domains", "domain")
 	add(categoryDeclaredNotApplied, reasonPagesDomainRename, "POST /projects/:id/pages/domains", "user_provided_certificate", "user_provided_key")
-	add(categoryUpstream, reasonMilestoneListFilters, "GET /projects/:id/milestones",
-		"containing_date", "end_date", "search_title", "updated_after", "updated_before")
 	add(categoryUpstream, reasonGroupLabelGet, "GET /groups/:id/labels/:name", "include_ancestor_groups", "include_descendant_groups", "only_group_labels")
 	add(categoryUpstream, reasonProjectLabelGet, "GET /projects/:id/labels/:name", "include_ancestor_groups")
 	add(categoryUpstream, reasonEpicNot, "GET /groups/:id/epics", "not")
