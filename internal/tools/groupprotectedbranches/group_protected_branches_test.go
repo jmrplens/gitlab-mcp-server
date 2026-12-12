@@ -614,6 +614,30 @@ func TestUpdate_Rename_SendsNameOnlyWhenTheCallerGaveOne(t *testing.T) {
 	}
 }
 
+// TestUpdate_EveryFlag_ReachesTheBody holds the two flags
+// group.protected_branch_update offers to the PATCH body GitLab reads them
+// from, each under its own key.
+func TestUpdate_EveryFlag_ReachesTheBody(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Errorf("decode PATCH body: %v", err)
+		}
+		for key, want := range map[string]any{"allow_force_push": true, "code_owner_approval_required": false} {
+			if got, sent := body[key]; !sent || got != want {
+				t.Errorf("body %s = %#v (sent %t), want %#v", key, got, sent, want)
+			}
+		}
+		testutil.RespondJSON(w, http.StatusOK, branchJSON)
+	}))
+	allow, codeOwner := true, false
+	if _, err := Update(t.Context(), client, UpdateInput{
+		GroupID: "mygroup", Branch: "main", AllowForcePush: &allow, CodeOwnerApprovalRequired: &codeOwner,
+	}); err != nil {
+		t.Fatalf("Update() error = %v", err)
+	}
+}
+
 // customRoleBranchJSON is a group protected branch whose merge rule grants a
 // custom member role, as ee/lib/ee/api/entities/protected_ref_access.rb
 // renders it on an Ultimate instance.

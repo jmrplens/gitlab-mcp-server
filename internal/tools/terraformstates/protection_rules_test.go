@@ -50,6 +50,24 @@ func TestProtectionRule_Actions_SendTheirRequest(t *testing.T) {
 			out, err := UpdateProtectionRule(ctx, c, ProtectionRuleUpdateInput{ProjectID: "4", RuleID: 1, AllowedFrom: "ci_only"})
 			return out.ID, err
 		}, want: fileRequest{method: http.MethodPatch, path: "/api/v4/projects/4/terraform/state_protection_rules/1", body: `{"allowed_from":"ci_only"}`}},
+		{name: "create with every field", status: http.StatusCreated, answer: ruleBody, call: func(ctx context.Context, c *gitlab.Client) (int64, error) {
+			out, err := CreateProtectionRule(ctx, c, ProtectionRuleCreateInput{
+				ProjectID: "4", StateName: "production", MinimumAccessLevelForWrite: "maintainer", AllowedFrom: "ci_only",
+			})
+			return out.ID, err
+		}, want: fileRequest{
+			method: http.MethodPost, path: "/api/v4/projects/4/terraform/state_protection_rules",
+			body: `{"state_name":"production","minimum_access_level_for_write":"maintainer","allowed_from":"ci_only"}`,
+		}},
+		{name: "update with every field", status: http.StatusOK, answer: ruleBody, call: func(ctx context.Context, c *gitlab.Client) (int64, error) {
+			out, err := UpdateProtectionRule(ctx, c, ProtectionRuleUpdateInput{
+				ProjectID: "4", RuleID: 1, StateName: "staging", MinimumAccessLevelForWrite: "owner", AllowedFrom: "ci_only",
+			})
+			return out.ID, err
+		}, want: fileRequest{
+			method: http.MethodPatch, path: "/api/v4/projects/4/terraform/state_protection_rules/1",
+			body: `{"state_name":"staging","minimum_access_level_for_write":"owner","allowed_from":"ci_only"}`,
+		}},
 		{name: "delete", status: http.StatusNoContent, call: func(ctx context.Context, c *gitlab.Client) (int64, error) {
 			out, err := DeleteProtectionRule(ctx, c, ProtectionRuleDeleteInput{ProjectID: "4", RuleID: 1})
 			if !out.Success {

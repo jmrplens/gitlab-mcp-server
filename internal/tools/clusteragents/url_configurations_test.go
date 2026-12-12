@@ -95,13 +95,14 @@ func TestURLConfig_Actions_SendTheirRequest(t *testing.T) {
 func TestURLConfig_Create_SendsTheClientKeyAndNeverPublishesIt(t *testing.T) {
 	var got atomic.Value
 	out, err := CreateURLConfig(t.Context(), urlConfigClient(t, http.StatusCreated, urlConfigBodyJSON, &got), URLConfigCreateInput{
-		ProjectID: "1", AgentID: 5, URL: "grpcs://a", ClientCert: "CERT", ClientKey: "PRIVATE-KEY",
+		ProjectID: "1", AgentID: 5, URL: "grpcs://a", ClientCert: "CERT", ClientKey: "PRIVATE-KEY", CACert: "CA", TLSHost: "a",
 	})
 	if err != nil {
 		t.Fatalf("error: %v", err)
 	}
-	if sent := got.Load().(urlRequest); !strings.Contains(sent.body, `"client_key":"PRIVATE-KEY"`) || !strings.Contains(sent.body, `"client_cert":"CERT"`) {
-		t.Errorf("body = %s, want the certificate and key", sent.body)
+	if sent := got.Load().(urlRequest); !strings.Contains(sent.body, `"client_key":"PRIVATE-KEY"`) || !strings.Contains(sent.body, `"client_cert":"CERT"`) ||
+		!strings.Contains(sent.body, `"ca_cert":"CA"`) || !strings.Contains(sent.body, `"tls_host":"a"`) {
+		t.Errorf("body = %s, want the certificates, the key and the TLS host", sent.body)
 	}
 	if md := FormatURLConfigMarkdown(out); strings.Contains(md, "PRIVATE-KEY") {
 		t.Errorf("markdown shows the client key:\n%s", md)
