@@ -69,7 +69,6 @@ type NoteCreateInput struct {
 	ProjectID       toolutil.StringOrInt `json:"project_id"           jsonschema:"ID or URL-encoded path of the project the vulnerability belongs to,required"`
 	VulnerabilityID toolutil.StringOrInt `json:"vulnerability_id"     jsonschema:"Numeric ID of the vulnerability, or its global ID (gid://gitlab/Vulnerability/42) as vulnerability.list and vulnerability.get answer it,required"`
 	Body            string               `json:"body"                 jsonschema:"Content of the note (Markdown supported), up to 1,000,000 characters,required"`
-	Internal        *bool                `json:"internal,omitempty"   jsonschema:"Mark the note internal, visible only to project members with at least the Reporter role (GitLab's default: false)"`
 	CreatedAt       string               `json:"created_at,omitempty" jsonschema:"Backdate the note to this RFC 3339 timestamp (e.g. 2026-01-15T10:00:00Z), on or after 1970-01-01. Requires administrator or project/group owner rights"`
 	// Confirm is declared so the input schema advertises the reserved confirm
 	// key and strict validation accepts it. Its value is never populated:
@@ -103,10 +102,14 @@ type noteListQuery struct {
 	ActivityFilter string `url:"activity_filter,omitempty" json:"activity_filter,omitempty"`
 }
 
-// noteCreateBody is the POST body of a note.
+// noteCreateBody is the POST body of a note. It carries no internal flag:
+// GitLab refuses an internal note on any noteable that is neither an issuable
+// nor a wiki page (Note#ensure_noteable_can_have_confidential_note,
+// app/models/note.rb), and a vulnerability is neither, so the flag either
+// fails the create or, for a caller who may not mark notes internal, is
+// dropped.
 type noteCreateBody struct {
 	Body      string     `json:"body"`
-	Internal  *bool      `json:"internal,omitempty"`
 	CreatedAt *time.Time `json:"created_at,omitempty"`
 }
 
@@ -236,7 +239,7 @@ func CreateNote(ctx context.Context, client *gitlabclient.Client, input NoteCrea
 	if confirmErr := toolutil.ConfirmQuickActions(ctx, op, input.Body); confirmErr != nil {
 		return NoteOutput{}, confirmErr
 	}
-	body := &noteCreateBody{Body: toolutil.NormalizeText(input.Body), Internal: input.Internal, CreatedAt: createdAt}
+	body := &noteCreateBody{Body: toolutil.NormalizeText(input.Body), CreatedAt: createdAt}
 	out, err := doNote(ctx, client, http.MethodPost, fmt.Sprintf(notesPathFormat, target.project, target.id), body)
 	if err != nil {
 		return NoteOutput{}, toolutil.WrapErrWithStatusHint(op, err, http.StatusNotFound, notesNotFoundHint)
