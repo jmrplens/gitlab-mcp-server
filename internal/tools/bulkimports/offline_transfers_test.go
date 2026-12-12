@@ -12,8 +12,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
+	"maps"
 	"net/http"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -119,6 +122,173 @@ func TestOfflineCreates_SendTheBucketAndPublishNoCredential(t *testing.T) {
 	}
 	assertNoCredential(t, exported)
 	assertNoCredential(t, imported)
+}
+
+// offlineConfiguration is one of the five object storage configurations,
+// every field set, and the params GitLab reads from it.
+type offlineConfiguration struct {
+	name    string
+	storage ObjectStorageInput
+	params  map[string]string
+}
+
+// offlineConfigurations are the five configurations an offline transfer
+// reaches its bucket with, each with every field its input offers.
+func offlineConfigurations() []offlineConfiguration {
+	yes, no := true, false
+	return []offlineConfiguration{
+		{
+			name: "aws s3",
+			storage: ObjectStorageInput{AWSS3: &AWSS3Configuration{
+				AccessKeyID: "AKIA", SecretAccessKey: offlineSecret, Region: "eu-west-1", PathStyle: &yes,
+			}},
+			params: map[string]string{
+				"aws_s3_configuration[aws_access_key_id]": "AKIA", "aws_s3_configuration[aws_secret_access_key]": offlineSecret,
+				"aws_s3_configuration[region]": "eu-west-1", "aws_s3_configuration[path_style]": "true",
+			},
+		},
+		{
+			name: "s3 compatible",
+			storage: ObjectStorageInput{S3Compatible: &S3CompatibleConfiguration{
+				AccessKeyID: "minio", SecretAccessKey: offlineSecret, Region: "local", Endpoint: "https://minio.example", PathStyle: &no,
+			}},
+			params: map[string]string{
+				"s3_compatible_configuration[aws_access_key_id]": "minio", "s3_compatible_configuration[aws_secret_access_key]": offlineSecret,
+				"s3_compatible_configuration[region]": "local", "s3_compatible_configuration[endpoint]": "https://minio.example",
+				"s3_compatible_configuration[path_style]": "false",
+			},
+		},
+		{
+			name:    "gcs",
+			storage: ObjectStorageInput{GCS: &GCSConfiguration{GoogleProject: "proj", GoogleJSONKeyString: offlineSecret}},
+			params: map[string]string{
+				"gcs_configuration[google_project]": "proj", "gcs_configuration[google_json_key_string]": offlineSecret,
+			},
+		},
+		{
+			name: "gcs hmac",
+			storage: ObjectStorageInput{GCSHMAC: &GCSHMACConfiguration{
+				AccessKeyID: "GOOG", SecretAccessKey: offlineSecret, Region: "auto", PathStyle: &yes,
+			}},
+			params: map[string]string{
+				"gcs_hmac_configuration[google_storage_access_key_id]": "GOOG", "gcs_hmac_configuration[google_storage_secret_access_key]": offlineSecret,
+				"gcs_hmac_configuration[region]": "auto", "gcs_hmac_configuration[path_style]": "true",
+			},
+		},
+		{
+			name:    "gcs adc",
+			storage: ObjectStorageInput{GCSADC: &GCSADCConfiguration{GoogleProject: "proj"}},
+			params:  map[string]string{"gcs_adc_configuration[google_project]": "proj"},
+		},
+	}
+}
+
+// TestOfflineCreates_SendEveryParamTheInputOffers holds the export and the
+// import to sending every param their input offers, under the name GitLab
+// declares and with the value given: the bucket, every field of each of the
+// five storage configurations, every field of an entity, and the import's
+// prefix and either of its two scopes, each scope by a call of its own since
+// GitLab takes one.
+func TestOfflineCreates_SendEveryParamTheInputOffers(t *testing.T) {
+	importEntity := OfflineImportEntity{SourceType: "project_entity", SourceFullPath: "g/p", DestinationNamespace: "imported", DestinationSlug: "p2"}
+	for _, configuration := range offlineConfigurations() {
+		storage := configuration.storage
+		storage.Bucket = "transfer"
+		calls := []struct {
+			name   string
+			params map[string]string
+			call   func(context.Context, *gitlabclient.Client) error
+		}{
+			{
+				name: "export", params: map[string]string{"entities[full_path]": "g/p"},
+				call: func(ctx context.Context, client *gitlabclient.Client) error {
+					_, err := OfflineExportCreate(ctx, client, OfflineExportCreateInput{ObjectStorageInput: storage, Entities: []OfflineExportEntity{{FullPath: "g/p"}}})
+					return err
+				},
+			},
+			{
+				name: "import of entities",
+				params: map[string]string{
+					"export_prefix": "export_4", "entities[source_type]": "project_entity", "entities[source_full_path]": "g/p",
+					"entities[destination_namespace]": "imported", "entities[destination_slug]": "p2",
+				},
+				call: func(ctx context.Context, client *gitlabclient.Client) error {
+					_, err := OfflineImportCreate(ctx, client, OfflineImportCreateInput{ObjectStorageInput: storage, ExportPrefix: "export_4", Entities: []OfflineImportEntity{importEntity}})
+					return err
+				},
+			},
+			{
+				name:   "import of everything",
+				params: map[string]string{"export_prefix": "export_4", "import_all[destination_namespace]": "imported"},
+				call: func(ctx context.Context, client *gitlabclient.Client) error {
+					_, err := OfflineImportCreate(ctx, client, OfflineImportCreateInput{ObjectStorageInput: storage, ExportPrefix: "export_4", ImportAll: &OfflineImportAll{DestinationNamespace: "imported"}})
+					return err
+				},
+			},
+		}
+		for _, tc := range calls {
+			t.Run(tc.name+" through "+configuration.name, func(t *testing.T) {
+				var got atomic.Value
+				if err := tc.call(t.Context(), offlineClient(t, http.StatusCreated, offlineExportJSON, &got)); err != nil {
+					t.Fatalf("error: %v", err)
+				}
+				want := map[string]string{"bucket": "transfer"}
+				maps.Copy(want, configuration.params)
+				maps.Copy(want, tc.params)
+				assertOfflineParams(t, offlineParams(t, got.Load().(offlineRequest).body), want)
+			})
+		}
+	}
+}
+
+// assertOfflineParams holds the params a request sent to the ones wanted,
+// each with its value, a param sent and not wanted failing as one wanted and
+// missing does.
+func assertOfflineParams(t *testing.T, sent, want map[string]string) {
+	t.Helper()
+	keys := slices.Sorted(maps.Keys(want))
+	for key := range sent {
+		if _, wanted := want[key]; !wanted {
+			keys = append(keys, key)
+		}
+	}
+	for _, key := range keys {
+		if sent[key] != want[key] {
+			t.Errorf("%s = %q, want %q", key, sent[key], want[key])
+		}
+	}
+}
+
+// offlineParams flattens a JSON body into the params GitLab reads from it, a
+// member of an object, or of each object of an array, spelled as Grape
+// spells it (aws_s3_configuration[region], entities[full_path]), each value
+// as its text.
+func offlineParams(t *testing.T, body string) map[string]string {
+	t.Helper()
+	decoder := json.NewDecoder(strings.NewReader(body))
+	decoder.UseNumber()
+	var fields map[string]any
+	if err := decoder.Decode(&fields); err != nil {
+		t.Fatalf("body %s is not a JSON object: %v", body, err)
+	}
+	params := map[string]string{}
+	for key, value := range fields {
+		members := []any{value}
+		if list, isList := value.([]any); isList {
+			members = list
+		}
+		for _, member := range members {
+			object, isObject := member.(map[string]any)
+			if !isObject {
+				params[key] = fmt.Sprint(member)
+				continue
+			}
+			for name, memberValue := range object {
+				params[key+"["+name+"]"] = fmt.Sprint(memberValue)
+			}
+		}
+	}
+	return params
 }
 
 // assertNoCredential fails the test when an output carries the credential
