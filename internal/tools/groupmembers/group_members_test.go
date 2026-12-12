@@ -1638,6 +1638,42 @@ func TestListBillableMembers_APIError(t *testing.T) {
 	}
 }
 
+// TestBillableLists_Page_ReachesTheQuery holds the billable members and a
+// billable member's memberships to the page and page size they were asked
+// for.
+func TestBillableLists_Page_ReachesTheQuery(t *testing.T) {
+	page := toolutil.PaginationInput{Page: 2, PerPage: 50}
+	tests := []struct {
+		name string
+		path string
+		call func(*gitlabclient.Client) error
+	}{
+		{name: "billable members", path: "/api/v4/groups/5/billable_members", call: func(c *gitlabclient.Client) error {
+			_, err := ListBillableMembers(t.Context(), c, ListBillableMembersInput{GroupID: "5", PaginationInput: page})
+			return err
+		}},
+		{name: "billable member memberships", path: "/api/v4/groups/5/billable_members/10/memberships", call: func(c *gitlabclient.Client) error {
+			_, err := ListBillableMemberMemberships(t.Context(), c, ListBillableMemberMembershipsInput{GroupID: "5", UserID: 10, PaginationInput: page})
+			return err
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var path, gotPage, gotPerPage string
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				path, gotPage, gotPerPage = r.URL.Path, r.URL.Query().Get("page"), r.URL.Query().Get("per_page")
+				testutil.RespondJSON(w, http.StatusOK, `[]`)
+			}))
+			if err := tt.call(client); err != nil {
+				t.Fatalf("list error: %v", err)
+			}
+			if path != tt.path || gotPage != "2" || gotPerPage != "50" {
+				t.Errorf("request = %s page %q per_page %q, want %s page 2 of 50", path, gotPage, gotPerPage, tt.path)
+			}
+		})
+	}
+}
+
 // ----------------------------------------------
 // ListBillableMemberMemberships
 // ----------------------------------------------.

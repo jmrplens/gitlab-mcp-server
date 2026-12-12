@@ -32,12 +32,12 @@ const hookEventJSON = `{"id":9,"url":"https://hooks.example.com/x","trigger":"pu
 func TestHookEventList_Success_CapsThePageAndBlanksTheToken(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
-		if r.URL.EscapedPath() != "/api/v4/groups/my%2Fgroup/hooks/4/events" || q.Get("per_page") != "20" || q.Get("status") != "500,server_failure" {
-			t.Errorf("request = %s?%s, want hook 4's events, 20 per page, by status", r.URL.EscapedPath(), r.URL.RawQuery)
+		if r.URL.EscapedPath() != "/api/v4/groups/my%2Fgroup/hooks/4/events" || q.Get("page") != "2" || q.Get("per_page") != "20" || q.Get("status") != "500,server_failure" {
+			t.Errorf("request = %s?%s, want page 2 of hook 4's events, 20 per page, by status", r.URL.EscapedPath(), r.URL.RawQuery)
 		}
-		testutil.RespondJSONWithPagination(w, http.StatusOK, `[`+hookEventJSON+`,null]`, testutil.PaginationHeaders{Page: "1", PerPage: "20", Total: "1", TotalPages: "1"})
+		testutil.RespondJSONWithPagination(w, http.StatusOK, `[`+hookEventJSON+`,null]`, testutil.PaginationHeaders{Page: "2", PerPage: "20", Total: "21", TotalPages: "2"})
 	}))
-	out, err := HookEventList(t.Context(), client, HookEventListInput{GroupID: "my/group", HookID: 4, Status: []string{"500", "server_failure"}, PerPage: 100})
+	out, err := HookEventList(t.Context(), client, HookEventListInput{GroupID: "my/group", HookID: 4, Status: []string{"500", "server_failure"}, Page: 2, PerPage: 100})
 	if err != nil {
 		t.Fatalf("HookEventList() error: %v", err)
 	}
