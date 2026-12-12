@@ -21,6 +21,19 @@ import (
 // failure these tests exist to tell apart from a hang-up.
 const requestWait = 5 * time.Second
 
+// newClient returns a client with a transport of its own, closed when the test
+// ends. A client left with the default one shares http.DefaultTransport with
+// every parallel test of the package, and CloseIdleConnections on any of them
+// fails a request another test has in flight with "http: CloseIdleConnections
+// called", which is how TestStoppableServer_BeforeStop_AnswersThroughItsHandler
+// failed on macOS.
+func newClient(t *testing.T, timeout time.Duration) *http.Client {
+	t.Helper()
+	transport := &http.Transport{}
+	t.Cleanup(transport.CloseIdleConnections)
+	return &http.Client{Timeout: timeout, Transport: transport}
+}
+
 // get sends one GET through client and returns the error it ended in, or nil
 // with the status when something answered.
 func get(t *testing.T, client *http.Client, url string) (int, error) {
@@ -88,7 +101,7 @@ func TestDeadEndpoint_EveryRequest_EndsWithoutAnAnswer(t *testing.T) {
 		t.Fatalf("DeadEndpoint() = %q, want a loopback http URL", url)
 	}
 	for i := range 3 {
-		client := &http.Client{Timeout: requestWait}
+		client := newClient(t, requestWait)
 		status, err := get(t, client, url+"/health")
 		assertHungUp(t, fmt.Sprintf("request %d", i+1), status, err)
 		client.CloseIdleConnections()
