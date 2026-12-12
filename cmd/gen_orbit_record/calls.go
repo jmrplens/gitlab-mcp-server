@@ -14,6 +14,8 @@ import (
 	"strings"
 	"time"
 
+	gl "gitlab.com/gitlab-org/api/client-go/v3"
+
 	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/internal/orbitrecord"
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/orbit"
@@ -60,16 +62,79 @@ func fixtureQuery(namespace string) string {
 
 // The roots of the GraphQL calls: the field below data each handler reads.
 const (
-	rootServiceStatus = "data.orbit.serviceStatus"
-	rootSchema        = "data.orbit.schema"
-	rootGroupOrbit    = "data.group.orbit"
+	rootServiceStatus  = "data.orbit.serviceStatus"
+	rootSchema         = "data.orbit.schema"
+	rootGroupOrbit     = "data.group.orbit"
+	rootQueryTemplates = "data.orbit.queryTemplates"
 )
+
+// What the skill reads ask for: GitLab's own Orbit skill and its root file,
+// the two the handlers' parameter guidance names as examples. A name rather
+// than the first skill listed, so the request a recording makes, which is what
+// carrying an earlier answer compares, does not move when GitLab.com lists its
+// skills in another order.
+const (
+	recordedSkill     = "orbit"
+	recordedSkillFile = "SKILL.md"
+)
+
+// recordedNamedQuery is the named query the named query calls run: a template,
+// which takes no parameter, the one the live suite runs too.
+const recordedNamedQuery = "recent_merges"
+
+// recordedSearch is what the search calls look for in the fixture namespace:
+// a word the fixture issue and merge request cmd/orbit_fixtures provisions
+// both carry.
+const recordedSearch = "seed"
+
+// seedIssueTitle is the title of the issue cmd/orbit_fixtures provisions in
+// the fixture project (kg.go), whose context the context calls read.
+const seedIssueTitle = "Add reserve_stock seed helper"
+
+// fixtureIssueToken finds the fixture issue by its title through the REST
+// issues route, and names it the way orbit.context takes it, path#iid. The
+// route is not an Orbit one, so the recording proxy forwards it without
+// keeping it, and the context call is still recorded from its one exchange.
+func fixtureIssueToken(ctx context.Context, client *gitlabclient.Client, namespace string) (string, error) {
+	project := namespace + "/" + fixtureProject
+	issues, _, err := client.GL().Issues.ListProjectIssues(project, &gl.ListProjectIssuesOptions{
+		Search: new(seedIssueTitle),
+		In:     new("title"),
+	}, gl.WithContext(ctx))
+	if err != nil {
+		return "", fmt.Errorf("list the issues of %s titled %q: %w", project, seedIssueTitle, err)
+	}
+	for _, issue := range issues {
+		if issue.Title == seedIssueTitle {
+			return fmt.Sprintf("%s#%d", project, issue.IID), nil
+		}
+	}
+	return "", fmt.Errorf("%s holds no issue titled %q: %w", project, seedIssueTitle, errNoFixtureIssue)
+}
+
+// errNoFixtureIssue is what a recording over a fixture project without the
+// seed issue ends with.
+var errNoFixtureIssue = errors.New("provision the fixtures (make orbit-setup-fixtures) and record again")
+
+// fixtureContext reads the context of the fixture issue in one format.
+func fixtureContext(ctx context.Context, client *gitlabclient.Client, namespace, format string) (any, error) {
+	token, err := fixtureIssueToken(ctx, client, namespace)
+	if err != nil {
+		return nil, err
+	}
+	return orbit.EntityContext(ctx, client, orbit.EntityContextInput{Tokens: []string{token}, ResponseFormat: format})
+}
 
 // callSpecs is every call a recording makes, in [orbitrecord.ExpectedCalls]
 // order. The verbatim paths are the answers whose keys are data: a JSON
-// Schema document names its own properties (a tool's input schema, and the
-// query command's input schema orbit.dsl reads), and a query row carries the
-// columns the query asked for.
+// Schema document names its own properties (a tool's input schema, the
+// query command's input schema orbit.dsl reads, the input schema of every
+// command orbit.command_list lists, and the response schema
+// orbit.response_format answers with), and a query's node carries the columns
+// the query asked for, a named query's as much as a traversal's. A query's
+// edges are not: the query response schema GitLab's Orbit service publishes
+// (config/schemas/query_response.json, v6) declares an edge's keys and allows
+// no other, so they are recorded key by key and a key GitLab adds is seen.
 func callSpecs() []callSpec {
 	return []callSpec{
 		{id: orbitrecord.CallID{Action: orbitrecord.StatusAction, Variant: "default"}, root: rootServiceStatus, invoke: func(ctx context.Context, client *gitlabclient.Client, _ string) (any, error) {
@@ -93,7 +158,7 @@ func callSpecs() []callSpec {
 		{id: orbitrecord.CallID{Action: orbitrecord.DSLAction, Variant: "llm"}, root: rootMCPText, invoke: func(ctx context.Context, client *gitlabclient.Client, _ string) (any, error) {
 			return orbit.DSL(ctx, client, orbit.DSLInput{ResponseFormatInput: formatted("llm")})
 		}},
-		{id: orbitrecord.CallID{Action: orbitrecord.QueryAction, Variant: "raw"}, verbatim: []string{"result.edges[]", "result.nodes[]"}, invoke: func(ctx context.Context, client *gitlabclient.Client, namespace string) (any, error) {
+		{id: orbitrecord.CallID{Action: orbitrecord.QueryAction, Variant: "raw"}, verbatim: []string{"result.nodes[]"}, invoke: func(ctx context.Context, client *gitlabclient.Client, namespace string) (any, error) {
 			return orbit.Query(ctx, client, orbit.QueryInput{Query: fixtureQuery(namespace), ResponseFormat: "raw"})
 		}},
 		{id: orbitrecord.CallID{Action: orbitrecord.QueryAction, Variant: "llm"}, invoke: func(ctx context.Context, client *gitlabclient.Client, namespace string) (any, error) {
@@ -104,6 +169,51 @@ func callSpecs() []callSpec {
 		}},
 		{id: orbitrecord.CallID{Action: orbitrecord.GraphStatusAction, Variant: "full_path"}, root: rootGroupOrbit, invoke: func(ctx context.Context, client *gitlabclient.Client, namespace string) (any, error) {
 			return orbit.GraphStatus(ctx, client, orbit.GraphStatusInput{FullPath: namespace})
+		}},
+		{id: orbitrecord.CallID{Action: orbitrecord.QueryTemplatesAction, Variant: "default"}, root: rootQueryTemplates, invoke: func(ctx context.Context, client *gitlabclient.Client, _ string) (any, error) {
+			return orbit.QueryTemplates(ctx, client, orbit.QueryTemplatesInput{})
+		}},
+		{id: orbitrecord.CallID{Action: orbitrecord.ResponseFormatAction, Variant: "raw"}, root: rootMCPText, verbatim: []string{"schema"}, invoke: func(ctx context.Context, client *gitlabclient.Client, _ string) (any, error) {
+			return orbit.QueryResponseFormat(ctx, client, orbit.QueryResponseFormatInput{ResponseFormatInput: formatted("raw")})
+		}},
+		{id: orbitrecord.CallID{Action: orbitrecord.ResponseFormatAction, Variant: "llm"}, root: rootMCPText, invoke: func(ctx context.Context, client *gitlabclient.Client, _ string) (any, error) {
+			return orbit.QueryResponseFormat(ctx, client, orbit.QueryResponseFormatInput{ResponseFormatInput: formatted("llm")})
+		}},
+		{id: orbitrecord.CallID{Action: orbitrecord.CommandListAction, Variant: "raw"}, root: rootMCPText, verbatim: []string{"[].parameters"}, invoke: func(ctx context.Context, client *gitlabclient.Client, _ string) (any, error) {
+			return orbit.CommandList(ctx, client, orbit.CommandListInput{ResponseFormatInput: formatted("raw")})
+		}},
+		{id: orbitrecord.CallID{Action: orbitrecord.CommandListAction, Variant: "llm"}, root: rootMCPText, invoke: func(ctx context.Context, client *gitlabclient.Client, _ string) (any, error) {
+			return orbit.CommandList(ctx, client, orbit.CommandListInput{ResponseFormatInput: formatted("llm")})
+		}},
+		{id: orbitrecord.CallID{Action: orbitrecord.SkillListAction, Variant: "default"}, invoke: func(ctx context.Context, client *gitlabclient.Client, _ string) (any, error) {
+			return orbit.SkillList(ctx, client, orbit.SkillListInput{})
+		}},
+		{id: orbitrecord.CallID{Action: orbitrecord.SkillGetAction, Variant: "name"}, invoke: func(ctx context.Context, client *gitlabclient.Client, _ string) (any, error) {
+			return orbit.SkillGet(ctx, client, orbit.SkillGetInput{Name: recordedSkill})
+		}},
+		{id: orbitrecord.CallID{Action: orbitrecord.SkillFileAction, Variant: "path"}, invoke: func(ctx context.Context, client *gitlabclient.Client, _ string) (any, error) {
+			return orbit.SkillFile(ctx, client, orbit.SkillFileInput{Name: recordedSkill, Path: recordedSkillFile})
+		}},
+		{id: orbitrecord.CallID{Action: orbitrecord.NamedQueryAction, Variant: "raw"}, verbatim: []string{"result.nodes[]"}, invoke: func(ctx context.Context, client *gitlabclient.Client, _ string) (any, error) {
+			return orbit.NamedQuery(ctx, client, orbit.NamedQueryInput{Name: recordedNamedQuery, ResponseFormat: "raw"})
+		}},
+		{id: orbitrecord.CallID{Action: orbitrecord.NamedQueryAction, Variant: "llm"}, invoke: func(ctx context.Context, client *gitlabclient.Client, _ string) (any, error) {
+			return orbit.NamedQuery(ctx, client, orbit.NamedQueryInput{Name: recordedNamedQuery, ResponseFormat: "llm"})
+		}},
+		{id: orbitrecord.CallID{Action: orbitrecord.NamedQueryAction, Variant: "gql"}, invoke: func(ctx context.Context, client *gitlabclient.Client, _ string) (any, error) {
+			return orbit.NamedQuery(ctx, client, orbit.NamedQueryInput{Name: recordedNamedQuery, ResponseFormat: "gql"})
+		}},
+		{id: orbitrecord.CallID{Action: orbitrecord.ContextAction, Variant: "raw"}, invoke: func(ctx context.Context, client *gitlabclient.Client, namespace string) (any, error) {
+			return fixtureContext(ctx, client, namespace, "raw")
+		}},
+		{id: orbitrecord.CallID{Action: orbitrecord.ContextAction, Variant: "llm"}, invoke: func(ctx context.Context, client *gitlabclient.Client, namespace string) (any, error) {
+			return fixtureContext(ctx, client, namespace, "llm")
+		}},
+		{id: orbitrecord.CallID{Action: orbitrecord.GrepAction, Variant: "raw"}, invoke: func(ctx context.Context, client *gitlabclient.Client, namespace string) (any, error) {
+			return orbit.Grep(ctx, client, orbit.GrepInput{Search: recordedSearch, FullPath: namespace, ResponseFormat: "raw"})
+		}},
+		{id: orbitrecord.CallID{Action: orbitrecord.GrepAction, Variant: "llm"}, invoke: func(ctx context.Context, client *gitlabclient.Client, namespace string) (any, error) {
+			return orbit.Grep(ctx, client, orbit.GrepInput{Search: recordedSearch, FullPath: namespace, ResponseFormat: "llm"})
 		}},
 	}
 }
@@ -351,26 +461,37 @@ func carryOrSkip(doc, previous *orbitrecord.Document, refused *refusal, now time
 // Graph has not indexed ends with.
 var errUnindexed = errors.New("the fixture namespace is not indexed, so the answers lack the rows and counts whose shape the record holds; wait for the indexer (make orbit-wait-indexer) and record again")
 
-// indexedAnswer refuses the two answers a fixture namespace the indexer has not
-// reached gives: a traversal of the fixture project that finds no row, and an
-// indexing status that counts no indexed project. Either is a success, so the
-// handler does not fail, and either records a key tree without the paths an
-// indexed namespace answers with (the rows of result.nodes, the per-domain
-// counts), which the next recording would then report as keys GitLab added.
-// make orbit-wait-indexer proceeds when it times out, so this is where a
-// recording over an unindexed namespace is stopped.
+// indexedAnswer refuses the answers a fixture namespace the indexer has not
+// reached gives: a traversal of the fixture project that finds no row, an
+// indexing status that counts no indexed project, a search of the namespace
+// that finds nothing, and a context of the fixture issue that resolves no
+// object. Each is a success, so the handler does not fail, and each records a
+// key tree without the paths an indexed namespace answers with (the rows of
+// result.nodes, the per-domain counts, a hit, an object's summary), which the
+// next recording would then report as keys GitLab added. make
+// orbit-wait-indexer proceeds when it times out, so this is where a recording
+// over an unindexed namespace is stopped. The named query is not asked about
+// the fixture namespace, so how many rows it finds says nothing of the index.
 func indexedAnswer(id orbitrecord.CallID, output any) error {
 	if id.Variant != "raw" && id.Variant != "full_path" {
 		return nil
 	}
 	switch typed := output.(type) {
 	case orbit.QueryOutput:
-		if typed.RowCount == nil || *typed.RowCount == 0 {
+		if id.Action == orbitrecord.QueryAction && (typed.RowCount == nil || *typed.RowCount == 0) {
 			return fmt.Errorf("%s found no row for the fixture project: %w", id, errUnindexed)
 		}
 	case orbit.GraphStatusOutput:
 		if typed.Projects == nil || typed.Projects.Indexed == 0 {
 			return fmt.Errorf("%s counts no indexed project: %w", id, errUnindexed)
+		}
+	case orbit.GrepOutput:
+		if typed.ResultCount == 0 {
+			return fmt.Errorf("%s found nothing in the fixture namespace: %w", id, errUnindexed)
+		}
+	case orbit.EntityContextOutput:
+		if len(typed.Entities) == 0 || !typed.Entities[0].Found {
+			return fmt.Errorf("%s resolved no fixture issue: %w", id, errUnindexed)
 		}
 	}
 	return nil

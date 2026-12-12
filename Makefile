@@ -761,8 +761,8 @@ e2e-clean-orphans:
 ## provisions the kg-fixtures and security-fixtures projects in
 ## $(ORBIT_FIXTURES_NAMESPACE) (default: gitlab-community/community-projects/jmrp),
 ## polls the indexer until it has caught up, runs the orbitlive-tagged
-## live tests, and re-records what GitLab.com answers the first six Orbit
-## actions (gen-orbit-record), which fails every run while the recorded key
+## live tests, and re-records what GitLab.com answers the fifteen read-only
+## Orbit actions (gen-orbit-record), which fails every run while the recorded key
 ## tree differs from the one committed at HEAD, and ends by judging every
 ## GraphQL document against gitlab.com's live schema introspected with the
 ## same token (orbit-graphql-documents-live). Idempotent: the setup
@@ -883,9 +883,9 @@ orbit-run-live-tests: orbit-ensure-token
 		go test -tags orbitlive -count=1 -v -timeout 300s ./test/e2e/orbit/; \
 	}
 
-## gen-orbit-record: record what GitLab.com answers the requests the first six
-## Orbit handlers build (GraphQL, the Orbit MCP endpoint and POST /orbit/query;
-## the nine added after them are not recorded yet), and write the key tree of every answer, never a value, to
+## gen-orbit-record: record what GitLab.com answers the requests the fifteen
+## read-only Orbit handlers build (GraphQL, the Orbit MCP endpoint and the
+## Orbit REST routes), and write the key tree of every answer, never a value, to
 ## docs/development/orbit-responses.json. Reads only, through a proxy on the
 ## loopback interface, with GITLAB_COM_TOKEN from .env and the fixture
 ## namespace $(ORBIT_FIXTURES_NAMESPACE), and refuses to record over a

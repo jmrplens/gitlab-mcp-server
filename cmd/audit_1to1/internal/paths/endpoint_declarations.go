@@ -482,10 +482,9 @@ var declaredUndocumentedEndpoints = []endpointDeclaration{
 		Reason: "the Knowledge Graph API is beta and GitLab.com only. doc/api/orbit.md at the release the documentation " +
 			"record reads lists the query, named query, grep, context and skill routes, and not POST /orbit/mcp, GitLab's " +
 			"own MCP endpoint, which orbit.tools, orbit.dsl, orbit.command_list, orbit.response_format and the llm format " +
-			"of orbit.schema send their JSON-RPC requests to. What the first six Orbit actions are answered is held instead " +
-			"to docs/development/orbit-responses.json, which cmd/gen_orbit_record records from GitLab.com; the answers of " +
-			"the actions added after them are not recorded yet, so what holds those that no entity of the live record " +
-			"judges is the answers GitLab.com gave on 2026-10-29, trimmed to the package's testdata.",
+			"of orbit.schema send their JSON-RPC requests to. What the fifteen read-only Orbit actions are answered is held " +
+			"instead to docs/development/orbit-responses.json, which cmd/gen_orbit_record records from GitLab.com through " +
+			"the handlers, so what an entity of the live record does not judge is judged against what GitLab.com answered.",
 	},
 	{
 		Shape:    "/vulnerabilities/*/issue_links/...",
