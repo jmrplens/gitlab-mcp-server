@@ -12,6 +12,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math/rand/v2"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -232,12 +233,17 @@ func TestJobTrace_AroundFailures_KeepsTheFirstAndLastWindows(t *testing.T) {
 // TestJobTrace_AroundFailures_DenseRun_KeepsTheLastFailure verifies a run of
 // matches longer than one window spans, the many failures of a large test
 // suite, a FAILED every few lines over thousands of lines before the
-// runner's verdict: it is several consecutive windows that share no line,
-// so the first five and the last five are kept, the last ending the log at
-// its verdict, and every match is either in a window shown or counted as
-// left out, those of the windows between and those a cut to fit left out
-// alike. With lines of 200 bytes the windows are cut, and with lines of 85
-// they fit whole.
+// runner's verdict, each log searched whole: it is several consecutive
+// windows that share no line, so the first five and the last five are
+// kept, the last ending the log at its verdict, and every match is either
+// in a window shown or counted as left out, those of the windows between
+// and those a cut to fit left out alike. With lines of 85 bytes the windows
+// fit whole. With lines of 200 bytes they are cut and the lines from a
+// window's first match to its last still fit, and with lines of 300 those
+// lines do not, so the last window keeps the lines around its last match,
+// the verdict, and the others those around their first. The 5037-line and
+// the 300-byte shapes are the ones where the last window used to be grown
+// from its first match and left the verdict out.
 func TestJobTrace_AroundFailures_DenseRun_KeepsTheLastFailure(t *testing.T) {
 	for _, tc := range []struct {
 		name         string
@@ -247,13 +253,18 @@ func TestJobTrace_AroundFailures_DenseRun_KeepsTheLastFailure(t *testing.T) {
 	}{
 		{"lines of 85 bytes, a match every 30", 6000, 85, 30, false},
 		{"lines of 200 bytes, a match every 20", 5000, 200, 20, true},
+		{"5037 lines of 200 bytes, a match every 20", 5037, 200, 20, true},
+		{"lines of 300 bytes, a match every 7", 5000, 300, 7, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			log := denseFailingLog(tc.lines, tc.width, tc.every)
 			lines := traceLines(log)
-			out, s := searchOf(t, log, TraceInput{})
-			if out.OmittedBytes != 0 || len(s.Windows) != maxFailureWindows || s.WindowsOmitted == 0 || !out.Truncated {
-				t.Fatalf("answered %d windows, %d left out, %d bytes not searched, truncated %v; want %d windows, some left out, the whole log searched", len(s.Windows), s.WindowsOmitted, out.OmittedBytes, out.Truncated, maxFailureWindows)
+			s, err := searchFailures(t.Context(), log, defaultFailureRegexp)
+			if err != nil {
+				t.Fatalf("searchFailures error: %v", err)
+			}
+			if s.LinesSearched != len(lines) || len(s.Windows) != maxFailureWindows || s.WindowsOmitted == 0 {
+				t.Fatalf("answered %d windows over %d lines, %d left out; want %d windows over the %d lines, some left out", len(s.Windows), s.LinesSearched, s.WindowsOmitted, maxFailureWindows, len(lines))
 			}
 			shown, cut := windowsOfTheLog(t, lines, s.Windows)
 			if want := tc.lines/tc.every + 1; s.Matches != want || shown+s.MatchesOmitted != s.Matches {
@@ -262,11 +273,89 @@ func TestJobTrace_AroundFailures_DenseRun_KeepsTheLastFailure(t *testing.T) {
 			if cut != tc.cut {
 				t.Errorf("a window cut %v, want %v", cut, tc.cut)
 			}
-			if last := s.Windows[len(s.Windows)-1]; last.EndLine != len(lines) || !strings.HasSuffix(last.Text, jobFailedVerdict) {
-				t.Errorf("the last window spans %d to %d of %d lines; want it to end the log at its verdict", last.StartLine, last.EndLine, len(lines))
-			}
+			assertEndsAtTheVerdict(t, lines, s.Windows)
 		})
 	}
+}
+
+// assertEndsAtTheVerdict holds the last of windows to ending the log, whose
+// lines are lines, at the runner's verdict, and every window's match line to
+// one it shows that the default patterns match.
+func assertEndsAtTheVerdict(t *testing.T, lines []string, windows []TraceFailureWindow) {
+	t.Helper()
+	for i, w := range windows {
+		if w.MatchLine < w.StartLine || w.MatchLine > w.EndLine || !defaultFailureRegexp.MatchString(lines[w.MatchLine-1]) {
+			t.Errorf("window %d, lines %d to %d, has its match at line %d; want a line it shows that the default patterns match", i, w.StartLine, w.EndLine, w.MatchLine)
+		}
+	}
+	if last := windows[len(windows)-1]; last.EndLine != len(lines) || !strings.HasSuffix(last.Text, jobFailedVerdict) {
+		t.Errorf("the last window spans %d to %d of %d lines, cut %v; want it to end the log at its verdict", last.StartLine, last.EndLine, len(lines), last.Cut)
+	}
+}
+
+// TestJobTrace_AroundFailures_RandomDenseRuns_ShowTheVerdict verifies, over
+// many failing logs of random length, line width and density of matches,
+// each ending at the runner's verdict and searched whole, that the last
+// window always ends the log at the verdict, whether the windows fit, are
+// cut with all their matches or are cut around one; that each window is the
+// lines of the log it spans and starts after the one before it ends; that
+// every match is shown or counted as left out; and that the windows stay
+// within the 100 KB budget. The generator is seeded, so a failure names a
+// shape that reproduces, and the logs are drawn before the cases run in
+// parallel.
+func TestJobTrace_AroundFailures_RandomDenseRuns_ShowTheVerdict(t *testing.T) {
+	t.Parallel()
+	rng := rand.New(rand.NewPCG(1714, 20261212)) //nolint:gosec // seeded test shapes, not a security decision
+	for range randomDenseRuns {
+		n, width, jitter, oneIn := 1+rng.IntN(3000), 10+rng.IntN(800), rng.IntN(800), 1+rng.IntN(40)
+		// At most about 128 KB of log, past the 100 KB the windows share, so
+		// the cases stay quick under the race detector and still cut.
+		n = min(n, (128<<10)/(width+jitter/2+1))
+		log := randomFailingLog(rng, n, width, jitter, oneIn)
+		t.Run(fmt.Sprintf("%d lines of %d to %d bytes, one in %d failing", n, width, width+jitter, oneIn), func(t *testing.T) {
+			t.Parallel()
+			lines := traceLines(log)
+			s, err := searchFailures(t.Context(), log, defaultFailureRegexp)
+			if err != nil {
+				t.Fatalf("searchFailures error: %v", err)
+			}
+			if len(s.Windows) == 0 || len(s.Windows) > maxFailureWindows || s.LinesSearched != len(lines) {
+				t.Fatalf("answered %d windows over %d lines; want 1 to %d over the %d lines", len(s.Windows), s.LinesSearched, maxFailureWindows, len(lines))
+			}
+			shown, _ := windowsOfTheLog(t, lines, s.Windows)
+			if shown+s.MatchesOmitted != s.Matches {
+				t.Errorf("matches %d, shown %d, left out %d; want each shown or left out", s.Matches, shown, s.MatchesOmitted)
+			}
+			total := 0
+			for _, w := range s.Windows {
+				total += len(w.Text)
+			}
+			if total > maxTraceBytes {
+				t.Errorf("the windows carry %d bytes, want at most %d", total, maxTraceBytes)
+			}
+			assertEndsAtTheVerdict(t, lines, s.Windows)
+		})
+	}
+}
+
+// randomDenseRuns is how many random logs
+// TestJobTrace_AroundFailures_RandomDenseRuns_ShowTheVerdict searches.
+const randomDenseRuns = 120
+
+// randomFailingLog is a log of n lines drawn from rng, each width bytes and
+// up to jitter more, its line break counted, about one in oneIn of them
+// reading FAILED, followed by the runner's verdict.
+func randomFailingLog(rng *rand.Rand, n, width, jitter, oneIn int) string {
+	var b strings.Builder
+	for i := 1; i <= n; i++ {
+		verdict := "ok"
+		if rng.IntN(oneIn) == 0 {
+			verdict = "FAILED"
+		}
+		prefix := fmt.Sprintf("test_case_%05d %s ", i, verdict)
+		fmt.Fprintf(&b, "%s%s\n", prefix, strings.Repeat(".", max(0, width+rng.IntN(jitter+1)-len(prefix)-1)))
+	}
+	return b.String() + jobFailedVerdict + "\n"
 }
 
 // denseFailingLog is a log of n lines of width bytes each, its line break
