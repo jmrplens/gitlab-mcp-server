@@ -346,20 +346,26 @@ func TestAddNote_CreatedAt(t *testing.T) {
 	}
 }
 
-// TestUpdateNote_CreatedAt verifies the created_at override field is forwarded on update-note.
-func TestUpdateNote_CreatedAt(t *testing.T) {
-	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		body, _ := io.ReadAll(r.Body)
-		if !strings.Contains(string(body), "2025-01-01T00:00:00Z") {
-			t.Errorf("created_at not forwarded; body=%s", body)
-		}
-		testutil.RespondJSON(w, http.StatusOK, covNoteJSON)
+// TestUpdateNote_CreatedAt_IsRefusedBeforeAnyRequest verifies the edit of a
+// snippet discussion note offers no created_at and refuses one as a field
+// the input does not have, before any request (issue 1670). PUT
+// .../snippets/:noteable_id/discussions/:discussion_id/notes/:note_id
+// declares only body and resolved in the pinned live record (19.6.1-ee), and
+// update_note in lib/api/helpers/notes_helpers.rb reads body and confidential
+// alone, so the creation time the field promised to override was never
+// changed.
+func TestUpdateNote_CreatedAt_IsRefusedBeforeAnyRequest(t *testing.T) {
+	route := toolutil.RouteAction(testutil.NewTestClient(t, testutil.ForbiddenHandler(t)), UpdateNote)
+	props, _ := route.InputSchema["properties"].(map[string]any)
+	if _, offered := props["created_at"]; offered {
+		t.Errorf("input schema offers created_at, which the update route drops")
+	}
+	_, err := route.Handler(t.Context(), map[string]any{
+		"project_id": "1", "snippet_id": 5, "discussion_id": "d1", "note_id": 1, "body": "x",
+		"created_at": "2025-01-01T00:00:00Z",
 	})
-	client := testutil.NewTestClient(t, handler)
-
-	_, err := UpdateNote(t.Context(), client, UpdateNoteInput{ProjectID: "1", SnippetID: 5, DiscussionID: "d1", NoteID: 1, Body: "x", CreatedAt: "2025-01-01T00:00:00Z"})
-	if err != nil {
-		t.Fatalf(fmtUnexpErr, err)
+	if err == nil || !strings.Contains(err.Error(), `unknown field "created_at"`) {
+		t.Errorf("Handler() error = %v, want created_at refused as an unknown field", err)
 	}
 }
 
@@ -928,7 +934,7 @@ func refusingHandler(status int) http.Handler {
 }
 
 // TestWrites_CreatedAtThatIsNotATimestamp_IsRefusedBeforeAnyRequest verifies
-// the three writes that can backdate a note refuse a created_at they cannot
+// the two writes that can backdate a note refuse a created_at they cannot
 // read, naming the field and quoting the value, before any request. The
 // parser before it answered nil for such a value and the note was dated now
 // (issue 1308).
@@ -942,10 +948,6 @@ func TestWrites_CreatedAtThatIsNotATimestamp_IsRefusedBeforeAnyRequest(t *testin
 		},
 		"add_note": func() error {
 			_, err := AddNote(ctx, client, AddNoteInput{ProjectID: "42", SnippetID: 3, DiscussionID: "d1", Body: "b", CreatedAt: "not-a-date"})
-			return err
-		},
-		"update_note": func() error {
-			_, err := UpdateNote(ctx, client, UpdateNoteInput{ProjectID: "42", SnippetID: 3, DiscussionID: "d1", NoteID: 7, Body: "b", CreatedAt: "not-a-date"})
 			return err
 		},
 	}

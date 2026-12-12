@@ -6,8 +6,9 @@
 // groupreads_test.go covers what a group answers about itself beside the
 // lifecycle groups_test.go drives: the listing it appears in, its members,
 // its subgroups, the groups shared with it and invited to it, and the
-// places it could be transferred to; and the two create options of the
-// old suite's client-go 2.41 scenario, read back off the group.
+// places it could be transferred to; and the math rendering limits of the
+// old suite's client-go 2.41 scenario, set by an update and read back off
+// the group.
 
 package common
 
@@ -109,16 +110,22 @@ func TestGroupReads_FixtureGroup_ListsAndDescribes(t *testing.T) {
 	})
 }
 
-// TestGroupCreate_MathRenderingAndSnippets_ReadBack creates a group on
-// every surface with the math rendering limits and personal snippets
-// turned on, and reads back the one of the two a Free instance publishes:
-// allow_personal_snippets is tagged premium on the group detail, so the
-// catalog prunes it from the output schema at this tier and there is
-// nothing to hold it to. The old test sent both and logged what came
-// back without asserting either.
+// TestGroupUpdate_MathRenderingLimits_ReadBack creates a group on every
+// surface, turns its math rendering limits off through the update, and
+// reads the setting back off the update's answer and off a read.
+//
+// The setting goes through group.update because POST /groups drops it:
+// GitLab declares math_rendering_limits_enabled only on PUT /groups/:id
+// (optional_update_params in lib/api/helpers/groups_helpers.rb), and
+// Groups::CreateService deletes it besides, so group.create stopped
+// offering it (issue 1670). A new group has the limits on, which is why
+// the old test, which sent true to the create, passed whatever the create
+// did with it; turning them off is what shows the update landed. The old
+// test also sent allow_personal_snippets, which the group detail publishes
+// only from Premium on, and asserted nothing of it.
 //
 // Replaces: TestIndividual_GroupNewV241Fields
-func TestGroupCreate_MathRenderingAndSnippets_ReadBack(t *testing.T) {
+func TestGroupUpdate_MathRenderingLimits_ReadBack(t *testing.T) {
 	e := harness.New(t)
 
 	harness.EachSurface(e, func(e *harness.Env, surface harness.Surface) {
@@ -126,7 +133,7 @@ func TestGroupCreate_MathRenderingAndSnippets_ReadBack(t *testing.T) {
 		name := e.Name("flags")
 
 		created := harness.Do[groups.DetailOutput](s, actionGroupCreate, map[string]any{
-			"name": name, "path": name, "visibility": "private", "math_rendering_limits_enabled": true, "allow_personal_snippets": true,
+			"name": name, "path": name, "visibility": "private",
 		})
 		if created.ID == 0 || created.Path != name {
 			e.T.Fatalf("group create answered %+v, want the group %q with an ID", created, name)
@@ -134,10 +141,18 @@ func TestGroupCreate_MathRenderingAndSnippets_ReadBack(t *testing.T) {
 		e.Defer("group "+created.FullPath, func(ctx context.Context) error {
 			return fixture.DeleteGroup(ctx, e.Client(), created.ID, created.FullPath)
 		})
+		if !created.MathRenderingLimitsEnabled {
+			e.T.Fatalf("group create answered %+v, want a new group with the math rendering limits on", created)
+		}
+		params := map[string]any{"group_id": fixture.Group{ID: created.ID}.IDParam()}
 
-		got := harness.Do[groups.DetailOutput](s, actionGroupGet, map[string]any{"group_id": fixture.Group{ID: created.ID}.IDParam()})
-		if got.ID != created.ID || got.Archived || !got.MathRenderingLimitsEnabled {
-			e.T.Errorf("group get answered %+v, want the active group %d with math rendering limits on", got, created.ID)
+		updated := harness.Do[groups.DetailOutput](s, actionGroupUpdate, withParams(params, map[string]any{"math_rendering_limits_enabled": false}))
+		if updated.ID != created.ID || updated.MathRenderingLimitsEnabled {
+			e.T.Errorf("group update answered %+v, want group %d with the math rendering limits off", updated, created.ID)
+		}
+		got := harness.Do[groups.DetailOutput](s, actionGroupGet, params)
+		if got.ID != created.ID || got.Archived || got.MathRenderingLimitsEnabled {
+			e.T.Errorf("group get answered %+v, want the active group %d with the math rendering limits off", got, created.ID)
 		}
 	})
 }

@@ -33,8 +33,8 @@ const (
 	downloadLimitInterval = int64(300)
 )
 
-// downloadLimitFields is the download limit as the group actions take it:
-// the limit, its interval, the two empty lists and the ban.
+// downloadLimitFields is the download limit as group.update takes it: the
+// limit, its interval, the two empty lists and the ban.
 var downloadLimitFields = map[string]any{
 	"unique_project_download_limit":                     downloadLimit,
 	"unique_project_download_limit_interval_in_seconds": downloadLimitInterval,
@@ -67,14 +67,14 @@ func int64Word(value *int64) string {
 }
 
 // TestGroupUpdate_UltimateDownloadLimit_FieldsRoundTrip creates a group on
-// every surface with the download-limit fields, then sets them through the
-// update and reads them back off the update's answer and off a read.
+// every surface, then sets the download-limit fields through the update and
+// reads them back off the update's answer and off a read.
 //
-// The create is sent the fields and is asserted only to be accepted: GitLab's
-// create route drops them, as the live API record says by declaring the five
-// on PUT /groups/:id and none of them on POST /groups, while the create
-// input still publishes them because client-go's CreateGroupOptions carries
-// them. The update route is where the settings land.
+// The create is not sent the fields: GitLab's create route drops them, as the
+// live API record says by declaring the five on PUT /groups/:id and none of
+// them on POST /groups, so group.create no longer offers them although
+// client-go's CreateGroupOptions carries them (issue 1670). The update route
+// is where the settings land.
 //
 // Replaces: TestIndividual_GroupCreateUltimateFields
 func TestGroupUpdate_UltimateDownloadLimit_FieldsRoundTrip(t *testing.T) {
@@ -84,9 +84,9 @@ func TestGroupUpdate_UltimateDownloadLimit_FieldsRoundTrip(t *testing.T) {
 		s := e.On(surface)
 		name := e.Name("ult")
 
-		created := harness.Do[groups.DetailOutput](s, actionGroupCreate, withParams(downloadLimitFields, map[string]any{
+		created := harness.Do[groups.DetailOutput](s, actionGroupCreate, map[string]any{
 			"name": name, "path": name, "visibility": "private",
-		}))
+		})
 		if created.ID == 0 || created.Path != name {
 			e.T.Fatalf("group create answered %+v, want a group at %q with an ID", created, name)
 		}

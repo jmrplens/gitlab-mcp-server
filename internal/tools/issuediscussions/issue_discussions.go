@@ -65,14 +65,15 @@ type AddNoteInput struct {
 }
 
 // UpdateNoteInput defines parameters for updating an issue discussion note.
+// It offers no created_at: client-go's update options carry one, but the
+// update route neither declares nor reads it, so a note's creation time is
+// set only when the note is created (issue 1670).
 type UpdateNoteInput struct {
 	ProjectID    toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	IssueIID     int64                `json:"issue_iid" jsonschema:"Issue internal ID,required"`
 	DiscussionID string               `json:"discussion_id" jsonschema:"Discussion ID,required"`
 	NoteID       int64                `json:"note_id" jsonschema:"Note ID to update,required"`
 	Body         string               `json:"body" jsonschema:"Updated note body,required"`
-	// CreatedAt overrides the note's creation timestamp; requires admin or project/group owner rights (ISO 8601).
-	CreatedAt string `json:"created_at,omitempty" jsonschema:"Override the note creation time (ISO 8601, e.g. 2025-01-01T00:00:00Z). Requires admin or owner rights"`
 	// Confirm is declared so the input schema advertises the reserved confirm
 	// key and strict validation accepts it. Its value is never populated:
 	// toolutil strips reserved keys before unmarshalling, so the guard reads
@@ -220,16 +221,11 @@ func UpdateNote(ctx context.Context, client *gitlabclient.Client, input UpdateNo
 	if input.NoteID <= 0 {
 		return NoteOutput{}, toolutil.ErrRequiredInt64("issue_discussion_update_note", "note_id")
 	}
-	createdAt, err := toolutil.ParseTimeField("created_at", input.CreatedAt)
-	if err != nil {
-		return NoteOutput{}, fmt.Errorf("issue_discussion_update_note: %w", err)
-	}
 	if askErr := toolutil.ConfirmQuickActions(ctx, "issue_discussion_update_note", input.Body); askErr != nil {
 		return NoteOutput{}, askErr
 	}
 	opts := &gl.UpdateIssueDiscussionNoteOptions{
-		Body:      new(input.Body),
-		CreatedAt: createdAt,
+		Body: new(input.Body),
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	note, resp, err := client.GL().Discussions.UpdateIssueDiscussionNote(string(input.ProjectID), input.IssueIID, input.DiscussionID, input.NoteID, opts, gl.WithContext(ctx))

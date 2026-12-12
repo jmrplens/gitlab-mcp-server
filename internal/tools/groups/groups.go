@@ -1082,20 +1082,26 @@ func accessLevelOptions(levels []int) []*gl.GroupAccessLevel {
 }
 
 // CreateInput defines parameters for creating a group.
+//
+// It offers what POST /groups declares, and not eight settings client-go's
+// CreateGroupOptions carries that the route drops (issue 1670): the math
+// rendering limits, web-based commit signing, personal snippets and the five
+// unique project download limit settings. GitLab declares them only on PUT
+// /groups/:id (optional_update_params in lib/api/helpers/groups_helpers.rb and
+// optional_update_params_ee in ee/lib/ee/api/helpers/groups_helpers.rb), and
+// Groups::CreateService deletes math_rendering_limits_enabled besides, so a
+// group created with them came back without them. group.update sets them.
 type CreateInput struct {
-	Name                         string `json:"name"                          jsonschema:"Group name,required"`
-	Path                         string `json:"path,omitempty"                jsonschema:"Group URL path,required"`
-	Description                  string `json:"description,omitempty"         jsonschema:"Group description"`
-	Visibility                   string `json:"visibility,omitempty"          jsonschema:"Visibility level (private, internal, public)"`
-	ParentID                     int64  `json:"parent_id,omitempty"           jsonschema:"Parent group ID (creates a subgroup)"`
-	OrganizationID               *int64 `json:"organization_id,omitempty"     jsonschema:"Organization ID to create the group in (GitLab.com multi-organization. Defaults to the default organization)"`
-	RequestAccessEnabled         *bool  `json:"request_access_enabled,omitempty" jsonschema:"Allow users to request access"`
-	LFSEnabled                   *bool  `json:"lfs_enabled,omitempty"         jsonschema:"Enable Git LFS"`
-	DefaultBranch                string `json:"default_branch,omitempty"      jsonschema:"Default branch name"`
-	MathRenderingLimitsEnabled   *bool  `json:"math_rendering_limits_enabled,omitempty"   jsonschema:"Enable math rendering limits"`
-	WebBasedCommitSigningEnabled *bool  `json:"web_based_commit_signing_enabled,omitempty" jsonschema:"Enable web-based commit signing for projects in this group"`
-	AllowPersonalSnippets        *bool  `json:"allow_personal_snippets,omitempty"          jsonschema:"Allow members to create personal snippets"`
-	CRMEnabled                   *bool  `json:"crm_enabled,omitempty"         jsonschema:"Enable Customer Relations Management (CRM) for the group"`
+	Name                 string `json:"name"                          jsonschema:"Group name,required"`
+	Path                 string `json:"path,omitempty"                jsonschema:"Group URL path,required"`
+	Description          string `json:"description,omitempty"         jsonschema:"Group description"`
+	Visibility           string `json:"visibility,omitempty"          jsonschema:"Visibility level (private, internal, public)"`
+	ParentID             int64  `json:"parent_id,omitempty"           jsonschema:"Parent group ID (creates a subgroup)"`
+	OrganizationID       *int64 `json:"organization_id,omitempty"     jsonschema:"Organization ID to create the group in (GitLab.com multi-organization. Defaults to the default organization)"`
+	RequestAccessEnabled *bool  `json:"request_access_enabled,omitempty" jsonschema:"Allow users to request access"`
+	LFSEnabled           *bool  `json:"lfs_enabled,omitempty"         jsonschema:"Enable Git LFS"`
+	DefaultBranch        string `json:"default_branch,omitempty"      jsonschema:"Default branch name"`
+	CRMEnabled           *bool  `json:"crm_enabled,omitempty"         jsonschema:"Enable Customer Relations Management (CRM) for the group"`
 
 	AutoDevopsEnabled               *bool                          `json:"auto_devops_enabled,omitempty"                jsonschema:"Enable Auto DevOps for projects in this group"`
 	DefaultBranchProtection         *int64                         `json:"default_branch_protection,omitempty"          jsonschema:"Deprecated: default branch protection level (0=none,1=partial,2=full,3=initial push,4=fully protected). Prefer default_branch_protection_defaults"`
@@ -1116,15 +1122,9 @@ type CreateInput struct {
 	TwoFactorGracePeriod            *int64                         `json:"two_factor_grace_period,omitempty"            jsonschema:"Grace period in hours before two-factor authentication is enforced"`
 	WikiAccessLevel                 string                         `json:"wiki_access_level,omitempty"                  tier:"premium" jsonschema:"Wiki access level (disabled, private, enabled)"`
 
-	UniqueProjectDownloadLimit                  *int64   `json:"unique_project_download_limit,omitempty" tier:"ultimate"                       jsonschema:"Max number of unique projects a user can download before being banned (Ultimate)"`
-	UniqueProjectDownloadLimitIntervalInSeconds *int64   `json:"unique_project_download_limit_interval_in_seconds,omitempty" tier:"ultimate"   jsonschema:"Time window in seconds for the unique project download limit (Ultimate)"`
-	UniqueProjectDownloadLimitAllowlist         []string `json:"unique_project_download_limit_allowlist,omitempty" tier:"ultimate"             jsonschema:"Usernames excluded from the unique project download limit (Ultimate)"`
-	UniqueProjectDownloadLimitAlertlist         []int64  `json:"unique_project_download_limit_alertlist,omitempty" tier:"ultimate"             jsonschema:"User IDs notified when the unique project download limit is exceeded (Ultimate)"`
-	AutoBanUserOnExcessiveProjectsDownload      *bool    `json:"auto_ban_user_on_excessive_projects_download,omitempty" tier:"ultimate"        jsonschema:"Automatically ban users who exceed the unique project download limit (Ultimate)"`
-
 	// Avatar is uploaded with the create, which GitLab takes only as a
 	// multipart form.
-	Avatar *AvatarInput `json:"avatar,omitempty" jsonschema:"Avatar image to upload with the group, from a local file or base64 content. The upload carries a single value per field, so with it default_branch_protection_defaults may name one access level each for allowed_to_push and allowed_to_merge, and the unique project download alert list is refused (set it with group.update)"`
+	Avatar *AvatarInput `json:"avatar,omitempty" jsonschema:"Avatar image to upload with the group, from a local file or base64 content. The upload carries a single value per field, so with it default_branch_protection_defaults may name one access level each for allowed_to_push and allowed_to_merge"`
 }
 
 // UpdateInput defines parameters for updating a group.
@@ -1312,20 +1312,7 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 	if input.DefaultBranch != "" {
 		opts.DefaultBranch = new(input.DefaultBranch)
 	}
-	if input.MathRenderingLimitsEnabled != nil {
-		opts.MathRenderingLimitsEnabled = input.MathRenderingLimitsEnabled
-	}
-	if input.WebBasedCommitSigningEnabled != nil {
-		opts.WebBasedCommitSigningEnabled = input.WebBasedCommitSigningEnabled
-	}
-	if input.AllowPersonalSnippets != nil {
-		opts.AllowPersonalSnippets = input.AllowPersonalSnippets
-	}
-	applyCreateDownloadLimits(input, opts)
 	applyCreateGroupExtras(input, opts)
-	if input.Avatar != nil && len(input.UniqueProjectDownloadLimitAlertlist) > 0 {
-		return DetailOutput{}, errors.New("groupCreate: unique_project_download_limit_alertlist cannot be sent beside an avatar, since the upload carries it as one string and GitLab reads it as a list of user IDs. Create the group with the avatar, then set the alert list with group.update")
-	}
 	avatar, release, err := openAvatar("groupCreate", input.Avatar)
 	if err != nil {
 		return DetailOutput{}, err
@@ -1342,21 +1329,6 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 		return DetailOutput{}, toolutil.WrapErrWithMessage("groupCreate", err)
 	}
 	return groupDetail("Create", g, captured)
-}
-
-// applyCreateDownloadLimits copies the unique project download limits onto
-// the create options, each only when the caller gave it. Split out of Create
-// to keep that handler's cyclomatic complexity flat.
-func applyCreateDownloadLimits(input CreateInput, opts *gl.CreateGroupOptions) {
-	opts.UniqueProjectDownloadLimit = input.UniqueProjectDownloadLimit
-	opts.UniqueProjectDownloadLimitIntervalInSeconds = input.UniqueProjectDownloadLimitIntervalInSeconds
-	if len(input.UniqueProjectDownloadLimitAllowlist) > 0 {
-		opts.UniqueProjectDownloadLimitAllowlist = &input.UniqueProjectDownloadLimitAllowlist
-	}
-	if len(input.UniqueProjectDownloadLimitAlertlist) > 0 {
-		opts.UniqueProjectDownloadLimitAlertlist = &input.UniqueProjectDownloadLimitAlertlist
-	}
-	opts.AutoBanUserOnExcessiveProjectsDownload = input.AutoBanUserOnExcessiveProjectsDownload
 }
 
 // applyCreateGroupExtras copies the remaining optional CreateGroup settings
