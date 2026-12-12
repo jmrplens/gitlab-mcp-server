@@ -96,6 +96,9 @@ const (
 	grepFields = `"version":"1.0","request":{"search":"seed","limit":20,"per_scope":5},"target":{"type":"Group","id":1,"token":"Group[1]","full_path":"plens1"},` +
 		`"scopes":[{"name":"work_items","status":"ok","backend":"basic","result_count":1,"pagination":{"has_more":false}}],` +
 		`"results":[{"scope":"work_items","type":"WorkItem","id":1,"text":"t","state":"opened","token":"WorkItem[1]","reference":{"id":1,"iid":1,"project_path":"plens1/kg-fixtures"}}],"truncated":false`
+	// fakeEdge is one edge of a raw query answer, carrying the keys the query
+	// response schema declares for every edge and no other.
+	fakeEdge = `{"from":"User","from_id":"1","to":"MergeRequest","to_id":"1","type":"AUTHORED"}`
 )
 
 // contextAnswer is the fake raw context of the fixture issue, found or not.
@@ -129,7 +132,7 @@ func orbitAnswers() map[string]fakeAnswer {
 		keyTools:             ok(`{"jsonrpc":"2.0","id":1,"result":{"tools":[{"name":"invoke_command","description":"d","inputSchema":{"type":"object","properties":{"$ref":{}}},"trusted":true}]}}`),
 		keyCommandsRaw:       ok(toolTextAnswer(agentCommands(fakeGrammar))),
 		keyCommandsLLM:       ok(toolTextAnswer("commands[1]: query_graph, MATCH ... RETURN")),
-		keyQueryRaw:          ok(`{"result":{"format_version":"5.0.3","nodes":[{"id":"1","full_path":"plens1/kg-fixtures"}],"edges":[]},"query_type":"traversal","row_count":1}`),
+		keyQueryRaw:          ok(`{"result":{"format_version":"5.0.3","nodes":[{"id":"1","full_path":"plens1/kg-fixtures"}],"edges":[` + fakeEdge + `]},"query_type":"traversal","row_count":1}`),
 		keyQueryLLM:          {status: 200, contentType: "text/plain; charset=utf-8", body: "@header\nquery_type:traversal\n"},
 		keyQueryGQL:          {status: 200, contentType: "text/plain; charset=utf-8", body: "+---+\n| p |\n+---+\n\n1 row\n"},
 		keyGraphStatus:       ok(`{"data":{"group":{"orbit":{` + graphStatusFields + `}},"project":null}}`),
@@ -139,7 +142,7 @@ func orbitAnswers() map[string]fakeAnswer {
 		keySkills:            ok(`{"server_version":"1.11.0","skills":[{"name":"orbit","version":"0.35.21","compatibility":"c","description":"d"}]}`),
 		keySkill:             ok(`{"name":"orbit","version":"0.35.21","compatibility":"c","server_version":"1.11.0","files":[{"path":"SKILL.md","sha256":"ab","content":"# Orbit"}]}`),
 		keySkillFile:         {status: 200, contentType: "text/markdown; charset=utf-8", body: "# Orbit skill\n"},
-		keyNamedQueryRaw: ok(`{"result":{"format_version":"5.0.3","query_type":"traversal","nodes":[{"type":"MergeRequest","id":"1"}],"edges":[],"pagination":{"has_more":false}},` +
+		keyNamedQueryRaw: ok(`{"result":{"format_version":"5.0.3","query_type":"traversal","nodes":[{"type":"MergeRequest","id":"1"}],"edges":[` + fakeEdge + `],"pagination":{"has_more":false}},` +
 			`"query_type":"traversal","row_count":1}`),
 		keyNamedQueryLLM: {status: 200, contentType: "text/plain; charset=utf-8", body: "@header\nquery_type:traversal\n"},
 		keyNamedQueryGQL: {status: 200, contentType: "text/plain; charset=utf-8", body: "+---+\n| m |\n+---+\n\n1 row\n"},
@@ -412,6 +415,24 @@ func TestRecord_WhatTheRecordHolds_IsTheShapeAndNeverAValue(t *testing.T) {
 	for id, path := range verbatim {
 		t.Run(id, func(t *testing.T) {
 			assertKeptVerbatim(t, calls[id], path)
+		})
+	}
+	// A query's edges carry fixed keys, so both raw queries record them key by
+	// key, where a key GitLab adds or drops shows on the next recording.
+	for _, id := range []string{"orbit.query (raw)", "orbit.named_query (raw)"} {
+		t.Run(id+" edges", func(t *testing.T) {
+			keys := map[string]orbitrecord.Key{}
+			for _, key := range calls[id].Response.Keys {
+				keys[key.Path] = key
+			}
+			if keys["result.edges[]"].Verbatim {
+				t.Errorf("%s kept result.edges[] verbatim", id)
+			}
+			for _, field := range []string{"from", "from_id", "to", "to_id", "type"} {
+				if _, ok := keys["result.edges[]."+field]; !ok {
+					t.Errorf("%s did not record result.edges[].%s", id, field)
+				}
+			}
 		})
 	}
 }

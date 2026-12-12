@@ -130,8 +130,11 @@ func fixtureContext(ctx context.Context, client *gitlabclient.Client, namespace,
 // Schema document names its own properties (a tool's input schema, the
 // query command's input schema orbit.dsl reads, the input schema of every
 // command orbit.command_list lists, and the response schema
-// orbit.response_format answers with), and a query row carries the columns
-// the query asked for, a named query's as much as a traversal's.
+// orbit.response_format answers with), and a query's node carries the columns
+// the query asked for, a named query's as much as a traversal's. A query's
+// edges are not: the query response schema GitLab's Orbit service publishes
+// (config/schemas/query_response.json, v6) declares an edge's keys and allows
+// no other, so they are recorded key by key and a key GitLab adds is seen.
 func callSpecs() []callSpec {
 	return []callSpec{
 		{id: orbitrecord.CallID{Action: orbitrecord.StatusAction, Variant: "default"}, root: rootServiceStatus, invoke: func(ctx context.Context, client *gitlabclient.Client, _ string) (any, error) {
@@ -155,7 +158,7 @@ func callSpecs() []callSpec {
 		{id: orbitrecord.CallID{Action: orbitrecord.DSLAction, Variant: "llm"}, root: rootMCPText, invoke: func(ctx context.Context, client *gitlabclient.Client, _ string) (any, error) {
 			return orbit.DSL(ctx, client, orbit.DSLInput{ResponseFormatInput: formatted("llm")})
 		}},
-		{id: orbitrecord.CallID{Action: orbitrecord.QueryAction, Variant: "raw"}, verbatim: []string{"result.edges[]", "result.nodes[]"}, invoke: func(ctx context.Context, client *gitlabclient.Client, namespace string) (any, error) {
+		{id: orbitrecord.CallID{Action: orbitrecord.QueryAction, Variant: "raw"}, verbatim: []string{"result.nodes[]"}, invoke: func(ctx context.Context, client *gitlabclient.Client, namespace string) (any, error) {
 			return orbit.Query(ctx, client, orbit.QueryInput{Query: fixtureQuery(namespace), ResponseFormat: "raw"})
 		}},
 		{id: orbitrecord.CallID{Action: orbitrecord.QueryAction, Variant: "llm"}, invoke: func(ctx context.Context, client *gitlabclient.Client, namespace string) (any, error) {
@@ -191,7 +194,7 @@ func callSpecs() []callSpec {
 		{id: orbitrecord.CallID{Action: orbitrecord.SkillFileAction, Variant: "path"}, invoke: func(ctx context.Context, client *gitlabclient.Client, _ string) (any, error) {
 			return orbit.SkillFile(ctx, client, orbit.SkillFileInput{Name: recordedSkill, Path: recordedSkillFile})
 		}},
-		{id: orbitrecord.CallID{Action: orbitrecord.NamedQueryAction, Variant: "raw"}, verbatim: []string{"result.edges[]", "result.nodes[]"}, invoke: func(ctx context.Context, client *gitlabclient.Client, _ string) (any, error) {
+		{id: orbitrecord.CallID{Action: orbitrecord.NamedQueryAction, Variant: "raw"}, verbatim: []string{"result.nodes[]"}, invoke: func(ctx context.Context, client *gitlabclient.Client, _ string) (any, error) {
 			return orbit.NamedQuery(ctx, client, orbit.NamedQueryInput{Name: recordedNamedQuery, ResponseFormat: "raw"})
 		}},
 		{id: orbitrecord.CallID{Action: orbitrecord.NamedQueryAction, Variant: "llm"}, invoke: func(ctx context.Context, client *gitlabclient.Client, _ string) (any, error) {

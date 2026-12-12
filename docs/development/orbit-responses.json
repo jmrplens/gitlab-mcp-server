@@ -970,8 +970,37 @@
             "path": "result.edges[]",
             "kinds": [
               "object"
-            ],
-            "verbatim": true
+            ]
+          },
+          {
+            "path": "result.edges[].from",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "result.edges[].from_id",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "result.edges[].to",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "result.edges[].to_id",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "result.edges[].type",
+            "kinds": [
+              "string"
+            ]
           },
           {
             "path": "result.format_version",
