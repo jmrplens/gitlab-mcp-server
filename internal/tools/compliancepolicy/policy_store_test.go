@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
 	"reflect"
@@ -215,7 +216,7 @@ func TestListOrganizationPolicies_SendsThePage(t *testing.T) {
 			testutil.PaginationHeaders{Page: "3", PerPage: "25", NextPage: "4", PrevPage: "2"})
 	}))
 	out, err := ListOrganizationPolicies(t.Context(), client, OrganizationPolicyListInput{
-		OrganizationID: 1, PaginationInput: toolutil.PaginationInput{Page: 3, PerPage: 25},
+		OrganizationID: 1, Page: 3, PerPage: 25,
 	})
 	if err != nil {
 		t.Fatalf("ListOrganizationPolicies() error: %v", err)
@@ -379,9 +380,7 @@ func TestCreatePolicy_EveryField_ReachesTheBody(t *testing.T) {
 		fields := base
 		scope.set(&fields)
 		want := map[string]string{scope.member: scope.value}
-		for key, value := range wantBase {
-			want[key] = value
-		}
+		maps.Copy(want, wantBase)
 		t.Run("group/"+scope.name, func(t *testing.T) {
 			client, got := recordingClient(t, http.StatusCreated, groupPolicyAnswer)
 			if _, err := CreateGroupPolicy(t.Context(), client, GroupPolicyCreateInput{GroupID: "team/sub", PolicyCreateFields: fields}); err != nil {

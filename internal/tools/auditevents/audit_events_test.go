@@ -689,14 +689,14 @@ func TestListGroupAndProject_EveryParam_ReachesTheQuery(t *testing.T) {
 		{name: "group", path: "/api/v4/groups/5/audit_events", call: func(client *gitlabclient.Client) error {
 			_, err := ListGroup(context.Background(), client, ListGroupInput{
 				GroupID: "5", CreatedAfter: "2026-01-01", CreatedBefore: "2026-12-31",
-				PaginationInput: toolutil.PaginationInput{Page: 2, PerPage: 10},
+				Page: 2, PerPage: 10,
 			})
 			return err
 		}},
 		{name: "project", path: "/api/v4/projects/42/audit_events", call: func(client *gitlabclient.Client) error {
 			_, err := ListProject(context.Background(), client, ListProjectInput{
 				ProjectID: "42", CreatedAfter: "2026-01-01", CreatedBefore: "2026-12-31",
-				PaginationInput: toolutil.PaginationInput{Page: 2, PerPage: 10},
+				Page: 2, PerPage: 10,
 			})
 			return err
 		}},
