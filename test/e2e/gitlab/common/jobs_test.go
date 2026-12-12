@@ -507,16 +507,15 @@ func requireRunnerLogShapes(e *harness.Env, project fixture.Project, pipeline fi
 // section markers or timestamp headers, with the progress line the runner
 // wrote in pieces whole again; tail_lines returns exactly the last lines of
 // that end, and reaches the failure once it asks for as many lines as the
-// failure is from the end, and around_failures answers the window around the
-// failure and the one around the runner's verdict. The same job run without
-// timestamps reads as the same lines, empty lines aside. Before any of that, the two logs as GitLab
-// stores them are held
-// to what the runner writes with the flag on and off, so the scenario cannot
-// pass on a runner that wrote neither header nor pieces. The read used to keep
-// the first 100 KB, so the failure was
-// exactly what it dropped, and then kept the header at the start of every
-// line, with each piece of a line the runner flushed early as a line of its
-// own.
+// failure is from the end; around_failures with the failure's own pattern
+// answers the window around the failure, and with the default patterns one
+// around the runner's verdict. The same job run without timestamps reads as
+// the same lines, empty lines aside. Before any of that, the two logs as
+// GitLab stores them are held to what the runner writes with the flag on and
+// off, so the scenario cannot pass on a runner that wrote neither header nor
+// pieces. The read used to keep the first 100 KB, so the failure was exactly
+// what it dropped, and then kept the header at the start of every line, with
+// each piece of a line the runner flushed early as a line of its own.
 func TestJob_Trace_LongLogKeepsItsFailure(t *testing.T) {
 	e := harness.New(t, harness.Needs(harness.NeedRunner), harness.Locks(harness.LockRunner))
 
@@ -587,7 +586,7 @@ func TestJob_Trace_LongLogKeepsItsFailure(t *testing.T) {
 // which answers the lines around each line matching a pattern instead of the
 // end: the caller's pattern finds the line the job printed its failure on,
 // beside the line the runner echoed the command on, both in one window, and
-// the default ones the runner's verdict.
+// the default ones find the runner's verdict.
 func assertTraceAroundFailures(e *harness.Env, s *harness.Session, byJob map[string]any) {
 	own := harness.Do[jobs.TraceOutput](s, actionJobTrace, withParams(byJob, map[string]any{"around_failures": true, "failure_pattern": jobLongLogFatal}))
 	if search := own.FailureSearch; search == nil || own.Trace != "" || search.Matches == 0 || len(search.Windows) != 1 || !strings.Contains(search.Windows[0].Text, jobLongLogFatal) {
