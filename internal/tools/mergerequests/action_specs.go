@@ -459,7 +459,7 @@ func mergeRequestActionMetadataTable() map[string]mergeRequestActionMetadata {
 			description: "List the merge requests a merge request blocks. Returns: the dependency links with each blocked merge request's reference and state, with pagination metadata. See also: gitlab_mr_dependencies_list, gitlab_mr_dependency_get.",
 		},
 		"legacy_changes": {
-			usage:       "Read a merge request together with every file it changes in one answer, through the changes route GitLab deprecated in 15.7. Prefer " + actionChangesGet + ", which pages the diffs, and use this when one answer with the merge request and all its diffs is needed. overflow true means the database's diff limits cut the list short, which access_raw_diffs lifts.",
+			usage:       "Read a merge request together with every file it changes in one answer, through the changes route GitLab deprecated in 15.7. Prefer " + actionChangesGet + ", which pages the diffs, and use this when one answer with the merge request and all its diffs is needed. overflow true means the database's diff limits cut the list short, which access_raw_diffs lifts. The text answer lists the files GitLab marks generated with their line counts and leaves their patches out. Pass include_generated: true to show them.",
 			aliases:     []string{"merge request changes", "mr with diffs", "legacy mr changes"},
 			related:     []string{actionChangesGet, actionMRGet, actionMRCommits},
 			description: "Get a merge request with all of its changed files through the deprecated changes route. Returns: the merge request, each changed file with its paths, modes, diff and new, renamed and deleted flags, and whether the list overflowed. See also: gitlab_mr_changes_get, gitlab_mr_get.",
