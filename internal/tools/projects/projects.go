@@ -24,18 +24,6 @@ import (
 // hintVerifyProjectExists is the 404 hint shared by project tools.
 const hintVerifyProjectExists = "verify the project exists with project.get"
 
-// boolToAccessLevel converts a bool pointer to an AccessControlValue pointer
-// for bridging legacy bool-based tool inputs to the modern AccessLevel API.
-func boolToAccessLevel(b *bool) *gl.AccessControlValue {
-	if b == nil {
-		return nil
-	}
-	if *b {
-		return new(gl.EnabledAccessControl)
-	}
-	return new(gl.DisabledAccessControl)
-}
-
 // accessLevelEnabled returns true if the access level indicates the feature is not disabled.
 func accessLevelEnabled(v gl.AccessControlValue) bool {
 	return v != "" && v != gl.DisabledAccessControl
@@ -1066,9 +1054,8 @@ func applyCreateFeatureOpts(opts *gl.CreateProjectOptions, input CreateInput) {
 }
 
 // applyCreateFeatureToggles applies create feature toggles transformations.
-// The issues/merge-requests/wiki/jobs booleans are bridged to their modern
-// access-level fields in applyCreateAccessLevels, so they are not re-applied to
-// the deprecated boolean options here.
+// The issues/merge-requests/wiki/jobs booleans are set beside their
+// access levels in applyCreateAccessLevels, which decides between the two.
 func applyCreateFeatureToggles(opts *gl.CreateProjectOptions, input CreateInput) {
 	if input.SnippetsEnabled != nil {
 		opts.SnippetsEnabled = input.SnippetsEnabled //nolint:staticcheck // 1:1 SDK parity; prefer snippets_access_level.
@@ -1144,12 +1131,19 @@ func applyCreatePipelineOpts(opts *gl.CreateProjectOptions, input CreateInput) {
 	if input.GroupRunnersEnabled != nil {
 		opts.GroupRunnersEnabled = input.GroupRunnersEnabled
 	}
-	if input.PublicBuilds != nil {
-		opts.PublicJobs = input.PublicBuilds
+	opts.PublicBuilds = publicBuilds(input.PublicJobs, input.PublicBuilds) //nolint:staticcheck // 1:1 with the declared param; prefer public_jobs.
+	opts.PublicJobs = input.PublicJobs
+}
+
+// publicBuilds is the deprecated public_builds a caller gave, sent under its
+// own name, or nil when the caller also gave public_jobs, which replaces it:
+// lib/api/projects.rb (translate_params_for_compatibility) writes public_jobs
+// over public_builds, so the deprecated flag would be dropped anyway.
+func publicBuilds(publicJobs, deprecated *bool) *bool {
+	if publicJobs != nil {
+		return nil
 	}
-	if input.PublicJobs != nil {
-		opts.PublicJobs = input.PublicJobs
-	}
+	return deprecated
 }
 
 // applyCreateTemplateOpts applies template provisioning transformations.
@@ -1249,10 +1243,14 @@ func applyCreateAccessLevels(opts *gl.CreateProjectOptions, input CreateInput) {
 	opts.PagesAccessLevel = accessLevelPtr(input.PagesAccessLevel)
 	opts.ContainerRegistryAccessLevel = accessLevelPtr(input.ContainerRegistryAccessLevel)
 	opts.SnippetsAccessLevel = accessLevelPtr(input.SnippetsAccessLevel)
-	opts.IssuesAccessLevel = createAccessLevel(input.IssuesAccessLevel, input.IssuesEnabled)
-	opts.MergeRequestsAccessLevel = createAccessLevel(input.MergeRequestsAccessLevel, input.MergeRequestsEnabled)
-	opts.WikiAccessLevel = createAccessLevel(input.WikiAccessLevel, input.WikiEnabled)
-	opts.BuildsAccessLevel = createAccessLevel(input.BuildsAccessLevel, input.JobsEnabled)
+	opts.IssuesAccessLevel = accessLevelPtr(input.IssuesAccessLevel)
+	opts.IssuesEnabled = deprecatedToggle(input.IssuesAccessLevel, input.IssuesEnabled) //nolint:staticcheck // 1:1 with the declared param; prefer issues_access_level.
+	opts.MergeRequestsAccessLevel = accessLevelPtr(input.MergeRequestsAccessLevel)
+	opts.MergeRequestsEnabled = deprecatedToggle(input.MergeRequestsAccessLevel, input.MergeRequestsEnabled) //nolint:staticcheck // 1:1 with the declared param; prefer merge_requests_access_level.
+	opts.WikiAccessLevel = accessLevelPtr(input.WikiAccessLevel)
+	opts.WikiEnabled = deprecatedToggle(input.WikiAccessLevel, input.WikiEnabled) //nolint:staticcheck // 1:1 with the declared param; prefer wiki_access_level.
+	opts.BuildsAccessLevel = accessLevelPtr(input.BuildsAccessLevel)
+	opts.JobsEnabled = deprecatedToggle(input.BuildsAccessLevel, input.JobsEnabled) //nolint:staticcheck // 1:1 with the declared param; prefer builds_access_level.
 	opts.RepositoryAccessLevel = accessLevelPtr(input.RepositoryAccessLevel)
 	opts.ForkingAccessLevel = accessLevelPtr(input.ForkingAccessLevel)
 	opts.AnalyticsAccessLevel = accessLevelPtr(input.AnalyticsAccessLevel)
@@ -1267,14 +1265,23 @@ func applyCreateAccessLevels(opts *gl.CreateProjectOptions, input CreateInput) {
 	opts.ModelRegistryAccessLevel = accessLevelPtr(input.ModelRegistryAccessLevel)
 }
 
-// createAccessLevel resolves an access level from its string form, falling back
-// to the deprecated boolean toggle when the explicit access level is unset. The
-// create and the update options resolve theirs the same way.
-func createAccessLevel(level string, toggle *bool) *gl.AccessControlValue {
+// deprecatedToggle is the deprecated feature toggle a caller gave
+// (issues_enabled, merge_requests_enabled, wiki_enabled, jobs_enabled), sent
+// under its own name, or nil when the caller also gave the access level that
+// replaces it, which then decides alone. GitLab still declares and applies
+// each toggle (ProjectFeaturesCompatibility writes it into the access level,
+// enabled or disabled), and given both it does not decide the same way on
+// every route: a create lets the access level win (Projects::CreateService),
+// while an update assigns whichever key comes last, and jobs_enabled, renamed
+// to builds_enabled by lib/api/projects.rb, comes after builds_access_level.
+// Leaving the toggle out beside its level keeps the level the one that counts
+// on both routes. The create and the update options resolve theirs the same
+// way.
+func deprecatedToggle(level string, toggle *bool) *bool {
 	if level != "" {
-		return new(gl.AccessControlValue(level))
+		return nil
 	}
-	return boolToAccessLevel(toggle)
+	return toggle
 }
 
 // Create creates a new GitLab project with the specified settings.
@@ -1781,10 +1788,14 @@ func applyUpdateComplianceOpts(opts *gl.EditProjectOptions, input UpdateInput) {
 // applyUpdateAccessLevelOpts applies the additive string-based access-level
 // transformations.
 func applyUpdateAccessLevelOpts(opts *gl.EditProjectOptions, input UpdateInput) {
-	opts.IssuesAccessLevel = createAccessLevel(input.IssuesAccessLevel, input.IssuesEnabled)
-	opts.MergeRequestsAccessLevel = createAccessLevel(input.MergeRequestsAccessLevel, input.MergeRequestsEnabled)
-	opts.WikiAccessLevel = createAccessLevel(input.WikiAccessLevel, input.WikiEnabled)
-	opts.BuildsAccessLevel = createAccessLevel(input.BuildsAccessLevel, input.JobsEnabled)
+	opts.IssuesAccessLevel = accessLevelPtr(input.IssuesAccessLevel)
+	opts.IssuesEnabled = deprecatedToggle(input.IssuesAccessLevel, input.IssuesEnabled) //nolint:staticcheck // 1:1 with the declared param; prefer issues_access_level.
+	opts.MergeRequestsAccessLevel = accessLevelPtr(input.MergeRequestsAccessLevel)
+	opts.MergeRequestsEnabled = deprecatedToggle(input.MergeRequestsAccessLevel, input.MergeRequestsEnabled) //nolint:staticcheck // 1:1 with the declared param; prefer merge_requests_access_level.
+	opts.WikiAccessLevel = accessLevelPtr(input.WikiAccessLevel)
+	opts.WikiEnabled = deprecatedToggle(input.WikiAccessLevel, input.WikiEnabled) //nolint:staticcheck // 1:1 with the declared param; prefer wiki_access_level.
+	opts.BuildsAccessLevel = accessLevelPtr(input.BuildsAccessLevel)
+	opts.JobsEnabled = deprecatedToggle(input.BuildsAccessLevel, input.JobsEnabled) //nolint:staticcheck // 1:1 with the declared param; prefer builds_access_level.
 	setAccessLevel(&opts.RepositoryAccessLevel, input.RepositoryAccessLevel)
 	setAccessLevel(&opts.ForkingAccessLevel, input.ForkingAccessLevel)
 	setAccessLevel(&opts.AnalyticsAccessLevel, input.AnalyticsAccessLevel)
@@ -1850,9 +1861,7 @@ func applyUpdateAccessOpts(opts *gl.EditProjectOptions, input UpdateInput) {
 	if input.SharedRunnersEnabled != nil {
 		opts.SharedRunnersEnabled = input.SharedRunnersEnabled
 	}
-	if input.PublicBuilds != nil {
-		opts.PublicJobs = input.PublicBuilds
-	}
+	opts.PublicBuilds = publicBuilds(input.PublicJobs, input.PublicBuilds) //nolint:staticcheck // 1:1 with the declared param; prefer public_jobs.
 	if input.PackagesEnabled != nil {
 		opts.PackagesEnabled = input.PackagesEnabled //nolint:staticcheck // SA1019: deprecated in client-go, still accepted by GitLab, mirrored for 1:1 fidelity; prefer package_registry_access_level.
 	}
