@@ -19,7 +19,6 @@ import (
 
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
-	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
 // vulnerabilityNoteJSON is one Note GitLab answers on a vulnerability.
@@ -39,7 +38,7 @@ func TestListNotes_Success_SendsTheQueryAndPublishesThePage(t *testing.T) {
 	out, err := ListNotes(t.Context(), client, NoteListInput{
 		ProjectID: "g/p", VulnerabilityID: "gid://gitlab/Vulnerability/42",
 		ActivityFilter: "only_comments", OrderBy: "updated_at", Sort: "asc",
-		PaginationInput: toolutil.PaginationInput{Page: 2, PerPage: 1},
+		Page: 2, PerPage: 1,
 	})
 	if err != nil {
 		t.Fatalf("ListNotes() error: %v", err)
