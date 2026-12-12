@@ -294,6 +294,14 @@ jobs:
       - name: Check that every live route is reached or answered (R-ROUTE)
         if: env.FRESHNESS == 'checked'
         run: make audit-1to1-routes
+      # Every string enum an input publishes, held to the values Grape
+      # declares on each route the action sends it to. It fails on a
+      # difference no declaration answers and on a declaration that answers
+      # nothing. It reads the request record the derivation commits, so it
+      # is deferred with R-GRANT, unlike the client-go half below.
+      - name: Check the enum values every action offers against its routes (R-ENUM)
+        if: env.FRESHNESS == 'checked'
+        run: make audit-1to1-enum-routes
       # Every client-go service, raw GraphQL operation and enum value held
       # to a decision, with the option structs a call sends, the workarounds
       # waiting on client-go, the captured keys and the identifiers client-go

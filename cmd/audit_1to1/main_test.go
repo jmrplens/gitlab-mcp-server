@@ -16,6 +16,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/audit_1to1/internal/enums"
 	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/audit_1to1/internal/grants"
 	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/audit_1to1/internal/params"
 	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/audit_1to1/internal/paths"
@@ -544,6 +545,26 @@ func TestRun_AnalyzerFailures_AreNamedByStream(t *testing.T) {
 			},
 			wantErr: "boom",
 		},
+		{
+			name: "enum_routes_gate_reports_differing_enums_and_stale_declarations", scope: scopeEnumRoutes,
+			arrange: func(t *testing.T) {
+				t.Helper()
+				original := enumRoutesRun
+				t.Cleanup(func() { enumRoutesRun = original })
+				enumRoutesRun = func(string, enums.RouteOptions) ([]byte, bool, error) { return []byte("{}\n"), false, nil }
+			},
+			wantErr: "published enums whose values differ from their route's, or enum declarations that answer nothing", wantReport: true,
+		},
+		{
+			name: "enum_routes_scope_fails", scope: scopeEnumRoutes,
+			arrange: func(t *testing.T) {
+				t.Helper()
+				original := enumRoutesRun
+				t.Cleanup(func() { enumRoutesRun = original })
+				enumRoutesRun = func(string, enums.RouteOptions) ([]byte, bool, error) { return nil, false, boom }
+			},
+			wantErr: "boom",
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -578,6 +599,23 @@ func TestRunSingle_EnumScope_ReturnsTheGateVerdict(t *testing.T) {
 	}
 }
 
+// TestRunSingle_EnumRoutesScope_PassesGapsOnlyThrough verifies the route
+// half of R-ENUM is dispatched to its own rule with -gaps-only passed on.
+func TestRunSingle_EnumRoutesScope_PassesGapsOnlyThrough(t *testing.T) {
+	original := enumRoutesRun
+	t.Cleanup(func() { enumRoutesRun = original })
+	enumRoutesRun = func(_ string, opts enums.RouteOptions) ([]byte, bool, error) {
+		if !opts.GapsOnly {
+			t.Errorf("enums.RunRoutes GapsOnly = false, want the flag passed through")
+		}
+		return []byte("{}\n"), true, nil
+	}
+	content, clean, err := runSingle(scopeEnumRoutes, options{gapsOnly: true})
+	if err != nil || !clean || string(content) != "{}\n" {
+		t.Fatalf("runSingle(enum-routes) = %q/%v/%v, want the seam's report and verdict", content, clean, err)
+	}
+}
+
 // TestParseScope covers the happy and error paths of -scope parsing in one
 // table: explicit/keyword/empty expansion to all three, single scope,
 // deduplication, whitespace trimming, and rejection of unknown/garbage values
@@ -597,6 +635,7 @@ func TestParseScope(t *testing.T) {
 		{name: "single scope", input: "structs", wantCount: 1, wantFirst: "structs"},
 		{name: "sdk scope", input: "sdk", wantCount: 1, wantFirst: "sdk"},
 		{name: "enums scope", input: "enums", wantCount: 1, wantFirst: "enums"},
+		{name: "enum-routes scope", input: "enum-routes", wantCount: 1, wantFirst: "enum-routes"},
 		{name: "grants scope", input: "grants", wantCount: 1, wantFirst: "grants"},
 		{name: "deduplicates repeats", input: "structs,structs,actions,actions", wantCount: 2},
 		{name: "trims whitespace", input: " structs , actions , enums ", wantCount: 3},

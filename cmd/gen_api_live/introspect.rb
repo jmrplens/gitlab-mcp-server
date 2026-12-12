@@ -91,7 +91,13 @@ require "set"
 # serve it to a fine-grained token, while in version 6 the same absence meant
 # "not recorded"; a reader taking one for the other would count every route
 # that authenticates as a public read again.
-SCHEMA_VERSION = 7
+#
+# Version 8 records the `values:` Grape declares on a param, as a finite set
+# or, where it is not one, as a rule. In version 8 a param without either takes
+# any value of its type, while in version 7 the same absence meant "not
+# recorded"; a reader taking one for the other would hold no published enum to
+# anything and find every one agreeing with GitLab.
+SCHEMA_VERSION = 8
 
 # ---------------------------------------------------------------------------
 # Entities
@@ -371,8 +377,40 @@ def params_of(route)
       entry["type"] = spec[:type].to_s if spec[:type]
       entry["default"] = default_of(spec[:default]) unless spec[:default].nil?
       entry["desc"] = squeeze(spec[:desc].to_s)[0, 200] if spec[:desc]
+      entry.merge!(values_of(spec[:values])) if spec.key?(:values)
     end
     out[name.to_s] = entry
+  end
+end
+
+# values_of records what Grape's `values:` admits for a param. Grape refuses a
+# request carrying any other value with a 400 before the endpoint runs, so this
+# is the set a published enum is held to.
+#
+# A finite set is recorded as its values' text, in the order GitLab wrote them;
+# Grape keeps `values: { value: [...], message: ... }` as the hash, and the set
+# is its :value. A range is recorded as a rule by its bounds. A lambda is
+# recorded as a rule by where it was written and never called: the ten at
+# 19.6.1 read the instance's own configuration (the repository storages, the
+# Geo replicables), so what one boot answers is that boot's, not GitLab's. Any
+# other shape is recorded as a rule by its class, so it is seen rather than
+# dropped.
+def values_of(values)
+  values = values[:value] if values.is_a?(Hash) && values.key?(:value)
+  case values
+  when Array, Set
+    # An empty set admits nothing, which the record could not say as a list
+    # its reader drops when empty.
+    values.empty? ? { "values_rule" => "(an empty set)" } : { "values" => values.map(&:to_s) }
+  when Range
+    { "values_rule" => values.inspect }
+  when Proc
+    file, line = values.source_location
+    { "values_rule" => file ? "(computed per request, #{repo_relative(file)}:#{line})" : "(computed per request)" }
+  when nil
+    {}
+  else
+    { "values_rule" => "(#{values.class})" }
   end
 end
 

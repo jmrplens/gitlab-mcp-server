@@ -24,4 +24,16 @@
 // Like the sdk scope this rule is a gate, with a table of exemptions each
 // carrying a reason, and an exemption that no longer matches a field or a gap
 // is itself a finding.
+//
+// The SDK half is blind wherever client-go models a field as a plain string,
+// which is where most of the enums a model is handed live (`sort` and
+// `order_by` on every list). The route half (-scope=enum-routes, RunRoutes)
+// reads GitLab's own declaration instead: the live record, from schema 8,
+// keeps the set each param's Grape `values:` admits, and each string enum an
+// input publishes is held to the set of every route the request record says
+// the action sends it to. A difference is a finding unless route_declarations.go
+// answers it, as tracked with the issue that fixes it, deliberate with its
+// reason, or a route the field is not what the action sends; a declaration
+// that answers nothing is a finding too. It reads the committed request
+// record, so CI defers it with R-GRANT while the SDK half is never deferred.
 package enums

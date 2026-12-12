@@ -165,6 +165,7 @@ func runCheck(dir string, now time.Time) error {
 	problems = append(problems, authorizationProblems(doc)...)
 	problems = append(problems, keysetProblems(doc)...)
 	problems = append(problems, authenticationProblems(doc)...)
+	problems = append(problems, valuesProblems(doc)...)
 	problems = append(problems, countProblems(doc)...)
 	problems = append(problems, provenance.Problems(provenance.Subject{
 		Noun: "live API record",
@@ -179,9 +180,9 @@ func runCheck(dir string, now time.Time) error {
 	return nil
 }
 
-// report prints the provenance, the fine-grained figures, the keyset count and
-// the authentication count, the four lines a person reading a regeneration or
-// a gate needs to judge the record.
+// report prints the provenance, the fine-grained figures, the keyset count,
+// the authentication count and the values count, the five lines a person
+// reading a regeneration or a gate needs to judge the record.
 //
 // A public set the introspection could not evaluate is said here rather than
 // refused: a record without one is a legitimate record, and every reader then
@@ -192,6 +193,7 @@ func report(doc apilive.Document) {
 	fmt.Printf("gen_api_live: %s\n", doc.Source.AuthorizationCounts)
 	fmt.Printf("gen_api_live: %s\n", keysetSummary(doc))
 	fmt.Printf("gen_api_live: %s\n", authenticationSummary(doc))
+	fmt.Printf("gen_api_live: %s\n", valuesSummary(doc))
 	if doc.Granular != nil && doc.Granular.PublicAnonymous == nil {
 		fmt.Printf("gen_api_live: no public anonymous set: %s\n", doc.Granular.PublicAnonymousError)
 	}
@@ -267,6 +269,7 @@ func countProblems(doc apilive.Document) []string {
 	figures = append(figures,
 		sourceFigure{"keyset_routes", int64(doc.Source.KeysetRoutes), int64(doc.KeysetRoutes())},
 		sourceFigure{"authenticating_routes", int64(doc.Source.AuthenticatingRoutes), int64(doc.AuthenticatingRoutes())},
+		sourceFigure{"valued_params", int64(doc.Source.ValuedParams), int64(doc.ValuedParams())},
 	)
 	var differing []string
 	for _, figure := range figures {
@@ -356,7 +359,7 @@ func runGenerate(dir string, dump dumpFrom, image string, keep bool) error {
 	doc := apilive.Document{
 		SchemaVersion: apilive.SchemaVersion,
 		Note: "What a booted GitLab says its own REST API is: every Grape entity with the fields it exposes " +
-			"and the condition each is gated by, every mounted route with its declared entity, params, " +
+			"and the condition each is gated by, every mounted route with its declared entity, params and the values each admits, " +
 			"fine-grained authorization, the places its code serves a keyset page and the place it refuses an " +
 			"anonymous request, the licensed feature table, " +
 			"the fine-grained permission vocabulary, what each GraphQL type, mutation and field demands of a " +
@@ -384,6 +387,7 @@ func runGenerate(dir string, dump dumpFrom, image string, keep bool) error {
 	doc.Source.AuthorizationCounts = doc.CountAuthorization()
 	doc.Source.KeysetRoutes = doc.KeysetRoutes()
 	doc.Source.AuthenticatingRoutes = doc.AuthenticatingRoutes()
+	doc.Source.ValuedParams = doc.ValuedParams()
 
 	if problems := floorProblems(doc); len(problems) > 0 {
 		return fmt.Errorf("refusing to write a record that is not a GitLab:\n  %s", strings.Join(problems, "\n  "))
@@ -410,6 +414,11 @@ func runGenerate(dir string, dump dumpFrom, image string, keep bool) error {
 	// hand a reader every route it lost as a public read again.
 	if problems := authenticationProblems(doc); len(problems) > 0 {
 		return fmt.Errorf("refusing to write a record whose authentication cannot be read:\n  %s", strings.Join(problems, "\n  "))
+	}
+	// And for the values half: a record without them would hold every
+	// published enum to nothing, which reads as every one agreeing with GitLab.
+	if problems := valuesProblems(doc); len(problems) > 0 {
+		return fmt.Errorf("refusing to write a record whose param values cannot be read:\n  %s", strings.Join(problems, "\n  "))
 	}
 
 	if writeErr := apilive.Write(dir, doc); writeErr != nil {
