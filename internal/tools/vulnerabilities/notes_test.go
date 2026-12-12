@@ -38,6 +38,7 @@ func TestListNotes_Success_SendsTheQueryAndPublishesThePage(t *testing.T) {
 	out, err := ListNotes(t.Context(), client, NoteListInput{
 		ProjectID: "g/p", VulnerabilityID: "gid://gitlab/Vulnerability/42",
 		ActivityFilter: "only_comments", OrderBy: "updated_at", Sort: "asc",
+		Page: 2, PerPage: 1,
 	})
 	if err != nil {
 		t.Fatalf("ListNotes() error: %v", err)
@@ -46,8 +47,13 @@ func TestListNotes_Success_SendsTheQueryAndPublishesThePage(t *testing.T) {
 		t.Errorf("request = %v, want %q", path.Load(), want)
 	}
 	got := query.Load().(map[string][]string)
-	if got["activity_filter"][0] != "only_comments" || got["order_by"][0] != "updated_at" || got["sort"][0] != "asc" {
-		t.Errorf("query = %v, want the filter, order and sort", got)
+	want := map[string]string{"activity_filter": "only_comments", "order_by": "updated_at", "sort": "asc", "page": "2", "per_page": "1"}
+	for param, value := range want {
+		t.Run(param, func(t *testing.T) {
+			if values := got[param]; len(values) != 1 || values[0] != value {
+				t.Errorf("query %s = %v, want %q", param, values, value)
+			}
+		})
 	}
 	if len(out.Notes) != 1 || out.Notes[0].ID != 100 || !out.Notes[0].Internal || out.Pagination.NextPage != 3 {
 		t.Errorf("ListNotes() = %+v, want note 100 and a next page", out)
@@ -78,21 +84,22 @@ func TestNotes_Success(t *testing.T) {
 		w.WriteHeader(http.StatusNoContent)
 	})
 	client := testutil.NewTestClient(t, mux)
-	internal := true
 
 	got, err := GetNote(t.Context(), client, NoteGetInput{ProjectID: "42", VulnerabilityID: "7", NoteID: 100})
 	if err != nil || got.ID != 100 || got.Body != "Looks real" {
 		t.Fatalf("GetNote() = %+v, %v; want note 100", got, err)
 	}
-	if _, err = CreateNote(t.Context(), client, NoteCreateInput{ProjectID: "42", VulnerabilityID: "7", Body: "Looks real", Internal: &internal, CreatedAt: "2026-01-02T03:04:05Z"}); err != nil {
+	if _, err = CreateNote(t.Context(), client, NoteCreateInput{ProjectID: "42", VulnerabilityID: "7", Body: "Looks real", CreatedAt: "2026-01-02T03:04:05Z"}); err != nil {
 		t.Fatalf("CreateNote() error: %v", err)
 	}
 	var sent map[string]any
 	if err = json.Unmarshal([]byte(createBody.Load().(string)), &sent); err != nil {
 		t.Fatalf("create body: %v", err)
 	}
-	if sent["body"] != "Looks real" || sent["internal"] != true || sent["created_at"] != "2026-01-02T03:04:05Z" {
-		t.Errorf("create body = %v, want the body, the internal flag and the date", sent)
+	// A vulnerability cannot hold an internal note, so the create sends no
+	// internal flag and no deprecated confidential one.
+	if len(sent) != 2 || sent["body"] != "Looks real" || sent["created_at"] != "2026-01-02T03:04:05Z" {
+		t.Errorf("create body = %v, want the body and the date alone", sent)
 	}
 	if _, err = UpdateNote(t.Context(), client, NoteUpdateInput{ProjectID: "42", VulnerabilityID: "7", NoteID: 100, Body: "Edited"}); err != nil {
 		t.Fatalf("UpdateNote() error: %v", err)

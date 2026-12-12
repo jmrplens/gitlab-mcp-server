@@ -340,7 +340,7 @@ var vulnerabilityActionMeta = map[string]vulnerabilityActionMetaEntry{
 		description: "Get one note of a vulnerability. Returns: the note with author, body, flags and timestamps. See also: gitlab_vulnerability_note_list, gitlab_vulnerability_note_update.",
 	},
 	toolVulnNoteCreate: {
-		usage:       "Comment on a vulnerability. Set internal=true for a note only project members see. created_at backdates it and needs administrator or owner rights. " + vulnerabilityRESTIDGuidanceNumber,
+		usage:       "Comment on a vulnerability. GitLab keeps no internal notes on a vulnerability, so every note is visible to whoever can read the vulnerability. created_at backdates it and needs administrator or owner rights. " + vulnerabilityRESTIDGuidanceNumber,
 		aliases:     []string{"comment on vulnerability", "add vulnerability note", "post vulnerability comment", "annotate vulnerability"},
 		related:     []string{actionVulnNoteList, actionVulnGet},
 		description: "Add a note to a vulnerability. Returns: the created note with ID, author, body and flags. See also: gitlab_vulnerability_note_list, gitlab_get_vulnerability.",
