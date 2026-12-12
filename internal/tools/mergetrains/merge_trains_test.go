@@ -1373,9 +1373,11 @@ func TestListProjectMergeTrains_PageAndPerPage_ReachTheQuery(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	for key, want := range map[string]string{"page": "3", "per_page": "25"} {
-		if got, sent := recorder.Param(key); !sent || got != want {
-			t.Errorf("query %s = %q (sent %t), want %q", key, got, sent, want)
-		}
+		t.Run(key, func(t *testing.T) {
+			if got, sent := recorder.Param(key); !sent || got != want {
+				t.Errorf("query %s = %q (sent %t), want %q", key, got, sent, want)
+			}
+		})
 	}
 }
 
@@ -1389,8 +1391,10 @@ func TestListMergeRequestInMergeTrain_PageAndPerPage_ReachTheQuery(t *testing.T)
 		t.Fatalf("unexpected error: %v", err)
 	}
 	for key, want := range map[string]string{"page": "3", "per_page": "25"} {
-		if got, sent := recorder.Param(key); !sent || got != want {
-			t.Errorf("query %s = %q (sent %t), want %q", key, got, sent, want)
-		}
+		t.Run(key, func(t *testing.T) {
+			if got, sent := recorder.Param(key); !sent || got != want {
+				t.Errorf("query %s = %q (sent %t), want %q", key, got, sent, want)
+			}
+		})
 	}
 }

@@ -2427,19 +2427,7 @@ func TestPipelineList_EveryOfferedFilter_ReachesTheQuery(t *testing.T) {
 		"updated_after": "2026-06-01T00:00:00Z", "updated_before": "2026-12-31T00:00:00Z",
 		"page": "2", "per_page": "50",
 	}
-	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodGet || r.URL.Path != pathProjectPipelines {
-			http.NotFound(w, r)
-			return
-		}
-		q := r.URL.Query()
-		for key, value := range want {
-			if got := q.Get(key); got != value {
-				t.Errorf("query %s = %q, want %q", key, got, value)
-			}
-		}
-		testutil.RespondJSON(w, http.StatusOK, `[]`)
-	}))
+	client, recorder := testutil.RecordQueries(t, `[]`)
 
 	_, err := List(context.Background(), client, ListInput{
 		ProjectID: "42", Scope: "finished", Status: statusSuccess, Source: "push", Ref: "main",
@@ -2450,5 +2438,15 @@ func TestPipelineList_EveryOfferedFilter_ReachesTheQuery(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatalf("List() unexpected error: %v", err)
+	}
+	if got := recorder.Path(); got != pathProjectPipelines {
+		t.Fatalf("path = %q, want %q", got, pathProjectPipelines)
+	}
+	for key, value := range want {
+		t.Run(key, func(t *testing.T) {
+			if got, sent := recorder.Param(key); !sent || got != value {
+				t.Errorf("query %s = %q (sent %t), want %q", key, got, sent, value)
+			}
+		})
 	}
 }
