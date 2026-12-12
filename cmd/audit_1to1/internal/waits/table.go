@@ -957,17 +957,22 @@ var upstreamWaits = []Entry{
 	{
 		Category: CategoryUpstream,
 		Sites:    []string{"projectimportexport.sendJSON", "projectimportexport.RelationsExportDownload", "projectimportexport.RelationImport"},
-		Predicates: []Predicate{
-			NoMethodFor{Route: "POST /projects/:/export_relations"},
-			NoMethodFor{Route: "GET /projects/:/export_relations/status"},
-			NoMethodFor{Route: "GET /projects/:/export_relations/download"},
-			NoMethodFor{Route: "POST /projects/import-relation"},
-			NoMethodFor{Route: "GET /projects/:/relation-imports"},
-			NoMethodFor{Route: "POST /projects/remote-import"},
-			NoMethodFor{Route: "POST /projects/remote-import-s3"},
-			NoMethodFor{Route: "POST /projects/:/import/git"},
-		},
-		Reason: "client-go models a project's export and its import from a file and none of its relations export, its relation import, its import from a URL or an S3 bucket nor the import of a Git repository into it, so the project.relations_export_*, relation_import*, import_from_url, import_from_s3 and import_git actions send each request through NewRequest, the relation import's archive through UploadRequest",
+		Predicates: slices.Concat(
+			[]Predicate{
+				NoMethodFor{Route: "POST /projects/:/export_relations"},
+				NoMethodFor{Route: "GET /projects/:/export_relations/status"},
+				NoMethodFor{Route: "GET /projects/:/export_relations/download"},
+				NoMethodFor{Route: "POST /projects/import-relation"},
+				NoMethodFor{Route: "GET /projects/:/relation-imports"},
+				NoMethodFor{Route: "POST /projects/remote-import"},
+				NoMethodFor{Route: "POST /projects/remote-import-s3"},
+				NoMethodFor{Route: "POST /projects/:/import/git"},
+			},
+			lacksKeys("ImportFileOptions",
+				"namespace_id", "namespace_path", "url", "region", "bucket_name", "file_key", "access_key_id", "secret_access_key"),
+		),
+		Reason: "client-go models a project's export and its import from a file and none of its relations export, its relation import, its import from a URL or an S3 bucket nor the import of a Git repository into it, so the project.relations_export_*, relation_import*, import_from_url, import_from_s3 and import_git actions send each request through NewRequest, the relation import's archive through UploadRequest. " +
+			"The two remote imports take the params the import from a file does (lib/api/project_import.rb), so their bodies embed ImportFileOptions and carry beside it the namespace_id and namespace_path it does not model and their own source: url, or the bucket's region, bucket_name, file_key, access_key_id and secret_access_key",
 	},
 	{
 		Category:   CategoryUpstream,

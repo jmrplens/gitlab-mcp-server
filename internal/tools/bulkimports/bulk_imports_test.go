@@ -7,12 +7,16 @@
 package bulkimports
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
+	"net/url"
+	"reflect"
 	"strings"
 	"sync/atomic"
 	"testing"
 
+	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
@@ -335,6 +339,56 @@ func TestList_OK(t *testing.T) {
 	}
 	if out.Migrations[0].ID != 1 || out.Migrations[1].ID != 2 {
 		t.Errorf("unexpected ids: %+v", out.Migrations)
+	}
+}
+
+// TestBulkImportLists_SendEveryParamTheInputOffers holds the migration list
+// and both entity lists, across every import and of one, to sending each
+// param their input offers in the query, under the name GitLab declares and
+// with the value given: the status filter, the order, and the page and page
+// size.
+func TestBulkImportLists_SendEveryParamTheInputOffers(t *testing.T) {
+	page := toolutil.PaginationInput{Page: 2, PerPage: 5}
+	want := url.Values{
+		"status": {"finished"}, "order_by": {"created_at"}, "sort": {"asc"}, "page": {"2"}, "per_page": {"5"},
+	}
+	lists := []struct {
+		name, path string
+		call       func(context.Context, *gitlabclient.Client) error
+	}{
+		{name: "migrations", path: "/api/v4/bulk_imports", call: func(ctx context.Context, client *gitlabclient.Client) error {
+			_, err := List(ctx, client, ListInput{Status: "finished", OrderBy: "created_at", Sort: "asc", PaginationInput: page})
+			return err
+		}},
+		{name: "entities of every import", path: "/api/v4/bulk_imports/entities", call: func(ctx context.Context, client *gitlabclient.Client) error {
+			_, err := ListEntities(ctx, client, ListEntitiesInput{Status: "finished", OrderBy: "created_at", Sort: "asc", PaginationInput: page})
+			return err
+		}},
+		{name: "entities of one import", path: "/api/v4/bulk_imports/55/entities", call: func(ctx context.Context, client *gitlabclient.Client) error {
+			_, err := ListEntities(ctx, client, ListEntitiesInput{BulkImportID: 55, Status: "finished", OrderBy: "created_at", Sort: "asc", PaginationInput: page})
+			return err
+		}},
+	}
+	for _, list := range lists {
+		t.Run(list.name, func(t *testing.T) {
+			var got atomic.Value
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				got.Store(r.URL.Path + "?" + r.URL.RawQuery)
+				testutil.RespondJSON(w, http.StatusOK, `[]`)
+			}))
+			if err := list.call(t.Context(), client); err != nil {
+				t.Fatalf("error: %v", err)
+			}
+			sent, _ := got.Load().(string)
+			path, query, _ := strings.Cut(sent, "?")
+			values, err := url.ParseQuery(query)
+			if err != nil {
+				t.Fatalf("query %q: %v", query, err)
+			}
+			if path != list.path || !reflect.DeepEqual(values, want) {
+				t.Errorf("request = %s?%s, want %s?%s", path, query, list.path, want.Encode())
+			}
+		})
 	}
 }
 
