@@ -370,6 +370,40 @@ func TestListTags_MultiPage(t *testing.T) {
 	}
 }
 
+// TestRegistryLists_PageReachesTheRequest verifies the project, group and
+// tag lists send the page and the page size they were given.
+func TestRegistryLists_PageReachesTheRequest(t *testing.T) {
+	page := toolutil.PaginationInput{Page: 2, PerPage: 5}
+	for _, testCase := range []struct {
+		name string
+		call func(*gitlabclient.Client) error
+	}{
+		{name: "project", call: func(client *gitlabclient.Client) error {
+			_, err := ListProject(t.Context(), client, ListProjectInput{ProjectID: "10", PaginationInput: page})
+			return err
+		}},
+		{name: "group", call: func(client *gitlabclient.Client) error {
+			_, err := ListGroup(t.Context(), client, ListGroupInput{GroupID: "5", PaginationInput: page})
+			return err
+		}},
+		{name: "tags", call: func(client *gitlabclient.Client) error {
+			_, err := ListTags(t.Context(), client, ListTagsInput{ProjectID: "10", RepositoryID: 1, PaginationInput: page})
+			return err
+		}},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				testutil.AssertQueryParam(t, r, "page", "2")
+				testutil.AssertQueryParam(t, r, "per_page", "5")
+				testutil.RespondJSON(w, http.StatusOK, `[]`)
+			}))
+			if err := testCase.call(client); err != nil {
+				t.Fatalf("%s: %v", testCase.name, err)
+			}
+		})
+	}
+}
+
 // ---------------------------------------------------------------------------
 // DeleteTag
 // ---------------------------------------------------------------------------.

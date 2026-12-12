@@ -20,9 +20,13 @@ const policyAnswer = `{"group_id":7,"next_run_at":"2026-11-09T00:00:00.000Z","la
 // TestCleanupPolicy_EveryAction_SendsItsRoute asserts the method, path and
 // body each cleanup policy action sends.
 func TestCleanupPolicy_EveryAction_SendsItsRoute(t *testing.T) {
-	enabled, cadence, keep, notify := true, int64(7), int64(30), false
-	fields := CleanupPolicyFields{Enabled: &enabled, Cadence: &cadence, KeepNDaysAfterDownload: &keep, NotifyOnSuccess: &notify}
-	body := map[string]any{"enabled": true, "cadence": float64(7), "keep_n_days_after_download": float64(30), "notify_on_success": false}
+	enabled, cadence, keep, notify, notifyFailure := true, int64(7), int64(30), false, true
+	fields := CleanupPolicyFields{
+		Enabled: &enabled, Cadence: &cadence, KeepNDaysAfterDownload: &keep, NotifyOnSuccess: &notify, NotifyOnFailure: &notifyFailure,
+	}
+	body := map[string]any{
+		"enabled": true, "cadence": float64(7), "keep_n_days_after_download": float64(30), "notify_on_success": false, "notify_on_failure": true,
+	}
 	path := "/api/v4/groups/top%2Fsub/-/virtual_registries/cleanup/policy"
 	runRouteCases(t, []routeCase{
 		{

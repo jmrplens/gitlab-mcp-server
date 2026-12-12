@@ -1410,10 +1410,12 @@ func TestPublish_SelectAndURL(t *testing.T) {
 	for _, testCase := range []struct {
 		name    string
 		select_ string
+		status  string
 		want    string
 	}{
 		{name: "default", want: "select=package_file"},
 		{name: "given", select_: "package_file_details", want: "select=package_file_details"},
+		{name: "hidden", status: "hidden", want: "status=hidden"},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
 			var query string
@@ -1428,6 +1430,7 @@ func TestPublish_SelectAndURL(t *testing.T) {
 				FileName:       testFileName,
 				ContentBase64:  testBase64Content,
 				Select:         testCase.select_,
+				Status:         testCase.status,
 			})
 			if err != nil {
 				t.Fatalf("Publish: %v", err)
@@ -1750,6 +1753,40 @@ func TestPackages_PaginationComesFromTheResponseHeaders(t *testing.T) {
 			}
 			if got != want {
 				t.Errorf("pagination = %+v, want %+v", got, want)
+			}
+		})
+	}
+}
+
+// TestPackages_PageReachesTheRequest verifies the three lists send the page
+// and the page size they were given.
+func TestPackages_PageReachesTheRequest(t *testing.T) {
+	page := toolutil.PaginationInput{Page: 2, PerPage: 5}
+	for _, testCase := range []struct {
+		name string
+		call func(*gitlabclient.Client) error
+	}{
+		{name: "list", call: func(client *gitlabclient.Client) error {
+			_, err := List(t.Context(), client, ListInput{ProjectID: "42", PaginationInput: page})
+			return err
+		}},
+		{name: "group_list", call: func(client *gitlabclient.Client) error {
+			_, err := GroupList(t.Context(), client, GroupListInput{GroupID: "7", PaginationInput: page})
+			return err
+		}},
+		{name: "file_list", call: func(client *gitlabclient.Client) error {
+			_, err := FileList(t.Context(), client, FileListInput{ProjectID: "42", PackageID: "10", PaginationInput: page})
+			return err
+		}},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				testutil.AssertQueryParam(t, r, "page", "2")
+				testutil.AssertQueryParam(t, r, "per_page", "5")
+				testutil.RespondJSON(w, http.StatusOK, `[]`)
+			}))
+			if err := testCase.call(client); err != nil {
+				t.Fatalf("%s: %v", testCase.name, err)
 			}
 		})
 	}
