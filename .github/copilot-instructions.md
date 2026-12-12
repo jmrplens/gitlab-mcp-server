@@ -82,7 +82,7 @@ gitlab-mcp-server/
 │   ├── subscriptions/      # resources/subscribe: polled watchers, leases (ADR-0015)
 │   ├── tenancy/            # Tenant policy register (ADR-0023): keys and mint costs, one row per decision, values, Validate; decides, never enforces
 │   ├── telemetry/, mcpotel/ # OpenTelemetry export and MCP instrumentation
-│   ├── clientcompat/, gatewaycompat/, cachehints/, capguard/ # Per-client and gateway compatibility, cache hints, capability guard
+│   ├── gatewaycompat/, cachehints/, capguard/ # Gateway compatibility, cache hints, capability guard
 │   ├── toolutil/           # Shared tool utilities (errors, pagination, markdown, logging)
 │   ├── graphqlschema/      # Pinned GitLab GraphQL schemas, gitlab.com's and the release's (SDL embedded as text + provenance) and Validate()
 │   ├── testutil/           # Shared test helpers (NewTestClient, RespondJSON); NewTestClient validates every GraphQL document against the pinned schema; netfixture/ is the dead endpoint and the stoppable server a test uses instead of a closed httptest server; docblocks/ reads a block a site page prints by its e2e=<case> fence key

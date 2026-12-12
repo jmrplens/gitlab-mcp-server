@@ -253,10 +253,38 @@ func TestRetiredEnvUses_SplitsByWhatIgnoringOneWouldCost(t *testing.T) {
 			env:      map[string]string{"DISCOVERY_RATE_LIMIT_RPS": "5", "DISCOVERY_RATE_LIMIT_BURST": "50"},
 			wantWarn: 0,
 		},
+		{
+			// Issue 1404 removed the setting altogether: its prefixed name is
+			// reported as removed, never as a name to rename into.
+			name:        "a removed setting under its prefixed name is a warning that says to remove it",
+			env:         map[string]string{EnvPrefix + "CLIENT_COMPAT": "off"},
+			wantWarn:    1,
+			wantMention: []string{EnvPrefix + "CLIENT_COMPAT is no longer read (removed in 3.9.0): ", "issue 1404", "remove it"},
+		},
+		{
+			// The bare spelling stopped being read in 3.1.0, six releases
+			// before the setting, so its line dates the spelling by that
+			// release and names the setting's removal beside it.
+			name:     "a removed setting under the spelling it lost in 3.1.0 names both removals",
+			env:      map[string]string{"CLIENT_COMPAT": "auto"},
+			wantWarn: 1,
+			wantMention: []string{
+				"CLIENT_COMPAT is no longer read (removed in 3.1.0, and the setting in 3.9.0): ",
+				"issue 1404", "remove it",
+			},
+		},
+		{
+			name:     "both spellings of a removed setting are each reported",
+			env:      map[string]string{EnvPrefix + "CLIENT_COMPAT": "auto", "CLIENT_COMPAT": "off"},
+			wantWarn: 2,
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			for _, name := range PrefixedEnvNames() {
 				absentForTest(t, RetiredEnvName(name), EnvPrefix+name)
+			}
+			for _, removed := range RemovedSettings() {
+				absentForTest(t, EnvPrefix+removed.Name, removed.OldSpelling)
 			}
 			for name, value := range tc.env {
 				t.Setenv(name, value)
@@ -282,20 +310,58 @@ func TestRetiredEnvUses_SplitsByWhatIgnoringOneWouldCost(t *testing.T) {
 
 // TestHadOldSpelling_HoldsTheSettings300ReadAndNoOthers pins the settings an
 // old spelling is looked for under to the twenty-eight 3.0.0 read, every one
-// of them still a setting this server defines. The list is closed: no setting
-// added since ever answered to another name, so a twenty-ninth entry would
-// report a name nobody's deployment was ever configured with, and a setting
-// dropped from the server would leave an entry telling an operator to rename
-// a variable into one nothing reads.
+// of them still a setting this server defines or one it removed since. The
+// list is closed: no setting added since ever answered to another name, so a
+// further entry would report a name nobody's deployment was ever configured
+// with. A setting dropped from the server leaves the list for
+// [removedSettings], since an entry here would tell an operator to rename a
+// variable into one nothing reads.
 func TestHadOldSpelling_HoldsTheSettings300ReadAndNoOthers(t *testing.T) {
-	if len(hadOldSpelling) != 28 {
-		t.Errorf("hadOldSpelling holds %d settings, want the 28 that 3.0.0 read", len(hadOldSpelling))
+	var removedWithOldSpelling int
+	for _, removed := range RemovedSettings() {
+		if removed.OldSpelling != "" {
+			removedWithOldSpelling++
+		}
+	}
+	if got := len(hadOldSpelling) + removedWithOldSpelling; got != 28 {
+		t.Errorf("hadOldSpelling holds %d settings and %d removed ones kept their old spelling, %d in all; want the 28 that 3.0.0 read",
+			len(hadOldSpelling), removedWithOldSpelling, got)
 	}
 	names := PrefixedEnvNames()
 	for _, name := range hadOldSpelling {
 		t.Run(name, func(t *testing.T) {
 			if !slices.Contains(names, name) {
 				t.Errorf("%s has an old spelling looked for, but it is not a setting this server defines", name)
+			}
+		})
+	}
+}
+
+// TestRemovedSettings_AreNoLongerSettings holds each removed setting to being
+// gone: off the list of names this server reads, off the list of old spellings
+// that point at a replacement, and out of the settings table the reference
+// pages and the flags are built from. A removed setting still on any of them
+// would be read, renamed into or documented while the startup report says
+// nothing reads it.
+func TestRemovedSettings_AreNoLongerSettings(t *testing.T) {
+	for _, removed := range RemovedSettings() {
+		t.Run(removed.Name, func(t *testing.T) {
+			if slices.Contains(PrefixedEnvNames(), removed.Name) {
+				t.Errorf("%s is removed and still on prefixedNames", removed.Name)
+			}
+			if slices.Contains(hadOldSpelling, removed.Name) {
+				t.Errorf("%s is removed and still on hadOldSpelling, which tells an operator to rename it", removed.Name)
+			}
+			if _, ok := SettingForFlag(removed.Flag); ok {
+				t.Errorf("-%s is removed and still a row of the settings table", removed.Flag)
+			}
+			for _, row := range Settings() {
+				if row.Variable == EnvPrefix+removed.Name {
+					t.Errorf("%s%s is removed and still a row of the settings table", EnvPrefix, removed.Name)
+				}
+			}
+			if line := removed.FlagLine(); !strings.HasPrefix(line, "--"+removed.Flag+" is no longer read (removed in "+removed.RemovedIn+")") {
+				t.Errorf("FlagLine() = %q, want it to name --%s and the release that removed it", line, removed.Flag)
 			}
 		})
 	}

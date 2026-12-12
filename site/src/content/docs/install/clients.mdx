@@ -692,7 +692,7 @@ client_id = "YOUR_GITLAB_APPLICATION_ID"
 
 What else to know about Codex:
 
-- The server recognizes a Codex session from the client name it reports and rounds the fractional `priority` of content annotations to `0` or `1`, which the Codex builds bundled with ChatGPT.app require. Everything else is delivered unchanged, and `GITLAB_MCP_CLIENT_COMPAT=off` turns the rewrite off ([Per-client compatibility profiles](/gitlab-mcp-server/compatibility/#per-client-compatibility-profiles)). Over HTTP, a Codex speaking protocol 2025-11-25 or earlier to the default stateless transport reports no client name on the calls after `initialize`, since each one is a session of its own, so the server recognizes those calls by the `codex-mcp-client/` User-Agent Codex sends on every request instead.
+- Use Codex 0.163.0 or later, which reads the fractional `priority` of content annotations; the ChatGPT.app released on 2026-12-11 bundles Codex 0.177.1. An older Codex fails every successful tool call with `Unexpected response type`, so update it ([OpenAI Codex and fractional priorities](/gitlab-mcp-server/compatibility/#openai-codex-and-fractional-priorities)).
 - When a result carries `structuredContent`, Codex hands its model only that JSON and drops the Markdown content blocks ([openai/codex#10334](https://github.com/openai/codex/issues/10334)).
 - Keep `GITLAB_MCP_META_PARAM_SCHEMA` at its `opaque` default: Codex trims tool schemas larger than about 5 KB.
 - In its default protocol mode Codex reads only the first page of `tools/list`. The server lists up to 2000 tools per page, more than its largest catalog, so every tool surface arrives in one page.
@@ -880,5 +880,5 @@ Write the header with no space after the colon and keep the space inside the var
 - [OAuth application](/gitlab-mcp-server/operations/oauth-app/): creating the GitLab application, its redirect URIs and its scopes.
 - [HTTP Server Mode](/gitlab-mcp-server/operations/http-server/): starting the server for HTTP clients, both authentication modes, and the `GITLAB-URL` header.
 - [Configuration](/gitlab-mcp-server/configuration/): every environment variable and flag, and the order they are read in.
-- [Compatibility](/gitlab-mcp-server/compatibility/): the client compatibility profile and tool-count limits.
+- [Compatibility](/gitlab-mcp-server/compatibility/): what each client reads and its tool-count limits.
 - [RFC 9728: OAuth 2.0 Protected Resource Metadata](https://datatracker.ietf.org/doc/html/rfc9728), the specification behind `--auth-mode=oauth`, and the [MCP authorization specification](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization).

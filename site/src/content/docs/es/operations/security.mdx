@@ -537,9 +537,9 @@ Dos destinos no los elige el operador: una instancia que quien llama nombra en `
 
 Un destino rechazado no envía nada a la dirección. Una llamada a herramienta rechazada en el dialer lo dice en su error. Una dirección privada rechazada nombra `--allow-private-instances`; una dirección de metadatos de la nube rechazada no nombra ninguna opción, porque ninguna la permite, y dice que se revise adónde apuntaba la URL de la instancia o la redirección. [Modo servidor HTTP](/gitlab-mcp-server/es/operations/http-server/) tiene la receta para un despliegue local contra un GitLab en la misma máquina.
 
-## Dos cláusulas de MCP que el servidor cumple en parte
+## Cómo cumple el servidor dos cláusulas de MCP
 
-La especificación de MCP (revisión 2026-07-28) tiene un único límite obligatorio y una nota sobre `clientInfo` que este servidor cumple solo en parte. Dónde se sitúa en cada una se decidió en el [issue 959](https://github.com/jmrplens/gitlab-mcp-server/issues/959).
+La especificación de MCP (revisión 2026-07-28) tiene un único límite obligatorio, que este servidor cumple en parte, y una nota sobre `clientInfo`, que cumplió en parte hasta la 3.9.0 y cumple entera desde entonces. Dónde se sitúa en cada una se decidió en el [issue 959](https://github.com/jmrplens/gitlab-mcp-server/issues/959), y la segunda la cerró el [issue 1404](https://github.com/jmrplens/gitlab-mcp-server/issues/1404).
 
 ### Limitar la frecuencia de invocación de herramientas
 
@@ -579,12 +579,9 @@ El limitador se suma a tres defensas y no sustituye a ninguna: los propios lími
 
 ### Comportamiento elegido a partir de `clientInfo`
 
-La especificación dice que el `clientInfo` que envía un cliente lo declara el propio cliente, y que las implementaciones "SHOULD NOT use them to change the behavior of the client or server, and SHOULD NOT rely on them for security decisions" ([basic](https://modelcontextprotocol.io/specification/2026-07-28/basic)). El servidor cumple la segunda mitad. Se aparta de la primera a propósito y en un único sitio: el [perfil de Codex](/gitlab-mcp-server/es/compatibility/), que escribe las prioridades de las anotaciones como 0 o 1 para una sesión cuyo `clientInfo` nombra Codex, porque las builds de Codex incluidas en ChatGPT.app fallan con cualquier resultado que lleve una prioridad fraccionaria.
+La especificación dice que el `clientInfo` que envía un cliente lo declara el propio cliente, y que las implementaciones "SHOULD NOT use them to change the behavior of the client or server, and SHOULD NOT rely on them for security decisions" ([basic](https://modelcontextprotocol.io/specification/2026-07-28/basic)). El servidor cumple las dos mitades: nada de lo que sirve depende del `clientInfo` que declara un cliente, y tampoco quién es un cliente ni qué puede hacer, que salen de la credencial de cada petición.
 
-- Lee el `clientInfo` de la sesión siempre que lo haya: stdio en cualquiera de las dos épocas del protocolo, HTTP con `--stateless=false` y cualquier sesión en 2026-07-28, cuyas peticiones lo llevan cada una. Un cliente Codex en 2025-11-25 o anterior contra el transporte HTTP sin estado por defecto no tiene ninguno, porque allí cada POST es una sesión propia que nunca vio el `initialize`, así que para ese caso el perfil lee otra etiqueta declarada por el propio cliente, un User-Agent que empiece por `codex-mcp-client/`, que el cliente MCP de Codex envía en cada petición ([issue 1043](https://github.com/jmrplens/gitlab-mcp-server/issues/1043)). Eso amplía la desviación sin cambiar su naturaleza: la cabecera solo se lee cuando falta `clientInfo`, y solo para ese mismo número.
-- Cambia cómo se escribe un número y nada de lo que lee un modelo, y nunca decide quién es un cliente ni qué puede hacer: la identidad sale de la credencial de cada petición.
-- `GITLAB_MCP_CLIENT_COMPAT=off` lo desactiva, y entonces todos los clientes reciben la misma respuesta.
-- Se retira cuando esté ampliamente desplegada una versión de Codex construida sobre una release de `rmcp` que lleve el arreglo, no solo cuando se publique; el [perfil de Codex](/gitlab-mcp-server/es/compatibility/#qué-cambia-el-perfil-de-codex) describe cada paso que tiene que darse antes.
+Hasta la 3.9.0 se apartaba de la primera a propósito y en un único sitio: un perfil que escribía las prioridades de las anotaciones como 0 o 1 para una sesión cuyo `clientInfo`, o si no lo tenía cuyo User-Agent ([issue 1043](https://github.com/jmrplens/gitlab-mcp-server/issues/1043)), nombraba a OpenAI Codex, porque las versiones de Codex anteriores a la 0.163.0 fallan con cualquier resultado que lleve una prioridad fraccionaria. Se mantuvo hasta que el arreglo llegó al Codex que incluye ChatGPT.app, cuyos usuarios no eligen su versión, y se retiró cuando llegó: la ChatGPT.app 26.1209, publicada el 2026-12-11 para macOS y Windows, incluye Codex 0.177.1. [Compatibilidad](/gitlab-mcp-server/es/compatibility/#openai-codex-y-las-prioridades-fraccionarias) explica qué hace ahora un Codex anterior.
 
 ## Verificación de la integridad del release
 

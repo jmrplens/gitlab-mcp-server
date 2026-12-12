@@ -193,9 +193,9 @@ The next steps are written into both parts so that a client reading either one g
 
 What the others do is not established. Claude Desktop is closed source and the reports of what it reads disagree; the code of opencode, Goose and Cline was not followed as far as the request each sends its model; and Windsurf, JetBrains AI Assistant, Kiro and GitHub Copilot CLI publish neither code nor a statement.
 
-The `audience` annotation does not change what Codex, Claude Code and VS Code read, which is why the next steps are in the JSON too ([OpenAI Codex](/gitlab-mcp-server/install/clients/#openai-codex)). A client that reads `structuredContent` is handed every field GitLab sent; a client that reads the Markdown is handed the card or the table, which writes an address once and leaves avatars out ([Clickable links](#clickable-links)). One more client behaviour is known and handled:
+The `audience` annotation does not change what Codex, Claude Code and VS Code read, which is why the next steps are in the JSON too ([OpenAI Codex](/gitlab-mcp-server/install/clients/#openai-codex)). A client that reads `structuredContent` is handed every field GitLab sent; a client that reads the Markdown is handed the card or the table, which writes an address once and leaves avatars out ([Clickable links](#clickable-links)). One more client behaviour is known:
 
-- The Codex builds bundled with ChatGPT.app refuse a fractional `priority`, so for a session that identifies itself as Codex the server rounds every priority to `0` or `1`, which puts a list's text at `0` and every other preset at `1`; `GITLAB_MCP_CLIENT_COMPAT=off` turns that off.
+- Codex releases before 0.163.0 refuse a fractional `priority` and fail every result that carries one. Every client receives the same priorities, so such a Codex has to be updated ([OpenAI Codex and fractional priorities](/gitlab-mcp-server/compatibility/#openai-codex-and-fractional-priorities)).
 
 ## Content annotations
 

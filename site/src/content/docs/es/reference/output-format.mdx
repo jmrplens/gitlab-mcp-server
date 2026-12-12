@@ -193,9 +193,9 @@ Los próximos pasos se escriben en las dos partes para que un cliente que lea cu
 
 Lo que hacen los demás no está establecido. Claude Desktop es de código cerrado y los informes sobre lo que lee se contradicen; el código de opencode, Goose y Cline no se siguió hasta la petición que cada uno envía a su modelo; y Windsurf, JetBrains AI Assistant, Kiro y GitHub Copilot CLI no publican ni su código ni una declaración.
 
-La anotación `audience` no cambia lo que leen Codex, Claude Code y VS Code, y por eso los próximos pasos están también en el JSON ([OpenAI Codex](/gitlab-mcp-server/es/install/clients/#openai-codex)). Un cliente que lee `structuredContent` recibe cada campo que envió GitLab; un cliente que lee el Markdown recibe la ficha o la tabla, que escribe una dirección una sola vez y deja fuera los avatares ([Enlaces pulsables](#enlaces-pulsables)). Hay un comportamiento de cliente más conocido y resuelto:
+La anotación `audience` no cambia lo que leen Codex, Claude Code y VS Code, y por eso los próximos pasos están también en el JSON ([OpenAI Codex](/gitlab-mcp-server/es/install/clients/#openai-codex)). Un cliente que lee `structuredContent` recibe cada campo que envió GitLab; un cliente que lee el Markdown recibe la ficha o la tabla, que escribe una dirección una sola vez y deja fuera los avatares ([Enlaces pulsables](#enlaces-pulsables)). Hay un comportamiento de cliente más conocido:
 
-- Las compilaciones de Codex que incluye ChatGPT.app rechazan una `priority` fraccionaria, así que para una sesión que se identifica como Codex el servidor redondea cada prioridad a `0` o `1`, lo que deja el texto de una lista en `0` y cualquier otro preajuste en `1`; `GITLAB_MCP_CLIENT_COMPAT=off` lo desactiva.
+- Las versiones de Codex anteriores a la 0.163.0 rechazan una `priority` fraccionaria y hacen fallar cada resultado que la lleva. Todos los clientes reciben las mismas prioridades, así que un Codex así tiene que actualizarse ([OpenAI Codex y las prioridades fraccionarias](/gitlab-mcp-server/es/compatibility/#openai-codex-y-las-prioridades-fraccionarias)).
 
 ## Anotaciones de contenido
 

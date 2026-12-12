@@ -81,7 +81,6 @@ gitlab-mcp-server/
 ├── internal/
 │   ├── cachehints/              # SEP-2549 cache hints (ttlMs/cacheScope) on MCP results
 │   ├── capguard/                # Keeps the methods answered in step with the capabilities declared
-│   ├── clientcompat/            # Per-client response compatibility profiles (GITLAB_MCP_CLIENT_COMPAT)
 │   ├── cmdutil/                 # Shared helpers for the repository commands (Must at the leaf)
 │   ├── config/                  # Configuration loading (dotenv files, flags, env vars, HTTP env overlay)
 │   ├── edition/                 # Licensing tier model (Free/Premium/Ultimate) used to gate tools

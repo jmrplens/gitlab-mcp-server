@@ -526,13 +526,14 @@ there is no pool, no gate and one tenant; it is consulted in no way that changes
 middleware order or adds a lock on the request path; and it holds nothing derived from a
 credential.
 
-## Two MCP clauses the server meets in part
+## Two MCP clauses the server was measured against
 
-MCP 2026-07-28 has one mandatory limit and one note on `clientInfo` that this server
-meets only in part. Where it stands on each was decided in
-[issue 959](https://github.com/jmrplens/gitlab-mcp-server/issues/959), and the rows they
-concern record that decision (`Decided`) in place of the findings that asked for it
-(F-19 and F-33).
+MCP 2026-07-28 has one mandatory limit, which this server meets in part, and one note on
+`clientInfo`, which it met in part until issue 1404 and meets in full since. Where it
+stands on each was decided in
+[issue 959](https://github.com/jmrplens/gitlab-mcp-server/issues/959), and `RTC-001`
+records that decision (`Decided`) in place of the finding that asked for it (F-19); the
+row that recorded it for F-33, `IDN-013`, was retired with the departure it described.
 
 **"Servers MUST: [...] Rate limit tool invocations"**
 ([server/tools](https://modelcontextprotocol.io/specification/2026-07-28/server/tools),
@@ -557,26 +558,19 @@ variable set, and none refused without it.
 **`clientInfo` "SHOULD NOT" change behavior**
 ([basic](https://modelcontextprotocol.io/specification/2026-07-28/basic)). The note says
 implementations "SHOULD NOT use them to change the behavior of the client or server, and
-SHOULD NOT rely on them for security decisions". The second half is met: identity comes
-from the credential (`INV-001`). The first is departed from on purpose: `IDN-013` writes
-annotation priorities as 0 or 1 for a session whose `clientInfo` names Codex, matched to
-Codex's own two spellings (a `codex-mcp-client` name prefix, or a `title` of exactly
-`Codex`). Its key is the session, and the session's `clientInfo` decides wherever it has
-one: stdio in either protocol era, HTTP with `--stateless=false`, and any session at
-2026-07-28, since go-sdk fills `ClientInfo` from each request's `_meta` there. A client on
-2025-11-25 or earlier over the default stateless HTTP transport has no session that saw
-`initialize`, so its session has no `clientInfo`; for that case issue 1043 decided that
-the profile falls back to a `codex-mcp-client/` prefix of the request's User-Agent, which
-Codex's MCP client sends on every Streamable HTTP request. That widens the departure to a
-second self-reported label, read only where the first is absent and for the same one
-number, and `IDN-013` records it beside issue 959; over stateless HTTP the session is the
-POST whose header is read, so the key is unchanged (`test/e2e/http` holds the fallback
-and its negatives against the binary).
-It is the workaround for a Codex build that rejects a fractional priority, it changes how
-one number is written and nothing a model reads, it never decides who a caller is or what
-it may do, `GITLAB_MCP_CLIENT_COMPAT=off` removes it, and it retires only once a Codex
-built on an rmcp carrying the fix is widely deployed, not merely released
-(<https://github.com/openai/codex/issues/38979>).
+SHOULD NOT rely on them for security decisions". Both halves are met: identity comes
+from the credential (`INV-001`), and nothing the server serves depends on the
+`clientInfo` a client reports. Until 3.9.0 the first half was departed from on purpose:
+`IDN-013` wrote annotation priorities as 0 or 1 for a session whose `clientInfo` named
+Codex, and issue 1043 widened it to a `codex-mcp-client/` User-Agent where a session had
+no `clientInfo`, because Codex releases before 0.163.0 fail every result that carries a
+fractional priority (<https://github.com/openai/codex/issues/38979>). Issue 959 kept it
+only until a Codex built on an rmcp carrying the fix was widely deployed rather than
+merely released, and issue 1404 found it was: the ChatGPT.app of 2026-12-11 bundles
+Codex 0.177.1 on macOS and on Windows. The profile, `GITLAB_MCP_CLIENT_COMPAT` and the
+row went with it; `IDN-013` is a retired id that `requirementIDs` skips and no row will
+reuse, and F-33 stays filed as issue 959's finding, answered by the decision `RTC-001`
+records.
 
 ## Validation checklist
 
@@ -975,8 +969,9 @@ issue 951 accepted that cost with the order.
 and no longer carries F-31, and neither does `HLD-010`; that bound is stated on the row
 and nowhere the register can hold it. F-19 and F-33 are answered by issue 959's decision
 that what they recorded is the server's position, stated in
-[Two MCP clauses the server meets in part](#two-mcp-clauses-the-server-meets-in-part):
-`RTC-001` and `IDN-013` record that decision and carry neither any longer. F-29 and F-30
+[Two MCP clauses the server was measured against](#two-mcp-clauses-the-server-was-measured-against):
+`RTC-001` records that decision and carries F-19 no longer, and `IDN-013`, which recorded
+it for F-33, left the register when issue 1404 retired the departure. F-29 and F-30
 are answered by issue 950. The OAuth identity cache (`ADM-005`) holds at most ten
 thousand identities, the largest pool an operator may configure, and a full cache drops
 an expired identity or, when none has expired, the one used least recently, to hold the

@@ -69,7 +69,6 @@ var prefixedNames = []string{
 	"AUTH_FAILURE_WINDOW",
 	"AUTH_MODE",
 	"CAPABILITY_SURFACE",
-	"CLIENT_COMPAT",
 	"DESCRIPTION_SUBSTITUTIONS",
 	"DISCOVERY_RATE_LIMIT_BURST",
 	"DISCOVERY_RATE_LIMIT_RPS",
@@ -159,6 +158,11 @@ func HTTPOnlyEnvUses() []string {
 	return set
 }
 
+// oldSpellingsRemovedIn is the release that stopped reading every name in
+// [hadOldSpelling] and [retiredNames], and the one each such name is reported
+// as removed in, whatever became of its setting later.
+const oldSpellingsRemovedIn = "3.1.0"
+
 // hadOldSpelling are the settings that answered to another name as well until
 // 3.1.0 removed it: the ones 3.0.0 read, and the only ones [RetiredEnvUses]
 // looks for.
@@ -171,11 +175,15 @@ func HTTPOnlyEnvUses() []string {
 // server's, and send them renaming it. The four authentication budgets are the
 // first such settings: they arrived in 3.1.0 after its removal of the old
 // spellings had landed. A setting added after them needs nothing here.
+//
+// A setting removed since leaves the list, since telling an operator to
+// rename a variable into one nothing reads would be wrong twice over; its old
+// spelling moves to [removedSettings], which reports both spellings. Of the
+// twenty-eight settings 3.0.0 read, CLIENT_COMPAT is the one gone.
 var hadOldSpelling = []string{
 	"ACTION_TIMEOUT",
 	"AUTH_MODE",
 	"CAPABILITY_SURFACE",
-	"CLIENT_COMPAT",
 	"DRAIN_DELAY",
 	"EMBEDDED_RESOURCES",
 	"EXCLUDE_TOOLS",
@@ -212,6 +220,80 @@ var retiredNames = map[string]string{
 	"SAFE_MODE":       "GITLAB_SAFE_MODE",
 	"SKIP_TLS_VERIFY": "GITLAB_SKIP_TLS_VERIFY",
 	"TIER":            "GITLAB_TIER",
+}
+
+// RemovedSetting is a setting this server no longer has at all, as opposed to
+// one that only lost a spelling: neither its variable nor its flag configures
+// anything, and both are reported when present so that a deployment still
+// carrying one is told rather than left to wonder what it does.
+type RemovedSetting struct {
+	// Name is the variable without [EnvPrefix], the way [prefixedNames]
+	// listed it.
+	Name string
+	// Flag is the command-line flag that wrote the variable, without its
+	// dashes. It stays registered so that a command line still passing it
+	// starts: a flag the flag package does not know stops the process.
+	Flag string
+	// OldSpelling is the name the setting answered to before it gained the
+	// prefix, when it had one ([hadOldSpelling] until the removal).
+	OldSpelling string
+	// RemovedIn is the release that stopped reading it.
+	RemovedIn string
+	// Why says what the setting did and why nothing replaces it, ending with
+	// what the operator should do.
+	Why string
+}
+
+// removedSettings are the settings this server stopped reading altogether.
+//
+// Each is a warning and never a refusal. A removed setting withholds nothing
+// the deployment serves, so ignoring it serves what the operator asked for,
+// minus a behavior that no longer exists: GITLAB_MCP_CLIENT_COMPAT=off asked
+// for the Codex rounding not to happen, which is now true for every
+// deployment, and =auto asked for a rounding that Codex no longer needs.
+var removedSettings = []RemovedSetting{
+	{
+		Name:        "CLIENT_COMPAT",
+		Flag:        "client-compat",
+		OldSpelling: "CLIENT_COMPAT",
+		RemovedIn:   "3.9.0",
+		Why: "the per-client compatibility profile it switched, which rounded annotation priorities for OpenAI Codex, " +
+			"is retired since the Codex ChatGPT.app bundles reads a fractional priority (issue 1404); remove it",
+	},
+}
+
+// RemovedSettings returns the settings this server no longer has, for the
+// startup report of a flag still passed and for the tests that hold the
+// settings table to the flags main registers.
+func RemovedSettings() []RemovedSetting {
+	return slices.Clone(removedSettings)
+}
+
+// removedLine is the warning for one removed setting found under spelling,
+// which is a variable name or a flag with its dashes.
+func (r RemovedSetting) removedLine(spelling string) string {
+	return noLongerRead(spelling, r.RemovedIn) + "): " + r.Why
+}
+
+// noLongerRead opens every warning about a spelling nothing reads, naming the
+// release that stopped reading it and leaving the parenthesis open for the
+// caller to add to.
+func noLongerRead(spelling, removedIn string) string {
+	return spelling + " is no longer read (removed in " + removedIn
+}
+
+// oldSpellingLine is the warning for the removed setting found under the
+// spelling it lost in [oldSpellingsRemovedIn]. That spelling stopped being read
+// releases before the setting did, so the line names both releases rather
+// than date the spelling by the setting's removal.
+func (r RemovedSetting) oldSpellingLine() string {
+	return noLongerRead(r.OldSpelling, oldSpellingsRemovedIn) + ", and the setting in " + r.RemovedIn + "): " + r.Why
+}
+
+// FlagLine is the warning for the removed setting's flag passed on the
+// command line.
+func (r RemovedSetting) FlagLine() string {
+	return r.removedLine("--" + r.Flag)
 }
 
 // RetiredEnvName returns the spelling a setting answered to before it gained
@@ -260,18 +342,32 @@ var protectionNames = map[string]struct{}{
 // opposite of what the deprecation warning it replaces did. That warning could
 // report only what had been read, because reading was still happening. Nothing
 // reads these now, so the only moment they can be noticed is this one.
+//
+// A setting removed altogether ([removedSettings]) is reported under each
+// spelling it ever had, as a warning, after the renamed ones.
 func RetiredEnvUses() (refuse, warn []string) {
 	for _, name := range hadOldSpelling {
 		retired := RetiredEnvName(name)
 		if _, set := os.LookupEnv(retired); !set {
 			continue
 		}
-		line := retired + " is no longer read (removed in 3.1.0): rename it to " + EnvPrefix + name
+		line := noLongerRead(retired, oldSpellingsRemovedIn) + "): rename it to " + EnvPrefix + name
 		if _, protects := protectionNames[name]; protects {
 			refuse = append(refuse, line)
 			continue
 		}
 		warn = append(warn, line)
+	}
+	for _, removed := range removedSettings {
+		if _, set := os.LookupEnv(EnvPrefix + removed.Name); set {
+			warn = append(warn, removed.removedLine(EnvPrefix+removed.Name))
+		}
+		if removed.OldSpelling == "" {
+			continue
+		}
+		if _, set := os.LookupEnv(removed.OldSpelling); set {
+			warn = append(warn, removed.oldSpellingLine())
+		}
 	}
 	return refuse, warn
 }

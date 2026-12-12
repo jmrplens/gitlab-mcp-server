@@ -54,7 +54,7 @@ Docker publicada, así que Docker tiene que estar instalado y en ejecución:
 }
 ```
 
-El archivo real reenvía dieciocho variables con el mismo patrón `-e NOMBRE`.
+El archivo real reenvía diecisiete variables con el mismo patrón `-e NOMBRE`.
 Un `-e NOMBRE` a secas copia la variable al contenedor desde el entorno en el
 que corre el propio `docker`, y solo cuando está definida ahí, así que las
 que no definas no cuestan nada y el servidor aplica su valor por defecto:
@@ -77,7 +77,6 @@ que no definas no cuestan nada y el servidor aplica su valor por defecto:
 | `GITLAB_MCP_ALLOWED_IMPORT_DIRS`  | No                                                                                               |
 | `GITLAB_MCP_RATE_LIMIT_RPS`       | No                                                                                               |
 | `GITLAB_MCP_RATE_LIMIT_BURST`     | No                                                                                               |
-| `GITLAB_MCP_CLIENT_COMPAT`        | No                                                                                               |
 | `GITLAB_MCP_LOG_LEVEL`            | No                                                                                               |
 
 Qué hace cada una está en [Configuración](/gitlab-mcp-server/es/configuration/),
