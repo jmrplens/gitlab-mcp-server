@@ -419,7 +419,7 @@ func TestUpdatePolicy_EveryField_ReachesTheBody(t *testing.T) {
 		"name": `"Renamed"`, "description": `"now audited"`, "trigger_type": `"project.after_transfer"`,
 		"rules":   `[{"type":"calendar","value":{"days":["friday"]}}]`,
 		"actions": `[{"type":"require_approval","value":{"approvals":2}}]`,
-		"mode": `"audit"`, "lifecycle_state": `"active"`, "policy_scope": `{"match_mode":"all"}`, "scope_rego": `""`,
+		"mode":    `"audit"`, "lifecycle_state": `"active"`, "policy_scope": `{"match_mode":"all"}`, "scope_rego": `""`,
 	}
 	t.Run("group", func(t *testing.T) {
 		client, got := recordingClient(t, http.StatusOK, groupPolicyAnswer)

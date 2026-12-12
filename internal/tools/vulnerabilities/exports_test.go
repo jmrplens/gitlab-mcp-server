@@ -193,14 +193,14 @@ func everyReportDataMember(dashboardType, fullPath string) map[string]any {
 		severities[severity] = map[string]any{"color": "#ff0000", "count": 1, "medianAge": 3}
 	}
 	return map[string]any{
-		"dashboard_type":                   dashboardType,
-		"full_path":                        fullPath,
-		"group_vulnerabilities_over_time":  "<svg/>",
-		"open_vulnerabilities_over_time":   "<svg/>",
-		"project_security_status":          "<svg/>",
-		"project_vulnerabilities_history":  "<svg/>",
-		"total_risk_score":                 "<svg/>",
-		"vulnerabilities_by_age":           "<svg/>",
+		"dashboard_type":                    dashboardType,
+		"full_path":                         fullPath,
+		"group_vulnerabilities_over_time":   "<svg/>",
+		"open_vulnerabilities_over_time":    "<svg/>",
+		"project_security_status":           "<svg/>",
+		"project_vulnerabilities_history":   "<svg/>",
+		"total_risk_score":                  "<svg/>",
+		"vulnerabilities_by_age":            "<svg/>",
 		"vulnerabilities_by_severity_count": severities,
 	}
 }

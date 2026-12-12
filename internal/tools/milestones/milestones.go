@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
 	"time"
@@ -155,9 +156,7 @@ func listFiltersUnmodeled(input ListInput) (gl.RequestOptionFunc, error) {
 	}
 	return func(req *retryablehttp.Request) error {
 		merged := req.URL.Query()
-		for key, values := range query {
-			merged[key] = values
-		}
+		maps.Copy(merged, query)
 		req.URL.RawQuery = merged.Encode()
 		return nil
 	}, nil
