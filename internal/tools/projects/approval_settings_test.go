@@ -11,6 +11,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -263,4 +264,38 @@ func TestApprovalSettings_CarryTheCallersContext(t *testing.T) {
 			}
 		})
 	}
+}
+
+// approvalSettingRuleValues are the values a rule test gives the fields GitLab
+// reads as one of a set of words.
+var approvalSettingRuleValues = map[string]any{
+	"rule_type":            "report_approver",
+	"report_type":          "code_coverage",
+	"scanners":             []string{"sast"},
+	"severity_levels":      []string{"high"},
+	"vulnerability_states": []string{"newly_detected"},
+}
+
+// TestApprovalSettingRules_EveryOfferedField_ReachesTheBody sets every field
+// the rule create and update inputs offer and holds each to the body, which
+// is what R-PARAM reads from the request inventory.
+func TestApprovalSettingRules_EveryOfferedField_ReachesTheBody(t *testing.T) {
+	t.Run("POST /projects/:id/approval_settings/rules", func(t *testing.T) {
+		var sent sentKeysRecorder
+		input := ApprovalSettingRuleCreateInput{ProjectID: "42"}
+		fillOffered(&input, approvalSettingRuleValues, "project_id")
+		if _, err := CreateApprovalSettingRule(t.Context(), recordingClient(t, &sent, approvalSettingRuleJSON), input); err != nil {
+			t.Fatalf("CreateApprovalSettingRule() error: %v", err)
+		}
+		sent.assertSent(t, offeredKeys(reflect.TypeFor[ApprovalSettingRuleCreateInput](), "project_id"), nil)
+	})
+	t.Run("PUT /projects/:id/approval_settings/rules/:approval_rule_id", func(t *testing.T) {
+		var sent sentKeysRecorder
+		input := ApprovalSettingRuleUpdateInput{ProjectID: "42"}
+		fillOffered(&input, approvalSettingRuleValues, "project_id")
+		if _, err := UpdateApprovalSettingRule(t.Context(), recordingClient(t, &sent, approvalSettingRuleJSON), input); err != nil {
+			t.Fatalf("UpdateApprovalSettingRule() error: %v", err)
+		}
+		sent.assertSent(t, offeredKeys(reflect.TypeFor[ApprovalSettingRuleUpdateInput](), "project_id", "approval_rule_id"), nil)
+	})
 }
