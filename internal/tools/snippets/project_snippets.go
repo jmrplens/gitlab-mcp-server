@@ -195,12 +195,11 @@ func ProjectCreate(ctx context.Context, client *gitlabclient.Client, input Proje
 		opts.Files = files
 	} else {
 		// No files array means the deprecated single-file pair, which
-		// validateCreateSnippetContent has already refused as incomplete.
-		files := []*gl.CreateSnippetFileOptions{{
-			FilePath: new(input.FileName),
-			Content:  new(input.ContentBody),
-		}}
-		opts.Files = &files
+		// validateCreateSnippetContent has already refused as incomplete. It
+		// is sent under the names GitLab declares for it, as the personal
+		// snippet create sends it.
+		opts.FileName = new(input.FileName)   //nolint:staticcheck // SA1019: the input offers GitLab's deprecated single-file pair, which lib/api/helpers/snippets_helpers.rb still declares
+		opts.Content = new(input.ContentBody) //nolint:staticcheck // SA1019: the input offers GitLab's deprecated single-file pair, which lib/api/helpers/snippets_helpers.rb still declares
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	snippet, _, err := client.GL().ProjectSnippets.CreateSnippet(
@@ -291,11 +290,20 @@ func buildProjectUpdateOptions(input ProjectUpdateInput) *gl.UpdateProjectSnippe
 		opts.Files = &files
 		return opts
 	}
-	if input.FileName == "" && input.ContentBody == "" {
-		return opts
+	// The deprecated single-file pair goes under the names GitLab declares
+	// for it. Snippets::UpdateService#build_actions_from_params
+	// (app/services/snippets/update_service.rb:141-146) builds the one file
+	// change from them itself, with the file's current path as the previous
+	// one, so either half may come alone. The files[] update operation this
+	// replaced could not carry them: SnippetInputAction refuses an update
+	// with no content or no file_path, and an update whose file_path is a new
+	// name changes a file the repository does not hold.
+	if input.FileName != "" {
+		opts.FileName = new(input.FileName) //nolint:staticcheck // SA1019: the input offers GitLab's deprecated single-file pair, which lib/api/project_snippets.rb still declares
 	}
-	files := []*gl.UpdateSnippetFileOptions{legacyUpdateSnippetFileOptions(input)}
-	opts.Files = &files
+	if input.ContentBody != "" {
+		opts.Content = new(input.ContentBody) //nolint:staticcheck // SA1019: the input offers GitLab's deprecated single-file pair, which lib/api/project_snippets.rb still declares
+	}
 	return opts
 }
 
@@ -314,15 +322,4 @@ func updateSnippetFileOptions(inputFiles []UpdateFileInput) []*gl.UpdateSnippetF
 		}
 	}
 	return files
-}
-
-func legacyUpdateSnippetFileOptions(input ProjectUpdateInput) *gl.UpdateSnippetFileOptions {
-	file := &gl.UpdateSnippetFileOptions{Action: new("update")}
-	if input.FileName != "" {
-		file.FilePath = new(input.FileName)
-	}
-	if input.ContentBody != "" {
-		file.Content = new(input.ContentBody)
-	}
-	return file
 }

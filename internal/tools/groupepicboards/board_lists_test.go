@@ -11,6 +11,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -59,6 +60,23 @@ func TestBoardLists_Success_DecodeTheLabelLists(t *testing.T) {
 	empty := FormatListsMarkdown(ListsOutput{BoardID: 7})
 	if !strings.Contains(empty, "label lists on epic board 7") || !strings.Contains(empty, "group.epic_board_get") {
 		t.Errorf("empty Markdown = %s, want the board read hint", empty)
+	}
+}
+
+// TestListLists_Pagination_ReachesTheQuery holds the list of an epic board's
+// lists to the page and per_page its input offers.
+func TestListLists_Pagination_ReachesTheQuery(t *testing.T) {
+	var query url.Values
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		query = r.URL.Query()
+		testutil.RespondJSONWithPagination(w, http.StatusOK, `[`+boardListJSON+`]`, testutil.PaginationHeaders{Page: "2", PerPage: "5", Total: "6", TotalPages: "2"})
+	}))
+	in := ListListsInput{GroupID: "my/group", BoardID: 7, Page: 2, PerPage: 5}
+	if _, err := ListLists(t.Context(), client, in); err != nil {
+		t.Fatalf("ListLists() error: %v", err)
+	}
+	if query.Get("page") != "2" || query.Get("per_page") != "5" {
+		t.Errorf("query = %v, want page=2 and per_page=5", query)
 	}
 }
 

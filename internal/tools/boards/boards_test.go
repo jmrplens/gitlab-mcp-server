@@ -1877,18 +1877,19 @@ func TestListBoards_OrderBySort(t *testing.T) {
 	}
 }
 
-// TestListBoardLists_OrderBySort verifies order_by/sort params reach the lists endpoint.
+// TestListBoardLists_OrderBySort verifies order_by/sort and the page and
+// per_page params reach the lists endpoint.
 func TestListBoardLists_OrderBySort(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
-		if q.Get("order_by") != "id" || q.Get("sort") != "asc" {
-			t.Errorf("missing order params: %v", q)
+		if q.Get("order_by") != "id" || q.Get("sort") != "asc" || q.Get("page") != "2" || q.Get("per_page") != "5" {
+			t.Errorf("missing order or page params: %v", q)
 		}
 		testutil.RespondJSONWithPagination(w, http.StatusOK, boardListsArrayJSON,
-			testutil.PaginationHeaders{Page: "1", PerPage: "20", Total: "1", TotalPages: "1"})
+			testutil.PaginationHeaders{Page: "2", PerPage: "5", Total: "6", TotalPages: "2"})
 	}))
 	_, err := ListBoardLists(context.Background(), client, ListBoardListsInput{
-		ProjectID: "10", BoardID: 1, OrderBy: "id", Sort: "asc",
+		ProjectID: "10", BoardID: 1, OrderBy: "id", Sort: "asc", Page: 2, PerPage: 5,
 	})
 	if err != nil {
 		t.Fatalf(fmtUnexpErr, err)
