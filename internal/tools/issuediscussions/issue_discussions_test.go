@@ -263,8 +263,9 @@ func sentBody(t *testing.T, response string, call func(*gitlabclient.Client) err
 }
 
 // TestHandlers_SendTheBodyAndTheBackdateApart asserts that each writing
-// handler puts the caller's Markdown under body and the backdate under
-// created_at, in their own keys.
+// handler puts the caller's Markdown under body and, for the two that create
+// a note, the backdate under created_at, in their own keys. The edit sends no
+// created_at, since its route neither declares nor reads one (issue 1670).
 //
 // The tests this replaced looked for the timestamp anywhere in the request,
 // which the two fields trading places satisfies just as well: both are
@@ -279,25 +280,26 @@ func TestHandlers_SendTheBodyAndTheBackdateApart(t *testing.T) {
 	)
 
 	tests := []struct {
-		name     string
-		response string
-		call     func(*gitlabclient.Client) error
+		name      string
+		response  string
+		backdated bool
+		call      func(*gitlabclient.Client) error
 	}{
-		{"Create", discussionJSONCoverage, func(c *gitlabclient.Client) error {
+		{"Create", discussionJSONCoverage, true, func(c *gitlabclient.Client) error {
 			_, err := Create(context.Background(), c, CreateInput{
 				ProjectID: testProjectID, IssueIID: 10, Body: text, CreatedAt: backdate,
 			})
 			return err
 		}},
-		{"AddNote", noteJSONCoverage, func(c *gitlabclient.Client) error {
+		{"AddNote", noteJSONCoverage, true, func(c *gitlabclient.Client) error {
 			_, err := AddNote(context.Background(), c, AddNoteInput{
 				ProjectID: testProjectID, IssueIID: 10, DiscussionID: testDiscussionID, Body: text, CreatedAt: backdate,
 			})
 			return err
 		}},
-		{"UpdateNote", noteJSONCoverage, func(c *gitlabclient.Client) error {
+		{"UpdateNote", noteJSONCoverage, false, func(c *gitlabclient.Client) error {
 			_, err := UpdateNote(context.Background(), c, UpdateNoteInput{
-				ProjectID: testProjectID, IssueIID: 10, DiscussionID: testDiscussionID, NoteID: 99, Body: text, CreatedAt: backdate,
+				ProjectID: testProjectID, IssueIID: 10, DiscussionID: testDiscussionID, NoteID: 99, Body: text,
 			})
 			return err
 		}},
@@ -308,8 +310,12 @@ func TestHandlers_SendTheBodyAndTheBackdateApart(t *testing.T) {
 			if sent["body"] != text {
 				t.Errorf("body = %v, want %q", sent["body"], text)
 			}
-			if sent["created_at"] != backdate {
-				t.Errorf("created_at = %v, want %q", sent["created_at"], backdate)
+			createdAt, carried := sent["created_at"]
+			switch {
+			case tt.backdated && createdAt != backdate:
+				t.Errorf("created_at = %v, want %q", createdAt, backdate)
+			case !tt.backdated && carried:
+				t.Errorf("created_at = %v, want none sent", createdAt)
 			}
 		})
 	}
@@ -1153,8 +1159,31 @@ const (
 }`
 )
 
+// TestUpdateNote_CreatedAt_IsRefusedBeforeAnyRequest verifies the edit of an
+// issue discussion note offers no created_at and refuses one as a field the
+// input does not have, before any request (issue 1670). PUT
+// .../issues/:noteable_id/discussions/:discussion_id/notes/:note_id declares
+// only body and resolved in the pinned live record (19.6.1-ee), and
+// update_note in lib/api/helpers/notes_helpers.rb reads body and confidential
+// alone, so the creation time the field promised to override was never
+// changed.
+func TestUpdateNote_CreatedAt_IsRefusedBeforeAnyRequest(t *testing.T) {
+	route := toolutil.RouteAction(testutil.NewTestClient(t, testutil.ForbiddenHandler(t)), UpdateNote)
+	props, _ := route.InputSchema["properties"].(map[string]any)
+	if _, offered := props["created_at"]; offered {
+		t.Errorf("input schema offers created_at, which the update route drops")
+	}
+	_, err := route.Handler(t.Context(), map[string]any{
+		"project_id": "42", "issue_iid": 1, "discussion_id": "d1", "note_id": 7, "body": "b",
+		"created_at": "2025-01-01T00:00:00Z",
+	})
+	if err == nil || !strings.Contains(err.Error(), `unknown field "created_at"`) {
+		t.Errorf("Handler() error = %v, want created_at refused as an unknown field", err)
+	}
+}
+
 // TestWrites_CreatedAtThatIsNotATimestamp_IsRefusedBeforeAnyRequest verifies
-// the three writes that can backdate a note refuse a created_at they cannot
+// the two writes that can backdate a note refuse a created_at they cannot
 // read, naming the field and quoting the value, before any request. The
 // parser before it answered nil for such a value and the note was dated now
 // (issue 1308).
@@ -1168,10 +1197,6 @@ func TestWrites_CreatedAtThatIsNotATimestamp_IsRefusedBeforeAnyRequest(t *testin
 		},
 		"add_note": func() error {
 			_, err := AddNote(ctx, client, AddNoteInput{ProjectID: "42", IssueIID: 1, DiscussionID: "d1", Body: "b", CreatedAt: "not-a-date"})
-			return err
-		},
-		"update_note": func() error {
-			_, err := UpdateNote(ctx, client, UpdateNoteInput{ProjectID: "42", IssueIID: 1, DiscussionID: "d1", NoteID: 7, Body: "b", CreatedAt: "not-a-date"})
 			return err
 		},
 	}
