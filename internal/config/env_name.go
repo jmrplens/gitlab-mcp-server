@@ -272,7 +272,14 @@ func RemovedSettings() []RemovedSetting {
 // removedLine is the warning for one removed setting found under spelling,
 // which is a variable name or a flag with its dashes.
 func (r RemovedSetting) removedLine(spelling string) string {
-	return spelling + " is no longer read (removed in " + r.RemovedIn + "): " + r.Why
+	return noLongerRead(spelling, r.RemovedIn) + "): " + r.Why
+}
+
+// noLongerRead opens every warning about a spelling nothing reads, naming the
+// release that stopped reading it and leaving the parenthesis open for the
+// caller to add to.
+func noLongerRead(spelling, removedIn string) string {
+	return spelling + " is no longer read (removed in " + removedIn
 }
 
 // oldSpellingLine is the warning for the removed setting found under the
@@ -280,8 +287,7 @@ func (r RemovedSetting) removedLine(spelling string) string {
 // releases before the setting did, so the line names both releases rather
 // than date the spelling by the setting's removal.
 func (r RemovedSetting) oldSpellingLine() string {
-	return r.OldSpelling + " is no longer read (removed in " + oldSpellingsRemovedIn +
-		", and the setting in " + r.RemovedIn + "): " + r.Why
+	return noLongerRead(r.OldSpelling, oldSpellingsRemovedIn) + ", and the setting in " + r.RemovedIn + "): " + r.Why
 }
 
 // FlagLine is the warning for the removed setting's flag passed on the
@@ -345,7 +351,7 @@ func RetiredEnvUses() (refuse, warn []string) {
 		if _, set := os.LookupEnv(retired); !set {
 			continue
 		}
-		line := retired + " is no longer read (removed in " + oldSpellingsRemovedIn + "): rename it to " + EnvPrefix + name
+		line := noLongerRead(retired, oldSpellingsRemovedIn) + "): rename it to " + EnvPrefix + name
 		if _, protects := protectionNames[name]; protects {
 			refuse = append(refuse, line)
 			continue
