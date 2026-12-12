@@ -2534,11 +2534,15 @@ func TestHoldRoot_NamesTheDirectoryItOpens(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	missing := holdRoot(filepath.Join(dir, "missing"))
+	// The missing root lies under the resolved directory, as an allowed
+	// directory does: macOS's temp directory lies under /var, a symlink to
+	// /private/var, which the walk of a root's names refuses before it
+	// reaches the missing name.
+	missing := holdRoot(filepath.Join(canonical, "missing"))
 	if missing.named != "" || !errors.Is(missing.serialErr, os.ErrNotExist) {
 		t.Errorf("holdRoot(missing) = %+v; want nothing named and no volume told, for the directory is not there", missing)
 	}
-	if missing.path != filepath.Join(dir, "missing") {
+	if missing.path != filepath.Join(canonical, "missing") {
 		t.Errorf("holdRoot(missing).path = %q, want the root's path", missing.path)
 	}
 	unnamed := []struct {
