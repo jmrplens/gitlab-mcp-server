@@ -1084,6 +1084,12 @@ var acceptedMissingInputs = &declarationTable{name: "acceptedMissingInputs", ent
 	"projects.CreateInput.ci_forward_deployment_enabled":   projectParamUpdateOnly,
 	"projects.CreateInput.protect_merge_request_pipelines": projectParamUpdateOnly,
 	"projects.CreateInput.issues_template":                 projectParamUpdateOnly,
+	"projects.CreateInput.merge_requests_template":         projectParamUpdateOnly,
+	"projects.CreateInput.merge_pipelines_enabled":         projectParamUpdateOnly,
+	"projects.CreateInput.merge_trains_enabled":            projectParamUpdateOnly,
+	"projects.CreateInput.merge_trains_skip_train_allowed": projectParamUpdateOnly,
+	"projects.CreateInput.merge_train_enforcement":         projectParamUpdateOnly,
+	"projects.CreateInput.reviewer_assignment_strategy":    projectParamUpdateOnly,
 
 	// The group create offers none of what POST /groups drops, and the four
 	// discussion note updates no created_at (issue 1670).
@@ -1099,12 +1105,6 @@ var acceptedMissingInputs = &declarationTable{name: "acceptedMissingInputs", ent
 	"issuediscussions.UpdateNoteInput.created_at":                          noteUpdateCreatedAtDropped,
 	"mrdiscussions.UpdateNoteInput.created_at":                             noteUpdateCreatedAtDropped,
 	"snippetdiscussions.UpdateNoteInput.created_at":                        noteUpdateCreatedAtDropped,
-	"projects.CreateInput.merge_requests_template":                         projectParamUpdateOnly,
-	"projects.CreateInput.merge_pipelines_enabled":                         projectParamUpdateOnly,
-	"projects.CreateInput.merge_trains_enabled":                            projectParamUpdateOnly,
-	"projects.CreateInput.merge_trains_skip_train_allowed":                 projectParamUpdateOnly,
-	"projects.CreateInput.merge_train_enforcement":                         projectParamUpdateOnly,
-	"projects.CreateInput.reviewer_assignment_strategy":                    projectParamUpdateOnly,
 
 	// A file upload offered in the shape every upload here takes rather than
 	// as the SDK's *GraphQLUpload: avatar_filename and avatar_content_type
