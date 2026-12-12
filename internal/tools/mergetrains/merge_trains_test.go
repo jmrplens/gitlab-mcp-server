@@ -1362,3 +1362,39 @@ func TestListProjectMergeTrains_EmbeddedUser_IsPublishedWhole(t *testing.T) {
 		}},
 	})
 }
+
+// TestListProjectMergeTrains_PageAndPerPage_ReachTheQuery sends the page and the page size
+// merge_train.list_project offers and asserts that both reach the query under the keys GitLab
+// declares, so the request record carries every pagination param the input
+// offers.
+func TestListProjectMergeTrains_PageAndPerPage_ReachTheQuery(t *testing.T) {
+	client, recorder := testutil.RecordQueries(t, `[]`)
+	if _, err := ListProjectMergeTrains(t.Context(), client, ListProjectInput{ProjectID: "42", Page: 3, PerPage: 25}); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	for key, want := range map[string]string{"page": "3", "per_page": "25"} {
+		t.Run(key, func(t *testing.T) {
+			if got, sent := recorder.Param(key); !sent || got != want {
+				t.Errorf("query %s = %q (sent %t), want %q", key, got, sent, want)
+			}
+		})
+	}
+}
+
+// TestListMergeRequestInMergeTrain_PageAndPerPage_ReachTheQuery sends the page and the page size
+// merge_train.list_branch offers and asserts that both reach the query under the keys GitLab
+// declares, so the request record carries every pagination param the input
+// offers.
+func TestListMergeRequestInMergeTrain_PageAndPerPage_ReachTheQuery(t *testing.T) {
+	client, recorder := testutil.RecordQueries(t, `[]`)
+	if _, err := ListMergeRequestInMergeTrain(t.Context(), client, ListBranchInput{ProjectID: "42", TargetBranch: "main", Page: 3, PerPage: 25}); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	for key, want := range map[string]string{"page": "3", "per_page": "25"} {
+		t.Run(key, func(t *testing.T) {
+			if got, sent := recorder.Param(key); !sent || got != want {
+				t.Errorf("query %s = %q (sent %t), want %q", key, got, sent, want)
+			}
+		})
+	}
+}
