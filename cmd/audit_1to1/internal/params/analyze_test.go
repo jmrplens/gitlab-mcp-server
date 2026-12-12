@@ -655,6 +655,25 @@ func TestRecordedByRoute_ARouteMatchSegmentBySegmentMisses_IsStillPlaced(t *test
 	}
 }
 
+// TestRecordedByRoute_AJSONBodysMembers_AreRecordedUnderTheRecordsNames
+// verifies the members a JSON body nested under its top-level fields count as
+// params the route was sent, a list's `[]` dropped the way the record spells a
+// member of an Array[JSON] param, beside the query and the top-level fields.
+func TestRecordedByRoute_AJSONBodysMembers_AreRecordedUnderTheRecordsNames(t *testing.T) {
+	index := apilive.NewRouteIndex([]apilive.Route{
+		{Method: "POST", Path: apilive.EndpointPrefix + "/groups/:id/security/policy_store"},
+	})
+	got := recordedByRoute([]requestinventory.Row{{
+		Kind: requestinventory.KindREST, Method: "POST", Path: "/groups/:group_id/security/policy_store",
+		Query: []string{"dry_run"}, Body: []string{"actions", "name"},
+		Members: []string{"actions[][type]", "policy_scope[projects][including]"},
+	}}, index)
+	want := []string{"actions", "actions[type]", "dry_run", "name", "policy_scope[projects][including]"}
+	if keys := sortedKeys(got["POST /groups/:id/security/policy_store"]); !slices.Equal(keys, want) {
+		t.Errorf("recorded = %v, want %v", keys, want)
+	}
+}
+
 // TestRun_AParamAnInputCouldOfferAndNoneDoes_FailsTheGate is step 1 of issue
 // 1599: a not_offered finding no declaration answers fails the gate, since an
 // input can offer that param today. In the "v3.38.0" state the stand-in's

@@ -797,6 +797,34 @@ func TestUpdate_AllOptionalFields(t *testing.T) {
 	}
 }
 
+// TestUpdate_NewEnvironmentScope_MovesTheVariable verifies new_environment_scope
+// reaches GitLab as the environment_scope the variable is moved to, beside the
+// filter that selects it under its current scope.
+func TestUpdate_NewEnvironmentScope_MovesTheVariable(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Errorf("decode request body: %v", err)
+			http.Error(w, "decode request body", http.StatusInternalServerError)
+			return
+		}
+		filter, _ := body["filter"].(map[string]any)
+		if body["environment_scope"] != "production" || filter["environment_scope"] != "staging" {
+			t.Errorf("body = %v, want environment_scope production and filter.environment_scope staging", body)
+		}
+		testutil.RespondJSON(w, http.StatusOK, `{"key":"DB_HOST","value":"x","variable_type":"env_var","environment_scope":"production"}`)
+	}))
+	out, err := Update(context.Background(), client, UpdateInput{
+		GroupID: "10", Key: "DB_HOST", EnvironmentScope: "staging", NewEnvironmentScope: "production",
+	})
+	if err != nil {
+		t.Fatalf(fmtUnexpErr, err)
+	}
+	if out.EnvironmentScope != "production" {
+		t.Errorf("EnvironmentScope = %q, want production", out.EnvironmentScope)
+	}
+}
+
 // ---------------------------------------------------------------------------
 // Delete — API error, canceled context, with environment_scope
 // ---------------------------------------------------------------------------.

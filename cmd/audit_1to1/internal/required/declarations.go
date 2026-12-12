@@ -298,6 +298,8 @@ func declaredAliases() map[aliasKey]paramAlias {
 		"capitalized; the input writes %s in lower case, as every input here writes a parameter"
 	const lockID = "GitLab's ID is the lock's, beside the project's id of the path; the input names it lock_id, " +
 		"since a bare id would read as the project or the state, and the unlock reads an id as the state's name"
+	const newEnvironmentScope = "the body param environment_scope of %s is the scope the variable moves to, which the input " +
+		"names new_environment_scope, its environment_scope being the shorthand of filter[environment_scope] that selects the variable"
 	// lockAction keys the seven aliases of the lock's parameters below.
 	const lockAction = "admin.terraform_state_lock"
 	aliased := map[aliasKey]paramAlias{
@@ -343,6 +345,14 @@ func declaredAliases() map[aliasKey]paramAlias {
 		{action: "feature_flags.feature_flag_update", param: "name"}: {
 			Field:  "new_name",
 			Reason: "the new name GitLab calls name is the input's new_name, its name being the flag the path addresses",
+		},
+		{action: "ci_variable.update", param: "environment_scope"}: {
+			Field:  "new_environment_scope",
+			Reason: fmt.Sprintf(newEnvironmentScope, "PUT /projects/:id/variables/:key"),
+		},
+		{action: "ci_variable.group_update", param: "environment_scope"}: {
+			Field:  "new_environment_scope",
+			Reason: fmt.Sprintf(newEnvironmentScope, "PUT /groups/:id/variables/:key"),
 		},
 	}
 	for _, scope := range []string{"code", "commits", "issues", "merge_requests", "milestones", "notes", "projects", "snippets", "users", "wiki"} {

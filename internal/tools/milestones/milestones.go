@@ -7,9 +7,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
+	"net/url"
 	"time"
 
+	"github.com/hashicorp/go-retryablehttp"
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
@@ -22,6 +25,12 @@ type ListInput struct {
 	State                   string               `json:"state,omitempty"                    jsonschema:"Filter by state (active, closed)"`
 	Title                   string               `json:"title,omitempty"                    jsonschema:"Filter by exact milestone title"`
 	Search                  string               `json:"search,omitempty"                   jsonschema:"Search milestones by title or description"`
+	SearchTitle             string               `json:"search_title,omitempty"             jsonschema:"Search milestones by title only"`
+	UpdatedBefore           string               `json:"updated_before,omitempty"           jsonschema:"Return milestones updated before date (YYYY-MM-DD)"`
+	UpdatedAfter            string               `json:"updated_after,omitempty"            jsonschema:"Return milestones updated after date (YYYY-MM-DD)"`
+	ContainingDate          string               `json:"containing_date,omitempty"          jsonschema:"Return milestones containing this date (YYYY-MM-DD)"`
+	StartDate               string               `json:"start_date,omitempty"               jsonschema:"Return milestones with a start date on or after this date (YYYY-MM-DD)"`
+	EndDate                 string               `json:"end_date,omitempty"                 jsonschema:"Return milestones with a due date on or before this date (YYYY-MM-DD)"`
 	IncludeAncestors        bool                 `json:"include_ancestors,omitempty"        jsonschema:"Include milestones from parent groups"`
 	IncludeParentMilestones bool                 `json:"include_parent_milestones,omitempty" jsonschema:"Deprecated (GitLab 16.7+): use include_ancestors instead. Include milestones from parent groups"`
 	IIDs                    []int64              `json:"iids,omitempty"                     jsonschema:"Filter by milestone IIDs"`
@@ -94,8 +103,16 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	if input.Sort != "" {
 		opts.Sort = input.Sort
 	}
+	requestOptions := []gl.RequestOptionFunc{gl.WithContext(ctx)}
+	filters, err := listFiltersUnmodeled(input)
+	if err != nil {
+		return ListOutput{}, err
+	}
+	if filters != nil {
+		requestOptions = append(requestOptions, filters)
+	}
 
-	milestones, resp, err := client.GL().Milestones.ListMilestones(string(input.ProjectID), opts, gl.WithContext(ctx))
+	milestones, resp, err := client.GL().Milestones.ListMilestones(string(input.ProjectID), opts, requestOptions...)
 	if err != nil {
 		return ListOutput{}, toolutil.WrapErrWithStatusHint("milestoneList", err, http.StatusNotFound,
 			"verify project_id with project.get")
@@ -106,6 +123,43 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 		out[i] = ToOutput(m)
 	}
 	return ListOutput{Milestones: out, Pagination: toolutil.PaginationFromResponse(resp)}, nil
+}
+
+// listFiltersUnmodeled writes the six filters lib/api/milestone_responses.rb
+// declares in list_params on the list of a project's milestones that
+// client-go's ListMilestonesOptions does not model, as a request option that
+// adds them to the query the struct encodes. It refuses a date that does not
+// parse before any request, and returns nil when the caller named none.
+func listFiltersUnmodeled(input ListInput) (gl.RequestOptionFunc, error) {
+	query := url.Values{}
+	dates := []struct{ field, value string }{
+		{"updated_before", input.UpdatedBefore},
+		{"updated_after", input.UpdatedAfter},
+		{"containing_date", input.ContainingDate},
+		{"start_date", input.StartDate},
+		{"end_date", input.EndDate},
+	}
+	for _, date := range dates {
+		parsed, err := toolutil.ParseDateField(date.field, date.value)
+		if err != nil {
+			return nil, fmt.Errorf("milestoneList: %w", err)
+		}
+		if parsed != nil {
+			query.Set(date.field, parsed.String())
+		}
+	}
+	if input.SearchTitle != "" {
+		query.Set("search_title", input.SearchTitle)
+	}
+	if len(query) == 0 {
+		return nil, nil //nolint:nilnil // no filter named is no option to add, which the caller leaves out
+	}
+	return func(req *retryablehttp.Request) error {
+		merged := req.URL.Query()
+		maps.Copy(merged, query)
+		req.URL.RawQuery = merged.Encode()
+		return nil
+	}, nil
 }
 
 // ToOutput converts a GitLab API [gl.Milestone] into the package's

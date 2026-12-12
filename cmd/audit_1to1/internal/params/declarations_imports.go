@@ -44,10 +44,8 @@ func importsDeclarations() []paramDeclaration {
 	// it: the file import sends each key as a form field of its own, which the
 	// request record names, and a remote import nests override_params in its
 	// JSON body, so a recorded override_params covers every key the struct
-	// models there. The inventory records the S3 import's override_params once
-	// it is regenerated from the test that sends them, and the S3 import then
-	// leaves these declarations nothing to answer, as the URL import does.
-	modeledKeyRoutes := []string{routeProjectFileImport, routeProjectRemoteImportS3}
+	// models there, on the URL import and the S3 import alike.
+	modeledKeyRoutes := []string{routeProjectFileImport}
 	var declared []paramDeclaration
 	declare := func(routes []string, reason string, keys ...string) {
 		for _, key := range keys {

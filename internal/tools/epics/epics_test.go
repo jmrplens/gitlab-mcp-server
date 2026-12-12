@@ -177,6 +177,7 @@ func TestList_RESTFilterOptions(t *testing.T) {
 		query := r.URL.Query()
 		for _, key := range []string{
 			"state", "search", "labels", "sort", "order_by", "author_id",
+			"author_username", "confidential",
 			"my_reaction_emoji", "created_after", "created_before",
 			"updated_after", "updated_before", "with_labels_details",
 			"include_ancestor_groups", "include_descendant_groups", "per_page",
@@ -197,6 +198,8 @@ func TestList_RESTFilterOptions(t *testing.T) {
 		State:              "opened",
 		Search:             "planning",
 		AuthorID:           &authorID,
+		AuthorUsername:     "alice",
+		Confidential:       &include,
 		LabelName:          []string{"urgent"},
 		MyReactionEmoji:    "thumbsup",
 		OrderBy:            "created_at",
@@ -1175,7 +1178,7 @@ func TestList_WorkItemsPath_TranslatesTheOrderingPair(t *testing.T) {
 				}
 				testutil.RespondJSON(w, http.StatusOK, listResponseJSON)
 			}))
-			input := ListInput{FullPath: testFullPath, AuthorUsername: "alice", OrderBy: tc.orderBy, Sort: tc.sort}
+			input := ListInput{FullPath: testFullPath, AssigneeUsernames: []string{"alice"}, OrderBy: tc.orderBy, Sort: tc.sort}
 			if _, err := List(t.Context(), client, input); err != nil {
 				t.Fatalf(fmtUnexpErr, err)
 			}
@@ -1196,7 +1199,7 @@ func TestList_OrderingOutsideTheVocabulary_IsRefused(t *testing.T) {
 	}{
 		{"order_by GitLab does not accept", ListInput{FullPath: testFullPath, OrderBy: "weight"}},
 		{"sort spelled as a WorkItemSort value", ListInput{FullPath: testFullPath, Sort: "CREATED_DESC"}},
-		{"invalid ordering on the work items path", ListInput{FullPath: testFullPath, AuthorUsername: "alice", Sort: "newest"}},
+		{"invalid ordering on the work items path", ListInput{FullPath: testFullPath, AssigneeUsernames: []string{"alice"}, Sort: "newest"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -1239,9 +1242,8 @@ func TestList_WorkItems_RequestsEEFields(t *testing.T) {
 		}
 		testutil.RespondJSON(w, http.StatusOK, listResponseJSON)
 	}))
-	boolTrue := true
-	// Confidential set routes List through the work-items (GraphQL) path.
-	if _, err := List(t.Context(), client, ListInput{FullPath: testFullPath, Confidential: &boolTrue}); err != nil {
+	// An assignee filter routes List through the work-items (GraphQL) path.
+	if _, err := List(t.Context(), client, ListInput{FullPath: testFullPath, AssigneeUsernames: []string{"alice"}}); err != nil {
 		t.Fatalf(fmtUnexpErr, err)
 	}
 }
@@ -1254,7 +1256,7 @@ func TestList_WorkItemsAPIError(t *testing.T) {
 		testutil.RespondJSON(w, http.StatusNotFound, `{"message":"404 Not Found"}`)
 	}))
 
-	_, err := List(context.Background(), client, ListInput{FullPath: testFullPath, AuthorUsername: "alice"})
+	_, err := List(context.Background(), client, ListInput{FullPath: testFullPath, AssigneeUsernames: []string{"alice"}})
 	if err == nil {
 		t.Fatal(errExpectedNil)
 	}
@@ -1749,14 +1751,11 @@ func epicListPathRouter() http.HandlerFunc {
 // asked for an unfiltered page and the caller is handed it, so the only
 // evidence is which API answered. The pagination block identifies that.
 func TestList_WorkItemsOnlyFilters_RouteToTheWorkItemsPath(t *testing.T) {
-	yes := true
 	last := 5
 	cases := []struct {
 		name  string
 		apply func(*ListInput)
 	}{
-		{"author_username", func(in *ListInput) { in.AuthorUsername = "alice" }},
-		{"confidential", func(in *ListInput) { in.Confidential = &yes }},
 		{"after", func(in *ListInput) { in.After = "cursor" }},
 		{"before", func(in *ListInput) { in.Before = "cursor" }},
 		{"last", func(in *ListInput) { in.Last = &last }},
@@ -1809,6 +1808,8 @@ func TestList_RESTOnlyFilters_StayOnTheRESTPath(t *testing.T) {
 	}{
 		{"no filters at all", func(*ListInput) {}},
 		{"author_id", func(in *ListInput) { in.AuthorID = &authorID }},
+		{"author_username", func(in *ListInput) { in.AuthorUsername = "alice" }},
+		{"confidential", func(in *ListInput) { in.Confidential = &yes }},
 		{"order_by", func(in *ListInput) { in.OrderBy = "created_at" }},
 		{"with_labels_details", func(in *ListInput) { in.WithLabelsDetails = &yes }},
 		{"first alone", func(in *ListInput) { in.First = &first }},
@@ -1927,7 +1928,7 @@ func TestList_WorkItemsPath_ReportsBothCursors(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		testutil.RespondJSON(w, http.StatusOK, bothCursorsJSON)
 	}))
-	out, err := List(t.Context(), client, ListInput{FullPath: testFullPath, AuthorUsername: "alice"})
+	out, err := List(t.Context(), client, ListInput{FullPath: testFullPath, AssigneeUsernames: []string{"alice"}})
 	if err != nil {
 		t.Fatalf(fmtUnexpErr, err)
 	}
@@ -2691,7 +2692,7 @@ func TestFormatOutputMarkdown_StateRow_FollowsWhatGitLabSent(t *testing.T) {
 // TestHandlers_DateThatDoesNotParse_IsRefusedBeforeAnyRequest verifies each
 // epic handler that reads a date refuses one it cannot read, naming the field
 // and quoting the value, before any request: the REST list, the Work Items
-// list a filter such as author_username sends the call through, the creation
+// list a filter such as assignee_usernames sends the call through, the creation
 // and the update. Each used to answer nil for such a value, so a list went out
 // unfiltered and a date was left unset (issues 1302 and 1308).
 func TestHandlers_DateThatDoesNotParse_IsRefusedBeforeAnyRequest(t *testing.T) {
@@ -2706,7 +2707,7 @@ func TestHandlers_DateThatDoesNotParse_IsRefusedBeforeAnyRequest(t *testing.T) {
 			return err
 		}},
 		{"list_work_items", "created_after", func() error {
-			_, err := List(ctx, client, ListInput{FullPath: "grp", AuthorUsername: "alice", CreatedAfter: "not-a-date"})
+			_, err := List(ctx, client, ListInput{FullPath: "grp", AssigneeUsernames: []string{"alice"}, CreatedAfter: "not-a-date"})
 			return err
 		}},
 		{"create", "start_date", func() error {

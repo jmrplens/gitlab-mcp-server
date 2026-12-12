@@ -77,6 +77,10 @@ type UpdateInput struct {
 	Raw              *bool                `json:"raw" jsonschema:"Treat variable value as raw string"`
 	EnvironmentScope string               `json:"environment_scope" jsonschema:"Filter by environment scope (shorthand for filter.environment_scope)"`
 	Filter           *Filter              `json:"filter,omitempty" jsonschema:"Filter selecting the variable by environment scope. Mirrors the GitLab variable filter object"`
+	// NewEnvironmentScope is sent as GitLab's environment_scope, the scope the
+	// variable is moved to: the input's environment_scope already names the
+	// filter selecting it, the meaning callers of this tool have relied on.
+	NewEnvironmentScope string `json:"new_environment_scope,omitempty" jsonschema:"Move the variable to this environment scope (e.g. production or *). Sent as GitLab's environment_scope. Select the variable to move with environment_scope or filter"`
 	// Confirm is declared so the input schema advertises the reserved confirm
 	// key and strict validation accepts it. Its value is never populated:
 	// toolutil strips reserved keys before unmarshalling, so the guard reads
@@ -306,6 +310,9 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 	}
 	if scope := resolveScope(input.Filter, input.EnvironmentScope); scope != "" {
 		opts.Filter = &gitlab.VariableFilter{EnvironmentScope: scope}
+	}
+	if input.NewEnvironmentScope != "" {
+		opts.EnvironmentScope = &input.NewEnvironmentScope
 	}
 
 	v, _, err := client.GL().ProjectVariables.UpdateVariable(string(input.ProjectID), input.Key, opts, gitlab.WithContext(ctx))
