@@ -12,9 +12,11 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -290,14 +292,12 @@ func TestRetrieveAll_Ordering(t *testing.T) {
 
 // TestRetrieveForProject_Ordering verifies that the order_by and sort inputs
 // are forwarded for the project-scoped listing, with the page and its size.
+// The handler only keeps the query; each key is judged in a subtest on the
+// test goroutine once the call has returned.
 func TestRetrieveForProject_Ordering(t *testing.T) {
+	var query atomic.Value
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		q := r.URL.Query()
-		for key, want := range map[string]string{"order_by": "id", "sort": "asc", "page": "2", "per_page": "50"} {
-			if got := q.Get(key); got != want {
-				t.Errorf("%s = %q, want %s", key, got, want)
-			}
-		}
+		query.Store(r.URL.Query())
 		testutil.RespondJSON(w, http.StatusOK, `[`+storageMoveJSON+`]`)
 	}))
 
@@ -314,6 +314,17 @@ func TestRetrieveForProject_Ordering(t *testing.T) {
 	}
 	if len(out.Moves) != 1 {
 		t.Fatalf("got %d moves, want 1", len(out.Moves))
+	}
+	got, ok := query.Load().(url.Values)
+	if !ok {
+		t.Fatal("no request reached the mock")
+	}
+	for key, want := range map[string]string{"order_by": "id", "sort": "asc", "page": "2", "per_page": "50"} {
+		t.Run(key, func(t *testing.T) {
+			if got.Get(key) != want {
+				t.Errorf("%s = %q, want %s", key, got.Get(key), want)
+			}
+		})
 	}
 }
 
