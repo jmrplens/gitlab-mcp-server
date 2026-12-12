@@ -1105,15 +1105,7 @@ func TestList_FiltersTheSDKDoesNotModel_ReachTheQuery(t *testing.T) {
 		"containing_date": "2026-06-15", "start_date": "2026-03-01", "end_date": "2026-09-30",
 		"state": "active",
 	}
-	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		query := r.URL.Query()
-		for key, value := range want {
-			if got := query.Get(key); got != value {
-				t.Errorf("%s = %q, want %q in %s", key, got, value, r.URL.RawQuery)
-			}
-		}
-		testutil.RespondJSON(w, http.StatusOK, covMilestoneListJSON)
-	}))
+	client, recorder := testutil.RecordQueries(t, covMilestoneListJSON)
 	_, err := List(context.Background(), client, ListInput{
 		ProjectID: "42", State: "active", SearchTitle: "v1",
 		UpdatedBefore: "2026-12-31", UpdatedAfter: "2026-01-01", ContainingDate: "2026-06-15",
@@ -1121,6 +1113,13 @@ func TestList_FiltersTheSDKDoesNotModel_ReachTheQuery(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatalf(fmtUnexpErr, err)
+	}
+	for key, value := range want {
+		t.Run(key, func(t *testing.T) {
+			if got, sent := recorder.Param(key); !sent || got != value {
+				t.Errorf("query %s = %q (sent %t), want %q", key, got, sent, value)
+			}
+		})
 	}
 }
 

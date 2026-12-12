@@ -956,7 +956,7 @@ func buildEpicListOptions(input ListInput) (*epicListOptions, error) {
 	if input.First != nil && *input.First > 0 && *input.First <= toolutil.GraphQLMaxFirst {
 		perPage = int64(*input.First)
 	}
-	opts := &epicListOptions{ListGroupEpicsOptions: gl.ListGroupEpicsOptions{PerPage: perPage}}
+	opts := &epicListOptions{PerPage: perPage}
 	if input.State != "" {
 		opts.State = &input.State
 	}
