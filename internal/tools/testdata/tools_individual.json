@@ -21918,6 +21918,10 @@
             "boolean"
           ]
         },
+        "new_environment_scope": {
+          "description": "Move the variable to this environment scope (e.g. production or *). Sent as GitLab's environment_scope. Select the variable to move with environment_scope or filter",
+          "type": "string"
+        },
         "project_id": {
           "description": "Project ID or URL-encoded path",
           "type": [
@@ -81098,20 +81102,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "allow_personal_snippets": {
-          "description": "Allow members to create personal snippets",
-          "type": [
-            "null",
-            "boolean"
-          ]
-        },
-        "auto_ban_user_on_excessive_projects_download": {
-          "description": "Automatically ban users who exceed the unique project download limit (Ultimate)",
-          "type": [
-            "null",
-            "boolean"
-          ]
-        },
         "auto_devops_enabled": {
           "description": "Enable Auto DevOps for projects in this group",
           "type": [
@@ -81121,7 +81111,7 @@
         },
         "avatar": {
           "additionalProperties": false,
-          "description": "Avatar image to upload with the group, from a local file or base64 content. The upload carries a single value per field, so with it default_branch_protection_defaults may name one access level each for allowed_to_push and allowed_to_merge, and the unique project download alert list is refused (set it with group.update)",
+          "description": "Avatar image to upload with the group, from a local file or base64 content. The upload carries a single value per field, so with it default_branch_protection_defaults may name one access level each for allowed_to_push and allowed_to_merge",
           "properties": {
             "content_base64": {
               "description": "Base64-encoded image content. Only one of file_path or content_base64 should be provided.",
@@ -81271,13 +81261,6 @@
             "boolean"
           ]
         },
-        "math_rendering_limits_enabled": {
-          "description": "Enable math rendering limits",
-          "type": [
-            "null",
-            "boolean"
-          ]
-        },
         "membership_lock": {
           "description": "Prevent members from being added to projects in this group",
           "type": [
@@ -81364,40 +81347,6 @@
             "integer"
           ]
         },
-        "unique_project_download_limit": {
-          "description": "Max number of unique projects a user can download before being banned (Ultimate)",
-          "type": [
-            "null",
-            "integer"
-          ]
-        },
-        "unique_project_download_limit_alertlist": {
-          "description": "User IDs notified when the unique project download limit is exceeded (Ultimate)",
-          "items": {
-            "type": "integer"
-          },
-          "type": [
-            "null",
-            "array"
-          ]
-        },
-        "unique_project_download_limit_allowlist": {
-          "description": "Usernames excluded from the unique project download limit (Ultimate)",
-          "items": {
-            "type": "string"
-          },
-          "type": [
-            "null",
-            "array"
-          ]
-        },
-        "unique_project_download_limit_interval_in_seconds": {
-          "description": "Time window in seconds for the unique project download limit (Ultimate)",
-          "type": [
-            "null",
-            "integer"
-          ]
-        },
         "visibility": {
           "description": "Visibility level (private, internal, public)",
           "enum": [
@@ -81406,13 +81355,6 @@
             "public"
           ],
           "type": "string"
-        },
-        "web_based_commit_signing_enabled": {
-          "description": "Enable web-based commit signing for projects in this group",
-          "type": [
-            "null",
-            "boolean"
-          ]
         },
         "wiki_access_level": {
           "description": "Wiki access level (disabled, private, enabled)",
@@ -112011,6 +111953,10 @@
             "null",
             "boolean"
           ]
+        },
+        "new_environment_scope": {
+          "description": "Move the variable to this environment scope (e.g. production or *). Sent as GitLab's environment_scope, and a scope other than * needs Premium or Ultimate. Select the variable to move with environment_scope or filter",
+          "type": "string"
         },
         "protected": {
           "description": "Only expose in protected branches/tags",
@@ -165686,10 +165632,19 @@
   },
   {
     "name": "gitlab_job_trace",
-    "description": "Get CI job trace output, the end of it when it is over 100 KB. Returns: the log text, a truncated flag and the bytes left out of its beginning. See also: gitlab_job_get, gitlab_job_retry, gitlab_job_cancel.",
+    "description": "Get CI job trace output, the end of it when it is over 100 KB, or with around_failures the lines around each line matching a failure pattern. Returns: the log text or the failure windows, a truncated flag and the bytes of the log's beginning left out of the text returned or, with around_failures, of the part searched. See also: gitlab_job_get, gitlab_job_retry, gitlab_job_cancel.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "around_failures": {
+          "description": "Return the lines around each line that matches a failure pattern instead of the end of the log, in failure_search, with trace left empty: at most 10 windows of 20 lines either side of a match, the first five and the last five when there are more, searched over the last 1000 KB of the log and at most 100 KB of text in all. Cannot be combined with tail_lines",
+          "type": "boolean"
+        },
+        "failure_pattern": {
+          "description": "With around_failures, a Go regular expression (RE2 syntax, at most 256 characters) matched against each line of the log in place of the default patterns: --- FAIL, panic:, npm ERR!, npm error, Traceback, FAILED and ERROR: Job failed",
+          "maxLength": 256,
+          "type": "string"
+        },
         "job_id": {
           "description": "Job ID to get trace log for",
           "type": "integer"
@@ -165717,6 +165672,69 @@
     "outputSchema": {
       "additionalProperties": false,
       "properties": {
+        "failure_search": {
+          "additionalProperties": false,
+          "properties": {
+            "lines_searched": {
+              "type": "integer"
+            },
+            "matches": {
+              "type": "integer"
+            },
+            "matches_omitted": {
+              "type": "integer"
+            },
+            "pattern": {
+              "type": "string"
+            },
+            "windows": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "cut": {
+                    "type": "boolean"
+                  },
+                  "end_line": {
+                    "type": "integer"
+                  },
+                  "match_line": {
+                    "type": "integer"
+                  },
+                  "start_line": {
+                    "type": "integer"
+                  },
+                  "text": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "start_line",
+                  "end_line",
+                  "match_line",
+                  "text"
+                ],
+                "type": "object"
+              },
+              "type": [
+                "null",
+                "array"
+              ]
+            },
+            "windows_omitted": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "pattern",
+            "lines_searched",
+            "matches",
+            "windows"
+          ],
+          "type": [
+            "null",
+            "object"
+          ]
+        },
         "job_id": {
           "type": "integer"
         },
@@ -189887,6 +189905,14 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "containing_date": {
+          "description": "Return milestones containing this date (YYYY-MM-DD)",
+          "type": "string"
+        },
+        "end_date": {
+          "description": "Return milestones with a due date on or before this date (YYYY-MM-DD)",
+          "type": "string"
+        },
         "iids": {
           "description": "Filter by milestone IIDs",
           "items": {
@@ -189931,12 +189957,21 @@
           "description": "Search milestones by title or description",
           "type": "string"
         },
+        "search_title": {
+          "description": "Search milestones by title only",
+          "type": "string"
+        },
         "sort": {
           "description": "Sort direction (asc, desc)",
           "enum": [
             "asc",
             "desc"
           ],
+          "type": "string"
+        },
+        "start_date": {
+          "description": "Return milestones with a start date on or after this date (YYYY-MM-DD)",
+          "format": "date",
           "type": "string"
         },
         "state": {
@@ -189949,6 +189984,16 @@
         },
         "title": {
           "description": "Filter by exact milestone title",
+          "type": "string"
+        },
+        "updated_after": {
+          "description": "Return milestones updated after date (YYYY-MM-DD)",
+          "format": "date-time",
+          "type": "string"
+        },
+        "updated_before": {
+          "description": "Return milestones updated before date (YYYY-MM-DD)",
+          "format": "date-time",
           "type": "string"
         }
       },
@@ -197340,10 +197385,14 @@
   },
   {
     "name": "gitlab_mr_changes_get",
-    "description": "Get the current file diffs (changes) for a merge request. Returns: per-file diffs with old_path, new_path, diff content, file status (added/deleted/renamed), file modes, pagination metadata, and truncated_files when GitLab collapses large diffs. See also: gitlab_mr_diff_versions_list, gitlab_mr_raw_diffs, gitlab_mr_get.",
+    "description": "Get the current file diffs (changes) for a merge request. Returns: per-file diffs with old_path, new_path, diff content, file status (added/deleted/renamed), generated_file, file modes, pagination metadata, and truncated_files when GitLab collapses large diffs. See also: gitlab_mr_diff_versions_list, gitlab_mr_raw_diffs, gitlab_mr_get.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "include_generated": {
+          "description": "Show the patches of files GitLab marks generated, such as package-lock.json, in the text answer too, within the 60,000-byte budget every patch there shares (default: false, those GitLab sent a patch for are listed with their line counts instead). The structured diff carries each file's patch as GitLab returned it either way, empty for a file GitLab collapsed",
+          "type": "boolean"
+        },
         "merge_request_iid": {
           "description": "Merge request internal ID",
           "type": "integer"
@@ -207289,10 +207338,6 @@
           "description": "Confirms running the quick actions the text carries. Pass true only after the user approves that. Only required when a line of the text begins with /move, /merge, /promote, /convert_to_ticket, /add_email, /publish, /unapprove, /unlink, /remove_epic, /remove_parent, /remove_parent_epic, /remove_child, /remove_child_epic, /remove_contacts, /unassign or a /reassign that names nobody, which GitLab runs when it saves the text. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked",
           "type": "boolean"
         },
-        "created_at": {
-          "description": "Override the note creation time (ISO 8601, e.g. 2025-01-01T00:00:00Z). Requires admin or owner rights",
-          "type": "string"
-        },
         "discussion_id": {
           "description": "ID of the discussion containing the note",
           "type": "string"
@@ -212654,6 +212699,10 @@
             "null",
             "boolean"
           ]
+        },
+        "include_generated": {
+          "description": "Show the patches of files GitLab marks generated, such as package-lock.json, in the text answer too (default: false, those GitLab sent a patch for are listed with their line counts instead). The structured diff carries each file's patch as GitLab returned it either way, empty for a file it collapsed",
+          "type": "boolean"
         },
         "merge_request_iid": {
           "description": "Merge request IID (project-scoped, not 'merge_request_id')",
@@ -317436,10 +317485,6 @@
           "description": "Commit SHA",
           "type": "string"
         },
-        "created_at": {
-          "description": "Override the note creation time (ISO 8601, e.g. 2025-01-01T00:00:00Z). Requires admin or owner rights",
-          "type": "string"
-        },
         "discussion_id": {
           "description": "Discussion ID",
           "type": "string"
@@ -318545,10 +318590,6 @@
         "confirm": {
           "description": "Confirms running the quick actions the text carries. Pass true only after the user approves that. Only required when a line of the text begins with /move, /merge, /promote, /convert_to_ticket, /add_email, /publish, /unapprove, /unlink, /remove_epic, /remove_parent, /remove_parent_epic, /remove_child, /remove_child_epic, /remove_contacts, /unassign or a /reassign that names nobody, which GitLab runs when it saves the text. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked",
           "type": "boolean"
-        },
-        "created_at": {
-          "description": "Override the note creation time (ISO 8601, e.g. 2025-01-01T00:00:00Z). Requires admin or owner rights",
-          "type": "string"
         },
         "discussion_id": {
           "description": "Discussion ID",
@@ -319972,10 +320013,6 @@
       "properties": {
         "body": {
           "description": "Updated note body",
-          "type": "string"
-        },
-        "created_at": {
-          "description": "Override the note creation time (ISO 8601, e.g. 2025-01-01T00:00:00Z). Requires admin or owner rights",
           "type": "string"
         },
         "discussion_id": {
@@ -330991,7 +331028,7 @@
         },
         "filters": {
           "additionalProperties": false,
-          "description": "Filters the vulnerabilities the export holds",
+          "description": "Filters the vulnerabilities the export holds. GitLab applies them to a csv export alone and drops them from a pdf one",
           "properties": {
             "cluster_agent_id": {
               "description": "Cluster agent IDs to include",
@@ -331621,13 +331658,6 @@
         "created_at": {
           "description": "Backdate the note to this RFC 3339 timestamp (e.g. 2026-01-15T10:00:00Z), on or after 1970-01-01. Requires administrator or project/group owner rights",
           "type": "string"
-        },
-        "internal": {
-          "description": "Mark the note internal, visible only to project members with at least the Reporter role (GitLab's default: false)",
-          "type": [
-            "null",
-            "boolean"
-          ]
         },
         "project_id": {
           "description": "ID or URL-encoded path of the project the vulnerability belongs to",

@@ -20,15 +20,15 @@
 
 | Metric                                                |  Value |
 | ----------------------------------------------------- | -----: |
-| Total test functions                                  | 26,114 |
-| Unit test functions                                   | 24,054 |
-| E2E test functions                                    |  2,060 |
-| cmd test functions                                    |  6,340 |
-| Test files (internal/)                                |    973 |
-| Test files (cmd/)                                     |    540 |
-| Test files (test/e2e/)                                |    529 |
+| Total test functions                                  | 26,199 |
+| Unit test functions                                   | 24,151 |
+| E2E test functions                                    |  2,048 |
+| cmd test functions                                    |  6,367 |
+| Test files (internal/)                                |    972 |
+| Test files (cmd/)                                     |    543 |
+| Test files (test/e2e/)                                |    528 |
 | Tool sub-packages tested                              |    205 |
-| Core packages tested                                  |     36 |
+| Core packages tested                                  |     35 |
 | Overall coverage (`go test ./internal/... ./cmd/...`) |  99.5% |
 | Overall coverage (`go test ./internal/...`)           |  99.5% |
 | Average package coverage                              |  99.4% |
@@ -37,9 +37,9 @@
 
 | Pattern                                |  Count |     % |
 | -------------------------------------- | -----: | ----: |
-| `TestFunc_Scenario` (2-part)           | 14,491 | 55.5% |
-| `TestFunc` (no underscore)             |    964 |  3.7% |
-| `TestFunc_Scenario_Expected` (3+ part) | 10,659 | 40.8% |
+| `TestFunc_Scenario` (2-part)           | 14,483 | 55.3% |
+| `TestFunc` (no underscore)             |    963 |  3.7% |
+| `TestFunc_Scenario_Expected` (3+ part) | 10,753 | 41.0% |
 
 ## Test Distribution
 
@@ -47,12 +47,12 @@
 
 | Layer                   | Test Functions | Test Files | Description                                                                                     |
 | ----------------------- | -------------: | ---------: | ----------------------------------------------------------------------------------------------- |
-| Core packages           |          4,507 |        284 | shared runtime packages such as config, GitLab client, OAuth, resources, prompts, and utilities |
+| Core packages           |          4,489 |        282 | shared runtime packages such as config, GitLab client, OAuth, resources, prompts, and utilities |
 | Tools orchestration     |            471 |         17 | registration, meta-tool dispatch, safe mode, validation, markdown, and routing tests            |
-| Tool sub-packages (205) |         12,736 |        672 | domain-specific GitLab tool handlers                                                            |
-| E2E integration         |          2,060 |        529 | build-tagged; only test/e2e/gitlab and test/e2e/orbit need a real instance                      |
-| cmd packages            |          6,340 |        540 | server entry point and developer command utilities                                              |
-| **Total**               |     **26,114** |  **2,042** |                                                                                                 |
+| Tool sub-packages (205) |         12,824 |        673 | domain-specific GitLab tool handlers                                                            |
+| E2E integration         |          2,048 |        528 | build-tagged; only test/e2e/gitlab and test/e2e/orbit need a real instance                      |
+| cmd packages            |          6,367 |        543 | server entry point and developer command utilities                                              |
+| **Total**               |     **26,199** |  **2,043** |                                                                                                 |
 
 ### Core Packages
 
@@ -60,10 +60,9 @@
 | ------------------------ | --------: | -------: | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | cachehints               |        10 |   100.0% | Package cachehints applies SEP-2549 cache hints (ttlMs/cacheScope) to MCP results.                                                                                                                                                                                                                                                  |
 | capguard                 |         5 |   100.0% | Package capguard keeps the methods this server answers in step with the capabilities it declares.                                                                                                                                                                                                                                   |
-| clientcompat             |        25 |   100.0% | Package clientcompat applies per-client response compatibility profiles to MCP results.                                                                                                                                                                                                                                             |
 | cmdutil                  |        11 |   100.0% | Package cmdutil provides shared helpers for repository command utilities.                                                                                                                                                                                                                                                           |
 | completions              |       129 |   100.0% | Package completions provides a CompletionHandler for GitLab-aware autocomplete of prompt arguments and resource URI template parameters.                                                                                                                                                                                            |
-| config                   |       129 |   100.0% | Package config loads, normalizes, and validates runtime configuration for the GitLab MCP server.                                                                                                                                                                                                                                    |
+| config                   |       130 |   100.0% | Package config loads, normalizes, and validates runtime configuration for the GitLab MCP server.                                                                                                                                                                                                                                    |
 | edition                  |         9 |   100.0% | Package edition defines the GitLab licensing tier model used to gate tool availability across the MCP server.                                                                                                                                                                                                                       |
 | elicitation              |       158 |   100.0% | Package elicitation provides a Client for requesting structured user input via the MCP elicitation protocol.                                                                                                                                                                                                                        |
 | finegrained              |        71 |   100.0% | Package finegrained holds what a fine-grained personal access token needs for each catalog action, and the decision this server takes on it.                                                                                                                                                                                        |
@@ -75,14 +74,14 @@
 | mcpotel                  |       122 |   100.0% | Package mcpotel instruments MCP request handling with OpenTelemetry.                                                                                                                                                                                                                                                                |
 | oauth                    |       114 |   100.0% | Package oauth provides GitLab-specific OAuth 2.0 support for HTTP mode.                                                                                                                                                                                                                                                             |
 | progress                 |        23 |   100.0% | Package progress provides a Tracker for sending MCP progress notifications to the client during long-running tool operations.                                                                                                                                                                                                       |
-| prompts                  |       394 |    98.8% | Package prompts registers MCP prompt templates that generate AI-optimized summaries, reviews, reports, and assessments from GitLab project, group, and cross-project data.                                                                                                                                                          |
+| prompts                  |       396 |    98.8% | Package prompts registers MCP prompt templates that generate AI-optimized summaries, reviews, reports, and assessments from GitLab project, group, and cross-project data.                                                                                                                                                          |
 | resources                |       240 |   100.0% | Package resources registers read-only MCP resources for GitLab and server metadata.                                                                                                                                                                                                                                                 |
 | serverpool               |       223 |   100.0% | Package serverpool manages a pool of credential entries keyed by GitLab token and URL.                                                                                                                                                                                                                                              |
 | sourcewalk               |         9 |   100.0% | Package sourcewalk answers one question for everything here that walks this repository's tree: which directories below a walk root are this repository's own source, and which are something else that merely lives inside the checkout.                                                                                            |
 | subscriptions            |       114 |   100.0% | Package subscriptions implements MCP resource subscriptions (resources/subscribe) over GitLab resources.                                                                                                                                                                                                                            |
 | telemetry                |       153 |   100.0% | Package telemetry is the only place in this server that knows about OpenTelemetry.                                                                                                                                                                                                                                                  |
-| tenancy                  |       127 |   100.0% | Package tenancy is the register of every decision this server makes about who a caller is and what it may hold, spend or be told.                                                                                                                                                                                                   |
-| testutil                 |       193 |   100.0% | Package testutil provides test helpers for gitlab-mcp-server.                                                                                                                                                                                                                                                                       |
+| tenancy                  |       126 |   100.0% | Package tenancy is the register of every decision this server makes about who a caller is and what it may hold, spend or be told.                                                                                                                                                                                                   |
+| testutil                 |       194 |   100.0% | Package testutil provides test helpers for gitlab-mcp-server.                                                                                                                                                                                                                                                                       |
 | testutil/docblocks       |        10 |   100.0% | Package docblocks reads the code blocks of the documentation site, so a test can serve the configuration a page prints instead of a copy of it.                                                                                                                                                                                     |
 | testutil/e2ecalls        |        24 |   100.0% | Package e2ecalls declares the record the end-to-end suite writes down while it runs, and the coverage audit reads back afterwards: what a test asked the server to do, what the server dispatched, and on which runtime, surface and mode.                                                                                          |
 | testutil/e2erelease      |         8 |   100.0% | Package e2erelease decides what an end-to-end run does on the GitLab release it found, measured against the release the fine-grained action table was recorded from (issue 1155).                                                                                                                                                   |
@@ -93,38 +92,38 @@
 | testutil/netfixture      |        12 |   100.0% | Package netfixture gives a test an HTTP address that stops answering without giving its port away.                                                                                                                                                                                                                                  |
 | testutil/serialtypecheck |         6 |   100.0% | Package serialtypecheck makes golang.org/x/tools/go/packages type-check one package at a time in a race build, and does nothing in any other build.                                                                                                                                                                                 |
 | testutil/shardio         |        32 |   100.0% | Package shardio is the shard mechanism the records written by a test process and read back by a command are built on: one shard file per process, one JSON line per record, a directory tree read in one pass, and a line nobody can read reported rather than dropped.                                                             |
-| toolutil                 |     1,538 |   100.0% | Package toolutil provides shared utilities for MCP tool handler sub-packages.                                                                                                                                                                                                                                                       |
-| **Subtotal**             | **4,507** |          |                                                                                                                                                                                                                                                                                                                                     |
+| toolutil                 |     1,542 |   100.0% | Package toolutil provides shared utilities for MCP tool handler sub-packages.                                                                                                                                                                                                                                                       |
+| **Subtotal**             | **4,489** |          |                                                                                                                                                                                                                                                                                                                                     |
 
 ### Tool Sub-Packages (Top Domains by Test Count)
 
 | Sub-package       | Tests | Coverage | Tools |
 | ----------------- | ----: | -------: | ----: |
-| projects          |   570 |    99.9% |    68 |
-| mergerequests     |   389 |    99.3% |    37 |
-| groups            |   367 |    99.8% |    44 |
-| users             |   349 |    99.6% |    62 |
+| projects          |   575 |    99.9% |    68 |
+| mergerequests     |   390 |    99.3% |    37 |
+| groups            |   369 |    99.8% |    44 |
+| users             |   353 |    99.6% |    62 |
+| issues            |   330 |    99.3% |    27 |
 | dynamic           |   329 |    99.9% |     2 |
-| issues            |   328 |    99.3% |    27 |
-| jobs              |   199 |    99.7% |    18 |
-| search            |   199 |   100.0% |    13 |
-| packages          |   189 |    99.5% |    12 |
-| pipelines         |   185 |   100.0% |    13 |
+| jobs              |   219 |    99.7% |    18 |
+| search            |   200 |   100.0% |    13 |
+| packages          |   190 |    99.5% |    12 |
+| pipelines         |   186 |   100.0% |    13 |
 | orbit             |   176 |    97.7% |    21 |
 | commits           |   168 |    99.7% |    15 |
 | runners           |   151 |    99.8% |    22 |
 | workitems         |   148 |   100.0% |     6 |
-| vulnerabilities   |   143 |    98.1% |    28 |
-| resourceevents    |   141 |    99.0% |    20 |
-| awardemoji        |   137 |    99.2% |    32 |
-| snippets          |   128 |    99.3% |    18 |
+| vulnerabilities   |   144 |    98.1% |    28 |
+| resourceevents    |   142 |    99.0% |    20 |
+| awardemoji        |   139 |    99.2% |    32 |
+| snippets          |   129 |    99.3% |    18 |
 | branches          |   125 |    99.5% |    13 |
-| containerregistry |   124 |   100.0% |    16 |
+| containerregistry |   125 |   100.0% |    16 |
 | accesstokens      |   123 |    99.7% |    20 |
 | mrapprovals       |   122 |    99.3% |    10 |
 | pipelineschedules |   117 |    99.7% |    12 |
-| repository        |   116 |    99.1% |    16 |
-| groupmembers      |   114 |    99.1% |    17 |
+| repository        |   117 |    99.1% |    16 |
+| groupmembers      |   116 |    99.1% |    17 |
 
 ### Complete Tool Sub-Package Test Counts
 
@@ -148,25 +147,25 @@
 | applications             |         21 |          1 |   100.0% |         4 |
 | appstatistics            |         14 |          1 |   100.0% |         1 |
 | attestations             |         29 |          3 |   100.0% |         3 |
-| auditevents              |         63 |          2 |   100.0% |         6 |
+| auditevents              |         64 |          2 |   100.0% |         6 |
 | avatar                   |         11 |          1 |   100.0% |         1 |
-| awardemoji               |        137 |          4 |    99.2% |        32 |
+| awardemoji               |        139 |          4 |    99.2% |        32 |
 | badges                   |         64 |          3 |   100.0% |        12 |
-| billingadmin             |          7 |          1 |    92.4% |        13 |
+| billingadmin             |          8 |          1 |    92.4% |        13 |
 | boards                   |         87 |          2 |   100.0% |        10 |
 | branches                 |        125 |          3 |    99.5% |        13 |
 | branchrules              |         35 |          1 |   100.0% |         1 |
 | broadcastmessages        |         39 |          1 |   100.0% |         5 |
-| bulkimports              |         33 |          2 |    97.8% |        11 |
+| bulkimports              |         35 |          2 |    97.8% |        11 |
 | cicatalog                |         58 |          4 |   100.0% |         3 |
 | cilint                   |         33 |          1 |   100.0% |         2 |
-| civariables              |         55 |          2 |   100.0% |         5 |
+| civariables              |         56 |          2 |   100.0% |         5 |
 | ciyamltemplates          |         26 |          1 |   100.0% |         2 |
 | clusteragents            |         46 |          5 |    99.0% |        12 |
-| commitdiscussions        |         70 |          4 |    98.6% |         8 |
+| commitdiscussions        |         71 |          4 |    98.6% |         8 |
 | commits                  |        168 |          6 |    99.7% |        15 |
-| compliancepolicy         |         28 |          3 |    98.1% |        15 |
-| containerregistry        |        124 |          4 |   100.0% |        16 |
+| compliancepolicy         |         31 |          3 |    98.1% |        15 |
+| containerregistry        |        125 |          4 |   100.0% |        16 |
 | customattributes         |         46 |          2 |   100.0% |         4 |
 | customemoji              |         39 |          3 |   100.0% |         3 |
 | datamanagement           |         11 |          2 |    95.6% |         4 |
@@ -177,11 +176,11 @@
 | dependencyproxy          |          4 |          1 |   100.0% |         1 |
 | deploykeys               |         80 |          3 |   100.0% |         9 |
 | deploymentmergerequests  |         44 |          3 |   100.0% |         1 |
-| deployments              |         89 |          4 |   100.0% |         6 |
+| deployments              |         90 |          4 |   100.0% |         6 |
 | deploytokens             |         71 |          2 |   100.0% |         9 |
 | dockerfiletemplates      |         25 |          3 |   100.0% |         2 |
 | dorametrics              |         27 |          3 |   100.0% |         3 |
-| duo                      |         48 |          6 |   100.0% |        18 |
+| duo                      |         53 |          6 |   100.0% |        18 |
 | dynamic                  |        329 |          9 |    99.9% |         2 |
 | dynamiccatalog           |         14 |          1 |   100.0% |         0 |
 | elicitationtools         |         75 |          2 |   100.0% |         4 |
@@ -196,11 +195,11 @@
 | events                   |         68 |          2 |   100.0% |         2 |
 | experiments              |          5 |          1 |    93.8% |         5 |
 | externalstatuschecks     |         68 |          3 |   100.0% |         8 |
-| featureflags             |         62 |          6 |    99.3% |         7 |
+| featureflags             |         63 |          6 |    99.3% |         7 |
 | features                 |         22 |          2 |   100.0% |         4 |
-| ffuserlists              |         34 |          3 |   100.0% |         5 |
+| ffuserlists              |         35 |          3 |   100.0% |         5 |
 | files                    |        112 |          4 |    99.7% |         9 |
-| freezeperiods            |         45 |          3 |   100.0% |         5 |
+| freezeperiods            |         46 |          3 |   100.0% |         5 |
 | geo                      |         77 |          4 |   100.0% |         9 |
 | gitignoretemplates       |         24 |          2 |   100.0% |         2 |
 | groupanalytics           |         13 |          2 |   100.0% |         3 |
@@ -208,25 +207,25 @@
 | groupapprovalrules       |          5 |          2 |    87.8% |         3 |
 | groupboards              |         84 |          2 |   100.0% |        10 |
 | groupcredentials         |         58 |          4 |   100.0% |         8 |
-| groupepicboards          |         23 |          4 |    98.9% |         4 |
+| groupepicboards          |         24 |          4 |    98.9% |         4 |
 | groupimportexport        |         31 |          4 |   100.0% |         3 |
 | groupiterations          |         23 |          1 |   100.0% |         1 |
 | grouplabels              |         70 |          4 |    98.2% |         9 |
 | groupldap                |         30 |          3 |    97.8% |         8 |
 | groupmarkdownuploads     |         44 |          5 |    96.9% |         6 |
-| groupmembers             |        114 |          6 |    99.1% |        17 |
+| groupmembers             |        116 |          6 |    99.1% |        17 |
 | groupmilestones          |        112 |          3 |   100.0% |         8 |
-| groupprotectedbranches   |         24 |          2 |   100.0% |         5 |
-| groupprotectedenvs       |         36 |          3 |   100.0% |         5 |
+| groupprotectedbranches   |         25 |          2 |   100.0% |         5 |
+| groupprotectedenvs       |         37 |          3 |   100.0% |         5 |
 | grouprelationsexport     |         35 |          4 |    98.0% |         3 |
 | groupreleases            |         25 |          3 |   100.0% |         1 |
-| groups                   |        367 |         17 |    99.8% |        44 |
+| groups                   |        369 |         17 |    99.8% |        44 |
 | groupsaml                |         47 |          4 |    98.0% |         9 |
 | groupscim                |         31 |          3 |   100.0% |         4 |
 | groupserviceaccounts     |         38 |          2 |   100.0% |         9 |
 | groupsshcerts            |         32 |          5 |   100.0% |         3 |
 | groupstoragemoves        |         46 |          2 |   100.0% |         6 |
-| groupvariables           |         63 |          4 |   100.0% |         5 |
+| groupvariables           |         64 |          4 |   100.0% |         5 |
 | groupwikis               |         54 |          5 |    95.9% |        11 |
 | health                   |         28 |          1 |   100.0% |         2 |
 | impersonationtokens      |         65 |          3 |   100.0% |         5 |
@@ -235,13 +234,13 @@
 | instancevariables        |         58 |          3 |   100.0% |         5 |
 | integrations             |         98 |          8 |    99.5% |        15 |
 | invites                  |         69 |          3 |    99.0% |         8 |
-| issuediscussions         |         50 |          4 |    98.2% |         9 |
+| issuediscussions         |         51 |          4 |    98.2% |         9 |
 | issuelinks               |         79 |          4 |   100.0% |         4 |
 | issuenotes               |         59 |          2 |   100.0% |         5 |
-| issues                   |        328 |          8 |    99.3% |        27 |
+| issues                   |        330 |          8 |    99.3% |        27 |
 | issuestatistics          |         55 |          2 |   100.0% |         3 |
 | iterationdata            |         12 |          1 |   100.0% |         0 |
-| jobs                     |        199 |          9 |    99.7% |        18 |
+| jobs                     |        219 |         10 |    99.7% |        18 |
 | jobtokenscope            |         48 |          2 |   100.0% |         8 |
 | keys                     |         37 |          3 |   100.0% |         2 |
 | labeldata                |         17 |          1 |   100.0% |         0 |
@@ -249,56 +248,56 @@
 | license                  |         34 |          2 |    96.2% |         7 |
 | licensetemplates         |         33 |          2 |   100.0% |         2 |
 | markdown                 |         10 |          1 |   100.0% |         1 |
-| memberroles              |         70 |          5 |    99.0% |         9 |
+| memberroles              |         71 |          5 |    99.0% |         9 |
 | members                  |         83 |          4 |    99.6% |         7 |
-| mergerequests            |        389 |         12 |    99.3% |        37 |
-| mergetrains              |         28 |          2 |   100.0% |         4 |
+| mergerequests            |        390 |         12 |    99.3% |        37 |
+| mergetrains              |         30 |          2 |   100.0% |         4 |
 | metadata                 |         11 |          1 |   100.0% |         1 |
-| milestones               |        101 |          2 |   100.0% |         9 |
+| milestones               |        103 |          2 |   100.0% |         9 |
 | modelregistry            |         26 |          4 |    99.1% |         2 |
 | mrapprovals              |        122 |          5 |    99.3% |        10 |
 | mrapprovalsettings       |         14 |          4 |   100.0% |         4 |
-| mrchanges                |         48 |          2 |   100.0% |         4 |
+| mrchanges                |         55 |          2 |   100.0% |         4 |
 | mrcontextcommits         |         39 |          3 |   100.0% |         3 |
-| mrdiscussions            |        102 |          3 |    98.5% |        11 |
+| mrdiscussions            |        104 |          3 |    98.5% |        11 |
 | mrdraftnotes             |        100 |          3 |   100.0% |         7 |
 | mrnotes                  |         54 |          4 |   100.0% |         5 |
 | namespaces               |         52 |          2 |   100.0% |         4 |
-| notifications            |         41 |          2 |   100.0% |         6 |
+| notifications            |         42 |          2 |   100.0% |         6 |
 | orbit                    |        176 |         13 |    97.7% |        21 |
 | organizations            |         12 |          2 |    90.6% |         8 |
 | packageformats           |         24 |          7 |    89.2% |        40 |
-| packages                 |        189 |          8 |    99.5% |        12 |
+| packages                 |        190 |          8 |    99.5% |        12 |
 | pages                    |         71 |          3 |    98.7% |        11 |
-| pipelines                |        185 |          7 |   100.0% |        13 |
+| pipelines                |        186 |          7 |   100.0% |        13 |
 | pipelineschedules        |        117 |          4 |    99.7% |        12 |
 | pipelinetriggers         |         72 |          2 |   100.0% |         6 |
 | placeholderreassignments |          7 |          1 |    87.5% |         2 |
 | planlimits               |         18 |          1 |   100.0% |         2 |
 | projectaliases           |         34 |          2 |   100.0% |         4 |
 | projectdiscovery         |         23 |          1 |   100.0% |         1 |
-| projectimportexport      |         71 |          3 |    98.8% |        13 |
+| projectimportexport      |         72 |          3 |    98.8% |        13 |
 | projectiterations        |         24 |          3 |   100.0% |         1 |
 | projectmirrors           |         76 |          2 |   100.0% |         7 |
-| projects                 |        570 |         16 |    99.9% |        68 |
+| projects                 |        575 |         16 |    99.9% |        68 |
 | projectserviceaccounts   |         29 |          2 |   100.0% |         9 |
 | projectstatistics        |         12 |          2 |   100.0% |         1 |
 | projectstoragemoves      |         30 |          2 |   100.0% |         6 |
 | projecttemplates         |         27 |          1 |   100.0% |         2 |
 | protectedenvdata         |          5 |          2 |   100.0% |         0 |
-| protectedenvs            |         55 |          2 |   100.0% |         5 |
+| protectedenvs            |         56 |          2 |   100.0% |         5 |
 | protectedpackages        |         45 |          2 |   100.0% |         4 |
 | releaselinks             |         72 |          2 |   100.0% |         6 |
 | releases                 |        109 |          4 |   100.0% |         8 |
-| repository               |        116 |          6 |    99.1% |        16 |
+| repository               |        117 |          6 |    99.1% |        16 |
 | repositorysubmodules     |         86 |          5 |   100.0% |         3 |
-| resourceevents           |        141 |          6 |    99.0% |        20 |
+| resourceevents           |        142 |          6 |    99.0% |        20 |
 | resourcegroups           |         28 |          1 |   100.0% |         5 |
 | runnercontrollers        |         39 |          2 |   100.0% |         5 |
 | runnercontrollerscopes   |         40 |          2 |   100.0% |         5 |
 | runnercontrollertokens   |         48 |          2 |   100.0% |         5 |
 | runners                  |        151 |          3 |    99.8% |        22 |
-| search                   |        199 |          7 |   100.0% |        13 |
+| search                   |        200 |          7 |   100.0% |        13 |
 | searchadmin              |         11 |          2 |   100.0% |         7 |
 | secretsmanager           |          8 |          2 |    95.7% |         2 |
 | securefiles              |         38 |          2 |    98.1% |         5 |
@@ -308,10 +307,10 @@
 | securityscanprofiles     |         26 |          1 |   100.0% |         3 |
 | securitysettings         |         43 |          3 |   100.0% |         3 |
 | settings                 |         41 |          1 |   100.0% |         2 |
-| sidekiq                  |         27 |          3 |    96.8% |         8 |
+| sidekiq                  |         28 |          3 |    96.8% |         8 |
 | snippetdiscussions       |         51 |          3 |    98.4% |         8 |
 | snippetnotes             |         56 |          2 |   100.0% |         5 |
-| snippets                 |        128 |          4 |    99.3% |        18 |
+| snippets                 |        129 |          4 |    99.3% |        18 |
 | snippetstoragemoves      |         47 |          2 |   100.0% |         6 |
 | surfaces                 |         21 |          1 |   100.0% |         0 |
 | systemhooks              |         59 |          4 |    99.2% |        10 |
@@ -325,9 +324,9 @@
 | usagedata                |         41 |          2 |    99.4% |         8 |
 | useremails               |         32 |          2 |   100.0% |         6 |
 | usergpgkeys              |         63 |          3 |    98.8% |        10 |
-| users                    |        349 |         15 |    99.6% |        62 |
-| virtualregistry          |         37 |          9 |   100.0% |        61 |
-| vulnerabilities          |        143 |         10 |    98.1% |        28 |
+| users                    |        353 |         15 |    99.6% |        62 |
+| virtualregistry          |         38 |          9 |   100.0% |        61 |
+| vulnerabilities          |        144 |         10 |    98.1% |        28 |
 | waitpoll                 |         45 |          3 |   100.0% |         0 |
 | wikis                    |         91 |          3 |    98.4% |        11 |
 | workitemchildren         |         14 |          3 |   100.0% |         4 |
@@ -338,7 +337,7 @@
 | workitems                |        148 |          6 |   100.0% |         6 |
 | workitemsavedviews       |         63 |          4 |   100.0% |         7 |
 | zoekt                    |         11 |          2 |   100.0% |         6 |
-| **Total**                | **12,736** |    **672** |          | **1,641** |
+| **Total**                | **12,824** |    **673** |          | **1,641** |
 
 </details>
 
@@ -463,7 +462,6 @@
 | ------------------------ | -------: |
 | cachehints               |   100.0% |
 | capguard                 |   100.0% |
-| clientcompat             |   100.0% |
 | cmdutil                  |   100.0% |
 | completions              |   100.0% |
 | config                   |   100.0% |

@@ -1284,7 +1284,7 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1637 tools, one per operation
 - gitlab_job_list_project: List CI jobs in one project, newest first and retried jobs included, with status filters and keyset pagination.
 - gitlab_job_play: Run a manual CI job with optional variable overrides.
 - gitlab_job_retry: Retry a failed or canceled CI job.
-- gitlab_job_trace: Get CI job trace output, the end of it when it is over 100 KB.
+- gitlab_job_trace: Get CI job trace output, the end of it when it is over 100 KB, or with around_failures the lines around each line matching a failure pattern.
 - gitlab_job_wait: Wait for a CI job to finish, polling until terminal state or timeout.
 - gitlab_label_create: Create a project label with required name and hex color, plus optional description, priority, and archived state.
 - gitlab_label_delete: Delete a project label by ID or name.
@@ -1408,7 +1408,7 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1637 tools, one per operation
 - gitlab_mr_approve: Approve a merge request on behalf of the caller.
 - gitlab_mr_blockees_list: List the merge requests a merge request blocks.
 - gitlab_mr_cancel_auto_merge: Cancel auto-merge (merge-when-pipeline-succeeds) on a merge request. Returns: the MR with auto-merge disabled.
-- gitlab_mr_changes_get: Get the current file diffs (changes) for a merge request. Returns: per-file diffs with old_path, new_path, diff content, file status (added/deleted/renamed), fi...
+- gitlab_mr_changes_get: Get the current file diffs (changes) for a merge request. Returns: per-file diffs with old_path, new_path, diff content, file status (added/deleted/renamed), ge...
 - gitlab_mr_code_review_analytics: List a project's open merge requests with their code review metrics.
 - gitlab_mr_commits: List the commits that make up a merge request. Returns: commit SHAs, titles, authors, and timestamps with pagination metadata.
 - gitlab_mr_create: Open a new merge request from a source branch into a target branch.
@@ -2595,7 +2595,7 @@ Check readiness of a release branch from up to 100 open MRs targeting it: draft/
 
 ### review_mr
 
-Generate a structured code review for a merge request, reading up to 100 changed files. Files are categorized by risk (high-risk, business logic, tests, documentation) with per-file metrics, branch context, and a review plan. The diff of each file read is included without truncation.
+Generate a structured code review for a merge request, reading up to 100 changed files. Files are categorized by risk (high-risk, business logic, tests, documentation) with per-file metrics, branch context, and a review plan. The diff of each file read is included without truncation, except for files GitLab marks generated, which are listed with their line counts, or as having none when GitLab sent no patch for them.
 
 **Arguments:**
 

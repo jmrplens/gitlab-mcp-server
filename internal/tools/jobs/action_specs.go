@@ -297,7 +297,7 @@ func jobOptionsForAction(individualTool string, extraTags ...string) toolutil.Ac
 			toolutil.SchemaPropertyOverride("tail_lines", map[string]any{"minimum": 1, "maximum": maxTraceTailLines}),
 			toolutil.SchemaPropertyOverride("failure_pattern", map[string]any{"maxLength": maxFailurePatternChars}),
 		}
-		options.IndividualTool.Description = "Get CI job trace output, the end of it when it is over 100 KB, or with around_failures the lines around each line matching a failure pattern. Returns: the log text or the failure windows, a truncated flag and the bytes left out of its beginning. See also: gitlab_job_get, gitlab_job_retry, gitlab_job_cancel."
+		options.IndividualTool.Description = "Get CI job trace output, the end of it when it is over 100 KB, or with around_failures the lines around each line matching a failure pattern. Returns: the log text or the failure windows, a truncated flag and the bytes of the log's beginning left out of the text returned or, with around_failures, of the part searched. See also: gitlab_job_get, gitlab_job_retry, gitlab_job_cancel."
 	case "gitlab_job_retry":
 		options.Usage = "Retry a failed or canceled CI job by project_id and job_id. Use this to re-run a job that ended in failure. Running or successful jobs cannot be retried."
 		options.Aliases = []string{"retry job", "rerun job", "re-run failed job"}
