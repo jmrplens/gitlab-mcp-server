@@ -101,15 +101,18 @@ func TestList(t *testing.T) {
 			wantFirst: "svc-bot",
 		},
 		{
-			name: "passes order_by and sort query params",
+			name: "passes order_by, sort and the page as query params",
 			input: ListInput{
-				GroupID: "mygroup",
-				OrderBy: "username",
-				Sort:    "desc",
+				GroupID:         "mygroup",
+				OrderBy:         "username",
+				Sort:            "desc",
+				PaginationInput: toolutil.PaginationInput{Page: 2, PerPage: 30},
 			},
 			handler: func(w http.ResponseWriter, r *http.Request) {
 				testutil.AssertQueryParam(t, r, "order_by", "username")
 				testutil.AssertQueryParam(t, r, "sort", "desc")
+				testutil.AssertQueryParam(t, r, "page", "2")
+				testutil.AssertQueryParam(t, r, "per_page", "30")
 				testutil.RespondJSON(w, http.StatusOK, `[{"id":1,"name":"a","username":"a","email":"a@t.com"}]`)
 			},
 			wantCount: 1,

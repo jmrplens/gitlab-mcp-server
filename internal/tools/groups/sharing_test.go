@@ -304,8 +304,8 @@ func TestFormatSharedProjectsListMarkdown(t *testing.T) {
 }
 
 // TestListSharedProjects_AllFilters sends every option at once and holds the
-// query to eight of them by name and value; the access level and the search
-// are held by [TestListSharedProjects_Success], and the archived flag by
+// query to eight of them and the page by name and value; the access level and
+// the search are held by [TestListSharedProjects_Success], and the archived flag by
 // [TestApplyListSharedProjectsOptions_CarriesTheFiltersOnlyWhenGiven].
 func TestListSharedProjects_AllFilters(t *testing.T) {
 	var q string
@@ -327,11 +327,13 @@ func TestListSharedProjects_AllFilters(t *testing.T) {
 		WithCustomAttributes:     &b,
 		WithIssuesEnabled:        &b,
 		WithMergeRequestsEnabled: &b,
+		Page:                     2,
+		PerPage:                  30,
 	})
 	if err != nil {
 		t.Fatalf("ListSharedProjects() error: %v", err)
 	}
-	for _, want := range []string{"order_by=name", "simple=true", "sort=asc", "starred=true", "visibility=private", "with_custom_attributes=true", "with_issues_enabled=true", "with_merge_requests_enabled=true"} {
+	for _, want := range []string{"order_by=name", "simple=true", "sort=asc", "starred=true", "visibility=private", "with_custom_attributes=true", "with_issues_enabled=true", "with_merge_requests_enabled=true", "page=2", "per_page=30"} {
 		t.Run(want, func(t *testing.T) {
 			if !strings.Contains(q, want) {
 				t.Errorf("query missing %q: %s", want, q)

@@ -137,6 +137,42 @@ func assertMemberApprovalAnswer(t *testing.T, out any) {
 	}
 }
 
+// TestMemberApprovals_Lists_Page_ReachesTheQuery holds the pending members
+// and a billable member's indirect memberships to the page and page size
+// they were asked for.
+func TestMemberApprovals_Lists_Page_ReachesTheQuery(t *testing.T) {
+	page := toolutil.PaginationInput{Page: 3, PerPage: 40}
+	tests := []struct {
+		name string
+		path string
+		call func(*gitlabclient.Client) error
+	}{
+		{name: "pending members", path: "/api/v4/groups/g/pending_members", call: func(c *gitlabclient.Client) error {
+			_, err := ListPending(t.Context(), c, PendingListInput{GroupID: "g", PaginationInput: page})
+			return err
+		}},
+		{name: "billable indirect memberships", path: "/api/v4/groups/g/billable_members/5/indirect", call: func(c *gitlabclient.Client) error {
+			_, err := ListBillableIndirect(t.Context(), c, BillableIndirectInput{GroupID: "g", UserID: 5, PaginationInput: page})
+			return err
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var path, gotPage, gotPerPage string
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				path, gotPage, gotPerPage = r.URL.Path, r.URL.Query().Get("page"), r.URL.Query().Get("per_page")
+				testutil.RespondJSON(w, http.StatusOK, `[]`)
+			}))
+			if err := tt.call(client); err != nil {
+				t.Fatalf("list error: %v", err)
+			}
+			if path != tt.path || gotPage != "3" || gotPerPage != "40" {
+				t.Errorf("request = %s page %q per_page %q, want %s page 3 of 40", path, gotPage, gotPerPage, tt.path)
+			}
+		})
+	}
+}
+
 // TestMemberApprovals_Refusals holds every action to refusing an incomplete
 // input before any request.
 func TestMemberApprovals_Refusals(t *testing.T) {
