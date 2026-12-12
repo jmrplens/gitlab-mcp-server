@@ -79,13 +79,26 @@ func (v *validation) finish(what string) int {
 	return 0
 }
 
+// startCmd starts every process the subcommands start, a seam so the tests
+// can keep a start from overlapping the write of a stand-in script they are
+// about to run: a child forked while a script is open for writing holds that
+// descriptor until it execs, and an exec of the script in that window fails
+// with ETXTBSY (golang/go issue 22315).
+var startCmd = (*exec.Cmd).Start
+
 // runProgram runs name with args in dir, with env added to the
 // environment, and returns its combined output.
 func runProgram(dir string, env []string, name string, args ...string) ([]byte, error) {
 	cmd := exec.CommandContext(context.Background(), name, args...) //#nosec G204 -- the package manager a validator drives, over packages it built
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), env...)
-	return cmd.CombinedOutput()
+	var out bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &out
+	if err := startCmd(cmd); err != nil {
+		return nil, err
+	}
+	err := cmd.Wait()
+	return out.Bytes(), err
 }
 
 // noticesFirstLine is the line the release's notices open with.
@@ -272,7 +285,7 @@ func talk(dir string, env []string, timeout time.Duration, argv ...string) ([]st
 	}
 	defer func() { _ = reader.Close() }()
 	cmd.Stdout = writer
-	err = cmd.Start()
+	err = startCmd(cmd)
 	_ = writer.Close()
 	if err != nil {
 		return nil, fmt.Errorf("%s could not be started: %w", argv[0], err)
