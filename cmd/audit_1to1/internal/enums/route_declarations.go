@@ -17,17 +17,12 @@ const (
 	categoryNotSent = "not-sent"
 )
 
-// The issues a tracked declaration names.
-const (
-	// issueOrdering is the issue that adjudicates the order_by and sort every
-	// list action offers, publishing the values each route takes (issue 1670).
-	issueOrdering = 1670
-	// issueRouteEnumValues tracks the other differences the first record with
-	// Grape's values: showed, the values GitLab added that the inputs never
-	// offered and the one value an input offers that GitLab refuses. It names
-	// the issue that recorded the values until the follow-up issue is opened.
-	issueRouteEnumValues = 1882
-)
+// issueRouteEnums is the issue that publishes each list's values as its route
+// takes them (issue 1670): the ordering fields and the other published enums
+// the first record with Grape's values: showed differing, the values GitLab
+// takes that the inputs never offered and the one value an input offers that
+// GitLab refuses. Every tracked declaration names it.
+const issueRouteEnums = 1670
 
 // valueKey names what a route declaration answers: one field of an action
 // when whole is set, or one value of it otherwise, the empty string being a
@@ -78,7 +73,7 @@ const (
 	reasonIterStarted  = "the route documents started as deprecated in favor of current, which the input offers"
 	reasonRunnerStatus = "the route documents active and paused as deprecated statuses, replaced by the paused parameter"
 	reasonRunnerScope  = "the route takes the runner types and the never_contacted and stale statuses as scopes, which the input does not offer; scope itself is deprecated in favor of type and status, and shared and specific are deprecated spellings of instance_type and project_type"
-	reasonPipelineSrc  = "GitLab 19.6 added container_registry_push, dependency_management_security_update, duo_workflow and pipeline_execution_policy_schedule as sources and takes unknown, none of which the input offers"
+	reasonPipelineSrc  = "GitLab 19.6 takes container_registry_push, dependency_management_security_update, duo_workflow, pipeline_execution_policy_schedule and unknown as sources, none of which the input offers"
 	reasonPackageType  = "GitLab 19.6 takes cargo, debian, ml_model, rpm, rubygems and swift as package types, which the input does not offer"
 	reasonHookTrigger  = "the route tests confidential note, deployment, feature flag and vulnerability events (and the group route resource deploy token events), which the input does not offer"
 	reasonCreationLvl  = "GitLab 19.6 takes owner as a project creation level, which the input does not offer"
@@ -89,9 +84,9 @@ const (
 // reported stale and fails the gate, so the table shrinks as the fixes land.
 func declaredRouteEnums() map[valueKey]routeEnumDeclaration {
 	table := map[valueKey]routeEnumDeclaration{}
-	tracked := func(issue int, reason, field string, actions ...string) {
+	tracked := func(reason, field string, actions ...string) {
 		for _, action := range actions {
-			table[valueKey{action: action, field: field, whole: true}] = routeEnumDeclaration{Category: categoryTracked, Issue: issue, Reason: reason}
+			table[valueKey{action: action, field: field, whole: true}] = routeEnumDeclaration{Category: categoryTracked, Issue: issueRouteEnums, Reason: reason}
 		}
 	}
 	deliberate := func(reason, field string, values []string, actions ...string) {
@@ -102,31 +97,31 @@ func declaredRouteEnums() map[valueKey]routeEnumDeclaration {
 		}
 	}
 
-	// The ordering fields, which issue 1670 publishes as each route takes them.
-	tracked(issueOrdering, reasonOrdering, "sort", "branch.list", "group.group_milestone_list", "project.milestone_list")
-	tracked(issueOrdering, reasonOrdering, "order_by",
+	// The ordering fields.
+	tracked(reasonOrdering, "sort", "branch.list", "group.group_milestone_list", "project.milestone_list")
+	tracked(reasonOrdering, "order_by",
 		"environment.deployment_list", "group.projects",
 		"merge_request.list", "merge_request.list_global", "merge_request.list_group",
 		"project.list", "project.list_forks", "project.list_user_contributed", "project.list_user_projects", "project.list_user_starred")
 
-	// The other defects.
-	tracked(issueRouteEnumValues, reasonStateAll, "state",
+	// The other published enums.
+	tracked(reasonStateAll, "state",
 		"access.token_group_list", "access.token_personal_list", "access.token_project_list",
 		"group.credential_list_pats", "group.credential_list_resource_tokens",
 		"group.service_account_pat_list", "project.service_account_pat_list",
 		"group.group_milestone_list", "project.milestone_list")
-	tracked(issueRouteEnumValues, reasonIssueType, "issue_type",
+	tracked(reasonIssueType, "issue_type",
 		"group.issues", "issue.create", "issue.update", "issue.list", "issue.list_all", "issue.list_group")
-	tracked(issueRouteEnumValues, reasonPipelineSrc, "source", "pipeline.latest", "pipeline.list", "pipeline.list_mine")
-	tracked(issueRouteEnumValues, reasonPackageType, "package_type", "package.list", "package.group_list")
-	tracked(issueRouteEnumValues, reasonRunnerScope, "scope", "runner.list", "runner.list_all", "runner.list_project")
-	tracked(issueRouteEnumValues, reasonHookTrigger, "trigger", "group.hook_test")
-	tracked(issueRouteEnumValues, reasonHookTrigger, "event", "project.hook_test")
-	tracked(issueRouteEnumValues, reasonCreationLvl, "project_creation_level", "group.create", "group.update")
-	tracked(issueRouteEnumValues, "the route takes apk, bun, cargo, conda, poetry and pub as package managers, which the input does not offer", "package_manager", "dependency.list")
-	tracked(issueRouteEnumValues, "the route takes skipped as a deployment status, which the input does not offer", "status", "environment.deployment_list")
-	tracked(issueRouteEnumValues, "GitLab 19.6 filters to-do items by review_approved, review_changes_requested and orbit_access_granted, which the input does not offer", "action", "user.todo_list")
-	tracked(issueRouteEnumValues, "the input offers internal, which POST /organizations refuses with a 400: an organization is private or public", "visibility", "group.organization_create")
+	tracked(reasonPipelineSrc, "source", "pipeline.latest", "pipeline.list", "pipeline.list_mine")
+	tracked(reasonPackageType, "package_type", "package.list", "package.group_list")
+	tracked(reasonRunnerScope, "scope", "runner.list", "runner.list_all", "runner.list_project")
+	tracked(reasonHookTrigger, "trigger", "group.hook_test")
+	tracked(reasonHookTrigger, "event", "project.hook_test")
+	tracked(reasonCreationLvl, "project_creation_level", "group.create", "group.update")
+	tracked("the route takes apk, bun, cargo, conda, poetry and pub as package managers, which the input does not offer", "package_manager", "dependency.list")
+	tracked("the route takes skipped as a deployment status, which the input does not offer", "status", "environment.deployment_list")
+	tracked("GitLab 19.6 filters to-do items by review_approved, review_changes_requested and orbit_access_granted, which the input does not offer", "action", "user.todo_list")
+	tracked("the input offers internal, which POST /organizations refuses with a 400: an organization is private or public", "visibility", "group.organization_create")
 
 	// What the inputs leave out on purpose.
 	deliberate(reasonDashedScope, "scope", []string{"assigned-to-me", "created-by-me"},

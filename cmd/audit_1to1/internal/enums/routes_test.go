@@ -143,7 +143,7 @@ func TestJudgeRouteEnums_EachShape_IsFiledWhereItBelongs(t *testing.T) {
 			Missing: missing, Extra: extra, Declarations: declarations,
 		}
 	}
-	tracked := routeEnumDeclaration{Category: categoryTracked, Issue: issueOrdering, Reason: "ordering"}
+	tracked := routeEnumDeclaration{Category: categoryTracked, Issue: issueRouteEnums, Reason: "ordering"}
 	deliberate := routeEnumDeclaration{Category: categoryDeliberate, Reason: "older clients"}
 
 	for _, testCase := range []struct {
