@@ -2225,10 +2225,14 @@ func TestListAll_CancelledContext(t *testing.T) {
 	}
 }
 
-// TestListAll_AllFilters verifies ListAll when all filters.
+// TestListAll_AllFilters verifies ListAll sends every filter it offers, the
+// deprecated scope among them, under the query key GitLab reads.
 func TestListAll_AllFilters(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/v4/runners/all" && r.Method == http.MethodGet {
+			for key, want := range map[string]string{"type": "instance_type", "status": "online", "paused": "false", "scope": "shared"} {
+				testutil.AssertQueryParam(t, r, key, want)
+			}
 			testutil.RespondJSONWithPagination(w, http.StatusOK, `[]`,
 				testutil.PaginationHeaders{Page: "1", PerPage: "5", Total: "0", TotalPages: "0"})
 			return
@@ -2242,6 +2246,7 @@ func TestListAll_AllFilters(t *testing.T) {
 		Status:  "online",
 		Paused:  &paused,
 		TagList: []string{"docker", "ci"},
+		Scope:   "shared",
 		Page:    1, PerPage: 5,
 	})
 	if err != nil {

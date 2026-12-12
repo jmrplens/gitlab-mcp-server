@@ -6726,6 +6726,7 @@ func TestListGlobal_NewFilterFields_ReachQuery(t *testing.T) {
 		ReviewerID:             "3",
 		ApproverIDs:            toolutil.ApproverIDsFilter{"4"},
 		ApprovedByIDs:          toolutil.ApproverIDsFilter{"5", "6"},
+		ApprovedByUsernames:    []string{"alice", "bob"},
 		WithLabelsDetails:      &boolTrue,
 		WithMergeStatusRecheck: &boolTrue,
 		NonArchived:            &boolTrue,
@@ -6750,11 +6751,14 @@ func TestListGlobal_NewFilterFields_ReachQuery(t *testing.T) {
 	if got := q["approved_by_ids[]"]; !slices.Equal(got, []string{"5", "6"}) {
 		t.Errorf("approved_by_ids[] = %v, want [5 6]", got)
 	}
+	if got := q["approved_by_usernames"]; !slices.Equal(got, []string{"alice", "bob"}) {
+		t.Errorf("approved_by_usernames = %v, want [alice bob]", got)
+	}
 }
 
 // TestListGroup_NewFilterFields_ReachQuery verifies the new group list filters
-// reach the group request (group listing has no approved or
-// environment/deployment filters).
+// reach the group request, the approver filters among them (group listing has
+// no environment/deployment filters).
 func TestListGroup_NewFilterFields_ReachQuery(t *testing.T) {
 	var q url.Values
 	client := testutil.NewTestClient(t, captureQueryHandler(t, http.MethodGet, "/api/v4/groups/99/merge_requests", &q))
@@ -6772,6 +6776,7 @@ func TestListGroup_NewFilterFields_ReachQuery(t *testing.T) {
 		ReviewerID:             "30",
 		ApproverIDs:            toolutil.ApproverIDsFilter{"40"},
 		ApprovedByIDs:          toolutil.ApproverIDsFilter{"50"},
+		ApprovedByUsernames:    []string{"carol"},
 		WithLabelsDetails:      &boolTrue,
 		WithMergeStatusRecheck: &boolTrue,
 		NonArchived:            &boolTrue,
@@ -6795,6 +6800,9 @@ func TestListGroup_NewFilterFields_ReachQuery(t *testing.T) {
 	}
 	if got := q["approved_by_ids[]"]; !slices.Equal(got, []string{"50"}) {
 		t.Errorf("approved_by_ids[] = %v, want [50]", got)
+	}
+	if got := q["approved_by_usernames"]; !slices.Equal(got, []string{"carol"}) {
+		t.Errorf("approved_by_usernames = %v, want [carol]", got)
 	}
 }
 

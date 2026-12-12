@@ -91,6 +91,23 @@ func TestDiffStats_Success_SendsTheQueryAndPagesTheAnswer(t *testing.T) {
 	}
 }
 
+// TestDiffStats_PageAndPerPage_ReachTheQuery holds the page and the page size
+// repository.diff_stats offers to the query GitLab reads them from, beside
+// the two refs.
+func TestDiffStats_PageAndPerPage_ReachTheQuery(t *testing.T) {
+	client, recorder := testutil.RecordQueries(t, `[]`)
+	if _, err := DiffStats(t.Context(), client, DiffStatsInput{
+		ProjectID: "42", From: "a", To: "b", Page: 3, PerPage: 25,
+	}); err != nil {
+		t.Fatalf("DiffStats() error: %v", err)
+	}
+	for key, want := range map[string]string{"from": "a", "to": "b", "page": "3", "per_page": "25"} {
+		if got, sent := recorder.Param(key); !sent || got != want {
+			t.Errorf("query %s = %q (sent %t), want %q", key, got, sent, want)
+		}
+	}
+}
+
 // TestChangedPaths_NullAnswer_IsAnEmptyList holds a null answer to an empty
 // list rather than null.
 func TestChangedPaths_NullAnswer_IsAnEmptyList(t *testing.T) {
