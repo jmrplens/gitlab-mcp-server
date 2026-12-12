@@ -771,33 +771,37 @@ func TestCreate_EachPositionType_IsJudgedByTheFieldsGitLabRequiresForIt(t *testi
 }
 
 // TestNoteWrites_TheBodyTheBackdateAndTheThread_ReachGitLab asserts that each
-// of the three writing handlers sends the text and the backdate it was given,
-// to the thread it was told to write on. Nothing read a request body here, so a
-// handler that dropped created_at, or sent the caller's text unnormalized,
+// of the three writing handlers sends the text it was given, to the thread it
+// was told to write on, and that the two that create a note send the backdate
+// it was given while the edit sends none. Nothing read a request body here, so
+// a handler that dropped created_at, or sent the caller's text unnormalized,
 // returned the mock's answer and passed. Each body carries an escaped newline,
 // which is what normalization turns into a real one, and each case's text
 // differs so no handler can pass on another's. Nothing read the path either,
 // and the project, the commit and the discussion are adjacent string arguments
 // of the SDK call each handler makes, so a text that arrived word for word on
-// another commit's thread also passed.
+// another commit's thread also passed. The edit offers no created_at, since
+// its route neither declares nor reads one (issue 1670).
 func TestNoteWrites_TheBodyTheBackdateAndTheThread_ReachGitLab(t *testing.T) {
 	const backdate = "2026-01-06T07:08:09Z"
 	cases := []struct {
-		name     string
-		status   int
-		response string
-		sent     string
-		want     string
-		wantPath string
-		call     func(client *gitlabclient.Client, body string) error
+		name      string
+		status    int
+		response  string
+		sent      string
+		want      string
+		wantPath  string
+		backdated bool
+		call      func(client *gitlabclient.Client, body string) error
 	}{
 		{
-			name:     "create",
-			status:   http.StatusCreated,
-			response: `{"id":"d6","notes":[]}`,
-			sent:     `opening\nthread`,
-			want:     "opening\nthread",
-			wantPath: testPathCommitDiscussions,
+			name:      "create",
+			status:    http.StatusCreated,
+			response:  `{"id":"d6","notes":[]}`,
+			sent:      `opening\nthread`,
+			want:      "opening\nthread",
+			wantPath:  testPathCommitDiscussions,
+			backdated: true,
 			call: func(client *gitlabclient.Client, body string) error {
 				_, err := Create(t.Context(), client, CreateInput{
 					ProjectID: testProjectID, CommitSHA: testCommitSHA, Body: body, CreatedAt: backdate,
@@ -806,12 +810,13 @@ func TestNoteWrites_TheBodyTheBackdateAndTheThread_ReachGitLab(t *testing.T) {
 			},
 		},
 		{
-			name:     "add note",
-			status:   http.StatusCreated,
-			response: `{"id":41,"body":"x"}`,
-			sent:     `replying\nbelow`,
-			want:     "replying\nbelow",
-			wantPath: testPathCommitDiscussionNotes,
+			name:      "add note",
+			status:    http.StatusCreated,
+			response:  `{"id":41,"body":"x"}`,
+			sent:      `replying\nbelow`,
+			want:      "replying\nbelow",
+			wantPath:  testPathCommitDiscussionNotes,
+			backdated: true,
 			call: func(client *gitlabclient.Client, body string) error {
 				_, err := AddNote(t.Context(), client, AddNoteInput{
 					ProjectID: testProjectID, CommitSHA: testCommitSHA, DiscussionID: testDiscussionID,
@@ -830,7 +835,7 @@ func TestNoteWrites_TheBodyTheBackdateAndTheThread_ReachGitLab(t *testing.T) {
 			call: func(client *gitlabclient.Client, body string) error {
 				_, err := UpdateNote(t.Context(), client, UpdateNoteInput{
 					ProjectID: testProjectID, CommitSHA: testCommitSHA, DiscussionID: testDiscussionID,
-					NoteID: 42, Body: body, CreatedAt: backdate,
+					NoteID: 42, Body: body,
 				})
 				return err
 			},
@@ -858,6 +863,12 @@ func TestNoteWrites_TheBodyTheBackdateAndTheThread_ReachGitLab(t *testing.T) {
 			}
 			if sent.Body == nil || *sent.Body != tc.want {
 				t.Errorf("body sent = %s, want %q", jsonString(t, sent.Body), tc.want)
+			}
+			if !tc.backdated {
+				if sent.CreatedAt != nil {
+					t.Errorf("created_at sent = %s, want none", jsonString(t, sent.CreatedAt))
+				}
+				return
 			}
 			if sent.CreatedAt == nil || !sent.CreatedAt.Equal(time.Date(2026, 1, 6, 7, 8, 9, 0, time.UTC)) {
 				t.Errorf("created_at sent = %s, want %s", jsonString(t, sent.CreatedAt), backdate)
@@ -1376,8 +1387,31 @@ func commitDiscussionSpecsByTool(t *testing.T, specs []toolutil.ActionSpec) map[
 	return byTool
 }
 
+// TestUpdateNote_CreatedAt_IsRefusedBeforeAnyRequest verifies the edit of a
+// commit discussion note offers no created_at and refuses one as a field the
+// input does not have, before any request (issue 1670). PUT
+// .../repository/commits/:noteable_id/discussions/:discussion_id/notes/:note_id
+// declares only body and resolved in the pinned live record (19.6.1-ee), and
+// update_note in lib/api/helpers/notes_helpers.rb reads body and confidential
+// alone, so the creation time the field promised to override was never
+// changed.
+func TestUpdateNote_CreatedAt_IsRefusedBeforeAnyRequest(t *testing.T) {
+	route := toolutil.RouteAction(testutil.NewTestClient(t, testutil.ForbiddenHandler(t)), UpdateNote)
+	props, _ := route.InputSchema["properties"].(map[string]any)
+	if _, offered := props["created_at"]; offered {
+		t.Errorf("input schema offers created_at, which the update route drops")
+	}
+	_, err := route.Handler(t.Context(), map[string]any{
+		"project_id": "42", "commit_sha": "abc123", "discussion_id": "d1", "note_id": 7, "body": "b",
+		"created_at": "2026-01-06T07:08:09Z",
+	})
+	if err == nil || !strings.Contains(err.Error(), `unknown field "created_at"`) {
+		t.Errorf("Handler() error = %v, want created_at refused as an unknown field", err)
+	}
+}
+
 // TestWrites_CreatedAtThatIsNotATimestamp_IsRefusedBeforeAnyRequest verifies
-// the three writes that can backdate a note refuse a created_at they cannot
+// the two writes that can backdate a note refuse a created_at they cannot
 // read, naming the field and quoting the value, before any request. The
 // parser before it answered nil for such a value and the note was dated now
 // (issue 1308).
@@ -1391,10 +1425,6 @@ func TestWrites_CreatedAtThatIsNotATimestamp_IsRefusedBeforeAnyRequest(t *testin
 		},
 		"add_note": func() error {
 			_, err := AddNote(ctx, client, AddNoteInput{ProjectID: "42", CommitSHA: "abc123", DiscussionID: "d1", Body: "b", CreatedAt: "not-a-date"})
-			return err
-		},
-		"update_note": func() error {
-			_, err := UpdateNote(ctx, client, UpdateNoteInput{ProjectID: "42", CommitSHA: "abc123", DiscussionID: "d1", NoteID: 7, Body: "b", CreatedAt: "not-a-date"})
 			return err
 		},
 	}

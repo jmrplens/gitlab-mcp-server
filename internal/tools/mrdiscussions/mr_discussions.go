@@ -299,7 +299,10 @@ type GetInput struct {
 	DiscussionID string               `json:"discussion_id" jsonschema:"ID of the discussion,required"`
 }
 
-// UpdateNoteInput defines parameters for updating a discussion note.
+// UpdateNoteInput defines parameters for updating a discussion note. It
+// offers no created_at: client-go's update options carry one, but the update
+// route neither declares nor reads it, so a note's creation time is set only
+// when the note is created (issue 1670).
 type UpdateNoteInput struct {
 	ProjectID    toolutil.StringOrInt `json:"project_id"    jsonschema:"Project ID or URL-encoded path,required"`
 	MRIID        int64                `json:"merge_request_iid"        jsonschema:"Merge request IID (project-scoped, not 'merge_request_id'),required"`
@@ -307,8 +310,6 @@ type UpdateNoteInput struct {
 	NoteID       int64                `json:"note_id"       jsonschema:"ID of the note to update,required"`
 	Body         string               `json:"body,omitempty"     jsonschema:"New body text (Markdown). Leave empty to keep current body."`
 	Resolved     *bool                `json:"resolved,omitempty" jsonschema:"Set to true to resolve, false to unresolve. Omit to leave unchanged."`
-	// CreatedAt overrides the note's creation timestamp; requires admin or project/group owner rights (ISO 8601).
-	CreatedAt string `json:"created_at,omitempty" jsonschema:"Override the note creation time (ISO 8601, e.g. 2025-01-01T00:00:00Z). Requires admin or owner rights"`
 	// Confirm is declared so the input schema advertises the reserved confirm
 	// key and strict validation accepts it. Its value is never populated:
 	// toolutil strips reserved keys before unmarshalling, so the guard reads
@@ -362,16 +363,10 @@ func UpdateNote(ctx context.Context, client *gitlabclient.Client, input UpdateNo
 	if input.NoteID <= 0 {
 		return NoteOutput{}, toolutil.ErrRequiredInt64("mrDiscussionNoteUpdate", "note_id")
 	}
-	createdAt, err := toolutil.ParseTimeField("created_at", input.CreatedAt)
-	if err != nil {
-		return NoteOutput{}, fmt.Errorf("mrDiscussionNoteUpdate: %w", err)
-	}
 	if askErr := toolutil.ConfirmQuickActions(ctx, "mrDiscussionNoteUpdate", input.Body); askErr != nil {
 		return NoteOutput{}, askErr
 	}
-	opts := &gl.UpdateMergeRequestDiscussionNoteOptions{
-		CreatedAt: createdAt,
-	}
+	opts := &gl.UpdateMergeRequestDiscussionNoteOptions{}
 	if input.Body != "" {
 		opts.Body = new(toolutil.NormalizeText(input.Body))
 	}

@@ -96,15 +96,14 @@ type AddNoteInput struct {
 }
 
 // UpdateNoteInput defines parameters for updating a commit discussion note. It
-// mirrors gl.UpdateCommitDiscussionNoteOptions (body, created_at).
+// takes the body of gl.UpdateCommitDiscussionNoteOptions and not its
+// created_at, which the update route neither declares nor reads (issue 1670).
 type UpdateNoteInput struct {
 	ProjectID    toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	CommitSHA    string               `json:"commit_sha" jsonschema:"Commit SHA,required"`
 	DiscussionID string               `json:"discussion_id" jsonschema:"Discussion ID,required"`
 	NoteID       int64                `json:"note_id" jsonschema:"Note ID to update,required"`
 	Body         string               `json:"body" jsonschema:"Updated note body,required"`
-	// CreatedAt overrides the note's creation timestamp; requires admin or project/group owner rights (ISO 8601).
-	CreatedAt string `json:"created_at,omitempty" jsonschema:"Override the note creation time (ISO 8601, e.g. 2025-01-01T00:00:00Z). Requires admin or owner rights"`
 }
 
 // DeleteNoteInput defines parameters for deleting a commit discussion note.
@@ -237,13 +236,8 @@ func UpdateNote(ctx context.Context, client *gitlabclient.Client, input UpdateNo
 	if input.NoteID <= 0 {
 		return NoteOutput{}, toolutil.ErrRequiredInt64("commit_discussion_update_note", "note_id")
 	}
-	createdAt, err := toolutil.ParseTimeField("created_at", input.CreatedAt)
-	if err != nil {
-		return NoteOutput{}, fmt.Errorf("commit_discussion_update_note: %w", err)
-	}
 	opts := &gl.UpdateCommitDiscussionNoteOptions{
-		Body:      new(toolutil.NormalizeText(input.Body)),
-		CreatedAt: createdAt,
+		Body: new(toolutil.NormalizeText(input.Body)),
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	note, resp, err := client.GL().Discussions.UpdateCommitDiscussionNote(string(input.ProjectID), input.CommitSHA, input.DiscussionID, input.NoteID, opts, gl.WithContext(ctx))

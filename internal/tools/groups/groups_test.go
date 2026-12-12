@@ -545,9 +545,7 @@ func TestGroupWrites_OptionalSettingsReachTheRequestOnlyWhenGiven(t *testing.T) 
 				_, err := Create(context.Background(), client, CreateInput{
 					Name: "Team", Path: "team", Description: "the team", Visibility: "private",
 					ParentID: 4, RequestAccessEnabled: new(true), LFSEnabled: new(true),
-					DefaultBranch: "main", UniqueProjectDownloadLimit: new(int64(10)),
-					UniqueProjectDownloadLimitAllowlist: []string{"alice"},
-					UniqueProjectDownloadLimitAlertlist: []int64{7},
+					DefaultBranch: "main",
 				})
 				return err
 			},
@@ -558,9 +556,6 @@ func TestGroupWrites_OptionalSettingsReachTheRequestOnlyWhenGiven(t *testing.T) 
 			present: []string{
 				`"path"`, `"description"`, `"visibility"`, `"parent_id"`,
 				`"request_access_enabled"`, `"lfs_enabled"`, `"default_branch"`,
-				`"unique_project_download_limit"`,
-				`"unique_project_download_limit_allowlist"`,
-				`"unique_project_download_limit_alertlist"`,
 			},
 		},
 		{
@@ -4029,9 +4024,10 @@ func TestTransferLocationsList_MissingGroupID(t *testing.T) {
 // Create and update request bodies
 // ---------------------------------------------------------------------------.
 
-// TestCreate_NewOptions verifies that the v2.41.0 group create options are sent to the API.
-// The test inspects the request body for the new boolean flags.
-// It asserts each new flag appears in the marshaled request.
+// TestCreate_NewOptions verifies that the organization_id of the v2.41.0
+// group create options is sent to the API. The other v2.41.0 create options
+// are settings POST /groups drops, which the create no longer offers
+// (TestCreate_SettingsTheRouteDrops_AreRefusedBeforeAnyRequest).
 func TestCreate_NewOptions(t *testing.T) {
 	var body string
 	mux := http.NewServeMux()
@@ -4043,34 +4039,54 @@ func TestCreate_NewOptions(t *testing.T) {
 	})
 	client := testutil.NewTestClient(t, mux)
 
-	enabled := true
 	orgID := int64(42)
-	limit := int64(100)
-	interval := int64(300)
-	_, err := Create(context.Background(), client, CreateInput{
-		Name:                         "G",
-		OrganizationID:               &orgID,
-		MathRenderingLimitsEnabled:   &enabled,
-		WebBasedCommitSigningEnabled: &enabled,
-		AllowPersonalSnippets:        &enabled,
-		UniqueProjectDownloadLimit:   &limit,
-		UniqueProjectDownloadLimitIntervalInSeconds: &interval,
-		UniqueProjectDownloadLimitAllowlist:         []string{"trusted-user"},
-		UniqueProjectDownloadLimitAlertlist:         []int64{1, 2},
-		AutoBanUserOnExcessiveProjectsDownload:      &enabled,
-	})
+	_, err := Create(context.Background(), client, CreateInput{Name: "G", OrganizationID: &orgID})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	for _, field := range []string{
-		"organization_id", "math_rendering_limits_enabled", "web_based_commit_signing_enabled", "allow_personal_snippets",
-		"unique_project_download_limit", "unique_project_download_limit_interval_in_seconds",
-		"unique_project_download_limit_allowlist", "unique_project_download_limit_alertlist",
-		"auto_ban_user_on_excessive_projects_download",
-	} {
-		t.Run(field, func(t *testing.T) {
-			if !strings.Contains(body, field) {
-				t.Errorf("expected %s in request body, got: %s", field, body)
+	if !strings.Contains(body, `"organization_id":42`) {
+		t.Errorf("expected organization_id 42 in request body, got: %s", body)
+	}
+}
+
+// TestCreate_SettingsTheRouteDrops_AreRefusedBeforeAnyRequest verifies the
+// group create offers none of the eight settings POST /groups drops, and
+// refuses each as a field the input does not have before any request (issue
+// 1670). client-go's CreateGroupOptions carries them, but the pinned live
+// record (19.6.1-ee) declares them only on PUT /groups/:id: GitLab defines
+// math_rendering_limits_enabled in optional_update_params
+// (lib/api/helpers/groups_helpers.rb) and the other seven in
+// optional_update_params_ee (ee/lib/ee/api/helpers/groups_helpers.rb), which
+// only the update uses, and Groups::CreateService deletes
+// math_rendering_limits_enabled besides. A group created with them came back
+// without them. group.update still offers every one.
+func TestCreate_SettingsTheRouteDrops_AreRefusedBeforeAnyRequest(t *testing.T) {
+	dropped := map[string]any{
+		"math_rendering_limits_enabled":                     true,
+		"web_based_commit_signing_enabled":                  true,
+		"allow_personal_snippets":                           true,
+		"unique_project_download_limit":                     10,
+		"unique_project_download_limit_interval_in_seconds": 300,
+		"unique_project_download_limit_allowlist":           []any{"alice"},
+		"unique_project_download_limit_alertlist":           []any{7},
+		"auto_ban_user_on_excessive_projects_download":      true,
+	}
+	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+	create := toolutil.RouteAction(client, Create)
+	update := toolutil.RouteAction(client, Update)
+	createProps, _ := create.InputSchema["properties"].(map[string]any)
+	updateProps, _ := update.InputSchema["properties"].(map[string]any)
+	for key, value := range dropped {
+		t.Run(key, func(t *testing.T) {
+			if _, offered := createProps[key]; offered {
+				t.Errorf("create input schema offers %s, which POST /groups drops", key)
+			}
+			if _, offered := updateProps[key]; !offered {
+				t.Errorf("update input schema lacks %s, which PUT /groups/:id takes", key)
+			}
+			_, err := create.Handler(t.Context(), map[string]any{"name": "Team", "path": "team", key: value})
+			if err == nil || !strings.Contains(err.Error(), `unknown field "`+key+`"`) {
+				t.Errorf("Handler() error = %v, want %s refused as an unknown field", err, key)
 			}
 		})
 	}
@@ -4560,9 +4576,6 @@ func groupWriteSettings() []groupWriteSetting {
 		{"wiki_access_level", "wiki_access_level", "private", CreateInput{WikiAccessLevel: "private"}, UpdateInput{WikiAccessLevel: "private"}},
 		{"request_access_enabled", "request_access_enabled", true, CreateInput{RequestAccessEnabled: new(true)}, UpdateInput{RequestAccessEnabled: new(true)}},
 		{"lfs_enabled", "lfs_enabled", true, CreateInput{LFSEnabled: new(true)}, UpdateInput{LFSEnabled: new(true)}},
-		{"math_rendering_limits_enabled", "math_rendering_limits_enabled", true, CreateInput{MathRenderingLimitsEnabled: new(true)}, UpdateInput{MathRenderingLimitsEnabled: new(true)}},
-		{"web_based_commit_signing_enabled", "web_based_commit_signing_enabled", true, CreateInput{WebBasedCommitSigningEnabled: new(true)}, UpdateInput{WebBasedCommitSigningEnabled: new(true)}},
-		{"allow_personal_snippets", "allow_personal_snippets", true, CreateInput{AllowPersonalSnippets: new(true)}, UpdateInput{AllowPersonalSnippets: new(true)}},
 		{"crm_enabled", "crm_enabled", true, CreateInput{CRMEnabled: new(true)}, UpdateInput{CRMEnabled: new(true)}},
 		{"auto_devops_enabled", "auto_devops_enabled", true, CreateInput{AutoDevopsEnabled: new(true)}, UpdateInput{AutoDevopsEnabled: new(true)}},
 		{"emails_enabled", "emails_enabled", true, CreateInput{EmailsEnabled: new(true)}, UpdateInput{EmailsEnabled: new(true)}},
@@ -4572,15 +4585,10 @@ func groupWriteSettings() []groupWriteSetting {
 		{"mentions_disabled", "mentions_disabled", true, CreateInput{MentionsDisabled: new(true)}, UpdateInput{MentionsDisabled: new(true)}},
 		{"require_two_factor_authentication", "require_two_factor_authentication", true, CreateInput{RequireTwoFactorAuth: new(true)}, UpdateInput{RequireTwoFactorAuth: new(true)}},
 		{"share_with_group_lock", "share_with_group_lock", true, CreateInput{ShareWithGroupLock: new(true)}, UpdateInput{ShareWithGroupLock: new(true)}},
-		{"auto_ban_user_on_excessive_projects_download", "auto_ban_user_on_excessive_projects_download", true, CreateInput{AutoBanUserOnExcessiveProjectsDownload: new(true)}, UpdateInput{AutoBanUserOnExcessiveProjectsDownload: new(true)}},
 		{"default_branch_protection", "default_branch_protection", float64(4), CreateInput{DefaultBranchProtection: new(int64(4))}, UpdateInput{DefaultBranchProtection: new(int64(4))}},
 		{"extra_shared_runners_minutes_limit", "extra_shared_runners_minutes_limit", float64(250), CreateInput{ExtraSharedRunnersMinutesLimit: new(int64(250))}, UpdateInput{ExtraSharedRunnersMinutesLimit: new(int64(250))}},
 		{"shared_runners_minutes_limit", "shared_runners_minutes_limit", float64(1500), CreateInput{SharedRunnersMinutesLimit: new(int64(1500))}, UpdateInput{SharedRunnersMinutesLimit: new(int64(1500))}},
 		{"two_factor_grace_period", "two_factor_grace_period", float64(72), CreateInput{TwoFactorGracePeriod: new(int64(72))}, UpdateInput{TwoFactorGracePeriod: new(int64(72))}},
-		{"unique_project_download_limit", "unique_project_download_limit", float64(9), CreateInput{UniqueProjectDownloadLimit: new(int64(9))}, UpdateInput{UniqueProjectDownloadLimit: new(int64(9))}},
-		{"unique_project_download_limit_interval_in_seconds", "unique_project_download_limit_interval_in_seconds", float64(600), CreateInput{UniqueProjectDownloadLimitIntervalInSeconds: new(int64(600))}, UpdateInput{UniqueProjectDownloadLimitIntervalInSeconds: new(int64(600))}},
-		{"unique_project_download_limit_allowlist", "unique_project_download_limit_allowlist", []any{"alice", "bob"}, CreateInput{UniqueProjectDownloadLimitAllowlist: []string{"alice", "bob"}}, UpdateInput{UniqueProjectDownloadLimitAllowlist: []string{"alice", "bob"}}},
-		{"unique_project_download_limit_alertlist", "unique_project_download_limit_alertlist", []any{float64(31), float64(32)}, CreateInput{UniqueProjectDownloadLimitAlertlist: []int64{31, 32}}, UpdateInput{UniqueProjectDownloadLimitAlertlist: []int64{31, 32}}},
 		// A blank avatar is what PUT /groups/:id answers with remove_avatar!
 		// (lib/api/groups.rb); a create has no avatar to remove.
 		{"remove_avatar", "avatar", "", CreateInput{}, UpdateInput{RemoveAvatar: true}},
@@ -4610,6 +4618,15 @@ func groupWriteSettings() []groupWriteSetting {
 		{"duo_features_enabled", "duo_features_enabled", true, CreateInput{}, UpdateInput{DuoFeaturesEnabled: new(true)}},
 		{"lock_duo_features_enabled", "lock_duo_features_enabled", true, CreateInput{}, UpdateInput{LockDuoFeaturesEnabled: new(true)}},
 		{"lock_math_rendering_limits_enabled", "lock_math_rendering_limits_enabled", true, CreateInput{}, UpdateInput{LockMathRenderingLimitsEnabled: new(true)}},
+		// The eight POST /groups drops and PUT /groups/:id takes (issue 1670).
+		{"math_rendering_limits_enabled", "math_rendering_limits_enabled", true, CreateInput{}, UpdateInput{MathRenderingLimitsEnabled: new(true)}},
+		{"web_based_commit_signing_enabled", "web_based_commit_signing_enabled", true, CreateInput{}, UpdateInput{WebBasedCommitSigningEnabled: new(true)}},
+		{"allow_personal_snippets", "allow_personal_snippets", true, CreateInput{}, UpdateInput{AllowPersonalSnippets: new(true)}},
+		{"auto_ban_user_on_excessive_projects_download", "auto_ban_user_on_excessive_projects_download", true, CreateInput{}, UpdateInput{AutoBanUserOnExcessiveProjectsDownload: new(true)}},
+		{"unique_project_download_limit", "unique_project_download_limit", float64(9), CreateInput{}, UpdateInput{UniqueProjectDownloadLimit: new(int64(9))}},
+		{"unique_project_download_limit_interval_in_seconds", "unique_project_download_limit_interval_in_seconds", float64(600), CreateInput{}, UpdateInput{UniqueProjectDownloadLimitIntervalInSeconds: new(int64(600))}},
+		{"unique_project_download_limit_allowlist", "unique_project_download_limit_allowlist", []any{"alice", "bob"}, CreateInput{}, UpdateInput{UniqueProjectDownloadLimitAllowlist: []string{"alice", "bob"}}},
+		{"unique_project_download_limit_alertlist", "unique_project_download_limit_alertlist", []any{float64(31), float64(32)}, CreateInput{}, UpdateInput{UniqueProjectDownloadLimitAlertlist: []int64{31, 32}}},
 		{"prevent_forking_outside_group", "prevent_forking_outside_group", true, CreateInput{}, UpdateInput{PreventForkingOutsideGroup: new(true)}},
 		{"prevent_sharing_groups_outside_hierarchy", "prevent_sharing_groups_outside_hierarchy", true, CreateInput{}, UpdateInput{PreventSharingGroupsOutside: new(true)}},
 		{"only_allow_merge_if_pipeline_succeeds", "only_allow_merge_if_pipeline_succeeds", true, CreateInput{}, UpdateInput{OnlyAllowMergeIfPipelineSucceeds: new(true)}},
@@ -4891,41 +4908,11 @@ func TestCreate_WithAvatar_UploadsItBesideTheOptions(t *testing.T) {
 	}
 }
 
-// TestCreate_WithAvatar_SendsTheAllowlistAsOneCommaSeparatedValue verifies
-// that a group create given an avatar and more than one username to exclude
-// from the unique project download limit sends them as one comma-separated
-// field. The upload writes only the first value of each field, and GitLab
-// splits this one back into the list (CommaSeparatedToArray in
-// ee/lib/ee/api/helpers/groups_helpers.rb).
-func TestCreate_WithAvatar_SendsTheAllowlistAsOneCommaSeparatedValue(t *testing.T) {
-	forms := make(chan groupAvatarForm, 1)
-	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		form, err := testutil.ReadMultipartForm(r, 1<<20)
-		if err != nil {
-			t.Errorf("the create was not a multipart form: %v", err)
-			http.Error(w, "not multipart", http.StatusBadRequest)
-			return
-		}
-		forms <- groupAvatarForm{values: form.Value}
-		testutil.RespondJSON(w, http.StatusCreated, groupAvatarRespJSON)
-	}))
-	avatar := &AvatarInput{Filename: "team.png", ContentBase64: base64.StdEncoding.EncodeToString([]byte("img"))}
-	if _, err := Create(t.Context(), client, CreateInput{Name: "infra", Avatar: avatar, UniqueProjectDownloadLimitAllowlist: []string{"alice", "bob"}}); err != nil {
-		t.Fatalf("Create() error: %v", err)
-	}
-	form := <-forms
-	if got := form.values["unique_project_download_limit_allowlist"]; len(got) != 1 || got[0] != "alice,bob" {
-		t.Errorf("unique_project_download_limit_allowlist = %q, want [alice,bob]", got)
-	}
-}
-
 // TestCreate_AvatarItCannotSend_IsRefused verifies that an avatar the create
 // cannot send is refused naming the action and the avatar: one with no file
-// name or no readable content before any request, one beside two access
+// name or no readable content before any request, and one beside two access
 // levels for a branch protection rule, which client-go refuses because the
-// upload carries one value per field, and one beside an alert list, which
-// the upload sends as a single string GitLab cannot read as its
-// Array[Integer].
+// upload carries one value per field.
 func TestCreate_AvatarItCannotSend_IsRefused(t *testing.T) {
 	image := base64.StdEncoding.EncodeToString([]byte("img"))
 	cases := []struct {
@@ -4938,10 +4925,6 @@ func TestCreate_AvatarItCannotSend_IsRefused(t *testing.T) {
 		{name: "two access levels", input: CreateInput{Name: "g", Avatar: &AvatarInput{Filename: "a.png", ContentBase64: image}, DefaultBranchProtectionDefaults: &BranchProtectionDefaultsInput{
 			AllowedToPush: []int{30, 40},
 		}}, want: "multiple access levels"},
-		{
-			name: "an alert list", input: CreateInput{Name: "g", Avatar: &AvatarInput{Filename: "a.png", ContentBase64: image}, UniqueProjectDownloadLimitAlertlist: []int64{31}},
-			want: "groupCreate: unique_project_download_limit_alertlist cannot be sent beside an avatar",
-		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
