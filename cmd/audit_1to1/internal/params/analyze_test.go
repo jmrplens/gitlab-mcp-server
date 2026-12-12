@@ -848,8 +848,7 @@ func TestRun_Repository_GateIsGreen(t *testing.T) {
 // models from v3.44.0, and the application settings'
 // search_rate_limit_allowlist_raw, which UpdateSettingsOptions models from
 // the same release, is answered by the declaration of the settings route's
-// map input. Still unmodeled are the
-// system hooks' url_variables and
+// map input. Still unmodeled are the system hooks' url_variables and
 // custom_headers, which the admin table declares upstream; every
 // issues_statistics route's and the group epic list's not[author_id], the
 // former declared upstream under the not container lot L06 of issue 1599
