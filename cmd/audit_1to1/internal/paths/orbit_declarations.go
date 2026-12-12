@@ -116,6 +116,16 @@ func restText(route, handler, file string) string {
 // contextServiceSource is where GitLab builds what orbit.context answers.
 const contextServiceSource = "ee/app/services/analytics/orbit/context_service.rb at v19.6.1-ee"
 
+// reasonExpansionNotAsked opens the reason of every key of a context's
+// expansion: GitLab writes none of them for a call that does not expand, and
+// the recording does not.
+const reasonExpansionNotAsked = "ContextService#expansion (" + contextServiceSource + ") answers nil unless the call sets expand, " +
+	"and the recorded calls do not; "
+
+// jobAndPipelineSummaries names the two summary builders that write the
+// keys a job and a pipeline share.
+const jobAndPipelineSummaries = "job_summary and pipeline_summary"
+
 // contextSummaryBuilders names, for every summary key the recorded context of
 // the fixture issue does not carry, the summary builders of
 // [contextServiceSource] that write it. ContextService#summary picks one
@@ -132,7 +142,7 @@ var contextSummaryBuilders = map[string]string{
 	"failed_tests":         "job_summary, through the JobFailure it merges",
 	"failure_reason":       "job_summary",
 	"head_pipeline_status": "merge_request_summary",
-	"id":                   "job_summary and pipeline_summary",
+	"id":                   jobAndPipelineSummaries,
 	"jobs":                 "pipeline_summary",
 	"linked_issues":        "merge_request_summary",
 	"log":                  "job_summary, through the JobFailure it merges",
@@ -142,13 +152,13 @@ var contextSummaryBuilders = map[string]string{
 	"name":                 "job_summary and branch_summary",
 	"pipeline_id":          "job_summary, branch_summary and commit_summary",
 	"pipeline_status":      "job_summary, branch_summary and commit_summary",
-	"ref":                  "job_summary and pipeline_summary",
+	"ref":                  jobAndPipelineSummaries,
 	"reviewers":            "merge_request_summary",
 	"sha":                  "job_summary, pipeline_summary, branch_summary and commit_summary",
 	"source":               "pipeline_summary",
 	"source_branch":        "merge_request_summary",
 	"stage":                "job_summary",
-	"status":               "job_summary and pipeline_summary",
+	"status":               jobAndPipelineSummaries,
 	"target_branch":        "merge_request_summary",
 }
 
@@ -237,19 +247,19 @@ var declaredOrbitReads = []orbitDeclaration{
 	},
 	{
 		Package: orbitPkg, Output: "EntityContextOutput", Path: "entities.expansion.error", Direction: orbitPublished, Category: categoryOrbitInputNotAsked,
-		Reason: "ContextService#expansion (" + contextServiceSource + ") answers nil unless the call sets expand, and the recorded calls " +
-			"do not; ContextExpansionService (context_expansion_service.rb at the same tag) answers error: { code } when the type has " +
+		Reason: reasonExpansionNotAsked +
+			"ContextExpansionService (context_expansion_service.rb at the same tag) answers error: { code } when the type has " +
 			"no expansion query, the object is outside the graph or GitLab's query fails.",
 	},
 	{
 		Package: orbitPkg, Output: "EntityContextOutput", Path: "entities.expansion.query", Direction: orbitPublished, Category: categoryOrbitInputNotAsked,
-		Reason: "ContextService#expansion (" + contextServiceSource + ") answers nil unless the call sets expand, and the recorded calls " +
-			"do not; ContextExpansionService#outcome (context_expansion_service.rb at the same tag) echoes the named query it ran as query.",
+		Reason: reasonExpansionNotAsked +
+			"ContextExpansionService#outcome (context_expansion_service.rb at the same tag) echoes the named query it ran as query.",
 	},
 	{
 		Package: orbitPkg, Output: "EntityContextOutput", Path: "entities.expansion.result", Direction: orbitPublished, Category: categoryOrbitInputNotAsked,
-		Reason: "ContextService#expansion (" + contextServiceSource + ") answers nil unless the call sets expand, and the recorded calls " +
-			"do not; ContextExpansionService (context_expansion_service.rb at the same tag) answers the graph query's body as result.",
+		Reason: reasonExpansionNotAsked +
+			"ContextExpansionService (context_expansion_service.rb at the same tag) answers the graph query's body as result.",
 	},
 	{Package: orbitPkg, Output: "GrepOutput", Path: "formatted_text", Direction: orbitPublished, Category: categoryOrbitWholeBody, Reason: restText("GET /orbit/grep", "Grep", "grep.go")},
 	{Package: orbitPkg, Output: "GrepOutput", Path: "response_format", Direction: orbitPublished, Category: categoryServerDerived, Reason: formatEcho("Grep", "grep.go")},
