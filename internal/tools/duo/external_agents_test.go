@@ -99,6 +99,60 @@ func TestCreateAgentSession_SendsOnlyWhatWasGiven(t *testing.T) {
 	}
 }
 
+// TestCreateAgentSession_EveryAttribute_IsSentUnderGitLabsName asserts that
+// a session create sets every attribute the input offers in the body under
+// the name POST /projects/:id/ai_agent/sessions declares
+// (ee/lib/api/ai/external_agents/sessions.rb), the optional ones included.
+func TestCreateAgentSession_EveryAttribute_IsSentUnderGitLabsName(t *testing.T) {
+	client, got := recordingClient(t, http.StatusCreated, sessionAnswer, "")
+	if _, err := CreateAgentSession(t.Context(), client, AgentSessionCreateInput{
+		ProjectID: "g/p", AgentIdentityID: 3, AgentType: "claude-code", SyncType: "hook", Goal: "Fix it",
+		StartedAt: "2026-06-17T00:00:00Z", IdempotencyKey: cloudEventID, ParentIdempotencyKey: "run-1",
+		WorkflowDefinition: "external_agent/v1", GlabVersion: "glab 1.121.0", AgentVersion: "2.1.295",
+	}); err != nil {
+		t.Fatalf("CreateAgentSession() error: %v", err)
+	}
+	assertSent(t, got, http.MethodPost, sessionsRoute)
+	assertBodyKeys(t, got,
+		"agent_identity_id", "agent_type", "sync_type", "goal", "started_at", "idempotency_key",
+		"parent_idempotency_key", "workflow_definition", "glab_version", "agent_version")
+	for key, want := range map[string]string{
+		"parent_idempotency_key": `"run-1"`, "workflow_definition": `"external_agent/v1"`,
+		"glab_version": `"glab 1.121.0"`, "agent_version": `"2.1.295"`,
+	} {
+		t.Run(key, func(t *testing.T) {
+			if string(got.body[key]) != want {
+				t.Errorf("%s = %s, want %s", key, got.body[key], want)
+			}
+		})
+	}
+}
+
+// TestListAgentSessions_EveryFilterAndThePage_AreSent asserts that a listing
+// sends both bounds of the creation time and the page the caller asked for,
+// which GET /projects/:id/ai_agent/sessions declares with use :pagination.
+func TestListAgentSessions_EveryFilterAndThePage_AreSent(t *testing.T) {
+	client, got := recordingClient(t, http.StatusOK, "["+sessionAnswer+"]", "")
+	if _, err := ListAgentSessions(t.Context(), client, AgentSessionListInput{
+		ProjectID: "g/p", AgentType: "claude-code", Status: "running",
+		CreatedAfter: "2026-06-01T00:00:00Z", CreatedBefore: "2026-06-30T00:00:00Z",
+		Page: 2, PerPage: 5,
+	}); err != nil {
+		t.Fatalf("ListAgentSessions() error: %v", err)
+	}
+	assertSent(t, got, http.MethodGet, sessionsRoute)
+	for key, want := range map[string]string{
+		"agent_type": "claude-code", "status": "running", "created_after": "2026-06-01T00:00:00Z",
+		"created_before": "2026-06-30T00:00:00Z", "page": "2", "per_page": "5",
+	} {
+		t.Run(key, func(t *testing.T) {
+			if got.query.Get(key) != want {
+				t.Errorf("query %s = %q, want %q", key, got.query.Get(key), want)
+			}
+		})
+	}
+}
+
 // TestListAgentSessions_SendsTheFiltersAndThePage asserts the query and the
 // page of sessions with its pagination.
 func TestListAgentSessions_SendsTheFiltersAndThePage(t *testing.T) {
