@@ -19,6 +19,7 @@ import (
 
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
 // vulnerabilityNoteJSON is one Note GitLab answers on a vulnerability.
@@ -38,6 +39,7 @@ func TestListNotes_Success_SendsTheQueryAndPublishesThePage(t *testing.T) {
 	out, err := ListNotes(t.Context(), client, NoteListInput{
 		ProjectID: "g/p", VulnerabilityID: "gid://gitlab/Vulnerability/42",
 		ActivityFilter: "only_comments", OrderBy: "updated_at", Sort: "asc",
+		PaginationInput: toolutil.PaginationInput{Page: 2, PerPage: 1},
 	})
 	if err != nil {
 		t.Fatalf("ListNotes() error: %v", err)
@@ -46,8 +48,11 @@ func TestListNotes_Success_SendsTheQueryAndPublishesThePage(t *testing.T) {
 		t.Errorf("request = %v, want %q", path.Load(), want)
 	}
 	got := query.Load().(map[string][]string)
-	if got["activity_filter"][0] != "only_comments" || got["order_by"][0] != "updated_at" || got["sort"][0] != "asc" {
-		t.Errorf("query = %v, want the filter, order and sort", got)
+	want := map[string]string{"activity_filter": "only_comments", "order_by": "updated_at", "sort": "asc", "page": "2", "per_page": "1"}
+	for param, value := range want {
+		if values := got[param]; len(values) != 1 || values[0] != value {
+			t.Errorf("query %s = %v, want %q", param, values, value)
+		}
 	}
 	if len(out.Notes) != 1 || out.Notes[0].ID != 100 || !out.Notes[0].Internal || out.Pagination.NextPage != 3 {
 		t.Errorf("ListNotes() = %+v, want note 100 and a next page", out)
