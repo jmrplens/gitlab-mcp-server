@@ -149,9 +149,11 @@ func TestExports_Create_EveryField_ReachesTheBody(t *testing.T) {
 			"severity", "state", "report_type", "scanner_id", "project_id", "has_resolution", "has_issues",
 			"has_merge_request", "has_remediations", "scanner", "image", "cluster_agent_id",
 		} {
-			if _, present := got[key]; !present {
-				t.Errorf("filters = %v, want %s", got, key)
-			}
+			t.Run(key, func(t *testing.T) {
+				if _, present := got[key]; !present {
+					t.Errorf("filters = %v, want %s", got, key)
+				}
+			})
 		}
 	})
 	t.Run("project pdf with report data", func(t *testing.T) {
