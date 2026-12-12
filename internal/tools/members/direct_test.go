@@ -30,6 +30,7 @@ func TestListDirect_SendsTheDirectRouteWithItsFilters(t *testing.T) {
 	}))
 	out, err := ListDirect(t.Context(), client, DirectListInput{
 		ProjectID: "g/p", Query: "fio", UserIDs: []int64{15, 16}, ShowSeatInfo: true,
+		Page: 2, PerPage: 1,
 	})
 	if err != nil {
 		t.Fatalf("ListDirect() error: %v", err)
@@ -38,7 +39,7 @@ func TestListDirect_SendsTheDirectRouteWithItsFilters(t *testing.T) {
 		t.Errorf("path = %v, want the direct members route", got)
 	}
 	q, _ := query.Load().(string)
-	for _, want := range []string{"query=fio", "user_ids%5B%5D=15", "user_ids%5B%5D=16", "show_seat_info=true"} {
+	for _, want := range []string{"query=fio", "user_ids%5B%5D=15", "user_ids%5B%5D=16", "show_seat_info=true", "page=2", "per_page=1"} {
 		t.Run(want, func(t *testing.T) {
 			if !strings.Contains(q, want) {
 				t.Errorf("query %q lacks %s", q, want)

@@ -327,6 +327,7 @@ func TestList_PaginationAndSort(t *testing.T) {
 		if r.URL.Path == "/api/v4/groups/42/enterprise_users" {
 			testutil.AssertQueryParam(t, r, "order_by", "id")
 			testutil.AssertQueryParam(t, r, "sort", "desc")
+			testutil.AssertQueryParam(t, r, "page", "3")
 			testutil.AssertQueryParam(t, r, "per_page", "50")
 			testutil.RespondJSON(w, http.StatusOK, `[{"id":1,"username":"alice"}]`)
 			return
@@ -338,6 +339,7 @@ func TestList_PaginationAndSort(t *testing.T) {
 		GroupID: toolutil.StringOrInt("42"),
 		OrderBy: "id",
 		Sort:    "desc",
+		Page:    3,
 		PerPage: 50,
 	})
 	if err != nil {
