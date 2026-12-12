@@ -336,31 +336,6 @@ var settingsTable = []Setting{
 		},
 	},
 	{
-		Variable:           "GITLAB_MCP_CLIENT_COMPAT",
-		Flag:               "client-compat",
-		Transport:          TransportBoth,
-		EnvSection:         EnvSurface,
-		FlagType:           "string",
-		FlagWritesVariable: true,
-		Usage:              "Per-client response compatibility: auto (default) or off",
-		Default: Text{
-			En: "`auto`",
-			Es: "`auto`",
-		},
-		Accepts: Text{
-			En: "`off` (any case) disables; any other value means `auto`",
-			Es: "`off` (sin distinguir mayúsculas) lo desactiva; cualquier otro valor significa `auto`",
-		},
-		Effect: Text{
-			En: "On `auto`, a session identifying itself as OpenAI Codex has the fractional `priority` in its annotations rounded to 0 or 1, since the builds bundled with ChatGPT.app reject a fraction ([Per-client compatibility profiles](/gitlab-mcp-server/compatibility/#per-client-compatibility-profiles)). A [deliberate deviation](/gitlab-mcp-server/operations/security/#behavior-chosen-from-clientinfo) from the specification",
-			Es: "En `auto`, una sesión que se identifica como OpenAI Codex recibe la `priority` fraccionaria de sus anotaciones redondeada a 0 o 1, porque las compilaciones incluidas en ChatGPT.app rechazan una fracción ([Perfiles de compatibilidad por cliente](/gitlab-mcp-server/es/compatibility/#perfiles-de-compatibilidad-por-cliente)). Es una [desviación deliberada](/gitlab-mcp-server/es/operations/security/#comportamiento-elegido-a-partir-de-clientinfo) de la especificación",
-		},
-		Description: Text{
-			En: "Per-client response compatibility: `off` turns it off, and anything else, unset included, means `auto`. See [Client Compatibility](/gitlab-mcp-server/compatibility/)",
-			Es: "Compatibilidad de respuesta por cliente: `off` la desactiva, y cualquier otra cosa, sin definir incluido, significa `auto`. Consulta [Compatibilidad de clientes](/gitlab-mcp-server/es/compatibility/)",
-		},
-	},
-	{
 		Variable:           "GITLAB_MCP_DESCRIPTION_SUBSTITUTIONS",
 		Flag:               "description-substitutions",
 		Transport:          TransportBoth,
@@ -1490,7 +1465,6 @@ var cliLayout = []CLIGroup{
 		Section: CLIEnvBacked,
 		Flags: []string{
 			"log-level",
-			"client-compat",
 			"upload-max-file-size",
 			"yolo-mode",
 			"description-substitutions",
@@ -1674,14 +1648,6 @@ var httpEquivalences = []Equivalence{
 	{
 		Variables: []string{"GITLAB_MCP_IGNORE_SCOPES"},
 		Flags:     []string{"ignore-scopes"},
-	},
-	{
-		Variables: []string{"GITLAB_MCP_CLIENT_COMPAT"},
-		Flags:     []string{"client-compat"},
-		Notes: Text{
-			En: "Both transports; the flag writes the variable",
-			Es: "Ambos transportes; el flag escribe la variable",
-		},
 	},
 	{
 		Variables: []string{"GITLAB_MCP_DESCRIPTION_SUBSTITUTIONS"},

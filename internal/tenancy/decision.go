@@ -207,8 +207,8 @@ const (
 	RefuseStartup
 	// WarnKeepDefault warns and keeps the default.
 	WarnKeepDefault
-	// AcceptsAny is a switch every value of which means something (IDN-013:
-	// anything but "off" enables it).
+	// AcceptsAny is a setting every value of which means something (AUT-005:
+	// any value but a true one leaves the confirmation on).
 	AcceptsAny
 	// SkipEntry warns about an entry of a list that does not parse, skips it
 	// and keeps the rest (AUT-006: a directory that does not resolve).

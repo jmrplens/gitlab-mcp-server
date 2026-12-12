@@ -41,8 +41,6 @@
                 "-e",
                 "GITLAB_MCP_RATE_LIMIT_BURST",
                 "-e",
-                "GITLAB_MCP_CLIENT_COMPAT",
-                "-e",
                 "GITLAB_MCP_LOG_LEVEL",
                 "ghcr.io/jmrplens/gitlab-mcp-server:latest"
             ]

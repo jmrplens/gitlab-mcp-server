@@ -151,7 +151,7 @@ Minimal removes no action schema: `gitlab_find_action` returns exact schemas inl
 
 The settings an administrator tunes are in the same reference, grouped by what they govern:
 
-- **Behaviour of the served surface**: per-client response compatibility (`GITLAB_MCP_CLIENT_COMPAT`), description substitutions for strict MCP gateways, the language of the texts a client shows a person, the confirmation of destructive actions (`GITLAB_MCP_YOLO_MODE` and its `AUTOPILOT` alias), the upload size cap and the action timeout, under [Tool surface and behavior](/gitlab-mcp-server/reference/environment/#tool-surface-and-behavior).
+- **Behaviour of the served surface**: description substitutions for strict MCP gateways, the language of the texts a client shows a person, the confirmation of destructive actions (`GITLAB_MCP_YOLO_MODE` and its `AUTOPILOT` alias), the upload size cap and the action timeout, under [Tool surface and behavior](/gitlab-mcp-server/reference/environment/#tool-surface-and-behavior).
 - **Local files**: the directories a tool may read a file from, write a download into and import an archive from, under [Local files](/gitlab-mcp-server/reference/environment/#local-files).
 - **Limits and diagnostics of the process**: the longest stdio message, the `subscriptions/listen` streams per credential, logging, profiling and the extra dotenv file, under [Transport limits and diagnostics](/gitlab-mcp-server/reference/environment/#transport-limits-and-diagnostics).
 - **Rate limits**: the per-credential limit, which is off on stdio and on in HTTP mode, and the HTTP mode budgets beside it, under [Rate limits and authentication budgets](/gitlab-mcp-server/reference/environment/#rate-limits-and-authentication-budgets).

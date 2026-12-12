@@ -71,7 +71,7 @@
 | MCP Icons                 | 52 icons (51 domain + brand mark), each a 3-entry `[]mcp.Icon`: one SVG (base64 data URI, `Sizes: ["any"]`, `currentColor`) plus light/dark 16×16 lossless WebP fallbacks (`Theme`-tagged, `cmd/gen_icon_webp`) for clients that reject SVG. The brand mark is the generated "fan-out" (`cmd/gen_brand` → `brandmark_gen.go`), original artwork replacing the former tanuki |
 | Source files (tools)      | 1034 non-test Go files under `internal/tools/`                                                               |
 | Test files (tools)        | 689 test files under `internal/tools/`                                                                       |
-| Go packages               | 362 in the module (`go list ./...`); 403 directories hold tracked `.go` files, the forty-one more being what `go list` leaves out: forty `testdata` fixture packages (the three stand-in programs, the model evaluation's stand-in server among them, the coverage audit's planted trees, the closed-server audit's planted module, the stand-in module the SDK route reader's tests read, the platform module the condition measurement's discovery lists and the four-package module its condition count reads, the escaping audit's two catalog fixtures and the person-facing text gate's two planted modules) and `test/e2e/modeleval/internal/provider`, whose every file sits behind a build tag. 206 under `internal/tools/...` (the root package plus 205 sub-packages) |
+| Go packages               | 361 in the module (`go list ./...`); 402 directories hold tracked `.go` files, the forty-one more being what `go list` leaves out: forty `testdata` fixture packages (the three stand-in programs, the model evaluation's stand-in server among them, the coverage audit's planted trees, the closed-server audit's planted module, the stand-in module the SDK route reader's tests read, the platform module the condition measurement's discovery lists and the four-package module its condition count reads, the escaping audit's two catalog fixtures and the person-facing text gate's two planted modules) and `test/e2e/modeleval/internal/provider`, whose every file sits behind a build tag. 206 under `internal/tools/...` (the root package plus 205 sub-packages) |
 
 ### Orbit live tests
 
@@ -154,7 +154,6 @@ gitlab-mcp-server/
 ├── internal/
 │   ├── cachehints/                   # SEP-2549 cache hints on MCP results
 │   ├── capguard/                     # Methods answered kept in step with capabilities declared
-│   ├── clientcompat/                 # Per-client response compatibility (GITLAB_MCP_CLIENT_COMPAT)
 │   ├── cmdutil/                      # Shared helpers for the repository commands (Must at the leaf)
 │   ├── config/                       # Configuration loading (dotenv files, flags, env vars, HTTP env overlay)
 │   ├── edition/                      # Licensing tier model (Free/Premium/Ultimate)
@@ -507,7 +506,6 @@ Settings this project defines are read as `GITLAB_MCP_<NAME>` and under no other
 | `GITLAB_MCP_AUTH_FAILURE_LIMIT`, `GITLAB_MCP_AUTH_FAILURE_WINDOW` | Failed authentications per address (an IPv6 one by its `/64`) before a block (10 per `1m`) |
 | `GITLAB_MCP_AUTH_DISTINCT_TOKEN_LIMIT`, `GITLAB_MCP_AUTH_DISTINCT_TOKEN_WINDOW` | Distinct refused credentials per address (an IPv6 one by its `/64`) before an escalating block (50 per `10m`) |
 | `GITLAB_MCP_DISCOVERY_RATE_LIMIT_RPS`, `GITLAB_MCP_DISCOVERY_RATE_LIMIT_BURST` | HTTP: one bucket per address for the two server cards and the RFC 9728 metadata (20 req/s, burst 200; `0` turns it off) |
-| `GITLAB_MCP_CLIENT_COMPAT` | Per-client response compatibility (`auto`) |
 | `GITLAB_MCP_DESCRIPTION_SUBSTITUTIONS` | Rewrite listed text for strict gateway validators |
 | `GITLAB_MCP_LANGUAGE` | Language of the texts a client shows a person directly (`en`, the default, or `es`); both transports, `--language` |
 | `GITLAB_MCP_TELEMETRY`, `GITLAB_MCP_TELEMETRY_*` | OTLP export (off), identity policy, its key and rotation, tool-name metric dimensions |

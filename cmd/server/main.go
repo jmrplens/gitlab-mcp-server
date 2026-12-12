@@ -32,7 +32,6 @@ import (
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/cachehints"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/capguard"
-	"github.com/jmrplens/gitlab-mcp-server/v3/internal/clientcompat"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/completions"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/config"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/edition"
@@ -371,6 +370,9 @@ func main() {
 	// env_flags.go for why the flag writes the variable rather than being read
 	// directly, and for the one setting deliberately left without a flag.
 	registerEnvBackedFlags()
+	// And the flags of settings this server no longer has, which parse and
+	// warn rather than stop a command line that still passes one.
+	registerRemovedFlags()
 
 	// --help as well as -h. Go's flag package treats an unregistered --help as
 	// a parse error and prints its own flat alphabetical dump of every flag,
@@ -525,7 +527,7 @@ FLAGS
 
   A stdio server takes its configuration from the environment. Of these flags
   it reads the General ones, -transport, -http, the ones that set a variable
-  (-upload-max-file-size, -allow-private-instances, -client-compat,
+  (-upload-max-file-size, -allow-private-instances,
   -description-substitutions, -language, -max-listen-streams, -yolo-mode) and
   the Telemetry group. Every other flag is read in HTTP mode only, and a stdio
   run given one names it at startup with the variable to set instead. Where
@@ -616,7 +618,6 @@ FLAGS
   -embedded-resources       Embed canonical MCP resource links in get_* tool results (default true)
   -exclude-tools string     Comma-separated tool names, group names or canonical action IDs
                             to exclude, on every surface
-  -client-compat string     Per-client response compatibility: auto|off (default auto)
   -language string          Language of the texts the client shows a person (elicitation questions, form
                             field titles, progress messages): en|es (default en). What the model reads,
                             the tool, prompt and resource listings and the logs stay English. Both
@@ -756,8 +757,6 @@ ENVIRONMENT VARIABLES (stdio mode)
   GITLAB_MCP_YOLO_MODE              Skip destructive action confirmation prompts (default false)
   AUTOPILOT                         The same as GITLAB_MCP_YOLO_MODE, read only while that is unset or
                                     empty (default false); it has no flag of its own
-  GITLAB_MCP_CLIENT_COMPAT          Per-client response compatibility: auto|off (default auto). Both
-                                    transports
   GITLAB_MCP_ALLOWED_UPLOAD_DIRS    Extra directories, joined by the OS path-list separator, a tool may
                                     read a local file from (default empty: the working directory and the
                                     system temporary directory only). Never read in HTTP mode
@@ -2444,12 +2443,6 @@ func newServerShell(
 	server.AddReceivingMiddleware(cachehints.Middleware(cachehints.Options{
 		TierPinned: cfg.TierExplicit,
 	}))
-
-	// Per-client response compatibility (Codex float-priority workaround and
-	// structuredContent shadowing); CLIENT_COMPAT=off disables it.
-	if clientcompat.Enabled() {
-		server.AddReceivingMiddleware(clientcompat.Middleware())
-	}
 
 	// Capability/method consistency: the SDK dispatches logging/setLevel
 	// unconditionally although this server never declares the logging
@@ -4460,7 +4453,8 @@ func logIgnoredRequestOptions(token string, options serverpool.RequestOptions) {
 // and reports whether startup may continue.
 //
 // The order is the log's: the retired variable names first, since a refusal
-// there ends the run before anything else is worth saying; then the transport,
+// there ends the run before anything else is worth saying, with the flags of
+// removed settings beside them, which only warn; then the transport,
 // whose choice could not be logged before this handler existed; then the
 // variables and the flags a stdio run ignores, after the transport because the
 // lines written under --transport=auto refer to that choice, and the flags
@@ -4472,13 +4466,16 @@ func reportStartupConfiguration(choice transportDecision, hcfg *httpConfig) bool
 	if !reportRetiredEnvNames() {
 		return false
 	}
+	reportRemovedFlags()
 	choice.explain()
 	reportStdioIgnoredVariables(choice)
 	return reportStdioIgnoredFlags(choice, hcfg)
 }
 
 // reportRetiredEnvNames says what this environment still sets under a name
-// 3.1.0 removed, and reports whether startup may continue.
+// 3.1.0 removed, or for a setting a later release removed altogether
+// ([config.RemovedSettings], always a warning), and reports whether startup
+// may continue.
 //
 // It runs once, early, from main alone (through [reportStartupConfiguration]).
 // Its predecessor warned about what had been read and so had to run as late as
