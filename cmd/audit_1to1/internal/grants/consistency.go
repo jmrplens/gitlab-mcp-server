@@ -30,9 +30,10 @@ const regenerate = "run `make gen-action-grants`"
 //   - the release, which every withheld message names;
 //   - the permission vocabulary, the words the requirement is written in;
 //   - the public sets, which the call guard reads;
-//   - every denial's element, held by the record as the kind its cause says,
-//     which is the derivation's gate 2 read back from what it wrote, the
-//     denials of the requests an action sends on some calls only included;
+//   - every denial's element, held by the record as the kind and in the state
+//     its cause says, which is the derivation's gate 2 read back from what it
+//     wrote, the denials of the requests an action sends on some calls only
+//     included;
 //   - the requests each action sends on some calls only, which the table
 //     holds beside its ways and the request record classes optional
 //     (issue 1242);
@@ -262,8 +263,9 @@ func bitSet(bits []uint64, index int) bool {
 
 // deniedElements reads gate 2 back from the table: every denial, of an action
 // or of one way of running it, names something the record holds as the kind
-// its cause says. A denial that does not was decided by nothing GitLab
-// declared.
+// and in the state its cause says. A denial that does not was decided by
+// nothing GitLab declares: a name it never declared, or an element it has
+// declared since.
 func deniedElements(table *finegrained.Table, live *apilive.Document) []string {
 	var found []string
 	for i := range table.Actions {
