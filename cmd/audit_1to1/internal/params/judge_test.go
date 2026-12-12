@@ -25,6 +25,35 @@ func TestPathParams_EveryPlaceholderAndSplat_IsAPathParam(t *testing.T) {
 	}
 }
 
+// TestPathParams_APlaceholderInsideASegment_IsAPathParam verifies the
+// placeholders that share a segment with a literal: one a literal extension
+// follows, as the Go module proxy and Helm mount them, and one inside the
+// literal of a NuGet V2 OData function, whose parentheses Grape escapes.
+func TestPathParams_APlaceholderInsideASegment_IsAPathParam(t *testing.T) {
+	tests := []struct {
+		name string
+		path string
+		want []string
+	}{
+		{name: "an extension follows", path: "/projects/:id/packages/go/*module_name/@v/:module_version.mod", want: []string{"id", "module_name", "module_version"}},
+		{name: "a chart file", path: "/projects/:id/packages/helm/:channel/charts/:file_name.tgz", want: []string{"channel", "file_name", "id"}},
+		{
+			name: "inside an escaped literal",
+			path: `/projects/:project_id/packages/nuget/v2/Packages\(Id='*package_name',Version='*package_version'\)`,
+			want: []string{"package_name", "package_version", "project_id"},
+		},
+		{name: "an escaped literal with none", path: `/projects/:project_id/packages/nuget/v2/FindPackagesById\(\)`, want: []string{"project_id"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := slices.Sorted(maps.Keys(pathParams(apilive.EndpointPrefix + tt.path)))
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("pathParams = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
 // TestWorkhorseAttribute_OnlyAnAttributeOfAnUploadedFile_IsLeftOut verifies
 // which dotted params Workhorse fills: those under a param the record types
 // as a Workhorse file, and not a dotted key under anything else, such as a

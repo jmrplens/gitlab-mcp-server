@@ -6,6 +6,7 @@ package params
 import (
 	"encoding/json"
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -622,6 +623,35 @@ func TestRecordedByRoute_AFormatSuffix_IsTheRouteSentItsFormat(t *testing.T) {
 				t.Errorf("recorded = %v, want %s carrying %v", got, tc.route, tc.want)
 			}
 		})
+	}
+}
+
+// TestRecordedByRoute_ARouteMatchSegmentBySegmentMisses_IsStillPlaced
+// verifies the two recorded paths no spelling of the route's own length
+// meets literally: an OData function whose parentheses the record escapes for
+// Grape, and a splat a package name with a slash fills, which R-PATH and
+// R-GRANT place across more than one segment. A path no route meets records
+// nothing.
+func TestRecordedByRoute_ARouteMatchSegmentBySegmentMisses_IsStillPlaced(t *testing.T) {
+	index := apilive.NewRouteIndex([]apilive.Route{
+		{Method: "GET", Path: apilive.EndpointPrefix + `/projects/:project_id/packages/nuget/v2/FindPackagesById\(\)`},
+		{Method: "GET", Path: apilive.EndpointPrefix + "/projects/:id/packages/composer/archives/*package_name"},
+	})
+	got := recordedByRoute([]requestinventory.Row{
+		{Kind: requestinventory.KindREST, Method: "GET", Path: "/projects/:project_id/packages/nuget/v2/FindPackagesById()", Query: []string{"id"}},
+		{Kind: requestinventory.KindREST, Method: "get", Path: "/projects/:project_id/packages/composer/archives/vendor/pkg.zip", Query: []string{"sha"}},
+		{Kind: requestinventory.KindREST, Method: "GET", Path: "/projects/:project_id/widgets", Query: []string{"page"}},
+	}, index)
+	want := map[string][]string{
+		`GET /projects/:project_id/packages/nuget/v2/FindPackagesById\(\)`: {"id"},
+		"GET /projects/:id/packages/composer/archives/*package_name":       {"sha"},
+	}
+	placed := map[string][]string{}
+	for route, params := range got {
+		placed[route] = sortedKeys(params)
+	}
+	if !maps.EqualFunc(placed, want, slices.Equal[[]string]) {
+		t.Errorf("recorded = %v, want %v", placed, want)
 	}
 }
 
