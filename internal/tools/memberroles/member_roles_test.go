@@ -594,21 +594,9 @@ func TestCreateInstance_NoName_LeavesTheNameToGitLab(t *testing.T) {
 // skipped would create a role without a permission the caller asked for and
 // no other test would notice.
 func TestCreateInstance_EveryPermissionReachesTheRequest(t *testing.T) {
-	var permissions Permissions
-	fields := reflect.ValueOf(&permissions).Elem()
-	keys := make([]string, 0, fields.NumField())
-	for index := range fields.NumField() {
-		fields.Field(index).Set(reflect.ValueOf(new(true)))
-		key, _, _ := strings.Cut(fields.Type().Field(index).Tag.Get("json"), ",")
-		keys = append(keys, key)
-	}
+	permissions, keys := everyPermission()
 	var body map[string]any
-	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-			t.Errorf("decode body: %v", err)
-		}
-		testutil.RespondJSON(w, http.StatusCreated, `{"id":7,"name":"Custom","base_access_level":30}`)
-	}))
+	client := testutil.NewTestClient(t, decodeCreateBody(t, &body))
 
 	if _, err := CreateInstance(context.Background(), client, CreateInstanceInput{BaseAccessLevel: 30, Permissions: permissions}); err != nil {
 		t.Fatalf("CreateInstance() error: %v", err)
@@ -619,6 +607,61 @@ func TestCreateInstance_EveryPermissionReachesTheRequest(t *testing.T) {
 				t.Errorf("body[%q] = %v, want true", key, body[key])
 			}
 		})
+	}
+}
+
+// TestCreateGroup_EveryPermissionReachesTheRequest holds the group's create
+// to the same: every permission flag of [Permissions] is sent, as true,
+// under the key its own tag names, through the options builder the instance
+// create shares.
+func TestCreateGroup_EveryPermissionReachesTheRequest(t *testing.T) {
+	permissions, keys := everyPermission()
+	var body map[string]any
+	client := testutil.NewTestClient(t, decodeCreateBody(t, &body))
+
+	in := CreateGroupInput{GroupID: "mygroup", Name: "Custom", Description: "Every flag", BaseAccessLevel: 30, Permissions: permissions}
+	if _, err := CreateGroup(context.Background(), client, in); err != nil {
+		t.Fatalf("CreateGroup() error: %v", err)
+	}
+	want := map[string]any{"name": "Custom", "description": "Every flag", "base_access_level": float64(30)}
+	for _, key := range keys {
+		want[key] = true
+	}
+	for key, value := range want {
+		t.Run(key, func(t *testing.T) {
+			if body[key] != value {
+				t.Errorf("body[%q] = %v, want %v", key, body[key], value)
+			}
+		})
+	}
+	if len(body) != len(want) {
+		t.Errorf("body = %v, want exactly %v", body, want)
+	}
+}
+
+// everyPermission returns [Permissions] with every flag set to true, and
+// the key each flag's tag names.
+func everyPermission() (Permissions, []string) {
+	var permissions Permissions
+	fields := reflect.ValueOf(&permissions).Elem()
+	keys := make([]string, 0, fields.NumField())
+	for index := range fields.NumField() {
+		fields.Field(index).Set(reflect.ValueOf(new(true)))
+		key, _, _ := strings.Cut(fields.Type().Field(index).Tag.Get("json"), ",")
+		keys = append(keys, key)
+	}
+	return permissions, keys
+}
+
+// decodeCreateBody stores the JSON body of the create it answers in body and
+// answers with a created role.
+func decodeCreateBody(t *testing.T, body *map[string]any) http.HandlerFunc {
+	t.Helper()
+	return func(w http.ResponseWriter, r *http.Request) {
+		if err := json.NewDecoder(r.Body).Decode(body); err != nil {
+			t.Errorf("decode body: %v", err)
+		}
+		testutil.RespondJSON(w, http.StatusCreated, `{"id":7,"name":"Custom","base_access_level":30}`)
 	}
 }
 

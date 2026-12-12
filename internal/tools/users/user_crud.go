@@ -21,6 +21,10 @@ import (
 // suppresses go:S2068 (hard-coded credential heuristic).
 const createUserForbiddenHint = "creating users requires admin token; email and username must be unique; password must meet instance complexity policy or use reset_password=true; required fields: email, name, username" // NOSONAR
 
+// deleteUserSoleOwnerHint is the hint returned when DeleteUser fails with 409,
+// which GitLab answers for a user who is the sole owner of a group.
+const deleteUserSoleOwnerHint = "the user is the sole owner of at least one group and this action cannot hard-delete; give each such group another owner, or delete the group, then retry"
+
 // CreateInput holds parameters for creating a new GitLab user (admin only).
 //
 // There is deliberately no skype field, though client-go's CreateUserOptions
@@ -228,8 +232,14 @@ func Delete(ctx context.Context, client *gitlabclient.Client, input DeleteInput)
 
 	_, err := client.GL().Users.DeleteUser(input.UserID, gl.WithContext(ctx))
 	if err != nil {
+		// GitLab answers 409 for a user who is the sole owner of a group, and
+		// only its hard_delete param overrides that. client-go's DeleteUser
+		// cannot send it, so the hint names the way out this action has.
+		if toolutil.IsHTTPStatus(err, http.StatusConflict) {
+			return DeleteOutput{}, toolutil.WrapErrWithHint("delete_user", err, deleteUserSoleOwnerHint)
+		}
 		return DeleteOutput{}, toolutil.WrapErrWithStatusHint("delete_user", err, http.StatusForbidden,
-			"deleting users requires admin token; user_id must be a positive integer; use hard_delete=true to remove all contributions (default soft-deletes)")
+			"deleting users requires an administrator token")
 	}
 	return DeleteOutput{UserID: input.UserID, Deleted: true}, nil
 }

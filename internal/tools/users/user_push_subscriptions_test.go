@@ -38,6 +38,27 @@ func TestPushSubscriptionRegister_SendsOnlyWhatTheCallerGave(t *testing.T) {
 	}
 }
 
+// TestPushSubscriptionRegister_EveryAttribute_ReachesTheBody holds the
+// register to a body that carries every attribute the input offers, each
+// under the key POST /user/push_subscriptions declares.
+func TestPushSubscriptionRegister_EveryAttribute_ReachesTheBody(t *testing.T) {
+	var body map[string]any
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /api/v4/user/push_subscriptions", recordBody(t, &body, http.StatusCreated, accountPushJSON))
+	_, err := PushSubscriptionRegister(t.Context(), testutil.NewTestClient(t, mux), PushSubscriptionRegisterInput{
+		DeviceToken: "abcdef", Platform: "macos", APNSEnvironment: "sandbox", BundleID: "com.example.app",
+		DeviceName: "Work Mac", AppVersion: "2.4.1", Locale: "es-ES", PayloadMode: "full",
+	})
+	if err != nil {
+		t.Fatalf("PushSubscriptionRegister() error: %v", err)
+	}
+	want := map[string]any{
+		"device_token": "abcdef", "platform": "macos", "apns_environment": "sandbox", "bundle_id": "com.example.app",
+		"device_name": "Work Mac", "app_version": "2.4.1", "locale": "es-ES", "payload_mode": "full",
+	}
+	assertSent(t, "register body", body, want)
+}
+
 // TestPushSubscriptionUnregister_CarriesTheTokenInTheBody holds the
 // unregister to DELETE /user/push_subscriptions with the token in its body.
 func TestPushSubscriptionUnregister_CarriesTheTokenInTheBody(t *testing.T) {

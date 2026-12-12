@@ -128,6 +128,24 @@ func TestUpdateStatus_PatchesOnlyWhatTheCallerGave(t *testing.T) {
 	}
 }
 
+// TestUpdateStatus_EveryField_ReachesTheBody holds the update to a body that
+// carries every field the input offers, the clear time among them, each
+// under the key PATCH /user/status declares.
+func TestUpdateStatus_EveryField_ReachesTheBody(t *testing.T) {
+	var body map[string]any
+	mux := http.NewServeMux()
+	mux.HandleFunc("PATCH /api/v4/user/status", recordBody(t, &body, http.StatusOK, accountStatusJSON))
+
+	_, err := UpdateStatus(t.Context(), testutil.NewTestClient(t, mux), UpdateStatusInput{
+		Emoji: new("coffee"), Message: new("Working"), Availability: new("busy"), ClearStatusAfter: new("3_hours"),
+	})
+	if err != nil {
+		t.Fatalf("UpdateStatus() error: %v", err)
+	}
+	want := map[string]any{"emoji": "coffee", "message": "Working", "availability": "busy", "clear_status_after": "3_hours"}
+	assertSent(t, "status body", body, want)
+}
+
 // TestCounts_ReadsEveryCount holds the counts read to API::Entities::UserCounts.
 func TestCounts_ReadsEveryCount(t *testing.T) {
 	out, err := Counts(t.Context(), newAccountClient(t), CountsInput{})

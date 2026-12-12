@@ -338,6 +338,50 @@ func TestDeleteUser_APIError(t *testing.T) {
 	}
 }
 
+// TestDeleteUser_RefusalHints_NameOnlyWhatTheActionCanDo verifies the hint
+// each refusal of DELETE /users/:id carries. GitLab answers a sole group owner
+// with 409, and only hard_delete overrides that, a param this action cannot
+// send; so the 409 hint says so instead of offering it, and no hint names it.
+func TestDeleteUser_RefusalHints_NameOnlyWhatTheActionCanDo(t *testing.T) {
+	cases := []struct {
+		name     string
+		status   int
+		body     string
+		wantHint string
+	}{
+		{
+			name:     "sole group owner",
+			status:   http.StatusConflict,
+			body:     `{"message":"409 Conflict: User cannot be removed while is the sole-owner of a group"}`,
+			wantHint: deleteUserSoleOwnerHint,
+		},
+		{
+			name:     "not an administrator",
+			status:   http.StatusForbidden,
+			body:     `{"message":"403 Forbidden"}`,
+			wantHint: "deleting users requires an administrator token",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, tc.status, tc.body)
+			}))
+
+			_, err := Delete(context.Background(), client, DeleteInput{UserID: 42})
+			if err == nil {
+				t.Fatal("Delete() error = nil, want the refusal")
+			}
+			if !strings.Contains(err.Error(), tc.wantHint) {
+				t.Errorf("Delete() error = %q, want it to carry %q", err, tc.wantHint)
+			}
+			if strings.Contains(err.Error(), "hard_delete=") {
+				t.Errorf("Delete() error = %q offers hard_delete, which this action cannot send", err)
+			}
+		})
+	}
+}
+
 // TestDeleteUser_CancelledContext verifies context cancellation.
 func TestDeleteUser_CancelledContext(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
