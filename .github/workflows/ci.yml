@@ -281,10 +281,10 @@ jobs:
         if: env.FRESHNESS == 'checked'
         run: make audit-1to1-required
       # Every param a route this server reaches declares, held to whether a
-      # recorded request carries it. The findings are a report; it fails on
-      # a declaration that answers nothing. It reads the request record the
-      # derivation commits, so it is deferred with R-GRANT.
-      - name: Check the declarations of the params the reached routes take (R-PARAM)
+      # recorded request carries it. It fails on a finding no declaration
+      # answers and on a declaration that answers nothing. It reads the
+      # request record the derivation commits, so it is deferred with R-GRANT.
+      - name: Check every param the reached routes take is sent or declared (R-PARAM)
         if: env.FRESHNESS == 'checked'
         run: make audit-1to1-params
       # Every route the live record mounts, held to an action that sends it

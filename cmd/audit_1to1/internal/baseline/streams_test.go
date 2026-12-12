@@ -42,16 +42,6 @@ func fixtureReports() map[string]map[string]any {
 				map[string]any{"service": "CleanServiceInterface"},
 			},
 		},
-		"params": {
-			"summary": map[string]any{"unmodeled": 2, "not_offered": 1, "offered_unrecorded": 1, "unjudged": 1, "declared": 9},
-			"findings": []any{
-				map[string]any{"route": "GET /b", "param": "x", "class": "unmodeled"},
-				map[string]any{"route": "GET /a", "param": "y", "class": "unmodeled"},
-				map[string]any{"route": "PUT /a", "param": "z", "class": "not_offered"},
-				map[string]any{"route": "POST /a", "param": "w", "class": "offered_unrecorded"},
-				map[string]any{"route": "POST /f", "param": "endpoint", "class": "unjudged"},
-			},
-		},
 		"paths": {
 			"summary": map[string]any{"unpublished_fields": 1, "typed_nested_unpublished_fields": 1, "typed_nested_unsurfaced_fields": 2, "always_sent_but_optional": 1, "actions_observed_grain": "package"},
 			"shapes": map[string]any{
@@ -127,7 +117,7 @@ func encodeReports(t *testing.T, fixtures map[string]map[string]any) Reports {
 		encoded[scope] = content
 	}
 	return Reports{
-		Structs: encoded["structs"], Actions: encoded["actions"], Params: encoded["params"], Paths: encoded["paths"],
+		Structs: encoded["structs"], Actions: encoded["actions"], Paths: encoded["paths"],
 		Required: encoded["required"], Grants: encoded["grants"], Enums: encoded["enums"],
 	}
 }
@@ -137,7 +127,7 @@ func summaryOf(fixtures map[string]map[string]any, scope string) map[string]any 
 	return fixtures[scope]["summary"].(map[string]any)
 }
 
-// TestBuild_EveryStream_ReadsItsKeysSortedAndOnce reads all nineteen streams
+// TestBuild_EveryStream_ReadsItsKeysSortedAndOnce reads all fifteen streams
 // out of reports listing each one's findings out of order, and holds each to
 // the keys it must spell: the fields that name a finding, joined, sorted,
 // and a finding listed twice written once. What only describes a finding
@@ -156,21 +146,17 @@ func TestBuild_EveryStream_ReadsItsKeysSortedAndOnce(t *testing.T) {
 			"alpha | input | ListInput | v3.ListAlphaOptions | order_by | string | *string",
 			"beta | output | Output | v3.Beta | state | string | *v3.State",
 		},
-		ActionsMissingMethods:   {"AlphaServiceInterface | Three", "BetaServiceInterface | One", "BetaServiceInterface | Two"},
-		ParamsUnmodeled:         {"GET /a | y", "GET /b | x"},
-		ParamsNotOffered:        {"PUT /a | z"},
-		ParamsOfferedUnrecorded: {"POST /a | w"},
-		ParamsUnjudged:          {"POST /f | endpoint"},
-		PathsUnpublished:        {"internal/tools/alpha | ListOutput | items"},
-		PathsNestedUnpublished:  {"internal/tools/alpha | UserOutput | user | created_at | Alpha"},
-		PathsNestedUnsurfaced:   {"internal/tools/beta | toolutil.UserOutput | author | locked | Beta"},
-		PathsAlwaysSent:         {"internal/tools/gamma | POST /x/:id | CreateXOptions | Kind"},
-		PathsIdentifierLeads:    {"internal/tools/delta | GET /y/:y_id | :y_id"},
-		RequiredUnplaced:        {"alpha.list | page", "beta.get | a", "beta.get | b"},
-		RequiredUnjudged:        {"gamma.set | value"},
-		GrantsRowsNotDerived:    {"internal/tools/alpha | GET /a", "internal/tools/alpha | query alphas", "internal/tools/beta | GET /b"},
-		GrantsNotRecorded:       {"internal/tools/alpha | mutation alphaCreate", "internal/tools/beta | PUT /b"},
-		EnumsUnsurfaced:         {"alpha.get | Output | state"},
+		ActionsMissingMethods:  {"AlphaServiceInterface | Three", "BetaServiceInterface | One", "BetaServiceInterface | Two"},
+		PathsUnpublished:       {"internal/tools/alpha | ListOutput | items"},
+		PathsNestedUnpublished: {"internal/tools/alpha | UserOutput | user | created_at | Alpha"},
+		PathsNestedUnsurfaced:  {"internal/tools/beta | toolutil.UserOutput | author | locked | Beta"},
+		PathsAlwaysSent:        {"internal/tools/gamma | POST /x/:id | CreateXOptions | Kind"},
+		PathsIdentifierLeads:   {"internal/tools/delta | GET /y/:y_id | :y_id"},
+		RequiredUnplaced:       {"alpha.list | page", "beta.get | a", "beta.get | b"},
+		RequiredUnjudged:       {"gamma.set | value"},
+		GrantsRowsNotDerived:   {"internal/tools/alpha | GET /a", "internal/tools/alpha | query alphas", "internal/tools/beta | GET /b"},
+		GrantsNotRecorded:      {"internal/tools/alpha | mutation alphaCreate", "internal/tools/beta | PUT /b"},
+		EnumsUnsurfaced:        {"alpha.get | Output | state"},
 	}
 	if got.SchemaVersion != SchemaVersion {
 		t.Errorf("SchemaVersion = %d, want %d", got.SchemaVersion, SchemaVersion)
@@ -225,10 +211,6 @@ func TestBuild_AListShorterOrLongerThanItsCounter_IsAnError(t *testing.T) {
 		{scope: "structs", counter: "extra_output_fields", stream: StructsExtraOutputs, by: -1},
 		{scope: "structs", counter: "type_mismatches", stream: StructsTypeMismatches, by: 1},
 		{scope: "actions", counter: "missing_methods", stream: ActionsMissingMethods, by: 1},
-		{scope: "params", counter: "unmodeled", stream: ParamsUnmodeled, by: 1},
-		{scope: "params", counter: "not_offered", stream: ParamsNotOffered, by: 1},
-		{scope: "params", counter: "offered_unrecorded", stream: ParamsOfferedUnrecorded, by: 1},
-		{scope: "params", counter: "unjudged", stream: ParamsUnjudged, by: 1},
 		{scope: "paths", counter: "unpublished_fields", stream: PathsUnpublished, by: 1},
 		{scope: "paths", counter: "typed_nested_unpublished_fields", stream: PathsNestedUnpublished, by: 1},
 		{scope: "paths", counter: "typed_nested_unsurfaced_fields", stream: PathsNestedUnsurfaced, by: 1},
@@ -270,11 +252,11 @@ func TestBuild_AListShorterOrLongerThanItsCounter_IsAnError(t *testing.T) {
 // the scope, and none is a stream.
 func TestBuild_AReportItCannotRead_IsAnErrorNamingTheScope(t *testing.T) {
 	lists := map[string]string{
-		"structs": "packages", "actions": "services", "params": "findings", "paths": "shapes",
+		"structs": "packages", "actions": "services", "paths": "shapes",
 		"required": "unplaced", "grants": "inventory_check", "enums": "packages",
 	}
 	counters := map[string]string{
-		"structs": "type_mismatches", "actions": "missing_methods", "params": "unjudged", "paths": "always_sent_but_optional",
+		"structs": "type_mismatches", "actions": "missing_methods", "paths": "always_sent_but_optional",
 		"required": "fields_unjudged", "grants": "derived_graphql_requests_recorded", "enums": "unsurfaced_output_fields",
 	}
 	for scope, list := range lists {
@@ -348,8 +330,6 @@ func replaced(reports Reports, scope string, content []byte) Reports {
 		reports.Structs = content
 	case "actions":
 		reports.Actions = content
-	case "params":
-		reports.Params = content
 	case "paths":
 		reports.Paths = content
 	case "required":
@@ -360,19 +340,6 @@ func replaced(reports Reports, scope string, content []byte) Reports {
 		reports.Enums = content
 	}
 	return reports
-}
-
-// TestBuild_AParamsClassNoStreamHolds_IsAnError holds the params reader to
-// refusing a finding whose class is none of the four, since its findings
-// would be in no stream, and to naming the class.
-func TestBuild_AParamsClassNoStreamHolds_IsAnError(t *testing.T) {
-	fixtures := fixtureReports()
-	fixtures["params"]["findings"] = append(fixtures["params"]["findings"].([]any),
-		map[string]any{"route": "GET /c", "param": "q", "class": "renamed_class"})
-	_, err := Build(encodeReports(t, fixtures))
-	if err == nil || !strings.Contains(err.Error(), `a finding of class "renamed_class", which no stream holds`) {
-		t.Fatalf("Build error = %v, want the class no stream holds named", err)
-	}
 }
 
 // TestBuild_APathsSectionThatDidNotRun_IsAnError turns each of the four paths

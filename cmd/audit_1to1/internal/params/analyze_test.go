@@ -347,8 +347,8 @@ func TestRun_TheStandInTree_JudgesEveryParamOfEveryRouteReached(t *testing.T) {
 	useFixtures(t, false)
 
 	content, clean, err := Run("root", Options{})
-	if err != nil || !clean {
-		t.Fatalf("Run = clean %t, error %v; want a clean run", clean, err)
+	if err != nil || clean {
+		t.Fatalf("Run = clean %t, error %v; want the gate to fail on the findings no declaration answers", clean, err)
 	}
 	if !strings.HasSuffix(string(content), "}\n") {
 		t.Error("the report does not end with a newline")
@@ -406,15 +406,15 @@ func TestRun_TheStandInTree_JudgesEveryParamOfEveryRouteReached(t *testing.T) {
 // unmodeled finding; once client-go models it ("v3.38.0") the finding is one
 // an input can offer today, and the declaration, which answers an unmodeled
 // param alone, is stale and fails the gate, as the finding does. Without the
-// declaration the "v3.30.0" finding is reported and the gate still passes,
-// since an unmodeled finding is a report.
+// declaration the "v3.30.0" finding is reported and fails the gate, since an
+// unmodeled param no upstream declaration names is one nothing accounts for.
 func TestRun_AClientGoThatModelsTheParam_RetiresItsUpstreamDeclaration(t *testing.T) {
 	t.Run("v3.30.0 without the declaration", func(t *testing.T) {
 		useFixtures(t, false)
 		declarations = func() []paramDeclaration { return fixtureDeclarations()[1:] }
 		content, clean, err := Run("root", Options{GapsOnly: true})
-		if err != nil || !clean {
-			t.Fatalf("Run = clean %t, error %v; want a clean run reporting the finding", clean, err)
+		if err != nil || clean {
+			t.Fatalf("Run = clean %t, error %v; want the gate to fail on the undeclared finding", clean, err)
 		}
 		report := decode(t, content)
 		if !slices.Contains(verdicts(report), "GET /projects/:id/widgets merged_after unmodeled") || report.Declared != nil || report.Unread != nil {
@@ -545,8 +545,8 @@ func useWorkhorseFixtures(t *testing.T) {
 func TestRun_ARequiredFileNoFormCarries_IsTheBodyWorkhorseRewrote(t *testing.T) {
 	useWorkhorseFixtures(t)
 	content, clean, err := Run("root", Options{})
-	if err != nil || !clean {
-		t.Fatalf("Run = clean %t, error %v; want a clean run", clean, err)
+	if err != nil || clean {
+		t.Fatalf("Run = clean %t, error %v; want the gate to fail on the unmodeled findings no declaration answers", clean, err)
 	}
 	report := decode(t, content)
 	wantVerdicts := []string{
@@ -680,9 +680,9 @@ func TestRecordedByRoute_AJSONBodysMembers_AreRecordedUnderTheRecordsNames(t *te
 // list options model merged_after and no input offers it, and without the
 // upstream declaration, which is stale there, that finding is the only thing
 // wrong with the tree. In the "v3.30.0" state the declaration answering the
-// avatar the create's options model is dropped. Each run fails on the one
-// undeclared not_offered finding alone, while the unmodeled, offered but
-// unrecorded and unjudged findings the stand-in reports beside it pass.
+// avatar the create's options model is dropped. Each run fails, with the one
+// undeclared not_offered finding among the unmodeled, offered but unrecorded
+// and unjudged findings the stand-in reports beside it.
 func TestRun_AParamAnInputCouldOfferAndNoneDoes_FailsTheGate(t *testing.T) {
 	cases := []struct {
 		name              string
@@ -717,19 +717,22 @@ func TestRun_AParamAnInputCouldOfferAndNoneDoes_FailsTheGate(t *testing.T) {
 	}
 }
 
-// TestSummary_Clean_FailsOnAStaleDeclarationOrAnUndeclaredNotOfferedFinding
-// holds the gate's verdict to its two conditions, each alone, and to the
-// classes it does not gate on.
-func TestSummary_Clean_FailsOnAStaleDeclarationOrAnUndeclaredNotOfferedFinding(t *testing.T) {
+// TestSummary_Clean_FailsOnAStaleDeclarationOrAnUndeclaredFindingOfAnyClass
+// holds the gate's verdict to each of its five conditions alone, one class or
+// the stale declarations per case, and to the counts it does not gate on.
+func TestSummary_Clean_FailsOnAStaleDeclarationOrAnUndeclaredFindingOfAnyClass(t *testing.T) {
 	cases := []struct {
 		name    string
 		summary Summary
 		want    bool
 	}{
 		{"nothing", Summary{}, true},
+		{"declared findings and the counts beside them alone", Summary{Declared: 6, Routes: 2, Params: 9, Covered: 3, WorkhorseBodies: 1, UnreadRequests: 4}, true},
 		{"a stale declaration", Summary{Stale: 1}, false},
+		{"an unmodeled finding", Summary{Unmodeled: 1}, false},
 		{"a not_offered finding", Summary{NotOffered: 1}, false},
-		{"every other class", Summary{Unmodeled: 3, OfferedUnrecorded: 4, Unjudged: 5, Declared: 6}, true},
+		{"an offered_unrecorded finding", Summary{OfferedUnrecorded: 1}, false},
+		{"an unjudged finding", Summary{Unjudged: 1}, false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -826,18 +829,26 @@ func repositoryReport(t *testing.T) Report {
 	}
 	report := decode(t, content)
 	if !clean {
-		t.Fatalf("stale param declarations: %v", report.Stale)
+		var findings []string
+		for _, finding := range report.Findings {
+			findings = append(findings, finding.Route+" "+finding.Param+" "+finding.Class)
+		}
+		t.Fatalf("findings no declaration answers: %v; stale param declarations: %v", findings, report.Stale)
 	}
 	return report
 }
 
 // TestRun_Repository_GateIsGreen runs the gate on the repository's own
 // request record, live record, inventory and catalog, which is what make
-// audit-1to1-params does: no declaration answers nothing. It reads the
-// committed request record, so a stacked layer that defers that record's
-// refresh skips it.
+// audit-1to1-params does: every param of a reached route is carried by a
+// recorded request or answered by a declaration, and no declaration answers
+// nothing. It reads the committed request record, so a stacked layer that
+// defers that record's refresh skips it.
 func TestRun_Repository_GateIsGreen(t *testing.T) {
 	report := repositoryReport(t)
+	if len(report.Findings) != 0 {
+		t.Errorf("findings = %v, want every finding answered by a declaration", report.Findings)
+	}
 	if report.Summary.Routes == 0 || report.Summary.Params == 0 || report.Summary.Declared == 0 {
 		t.Errorf("summary = %+v, want the tree's routes judged and its declarations used", report.Summary)
 	}

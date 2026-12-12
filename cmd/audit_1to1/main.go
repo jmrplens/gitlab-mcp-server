@@ -185,7 +185,7 @@ func gateFailure(scopes []string) string {
 	case slices.Equal(scopes, []string{scopeRequired}):
 		return "audit_1to1: requiredness disagreements with GitLab (see report)"
 	case slices.Equal(scopes, []string{scopeParams}):
-		return "audit_1to1: params an input could offer that none does, or param declarations that answer nothing (see report)"
+		return "audit_1to1: params of a reached route no recorded request carries and no declaration answers, or declarations that answer nothing (see report)"
 	case slices.Equal(scopes, []string{scopeRoutes}):
 		return "audit_1to1: live routes nothing answers, or route declarations that no longer describe the tree (see report)"
 	case slices.Equal(scopes, []string{scopeEnumRoutes}):

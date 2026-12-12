@@ -112,10 +112,10 @@ func TestRead_AFileItCannotRead_IsAnError(t *testing.T) {
 func TestCompare_TheTreeAndTheBaseline_DifferKeyByKey(t *testing.T) {
 	extra := []string{"alpha | Output | v3.Alpha | web_url"}
 	committed := Baseline{SchemaVersion: SchemaVersion, Streams: map[string][]string{
-		ParamsUnmodeled:     {"GET /a | x", "GET /b | y"},
-		"retired.stream":    {"gone"},
-		RequiredUnplaced:    {},
-		StructsExtraOutputs: extra,
+		GrantsRowsNotDerived: {"GET /a | x", "GET /b | y"},
+		"retired.stream":     {"gone"},
+		RequiredUnplaced:     {},
+		StructsExtraOutputs:  extra,
 	}}
 	cases := []struct {
 		name      string
@@ -132,32 +132,32 @@ func TestCompare_TheTreeAndTheBaseline_DifferKeyByKey(t *testing.T) {
 		{
 			name: "one_finding_more",
 			current: map[string][]string{
-				ParamsUnmodeled:     {"GET /a | x", "GET /b | y", "GET /c | z"},
-				"retired.stream":    {"gone"},
-				RequiredUnplaced:    {},
-				StructsExtraOutputs: extra,
+				GrantsRowsNotDerived: {"GET /a | x", "GET /b | y", "GET /c | z"},
+				"retired.stream":     {"gone"},
+				RequiredUnplaced:     {},
+				StructsExtraOutputs:  extra,
 			},
-			wantNew:  []Difference{{Stream: ParamsUnmodeled, Key: "GET /c | z"}},
+			wantNew:  []Difference{{Stream: GrantsRowsNotDerived, Key: "GET /c | z"}},
 			wantKeys: 5,
 		},
 		{
 			name: "one_finding_fixed",
 			current: map[string][]string{
-				ParamsUnmodeled:     {"GET /b | y"},
-				"retired.stream":    {"gone"},
-				RequiredUnplaced:    {},
-				StructsExtraOutputs: extra,
+				GrantsRowsNotDerived: {"GET /b | y"},
+				"retired.stream":     {"gone"},
+				RequiredUnplaced:     {},
+				StructsExtraOutputs:  extra,
 			},
-			wantStale: []Difference{{Stream: ParamsUnmodeled, Key: "GET /a | x"}},
+			wantStale: []Difference{{Stream: GrantsRowsNotDerived, Key: "GET /a | x"}},
 			wantKeys:  3,
 		},
 		{
 			name: "a_stream_each_side_lacks",
 			current: map[string][]string{
-				ParamsUnmodeled:     {"GET /a | x", "GET /b | y"},
-				RequiredUnplaced:    {},
-				StructsExtraOutputs: extra,
-				EnumsUnsurfaced:     {"alpha.get | Output | state"},
+				GrantsRowsNotDerived: {"GET /a | x", "GET /b | y"},
+				RequiredUnplaced:     {},
+				StructsExtraOutputs:  extra,
+				EnumsUnsurfaced:      {"alpha.get | Output | state"},
 			},
 			wantNew:   []Difference{{Stream: EnumsUnsurfaced, Key: "alpha.get | Output | state"}},
 			wantStale: []Difference{{Stream: "retired.stream", Key: "gone"}},
@@ -254,9 +254,9 @@ func TestComparison_Failure_NamesTheStreamAndKeyOfTheFirstDifferences(t *testing
 	}{
 		{
 			name:       "one_new",
-			comparison: Comparison{New: differences(ParamsUnmodeled, 1)},
+			comparison: Comparison{New: differences(GrantsRowsNotDerived, 1)},
 			want: []string{
-				"audit_1to1: 1 findings the baseline does not hold (params.unmodeled: k0); when the change means them, make gen-audit-1to1-baseline records the tree (see report)",
+				"audit_1to1: 1 findings the baseline does not hold (grants.rows_not_derived: k0); when the change means them, make gen-audit-1to1-baseline records the tree (see report)",
 			},
 			notWant: []string{"no finding answers", "more"},
 		},

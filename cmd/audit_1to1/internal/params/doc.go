@@ -69,13 +69,16 @@
 //
 // # What it gates
 //
-// A `not_offered` finding no declaration answers: this repository can offer
-// that param today, so a client-go release that starts modeling one fails the
-// gate until an input offers it or a declaration says why none does. The other
-// classes are a report: almost every `unmodeled` one is a client-go merge
-// request and GitLab adds params every week, and an `offered_unrecorded` or
-// `unjudged` one is still to be looked at (issue 1599 orders them). It also
-// gates the declaration table, which answers a finding with a category and a
+// A finding of any class no declaration answers (issue 1599). A `not_offered`
+// one is a param this repository can offer today, so a client-go release that
+// starts modeling one fails the gate until an input offers it or a declaration
+// says why none does; an `unmodeled` one fails until an `upstream` declaration
+// names the client-go gap, so a param GitLab adds to a reached route on a
+// re-pin is a finding until it is listed; an `unjudged` one fails until an
+// input offers it or a declaration says why none does; and an
+// `offered_unrecorded` one, which no declaration answers, fails until a test
+// sends it, its handler stops dropping it or its input field is withdrawn. It
+// also gates the declaration table, which answers a finding with a category and a
 // reason, and fails on a declaration that answers nothing, so an `upstream`
 // one goes stale the day client-go models its param, and a
 // `declared-not-applied` one stops answering a param once an input offers it.
@@ -87,14 +90,10 @@
 // # Categories
 //
 // `upstream` answers an `unmodeled` param alone. `map-input` answers a param a
-// map input carries, `not_offered` or `unjudged`. Five answer a param no input
+// map input carries, `not_offered` or `unjudged`. Four answer a param no input
 // offers, of any of the three classes that are not offered: a param GitLab
 // declares and drops (`declared-not-applied`), a payload another service
-// posts (`webhook-payload`), a param the protocol of the route spells for its
-// own client, which the action builds from other fields of its own input
-// (`client-protocol`: the NuGet v2 `$filter` and `id`; a param an input field
-// carries one to one under another name is credited to it by an alias
-// instead), a credential other than the session's token
+// posts (`webhook-payload`), a credential other than the session's token
 // (`other-credential`: the `job_token` of the artifact routes) and the old
 // name of a param an input offers, whose reason names that twin
 // (`deprecated-alias`: the `confidential` of a note's creation, renamed
