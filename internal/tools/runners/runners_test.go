@@ -2228,17 +2228,7 @@ func TestListAll_CancelledContext(t *testing.T) {
 // TestListAll_AllFilters verifies ListAll sends every filter it offers, the
 // deprecated scope among them, under the query key GitLab reads.
 func TestListAll_AllFilters(t *testing.T) {
-	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/api/v4/runners/all" && r.Method == http.MethodGet {
-			for key, want := range map[string]string{"type": "instance_type", "status": "online", "paused": "false", "scope": "shared"} {
-				testutil.AssertQueryParam(t, r, key, want)
-			}
-			testutil.RespondJSONWithPagination(w, http.StatusOK, `[]`,
-				testutil.PaginationHeaders{Page: "1", PerPage: "5", Total: "0", TotalPages: "0"})
-			return
-		}
-		testutil.RespondJSON(w, http.StatusNotFound, `{"message":msgNotFound}`)
-	}))
+	client, recorder := testutil.RecordQueries(t, `[]`)
 
 	paused := false
 	_, err := ListAll(context.Background(), client, ListAllInput{
@@ -2251,6 +2241,16 @@ func TestListAll_AllFilters(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatalf(fmtUnexpErr, err)
+	}
+	if got := recorder.Path(); got != "/api/v4/runners/all" {
+		t.Fatalf("path = %q, want /api/v4/runners/all", got)
+	}
+	for key, want := range map[string]string{"type": "instance_type", "status": "online", "paused": "false", "scope": "shared"} {
+		t.Run(key, func(t *testing.T) {
+			if got, sent := recorder.Param(key); !sent || got != want {
+				t.Errorf("query %s = %q (sent %t), want %q", key, got, sent, want)
+			}
+		})
 	}
 }
 
