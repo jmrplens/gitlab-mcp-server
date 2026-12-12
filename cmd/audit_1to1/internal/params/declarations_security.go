@@ -37,7 +37,7 @@ func securityDeclarations() []paramDeclaration {
 			"(securitysettings.UpdateProjectInput.SecretPushProtectionEnabled)"
 		reasonFastDependencyPaths = "ee/lib/api/project_security_settings.rb:48-49 declares fast_dependency_paths_enabled as deprecated " +
 			"and of no effect: ProjectSecuritySetting#set_fast_dependency_paths! stores it (ee/app/models/project_security_setting.rb:52-54) " +
-			"and nothing reads the column but the internal event recorded when it is first enabled (lines 75-87), so the update " +
+			"and nothing reads the column but the internal event recorded when it is first enabled (the after_commit at lines 25-26 and its methods at 75-85), so the update " +
 			"applies nothing a caller can observe"
 	)
 	declared := []paramDeclaration{}
