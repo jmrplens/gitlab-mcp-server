@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"maps"
 	"net/http"
 	"strings"
 	"sync/atomic"
@@ -27,6 +28,39 @@ const distributionBody = `{"id":5,"codename":"sid","suite":"unstable","origin":"
 
 // publicKey is an armored key as the key route answers it.
 const publicKey = "-----BEGIN PGP PUBLIC KEY BLOCK-----\n\nmQINBGX\n-----END PGP PUBLIC KEY BLOCK-----\n"
+
+// everyField sets every attribute a create and the list's filters share.
+var everyField = Fields{
+	Suite: "unstable", Origin: "Grep", Label: "grep.be", Version: "12", Description: "mine",
+	ValidTimeDurationSeconds: 604800, Components: []string{"main", "contrib"}, Architectures: []string{"amd64", "arm64"},
+}
+
+// everyFilterQuery is the query of a list given the codename, everyField and
+// a page, as the encoder sorts it.
+const everyFilterQuery = "architectures=amd64%2Carm64&codename=sid&components=main%2Ccontrib&description=mine&label=grep.be" +
+	"&origin=Grep&page=2&per_page=5&suite=unstable&valid_time_duration_seconds=604800&version=12"
+
+// everyFieldBody is the JSON body everyField writes, beside a create's
+// codename.
+var everyFieldBody = map[string]any{
+	"suite": "unstable", "origin": "Grep", "label": "grep.be", "version": "12", "description": "mine",
+	"valid_time_duration_seconds": float64(604800), "components": []any{"main", "contrib"}, "architectures": []any{"amd64", "arm64"},
+}
+
+// everyUpdateField sets every attribute an update changes, to the values of
+// everyField.
+var everyUpdateField = UpdateFields{
+	Suite: new("unstable"), Origin: new("Grep"), Label: new("grep.be"), Version: new("12"), Description: new("mine"),
+	ValidTimeDurationSeconds: new(int64(604800)), Components: &[]string{"main", "contrib"}, Architectures: &[]string{"amd64", "arm64"},
+}
+
+// withCodename is a copy of body that names the codename sid, as a create's
+// body does.
+func withCodename(body map[string]any) map[string]any {
+	named := map[string]any{"codename": "sid"}
+	maps.Copy(named, body)
+	return named
+}
 
 // recorded is what one request carried.
 type recorded struct {
@@ -103,6 +137,12 @@ func TestDistribution_Lists_SendTheFiltersAndThePage(t *testing.T) {
 		{name: "group", call: func(ctx context.Context, c *gitlab.Client) (ListOutput, error) {
 			return ListGroup(ctx, c, GroupListInput{GroupID: "my/group", Page: 2})
 		}, want: recorded{path: "/api/v4/groups/my%2Fgroup/-/debian_distributions", query: "page=2"}},
+		{name: "project every filter", call: func(ctx context.Context, c *gitlab.Client) (ListOutput, error) {
+			return ListProject(ctx, c, ProjectListInput{ProjectID: "42", Codename: "sid", Fields: everyField, Page: 2, PerPage: 5})
+		}, want: recorded{path: "/api/v4/projects/42/debian_distributions", query: everyFilterQuery}},
+		{name: "group every filter", call: func(ctx context.Context, c *gitlab.Client) (ListOutput, error) {
+			return ListGroup(ctx, c, GroupListInput{GroupID: "7", Codename: "sid", Fields: everyField, Page: 2, PerPage: 5})
+		}, want: recorded{path: "/api/v4/groups/7/-/debian_distributions", query: everyFilterQuery}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -155,6 +195,30 @@ func TestDistribution_Writes_SendTheBody(t *testing.T) {
 				return UpdateGroup(ctx, c, GroupUpdateInput{GroupID: "7", Codename: "sid", Description: new(""), Components: &[]string{}})
 			}, want: recorded{method: http.MethodPut, path: "/api/v4/groups/7/-/debian_distributions/sid"},
 			wantBody: map[string]any{"description": "", "components": []any{}},
+		},
+		{
+			name: "project create every field", call: func(ctx context.Context, c *gitlab.Client) (Output, error) {
+				return CreateProject(ctx, c, ProjectCreateInput{ProjectID: "42", Codename: "sid", Fields: everyField})
+			}, want: recorded{method: http.MethodPost, path: "/api/v4/projects/42/debian_distributions"},
+			wantBody: withCodename(everyFieldBody),
+		},
+		{
+			name: "group create every field", call: func(ctx context.Context, c *gitlab.Client) (Output, error) {
+				return CreateGroup(ctx, c, GroupCreateInput{GroupID: "7", Codename: "sid", Fields: everyField})
+			}, want: recorded{method: http.MethodPost, path: "/api/v4/groups/7/-/debian_distributions"},
+			wantBody: withCodename(everyFieldBody),
+		},
+		{
+			name: "project update every field", call: func(ctx context.Context, c *gitlab.Client) (Output, error) {
+				return UpdateProject(ctx, c, ProjectUpdateInput{ProjectID: "42", Codename: "sid", UpdateFields: everyUpdateField})
+			}, want: recorded{method: http.MethodPut, path: "/api/v4/projects/42/debian_distributions/sid"},
+			wantBody: everyFieldBody,
+		},
+		{
+			name: "group update every field", call: func(ctx context.Context, c *gitlab.Client) (Output, error) {
+				return UpdateGroup(ctx, c, GroupUpdateInput{GroupID: "7", Codename: "sid", UpdateFields: everyUpdateField})
+			}, want: recorded{method: http.MethodPut, path: "/api/v4/groups/7/-/debian_distributions/sid"},
+			wantBody: everyFieldBody,
 		},
 	}
 	for _, tt := range tests {
