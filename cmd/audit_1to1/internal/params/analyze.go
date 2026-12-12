@@ -323,14 +323,8 @@ func recordedByRoute(rows []requestinventory.Row, index *apilive.RouteIndex) map
 		if !strings.EqualFold(row.Kind, requestinventory.KindREST) {
 			continue
 		}
-		method := strings.ToUpper(row.Method)
-		route, found := index.Match(method, row.Path)
-		suffixed := false
-		if !found {
-			route, found = matchFormatSuffix(index, method, row.Path)
-			suffixed = found
-		}
-		if !found {
+		route, suffixed := recordedRoute(index, strings.ToUpper(row.Method), row.Path)
+		if route == nil {
 			continue
 		}
 		name := apilive.RouteName(route)
@@ -366,6 +360,32 @@ func matchFormatSuffix(index *apilive.RouteIndex, method, path string) (*apilive
 		return nil, false
 	}
 	return index.Match(method, path[:slash+1]+last[:dot])
+}
+
+// grapeParentheses escapes the parentheses of a recorded path the way Grape's
+// path syntax escapes a literal one, since a parenthesis it leaves bare opens
+// an optional group: the record spells the NuGet V2 OData function a client
+// sends as FindPackagesById() as `FindPackagesById\(\)`.
+var grapeParentheses = strings.NewReplacer("(", `\(`, ")", `\)`)
+
+// recordedRoute is the record route a recorded request was sent to, nil for
+// one no route meets: the route whose spelling meets the path segment by
+// segment, its literal parentheses escaped as the record spells them; else
+// the route it meets once its last segment drops a format suffix
+// (matchFormatSuffix), reported as suffixed so the caller records format;
+// else the one a splat or a slashed placeholder meets across more than one
+// segment of it (archives/*package_name holds vendor/pkg.zip), as R-PATH and
+// R-GRANT place it.
+func recordedRoute(index *apilive.RouteIndex, method, path string) (route *apilive.Route, suffixed bool) {
+	escaped := grapeParentheses.Replace(path)
+	if route, found := index.Match(method, escaped); found {
+		return route, false
+	}
+	if route, found := matchFormatSuffix(index, method, escaped); found {
+		return route, true
+	}
+	route, _ = index.MatchAcross(method, escaped, apilive.SlashPlaceholders)
+	return route, false
 }
 
 // sortedKeys returns a map's keys, sorted.
