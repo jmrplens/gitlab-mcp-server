@@ -1263,10 +1263,6 @@ var acceptedMissingInputs = &declarationTable{name: "acceptedMissingInputs", ent
 
 	// Params modeled on a nested object / slice element per the full-nested-object
 	// policy (the auditor flattens the SDK nested options into the parent input).
-	"snippets.ProjectCreateInput.file_path":           "modeled on the nested files[] object (CreateFileInput.FilePath)",
-	"snippets.ProjectUpdateInput.action":              "modeled on the nested files[] object (UpdateFileInput.Action)",
-	"snippets.ProjectUpdateInput.file_path":           "modeled on the nested files[] object (UpdateFileInput.FilePath)",
-	"snippets.ProjectUpdateInput.previous_path":       "modeled on the nested files[] object (UpdateFileInput.PreviousPath)",
 	"releaselinks.CreateBatchInput.name":              "modeled on the links[] slice element (LinkEntry.Name); auditor does not recurse named slice types",
 	"releaselinks.CreateBatchInput.url":               "modeled on the links[] slice element (LinkEntry.URL)",
 	"releaselinks.CreateBatchInput.direct_asset_path": "modeled on the links[] slice element (LinkEntry.DirectAssetPath)",

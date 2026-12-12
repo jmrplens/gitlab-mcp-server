@@ -8,6 +8,7 @@ package snippets
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -1120,51 +1121,48 @@ func TestBuildProjectUpdateOptions_WithoutAnyFieldSendsNothing(t *testing.T) {
 	}
 }
 
-// TestBuildProjectUpdateOptions_DeprecatedSingleFilePair verifies either half
-// of the deprecated pair describes an update on its own: a rename with no new
-// content, and new content under the name the file already has.
-func TestBuildProjectUpdateOptions_DeprecatedSingleFilePair(t *testing.T) {
+// TestProjectUpdate_DeprecatedSingleFilePair_IsSentUnderGitLabsNames verifies
+// either half of the deprecated pair describes an update on its own, a rename
+// with no new content and new content under the name the file already has,
+// and that each half reaches GitLab as the file_name and content the route
+// declares, from which Snippets::UpdateService builds the file operation with
+// the file's current path as the previous one. The update operation the
+// handler built itself before carried no previous path, and SnippetInputAction
+// refuses an update with no content or no file_path.
+func TestProjectUpdate_DeprecatedSingleFilePair_IsSentUnderGitLabsNames(t *testing.T) {
 	for _, testCase := range []struct {
 		name        string
 		fileName    string
 		contentBody string
+		want        map[string]any
 	}{
-		{name: "both halves", fileName: "test.go", contentBody: "package main"},
-		{name: "a rename with no new content", fileName: "test.go"},
-		{name: "new content under the current name", contentBody: "package main"},
+		{name: "both halves", fileName: "test.go", contentBody: "package main", want: map[string]any{"file_name": "test.go", "content": "package main"}},
+		{name: "a rename with no new content", fileName: "test.go", want: map[string]any{"file_name": "test.go"}},
+		{name: "new content under the current name", contentBody: "package main", want: map[string]any{"content": "package main"}},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
-			opts := buildProjectUpdateOptions(ProjectUpdateInput{
+			var body map[string]any
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+					t.Errorf("decode request body: %v", err)
+				}
+				testutil.RespondJSON(w, http.StatusOK, snippetJSON)
+			}))
+			if _, err := ProjectUpdate(t.Context(), client, ProjectUpdateInput{
 				ProjectID: "42", SnippetID: 7,
 				FileName: testCase.fileName, ContentBody: testCase.contentBody,
-			})
-			if opts.Files == nil || len(*opts.Files) != 1 {
-				t.Fatalf("Files = %v, want one operation built from what was given", opts.Files)
+			}); err != nil {
+				t.Fatalf("ProjectUpdate: %v", err)
 			}
-			file := (*opts.Files)[0]
-			assertStringPtr(t, "files[0].action", file.Action, "update")
-			assertOptionalStringPtr(t, "files[0].file_path", file.FilePath, testCase.fileName)
-			assertOptionalStringPtr(t, "files[0].content", file.Content, testCase.contentBody)
+			if !reflect.DeepEqual(body, testCase.want) {
+				t.Errorf("update body = %v, want %v", body, testCase.want)
+			}
 		})
 	}
 }
 
-// assertOptionalStringPtr reports a request field that was sent when the
-// caller named nothing, or that does not carry what the caller named.
-func assertOptionalStringPtr(t *testing.T, field string, got *string, want string) {
-	t.Helper()
-	if want == "" {
-		if got != nil {
-			t.Errorf("%s = %v, want none", field, got)
-		}
-		return
-	}
-	assertStringPtr(t, field, got, want)
-}
-
 // TestUpdateSnippetFileOptions_WithoutContentOrPreviousPath verifies a file
-// operation that names neither sends neither, in both the files-array form and
-// the deprecated single-file one.
+// operation that names neither sends neither.
 func TestUpdateSnippetFileOptions_WithoutContentOrPreviousPath(t *testing.T) {
 	files := updateSnippetFileOptions([]UpdateFileInput{{Action: "delete", FilePath: "gone.go"}})
 	if len(files) != 1 {
@@ -1172,10 +1170,6 @@ func TestUpdateSnippetFileOptions_WithoutContentOrPreviousPath(t *testing.T) {
 	}
 	if files[0].Content != nil || files[0].PreviousPath != nil {
 		t.Errorf("file operation = %+v, want neither content nor a previous path", files[0])
-	}
-	legacy := legacyUpdateSnippetFileOptions(ProjectUpdateInput{})
-	if legacy.FilePath != nil || legacy.Content != nil {
-		t.Errorf("legacy file operation = %+v, want neither a path nor content", legacy)
 	}
 }
 
@@ -1195,15 +1189,16 @@ func TestProjectCreate_SendsOnlyWhatTheCallerGave(t *testing.T) {
 				ProjectID: "42", Title: "Test Snippet", Description: "desc",
 				FileName: "test.go", ContentBody: "package main", Visibility: "public",
 			},
-			want: []string{`"title":"Test Snippet"`, `"description":"desc"`, `"file_path":"test.go"`, `"content":"package main"`, `"visibility":"public"`},
+			want: []string{`"title":"Test Snippet"`, `"description":"desc"`, `"file_name":"test.go"`, `"content":"package main"`, `"visibility":"public"`},
+			omit: []string{`"files"`},
 		},
 		{
 			name: "the single-file pair with no description",
 			input: ProjectCreateInput{
 				ProjectID: "42", Title: "Test Snippet", FileName: "empty.go", ContentBody: "package empty",
 			},
-			want: []string{`"title":"Test Snippet"`, `"file_path":"empty.go"`, `"visibility":"private"`},
-			omit: []string{`"description"`},
+			want: []string{`"title":"Test Snippet"`, `"file_name":"empty.go"`, `"content":"package empty"`, `"visibility":"private"`},
+			omit: []string{`"description"`, `"files"`},
 		},
 		{
 			name: "a files array",
