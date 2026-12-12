@@ -64,7 +64,6 @@ import (
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	nooptrace "go.opentelemetry.io/otel/trace/noop"
 
-	"github.com/jmrplens/gitlab-mcp-server/v3/internal/clientcompat"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/config"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/edition"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/gatewaycompat"
@@ -166,9 +165,7 @@ func newMockGitLabClient(t *testing.T) *gitlabclient.Client {
 }
 
 // createdServerKey identifies one cacheable createServer configuration by its
-// scalar fields. The clientCompat bit captures the CLIENT_COMPAT env read at
-// build time so the kill-switch test cannot collide with default-env builds
-// of the same config.
+// scalar fields.
 type createdServerKey struct {
 	toolSurface       string
 	capabilitySurface string
@@ -189,7 +186,6 @@ type createdServerKey struct {
 	metaParamSchema       string
 	rateLimitRPS          float64
 	rateLimitBurst        int
-	clientCompat          bool
 	// descriptionSubs keeps the cache honest for tests that set the
 	// substitution env var: createServer reads it at build time, so two
 	// builds under different values are different servers.
@@ -236,7 +232,7 @@ func sharedCreateServerClient(t *testing.T) *gitlabclient.Client {
 // mustCreateServer builds a fully registered MCP server for cfg. Registration
 // resolves the whole action catalog (~2s), and for configs without slices or
 // per-test state the result depends only on the config (plus the
-// CLIENT_COMPAT env), so those builds are shared per key against a
+// environment the key records), so those builds are shared per key against a
 // binary-lifetime mock client; sessions attach per test. Callers that mutate
 // the server or need their own backend must pass a cfg with
 // ExcludeTools/TokenScopes set (never cached) or call createServer directly.
@@ -259,7 +255,6 @@ func mustCreateServer(t *testing.T, client *gitlabclient.Client, cfg *config.Ser
 		metaParamSchema:       cfg.MetaParamSchema,
 		rateLimitRPS:          cfg.RateLimitRPS,
 		rateLimitBurst:        cfg.RateLimitBurst,
-		clientCompat:          clientcompat.Enabled(),
 		descriptionSubs:       os.Getenv(gatewaycompat.EnvVar),
 		language:              config.EffectiveLanguage(cfg.Language),
 	}
@@ -13131,12 +13126,6 @@ func TestRunHTTP_InvalidDescriptionSubstitutions(t *testing.T) {
 	}
 }
 
-// The clientcompat wiring tests verify that createServer installs the
-// per-client compatibility middleware on the production path: a session that
-// identifies as OpenAI Codex receives resource annotations with integer
-// priorities, a generic session keeps the original floats, and the
-// CLIENT_COMPAT=off kill switch disables the rewrite at server build time.
-
 // connectSessionAs attaches an in-memory client with the given identity to a
 // server built by createServer.
 func connectSessionAs(t *testing.T, server *mcp.Server, impl *mcp.Implementation) *mcp.ClientSession {
@@ -13177,40 +13166,28 @@ func resourcePriorities(t *testing.T, session *mcp.ClientSession) (floats, integ
 	return floats, integers
 }
 
-// TestCreateServer_ClientCompatMiddlewareWiring verifies the middleware is
-// active on servers built by createServer: Codex sessions see only integer
-// priorities while generic sessions of the same server keep the floats.
-func TestCreateServer_ClientCompatMiddlewareWiring(t *testing.T) {
+// TestCreateServer_CodexSession_IsServedTheFractionalPriority verifies that a
+// session identifying itself as OpenAI Codex is answered exactly as any other
+// client is. Until issue 1404 a per-client profile rounded every annotation
+// priority to 0 or 1 for Codex, whose builds bundled with ChatGPT.app refused
+// a fraction; ChatGPT.app now bundles a Codex built on rmcp 3.5.1 or later,
+// which reads one, so the profile is retired and choosing a response from
+// clientInfo with it. A server that rounded for one client again would fail
+// here, because the Codex session would see no fractional priority while the
+// other session of the same server does.
+func TestCreateServer_CodexSession_IsServedTheFractionalPriority(t *testing.T) {
 	client := newMockGitLabClient(t)
 	server := mustCreateServer(t, client, &config.ServerConfig{ToolSurface: config.ToolSurfaceDynamic})
-
-	codex := connectSessionAs(t, server, &mcp.Implementation{Name: "codex-mcp-client", Title: "Codex", Version: "0.148.0"})
-	floats, integers := resourcePriorities(t, codex)
-	if floats != 0 {
-		t.Errorf("codex session sees %d float priorities, want 0", floats)
-	}
-	if integers == 0 {
-		t.Error("codex session sees no annotated resources; fixture lost its annotations")
-	}
 
 	generic := connectSessionAs(t, server, &mcp.Implementation{Name: "test-client", Version: "1.0.0"})
-	floats, _ = resourcePriorities(t, generic)
-	if floats == 0 {
-		t.Error("generic session sees no float priorities; registry was sanitized")
+	wantFloats, _ := resourcePriorities(t, generic)
+	if wantFloats == 0 {
+		t.Fatal("the resource listing carries no fractional priority, so the fixture no longer shows what a client is served")
 	}
-}
-
-// TestCreateServer_ClientCompatKillSwitch verifies CLIENT_COMPAT=off skips
-// the middleware install, so even Codex sessions keep the float priorities.
-func TestCreateServer_ClientCompatKillSwitch(t *testing.T) {
-	t.Setenv("GITLAB_MCP_CLIENT_COMPAT", "off")
-	client := newMockGitLabClient(t)
-	server := mustCreateServer(t, client, &config.ServerConfig{ToolSurface: config.ToolSurfaceDynamic})
 
 	codex := connectSessionAs(t, server, &mcp.Implementation{Name: "codex-mcp-client", Title: "Codex", Version: "0.148.0"})
-	floats, _ := resourcePriorities(t, codex)
-	if floats == 0 {
-		t.Error("CLIENT_COMPAT=off but codex session sees no float priorities; middleware still active")
+	if floats, _ := resourcePriorities(t, codex); floats != wantFloats {
+		t.Errorf("a Codex session sees %d fractional priorities, another client %d: the server answers Codex differently", floats, wantFloats)
 	}
 }
 
@@ -17864,10 +17841,28 @@ func TestFlags_AreTheSettingsTable(t *testing.T) {
 		t.Fatalf("main registered %d flags; the test is not seeing its registrations", len(registered))
 	}
 
+	removed := map[string]bool{}
+	for _, setting := range config.RemovedSettings() {
+		removed[setting.Flag] = true
+	}
 	for _, name := range slices.Sorted(maps.Keys(registered)) {
 		t.Run(name, func(t *testing.T) {
+			// A removed setting's flag has no row: it is registered only so a
+			// command line still passing it starts, and the startup report
+			// says it is ignored (TestRemovedFlags_ParseAndWarn).
+			if removed[name] {
+				if registered[name].Usage != removedFlagUsage {
+					t.Errorf("-%s is a removed setting's flag registered with the usage %q, want %q", name, registered[name].Usage, removedFlagUsage)
+				}
+				return
+			}
 			checkRegisteredFlagHasItsRow(t, registered[name])
 		})
+	}
+	for flagName := range removed {
+		if registered[flagName] == nil {
+			t.Errorf("-%s is a removed setting's flag main does not register, so a command line passing it stops the process", flagName)
+		}
 	}
 
 	t.Run("every row's flag is registered", func(t *testing.T) {

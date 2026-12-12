@@ -6,7 +6,7 @@ package tenancy
 import "fmt"
 
 // Decisions returns every row of the register: one per requirement of the
-// specification, ninety in all.
+// specification, ninety-six in all.
 //
 // The rows are grouped by the question they answer (spec: The five questions),
 // in the order the specification asks them (identify, admit, authorize, allow,
@@ -41,7 +41,15 @@ func Lookup(id string) (Decision, bool) {
 
 // requirementIDs are the specification's requirement ids, in its order: the
 // list a complete register has exactly one row for.
+//
+// A retired id is skipped rather than reused, so it leaves a gap in its
+// family's count instead of renumbering the rows after it, whose ids the
+// code, the tests and the documentation cite. IDN-013 was the response
+// profile chosen from a session's clientInfo, the Codex priority rounding,
+// which issue 1404 retired once ChatGPT.app bundled a Codex that reads a
+// fractional priority.
 func requirementIDs() []string {
+	retired := map[string]bool{"IDN-013": true}
 	families := []struct {
 		prefix string
 		count  int
@@ -60,7 +68,11 @@ func requirementIDs() []string {
 	var ids []string
 	for _, f := range families {
 		for n := range f.count {
-			ids = append(ids, fmt.Sprintf("%s-%03d", f.prefix, n+1))
+			id := fmt.Sprintf("%s-%03d", f.prefix, n+1)
+			if retired[id] {
+				continue
+			}
+			ids = append(ids, id)
 		}
 	}
 	return ids
@@ -77,7 +89,6 @@ const (
 	pkgGitLab        = "internal/gitlab"
 	pkgElicitation   = "internal/elicitation"
 	pkgCacheHints    = "internal/cachehints"
-	pkgClientCompat  = "internal/clientcompat"
 	pkgCompletions   = "internal/completions"
 	pkgTools         = "internal/tools"
 	pkgActionCatalog = "internal/tools/actioncatalog"
