@@ -6,6 +6,7 @@ package mergerequests
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"strings"
@@ -164,5 +165,68 @@ func TestFormatLegacyChangesMarkdown_RendersTheFilesAndDiffs(t *testing.T) {
 		if got := legacyChangeStatus(LegacyChangeOutput{DeletedFile: true}); got != "deleted" {
 			t.Errorf("deleted file status = %q", got)
 		}
+		if got := legacyChangeStatus(LegacyChangeOutput{DeletedFile: true, GeneratedFile: true}); got != "deleted (generated)" {
+			t.Errorf("deleted generated file status = %q", got)
+		}
 	})
+}
+
+// TestFormatLegacyChangesMarkdown_GeneratedFile_PatchListedOutOfTheTextUnlessAsked
+// drives merge_request.legacy_changes with and without include_generated over
+// an answer whose lock file GitLab marks generated, and one generated file that
+// came with no patch. Without the input the lock file is marked generated,
+// listed with its line counts and its patch left out, while the structured
+// changes keep it whole; with it the patch is fenced. The input reaches no
+// request, and the file with no patch is never listed as one left out.
+func TestFormatLegacyChangesMarkdown_GeneratedFile_PatchListedOutOfTheTextUnlessAsked(t *testing.T) {
+	const lockPatch = "@@ -1 +1,2 @@\n-a\n+b\n+c"
+	answer := `{"id":1,"iid":7,"title":"Bump","changes":[` +
+		`{"old_path":"a.go","new_path":"a.go","diff":"+code","generated_file":false},` +
+		`{"old_path":"package-lock.json","new_path":"package-lock.json","diff":"@@ -1 +1,2 @@\n-a\n+b\n+c","generated_file":true},` +
+		`{"old_path":"dist/app.js","new_path":"dist/app.js","diff":"","generated_file":true,"collapsed":true}` +
+		`],"overflow":false}`
+	for _, include := range []bool{false, true} {
+		t.Run(fmt.Sprintf("include_generated=%v", include), func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Query().Has("include_generated") {
+					t.Errorf("include_generated reached GitLab: %s", r.URL.RawQuery)
+				}
+				testutil.RespondJSON(w, http.StatusOK, answer)
+			}))
+			out, err := LegacyChanges(context.Background(), client, LegacyChangesInput{ProjectID: "42", MRIID: 7, IncludeGenerated: include})
+			if err != nil {
+				t.Fatalf("LegacyChanges() unexpected error: %v", err)
+			}
+			if len(out.Changes) != 3 || out.Changes[1].Diff != lockPatch || !out.Changes[1].GeneratedFile {
+				t.Fatalf("structured changes = %+v, want the lock file generated with its whole diff", out.Changes)
+			}
+			assertLegacyGeneratedMarkdown(t, FormatLegacyChangesMarkdown(out), lockPatch, include)
+		})
+	}
+}
+
+// assertLegacyGeneratedMarkdown checks the Markdown of the answer above: the
+// lock file marked generated and the code file's patch fenced either way, the
+// lock file's patch fenced only when included and listed with its line counts
+// otherwise, and the generated file with no patch never listed as left out.
+func assertLegacyGeneratedMarkdown(t *testing.T, md, lockPatch string, include bool) {
+	t.Helper()
+	if !strings.Contains(md, "| package-lock.json | modified (generated) |\n") {
+		t.Errorf("file table does not mark the lock file generated:\n%s", md)
+	}
+	if !strings.Contains(md, "```diff\n+code\n```") {
+		t.Errorf("the code file's patch is not fenced:\n%s", md)
+	}
+	fenced := strings.Contains(md, "```diff\n"+lockPatch+"\n```")
+	if fenced != include {
+		t.Errorf("lock file patch fenced = %v, want %v:\n%s", fenced, include, md)
+	}
+	listed := strings.Contains(md, "| package-lock.json | 2 | 1 |\n") &&
+		strings.Contains(md, "Pass include_generated=true to show them.")
+	if listed == include {
+		t.Errorf("generated list present = %v, want %v:\n%s", listed, !include, md)
+	}
+	if strings.Contains(md, "| dist/app.js | 0 | 0 |") {
+		t.Errorf("a generated file with no patch was listed as one left out:\n%s", md)
+	}
 }

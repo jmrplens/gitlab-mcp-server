@@ -374,16 +374,29 @@ func CapturedGroupProtectedBranches(capture *gitlabclient.ResponseCapture, decod
 }
 
 // MergeRequestDiffExtra is the patch id of a merge request version, which
-// identifies the change independently of the commits carrying it. The diff
-// entity exposes it under no condition.
+// identifies the change independently of the commits carrying it, and the
+// flags of each file diff the version holds, which it presents with
+// Entities::Diff while client-go decodes them into a Diff that models none of
+// the three (see [DiffExtra]). The diff entity exposes both under no
+// condition; the list of versions sends no diffs, so there Diffs is empty.
 type MergeRequestDiffExtra struct {
-	PatchIDSHA string `json:"patch_id_sha"`
+	PatchIDSHA string      `json:"patch_id_sha"`
+	Diffs      []DiffExtra `json:"diffs"`
 }
 
 // CapturedMergeRequestDiff reads it off the captured answer to a request for
-// one version.
-func CapturedMergeRequestDiff(capture *gitlabclient.ResponseCapture) (MergeRequestDiffExtra, error) {
-	return capturedOne[MergeRequestDiffExtra](capture)
+// one version, the count of its diffs held to the decodedDiffs the SDK
+// decoded, since the flags are paired with the diffs by position and an
+// answer they cannot be paired with would put them on the wrong file.
+func CapturedMergeRequestDiff(capture *gitlabclient.ResponseCapture, decodedDiffs int) (MergeRequestDiffExtra, error) {
+	extra, err := capturedOne[MergeRequestDiffExtra](capture)
+	if err != nil {
+		return MergeRequestDiffExtra{}, err
+	}
+	if len(extra.Diffs) != decodedDiffs {
+		return MergeRequestDiffExtra{}, fmt.Errorf("the captured answer holds %d diffs and the SDK decoded %d", len(extra.Diffs), decodedDiffs)
+	}
+	return extra, nil
 }
 
 // CapturedMergeRequestDiffs reads the same off a list answer, one extra per
